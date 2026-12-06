@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "the guards table",
+  "type": "object",
+  "properties": {
+    "cap": {"type": "integer", "minimum": 1, "x-skein-class": "strictest"},
+    "mode": {"type": "string", "x-skein-class": "override"},
+    "plain": {"type": "string"},
+    "allow": {"type": "array", "items": {"type": "string"}, "x-skein-class": "grant"},
+    "block": {"type": "array", "items": {"type": "string"}, "x-skein-class": "deny"},
+    "notes": {"type": "array", "items": {"type": "string"}, "x-skein-class": "accumulate"},
+    "old_name": {"type": "string", "x-skein-class": "override"},
+    "gone": {"type": "string", "x-skein-class": "override"},
+    "nested": {
+      "type": "object",
+      "properties": {
+        "limit": {"type": "integer", "x-skein-class": "strictest"}
+      }
+    }
+  }
+}

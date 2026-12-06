@@ -1,0 +1,79 @@
+package superset
+
+// Superset's runner: the one place the Superset launcher runs superset.
+// Under go test only the fake SKEIN_SUPERSET names runs. What
+// it shares with tmux's runner, run, ExitError and RunnerFor, is in exec.go.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// supersetProgram is the one program SupersetExec runs.
+const supersetProgram = "superset"
+
+// The limits a superset command runs under.
+const (
+	// Timeout is the longest one superset command may take: it
+	// asks the host service, which makes a workspace in about a second, and
+	// took past 30 s on a loaded machine.
+	Timeout = 60 * time.Second
+	// MaxOutput is the most read back: a snapshot of every
+	// workspace on the host.
+	MaxOutput = 8 << 20
+)
+
+// The ways SupersetExec refuses, each kept as the cause.
+var (
+	ErrNotSuperset    = errors.New("the superset runner runs superset only")
+	ErrSupersetInTest = errors.New("a test never runs the machine's superset: set SKEIN_SUPERSET to a fake")
+	ErrNoSuperset     = errors.New("superset is not installed, or not on PATH")
+)
+
+// supersetPath is the superset to run: SKEIN_SUPERSET when it is set, which
+// must be an absolute path, or superset on PATH. Under go test only
+// SKEIN_SUPERSET runs.
+func supersetPath() (string, error) {
+	if p := os.Getenv("SKEIN_SUPERSET"); p != "" {
+		if !filepath.IsAbs(p) {
+			return "", fmt.Errorf("SKEIN_SUPERSET=%q is not an absolute path", p)
+		}
+		return p, nil
+	}
+	if testing.Testing() {
+		return "", ErrSupersetInTest
+	}
+	p, err := exec.LookPath(supersetProgram)
+	if err != nil {
+		return "", fmt.Errorf("%w: %w", ErrNoSuperset, err)
+	}
+	return p, nil
+}
+
+// Exec is the Runner that runs superset, the way tmux.Exec runs tmux,
+// under SupersetTimeout.
+func Exec(ctx context.Context, argv []string) ([]byte, error) {
+	if len(argv) == 0 || argv[0] != supersetProgram {
+		return nil, fmt.Errorf("%q: %w", argv, ErrNotSuperset)
+	}
+	path, err := supersetPath()
+	if err != nil {
+		return nil, err
+	}
+	return run(ctx, path, argv, Timeout, MaxOutput)
+}
+
+// Register registers Superset with Exec in l, as cmd/skein's wire does.
+func Register(l *spec.Launchers) error {
+	return l.Add(supersetProgram, func(o spec.LauncherOptions) spec.Launcher {
+		return &Launcher{Run: o.Runner(), Project: o.SupersetProject, Records: o.Records, Folder: o.Folder, Layout: o.Layout, Alive: o.Alive}
+	}, Exec)
+}

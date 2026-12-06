@@ -1,0 +1,29 @@
+# The race list: the packages whose own code runs goroutines, holds a lock or passes values on a
+# channel, which a pull request's test job runs under the race detector (.github/workflows/test.yml).
+# Every package runs under it every night (long-runs.yml) and on the ci:race-all label.
+# TestTheRaceListHoldsEveryConcurrentPackage holds this list to the tree: a package that starts
+# such code is added here, and one that no longer holds any leaves.
+internal/adapters/anchor/fake
+internal/adapters/daylog
+internal/adapters/forge/github
+internal/adapters/gitread
+internal/adapters/launcher/fake
+internal/adapters/launcher/superset
+internal/adapters/machine
+internal/adapters/proc
+internal/adapters/runtime/claude
+internal/adapters/runtime/claude/transcript
+internal/app/doctor
+internal/app/edges
+internal/app/observe
+internal/app/runrecord
+internal/cli/cmd
+internal/facts/ledger
+internal/hook
+internal/index
+internal/kernel/spec
+internal/kernel/spec/hookrunner
+internal/plan
+internal/view
+internal/view/read
+internal/adapters/secret/oskeychain

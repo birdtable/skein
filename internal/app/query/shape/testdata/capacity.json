@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "profile": {
+    "name": "mini",
+    "ramBytes": 68719476736,
+    "cores": 10,
+    "reserveBytes": 12884901888,
+    "headroom": 0.15,
+    "swap": "none"
+  },
+  "profiles": [
+    {
+      "name": "mini",
+      "title": "a desk machine, 64 GB",
+      "ramBytes": 68719476736
+    },
+    {
+      "name": "custom",
+      "title": "Custom size",
+      "ramBytes": null
+    }
+  ],
+  "usableBytes": 47458000000,
+  "roles": [
+    {
+      "role": "builder",
+      "agents": 9,
+      "usage": {
+        "memMean": null,
+        "memP95": 304087040,
+        "memPeak": null,
+        "cpuMean": 4,
+        "cpuP95": null,
+        "samples": 61410,
+        "thin": false,
+        "source": "proc"
+      }
+    }
+  ],
+  "binds": "memory",
+  "cap": 18,
+  "fits": [
+    {
+      "role": "orchestrator",
+      "count": 1
+    },
+    {
+      "role": "lead",
+      "count": 3
+    },
+    {
+      "role": "builder",
+      "count": 14
+    }
+  ],
+  "duplicates": [
+    {
+      "server": "github",
+      "count": 3,
+      "bytes": 251658240,
+      "saveBytes": 167772160
+    }
+  ],
+  "unread": []
+}

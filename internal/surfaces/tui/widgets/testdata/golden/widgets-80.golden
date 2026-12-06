@@ -1,0 +1,50 @@
+== table (NO_COLOR)
+ agent     │ state   │ doing                                   │ ticket │ since 
+───────────┼─────────┼─────────────────────────────────────────┼────────┼───────
+ hub       │ working │ reads the queue and hands the next      │ #12    │ 09:14 
+           │         │ ticket to whoever is free               │        │       
+ builder-2 │ idle    │                                         │ #40    │ 08:02 
+ shop-lead │ waiting │ asks the operator                       │ —      │ 07:55 
+== gauge 0.42 (NO_COLOR)
+████████████████████████████████░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░  42%
+== gauge 0.85 (NO_COLOR)
+████████████████████████████████████████████████████████████████░░░░░░░░░░░  85%
+== gauge 0.95 (NO_COLOR)
+███████████████████████████████████████████████████████████████████████░░░░  95%
+== gauge 1.00 (NO_COLOR)
+███████████████████████████████████████████████████████████████████████████ 100%
+== gauge unread (NO_COLOR)
+unread
+== spark (NO_COLOR)
+▁▁▂▂ ▃▄▅█▅▄▃▂▂▁▁
+== chip (NO_COLOR)
+[waiting] [idle]
+== strip (NO_COLOR)
+agents 12 · waiting 2 · account 93% · disk unread · phase building
+== tabs (NO_COLOR)
+ overview  [list]  graph   history   activity 
+== table (colour)
+" \x1b[1magent\x1b[m     \x1b[2m│\x1b[m \x1b[1mstate\x1b[m   \x1b[2m│\x1b[m \x1b[1mdoing\x1b[m                                   \x1b[2m│\x1b[m \x1b[1mticket\x1b[m \x1b[2m│\x1b[m \x1b[1msince\x1b[m "
+"\x1b[2m───────────\x1b[m\x1b[2m┼\x1b[m\x1b[2m─────────\x1b[m\x1b[2m┼\x1b[m\x1b[2m─────────────────────────────────────────\x1b[m\x1b[2m┼\x1b[m\x1b[2m────────\x1b[m\x1b[2m┼\x1b[m\x1b[2m───────\x1b[m"
+" hub       \x1b[2m│\x1b[m working \x1b[2m│\x1b[m reads the queue and hands the next      \x1b[2m│\x1b[m #12    \x1b[2m│\x1b[m 09:14 "
+"           \x1b[2m│\x1b[m         \x1b[2m│\x1b[m ticket to whoever is free               \x1b[2m│\x1b[m        \x1b[2m│\x1b[m       "
+" builder-2 \x1b[2m│\x1b[m idle    \x1b[2m│\x1b[m                                         \x1b[2m│\x1b[m #40    \x1b[2m│\x1b[m 08:02 "
+" shop-lead \x1b[2m│\x1b[m waiting \x1b[2m│\x1b[m asks the operator                       \x1b[2m│\x1b[m —      \x1b[2m│\x1b[m 07:55 "
+== gauge 0.42 (colour)
+"\x1b[38;2;21;128;61m████████████████████████████████\x1b[m░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░░\x1b[38;2;21;128;61m  42%\x1b[m"
+== gauge 0.85 (colour)
+"\x1b[38;2;21;128;61m████████████████████████████████████████████████████████████████\x1b[m░░░░░░░░░░░\x1b[38;2;21;128;61m  85%\x1b[m"
+== gauge 0.95 (colour)
+"\x1b[38;2;161;98;7m███████████████████████████████████████████████████████████████████████\x1b[m░░░░\x1b[38;2;161;98;7m  95%\x1b[m"
+== gauge 1.00 (colour)
+"\x1b[38;2;185;28;28m███████████████████████████████████████████████████████████████████████████\x1b[m\x1b[38;2;185;28;28m 100%\x1b[m"
+== gauge unread (colour)
+"\x1b[2munread\x1b[m"
+== spark (colour)
+"\x1b[38;2;14;116;144m▁▁▂▂ ▃▄▅█▅▄▃▂▂▁▁\x1b[m"
+== chip (colour)
+"\x1b[2m[\x1b[m\x1b[38;2;161;98;7mwaiting\x1b[m\x1b[2m]\x1b[m \x1b[2m[\x1b[m\x1b[38;2;21;128;61midle\x1b[m\x1b[2m]\x1b[m"
+== strip (colour)
+"\x1b[2magents\x1b[m 12\x1b[2m · \x1b[m\x1b[2mwaiting\x1b[m \x1b[38;2;161;98;7m2\x1b[m\x1b[2m · \x1b[m\x1b[2maccount\x1b[m \x1b[38;2;161;98;7m93%\x1b[m\x1b[2m · \x1b[m\x1b[2mdisk\x1b[m \x1b[2munread\x1b[m\x1b[2m · \x1b[m\x1b[2mphase\x1b[m \x1b[38;2;21;128;61mbuilding\x1b[m"
+== tabs (colour)
+"\x1b[2m overview \x1b[m \x1b[1m[list]\x1b[m \x1b[2m graph \x1b[m \x1b[2m history \x1b[m \x1b[2m activity \x1b[m"

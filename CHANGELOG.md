@@ -1,0 +1,730 @@
+# What changed
+
+What changed in each release of skein, newest first, in plain words. A release is a tag on
+main made by `make release`, built from that tag. Below 1.0, a feature raises the minor
+number (v0.2.0) and a fix the patch number (v0.1.1). `skein version` says which one is
+running, and a build no release reaches calls itself `v0.0.0-<commit>`.
+
+Each change writes its own line in plain words as it is made (a change file, `changie new`),
+and `make release` gathers them into the version's entry before the tag is made: what a
+person running skein would notice, not the commit log.
+
+## v0.3.0 (6 December 2026)
+
+Change your roster before you upgrade: v0.3.0 refuses three old places in it. Write a phase's
+roles, repos, unattended and ask under `[states.<name>]`, not `[phases.<name>]`; the push gate's
+`[gate]` keys as `[rules.irreversible]` `tags` and `allow_paths`; and the runtime's keys under
+`[runtime.claude]`. A roster that still uses one is refused, naming the line. skein's exit codes
+are now seven, the same for every command, and the brief's contract is 2, so update the skein
+plugin and the binary together on every host. Also new: the watch as a systemd user unit on
+Linux, a hash-chained ledger, the view's API under /api/v1, and a build from public modules with
+`task` in place of make.
+
+This release was tested on the Mac only: Go tests, the race detector, the acceptance suite, lint, a 10 second fuzz of every target, the browser journeys and the parity. It is built for Linux by cross-compiling and was not run on Linux.
+
+- **On Linux the watch is a systemd user unit.** `up --apply --watch` writes `~/.config/systemd/user/skein-watch-<project>.service` and has `systemctl --user` enable and start it, so a watch that dies runs again and a login brings it back; `down --apply` disables it and deletes the file. It logs to `watch.log`, and up says the step that keeps it running after you log out, `loginctl enable-linger <you>`, which is yours to take. A unit of that name skein did not write is left alone, and with no systemd user session up says so and writes nothing.
+- **skein builds from public modules alone.** `go install` of skein no longer needs access to a private repo: the owner's shared code it uses comes from go-files and go-run, and `skein version` prints what it printed before (#3448).
+- **The disk guard reads free space on Windows and freebsd too.** The free space of the volume skein's state folder is on is now read through go-files on every system it builds for, where before Windows and freebsd left it unread. The fix line printed for a folder others may write quotes a path holding a quote as '"'"' where it printed '\'', which a shell reads the same.
+- **The push gate's hold no longer cites a design number.** When the phase cannot be read, the refusal says the push is held until it can, and why, with no internal reference.
+- **hold_awake keeps a Linux machine awake too.** With `hold_awake = "while-working"`, a running session holds `systemd-inhibit`'s idle lock, which ends with the session. Where the tool is missing, or logind or polkit refuses the hold (an ssh or headless session), the session starts anyway and its start event says the machine may sleep (#3458).
+- **Help text says each rule in plain words.** `skein help` no longer points at design documents by number; the help for team, adopt, config, diff, doctor, plan, status, usage and hook says what holds instead.
+- **The view's List says an outside session's own state.** A session outside the roster reads idle, working or unknown beside the outside icon, on the table and on the phone, where it read "outside" for every state; its name no longer carries a second "outside" tag, and one with no description is an "outside session" in its panel as in the List.
+- A start's worktree, the roster clone's fast-forward and skein rename's worktree move work again on a machine whose global git config names a config hook (hook.<name>.command), on git 2.54 or later: they read none of the account's git config, so they run none of its hooks.
+- **`skein job` and `skein proven` know the Taskfile.** `skein job` sees that `task check`, `task verify`, `task release-mac`, a push through the hook and the heavy browser tasks take their own slot, as it saw the make targets, so it does not wrap them twice; and `skein proven` takes an E2E verdict that names `task verify` as it takes one that names `make verify` (#3450).
+- **Breaking: skein's exit codes are seven, the same for every command.** 0 is done (and needs you, and stopped at), 1 failed, 2 usage, 3 busy, 4 not ready, 5 refused and 6 declined. The old 64, 69, 75 and 78 are gone: a wrong command line ends 2, a guardrail that held ends 5, a roster that is not there or does not load ends 4 with the line to type, and `skein check` on a roster with problems ends 1 with every finding printed. `skein plan` and `skein config diff` end 1 where they found a difference, not 2. A script that branched on the old numbers reads these instead: `skein --help` ends on the table, and docs/exit-codes.md says what each code means and what became of each old one.
+- **The view's API is under /api/v1.** `skein view` serves every route of its contract under `/api/v1`, such as `/api/v1/projects` and `/api/v1/p/<project>/snapshot`, and the page reads them there. An old path such as `/api/projects` answers 404 with an error that names its route under `/api/v1`; `/healthz` and the pages stay where they were.
+- **The ledger is a hash chain.** Each line skein writes to `runs.jsonl` now carries `seq`, `payload_digest`, `prev_hash` and `hash`, chained onto the line before under one hold across processes, so two skeins appending at once never take the same place. The first chained line after older, unchained lines starts the chain at seq 1 (#3442).
+- **A stop ends sooner.** `skein stop` and `stop --all` look again every quarter second while an agent stands down, not every 2 seconds, so a clean stop no longer waits out a whole 2-second pause after the session has answered (#3844).
+- **The view's API says which bound a request was past.** A window longer than an agent's, a history's or a relations route answers (30 days, or `cleanupPeriodDays` where Claude keeps transcripts longer) is refused with 400 and `"code": "window-cap"`, and a history of more than 2000 buckets with `"code": "page-limit"`. A history of exactly 2000 buckets, refused before, is answered.
+- **skein prints through go-console.** Its look, questions, menus, progress and banner come from the shared go-console module now, in skein's own words and colours, so what you read is what you read before, with four small differences: three dots of the geese beside the banner's name are drawn in the action colour where two geese cross, the S of the name is go-console's, a long path in a "would write" row is kept on one line rather than broken at a slash, and each menu says under its title how to answer it on the command line (`--team`, `--file`, `<agent>`, `<command>`). No banner is drawn for a screen reader, as before.
+- **send and park answer at once while a round runs.** At the machine cap a watch's round holds the round lock past a minute. A send no longer waits for it: the note is held and the round delivers it. A park waits 5 s, not 20, and says who holds the lock. Reading what runs also asks the launcher about its sessions eight at a time, asks the forge about idle agents' tickets eight at a time, and parses the run log once while it is unchanged.
+- **git's writes are recorded.** Each clone, worktree add, copy of ignored files and fast-forward skein makes is now an edge event in the record, under the adapter git/write, as its other outside calls are; a failed one carries its reason.
+- **The watch's service calls are recorded.** Each install, removal, restart, start and state read of a project's watch under the machine's service manager is now an edge event in the record, under the adapter service, as skein's other outside calls are; a failed one carries its reason.
+- **The brief contract is version 2.** A session's brief now drops what does not fit under its cap and says what it dropped, so the contract between skein, its hooks and the brief moves from 1 to 2. Update the skein plugin and the skein binary together, on every host: a hook still on contract 1 prints the contract-mismatch line, records `contract.mismatch` and drops its events until both are on 2.
+- **Building skein from source is a task, not make.** The Makefile and the shell scripts under `scripts/` are gone: `go tool -modfile=tools/task.mod task build` builds `./skein` with the view's page in it, and `task install` puts it in `$GOBIN` (or `~/go/bin`), replacing the old binary in one rename, so a running skein is never left half written. A release is `task release` (#3457).
+- **The gate reads `git commit`'s short flags as git does.** A deny rule for `-n` now also holds `-n` inside a cluster of short flags (`-an`, `-anm`), where it was let through, and still lets a value through (`-uno`, `-mn`, a message that opens with a dash). A letter `git commit` does not know holds the word, closed.
+- **The view's reads of Superset's terminal titles are recorded.** Each superset snapshot the view runs for its outside sessions' titles is now an edge event in the record, under the adapter superset/titles, with the bytes it read; an answer from its 15-second cache is no call and no event, and a failed snapshot carries its reason.
+- **Reads of Claude's login are recorded.** Each time a start or doctor reads whether a config home is signed in, the read is now an edge event in the record, under the adapter runtime/claude/login, named by the home's label, never its folder; a login that could not be read is a failed event.
+- **A start at the cap parks one agent, not every idle one.** A start waiting for room parks the agent idle longest past its park_after (else the longest idle), one per start, and once that park lands it starts the agent it was asked for in the same call. Before, it parked every agent idle past its park_after (twelve for one start) and left the asked agent queued.
+- **A stop never closes a session skein did not start.** tmux refuses to close a session without skein's labels, and Superset a workspace without skein's tag, whatever handle names it, and says which one (R2).
+- **machine.toml takes `[guards] scratch_warn_bytes` and `scratch_warn_files`.** They set the size past which doctor will report an agent's scratch folder, 2 GiB or 200,000 files unless set. A value below 1 is refused with its line, and a misspelt key is named with the nearest one.
+- **A gate rule's flag is read as the command reads it.** A rule naming a flag, as `-n`, now matches only a word the command takes as an option: inside a cluster of short flags (`-an`), with its value attached (`--flag=1`), or, in git, as a prefix git takes for it. The same flag after git's `--`, or as the value of an option such as git commit's `--message`, is let through; after another program's `--`, which may hand it to a child, it is still held.
+- **`skein send` reads its held notes' tickets in one GitHub call.** A send sweeps only the agent it sends to, asks GitHub once for all the tickets that agent's held notes name, and keeps the answer for 5 minutes in `tickets.json` in skein's state folder, so the next send within those minutes asks nothing. Before, each send asked once per held note across every on-demand agent, and two fleets sending used up the account's GitHub API budget.
+- **Reading a transcript costs in line with its length.** A transcript of 16 times the lines takes no more than 18 times the memory to read, so a long-running agent's session costs the view and the report in proportion to its length, never more. A test now holds the parser to that.
+- **A clone, a fetch and the access check log in where your git config names a hook.** git 2.54 runs a hook your global config names (hook.<name>.command) beside the hooks folder, so skein refused the run. Now it runs it again with your credential helpers alone of your config, in your own home: the login is made and your hook neither stops it nor runs. Every other config is read as before, its url rewrites and ssh command with it.
+- **A roster may write its phase rules as `[states.<name>]`.** roles, repos, unattended and ask are read there, and the gate holds them as it held `[phases.<name>]`'s; rollout stays in `[phases.<name>]`.
+- **The brief carries the role card whole.** The card file the roster names (`card`) is now in the brief after its fixed lines, under `--- role card: <path>`, instead of only its path, so an agent starts knowing its role. Under a small cap the instruction files go first, then the end of the fixed lines, and the card last, only when it alone passes the cap; the brief's Dropped list says what went. A card that is also an instruction file is carried once, and one that can't be read is said to be unread.
+- **`skein job stop` returns once the slot is free.** A stop could return in the moment the ended run was still letting go of its slot, so a heavy run started right after could find the slot taken and queue behind a run that had already ended. It now waits until the slot is free or another run has taken it and says whose it is, as long as `StopWait` allows (B-716).
+- **`skein job` masks the secrets in a command.** A token set inline, such as `GITHUB_TOKEN=… make release`, is masked in the command the slot holds and in what `skein job` lists, as text and as `--json`. The command itself still runs with it. The job says how many secrets it masked, and so does the listing, which also masks a holder that an older skein wrote unmasked.
+- **A note sent with `--ticket` is counted against its ticket.** `skein send --ticket owner/repo#N` wrote its ledger line with the ticket only when the note's text held the url, so a session a dispatch started read as working on nothing; the line now names the ticket the note carries, from the flag or the text (#1629).
+- **`skein doctor` prints the policy floor for a person to install.** Claude's managed settings file for the roster (only its hooks run, telemetry locked off, and bypassPermissions disabled unless an agent of the roster runs in it) and the admin path it goes to. skein writes the file nowhere and never asks for sudo (#1859).
+- **Every size is written one way.** The few sizes still in MB or GB (a resume's transcript, the morning report's RAM column, the machine's derived limits) now read MiB and GiB, as the rest of skein does.
+- **`[phases.<name>]` is refused where it sets roles, repos, unattended or ask: write them under `[states.<name>]`.** The refusal names the file, the table's line and the new table, and a roster that writes both tables is refused at the old one. A `[phases.<name>]` that holds only rollout is still read. Rename the table in your skein.toml before you upgrade.
+- **doctor says who mends a missing access.** After each finding about a git or runtime login, doctor prints `fix:` and whose it is, and `doctor --json` carries it as `fix` (#2486).
+- **`skein tui` opens the terminal app.** It takes the whole screen and leaves on q or ctrl+c. Off a terminal it refuses, since there is nothing to draw on.
+- **The watch keeps its own log, a file a day, seven kept.** Under launchd or systemd the watch now writes its lines to `watch.log` in the project's state folder itself: a new file starts at midnight, and the six before today's are kept, the oldest removed. The service's own output, a crash trace among it, goes to `watch.crash.log` beside it, and `doctor` names both when the watch is down. A watch installed before this keeps the service's redirect to `watch.log` until `up --apply --watch` installs it again. In a terminal, `up --apply --watch --foreground --log <file>` does the same, and without `--log` the watch prints as before.
+- **The release archives carry the view's page.** v0.2.3's archives were built without it, so `skein view` answered "this skein was built without its page". Each release now builds the page and puts it into every binary, and the release checks that the Linux archive's `skein view` serves it before anything is published.
+- **The runtime's keys live in `[runtime.claude]`.** `permission_mode`, `cross_session_inbound`, `remote_control`, `chrome` and `plugins` are written under `[runtime.claude]`, at the top of `skein.toml`, a kind's file or an agent's file, and nowhere else. A file that sets one at the old place (`[defaults]`, the top level of a kind's or an agent's file, an `[[agent]]` or `[[kind]]` block) is refused at its line, naming where it goes. Move them when you install this release.
+- **A relative XDG folder reads as unset.** skein reads its folders once, as a command starts: an `XDG_STATE_HOME`, `XDG_DATA_HOME` or `XDG_CONFIG_HOME` that is not an absolute path is ignored, as the XDG spec says, and the folder under your home is used, where a relative one used to name a folder under wherever the command ran. On Linux and macOS no folder moves.
+- **A roster reads inside a rootless container.** In a Linux user namespace that maps no root, root's folders read as the kernel's overflow account, and skein refused every `skein.toml` and `machine.toml` with "/ is owned by uid:65534". skein now trusts that account on `/` and the folders between `/` and your home, which root owns on the host, and nowhere else: the file, its folder, your home itself and any folder off your home's way are still refused when it owns them, and a folder others may write is refused as before.
+- **A few lines of help say it in plain words.** `skein up`, `start`, `release` and `send` say they work inside the checks on a start. What the commands do is unchanged.
+- **`[gate] commands` and `[gate] allow_paths` are now `[rules.irreversible]`.** Write `tags = ["bash:git push*"]` and `allow_paths` there; a roster that still sets the old keys is refused, and the gate then holds every push (#3446).
+- The error machine.toml gives for a `[notify] ntfy` topic on ntfy.sh's public server no longer ends with a citation of a design document.
+- The plan names every trust write a start will make in `.claude.json`: not only the folder it starts in, but each added directory and the agent's scratch, before `--apply`.
+- When Superset's snapshot does not answer, the refusal now says what `superset status` reports and how to restart the host service, and one command or watch round asks for the snapshot only once.
+- A note already held when a `claude -p` session starts is no longer counted as delivered by a wake the session never reads: it stays held and reaches the session when its turn stops.
+- `skein plan` and `skein up` read the phase file from its repo before they hold anyone, so a phase that has just changed is not shown as the one a watch cached minutes before. A start held on a cached phase (when the repo cannot be read, or by the watch between fetches) says so and how old it is: "phase paused, as cached 10 min ago, allows no builder".
+- When the job hook stops a command that needs a slot, the command it suggests no longer wraps your line in `sh -c`, which Claude Code asks a person about even in bypass mode. It puts `skein job <name> --` in front of each part that needs a slot, in your own line, so a `cd`, a `VAR=value`, a redirect and quoted words stay as you wrote them. Where it can't write such a line, it says in words what to run.
+- The push gate refuses a push that would put a roster that does not load on its repo's default branch, with the loader's message. While the live roster does not load, the push that fixes it goes through and every other push stays held.
+- `skein check` lists, for each `[jobs]` entry, the package.json scripts and Makefile targets of the agents' repos that its commands catch, as each repo's default branch holds them. It warns of a pattern that catches more than one script, a script two jobs catch, and a gate-like script that no job catches. A repo it cannot read is named, and the check still passes. machine.toml now refuses a `commands` or `except` entry that is not a `Bash(...)` rule, which matched nothing, and names the rule it likely meant.
+- **A pull request's CI run wakes who pushed it.** While `up --apply --watch` runs, it reads the open pull requests of every repo the roster names, once every 3 minutes, through gh and only to read. When a CI run on a pull request's head commit ends, the agent that pushed it (the one its head commit's Skein-Agent trailer names, else the one whose branch it is, else the one whose folder has that branch checked out) and that agent's lead each get one note in their inbox with the run's id, the commit and each job's conclusion. A run on a commit the pull request has moved past is told to no one, a run is told once however many rounds see it, and a forge the watch cannot read is said once and tells nothing.
+- `skein status` shows an agent that `plan` or `up` queued as queued, with the plan's reason ("queued: cap 4 reached (4 running)"), as the view does, instead of how its last run ended. A restart of a session whose process ended names the launcher that kept it and what it kept, in that launcher's words: "tmux kept its pane: closes the pane", "superset kept its terminal: closes the terminal". It said tmux's pane whatever launcher held the session.
+- `skein status` and `skein report` show the disk's free space and what each agent's scratch and tmp take, with the largest items, and `skein prune` takes an agent's old tmp files as it does old scratch.
+- `skein job` waits while the disk is below `[disk] available`, saying "disk below floor", and takes its slot once there is room.
+- A watch tells the lead of an agent whose `skein job` waits below the disk floor, once while it waits.
+- When `pgrep` cannot list the processes, a session start no longer adds a second hold against idle sleep: it starts none, and the start event says why.
+- A session sitting idle at its prompt is woken by a held note or a stand-down request even when the system drops the file event: its Stop hook now waits in the background and reads the files itself.
+- **`skein doctor` says what each job's globs catch, and warns of a worktree that reaches skein's folders.** doctor lists, as `skein check` does, the scripts each `[jobs.<name>]` catches in the agents' repos, with the same warnings. It also warns when an agent's worktree holds a link to skein's folder or its hooks, or a copy of them, and prints the command that removes it.
+- `skein doctor` shows the disk: free space and floor, scratch per agent, and the size of the Go build and module caches, the golangci-lint cache and Playwright's browsers, which every fleet shares and skein never cleans.
+- skein proven prints the proof note too, and a release refuses a proof without the long fuzz seconds (fuzz-long=).
+- A watch notice that fails to send is tried again after a minute, then after twice as long each time up to half an hour, not on every round.
+- `skein job` says who holds a slot whose command is very long, where it showed `pid 0 … unread`. A job with a command too long for the slot's record now starts, and the record says how much of the command was cut.
+- A deny rule can say why: `deny = [{ rule = "Bash(gh pr comment*)", why = "comment with gh issue comment <number>" }]`, and a plain string still works. When an agent's Bash line runs a command a deny rule names, skein now refuses it first and says the rule, the file and line it is written on, the command that matched and the why.
+- `skein run` starts a throwaway in a folder of its own under the project's agents folder, not in the folder the roster lives in, and stopping it is no longer refused over files that it did not make: a folder skein made for it, in no git repository, has nothing unsaved.
+- `skein check` warns when an agent has `idle_timeout = "never"` and no `park_after`: a start that waits for room still parks it, so the warning says so and names the park_after to set.
+- `skein job` names each slot's holder and waiter as project/agent with its lead and the roster file that names it, read from the machine's registry and that project's skein.toml, in its text and under "owners" in `--json`; where they can't be read it says the lead is unread, and why. A holder from another project on the same machine was named by its project alone, and a waiter could not tell whose lead to ask. `skein send <project>/<name>` to another project's agent, or a bare name only another project declares, is refused, naming that agent's lead and your own lead to ask, where it said only "no agent called".
+- `skein status` says how many calls each deny rule refused each agent today.
+- skein's declaration of what Claude can do now says a message sent mid-turn is only partly known to work (G-019) and that a shared MCP server is off (G-032), each with its reason.
+- skein keeps a record of each time a job slot is held: the job, the command, who ran it, how long it waited and how long it held the slot. The index counts them per script per night, so you can see what takes your heavy slot. The first run after upgrading makes a new index file, starting as a copy of the old one.
+- A machine.toml with `[guards.gui]` holds an agent's call that drives the screen (a computer-use or browser tool, or a shell line that sends keystrokes or clicks) while the screen is locked or a person used the keyboard or pointer in the last `idle`, 60 seconds unless set. `mode = "measure"` lets every call through and records each one it would have held.
+- A key skein does not know is now a warning, and `skein check` passes it, unless it is one of the keys that guard what an agent may do: deny, mcp_deny, allow, scope, the [rules] tables and protected_paths in a roster or settings file, and locked, [guards] and [accounts] in machine.toml, where a misspelling is still refused, since a guard left off in silence is the dangerous failure. Every unknown key was refused before, so a file written for a newer skein, or a typo in model, stopped every start as hard as a typo in deny. Each warning names the file, the line and the key it likely meant.
+- **`skein doctor --edges` lists every adapter skein links and the outside calls each made.** Per adapter it says whether the roster names it, and from the record of the last week how many calls it made, how many failed, and the last failure. An adapter linked and never called is a row with no calls, and one the roster does not name is greyed.
+- Each start now records, on a second line of the agent's config/started file, the names of the flags it passed to claude, such as --session-id, --autocompact, --remote-control and --effort, which Claude does not document with --bg, so a later change in what Claude does with one can be traced to the starts that passed it. Only the names are written, never a value, an id, a path or anything from the environment, and a word that is not a flag's name is refused. A start whose command could not be built no longer records a config it never started with.
+- `skein plan` says what Claude is not known to do whole: messaging between sessions is partial (G-019) and a shared MCP server is off (G-032).
+- skein send: a note to an agent that shares no chain of command and no [lanes] entry with its sender is still delivered, but the sender sees a warning naming the receiver's lead, and the ledger gains one out-of-chain line to count it. A note inside the chain or a lane has neither. [lanes] is now a key skein.toml takes.
+- `plugins_enabled = ["name@marketplace", ...]` in a `[runtime.claude]` block is the plugins a session loads: skein writes each named plugin on and every other plugin Claude knows off in the session's settings, the ones installed in its config home and the ones the home's settings and the worktree's .claude settings name, so a kind no longer pays the context of plugins it never uses. The narrowest level that sets it wins, `[]` turns every one off, and unset leaves the home's own. Where those files can't be read, the start writes no plugin list and says so, and a misspelling of the key is refused.
+- **`skein doctor` says which roster owns each folder skein made, and marks the orphans.** Each project's folder in skein's state and in its home is listed with the roster file that owns it and how many agents' folders it holds. A folder no registered roster claims (an agent's folder its roster no longer names, or a folder of agents no project skein knows) is marked with why, so the cleanup list comes from the rosters, not from guesses.
+- **`skein status` names the agents that spend the GitHub quota most.** Each agent skein starts now finds skein's own `gh` first on its PATH, a link to skein that counts the call, REST and GraphQL apart, and then runs the real `gh` exactly as asked. `status` lists the three agents of the project with the most calls in the last hour. A call skein cannot count still runs, and says on stderr that it was not counted (#3586).
+- skein wait: an agent asks to be told once, in its inbox, when a CI run ends that is not a pull request's own: a run by its id (even one that ended before the ask), or the first run on a tag or branch. A running watch reads it, and a forge it cannot read is said and tells nothing.
+- **An agent's `gh` is kept to its share of the hour, and never polls.** Through skein's `gh`, a `gh api` read is asked to keep its answer for a minute, so a loop of the same read is answered from `gh`'s own cache. An agent past 500 calls in the last hour is refused, naming the share it reached, and so is any call that waits on GitHub by asking again and again (`gh run watch`, or `--watch` or `--interval` on any command); each refusal is listed in the morning report's refusals. machine.toml's new `[forge]` table sets `share` (0 for no bound) and `cache` (`"0"` for none). A share skein cannot read lets the call run (#3586).
+- **`skein doctor` warns of a folder two rosters claim, and `remove` and `prune` keep it.** A copy of a roster checked out elsewhere under a registered project's name, or two rosters given one `home`, is one warning naming both roster files and the fix. A project's folder whose owner is no longer in the registry is one warning, with the `skein projects add` line that brings it back. `remove` and `prune` delete nothing of a project's folder in skein's state unless they run from the roster registered under that project's name, and say whose it is.
+- `skein plan` and `skein up` print a missing login once, at the top, in the words `skein doctor` uses, and each start it holds back says `see git: acme/shop` instead of repeating it. `skein start` still refuses with the finding itself.
+- `skein tui` takes its keys from one table: `?` opens and closes a help overlay that lists the keys the screen takes, and q and ctrl+c still quit.
+- **`skein plan` shows each running agent's changed keys.** After a roster edit, plan prints one line per key that differs from what a running agent was started with, such as `builder-2: model vendor-a -> vendor-b, applies at its next start`, and ends with exit 2 as for any other difference. An agent whose config did not change, or that is not running, gets no line, and the dry run still writes nothing (#1766).
+- `skein doctor` warns of each guard an agent's runtime cannot hold, with the fix (move the agent to a runtime that declares the guard, or accept the gap in the roster) and that nothing is refused. Claude holds every guard, so a roster of Claude agents sees no line.
+- The view's Traffic key shows only when the graph draws message lines: with messages on and at least one message in the window. Over a window with no message it is hidden, since it named traffic that was not there.
+- `skein adopt` finds an interactive session that has exited, which `claude agents --json` no longer lists, in the config homes' session records, says it has exited, and binds the agent to its conversation and folder, so its next start resumes it. Before, such a session could be adopted only with `--closed` and its full id.
+- skein pins the OpenTelemetry Go SDK and the OTLP HTTP exporters at v1.48.0; the binary is the same size (26.9 MB).
+- A stand-down request is told to a session once: by the wake when the session is idle, or by blocking its next stop when it is busy, never both. A session woken to stand down is no longer stopped a second time with the same words, and a wake that could not be written leaves the request to be told again.
+- `skein doctor` warns on WSL of a state folder or clone on a Windows drive and of systemd off. An unreadable wsl.conf is listed as unread, never as a finding. Nothing is refused and doctor's exit code is as it was.
+- `claude_ai_skills = false` in a `[runtime.claude]` block keeps the skills your account syncs from claude.ai out of an agent's session, so a kind no longer pays the context of skills it never uses. skein writes Claude's own `syncClaudeAiSkills = false` in the session's settings, which hides those skills for that session alone and moves nothing. The narrowest level that sets it wins. Unset, or `true`, leaves Claude's own, since Claude honours only false. A misspelling of the key is refused.
+- A start whose agent's repo has a hook that cannot run, because a program it needs (a hook manager such as lefthook, or the interpreter its first line names) is not on the session's PATH, tells the agent's lead once, in its inbox: the agent, the repo, the hook and the program. A later start with the same hook says nothing again, and the start goes ahead either way.
+- send refuses to wake an on-demand agent for an agent its woken_by does not list, naming who may and exiting 75; a person, and a note to an agent that already runs, are not refused.
+- A plain skein start refused by a guard now writes its queued line to the run log with the guard's reason, as skein up does, so status and the log say why it waits; a dry run still writes nothing.
+- The redactor also takes out Stripe, npm, PyPI and Google API keys, Azure AD client secrets, a bearer header's token and a URL's password, wherever skein redacts: the view, the spool, the run log and its own log lines.
+- `check` now says why `[superset] workspaces = "worktree"` (or an agent's `superset_workspaces = "worktree"`) is refused: Superset has no way to make a workspace on an existing folder, and archiving a worktree workspace removes its folder with any uncommitted work. `clone` and `session` are the final set of Superset layouts, and moving between them stays one step of the plan.
+- machine.toml takes an [accounts.scoped] table that maps a model, as the config writes it, to the name of its plan's own weekly window, and the account guard weighs that window for a start on that model. An empty model or window name is refused, naming the key.
+- `skein setup --apply` can write Claude's managed settings file, the policy floor, on a machine whose `machine.toml` sets `[floor] write = true`. It is off by default, and without the key setup says what it would write and where. It writes only where you can already write the folder; anywhere else it writes nothing, names the path and leaves it to a person with admin rights. It never asks for sudo.
+- A start keeps its configuration version beside its config record: `config/<id>.json` in the agent's state folder, named by a 16-character id over what the agent runs with (its settings, its instruction files by contents, its model and the runtime's version, read once a run). The 12-character record, `started` and SKEIN_CONFIG are as before.
+- Only machine.toml can choose the ssh launcher: `[launcher]` with `kind = "ssh"` and the `host` it reaches. A roster, a kind's file or an agent's file that sets `launcher = "ssh"`, or holds a `[launcher]` table, is refused by `check` and by the plan, naming the key and saying it belongs in machine.toml. A misspelled key under machine.toml's `[launcher]` is refused, naming the key it likely meant, not read past.
+- A start's configuration version names the roster's commit: `rosterCommit` in `config/<id>.json` is the roster clone's last commit to `skein.toml`, `skein.md`, `kinds/` and `agents/`, read once a run. It says `uncommitted` when one of those files is changed, staged or new since that commit, and `unread` when git could not be read. The id is unchanged: the same roster on another commit is the same version.
+- doctor checks the ssh launcher's host where machine.toml chooses ssh: whether it answers, whether its host key is known, and whether skein and tmux are on its PATH, each failure naming the host and the line a person runs to fix it. It asks only `true` and `command -v`, in batch mode with `StrictHostKeyChecking=yes`, so it never accepts a new key and changes nothing. With no ssh launcher chosen doctor prints no ssh line.
+- The launcher for a home-server runner is gone from this build. A roster, a kind's file or an agent's file that still names it as its `launcher` is refused by `check`, `plan` and `up` as any launcher skein does not know, naming the ones it has. A table machine.toml still keeps for it is warned of, at its line, and read past: it turns nothing on and blocks no start. `doctor` no longer checks that runner's worktree trust. tmux and Superset host the sessions, and the opt-in ssh launcher is the way to another machine.
+- skein no longer writes a source file for the native launcher app or prints its list. The setup flag that wrote that file is an unknown flag now, setup no longer asks about it at a terminal, and `skein status --all` is gone with it (it printed only that app's document). `status --format` takes skein/v1, which is what `--json` prints, and refuses any other name. A source file an earlier skein wrote for the native launcher app stays where it is; delete it if you no longer want it.
+- Help for a command that is not built says it is not built yet and no longer names a milestone.
+## v0.2.3 (4 December 2026)
+
+- **Each release archive carries the licences of what it links.** The archive holds LICENSE, NOTICE and THIRD_PARTY_NOTICES, written at the release from the modules the binary links; a licence off the allowlist stops the release.
+- **A folder skein cannot place is refused, never guessed from its spelling.** When a start, a stop, adopt or the roster check meets a folder it cannot resolve (a loop of links, a folder it may not read, or a `..` over names not made yet), it now says so and leaves things as they are, instead of reading the path as written and possibly writing somewhere a link later points (A-05, #3519).
+- **A worktree add refuses a main clone whose config names a program.** Before skein adds an agent's worktree it reads the main clone's own config, and its worktree's, and refuses one that sets a filter driver, a merge driver, a credential helper or a hook of git's config, naming the key: an agent that wrote one there would have had it run on the next start. A fetch now also refuses a clone's own url.<base>.insteadOf, an http proxy or any credential key (#3518).
+- **A fresh clone's push runs the hooks its repo holds.** skein arms each repo's git hooks in the clones it makes, from origin's default branch: a folder of the repo, or the one `[repos."owner/name"] hooks` in skein.toml names. A hook manager is read, never installed, and `none` turns it off. `check` and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks (#3482).
+- **The skein.toml that `skein init` writes points at the README.** Its first line named a design page that is not shipped; it now names the README's "How it works" section.
+- **Every git skein runs is held to what it was asked to do.** A read of an agent's worktree, a fetch, a clone, a worktree add and the roster clone's fast-forward take none of the GIT_ variables skein was started with, and run no program a repository's config names: no hook, filter, pager or fsmonitor. A fetch or clone logs in with the account's own credential helpers alone (#3541).
+- **skein job says when it could not set TMPDIR back, or let go of a slot it could not record.** A run whose TMPDIR could not be restored after it ended, or a slot whose release failed after its holder could not be written, now names that error beside the run's own instead of dropping it. The rest is lint debt in the core packages, with no change to what skein does (#3539).
+- **`skein job stop` ends your own run.** From an agent's session it stops that agent's own heavy-job runs at once and refuses another agent's, naming whose it is; from a terminal it lists the runs it would stop, and `--apply` stops them. Not new in v0.2.3: it came earlier and no entry said so (#413).
+- **A `[jobs]` entry in machine.toml can leave commands out with `except`.** A command an `except` pattern matches takes no slot of that job, even where its `commands` match. Also not new in v0.2.3 (#433).
+- **Two launcher messages no longer end in a ticket id.** The claude launcher's word for the sessions it holds outside skein, and the Superset layouts' cost lines in doctor and plan, now end where their sentence does, without an internal reference a person running skein could not follow (#3571).
+- **The home-server runner's workspace warning ends where its sentence does.** When a project has no home-server runner workspace of its name, plan and doctor say so without an internal ticket reference a person running skein could not follow (#3571).
+- **skein builds for Windows again.** The heavy-job slots take their lock and `skein down` ends a watch on Windows as well as on Unix; the build check now builds and vets windows on amd64 and arm64, so a Unix-only call cannot slip back in.
+- **Sizes are labelled in the units skein counts them in.** skein has always counted memory and disk in powers of 1024 and labelled them MB and GB. They now read MiB and GiB, as in "64 GiB" and "150 MiB short of the 6G floor", in plan, doctor, capacity, adopt and prune. A figure of 10 GiB or more drops its decimal: "44.2 GB" reads "44 GiB". A tiny transcript reads as its bytes ("3 B") where it used to round up to "1 KB". machine.toml reads sizes as before: 64G, 64GB and 64GiB are the same figure (#3532).
+- **Each archive's THIRD_PARTY_NOTICES carries every notice and licence file of the modules skein links**, not only the one licence per module it held before. A NOTICE file that Apache-2.0 asks a redistribution to carry, and the second licence of a module under two, are now in it (#3532).
+- **The view's capacity plan says when the project registry cannot be read.** A registry refused or unreadable left the plan with no roles and no reason; it now lists the roles as unread, with the error.
+- **The watch's login service goes through go-proc/service.** `up --apply --watch` installs the watch, `down --apply` removes it, and a restart after an install kickstarts it once more where macOS's code signing refused the first spawn, all through one library that speaks launchd's commands. `skein doctor` gives the watch's unit as not installed, stopped, running or failed, with a failed one's reason. The plist and the view's socket agent are as before.
+- **A stopped hatch run ends with everything it started.** When skein stops `hatch hook arm` or `hatch hook armed`, because it reached its minute or its command was cancelled, every process hatch started ends with it. Before, only hatch was ended, and on Windows the stop itself failed and skein waited five seconds first (#3458).
+- **The push gate holds every shell tool.** A push through Monitor is held exactly like one through Bash, and a PowerShell command is refused by name in every phase, since skein cannot read one yet: run it through Bash (#3458).
+- **A roster or machine.toml another account can write is refused.** skein names the file and gives the fix as commands. A group that is the account's own still counts as the account, including one that systemd's userdb answers for, so a stock Debian or Ubuntu home at umask 002 reads its own files (#3548).
+## v0.2.2 (30 November 2026)
+
+A fix for notes that stopped reaching idle agents on a busy machine, and a fix to the release page.
+Install it and restart each project's watch (`skein down`, then `skein up --apply --watch`): the
+fix runs in the watch.
+
+- **A note reaches an idle agent even while the round lock is busy.** A watch holds the project's
+  round lock while it plans, and on a loaded machine planning took minutes, one round after
+  another. `skein send` and `skein release` wait only 5 seconds for that lock, so on 30 November
+  they failed for hours with "another command holds the round lock". The note waited in the inbox,
+  and a running idle agent never got it. Now, each time a round lets go of the lock, the watch
+  prompts the session of every running idle agent that has notes waiting, with no lock needed. An
+  agent you are focused on is left alone. A note an idle agent missed now arrives within one round.
+- **A release shows its notes.** GoReleaser ignored the release-notes file while its own changelog
+  was switched off, so v0.1.9 to v0.1.11 were published with an empty page. The setting is gone,
+  and a test keeps it from coming back.
+
+Still open: a session started without skein's hook can't be prompted this way.
+
+## v0.2.1 (30 November 2026)
+
+Three fixes to how a release is made, then fixes for a fleet that runs unattended: notes reach a
+session that missed its file event, a stop says truthfully what happened, a start no longer stops at
+a dialog, and the disk has a floor. Three security fixes close ways a planted file or a compound
+line got past skein. Install it and the hooks
+run it at once. What a start sets up (the trust of added folders, the agent's own TMPDIR) applies
+from each agent's next start.
+
+**How a release is made**
+
+- **The release guard names main in full.** It used to ask git for `origin/main`, and git reads that
+  as a tag of the same name before it reads the branch. A checkout that fetches every tag holds
+  whatever a person pushed, so a tag called `origin/main` could stand in for main and a `vX.Y.Z` tag
+  on a commit that was never on main was let through, with an ambiguity warning nobody reads. The
+  guard now reads `refs/remotes/origin/main`, which is only the branch, and refuses that tag.
+- **The release job keeps no token in git.** The job's checkout left its `contents: write` token in the
+  git config while the tests ran code from the tag, and its Go setup built with a cache. Neither is
+  so now: the checkout keeps no credential, the build takes no cache, and the step that used to fetch
+  main checks that `refs/remotes/origin/main` is there and says by name when it is not. The
+  release job is the one place a build runs with write rights, so what it builds comes from the tag
+  alone.
+- **A push with no Go-tier proof is checked in full.** The pre-push hook skips `make check` only for a
+  tree that `skein proven` vouches for, and `scripts/check-linux` refuses a tag for a tree without
+  that proof. A test now drives both together: a tree with its proof line skips the check, and a
+  tree with the line removed or later failed gets the full check. A proof that is missing or failed
+  is never read as proven, so a change to either side can no longer open the gate unseen.
+- **It carries v0.1.11's `hold_awake`.** v0.1.11 was cut from v0.1.10 and merged into main, so
+  `hold_awake = "while-working"` in `machine.toml` works here as it does there.
+
+**Notes and stand-downs**
+
+- **A session's Stop delivers the notes its FileChanged missed.** A note's only wake was Claude's
+  FileChanged, which rides the OS's file events. On 29 November the Mac's fseventsd, at 13 GB and a
+  full core, dropped about four in ten, and notes waited in sessions that were running and working.
+  Now the Stop hook, which still fires, blocks the stop with whatever is held for the session, once:
+  it takes the notes, so the next stop goes through.
+- **Status says a running agent has notes held.** It reads `running, 2 notes held for 25m` ahead of
+  each note's own line, so an agent that is up is no longer read as down.
+- **A note held for a working agent raises nothing.** One still held once the agent is idle raises
+  exactly one notice, posted quiet, so it blocks nothing.
+- **`send` returns once its note is posted.** It waits at most 5 seconds for a round lock another
+  command holds, where it used to wait without end.
+- **A stand-down left unread is said in status's words.** `send`, `doctor` and the view give its age
+  and the key that clears it.
+- **A stop whose session ended during the wait says so.** A session closed by hand or crashed while
+  `stop` waited was rightly not retired, but the stop still printed and recorded "stood down clean"
+  beside "not stood down". It now says "its session ended during the wait, before it stood down", on
+  screen and in the ledger.
+- **An engineer that holds an open ticket, or whose lead is working, is not stood down for idle.**
+  Nor is one whose ticket can't be read.
+
+**Starts and the machine**
+
+- **The folders a start adds are trusted before Claude starts.** A fresh start stopped at Claude's
+  "Adding a new directory" prompt for the roster clone and the agent's scratch. The start now sets
+  that folder's trust once, before the launcher starts the session, and the ledger names each folder.
+- **A start is queued while the disk is below its floor.** A start checks the disk between memory and the
+  account: below `[disk] available` in `machine.toml` (20G when unset, 0 turns it off), read as free
+  space on the state volume, a start is queued with `disk below floor`, and a disk that can't be read
+  refuses it.
+- **`skein prune`** removes a roster agent's scratch untouched for `[disk] scratch_days` (7 when
+  unset) and the folders of agents no roster names. It never removes anything with a change not
+  committed or a commit no remote holds, never touches a live agent's folder, and says why it kept
+  each thing it kept. It is a dry run until `--apply`, and it runs on `skein remove` and on a clean
+  stop too.
+- **Each agent gets its own TMPDIR** beside its scratch, so its temp files are counted with it and
+  pruned with it.
+- **A heavy-job slot whose holder is gone is free.** A slot whose recorded pid and process group are
+  both gone reads free and is taken by the next waiter, where a stray copy of its lock used to hold it
+  with nobody running the job.
+- **The job hook matches the words the shell runs.** A heavy-job rule no longer holds a command that
+  only quotes a heavy one, such as a `skein send` whose text names `go test -race`.
+
+**Security**
+
+- **The copy of ignored files into a new worktree cannot leave either folder through a link.** A link
+  planted in the new worktree could make skein write a file outside it, and a link among the ignored
+  files could make skein read a file outside the main clone and hand it to the agent. Each side is now
+  held to its own folder: a path that leaves it is refused, naming the path and the side.
+- **A FIFO at a git hook's path is unreadable, not a hang.** One planted file in `.git/hooks` hung the
+  watch. The hook is now opened without waiting and anything but a regular file is reported as
+  unreadable.
+- **A `git push` inside a compound command is held.** The push gate read `{ git push; }`, `if ...;
+  then git push; fi`, `!`, a function body and a loop as commands named `{`, `then` and so on, and the
+  push went through. Such a line is now held by the first rule whose words appear in it. A compound
+  line that only quotes `git push` is held too, until a real parse replaces this stop-gap.
+
+## v0.1.11 (2 November 2026)
+
+One addition on top of v0.1.10, for a Mac that sleeps when idle. Nothing changes unless
+`machine.toml` asks for it. After installing, sessions started from then on pick it up.
+
+- **A Mac can be kept awake while agents work.** `hold_awake = "while-working"` in
+  `machine.toml` holds the Mac from idle sleep while any session skein started on it runs: each
+  session's start holds `caffeinate -i -w` on its own claude process, so the hold ends when the
+  session is parked, stopped or ends, and the Mac sleeps on its own timer once none runs. The
+  default, `"off"`, holds nothing; a value skein does not know is refused by name. A machine.toml
+  with the key is refused by v0.1.10 and earlier, as any key they do not know.
+
+## v0.1.10 (31 October 2026)
+
+A fix for accounts on a plan with no five-hour window. After installing, restart the watch so it
+runs the new binary, as for v0.1.9.
+
+- **An account with only a weekly window starts.** cswap writes no five-hour reading for a plan
+  that has none, and skein read that as "the reading holds one window only" and queued every
+  start on the account, `--past-limit` included. Such a reading now counts as having no session
+  window: the plan says "has room (no five-hour window)", and the weekly check and the reserve
+  apply as before. A reading with neither window, or with the five-hour window alone, still
+  refuses as unread.
+
+## v0.1.9 (30 October 2026)
+
+This release brings a licence per start. An agent's account used to be whatever the
+roster pinned or cswap had active; now one start can name its own, the plan says what a move to
+another licence costs, and a conversation follows a move a person chose. Nothing changes by
+default for a project that pins no account. After installing, restart the watch so it runs the
+new binary: under launchd, run `skein up --apply --watch` from the new skein, and a foreground
+watch is stopped where it runs and started again.
+
+- **`--account` names one start's licence.** `skein start`, `run` and `up` take `--account
+  <label|auto>`. It replaces whatever the roster pins, `auto` included, and the plan names the
+  home before anything starts. A label that matches no home refuses (exit 75), and so does an
+  agent giving the flag. A plain start keeps the account until a completed `stop` or `remove`;
+  a start held in the queue keeps it in its run-log line. `up --account --watch` needs
+  `--foreground`.
+- **The binding records the licence.** A session's binding now holds `home`, `account` and
+  `account_by` (`roster` or `command`), so a change of licence can be seen. A binding written
+  before this has none of the three and reads as unread, never as the default home, and a
+  restart from one resumes as it did. `park`, the idle sleep and a watch restart keep
+  `account_by`; a completed `stop` or `remove` makes it `roster`. `config show` says `work
+  (from the command)` while a command chose the account.
+- **A conversation follows a move a person chose.** When a start's home is not the one its
+  binding was started in, and the account came from `--account` or from an `account` pinned in
+  the roster, the start resumes the conversation in the new home. When the account is `auto` or
+  unset, skein moved it on its own and the start is fresh, with the plan saying why. That one
+  is a change from the old resume; `account_resume = true` (in `[defaults]`, a kind's file or
+  an agent's; false unless set) makes an auto move resume too. A resume goes by id where the
+  new home holds the transcript and by the binding's own path where it does not. The live check
+  of a conversation moved between two logins is in: it resumed
+  by id and by path, appended to the one transcript, kept an earlier thinking block, and met no
+  refusal and no memory prompt.
+- **The plan and doctor say what another licence costs.** A move names its transcript's size
+  and that the first turn on the new home is not cached. A home with no `agents/` or no hooks
+  where the default has them is warned of, by name and count only, and `skein doctor` reports
+  a home carrying `policy-limits.json` by the file's name, never its contents. Nothing is
+  written to any home. The view reads `cleanupPeriodDays` from the agent's own home.
+- **The home-server runner and `claude --bg` refuse another licence.** Neither carries the account, so a plan
+  that pins an agent to any home but the default on either refuses instead of starting it on
+  the wrong one.
+- **`--past-limit` starts past a full account for one command.** For a critical fix, `start`,
+  `run` and `up` take `--past-limit`, and an account at its reserve passes for that command
+  alone. The other guards, and an account that could not be read, are not lifted. The plan says
+  `past it by --past-limit`, or `--past-limit lifted nothing` where it changed nothing, and the
+  run log carries `past_limit`. An agent may not give it (exit 75), nothing stores it, and `up
+  --past-limit` covers the first round, not the watch's later ones. A held start is released
+  with `skein start NAME --past-limit --apply`.
+- **One account value per start.** The plan, both account guards and the start read the same
+  value, chosen once per agent per round, so they can no longer disagree.
+- **The release names its tag and checks what it published.** The workflow sets
+  `GORELEASER_CURRENT_TAG` to the tag it was asked for, which matters when two tags sit on one
+  commit, and a last step fails the run if the release is missing, has the wrong draft state,
+  or lacks its five assets.
+- **The git-login test holds under a long TMPDIR.** It makes its repos under a short folder of
+  its own, and reads git's could-not-ask words from all of stderr, not the 200 bytes kept.
+- **A push to main refuses a register row still holding `PR_LINK`.** The pre-push hook names
+  each row; a branch push with the placeholder still passes.
+- **The README is corrected.** It says the home-server runner starts, resumes and stops through its tasks API
+  (a VM, or the host only with `allow_host`) and that `claude --bg` runs nothing, and the
+  install steps take a `VERSION` variable instead of naming a release.
+
+## v0.1.8 (29 October 2026)
+
+Everything in v0.1.7 ships here, as v0.1.7 itself was never published, so from v0.1.6 read
+its entry below as well: its notes on `[skein] path` and on restarting a launchd watch hold
+for this release. Beyond it, status and a stop read a session that has ended for what it
+is, a message to a focused agent by its socket keeps to the focus, every plan that starts
+an agent names the trust it writes, and the guards that compare folders read them by their
+real paths, as a Mac's /var is /private/var. After installing, restart the watch so it runs
+the new binary: under launchd, run `skein up --apply --watch` from the new skein, and a
+foreground watch is stopped where it runs and started again.
+
+- **A session that has ended is no second session.** Claude keeps a session's record after
+  its process is killed or crashes, and an agent with such a record beside its live one read
+  as unknown, "2 sessions match this agent". Now, where more than one reading matches an
+  agent, the ones whose process is gone are left out first. status, the view and a stop
+  read it the same way.
+- **Every plan that starts an agent names the trust it writes.** `start`, `run`, `release`,
+  `send` and `team` now say, as `plan` and `up` did, that `--apply` trusts the folder first,
+  and name the key and the file: `projects["<root>"].hasTrustDialogAccepted in
+  ~/.claude.json`. A restart after a roster change places its start as `start` does, so it
+  makes the writes its home needs and names them.
+- **A focus is read from the command Claude resolved.** `/skein:focus 1h` is read by its
+  qualified name from the expanded prompt, from any source, and its answer reaches the
+  agent's context. A short `/focus` is not taken as skein's, since it may be another
+  plugin's: skein's own skill says the focus is not set and how to set it.
+- **A message to a focused agent by its socket keeps to the focus.** A teammate's message
+  addressed to a running agent's socket, a lead's usual address, cut into the operator's
+  talk. It is now held while the operator is focused on that agent, as a message by name
+  is. A message from a session skein did not start can't be held, so one that arrives
+  during a focus is logged as unheld.
+- **Folders are compared by their real paths.** On a Mac, where TMPDIR is under /var, a link
+  to /private/var, the watch could fast-forward a roster clone that held an agent's folder
+  not made yet. Every guard that compares folders now follows their links first: the
+  roster clone's, the session match, the launcher's and adopt's. `make linked-tmp` runs the
+  tests with TMPDIR through a link, and `make verify` and `make release` run it.
+- **doctor reads Claude 2.1.312 as tested.** Claude 2.1.312's session list was read on a
+  live machine and has the shape skein reads, so doctor no longer notes it as a version
+  skein has not read. A version past it is still named.
+- **The acceptance tests read no host git config.** git under a test's run had the
+  system's config, and a host's `insteadOf` for github.com could send a test's clone
+  there. Each run now has git's global config in its own temp folder and none of the
+  system's.
+- **A release's Linux tests finish.** In the release workflow, the repo tests' make dry
+  runs found the test binary on PATH as skein and ran the whole package again under each
+  one, so v0.1.7's release timed out. They no longer find it, and the release's tests run
+  with the 12 minute budget the landers use.
+
+## v0.1.7 (29 October 2026)
+
+Tagged and never published: its release's tests hung on the release runner, so
+no build of v0.1.7 was made. Everything in it ships in v0.1.8.
+
+Only the installed skein now writes the machine's plugin and loads the launchd watch, and a
+watch that runs another skein says so. The Superset launcher keeps what it can't be sure of,
+the roster's clone is kept in step with its origin, and doctor names more of what is wrong.
+After installing, restart the watch so it runs the new binary. Under launchd, run
+`skein up --apply --watch` from the new skein: it runs the watch again, and if code signing
+refuses that spawn, runs it once more. By hand, run `launchctl kickstart -k
+gui/$(id -u)/<the watch's label>`, then `launchctl print gui/$(id -u)/<the watch's label>`; if
+its state is not running and its last exit reason is `OS_REASON_CODESIGNING`, run
+`launchctl kickstart gui/$(id -u)/<the watch's label>` once more, without `-k`, and read it
+again. A foreground watch is stopped where it runs and started again.
+
+- **The machine's plugin names the installed skein.** Starting an agent from a build of a
+  branch or a test candidate no longer repoints every agent's hooks on the machine at that
+  build. The installed skein is the one machine.toml's new `[skein] path` names, else the
+  `skein` first on PATH, else the one the plugin already runs. Any other binary writes a
+  plugin of its own for the agents it starts, and its plan says so. A `[skein] path` that
+  names a file that does not run is refused, and nothing is written. doctor names the
+  installed skein and a plugin that runs another.
+- **Set `[skein] path` only after installing v0.1.7.** v0.1.6 and older refuse a machine.toml
+  with a `[skein]` table. Without the key, the first `skein` on PATH counts as installed, so
+  set it on a machine where another skein can come earlier on PATH.
+- **Only the installed skein loads the launchd watch.** Another binary's
+  `up --apply --watch` is refused, naming the installed skein, and its dry run says so first.
+  `--watch-binary=this` runs it all the same, and says so. doctor names a loaded watch that
+  runs another binary.
+- **A watch that is not the installed skein says so.** A foreground watch keeps the binary
+  it started with, so after an upgrade it says once that it runs another skein, or that its
+  binary changed since it started, with the step that restarts it. status and doctor name
+  such a watch by its pid and both builds. `up --apply --watch` runs a launchd watch again
+  when it runs another build, an untarred release included.
+- **A stop asks the session that runs, and ends within its bound.** A stand-down, a stop's
+  or the watch's, now asks the session whose process runs in the agent, not only the one its
+  record names: one resumed by hand is said, asked, and recorded from then on. Two sessions
+  running are said, never guessed between. A session in the agent's folder that skein did not
+  start, a person's own, is named and never asked or closed through. A request no hook has
+  read in 2 minutes ends the stop with 75, naming the session it asked, its pid and state,
+  and what the worktree holds unsaved, so a stop on a session that loads no skein hook no
+  longer hangs. Nothing is closed, and the request stays.
+- **A queued `start --fresh` starts fresh.** A fresh start the memory floor or the cap
+  queued was started later as a resume, by the watch or a later `up`. Its queue line now
+  says fresh, and the start that finds room starts it fresh. A queue line an older skein
+  wrote is still read as a resume.
+- **A watch launchd refused for code signing is named.** On macOS the first spawn after
+  `kickstart -k` can be refused by code signing although the binary is valid. skein reads
+  the job back and runs it once more, and doctor names a watch left so, with the one command
+  that starts it.
+- **The roster's clone is kept in step with its origin.** A roster clone behind its origin
+  ran a stale roster and said nothing. status, doctor and check now name it, and the watch
+  fast-forwards a clean one, leaving one with work of its own as it is.
+- **Superset keeps what it can't be sure of.** A workspace whose session skein reads as
+  running is never archived, even when Superset lists no terminal for it. One empty listing
+  no longer forgets the record of a workspace: the record is marked unseen and forgotten only
+  if a later run still doesn't find it, and doctor names it. A setup that could not read
+  Superset ends refused, never "the machine is ready", and a workspace skein leaves says
+  "kept <name>: …, so it is left for a person".
+- **doctor names the file that does not load.** When machine.toml fails to load, doctor
+  says so, not skein.toml.
+- **The README leads with the checksummed release.** It downloads one archive and its
+  checksums, checks it on macOS or Linux, and installs it in one rename.
+- **make secrets brings its own gitleaks.** It installs the pinned version into the clone's
+  `.tools/bin`, so the check passes on a machine whose gitleaks has no version stamp.
+- **The tests inherit nothing of whoever runs them.** A push no longer fails tests because
+  the person or agent pushing has SKEIN_ variables, a `git -c` setting or a TMPDIR under
+  HOME, and two timing tests that failed under load no longer do.
+- **Going back to v0.1.6.** v0.1.6 reads the refusal mark this release writes as unmarked,
+  so after a downgrade the next stop asks again a stand-down it had already been refused.
+
+## v0.1.6 (29 October 2026)
+
+A project now chooses how skein lays out its agents' Superset workspaces, and moves a fleet
+from one layout to another with one config line and one command. Workspaces skein made for
+agents that have left the roster are archived. `skein setup --apply` can now archive Superset
+workspaces, and its plan names each one first. After installing, restart a watch that runs
+under launchd so it uses the new binary, for example
+`launchctl kickstart -k gui/$(id -u)/<the watch's label>`: a watch keeps running the binary
+it started with.
+
+- **`[superset] workspaces` sets the layout.** It is `"clone"`, the default and the layout
+  every agent had before, or `"session"`. An agent can set its own with
+  `superset_workspaces`. `"worktree"` is refused by `skein check`.
+- **The session layout costs Superset no git.** Each agent gets a workspace with no project
+  under Superset's SESSIONS group, tagged `skein:<project>`, with its terminal in the agent's
+  own folder. Superset checks git once per repo, and a session workspace has none to check.
+- **A fleet moves in one step.** Change the key, then run
+  `skein setup --project <name> --apply`, or `skein up --apply`. An idle agent's old workspace
+  is archived at once, and a clone workspace's checkout stays on disk. A running agent is
+  left alone, and its old workspace is archived at its next start. The plan names every
+  archive first. Moving back is the same step. A worktree workspace is never archived.
+- **A running agent is one whose terminal Superset lists.** A Claude session started in a
+  skein workspace some other way may not be listed, so a move can archive its workspace.
+  Read the plan's archive lines before `--apply`.
+- **Workspaces of agents no longer in the roster are archived.** `skein setup --apply` and
+  `skein remove --apply` archive the workspaces skein made for agents that have left the
+  roster. A workspace that carries skein's tag and that skein did not make is named and
+  kept.
+- **`skein doctor` shows each layout and its cost.** It lists the roster's agents by layout,
+  with what each layout costs Superset's host in git, and names any workspace left behind by
+  an agent no longer in the roster.
+
+## v0.1.5 (29 October 2026)
+
+An agent started before v0.1.3 no longer stops every other agent in its project from
+starting. A roster needs no change and machine.toml gains nothing. After installing, restart
+a watch that runs under launchd so it uses the new binary, for example
+`launchctl kickstart -k gui/$(id -u)/<the watch's label>`: a watch keeps running the binary
+it started with.
+
+- **A start is no longer refused because another agent's record has no folder.** Before, while
+  any live agent's record predated the recording of folders (every agent started before
+  v0.1.3), every start in that project was refused with "started before its folder was
+  recorded", whatever folder the start was for, so the orchestrator could not start beside
+  one old session.
+- **The old record's folder is now read from the roster.** It is the folder a start of that
+  agent would use, the same one skein computes today. Only when the roster gives none, and
+  only for a workspace of the worktree type, is the path Superset holds for the workspace used.
+  A local workspace's path is the project's own checkout, not where the session runs, so it is
+  never used.
+- **Nothing is written back to the record.** The record gets its true folder at the agent's
+  next start.
+- **If neither gives a folder, the start is still refused, and says why.** The message names
+  the agent and the reason: the roster has no folder for it, its workspace is a local one,
+  Superset's list of workspaces does not hold it, its worktree workspace has no path, or the
+  list could not be read.
+- **Two agents whose folders are the same still can't run at once.** That is as before, and
+  now holds for an old record too. A resume goes through the same check as a start.
+
+## v0.1.4 (29 October 2026)
+
+skein can now run an agent on another machine through the home-server runner, and the talk window no longer
+opens by itself. A roster needs no change. To use the home-server runner, machine.toml gains a table for the runner
+section. After installing, type `/skein:focus` in an agent's session to keep its notes held
+while you talk to it: nothing holds them for you any more.
+
+- **The home-server runner starts, resumes, closes and reads agents from the roster alone.** A roster entry
+  with `launcher` set to the home-server runner is the whole act: no folder or session is made by hand and
+  nothing is cloned or created on this machine. `skein up` starts the agent in a home-server runner
+  workspace, labelled for its project and name, with parking left to skein. A parked agent
+  is resumed with its conversation kept, never started over, and an agent the home-server runner holds
+  nothing of is never started in its name. skein touches only the sessions that carry its
+  own labels.
+- **The runner's `url` in machine.toml** is the address of the home-server runner, an https address with a host
+  and nothing else. A user, password, query or fragment, a plain-http address or a typo in
+  the section is refused by name when machine.toml is read. skein holds no credential for
+  the home-server runner and never writes machine.toml.
+- **skein runs only in a virtual machine workspace, never on the machine itself.** A host
+  workspace, a backend that can't be read and a task that names no workspace are refused by
+  name, `up` exits 69 and nothing is sent. Only you can turn this off, with the runner's
+  `allow_host = true` in machine.toml (false by default, and a value that isn't true or
+  false is refused). With it on, the plan, `up` and `doctor` say on every run that the host
+  is allowed by that key, and a backend that can't be read is still refused.
+- **doctor and the plan name the caller and what's wrong.** `doctor` says what stands
+  between this machine and the home-server runner in the home-server runner's own words: a device with no grant, an
+  address that doesn't answer, no workspace for the project, or the host itself. It names
+  the caller skein acts as, with its limits when the home-server runner gives them, and `--json` carries
+  it. The plan states the caller once whenever it plans a start. Neither writes anything.
+- **The talk window opens only when you open it.** Type `/skein:focus` in an agent's own
+  session (or `/skein:focus 1h`, `/skein:focus 45m`, up to 8h) and end it with
+  `/skein:unfocus` or by letting it run out. Nothing else opens it any more. Before, skein's
+  own start brief and a background task's notice opened it and held a lead's notes for 30
+  minutes, though you had typed nothing. While you are focused, held notes, parks and stops
+  wait as before and `status` says `with you since 10:52Z until 11:22Z`. `/skein:unfocus`
+  delivers what was held at once.
+- **`[talk] window` is now the length of a bare `/skein:focus`** (30m by default). `"never"`
+  turns focus off. A length that isn't one (`soon`, `30`, `0m`, `1h 30m`) is reported back
+  and opens nothing, and a length over 8h, typed or set as `[talk] window`, is refused with
+  the reason instead of cut to 8h.
+
+## v0.1.3 (28 October 2026)
+
+A roster now runs with no setup step for a person, and skein says so when it holds a start
+back or an agent goes quiet. A roster may add some new optional keys (`idle_notice_after`,
+`standdown_unread_after`, `held_note_ttl`, `[talk] window` and `[gate] land_requires`) but
+none is needed. One machine.toml key changes: `[guards] account_threshold` is replaced by
+`account_reserve`.
+
+- **A start makes everything the agent needs, with no step for a person,** under tmux and
+  Superset. The first start that needs a repo clones it with the git login already on the
+  machine, adds the agent's folder as a git worktree on `skein/<name>`, and copies in the
+  ignored files the repo's `.worktreeinclude` names (an `.env`, say), never over a file
+  that is there. The plan names each step first and a dry run writes nothing. A failed
+  step holds only that start. A folder skein didn't make blocks its start and is never
+  written into. `setup` no longer prints git lines.
+- **Claude's first dialogs no longer wait for a person.** `--apply` records the trust of a
+  repo's main clone in the agent's Claude home before the start that would sit at the
+  dialog, once per clone, and changes nothing else in the file. For bypass permissions it
+  records the acceptance once per home, and only on a Claude version skein has tested
+  (2.1.312); on another version it writes nothing, says so in the plan, doctor and the
+  start's line, and the start goes ahead. A home with no `.claude.json` reads as not
+  trusted, the same as an empty one, and a file holding `null` is refused by name in the
+  dry run as it is in the apply. A dry run, `doctor` and `status` write nothing.
+- **Superset archives an agent's workspace only after a clean, pushed stand-down.** An
+  agent that is dirty, has unpushed commits or never stood down is not archived, and the
+  refusal says which. A second agent is refused in a folder another live agent already
+  runs in, naming that agent. A stop whose session ended while it waited now closes with
+  the handle it began with, instead of failing and leaving the agent held.
+- **doctor reads each roster repo's git access, and `up` exits 69 when a start is
+  blocked.** A missing git login is one finding with who it blocks, where the login is
+  set and git's own words, with any token left out. The plan folds blocked starts that
+  share it into one line and plans no clone for them. A repo that can't be asked counts
+  as blocked, and doctor exits 69 for it.
+- **After a reboot, agents a crash killed restart.** An on-demand agent whose pane the
+  host's reboot left dead is restarted, resuming where `resume_max` allows, instead of
+  being put to sleep. The plan says the host rebooted, when, and that no end was
+  recorded. An unreadable boot time keeps the old sleep and says it was unread.
+- **Idle notices.** With `idle_notice_after` set, a lead idle at its prompt while its team
+  is parked, asleep or idle (or has notes held) is told to the agent it reports to, and so
+  is an engineer idle with nothing waiting. Once per idle spell, and unset tells no one.
+- **An unread stand-down no longer blocks park forever.** An idle agent takes no turn, so
+  it never read the request. Past `standdown_unread_after` (10m by default, `"never"`
+  keeps the block) a park goes ahead, says the request went unread and for how long, and
+  keeps the conversation and worktree. `status` shows a pending request with its age.
+- **An optional verdict gate on landing.** A push to the default branch is read for its
+  tree and checked against the E2E verdicts. With no verdict the push goes through and
+  the gate records it. With `[gate] land_requires = "verdict"` it is denied, naming the
+  nearest commit that has one. A push the gate can't read counts as having no verdict.
+- **A held note is no longer lost in silence.** The sender and the agent's lead are told
+  when a note waits past `held_after`. `skein send NAME --held` lists held notes and
+  `--withdraw ID --apply` takes one back. A newer note to the same ticket replaces it, and
+  one is dropped when its ticket closes or changes milestone, or after `held_note_ttl`
+  (12h by default). Every drop is logged with its reason and the sender is told.
+- **An agent you are talking to is left alone.** While your own turn is inside `[talk]
+  window` (30m by default, `"never"` turns it off), its timeouts and parks leave it, and
+  a park, stop or note from another agent waits or exits 75. `status` says `with you
+  since 10:52Z, until 11:22Z`. Nothing is dropped.
+- **The account guard holds a start only when every account is at the reserve.**
+  `[guards] account_reserve` (95 by default) replaces `account_threshold`, which a
+  machine.toml can no longer set. The hold names the window and the date its limit resets.
+- **A session held outside skein is called held, not queued.** The plan, `status` and the
+  watch name the other process and its pid, and the watch tells the lead and you once.
+  The brief now tells agents to send through `skein send` first.
+- **Times skein says are UTC with a Z,** and the watch's round line carries its date.
+- **A wait with no session yet is dated from this start,** not from an earlier session's
+  last event.
+- **A close keeps the links of the session's last answer** in the run log, once each, at
+  most 20. The answer's words are never kept.
+- **An outside session's panel opens in the view** and offers no start for it. A push that
+  only deletes branches or tags runs no gate.
+- **Underneath:** one gathering of what status and the view read (the second move to a layered
+  layout), the register as one file per row so parallel branches don't conflict, the
+  view's gate holding files to 300 lines with no `any` and no raw pixel sizes, its
+  component rules and axe checks, the Linux pictures kept in step with the Mac's, the
+  tests reading the machine file they are given, a roster's common phrase no longer
+  tripping the repo-name guard in a research note, and designs 011 and 012 written down.
+
+## v0.1.2 (26 October 2026)
+
+Fixes for a fleet's second day, and a release now builds itself. Nothing to change in a
+roster.
+
+- **`skein stop` takes several names,** and `--all` leaves out the agent that runs it, so
+  a lead can stop its team from its own session.
+- **A message to a sleeping agent isn't lost on its wake.** The inbox moves on only after
+  the hook has written the wake (a stopgap; the full fix is v0.2.1).
+- **status and park read a woken agent as it is,** not as unknown until Claude exits, and
+  an agent's context is read from its own session, not the newest one in a shared folder.
+- **plan counts what a stop holds down.** Agents that `up --apply` will start again are
+  counted as starts, not "0 to start".
+- **A pushed branch runs the fast checks.** The pre-push hook runs the full `make check`
+  only for main and release tags, and skips it for a tree already proven.
+- **Releases build in GitHub Actions** from a pushed `v*` tag. A guard refuses a tag that
+  isn't an annotated `vX.Y.Z` on main with an entry here, and the Linux tests run at the
+  tag before anything is published. Ordinary pushes run no CI.
+- **The guard against private names reads every repo a roster names,** and the demo world and its reference
+  name only made-up repos and folders.
+- **Underneath:** the view's transcript reads from the index (schema 2.1), the index's
+  tests fit their race budget, the heavy-job guard matches each part of a command chain,
+  the browser tests run on their own state folder and clean it up, and the view's fonts
+  are bundled.
+
+## v0.1.1 (26 October 2026)
+
+Fixes for what a fleet ran into on its first nights. Nothing to change in a roster.
+
+- **A long message to a sleeping agent arrives whole.** A held message over the note limit
+  was cut at 1,000 characters and the rest lost. It's now kept in full beside the inbox,
+  and the note points to it. The sender is told where it went.
+- **No false stall notices.** An instruction answered in text, with a turn end, no longer
+  reads as a stall, and neither does a turn with background tasks running. A notice that
+  does fire says what it saw.
+- **The watch stops re-closing agents that are gone.** An exited agent that was already
+  closed was closed again every round, and each round's write woke the next, so
+  `runs.jsonl` grew without end. It's now left alone.
+- **A stale lock on another branch no longer holds every start.** Reading the phase
+  fetches only the default branch, not every ref.
+- **A failed clone fetch is said.** status, doctor and the brief name a project clone that
+  can't fetch. doctor's line for a stale lock under `refs/` moves it out of the ref tree,
+  so following it no longer breaks the next fetch.
+- **No notify channel is said.** plan and doctor warn when `machine.toml` sets no
+  `[notify]`, instead of every notice to the operator failing silently.
+- **A wait is named by what the hook saw.** A notice no longer says "dialog open" for an
+  agent idle at its prompt. It names the prompt, a permission request with its tool, or a
+  question.
+- **The board's labels are as wide on Linux as on a Mac,** and the index is schema 2.1:
+  received messages, backgrounds, starts and a send's end.
+- **Underneath:** the first move to a layered layout: the kernel, the stores' new homes, a layer
+  test that only lets the baseline shrink, and what only tests use moved under
+  `internal/tooling`. A parity pass that matches its stamp no longer dirties the tree.
+
+## v0.1.0 (25 October 2026)
+
+The first release. skein runs a project's Claude Code agents from one roster, through tmux
+or Superset, on macOS and Linux.
+
+- **One roster.** `skein.toml` names each agent, its kind, its team and who it reports to;
+  `kinds/<kind>.toml`, `agents/<name>.toml` and `~/.config/skein/machine.toml` hold the
+  rest, and `skein config show NAME` says where each value came from. `skein add` writes a
+  new agent with its model, effort and context in one command.
+- **Plan, then apply.** `plan`, `up` and `up --watch` compare the roster with what runs and
+  close the gap; nothing changes without `--apply`, and a dry run at a terminal asks
+  before it applies. `start`, `run`, `stop`, `park`, `send`, `release`, `setup` and `job`
+  are built.
+- **Guards on every start.** The cap, a team's share, a kind's max, the phase, the
+  machine's cap, its memory and the account are checked in that order, and a start that
+  can't be read refuses. A start that waits for room says which idle agents it would park
+  to make it. A resume into a session another live process holds waits until it's free.
+- **Stops that lose nothing.** An agent stops only after it stands down clean and pushed;
+  a park closes an idle session and keeps its worktree and conversation for its next
+  start.
+- **Briefed and guarded sessions.** Each session skein starts is told who it is, what it
+  is responsible for and what it was last doing, and skein's hooks hold the push gate and
+  the ask guard. Notes sent to a sleeping agent wake it.
+- **Status from Claude itself.** Busy, idle or waiting is what Claude Code reports; what
+  can't be read says unread, never idle. `skein doctor` names stale git locks, contract
+  mismatches and settings it can't read, with the fix for each.
+- **The view.** `skein view` serves a read-only page on loopback: the fleet as a board and
+  a list, each agent's panel, the accounts, the queue and the sessions skein didn't start.
+  The list filters by state and groups by team or by state, and an agent that can't start
+  says why it waits.
+  An answer waits at most 800 ms for a transcript still being read; that agent's context
+  and tokens show as unread, with the reason, until the read finishes.
+- **Heavy jobs take turns.** `skein job` gives a machine's heavy runs a slot each, waiters
+  in order.

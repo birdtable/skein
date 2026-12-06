@@ -1,0 +1,1 @@
+internal/domain/brief/brief.go 2

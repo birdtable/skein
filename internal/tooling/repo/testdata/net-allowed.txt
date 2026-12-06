@@ -1,0 +1,4 @@
+# What may reach the network outside internal/adapters (7.7 rule 3, ruling 19): one line a
+# use, the file, the name it makes and why. The list only shrinks: a line whose file makes
+# no such name, or a line with no reason, is a fault (rule03_test.go).
+internal/view/probe.go http.Client a one-second probe of the loopback view, to say whether one already answers on its address

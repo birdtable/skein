@@ -1,0 +1,12 @@
+doctor_licence.go accounts.Differs
+doctor_licence.go accounts.Features
+doctor_licence.go accounts.Features
+doctor_licence.go accounts.FromDefault
+doctor_licence.go accounts.FromDefault
+doctor_licence.go accounts.HasPolicy
+doctor_licence.go accounts.Home
+doctor_licence.go accounts.Home
+doctor_licence.go accounts.PolicyFile
+doctor_licence.go accounts.PolicyFile
+doctor_licence.go accounts.ReadFeatures
+doctor_licence.go accounts.ReadFeatures

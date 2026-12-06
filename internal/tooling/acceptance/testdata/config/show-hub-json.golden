@@ -1,0 +1,150 @@
+exit 0
+--- stdout
+{
+  "schema": 1,
+  "project": "acme",
+  "agent": "hub",
+  "kind": "orchestrator",
+  "runtime": "claude",
+  "skein": "0.1",
+  "summary": "Delivery: tickets in, dispatched through the leads, verified before they close.",
+  "model": "opus",
+  "effort": "high",
+  "context": 400000,
+  "contextMax": 400000,
+  "allow": [
+    "Read",
+    "Grep",
+    "Bash(gh *)"
+  ],
+  "deny": [],
+  "mcp": [
+    "github"
+  ],
+  "mcpDeny": [
+    "notes"
+  ],
+  "addDirs": [],
+  "plugins": [],
+  "priority": 0,
+  "idleTimeout": "never",
+  "remoteControl": true,
+  "instructions": [
+    {
+      "level": "machine",
+      "path": "machine.md",
+      "digest": "3fec255cf7f738e7f647cec31f307e8c2f4bb526d232ac989fb968585889940a",
+      "bytes": 91
+    },
+    {
+      "level": "project",
+      "path": "skein.md",
+      "digest": "cfc0a246567ac10219ac15d2e750576fe6dee5eccf265f8e47a0f5f16c3835e4",
+      "bytes": 76
+    },
+    {
+      "level": "kind",
+      "path": "kinds/orchestrator.md",
+      "digest": "2312397b31f94fbf5d3467f35c3c749da1acff68156dc04839c38bdb66bb8b89",
+      "bytes": 88
+    }
+  ],
+  "limits": {
+    "cap": 8
+  },
+  "hash": "2850a24de85e",
+  "sources": {
+    "allow": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 5
+      }
+    ],
+    "cap": [
+      {
+        "level": "machine",
+        "file": "machine.toml",
+        "line": 2
+      }
+    ],
+    "context": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 3
+      }
+    ],
+    "context_max": [
+      {
+        "level": "machine",
+        "file": "machine.toml",
+        "line": 13
+      }
+    ],
+    "effort": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 2
+      }
+    ],
+    "idle_timeout": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 6
+      }
+    ],
+    "mcp": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 4
+      }
+    ],
+    "mcp_deny": [
+      {
+        "level": "machine",
+        "file": "machine.toml",
+        "line": 14
+      }
+    ],
+    "model": [
+      {
+        "level": "kind",
+        "file": "kinds/orchestrator.toml",
+        "line": 1
+      }
+    ],
+    "remote_control": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
+    "runtime": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
+    "skein": [
+      {
+        "level": "project",
+        "file": "skein.toml",
+        "line": 4
+      }
+    ],
+    "summary": [
+      {
+        "level": "agent",
+        "file": "skein.toml",
+        "line": 44
+      }
+    ]
+  }
+}
+--- stderr

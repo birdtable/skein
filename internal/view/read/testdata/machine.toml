@@ -1,0 +1,11 @@
+cap = 12
+
+[profiles.mini]
+ram      = "64G"
+cores    = 10
+reserve  = "12G"
+headroom = 0.15
+swap     = "none"
+
+[profiles.here]
+ram = "auto"

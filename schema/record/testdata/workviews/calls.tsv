@@ -1,0 +1,15 @@
+id	session_id	seq	at	model	tokens_in	tokens_out	thinking_out	cache_read	cache_5m	cache_1h	web_searches	service_tier	speed	sidechain	branch	prompt_id	requested_model	effort	stop_reason	duration_ms	source_id	at_offset
+k1	m1	1	1795132860000	m-a	100	50	10	1000	200	300	1	standard	normal	0	main	q1	m-a	high	end_turn	1200	1	401
+k2	m1	2	1795133400000	m-a	120	60	0	1500	0	400	0	priority	NULL	0	main	q1	NULL	high	end_turn	NULL	1	402
+k3	m1	3	1795136100000	m-a	90	30	5	800	10	20	0	NULL	NULL	0	skein/b2	NULL	NULL	NULL	tool_use	NULL	1	403
+k4	m1	4	1795137300000	m-b	80	40	0	0	50	0	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	404
+k5	m1	5	1795138500000	m-a	10	5	0	0	7	9	2	NULL	fast	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	405
+k6	m2	1	1795140300000	m-a	1	2	0	3	4	5	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	406
+k7	m2	2	1795141200000	m-z	1	2	0	3	4	5	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	407
+k8	h1	1	1795132860000	m-a	5	5	0	5	5	5	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	408
+k9	h1	2	1795135500000	m-a	6	6	0	6	6	6	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	409
+k10	sa1	1	1795134660000	m-a	7	7	0	7	7	7	0	NULL	NULL	1	NULL	NULL	NULL	NULL	end_turn	NULL	1	410
+k11	sa2	1	1795135260000	m-a	8	8	0	8	8	8	0	NULL	NULL	1	NULL	NULL	NULL	NULL	end_turn	NULL	1	411
+k12	p1	1	1795133460000	m-a	9	9	0	9	9	9	0	NULL	NULL	0	NULL	NULL	NULL	NULL	end_turn	NULL	1	412
+k13	sa3	1	1795134060000	m-a	10	10	0	10	10	10	0	NULL	NULL	1	NULL	NULL	NULL	NULL	end_turn	NULL	1	413
+k14	sa4	1	1795135860000	m-a	11	11	0	11	11	11	0	NULL	NULL	1	NULL	NULL	NULL	NULL	end_turn	NULL	1	414

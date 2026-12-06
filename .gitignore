@@ -1,0 +1,17 @@
+/skein
+/dist/
+/.tools/
+/coverage.out
+
+# The page make page copies in for the binary to embed: all but the placeholder,
+# which a fresh clone builds with (internal/surfaces/view/web)
+/internal/surfaces/view/web/dist/*
+!/internal/surfaces/view/web/dist/placeholder.txt
+# The page's old path, before it moved under internal/surfaces: a build left
+# there from before the move is never committed (#644)
+/internal/view/web/
+/.cache/
+
+# The licences of what the binary links, written by make licences at a release (#3457)
+/THIRD_PARTY_NOTICES
+/.task/

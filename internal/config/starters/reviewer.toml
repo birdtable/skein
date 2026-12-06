@@ -1,0 +1,8 @@
+# skein's starter reviewer: a throwaway that reads one branch and reports.
+# It runs in the roster repo: run refuses worktree = true.
+summary  = "Reviews one branch and reports what it found."
+effort   = "high"
+context  = 200_000
+mcp      = []
+max      = 2
+ttl      = "45m"

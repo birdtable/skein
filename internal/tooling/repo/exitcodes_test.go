@@ -1,0 +1,203 @@
+package repo
+
+import (
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+)
+
+// exitDoc is docs/exit-codes.md as skein's table of endings writes it: the
+// table, then what became of the old codes.
+func exitDoc() string {
+	var b strings.Builder
+	b.WriteString(`# Exit codes
+
+<!-- Written from internal/kernel/ending by TestExitCodesDocumented, which fails
+while the two differ. SKEIN_GOLDEN=write go test ./internal/tooling/repo
+-run '^TestExitCodesDocumented$' writes it again. -->
+
+Every skein command ends on one kind of skein's table (` + "`internal/kernel/ending`" + `,
+checked by go-run/exit): a closing word a person reads and a code a script
+branches on. The code says what a script can do next, and the word tells
+apart the kinds that share one. ` + "`skein --help`" + ` ends on the same table, on one
+line.
+
+| Code | Word | Meaning |
+|---|---|---|
+`)
+	for _, k := range ending.Kinds() {
+		fmt.Fprintf(&b, "| %d | %s | %s |\n", k.Code, k.Word, ending.Meaning(k.Name))
+	}
+	b.WriteString(`
+## The old codes
+
+Until #3453, skein exited with sysexits' codes, and a script that branched on
+them reads these instead:
+
+| Was | Now |
+|---|---|
+| 2, drift: ` + "`plan`" + ` or ` + "`config diff`" + ` found a difference | 1, failed, with the difference printed |
+| 64, usage | 2, usage |
+| 69, a reading not taken | 1, failed |
+| 75, refused | 5, refused, or 3, busy, where another run holds what this one needs |
+| 78, skein.toml does not pass | 4, not ready, with the line to type; 1, failed, from ` + "`skein check`" + ` |
+`)
+	return b.String()
+}
+
+// docs/exit-codes.md is skein's table of endings, written from it: each kind
+// with its code, its word and its meaning, and nothing the table does not
+// hold.
+//
+// What it costs when this fails: a script written from the doc branches on a
+// code skein no longer exits with, or misses one it does.
+func TestExitCodesDocumented(t *testing.T) {
+	t.Parallel()
+	path := filepath.Join("..", "..", "..", "docs", "exit-codes.md")
+	want := exitDoc()
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.WriteFile(path, []byte(want), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	b, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != want {
+		t.Errorf("docs/exit-codes.md is not skein's table of endings: SKEIN_GOLDEN=write go test ./internal/tooling/repo -run '^TestExitCodesDocumented$' writes it")
+	}
+}
+
+// numberedExits is each place in src where an exit code is a number other
+// than 0: what a function returns last, where it returns an int, and what
+// os.Exit, exitErr or exitCode is given. A code comes from the table
+// by its kind.
+func numberedExits(name string, src []byte) ([]string, error) {
+	return numberedExitsBut(name, src, nil)
+}
+
+// numberedExitsBut is numberedExits, leaving out the functions counts names,
+// whose int is a count and no exit code; each one it saw is marked true.
+func numberedExitsBut(name string, src []byte, counts map[string]bool) ([]string, error) {
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, name, src, 0)
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	number := func(e ast.Expr) bool {
+		lit, ok := e.(*ast.BasicLit)
+		return ok && lit.Kind == token.INT && lit.Value != "0"
+	}
+	for _, d := range f.Decls {
+		fn, ok := d.(*ast.FuncDecl)
+		if !ok || fn.Body == nil || fn.Type.Results == nil {
+			continue
+		}
+		res := fn.Type.Results.List
+		if id, ok := res[len(res)-1].Type.(*ast.Ident); !ok || id.Name != "int" {
+			continue
+		}
+		if _, ok := counts[fn.Name.Name]; ok {
+			counts[fn.Name.Name] = true
+			continue
+		}
+		ast.Inspect(fn.Body, func(n ast.Node) bool {
+			if _, lit := n.(*ast.FuncLit); lit {
+				return false
+			}
+			if r, ok := n.(*ast.ReturnStmt); ok && len(r.Results) > 0 && number(r.Results[len(r.Results)-1]) {
+				out = append(out, fmt.Sprintf("%s: %s returns a number", fset.Position(r.Pos()), fn.Name.Name))
+			}
+			return true
+		})
+	}
+	ast.Inspect(f, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok || len(c.Args) != 1 || !number(c.Args[0]) {
+			return true
+		}
+		switch fun := c.Fun.(type) {
+		case *ast.SelectorExpr:
+			if x, ok := fun.X.(*ast.Ident); ok && x.Name == "os" && fun.Sel.Name == "Exit" {
+				out = append(out, fmt.Sprintf("%s: os.Exit is given a number", fset.Position(c.Pos())))
+			}
+		case *ast.Ident:
+			if fun.Name == "exitErr" || fun.Name == "exitCode" {
+				out = append(out, fmt.Sprintf("%s: %s is given a number", fset.Position(c.Pos()), fun.Name))
+			}
+		}
+		return true
+	})
+	return out, nil
+}
+
+// No command makes its exit code from a number: each one comes from skein's
+// table by its kind (#3453), so the table, the doc and the binary say the
+// same thing.
+//
+// What it costs when this fails: a command exits 75 again, a code the table
+// does not hold and no script reading docs/exit-codes.md knows.
+func TestNoExitCodeIsANumber(t *testing.T) {
+	t.Parallel()
+	plant := []byte("package cmd\n\nimport \"os\"\n\nfunc Stop() int { return 75 }\nfunc proven() int { return 1 }\nfunc Main() { os.Exit(64) }\n")
+	got, err := numberedExits("plant.go", plant)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(got) != 3 || !strings.Contains(got[0], "Stop returns a number") || !strings.Contains(got[1], "proven returns a number") ||
+		!strings.Contains(got[2], "os.Exit is given a number") {
+		t.Fatalf("the plant's numbered exits read as %q, want Stop's and proven's returns and os.Exit's argument", got)
+	}
+	// counts are the functions of the surface whose int is a count, not an
+	// exit code. The list only shrinks: a name no file holds any more fails.
+	counts := map[string]bool{
+		"viewUnit": false, // how many of the view agent's steps failed, which setup adds to its own
+	}
+	seen := 0
+	// where a command's exit code is made: the command files, the tree that
+	// runs them, and main
+	for _, dir := range []string{
+		filepath.Join("..", "..", "cli", "cmd"),
+		filepath.Join("..", "..", "surfaces", "cli", "root"),
+		filepath.Join("..", "..", "..", "cmd", "skein"),
+	} {
+		files, err := filepath.Glob(filepath.Join(dir, "*.go"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, f := range files {
+			if strings.HasSuffix(f, "_test.go") {
+				continue
+			}
+			src, err := os.ReadFile(f)
+			if err != nil {
+				t.Fatal(err)
+			}
+			seen++
+			found, err := numberedExitsBut(f, src, counts)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, s := range found {
+				t.Errorf("%s: give it the table's code by kind, ending.Code or ending.As", s)
+			}
+		}
+	}
+	if seen == 0 {
+		t.Fatal("no file of the command surface was read, so this checked nothing")
+	}
+	for name, found := range counts {
+		if !found {
+			t.Errorf("%s is listed as a count, and no function of the surface has that name now: take it off the list", name)
+		}
+	}
+}

@@ -1,0 +1,7 @@
+# builder-2's [runtime.claude] block: every key Claude owns, each a value it
+# takes.
+permission_mode = "acceptEdits"
+cross_session_inbound = "accept"
+remote_control = true
+chrome = false
+plugins = ["review@acme", "notes@acme"]

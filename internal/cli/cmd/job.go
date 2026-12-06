@@ -1,0 +1,166 @@
+package cmd
+
+// job, the machine's heavy-job slots. The agent-facing
+// interface:
+//
+//	skein job <name> -- <command…>   wait for a slot, run the command holding it, exit with its status
+//	skein job                        every job's slots: who holds each, since when, and who waits
+//
+// and skein's plugin's PreToolUse hook (internal/hook, MachineJobs) denies a
+// bare command a job needs, naming the wrapper; it fails open.
+//
+// The slot is held by skein job alone, never passed to its command, so a crash
+// or a kill -9 frees it at once, and otherwise until every process of the
+// command's tree has exited. Waiting costs wall time and no tokens. E2E goes
+// first (first = ["e2e"] unless a job names its own), from any project, then
+// whoever asked first: the queue is the machine's, and skein job prints each
+// job's rule and why each waiter is where it is. Jobs a [pools.<name>] names
+// share its slots and one queue, and a run carries only its own job's
+// commands.
+
+import (
+	"cmp"
+	"context"
+	"errors"
+	"fmt"
+	"maps"
+	"os"
+	"os/signal"
+	"slices"
+	"strings"
+	"syscall"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/jobtake"
+	"github.com/birdtable/skein/internal/app/owners"
+	"github.com/birdtable/skein/internal/jobs"
+	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// JobOptions are job's arguments.
+type JobOptions struct {
+	Name string
+	Argv []string
+	JSON bool
+}
+
+// Job runs o.Argv holding one of o.Name's slots, or with no name lists
+// every job's slots.
+func Job(d paths.Dirs, o JobOptions) int {
+	all, err := jobs.Machine(d)
+	if err != nil {
+		return ending.As(ending.NotReady, ui.Die("%v", err))
+	}
+	if o.Name == "" {
+		return jobList(d, all, o.JSON)
+	}
+	j, ok := all[o.Name]
+	if !ok {
+		have := slices.Sorted(maps.Keys(all))
+		return ending.As(ending.Usage, ui.Die("machine.toml has no [jobs.%s]; it has %s", o.Name, cmp.Or(strings.Join(have, ", "), "none")))
+	}
+	if len(o.Argv) == 0 {
+		return ending.As(ending.Usage, ui.Die("give the command after --: skein job %s -- npm test", o.Name))
+	}
+	if n, ok := jobs.Outside(all, o.Name, o.Argv); ok {
+		// one wrapper holds one job's slots: a heavy-test run never rides in a check slot
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s needs the %s job's slot, not %s's: run it as skein job %s -- %s", n.Part, n.Job, o.Name, n.Job, n.Part))))
+	}
+	dir, err := jobs.DirOf(d, o.Name, j)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%v", err))
+	}
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	// a slot file is read by every agent on the machine, so it holds the command masked (#3395)
+	command, masked := jobs.MaskedCommand(o.Argv)
+	s := jobs.Spec{Dir: dir, Slots: j.Slots, Holder: jobs.Holder{Job: o.Name, Project: project, Agent: agent, Kind: kind,
+		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command}}
+	// job's own lines go where its command's stderr goes
+	_, errOut := Console().Passthrough()
+	tellf := func(format string, a ...any) { _, _ = fmt.Fprintf(errOut, format, a...) } //nolint:errcheck // a stderr that fails has no one to tell
+	if masked > 0 {
+		tellf("skein: %s\n", jobs.MaskedNote(masked))
+	}
+	mine := s.Holder
+	// the waiter is told its place, who is ahead, and why it is there
+	s.Waiting = func(held, ahead []jobs.Holder) {
+		tellf("skein: %s; it %s (in turn: %s)\n", jobs.QueuedLine(j.Queue(o.Name), mine.Project, held, ahead), jobs.Why(j, mine), jobs.Order(j))
+	}
+	take := jobtake.Ask(d, project, agent, o.Name, command)
+	h, err := jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
+	}
+	if waited := take.Taken(); waited > time.Second {
+		tellf("skein: %s slot %d, after %s\n", o.Name, h.Slot, waited.Round(time.Second))
+	}
+	stop() // the command gets the signals now, through HoldJob
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut}, h.RecordTree)
+	take.Release(h.Release, tellf)
+	if err != nil {
+		tellf("skein: %v\n", err)
+	}
+	return code
+}
+
+// JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).
+func JobStop(d paths.Dirs, name string, apply bool) int {
+	who := jobs.Caller(os.Getenv)                                          //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
+	lines, err := jobs.StopRuns(context.Background(), d, name, who, apply) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	for _, l := range lines {
+		con.Info("%s", l)
+	}
+	switch {
+	case errors.Is(err, jobs.ErrMachine):
+		return ending.As(ending.NotReady, ui.Die("%v", err))
+	case errors.Is(err, jobs.ErrSessionID), errors.Is(err, jobs.ErrNoJob):
+		return ending.As(ending.Usage, ui.Die("%v", err))
+	case err != nil:
+		return ending.As(ending.Refused, ui.End(ui.Refused(err.Error())))
+	case who.Agent == "" && !apply:
+		return ui.End(ui.NeedsYou("dry run, nothing stopped", applyLine(strings.TrimSpace("skein job stop "+name)+" --apply")))
+	}
+	return ui.End(ui.Done(plural(len(lines), "run", "runs") + " stopped"))
+}
+
+// jobList prints every job's slots and its queue, read now: a pool's once,
+// as one queue, naming its jobs, and each agent with its lead and roster.
+// --json keeps a key per job, each its pool's slots where it is in one,
+// the pools where there are any, and each agent's owner under "owners".
+func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
+	qs, err := jobs.Queues(d, all)
+	masked := jobs.MaskQueues(qs) // a slot file an older skein wrote holds its command raw until released
+	book := owners.New(d)         // each agent's lead and roster: a holder may be another project's (#3607)
+	switch {
+	case errors.Is(err, jobs.ErrSlotsUnread):
+		return ending.As(ending.Failed, ui.Die("%v", err))
+	case err != nil:
+		return ending.As(ending.NotReady, ui.Die("%v", err))
+	case asJSON:
+		return printJSON(book.Into(jobs.Listing(qs), jobs.Everyone(qs)))
+	case len(qs) == 0:
+		con.Log("%s", con.Note("machine.toml has no [jobs]: nothing waits for a slot"))
+		return 0
+	}
+	for _, q := range qs {
+		st := q.Status
+		con.Log("%s", con.Bold(q.Title())+con.Note(fmt.Sprintf(": %d of %d slots free, %d waiting; in turn: %s", st.Free, q.Rule.Slots, len(st.Waiting), jobs.Order(q.Rule))))
+		for _, h := range st.Holders {
+			con.Info("%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command))
+		}
+		for i, h := range st.Waiting {
+			con.Info("%s%s%s", con.Column(ordinal(i+1), 10), con.Column(h.Who(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+", "+q.Why(h)+": "+q.Asked(h)+h.Command))
+		}
+	}
+	if masked > 0 {
+		con.Log("%s", con.Note(jobs.MaskedNote(masked)))
+	}
+	return 0
+}

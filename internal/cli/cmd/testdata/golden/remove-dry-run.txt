@@ -1,0 +1,8 @@
+  would remove     lead from skein.toml  lead = { kind = "lead", team = "core", repo = "me/tidy" }
+  would remove     [teams.core] from skein.toml  fewer than two agents are no team, and a team of one has no lead
+  would set        builder's team in skein.toml  builder = { kind = "builder", repo = "me/tidy" }
+  builder keeps its name, its worktree <data>/skein/tidy/agents/builder and no session yet, so its first start is fresh: config 2f97f488d647 unchanged, so nothing restarts
+  left as they are, for a person to delete when nothing needs them: kinds/lead.toml, which no agent is of now
+
+  needs you  dry run, nothing written
+    skein remove lead --apply

@@ -1,0 +1,1 @@
+internal/registry facts

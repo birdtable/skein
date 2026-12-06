@@ -1,0 +1,7 @@
+action approve
+run    skein approve d-1
+exit   2
+--- stdout
+--- stderr
+error: unknown command "approve" for "skein"
+--- ledger

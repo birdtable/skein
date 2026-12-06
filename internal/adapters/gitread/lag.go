@@ -1,0 +1,180 @@
+package gitread
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/dustin/go-humanize/english"
+)
+
+// ErrNotARepo is a folder in no git working tree.
+var ErrNotARepo = errors.New("not in a git working tree")
+
+// ErrNoDefault is a clone whose origin sets no default branch (origin/HEAD).
+var ErrNoDefault = errors.New("its origin sets no default branch")
+
+// A Lag is how a clone's checkout stands against its origin's default
+// branch, as last fetched (B-665): read so a roster clone that fell behind
+// what people pushed to it is caught up, or named.
+type Lag struct {
+	// Default is origin's default branch, "main" for origin/HEAD at
+	// origin/main, and Branch the one the checkout has, "" when detached.
+	Default, Branch string
+	// Behind and Ahead are the commits origin/HEAD has that HEAD has not,
+	// and the other way.
+	Behind, Ahead int
+	// Commits are the ones it is behind, newest first, "<short> <subject>".
+	Commits []string
+	// Dirty are the tracked paths the checkout has changed. Untracked
+	// files are not counted: a fast-forward leaves them where they are.
+	Dirty []string
+}
+
+// FastForward is whether the checkout can move to origin/HEAD with
+// nothing of its own lost: behind, on the default branch, with nothing
+// committed origin lacks and no tracked path changed.
+func (l Lag) FastForward() bool {
+	return l.Behind > 0 && l.Ahead == 0 && len(l.Dirty) == 0 && l.Branch != "" && l.Branch == l.Default
+}
+
+// Diverged is a checkout behind origin with commits of its own.
+func (l Lag) Diverged() bool { return l.Behind > 0 && l.Ahead > 0 }
+
+// Why is why a checkout that is behind does not fast-forward, "" when it
+// can or is not behind: commits of its own, then Obstacles.
+func (l Lag) Why() string {
+	if l.Behind == 0 || l.FastForward() {
+		return ""
+	}
+	var why []string
+	if l.Ahead > 0 {
+		why = append(why, fmt.Sprintf("it has diverged from origin/%s, with %d commit%s of its own", l.Default, l.Ahead, english.PluralWord(l.Ahead, "", "s")))
+	}
+	return strings.Join(append(why, l.Obstacles()...), ", and ")
+}
+
+// Obstacles are what keeps a checkout from fast-forwarding besides
+// commits of its own: another branch or a detached HEAD, and the tracked
+// paths it has changed.
+func (l Lag) Obstacles() []string {
+	var why []string
+	switch {
+	case l.Branch == "":
+		why = append(why, "its HEAD is detached")
+	case l.Branch != l.Default:
+		why = append(why, fmt.Sprintf("it has %s checked out, not %s", l.Branch, l.Default))
+	}
+	if len(l.Dirty) > 0 {
+		verb := "is"
+		if len(l.Dirty) > 1 {
+			verb = "are"
+		}
+		why = append(why, fmt.Sprintf("%s %s changed and not committed", strings.Join(l.Dirty, ", "), verb))
+	}
+	return why
+}
+
+// Toplevel is the folder of the working tree dir is in: the clone, or the
+// linked worktree, a file in dir belongs to. ErrNotARepo is a folder in
+// none; any other error is git's, which could not tell.
+func Toplevel(ctx context.Context, dir string) (string, error) {
+	out, err := read(ctx, ShortTimeout(), dir, "rev-parse", "--show-toplevel")
+	if err != nil && strings.Contains(err.Error(), "not a git repository") {
+		return "", fmt.Errorf("%s: %w", dir, ErrNotARepo)
+	}
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// GitDir is the absolute folder of dir's own git files: where its
+// index.lock is, for a worktree its own folder under the common one.
+func GitDir(ctx context.Context, dir string) (string, error) {
+	out, err := read(ctx, ShortTimeout(), dir, "rev-parse", "--absolute-git-dir")
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
+// LagOf reads clone's Lag against origin/HEAD as last fetched: it fetches
+// nothing and changes nothing. ErrNoDefault is a clone whose origin sets no
+// default branch, which has nothing to be behind; any other error is a
+// reading that failed.
+func LagOf(ctx context.Context, clone string) (Lag, error) {
+	limit := ShortTimeout()
+	def, ok := defaultBranchName(ctx, limit, clone)
+	if !ok {
+		// no origin/HEAD, or no repository to have one: git says which
+		if _, err := read(ctx, limit, clone, "rev-parse", "--absolute-git-dir"); err != nil {
+			return Lag{}, err
+		}
+		return Lag{}, fmt.Errorf("%s: %w", clone, ErrNoDefault)
+	}
+	l := Lag{Default: def}
+	if out, err := read(ctx, limit, clone, "rev-parse", "--symbolic-full-name", "HEAD"); err == nil {
+		// refs/heads/<name> for a branch; HEAD, a detached one, names none
+		l.Branch = strings.TrimPrefix(strings.TrimSpace(string(out)), "refs/heads/")
+		if l.Branch == "HEAD" {
+			l.Branch = ""
+		}
+	}
+	out, err := read(ctx, limit, clone, "rev-list", "--left-right", "--count", "HEAD..."+DefaultRef)
+	if err != nil {
+		return Lag{}, err
+	}
+	counts := strings.Fields(string(out))
+	if len(counts) != 2 {
+		return Lag{}, fmt.Errorf("git rev-list --count answered %q", strings.TrimSpace(string(out)))
+	}
+	if l.Ahead, err = strconv.Atoi(counts[0]); err != nil {
+		return Lag{}, err
+	}
+	if l.Behind, err = strconv.Atoi(counts[1]); err != nil {
+		return Lag{}, err
+	}
+	if l.Behind > 0 {
+		if out, err = read(ctx, limit, clone, "rev-list", "--no-commit-header", "--format=%h %s", "HEAD.."+DefaultRef); err != nil {
+			return Lag{}, err
+		}
+		l.Commits = lines(out)
+	}
+	// The tracked paths that differ, through gitrun (#3517): Status refuses a
+	// filter the clone's configuration defines before git status runs it.
+	g, err := statusGit(limit)
+	if err != nil {
+		return Lag{}, err
+	}
+	st, err := g.Status(ctx, clone)
+	if err != nil {
+		return Lag{}, statusErr(err)
+	}
+	if st.Staged+st.Changed+st.Unmerged > 0 {
+		if l.Dirty, err = dirtyPaths(ctx, g, clone, "no"); err != nil {
+			return Lag{}, statusErr(err)
+		}
+	}
+	return l, nil
+}
+
+// FetchUnlessTried is Fetch unless clone was fetched, or a fetch of it
+// failed, within age, so a clone whose remote can't be reached is tried
+// once an age, not at every call: FetchIfOld skips only after a fetch that
+// worked (#661's review). The failure's own record says when it was last
+// tried.
+func FetchUnlessTried(ctx context.Context, clone string, age time.Duration, now time.Time) error {
+	last := fetchedAt(clone)
+	if st, err := os.Stat(failurePath(clone)); err == nil && st.ModTime().After(last) {
+		last = st.ModTime()
+	}
+	if !last.IsZero() && now.Sub(last) < age {
+		return nil
+	}
+	return Fetch(ctx, clone)
+}

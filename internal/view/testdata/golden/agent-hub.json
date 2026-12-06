@@ -1,0 +1,420 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "from": "2026-10-20T13:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "agent": {
+    "name": "hub",
+    "title": null,
+    "role": "orchestrator",
+    "team": "core",
+    "reportsTo": "operator",
+    "kind": "declared",
+    "state": "working",
+    "stateSource": "record",
+    "since": "2026-10-21T12:54:00Z",
+    "responsibility": "Delivery: tickets in, dispatched through the leads, verified before they close.",
+    "assignment": null,
+    "task": null,
+    "model": "opus",
+    "effort": "high",
+    "account": "work",
+    "home": null,
+    "context": {
+      "used": 161408,
+      "limit": 400000,
+      "compactions": 1,
+      "source": "transcript"
+    },
+    "heartbeat": 0.26666666666666666,
+    "doing": {
+      "tool": "Agent",
+      "target": "Explore: find the gate for #42",
+      "summary": null,
+      "since": "2026-10-21T12:59:30Z",
+      "source": "transcript"
+    },
+    "last": null,
+    "open": {
+      "remoteControl": null,
+      "claude": null,
+      "superset": null
+    },
+    "usage": {
+      "memMean": 584056832,
+      "memP95": 584056832,
+      "memPeak": 584056832,
+      "cpuMean": 84.3,
+      "cpuP95": 84.3,
+      "samples": 1,
+      "thin": true,
+      "source": "proc"
+    },
+    "git": {
+      "path": "/acme-home/agents/hub",
+      "branch": "main",
+      "dirty": 0,
+      "unpushed": 0,
+      "source": "git"
+    },
+    "config": null,
+    "background": {
+      "shells": 1,
+      "monitors": 0,
+      "workflows": 0,
+      "subagents": 1,
+      "source": "transcript"
+    },
+    "work": [
+      {
+        "kind": "subagent",
+        "what": "Explore: find the gate for #42",
+        "status": "running",
+        "start": "2026-10-21T12:59:30Z",
+        "end": null,
+        "tokens": null,
+        "type": "Explore"
+      },
+      {
+        "kind": "shell",
+        "what": "go test ./... -run Gate",
+        "status": "launched",
+        "start": "2026-10-21T12:50:00Z",
+        "end": null,
+        "tokens": null
+      }
+    ],
+    "readOnly": false,
+    "session": null,
+    "stopsBy": null,
+    "turns": [
+      2,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      2,
+      0
+    ],
+    "today": {
+      "input": 950,
+      "output": 360,
+      "cacheRead": 468000,
+      "cacheWrite": 4500
+    },
+    "annotations": null,
+    "card": null,
+    "ports": null,
+    "diskBytes": null,
+    "netKBps": null
+  },
+  "steps": [
+    {
+      "at": "2026-10-21T12:59:30Z",
+      "tool": "Agent",
+      "target": "Explore: find the gate for #42",
+      "ok": null,
+      "millis": null
+    },
+    {
+      "at": "2026-10-21T12:50:00Z",
+      "tool": "Bash",
+      "target": "go test ./... -run Gate",
+      "ok": true,
+      "millis": 300
+    },
+    {
+      "at": "2026-10-21T12:32:00Z",
+      "tool": "SendMessage",
+      "target": "reviewer",
+      "ok": true,
+      "millis": 200
+    },
+    {
+      "at": "2026-10-21T12:31:00Z",
+      "tool": "SendMessage",
+      "target": "builder-2",
+      "ok": true,
+      "millis": 200
+    },
+    {
+      "at": "2026-10-21T12:30:00Z",
+      "tool": "SendMessage",
+      "target": "shop-lead",
+      "ok": true,
+      "millis": 200
+    },
+    {
+      "at": "2026-10-21T11:31:00Z",
+      "tool": "mcp__github__create_issue",
+      "ok": false,
+      "millis": 2000
+    },
+    {
+      "at": "2026-10-21T11:30:00Z",
+      "tool": "mcp__github__get_pull_request",
+      "ok": true,
+      "millis": 1000
+    },
+    {
+      "at": "2026-10-21T11:00:20Z",
+      "tool": "Read",
+      "target": "/acme-home/fleet/roles/orchestrator.md",
+      "ok": true,
+      "millis": 300
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-10-21T12:00:00Z",
+      "agent": "hub",
+      "kind": "compaction",
+      "what": "the context was compacted",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T11:00:05Z",
+      "agent": "hub",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    }
+  ],
+  "tokens": {
+    "window": {
+      "input": 950,
+      "output": 360,
+      "cacheRead": 468000,
+      "cacheWrite": 4500
+    },
+    "today": {
+      "input": 950,
+      "output": 360,
+      "cacheRead": 468000,
+      "cacheWrite": 4500
+    },
+    "buckets": [
+      {
+        "start": "2026-10-21T11:00:00Z",
+        "tokens": {
+          "input": 22,
+          "output": 80,
+          "cacheRead": 141000,
+          "cacheWrite": 3600
+        }
+      },
+      {
+        "start": "2026-10-21T12:00:00Z",
+        "tokens": {
+          "input": 928,
+          "output": 280,
+          "cacheRead": 327000,
+          "cacheWrite": 900
+        }
+      }
+    ],
+    "source": "transcript"
+  },
+  "leftOff": null,
+  "messages": [
+    {
+      "at": "2026-10-21T12:30:00Z",
+      "from": "hub",
+      "to": "shop-lead",
+      "text": "Ship #41   when green.",
+      "summary": null,
+      "provenance": "both",
+      "delivered": true,
+      "sideways": false,
+      "outside": false,
+      "cost": null
+    },
+    {
+      "at": "2026-10-21T12:31:00Z",
+      "from": "hub",
+      "to": "builder-2",
+      "text": "Your gate on #41 is in the run log.",
+      "summary": null,
+      "provenance": "sent",
+      "delivered": false,
+      "sideways": true,
+      "outside": false,
+      "cost": null
+    },
+    {
+      "at": "2026-10-21T12:32:00Z",
+      "from": "hub",
+      "to": "reviewer",
+      "text": "Could you look at acme/shop#41?",
+      "summary": null,
+      "provenance": "sent",
+      "delivered": null,
+      "sideways": false,
+      "outside": true,
+      "cost": null
+    },
+    {
+      "at": "2026-10-21T12:39:59Z",
+      "from": "shop-lead",
+      "to": "hub",
+      "text": "#41 is green, merging.",
+      "summary": null,
+      "provenance": "both",
+      "delivered": true,
+      "sideways": false,
+      "outside": false,
+      "cost": null
+    },
+    {
+      "at": "2026-10-21T12:41:00Z",
+      "from": "reviewer",
+      "to": "hub",
+      "text": "Looks fine to me.",
+      "summary": null,
+      "provenance": "received",
+      "delivered": true,
+      "sideways": false,
+      "outside": true,
+      "cost": null
+    }
+  ],
+  "mcp": [
+    {
+      "server": "github",
+      "tools": [
+        {
+          "tool": "create_issue",
+          "calls": 1,
+          "errors": 1,
+          "last": "2026-10-21T11:31:00Z"
+        },
+        {
+          "tool": "get_pull_request",
+          "calls": 1,
+          "errors": 0,
+          "last": "2026-10-21T11:30:00Z"
+        }
+      ],
+      "calls": 2,
+      "errors": 1,
+      "last": "2026-10-21T11:31:00Z"
+    }
+  ],
+  "background": [
+    {
+      "kind": "subagent",
+      "what": "Explore: find the gate for #42",
+      "status": "running",
+      "start": "2026-10-21T12:59:30Z",
+      "end": null,
+      "tokens": null,
+      "type": "Explore"
+    },
+    {
+      "kind": "shell",
+      "what": "go test ./... -run Gate",
+      "status": "launched",
+      "start": "2026-10-21T12:50:00Z",
+      "end": null,
+      "tokens": null
+    }
+  ],
+  "process": [
+    {
+      "pid": 4101,
+      "name": "claude",
+      "kind": "runtime",
+      "bytes": 398458880,
+      "rss": 545259520,
+      "cpuPct": 4.2,
+      "children": null
+    },
+    {
+      "pid": 4188,
+      "name": "node",
+      "kind": "mcp",
+      "bytes": 57671680,
+      "rss": 62914560,
+      "cpuPct": 0.1,
+      "children": null
+    },
+    {
+      "pid": 4190,
+      "name": "zsh",
+      "kind": "shell",
+      "bytes": 2097152,
+      "rss": 3145728,
+      "cpuPct": 0,
+      "children": null
+    },
+    {
+      "pid": 4191,
+      "name": "go",
+      "kind": "other",
+      "bytes": 125829120,
+      "rss": 146800640,
+      "cpuPct": 80,
+      "children": null
+    }
+  ],
+  "unread": [
+    {
+      "what": "where it left off",
+      "source": "git",
+      "why": "the team run log's NOW line is not read (001)"
+    },
+    {
+      "what": "the spool",
+      "source": "hook",
+      "why": "no data: this project has no spool yet"
+    },
+    {
+      "what": "assignments",
+      "source": "runlog",
+      "why": "skein assign is not built (G-011)"
+    },
+    {
+      "what": "shop-lead's worktree",
+      "source": "git",
+      "why": "stat /acme-home/agents/shop-lead: no such file or directory"
+    },
+    {
+      "what": "shop-lead's footprint (pid 4250)",
+      "source": "proc",
+      "why": "the system did not give it"
+    },
+    {
+      "what": "builder-2's unpushed commits",
+      "source": "git",
+      "why": "the branch has no upstream, so what is unpushed is not known"
+    },
+    {
+      "what": "builder-3's worktree",
+      "source": "git",
+      "why": "stat /acme-home/agents/builder-3: no such file or directory"
+    }
+  ]
+}

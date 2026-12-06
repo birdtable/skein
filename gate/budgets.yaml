@@ -1,0 +1,60 @@
+# The seconds each unit of skein's gate may take (#3450; #2721, #3086): one line a unit, its limit
+# and why. hatch budget judges a member's wall time against its row; with the 1-minute load above
+# the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
+# one that rises needs a line "budget <id>: <reason>" in the PR's change file (#3088), which
+# gate budget-rise checks. The operator's budgets (3 Dec): commit 3 s, push 60 s, release 6 min.
+format: 1
+budgets:
+  - {id: tier-pre-commit, limit: 3, reason: "the operator's commit budget, 3 Dec"}
+  - {id: tier-pre-push, limit: 60, reason: "the operator's push budget, 3 Dec; a branch push"}
+  - {id: tier-verify, limit: 360, reason: "inside the release's budget, which runs the whole of verify; verify took 374 s at load before #3450 (#217)"}
+  - {id: tier-release, limit: 360, reason: "the operator's release budget, 6 min, 3 Dec"}
+  - {id: markers, limit: 1, reason: "git diff --cached --check over what is staged"}
+  - {id: fmt, limit: 2, reason: "gofmt -l over the module, under the commit budget"}
+  - {id: secrets-staged, limit: 2, reason: "gitleaks over what is staged, under the commit budget"}
+  - {id: armed, limit: 2, reason: "hatch hook armed: core.hooksPath and the installed hooks against origin/main's, byte for byte"}
+  - {id: names, limit: 15, reason: "go run of the R7 list, then hatch names over each pushed commit's message"}
+  - {id: register-placeholder, limit: 1, reason: "one git grep over docs/register at HEAD"}
+  - {id: golden-ticket, limit: 1, reason: "reads the changed paths and the change files"}
+  - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
+  - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}
+  - {id: secrets, limit: 10, reason: "gitleaks over the commits and files a push carries"}
+  - {id: lint, limit: 30, reason: "golangci-lint's new lines for linux and darwin; 8 of 11 failed pushes were lint (3 Dec)"}
+  - {id: tests, limit: 60, reason: "the plain suite, cacheable packages (#3450: the plain Go suite under 60 s)"}
+  - {id: tests-machine, limit: 60, reason: "the plain suite, the packages that read the machine, uncached (#3450)"}
+  - {id: vet-cross, limit: 90, reason: "build and vet for every release target, freebsd and windows (#3450: the Go members 90 s)"}
+  - {id: repeat, limit: 60, reason: "one package's test three times, about 5 s; the limit is the test timeout's"}
+  - {id: tool-mods, limit: 60, reason: "go mod tidy -diff over each tools modfile, from the module cache, about 10 s"}
+  - {id: os-code, limit: 60, reason: "four tests of tooling/repo over every tracked Go file's OS code (#3872)"}
+  - {id: accept, limit: 60, reason: "the acceptance suite alone on main 1db6427d: 34 s at load 13.75 (acceptance 33.3 s, journey 4.0 s, noloss 0.4 s, warm cache; #975). In verify it read 88 to 125 s, the load of the members beside it. Not measured above load 15"}
+  - {id: docs-tests, limit: 60, reason: "tooling/repo and tooling/register over every tracked file"}
+  - {id: goldens-check, limit: 30, reason: "every golden compared with what the code prints, none written"}
+  - {id: mod-verify, limit: 10, reason: "go mod verify over the module cache"}
+  - {id: vuln, limit: 60, reason: "govulncheck, the network included"}
+  - {id: web-install, limit: 120, reason: "npm ci for site and e2e, once a tier, the network included"}
+  - {id: page-unit, limit: 30, reason: "the page's unit tests and the runner's helpers"}
+  - {id: site, limit: 60, reason: "astro check, strictest"}
+  - {id: layers, limit: 20, reason: "the page's layer boundaries"}
+  - {id: format-web, limit: 20, reason: "prettier --check over site/"}
+  - {id: race, limit: 120, reason: "the race suite (#3450: under 120 s)"}
+  - {id: fuzz, limit: 150, reason: "25 targets 10 s each, a quarter of the CPUs at once, their builds included (R5)"}
+  - {id: secrets-history, limit: 30, reason: "gitleaks over the whole history, at a release"}
+  - {id: smoke-install, limit: 240, reason: "goreleaser's snapshot of every archive, then the install smoke on this system's (#3464)"}
+  - {id: go-proof, limit: 900, reason: "the Linux proof's go tier, and main's first where its results are not stored (#3839)"}
+  - {id: go-all, limit: 600, reason: "go test over every package, a proof's go tier: about 210 s on the Mac at a drain (#3838)"}
+  - {id: race3, limit: 300, reason: "the race on three packages for the Mac's proof, about 120 s (#3838)"}
+  - {id: fuzz-long, limit: 1200, reason: "every target for a minute, at release, on the Linux box"}
+  - {id: cover, limit: 300, reason: "coverage of every package, on demand"}
+  - {id: build, limit: 120, reason: "the page's astro build, its embed and go build of ./cmd/skein"}
+  - {id: page-tests, limit: 90, reason: "the page's DOM tests in one headless Chromium, 31 s on 10 workers (#3450)"}
+  - {id: linked-tmp, limit: 240, reason: "the tests of every package that resolves a folder (LINKED_PKGS, #896) under a linked TMPDIR, at the test timeout"}
+  - {id: parity-stamp, limit: 1, reason: "three digests against the stamp"}
+  - {id: smoke, limit: 240, reason: "twelve screens, light and dark, against their committed pictures"}
+  - {id: journeys-chromium, limit: 300, reason: "the journeys on phone, tablet and PC in Chromium"}
+  - {id: parity, limit: 420, reason: "the full parity in both engines at every size, the release's longest member, at 4 workers since 4da99a57 (6 lost a case's reference tail twice under load); the one clean 4-worker reading is 361 s, 1724 comparisons, 0 differences (drain 26t, 6 Dec, #3578); 26q's 430 s at load 20 stays unjudged, above the 15 this file measures at; the 6-worker 273 s at load 5 (26e) no longer applies; tighten once two 4-worker readings under load 15 agree"}
+  - {id: licences, limit: 120, reason: "go-licenses check and two reports on four targets, then the notices"}
+  - {id: head-check, limit: 900, reason: "lint over the tree, tooling/repo, a head's packages plain and under race, on a Linux seat (#3836)"}
+  - {id: actionlint, limit: 60, reason: "actionlint over one workflow, its first build from the module cache included"}
+  - {id: hook-p99, limit: 120, reason: "go build and 101 cold hook starts; the hook's own limit is its p99, 300 ms, in the member"}
+  - {id: cache-compare, limit: 1200, reason: "go test over every package twice, cached and uncached, by hand"}
+  - {id: last-tag, limit: 300, reason: "go build of the last tag's tree"}

@@ -1,0 +1,603 @@
+/* focus */
+#canvas .bird,
+#canvas .opnode,
+#canvas .edge,
+#canvas .zone,
+#canvas .zlbl {
+    transition:
+        opacity 0.15s,
+        filter 0.15s,
+        stroke-opacity 0.15s;
+}
+#canvas .mut .b,
+#canvas .mut .mono,
+#canvas .mut .ring,
+#canvas .mut .badge,
+#canvas .mut use,
+#canvas .mut circle {
+    filter: grayscale(1);
+    opacity: 0.3;
+}
+#canvas .mut text {
+    fill: var(--muted) !important;
+    opacity: 1;
+}
+#canvas .mut.gone .name {
+    opacity: 1;
+}
+#canvas .mut .halo {
+    opacity: 0;
+}
+#canvas.previewing .mut .b,
+#canvas.previewing .mut .mono,
+#canvas.previewing .mut .ring,
+#canvas.previewing .mut circle {
+    opacity: 0.55;
+}
+#canvas .edge.mut {
+    stroke-opacity: 0.15;
+}
+#canvas .edge.rel {
+    stroke: var(--fg);
+    stroke-opacity: 0.7;
+    stroke-width: 2.5px;
+}
+#canvas .zone.mut {
+    stroke-opacity: 0.35;
+    fill-opacity: 0.6;
+}
+#canvas .zlbl.mut {
+    opacity: 0.8;
+}
+.fline {
+    fill: none;
+    stroke: var(--action);
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.9;
+}
+.fline.side {
+    stroke: var(--action);
+    stroke-dasharray: 8 5;
+}
+.fline.out {
+    stroke: var(--slate);
+    stroke-dasharray: 4 4;
+}
+.fline.hlx {
+    stroke: var(--attn);
+    stroke-width: 6px;
+    opacity: 0.6;
+}
+.bird.relhl .halo {
+    fill: var(--attn-soft);
+    stroke: var(--attn);
+    stroke-width: 3;
+}
+.rels {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+}
+.rels .rh {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    margin-top: var(--s1);
+}
+.relit {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    padding: var(--s1) var(--s2);
+    min-height: 34px;
+    width: 100%;
+    text-align: left;
+    font-size: var(--fs-s);
+    cursor: pointer;
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .relit {
+        min-height: 44px;
+    }
+}
+.relit:hover {
+    border-color: var(--action);
+}
+.relsub {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    padding-left: var(--s2);
+}
+.chk2 {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    text-transform: none;
+    letter-spacing: 0;
+    display: flex;
+    gap: var(--s1);
+    align-items: center;
+    font-weight: 500;
+}
+.trow.mutrow td {
+    color: var(--muted);
+}
+.trow.mutrow .ti,
+.trow.mutrow .bar {
+    filter: grayscale(1);
+    opacity: 0.5;
+}
+
+/* readouts */
+.tip {
+    position: fixed;
+    z-index: 60;
+    max-width: min(320px, calc(100vw - 16px));
+    background: var(--fg);
+    color: var(--bg);
+    border-radius: 8px;
+    padding: var(--s2) var(--s3);
+    box-shadow: var(--shadow);
+    font-size: var(--fs-s);
+    line-height: 1.35;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    pointer-events: none;
+}
+.tip b {
+    font: 600 var(--fs-s) var(--mono);
+}
+.guide {
+    position: absolute;
+    top: 0;
+    bottom: 18px;
+    width: 1px;
+    background: var(--fg);
+    opacity: 0.5;
+    pointer-events: none;
+}
+svg.spark line.ch {
+    stroke: var(--fg);
+    stroke-width: 1;
+    vector-effect: non-scaling-stroke;
+    opacity: 0.6;
+}
+
+/* POPOVERS */
+.pop {
+    position: fixed;
+    z-index: 50;
+    width: 360px;
+    max-width: calc(100vw - 24px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+.pop.wide {
+    width: 440px;
+}
+#pop-help {
+    position: fixed;
+}
+/* the legend's body scrolls where the window is short: a shadow at an edge says more is there */
+#helpbody {
+    background:
+        linear-gradient(var(--surface) 30%, transparent) top / 100% 32px no-repeat local,
+        linear-gradient(transparent, var(--surface) 70%) bottom / 100% 32px no-repeat local,
+        radial-gradient(
+                farthest-side at 50% 0,
+                color-mix(in srgb, var(--fg) 18%, transparent),
+                transparent
+            )
+            top / 100% 10px no-repeat scroll,
+        radial-gradient(
+                farthest-side at 50% 100%,
+                color-mix(in srgb, var(--fg) 18%, transparent),
+                transparent
+            )
+            bottom / 100% 10px no-repeat scroll;
+}
+.phd {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--s3);
+    padding: var(--s3) var(--s3) var(--s3) var(--s4);
+    border-bottom: 1px solid var(--line);
+    flex: none;
+}
+.phd h2 {
+    margin: 0;
+    font-size: var(--fs-s);
+}
+.pbd {
+    overflow: auto;
+    padding: var(--s3) var(--s4);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    min-height: 0;
+}
+.acs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.ac {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s3) var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    background: var(--sunk);
+    min-width: 0;
+}
+.ac.active {
+    border-color: var(--action);
+}
+.ac .nm {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--s2);
+    font-family: var(--mono);
+    font-size: var(--fs-s);
+}
+.ac .nm em {
+    font-style: normal;
+    color: var(--muted);
+    font-size: var(--fs-s);
+    white-space: nowrap;
+}
+.ac .who {
+    display: flex;
+    gap: var(--s2);
+    flex-wrap: wrap;
+}
+.ac .who button {
+    font-family: var(--mono);
+    font-size: var(--fs-s);
+    padding: var(--s1) var(--s2);
+    min-height: 28px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--fg);
+    cursor: pointer;
+}
+/* in the panel on a phone or a touch screen, a name is a tap target like any other */
+@media (pointer: coarse), (max-width: 699px) {
+    .acs .ac .who button {
+        min-height: 44px;
+    }
+}
+.ac .note.attn {
+    color: var(--attn);
+}
+/* the switcher unread, red, or every account past its line, amber: what it means for a start (v48) */
+.acnote {
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    font-size: var(--fs-s);
+}
+.acnote p {
+    margin: 0;
+}
+.acnote.bad {
+    border-color: var(--bad);
+    background: var(--bad-soft);
+}
+.acnote.bad > b,
+.st.bad,
+#pop-acct .note.bad {
+    color: var(--bad);
+}
+.acnote.attn {
+    border-color: var(--attn);
+    background: var(--attn-soft);
+}
+.acnote.attn > b {
+    color: var(--attn);
+}
+.lg {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+}
+.lgcols {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+    gap: var(--s3) var(--s4);
+}
+.lgs {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+}
+.lgs h3 {
+    margin: var(--s1) 0;
+    font-size: var(--fs-s);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.lgs .li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: var(--s2);
+    align-items: center;
+    font-size: var(--fs-s);
+}
+.lgs .li svg {
+    width: 28px;
+    height: 28px;
+}
+.lgs .li em {
+    font-style: normal;
+    color: var(--muted);
+}
+.lg h3 {
+    margin: var(--s2) 0 var(--s1);
+    font-size: var(--fs-s);
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--muted);
+}
+.lg .li {
+    display: grid;
+    grid-template-columns: 28px minmax(0, 1fr);
+    gap: var(--s2);
+    align-items: center;
+    font-size: var(--fs-s);
+}
+.lg .li svg {
+    width: 28px;
+    height: 28px;
+}
+.lg .li span b {
+    font-weight: 600;
+}
+.lg .li span em {
+    font-style: normal;
+    color: var(--muted);
+}
+.disc {
+    font-size: var(--fs-s);
+    color: var(--attn);
+    background: var(--attn-soft);
+    border: 1px solid color-mix(in srgb, var(--attn) 40%, transparent);
+    border-radius: 8px;
+    padding: var(--s2) var(--s3);
+    margin: 0;
+}
+@media (max-width: 699px) {
+    .pop,
+    .pop.wide {
+        width: auto;
+    }
+}
+
+/* CANVAS */
+.zone {
+    fill: var(--surface);
+    stroke: var(--line);
+    stroke-width: 1.5;
+}
+.zlbl {
+    font-family: var(--mono);
+    font-weight: 600;
+    fill: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    paint-order: stroke;
+    stroke: var(--bg);
+    stroke-width: 5px;
+    stroke-linejoin: round;
+}
+.zsub {
+    font-family: var(--mono);
+    font-size: 13px;
+    fill: var(--muted);
+}
+.zoff {
+    font-size: 13px;
+    fill: var(--faint);
+}
+.outchip {
+    cursor: pointer;
+}
+.outchip rect {
+    fill: var(--surface);
+    stroke: var(--faint);
+    stroke-width: 1.5;
+    stroke-dasharray: 4 3;
+}
+.outchip text {
+    font-family: var(--mono);
+    font-size: 14px;
+    fill: var(--muted);
+}
+#canvas text {
+    transition: opacity 0.12s;
+    /* hinted advances are whole pixels on Linux, and a label measures wider than the box the
+       layout drew for it (#272) */
+    text-rendering: geometricPrecision;
+}
+.edge {
+    stroke: var(--grey);
+    stroke-opacity: 0.55;
+    stroke-width: 2px;
+    fill: none;
+    vector-effect: non-scaling-stroke;
+}
+.edge.dash {
+    stroke-dasharray: 5 5;
+}
+.edge.quiet {
+    stroke-opacity: 0.25;
+}
+.traffic {
+    stroke: var(--action);
+    fill: none;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    opacity: 0.75;
+    vector-effect: non-scaling-stroke;
+}
+.traffic.side {
+    stroke: var(--action);
+    stroke-dasharray: 8 5;
+    opacity: 0.9;
+}
+.msgdot {
+    fill: var(--action);
+}
+.msgdot.side {
+    fill: var(--action);
+}
+.name {
+    font-family: var(--mono);
+    font-size: 13px;
+    fill: var(--fg);
+    font-weight: 600;
+}
+.name,
+.stw,
+.sub {
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+.onbg .name,
+.onbg .stw,
+.onbg .sub {
+    stroke: var(--bg);
+}
+.stw {
+    font-family: var(--display);
+    font-size: 13px;
+    font-weight: 600;
+}
+.sub {
+    font-family: var(--mono);
+    font-size: 13px;
+    fill: var(--muted);
+}
+.cntl {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    paint-order: stroke;
+    stroke: var(--surface);
+    stroke-width: 4px;
+    stroke-linejoin: round;
+}
+.onbg .cntl {
+    stroke: var(--bg);
+}
+.bird,
+.opnode {
+    outline: none;
+    cursor: pointer;
+}
+.bird:focus-visible .halo,
+.opnode:focus-visible .halo {
+    fill: var(--action-soft);
+    stroke: var(--action);
+    stroke-width: 2.5;
+    stroke-dasharray: 4 3;
+}
+.dim .name,
+.dim .sub,
+.dim .stw {
+    opacity: 0.25;
+}
+.dim .b,
+.dim .mono,
+.dim .ring,
+.dim .badge {
+    opacity: 0.18;
+}
+.gone .mono {
+    opacity: 0.6;
+}
+.gone .name {
+    opacity: 0.8;
+}
+.halo {
+    fill: none;
+}
+.sel .halo {
+    fill: var(--action-soft);
+    stroke: var(--action);
+    stroke-width: 2.5;
+}
+.ring {
+    fill: none;
+    stroke-width: 2.5;
+}
+.spin {
+    animation: spin 2.2s linear infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+}
+.beat {
+    animation: beat var(--beat, 1.3s) ease-out infinite;
+}
+@keyframes beat {
+    0% {
+        opacity: 0.8;
+        stroke-width: 3;
+    }
+    100% {
+        opacity: 0;
+        stroke-width: 14;
+    }
+}
+@keyframes spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes blink {
+    0%,
+    100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.35;
+    }
+}
+@keyframes fadein {
+    from {
+        background: var(--action-soft);
+    }
+    to {
+        background: transparent;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .beat,
+    .spin,
+    .livebox i {
+        animation: none;
+    }
+    #panel {
+        transition: none;
+    }
+}

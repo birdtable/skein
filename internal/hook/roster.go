@@ -1,0 +1,123 @@
+package hook
+
+// A roster that does not load never reaches the default branch of its repo,
+// and while the live one does not load, a push that carries one that does is
+// the one the gate lets through (#3480).
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"path"
+	"path/filepath"
+	"strings"
+
+	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/registry"
+)
+
+// errUncommitted is a line that commits a roster file and pushes in one go:
+// what it would push is not yet a commit to load.
+var errUncommitted = errors.New("the line commits and pushes with a roster file not yet committed: commit first, then push in a command of its own")
+
+// pushedRoster is whether dir is a clone of the repo that holds project's
+// roster, and, when it is, why the roster at src there does not load.
+// Anything that can't say the repo is the roster's is not fleet.
+func pushedRoster(ctx context.Context, d paths.Dirs, project, dir, src string, commits bool) (fleet bool, err error) {
+	sub, ok := rosterIn(ctx, d, project, dir)
+	if !ok {
+		return false, nil
+	}
+	if commits {
+		if err := committed(ctx, dir, sub); err != nil {
+			return true, err
+		}
+	}
+	return true, loadsAt(ctx, d, project, dir, sub, src)
+}
+
+// rosterIn is the folder, from the repo's root, that holds project's roster,
+// when dir is a clone of that repo.
+func rosterIn(ctx context.Context, d paths.Dirs, project, dir string) (string, bool) {
+	e, ok, err := registry.Lookup(d, project)
+	if err != nil || !ok {
+		return "", false
+	}
+	home := filepath.Dir(e.File)
+	want, err1 := gitread.Remote(ctx, home)
+	got, err2 := gitread.Remote(ctx, dir)
+	root, err3 := gitread.Root(ctx, home)
+	if err1 != nil || err2 != nil || err3 != nil || want != got {
+		return "", false
+	}
+	sub, err := filepath.Rel(resolvedPath(root), resolvedPath(home))
+	if err != nil || !filepath.IsLocal(sub) {
+		return "", false
+	}
+	return filepath.ToSlash(sub), true
+}
+
+// loadsAt is why the roster in sub at src, in the clone at dir, does not
+// load.
+func loadsAt(ctx context.Context, d paths.Dirs, project, dir, sub, src string) error {
+	tree, done, err := gitread.Export(ctx, dir, src, strings.TrimPrefix(sub, "."), treeFile)
+	if err != nil {
+		return err
+	}
+	defer done()
+	mf, err := machine.ConfigPath(d)
+	if err != nil {
+		return err
+	}
+	t, err := config.Load(config.Paths{Roster: filepath.Join(tree, "skein.toml"), Machine: mf, Dirs: d})
+	if err != nil {
+		return err
+	}
+	if t.Formation.Project != project {
+		return fmt.Errorf("its skein.toml holds project %s, not %s", t.Formation.Project, project)
+	}
+	_, err = hooks.Rules(t.Formation)
+	return err
+}
+
+// treeFile is whether file, a path from skein.toml's folder, is one the
+// config's tree is read from: a file beside it, or one under kinds/ or
+// agents/.
+func treeFile(file string) bool {
+	d := path.Dir(file)
+	return (d == "." || d == config.KindsDir || d == config.AgentsDir) && (strings.HasSuffix(file, ".toml") || strings.HasSuffix(file, ".md"))
+}
+
+// committed refuses a roster file in sub that dir holds uncommitted.
+func committed(ctx context.Context, dir, sub string) error {
+	st, err := gitread.Read(ctx, dir)
+	if err != nil {
+		return err
+	}
+	for _, p := range st.Paths {
+		if f, ok := under(sub, p); ok && treeFile(f) {
+			return errUncommitted
+		}
+	}
+	return nil
+}
+
+// under is p, a path in the repo, from the folder sub.
+func under(sub, p string) (string, bool) {
+	if sub == "." {
+		return p, true
+	}
+	return strings.CutPrefix(p, sub+"/")
+}
+
+// resolvedPath is p by its real path, or p as given.
+func resolvedPath(p string) string {
+	if r, err := filepath.EvalSymlinks(p); err == nil {
+		return r
+	}
+	return p
+}

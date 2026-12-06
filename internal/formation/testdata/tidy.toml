@@ -1,0 +1,26 @@
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 2
+
+[[agent]]
+name         = "builder"
+role         = "builder"
+repo         = "me/tidy"
+worktree     = "builder"
+card         = "roles/builder.md"
+model        = "sonnet"
+effort       = "medium"
+idle_timeout = "never"
+start_prompt = "Read your card, then the run log."
+
+[[agent]]
+name         = "reviewer"
+role         = "reviewer"
+repo         = "me/tidy"
+worktree     = "reviewer"
+card         = "roles/reviewer.md"
+model        = "opus"
+effort       = "medium"
+start        = "on-demand"
+start_prompt = "Review the branch you were started on. Report, then stand down."

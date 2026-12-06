@@ -1,0 +1,23 @@
+{
+  "name": "skein-view-e2e",
+  "private": true,
+  "type": "module",
+  "description": "skein view's browser journeys: the skein binary built from this tree serving its page, on ?demo=1 and behind a stand-in contract, in Chromium and WebKit on a phone, a tablet and a PC",
+  "scripts": {
+    "journey": "playwright test",
+    "journey:list": "playwright test --list",
+    "report": "playwright show-report",
+    "check:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.63.0",
+    "@types/node": "24.19.0",
+    "axe-core": "4.10.3",
+    "pixelmatch": "8.0.0",
+    "pngjs": "7.0.0",
+    "typescript": "6.0.3"
+  },
+  "engines": {
+    "node": ">=24"
+  }
+}

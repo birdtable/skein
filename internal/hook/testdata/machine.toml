@@ -1,0 +1,4 @@
+cap = 8
+
+[defaults]
+context_max = 400_000

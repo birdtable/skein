@@ -1,0 +1,44 @@
+---
+// The page shell: the head, the self-hosted fonts and the view's styles, in the approved
+// mock-up's order (site/test/reference/view.html). Nothing inline: the server's policy is
+// 'self' and nothing else (internal/surfaces/view/web), so the theme follows the device through CSS
+// alone. The two metas are filled by the server per page, so every URL stays relative and
+// the page holds under any prefix.
+import '@fontsource/ibm-plex-sans/400.css'
+import '@fontsource/ibm-plex-sans/500.css'
+import '@fontsource/ibm-plex-sans/600.css'
+import '@fontsource/jetbrains-mono/400.css'
+import '@fontsource/jetbrains-mono/500.css'
+import '@fontsource/jetbrains-mono/700.css'
+import '../styles/palette.css'
+import '../styles/base.css'
+import '../styles/top.css'
+import '../styles/content.css'
+import '../styles/scrub.css'
+import '../styles/panel.css'
+import '../styles/chat.css'
+import '../styles/table.css'
+import '../styles/home.css'
+import '../styles/canvas.css'
+import '../styles/inline.css'
+import '../styles/skeleton.css'
+// every component's sheet, once, so none is emitted twice (L-34)
+import.meta.glob('../components/**/*.css', { eager: true })
+---
+
+<!doctype html>
+<html lang="en">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+        <meta name="referrer" content="no-referrer" />
+        <meta name="robots" content="noindex" />
+        <meta name="skein-root" content="{{root}}" />
+        <meta name="skein-project" content="{{project}}" />
+        <title>skein view</title>
+        <link rel="icon" href="/skein.svg" type="image/svg+xml" />
+    </head>
+    <body>
+        <slot />
+    </body>
+</html>

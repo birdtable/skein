@@ -1,0 +1,12 @@
+{
+  "pid": 4303,
+  "procStart": "Wed Oct 21 10:00:00 2026",
+  "sessionId": "44444444-4444-4444-8444-444444444444",
+  "cwd": "/elsewhere/scratch",
+  "name": "scratch",
+  "status": "idle",
+  "startedAt": 1792580000000,
+  "statusUpdatedAt": 1792586880000,
+  "version": "2.1.304",
+  "kind": "interactive"
+}

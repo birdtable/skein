@@ -1,0 +1,132 @@
+package cmd
+
+// prune: what of the project's agents' folders in skein's state may go
+// (#3475). A roster agent's scratch untouched for [disk] scratch_days goes,
+// and the whole folder of an agent no roster names; nothing that holds
+// work no remote has, nor a live agent's folder (R3). A dry run until
+// --apply (R1), naming what goes, what stays and why.
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// PruneOptions are prune's arguments.
+type PruneOptions struct {
+	File string
+}
+
+// Prune plans the project's agents' folders, and with --apply deletes what
+// the plan says goes.
+func Prune(o PruneOptions) int {
+	d, code := ReadFolders()
+	if code != 0 {
+		return code
+	}
+	sessionAlive := statusRead{dirs: d}.sessionAlive
+	t, code := loadTree(d, o.File)
+	if t == nil {
+		return code
+	}
+	f := t.Formation
+	items, err := prune.ForRoster(context.Background(), pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), sessionAlive(f), declaredIn(t))) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the agents' folders: %v", err))
+	}
+	if n := planPrune(items); n == 0 {
+		return ui.End(ui.Done("nothing to prune"))
+	}
+	if con.DryRun() {
+		return ui.End(ui.NeedsYou("dry run, nothing deleted", applyLine(names.Expand(names.Tool+" {prune} --apply"))))
+	}
+	return applyPrune(items)
+}
+
+// pruneDeps are what a plan over the roster is handed: skein's folders, of, its project, its
+// home as skein.toml sets it and its file (#2505), [disk] scratch_days, alive, the runtime's
+// reading of whether a session runs, and named, whether the roster names an agent.
+func pruneDeps(d paths.Dirs, of prune.Deps, after time.Duration, alive func(context.Context, string, string) (bool, string), named func(string) bool) prune.Deps {
+	of.Dirs, of.After, of.Alive, of.Named, of.Git, of.Now = d, after, alive, named, GitRead, fleetNow()
+	return of
+}
+
+// pruneSaid is remove's prune of agent's folder in skein's state, as an
+// orphan's: what a plan returns is said, and with apply deleted, once the
+// roster no longer names it. It takes the plan's two results as they come.
+func pruneSaid(agent string, apply bool) func([]prune.Item, error) {
+	return func(items []prune.Item, err error) {
+		if err != nil {
+			con.Info("%s", con.Attn(fmt.Sprintf("%s's folder in skein's state could not be read, so it stays: %v", agent, err)))
+			return
+		}
+		planPrune(items)
+		if apply {
+			for _, err := range prune.Apply(items) {
+				con.Info("%s", con.Attn("not deleted: "+err.Error()))
+			}
+		}
+	}
+}
+
+// pruneStopped is a clean stop's prune of agent's scratch untouched for
+// [disk] scratch_days: what goes is said and deleted, and what stays is
+// left unsaid, as the stop's business is the stop (#3475). A stop that
+// did not stand down prunes nothing. Its liveness is the stop's own: R3's
+// reading, stood down clean and pushed, then closed, which a fresh read of
+// the list, still holding the session as its process exits, would not say.
+func pruneStopped(ctx context.Context, fl *crew, agent string, stood bool) {
+	if !stood {
+		return
+	}
+	f, closed := fl.f, func(context.Context, string, string) (bool, string) { return false, "" }
+	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, fl.tree.Machine.ScratchAfter(), closed, declaredIn(fl.tree)))
+	if err != nil {
+		return // the stop stands; skein prune says what could not be read
+	}
+	items = slices.DeleteFunc(items, func(it prune.Item) bool { return !it.Delete })
+	planPrune(items)
+	for _, err := range prune.Apply(items) {
+		con.Info("%s", con.Attn("not deleted: "+err.Error()))
+	}
+}
+
+// planPrune says each item, and is how many go.
+func planPrune(items []prune.Item) int {
+	n := 0
+	for _, it := range items {
+		what := fmt.Sprintf("%s, last touched %s", sizeOf(it.Bytes), it.Touched.UTC().Format("2 Jan 15:04Z"))
+		if it.Delete {
+			n++
+			con.Change("delete %s  %s: %s", ui.Name(it.Path), what, it.Why)
+			continue
+		}
+		con.Info("keep %s  %s", ui.Name(it.Path), it.Why)
+	}
+	return n
+}
+
+// applyPrune deletes what goes, and says what was freed and what could not
+// be deleted.
+func applyPrune(items []prune.Item) int {
+	var freed int64
+	for _, it := range items {
+		if it.Delete {
+			freed += it.Bytes
+		}
+	}
+	if errs := prune.Apply(items); len(errs) > 0 {
+		for _, err := range errs {
+			con.Info("%s", con.Attn("not deleted: "+err.Error()))
+		}
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s could not be deleted", plural(len(errs), "folder", "folders")))))
+	}
+	return ui.End(ui.Done("pruned, " + sizeOf(freed) + " freed"))
+}

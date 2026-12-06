@@ -1,0 +1,25 @@
+#!/bin/sh
+# A fake hatch for skein's tests: it runs nothing of git's. Each call is
+# appended to $SKEIN_FAKE_HATCH_LOG when set. `hook armed` exits
+# $SKEIN_FAKE_HATCH_ARMED (0 when unset) with a reason on exit 1, and
+# `hook arm` exits $SKEIN_FAKE_HATCH_ARM (0 when unset).
+if [ -n "$SKEIN_FAKE_HATCH_LOG" ]; then
+	printf '%s|%s\n' "$(pwd -P)" "$*" >>"$SKEIN_FAKE_HATCH_LOG"
+fi
+for v in $(env | cut -d= -f1); do
+	case "$v" in GIT_DIR|GIT_WORK_TREE|GIT_COMMON_DIR|GIT_CONFIG_COUNT|GIT_CONFIG_GLOBAL|GIT_CONFIG_PARAMETERS)
+		echo "hatch hook $2: refused: $v is set" >&2; exit 2 ;;
+	esac
+done
+case "$1 $2" in
+"hook armed")
+	code=${SKEIN_FAKE_HATCH_ARMED:-0}
+	[ "$code" = 1 ] && echo "hatch hook armed: not armed: core.hooksPath is not set" >&2
+	exit "$code" ;;
+"hook arm")
+	code=${SKEIN_FAKE_HATCH_ARM:-0}
+	[ "$code" = 2 ] && echo "hatch hook arm: refused: the ref commits post-checkout" >&2
+	exit "$code" ;;
+esac
+echo "fake hatch: $*" >&2
+exit 2

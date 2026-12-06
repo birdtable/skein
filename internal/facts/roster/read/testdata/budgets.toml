@@ -1,0 +1,8 @@
+# acme's budgets: skein's own overhead, a run's tokens
+# and a work item's, each warn unless it says refuse.
+project = "acme"
+
+[budgets]
+skein_overhead = { tokens_share = 0.03, hook_ms_p99 = 300 }
+per_run = { tokens = 2_000_000, mode = "refuse" }
+per_item = { tokens = 500_000 }

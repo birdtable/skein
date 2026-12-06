@@ -1,0 +1,21 @@
+// A guard of the ask slot put in the protected-paths slot's place: this does
+// not compile, and TestAWrongSlotDoesNotCompile holds that it does not. It is
+// a .txt so that nothing builds it but that test, through an overlay.
+package main
+
+import "github.com/birdtable/skein/internal/domain/guard/internal/order"
+
+type call struct{}
+
+// ask is a guard of the ask slot.
+type ask struct{}
+
+func (ask) Check(call) order.Verdict { return order.Verdict{} }
+func (ask) AskSlot()                 {}
+
+func main() {
+	s := order.Slots[call]{
+		ProtectedPaths: ask{},
+	}
+	s.Run(call{})
+}

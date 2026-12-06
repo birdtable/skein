@@ -1,0 +1,52 @@
+package ledger
+
+import (
+	"errors"
+	"fmt"
+)
+
+// The actions a line records. The morning report reads them.
+const (
+	Started      = "started"
+	Resumed      = "resumed"
+	Queued       = "queued"  // refused start, held in the queue with its reason
+	Refused      = "refused" // refused start, not queued: unread, or a person asked once
+	Expired      = "expired" // a throwaway's --wait ran out
+	Requested    = "standdown requested"
+	RefusedStop  = "refused stop"
+	Closed       = "closed"
+	Parked       = "parked" // closed at its prompt with no stand-down: its next start resumes it
+	Watch        = "watch"  // a watch round's trigger
+	FailedAction = "failed"
+	Adopted      = "adopted"      // a session skein did not start, bound to an agent: its next start resumes it
+	Sent         = "sent"         // a note posted to an agent's inbox by skein send: a watch round wakes it
+	WithYou      = "with-you"     // a park, stop or note held because the operator focused on the agent, or a held note's release
+	Dropped      = "dropped"      // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed
+	LastLinks    = "last answer"  // the links in a session's last answer, written just before its close
+	Cloned       = "cloned"       // a repo's main clone made before the first start that needs it
+	Worktree     = "worktree"     // an agent's folder made before its start, the plan's line its reason
+	Included     = "included"     // the ignored files copied into an agent's folder before its start
+	Armed        = "armed"        // a main clone armed with its repo's hooks from origin's default branch
+	Blocked      = "blocked"      // refused start: its folder is a path skein does not own, or its clone is not one
+	OutOfChain   = "out-of-chain" // a note delivered between agents of no chain or lane, counted and warned on, never refused (G-522)
+	// FastForwarded is the roster's clone moved to its origin's default
+	// branch by the watch, the commits it applied its reason.
+	FastForwarded = "fast-forwarded"
+)
+
+// KindOK is the check an action must pass before Append writes its line:
+// skein's own kinds and namespaced ones (acme.reconciled). The wiring fills
+// it with domain/words' KindOK, since this package sits below domain and
+// cannot import it. nil checks nothing.
+var KindOK func(kind string) bool
+
+// ErrKind is an action KindOK refuses.
+var ErrKind = errors.New("an action that is neither one of skein's kinds nor namespaced (acme.reconciled)")
+
+// CheckKind is ErrKind, naming action, where KindOK is set and refuses it.
+func CheckKind(action string) error {
+	if KindOK != nil && !KindOK(action) {
+		return fmt.Errorf("%q: %w", action, ErrKind)
+	}
+	return nil
+}

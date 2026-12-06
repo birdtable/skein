@@ -1,0 +1,22 @@
+---
+// The time: LIVE or REPLAY, play, the window presets, the band and the detail track. The approved mock-up's markup, as it is (site/test/reference/view.html).
+---
+
+<footer id="scrub" role="group" aria-label="Time">
+  <div class="srow">
+    <span class="mode" id="mode"><i aria-hidden="true"></i><b id="modetxt">LIVE</b><span id="modesub"></span></span>
+    <button type="button" class="btn" id="play" aria-label="Play forward from T">▶<span class="lbl">Play</span></button>
+    <label class="speed">Speed <select id="speed"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="600">600×</option></select></label>
+    <div class="presets" id="presets" role="group" aria-label="Window length"><button type="button" data-win="30m">30m</button><button type="button" data-win="1h">1h</button><button type="button" data-win="4h">4h</button><button type="button" data-win="24h">24h</button><button type="button" data-win="7d">7d</button><button type="button" data-win="30d">30d</button></div>
+    <button type="button" class="btn" id="datebtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-time">Today ▾</button>
+    <div class="ticker" id="toast" role="status" aria-live="polite"></div>
+    <button type="button" class="btn ico" id="timemenu" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-time" aria-label="Time: window, speed and day">⋯</button>
+    <button type="button" class="btn golive" id="golive" hidden>Back to live</button>
+  </div>
+  <div class="track" id="track" tabindex="0" role="group" aria-label="Time. The band is the last 30 days; its brush sets the track below. The shaded range on the track is the window, ending at T. Arrows step a bucket, Shift+arrows a window, Space plays.">
+    <div class="ovband" id="ovband"><svg id="band" viewBox="0 0 720 10" preserveAspectRatio="none" aria-hidden="true"></svg><div class="brush" id="brush"><i class="e l"></i><i class="e r"></i></div></div>
+    <div class="detail" id="detail"><svg id="density" viewBox="0 0 120 8" preserveAspectRatio="none" aria-hidden="true"></svg><div class="gaplabels" id="gaplabels"></div><div class="range" id="range"><i class="e l"></i><i class="e r"></i><span class="rlab l" id="rl"></span><span class="rlab r" id="rr"></span></div></div>
+    <div class="ticks" id="ticks"></div>
+    <div class="trnote" id="tracknote" hidden></div>
+  </div>
+</footer>

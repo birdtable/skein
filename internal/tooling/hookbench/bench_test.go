@@ -1,0 +1,93 @@
+package main
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+const trace = `init internal/bytealg @0.008 ms, 0 ms clock, 0 bytes, 0 allocs
+the hook says something on stderr
+init modernc.org/libc @1.5 ms, 3.8 ms clock, 3660000 bytes, 120 allocs
+init runtime @0.01 ms, 0.5 ms clock, 16 bytes, 2 allocs
+`
+
+func TestTraceCountsInitsAndIgnoresOtherLines(t *testing.T) {
+	in := ParseTrace(trace)
+	if len(in) != 3 {
+		t.Fatalf("inits = %d, want 3: %+v", len(in), in)
+	}
+	if in[1].Pkg != "modernc.org/libc" || in[1].ClockMS != 3.8 || in[1].Bytes != 3660000 || in[1].Allocs != 120 || in[1].StartMS != 1.5 {
+		t.Errorf("second init = %+v", in[1])
+	}
+	if got := TotalMS(in); got < 4.29 || got > 4.31 {
+		t.Errorf("total ms = %v, want 4.3", got)
+	}
+}
+
+func TestTraceWithOneInitLineRemovedCountsOneFewer(t *testing.T) {
+	cut := "init internal/bytealg @0.008 ms, 0 ms clock, 0 bytes, 0 allocs\n"
+	if got := len(ParseTrace(trace[len(cut):])); got != 2 {
+		t.Errorf("inits = %d, want 2", got)
+	}
+}
+
+func TestMedianAndPeakOverFixedLists(t *testing.T) {
+	if got := Median([]float64{9, 1, 100, 3, 5}); got != 5 {
+		t.Errorf("odd median = %v, want 5", got)
+	}
+	if got := Median([]float64{1, 2, 3, 100}); got != 2.5 {
+		t.Errorf("even median = %v, want 2.5", got)
+	}
+	// One slow outlier moves a mean and leaves a median.
+	if got := Median([]float64{1, 1, 1, 1, 1000}); got != 1 {
+		t.Errorf("median with outlier = %v, want 1", got)
+	}
+	if got := Median(nil); got != 0 {
+		t.Errorf("empty median = %v, want 0", got)
+	}
+	if got := Peak([]int64{3, 900, 7}); got != 900 {
+		t.Errorf("peak = %d, want 900", got)
+	}
+}
+
+func TestRunRefusesNoRuns(t *testing.T) {
+	if _, err := Run("x", 0, "linux"); err == nil {
+		t.Error("Run with 0 runs gave no error")
+	}
+}
+
+// A system that reports no peak memory says so; it never prints 0 MB.
+func TestAnUnreadPeakIsSaidUnread(t *testing.T) {
+	if got := (Result{PeakRSSKiB: -1}).String(); !strings.Contains(got, "peak rss     unread") {
+		t.Errorf("an unread peak printed %q", got)
+	}
+}
+
+// #3450: the hook's p99 is held to its budget, and a loaded machine's time is not judged.
+func TestTheP99IsJudgedUnlessTheLoadIsAboveTheCPUs(t *testing.T) {
+	t.Parallel()
+	xs := make([]float64, 101)
+	for i := range xs {
+		xs[i] = float64(i + 1)
+	}
+	if got := P99(xs); got != 100 {
+		t.Errorf("p99 of 1..101 = %v, want 100", got)
+	}
+	for _, c := range []struct {
+		p99  float64
+		load string
+		code int
+		says string
+	}{
+		{299, "1.00", 0, "within"},
+		{301, "1.00", 1, "over"},
+		{301, "unread", 1, "over"},
+		{301, "9.50", 0, "not measured: load"},
+	} {
+		line, code := Judge(Result{P99MS: c.p99}, 300*time.Millisecond, c.load, 8)
+		if code != c.code || !strings.Contains(line, c.says) {
+			t.Errorf("p99 %v at load %s: %d %q, want %d and %q", c.p99, c.load, code, line, c.code, c.says)
+		}
+	}
+}

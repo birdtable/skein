@@ -1,0 +1,166 @@
+# Releasing skein
+
+This page covers three things: how a release of skein is made, what one holds, and how to
+check a download. AGENTS.md ("Releases") says who does each step and why.
+`internal/tooling/repo/releasedocs_test.go` holds this page to the tree. Every task and
+script it names must exist, and every asset it lists must be one the release builds. Each
+`task` here is `go tool -modfile=tools/task.mod task`, the go-task the clone pins.
+
+## How a release is made
+
+1. **Every change carries a change file.** A change to the program adds a plain-words file
+   under `.changes/unreleased` (`changie new`). A change that a person running skein would
+   not notice adds a one-line reason in `.changes/none/<ticket>.md` instead. A repo test
+   holds each branch to this.
+2. **The release's last drain carries the batch.** `task release VERSION=vX.Y.Z` on the
+   drain branch (`drain-<date>-<n>`) batches the change files into `.changes/<version>.md`,
+   merges `CHANGELOG.md` from `.changes`, and stops so the entry can be read and committed.
+   Without `VERSION` it takes changie's next patch. The batch is the drain's final commit:
+   nothing merges onto the drain after it. The drain lands on main with its tree, so the
+   drain's proof is the proof of the tag's tree and no second Linux proof runs (#3841). So
+   the release drain is proven with `task proof-go RELEASE=1`, the release's only Linux
+   proof. A batch made on main still works, but its tree is one no drain proved.
+
+   **A fix that lands on the drain after the batch** adds no file under `.changes/unreleased`.
+   Where a person running skein would notice it, it adds its line to `.changes/<version>.md`
+   by hand, after the batch's last line, and runs `changie merge` so `CHANGELOG.md` matches;
+   where nobody would, it adds `.changes/none/<ticket>.md`. The repo test that holds a branch
+   to a change file takes either one in place of a change file. A change file that comes
+   after the batch anyway is not lost: `task release VERSION=vX.Y.Z` run again on the drain
+   merges it into the batch, after its last line, keeping the heading and the opening a
+   person wrote, merges `CHANGELOG.md` again, removes the change file and stops, so that
+   commit is the drain's last. Before the drain is proven, `.changes/unreleased` holds no
+   change file: on the drain the release merges any it finds, and on main it refuses to tag
+   while one waits, naming each, as the tag's notes would leave it out.
+
+   `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
+   origin/main, once the drain has landed, does three things:
+   - it runs the release's tiers, `task release-mac`;
+   - it makes an annotated tag;
+   - it stops.
+
+   It builds nothing, publishes nothing and never pushes. The release task holds the steps.
+3. **The tag is proven before it is pushed.**
+   - **Go tiers (go, race, accept, lint, fuzz):** a Linux machine runs them once, on the
+     release drain (`task proof-go RELEASE=1`, which prints the proof line, with the long
+     fuzz), whose tree is the tag's; only a tree no drain proved is run after it lands. It
+     writes the line that `skein proven <tree>` reads, or the release is given `SKEIN_GO_PROVEN=<tree>`. Its
+     go tier (`go-proof`) keeps the tree's results, reads the stored results of main's tree (running
+     main's go tier first when there are none) and judges the tree by `gate compare`: a test red
+     here and not on main is the tree's (#3839). With that
+     proof, the Mac runs the rest. A release refuses a proof line that has no `fuzz-long=<s>`, naming
+     it (#3846). Without a proof, the Mac runs the Go tiers itself; a proof of
+     another tree refuses, naming both.
+   - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys. The
+     full parity, the longest step, starts first and alone as soon as the tree exists, at `RELEASE_PARITY_WORKERS` (4 unless set), and the release
+     says its time; release-mac then leaves it out (#3842). On the release drain that carries
+     the entry, `task release` runs it there, beside the Linux proof. A pass is noted for that
+     tree under git's common dir (`skein-parity/<tree>`), and `task release` on main in the same
+     clone does not run it again. The note is a convenience of that clone, not a proof line:
+     `skein proven` does not read it, and without it the parity runs.
+
+     That run never changes the parity stamp, so it never leaves the drain with a change to
+     commit after the batch. It checks the stamp first (`parity-stamp`), and a pass with a stamp
+     that already names the reference, the checker, the palette and the matrix leaves the stamp
+     as it is. A stale stamp fails that check, so the release stops before the parity runs:
+     run `task parity` on the drain, commit the stamp it writes, and run `task release` again.
+     Commit the stamp before the batch where you can. A stamp committed after the batch is a
+     second commit, so the batch is no longer the drain's last one. The drain is then proven at
+     that commit instead, and the release's parity runs on that tree.
+
+4. **The hub pushes the tag** (#460), through the armed pre-push hook, which skips the full
+   check for a proven tree.
+5. **The release workflow builds and publishes it, on hosted runners.** The workflow's
+   `verdict` job refuses a tree with no green hosted drain proof. Its steps
+   (`.github/workflows/release.yml`) are, in order:
+   - **guard:** refuses a tag that is not `vX.Y.Z`, a lightweight tag or a commit not on main
+     (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
+     changie's latest;
+   - **verdict:** runs no test again: the tag's tree was proved once, by its drain. It asks for
+     the `proved-tree-<tree>` artifact a green drain run of
+     `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
+     it, and nothing weakens it;
+   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds the archives
+     and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
+     v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
+     IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
+     holds each archive to `checksums.txt`;
+   - **rebuild:** the same build again, on a runner of its own. Each
+     build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
+     every archive file's `mtime`), so two builds of a tag are the same byte for byte;
+   - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
+     its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
+     and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
+   - **publish:** only when the two builds' `checksums.txt` are the same, `gh release create
+     --draft` with build's archives, its notes `.changes/<version>.md` without its heading.
+
+   A person starts the workflow for the pushed tag (`workflow_dispatch`). Its six jobs, each
+   with a time limit, do this step: the tree must have its drain's proof, the two builds must
+   be the same, the Linux archive's `skein version` must print the tag, and each system's
+   archive must run in a home of its own, before `gh release create` publishes a draft. The
+   Mac downloads the draft, checks it against `checksums.txt` and runs its own archive's
+   `skein version`, and on green the hub makes the release public (`gh release edit
+   --draft=false`).
+
+A **test tag**, `vX.Y.Z-ci-test`, goes through all six jobs and is published only as a
+draft. A person deletes the draft. This is the control for a change to the workflow.
+`task release-snapshot` builds every release binary into `dist/` without a tag, and
+publishes nothing.
+
+## Long-run checks, by hand
+
+`long-runs.yml` runs what a pull request and a drain leave out, every night on main and by hand
+at any branch; on a night's run it reports on one standing issue and never holds anything.
+Each long check has a place:
+
+- **The long fuzz**, every fuzz target for a minute (`task run IDS=fuzz-long`, about 25 minutes
+  of targets, a few at a time), runs at a release on the Linux machine, in the release drain's
+  proof: `task proof-go RELEASE=1` runs it with the Go tiers, and the release's proof line ends
+  with its seconds, `fuzz-long=<s>`.
+- **govulncheck and gitleaks over the whole history** are in every proof and every release.
+- **The race detector on every package** is in the Linux proof.
+
+`task machine` runs the checks for our own machines at once ([testing.md](./testing.md)).
+
+Three more run by hand. e2e runs them, on the Linux machine, at any commit, and never while
+it proves a tree; nothing runs them on a schedule. Each is a target, and each takes the
+heavy-test slot where machine.toml declares one. A repo test fails when a command named here
+is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
+
+- **The journeys in WebKit and Chromium**: `task e2e`. Run it before a release, and after a
+  change to the page or the journeys that the Chromium-only runs could pass in WebKit's place.
+  A release's journeys are Chromium alone, so this is where WebKit runs.
+- **A shuffled suite**, which finds a test that passes only after another: `task shuffle`.
+  Run it before a release, and when a test passes alone and fails in its package. A red run
+  prints its seed, and `task shuffle SEED=<seed>` runs that order again.
+- **A flake hunt**, one test run until it fails:
+  `task flake-hunt TEST=TestName PKG=./internal/<package>/`, 200 runs unless `COUNT` says.
+  Run it when a test is red once and green on a retake, before the flake is called the
+  machine's. `RACE=1` hunts a race.
+
+## What a release holds
+
+- An archive for each system: `skein_<version>_darwin_amd64.tar.gz`,
+  `skein_<version>_darwin_arm64.tar.gz`, `skein_<version>_linux_amd64.tar.gz` and
+  `skein_<version>_linux_arm64.tar.gz`. `<version>` is the tag without its `v`. Each archive
+  holds the `skein` binary, which carries the view's page, `README.md`, `CHANGELOG.md`,
+  `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of every module the binary links.
+- `checksums.txt`, the sha256 of each archive.
+- The release notes: the version's change files, in plain words.
+
+There are no .deb or .rpm packages.
+
+The binaries are not signed and not notarised. On macOS, a binary you download with a
+browser may need its quarantine attribute cleared before it runs (`xattr -d
+com.apple.quarantine skein`). A download fetched with `gh release download` or `curl`
+carries no quarantine attribute.
+
+## How to check a download
+
+Compare the archive's sha256 against `checksums.txt` from the same release:
+
+```bash
+shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux; must say OK
+```
+
+The README's install section shows the whole download, check and install.

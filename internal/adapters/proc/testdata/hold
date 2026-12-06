@@ -1,0 +1,23 @@
+#!/bin/sh
+# A stand-in for systemd-inhibit and the hold it runs.
+#   hold refuse          says why on stderr and exits 1 at once, as polkit's refusal does
+#   hold <inhibit args>  with a --pid=N among them, as tail --pid does: polls N with
+#                        kill -0, which sends no signal, and ends once N is gone
+#   hold <marker>        writes a line a second in, as a hold that speaks late
+#                        would, then touches the marker
+if [ "$1" = refuse ]; then
+	echo "Failed to inhibit: Access denied" >&2
+	exit 1
+fi
+for a in "$@"; do
+	case "$a" in
+	--pid=*)
+		p="${a#--pid=}"
+		while kill -0 "$p" 2>/dev/null; do sleep 0.1; done
+		exit 0
+		;;
+	esac
+done
+sleep 1
+echo "still holding"
+touch "$1"

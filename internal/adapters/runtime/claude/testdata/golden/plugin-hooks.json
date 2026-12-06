@@ -1,0 +1,384 @@
+{
+  "description": "skein: record each event, brief the session, and hold the phase's gates",
+  "hooks": {
+    "Elicitation": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "Elicitation"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "ElicitationResult": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "ElicitationResult"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "FileChanged": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "FileChanged"
+            ],
+            "timeout": 5,
+            "asyncRewake": true
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "Notification"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PermissionRequest"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PostCompact"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PostModelSwitch"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PostToolUse"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PostToolUseFailure"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PreCompact": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PreCompact"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PreModelSwitch": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PreModelSwitch"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PreToolUse"
+            ],
+            "timeout": 2
+          }
+        ]
+      },
+      {
+        "matcher": "AskUserQuestion",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PreToolUse",
+              "ask"
+            ],
+            "timeout": 40,
+            "onFailure": "block"
+          }
+        ]
+      },
+      {
+        "matcher": "Bash|Monitor|PowerShell",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "PreToolUse",
+              "gate"
+            ],
+            "timeout": 40,
+            "onFailure": "block"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "SessionEnd"
+            ],
+            "timeout": 1
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "SessionStart"
+            ],
+            "timeout": 10
+          },
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "SessionStart",
+              "wake"
+            ],
+            "timeout": 5,
+            "asyncRewake": true
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "Stop"
+            ],
+            "timeout": 2
+          },
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "Stop",
+              "wait"
+            ],
+            "timeout": 86400,
+            "asyncRewake": true
+          }
+        ]
+      }
+    ],
+    "StopFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "StopFailure"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SubagentStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "SubagentStart"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "SubagentStop"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "UserPromptExpansion": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "UserPromptExpansion"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "/usr/local/bin/skein",
+            "args": [
+              "hook",
+              "claude",
+              "UserPromptSubmit"
+            ],
+            "timeout": 2
+          }
+        ]
+      }
+    ]
+  }
+}

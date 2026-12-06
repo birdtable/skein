@@ -1,0 +1,67 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "from": "2026-10-21T11:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "bucket": "hour",
+  "buckets": [
+    {
+      "start": "2026-10-21T11:00:00Z",
+      "sources": [],
+      "states": {},
+      "messages": 0,
+      "turns": 0,
+      "tokens": null,
+      "usage": null
+    },
+    {
+      "start": "2026-10-21T12:00:00Z",
+      "sources": [
+        "hook",
+        "transcript"
+      ],
+      "states": {
+        "idle": 1,
+        "working": 2
+      },
+      "messages": 14,
+      "turns": 120,
+      "tokens": {
+        "input": 40000,
+        "output": 9000,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "usage": {
+        "memMean": 2726297600,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 1080,
+        "thin": false,
+        "source": "proc"
+      }
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-10-21T12:56:00Z",
+      "agent": "scout-3f2a",
+      "kind": "start",
+      "what": "started by builder-2",
+      "source": "hook"
+    }
+  ],
+  "range": {
+    "spool": "2026-10-11T13:00:00Z",
+    "transcript": "2026-09-21T13:00:00Z"
+  },
+  "unread": [
+    {
+      "what": "the states at each bucket's end",
+      "source": "hook",
+      "why": "the hook events by bucket are not read (G-638)"
+    }
+  ]
+}

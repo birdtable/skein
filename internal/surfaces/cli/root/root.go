@@ -1,0 +1,538 @@
+// Package root is the command tree. go-console's Execute runs it (#3460):
+// the streams plain where they take no colour, the help's colours from
+// skein's theme, and --apply on every command marked ui.Writes. What stays
+// skein's is the exit codes through cobra, the banner, the help's page (fang's
+// layout, its help command hidden), the error page, and the apply line a dry
+// run ends on.
+package root
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/signal"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-console/shell"
+	look "github.com/birdtable/go-console/ui"
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// exitCode carries a command's exit status out through cobra, which deals in
+// errors. errorPage swallows it so it never renders as a message.
+type exitCode int
+
+func (e exitCode) Error() string { return fmt.Sprintf("exit status %d", int(e)) }
+
+func exitErr(code int) error {
+	if code == 0 {
+		return nil
+	}
+	return exitCode(code)
+}
+
+// withDirs runs a command with skein's folders, the one read of them its run
+// makes (readOnce), and ends as that read did where it failed (#3455).
+func withDirs(run func(d paths.Dirs) int) error {
+	d, code := cmd.ReadFolders()
+	if code != 0 {
+		return exitErr(code)
+	}
+	return exitErr(run(d))
+}
+
+// exitFor is the process's exit code. Every command returns its own through
+// exitCode, so any other error is cobra's: an unknown command, a flag or an
+// argument, which is bad usage.
+func exitFor(err error) int {
+	if err == nil {
+		return 0
+	}
+	var ec exitCode
+	if errors.As(err, &ec) {
+		return int(ec)
+	}
+	return ending.Code(ending.Usage)
+}
+
+// unknownCommand is the root's Args: a word that is no command is a typo,
+// answered with the commands it is close to. Prefix matching stays
+// off, so a near word is only ever suggested, never run. cobra's
+// SuggestionsFor reads an unset SuggestionsMinimumDistance as 0, no edit at
+// all, so the root sets its own.
+func unknownCommand(c *cobra.Command, args []string) error {
+	if len(args) == 0 {
+		return nil
+	}
+	msg := fmt.Sprintf("unknown command %q for %q", args[0], c.CommandPath())
+	if s := c.SuggestionsFor(args[0]); len(s) > 0 {
+		msg += ". Did you mean " + strings.Join(s, " or ") + "?"
+	}
+	return errors.New(msg)
+}
+
+// terminal is what the process's streams can do, read once a run: a test
+// of a picture swaps it for a painted one at the picture's width.
+// The ground is asked of the terminal by skein's look (ui.DarkGround), which
+// go-console's Detect leaves to its caller since asking writes to it.
+var terminal = func() look.Terminal { //nolint:gochecknoglobals // a test's seam
+	t := look.Detect(os.Stdin, os.Stdout, os.Stderr, os.Environ(), look.StandardEnv()) //nolint:forbidigo // the entry point hands the process's streams and environment to go-console, once a run
+	t.Dark = ui.DarkGround(t.Interactive, os.Stdin, os.Stdout)                         //nolint:forbidigo // as above: the ground of the process's own terminal
+	return t
+}
+
+// session is skein's session on t, its changes told to the run log while
+// one is open: what Execute hands cmd.SetConsole, and the root's tests too.
+func session(t look.Terminal) *look.Session {
+	return cmd.NewConsole(look.On(t), look.OnChange(func(line string) {
+		if onChange != nil {
+			onChange(line)
+		}
+	}))
+}
+
+// Execute runs the tree and returns the process exit code.
+func Execute(stamped, commit string) int {
+	if os.Getenv("CI") != "" && os.Getenv("NO_COLOR") == "" {
+		_ = os.Setenv("NO_COLOR", "1") //nolint:errcheck // colour is a nicety
+	}
+	// the session every command prints through, made once before any runs
+	// (cmd.SetConsole's one writer here), its changes told to the run log
+	cmd.SetConsole(session(terminal()))
+	args := os.Args[1:]
+	cmd.SetBuild(stamped, commit)
+	tree := newRoot(stamped, commit)
+	// --version is version's, alone: a script checking an install runs it,
+	// and go-console's own flag is off.
+	if len(args) == 1 && args[0] == "--version" {
+		args = []string{names.Version}
+		tree.SetArgs(args)
+	}
+	if line := cmd.Build(stamped, commit).String(); wantsBanner(tree, args) && !cmd.Arrive(line) && !wantsHelp(tree, args) && len(args) > 0 {
+		cmd.Console().Log("%s", cmd.Console().Bold(names.Tool+"  "+line))
+	}
+	// help opens with a gap of its own, and the banner ends on one.
+	tree.SetOut(&oneGap{w: os.Stdout})
+	// skein's folders, read once for the run: the journal and the command
+	// take the same read (#3455)
+	defer readOnce()()
+	j := openJournal(os.Args) // the run log, of a run that changes something
+	answered := false
+	err := look.Execute(context.Background(), tree, cmd.Console(), cmd.Brand(), //nolint:forbidigo // the entry point: the run's context starts here, as it did under fang
+		look.WithoutVersionFlag(),
+		// help stays fang's page, as skein drew it: go-console's lists its
+		// own help command under a second "commands" heading and pads the
+		// usage block twice. The tree's help flag, help command and
+		// completion command are its own (newRoot), so they stand.
+		look.WithoutBuiltins(),
+		look.WithErrorHandler(func(w io.Writer, err error) (int, bool) {
+			answered = true
+			return errorPage(w, err), true
+		}),
+	)
+	code := exitFor(err)
+	if err != nil && !answered {
+		// go-console answers a command's panic itself, as failed, and an
+		// error of its own before anything ran (a flag of its name defined
+		// twice): neither is a command line misread
+		code = ending.Code(ending.Failed)
+	}
+	j.finish(code)
+	return code
+}
+
+// keepInterrupt gives Ctrl-C and SIGTERM back their default, which ends the
+// process, as they had under fang. go-console's Execute listens for both, to
+// cancel the context its commands get, and so would keep a command that
+// never reads that context running past a Ctrl-C. A command that wants the
+// signal (view, up --watch, run --wait, job) asks for it itself, after this.
+// Reset names no signal: go-console's two are the only ones registered by
+// then, and naming SIGTERM would take syscall, which no folder imports.
+func keepInterrupt() { signal.Reset() }
+
+// wantsBanner is false where the output is for a program: --json, the hook,
+// version (which draws its own) and shell completion.
+func wantsBanner(tree *cobra.Command, args []string) bool {
+	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
+		return false
+	}
+	if wantsHelp(tree, args) {
+		return true
+	}
+	c, rest, err := tree.Find(args)
+	if err != nil {
+		return true
+	}
+	// version draws its own, and hook is what a runtime runs: its stdout is
+	// the runtime's to read. hook list is a person's. job wraps an agent's
+	// command, or is its hook, and its output is the command's.
+	if c.Hidden || (c.Parent() == tree && (c.Name() == names.Version || c.Name() == names.Hook || c.Name() == names.Job)) {
+		return false
+	}
+	if c.Parent() != nil && c.Parent().Parent() == tree && c.Parent().Name() == names.Hook && c.Name() != names.List {
+		return false
+	}
+	for _, a := range rest {
+		if a == "--" {
+			break
+		}
+		// --format names a --json shape and implies it.
+		if a == "--json" || strings.HasPrefix(a, "--json=") || a == "--format" || strings.HasPrefix(a, "--format=") {
+			return false
+		}
+	}
+	return true
+}
+
+// wantsHelp is a run that prints help: --help or -h before any --, or the
+// help command.
+func wantsHelp(tree *cobra.Command, args []string) bool {
+	if len(args) > 0 && args[0] == "help" {
+		return true
+	}
+	c, rest, err := tree.Find(args)
+	if err == nil && c.Hidden {
+		return false
+	}
+	for _, a := range rest {
+		switch a {
+		case "--":
+			return false
+		case "--help", "-h":
+			return true
+		}
+	}
+	return false
+}
+
+// oneGap drops the empty line fang opens its help with when the line above
+// is already empty, so the banner and the help have one gap between them.
+type oneGap struct {
+	w       io.Writer
+	started bool
+}
+
+func (g *oneGap) Write(p []byte) (int, error) {
+	if !g.started {
+		g.started = true
+		if len(p) > 0 && p[0] == '\n' && cmd.Console().EndsBlank() {
+			n, err := g.w.Write(p[1:])
+			return n + 1, err
+		}
+	}
+	return g.w.Write(p)
+}
+
+// errorPage answers the error a run ended on, and gives its exit code. A
+// command that printed its own diagnosis and chose its code is not answered
+// with a second one; anything else is a command line cobra could not read,
+// answered with skein's page (ui.ErrorPage) and the usage code.
+func errorPage(w io.Writer, err error) int {
+	var ec exitCode
+	if errors.As(err, &ec) {
+		return int(ec)
+	}
+	ui.ErrorPage(w, err, cmd.Console().Terminal())
+	return ending.Code(ending.Usage)
+}
+
+// exitLine is help's last line: skein's table of endings, code by code, as
+// docs/exit-codes.md has it in full (#3453).
+func exitLine() string { return "Exit codes, docs/exit-codes.md:\n" + ending.Summary() }
+
+// The groups help lists: what a person comes for, then the rest.
+const (
+	groupMain = "main"
+	groupMore = "more"
+)
+
+func newRoot(version, commit string) *cobra.Command {
+	root := &cobra.Command{
+		Use:   names.Tool,
+		Short: "Agents that fly in formation: a project's AI coding agents declared in a roster, started from it and kept to it",
+		Long: names.Expand(`A project writes its agents down once, in skein.toml: each one's name, role,
+team, repo, model and first prompt. skein compares that roster with what runs
+and closes the gap through a launcher, tmux or Superset. Status is read
+from Claude Code's own session records, whichever launcher started a session.
+
+Anything that changes something says what it would do and stops, until --apply.
+At a terminal it asks to apply it, and skein on its own offers the commands.
+
+  skein {init}            a starter skein.toml for one builder
+  skein {check}           check the roster is one clean tree
+  skein {status} --tree   every agent and its state
+  skein {up} --apply      start what is missing or crashed
+
+`) + exitLine(),
+		SilenceUsage:  true,
+		SilenceErrors: true,
+		Args:          unknownCommand,
+		// Two edits: a swapped pair (stauts) or a dropped letter (pln).
+		SuggestionsMinimumDistance: 2,
+	}
+	// At a terminal, ask which project where none resolves, then
+	// offer the commands and run the pick. Anywhere else, print the help
+	// and the registered projects, because a pipe waiting on a keypress is
+	// a hang.
+	root.RunE = func(c *cobra.Command, _ []string) error {
+		if !cmd.CanAsk() {
+			err := c.Help()
+			if d, unread := cmd.FoldersOrUnread(); unread == "" {
+				cmd.ProjectsHint(d)
+			}
+			return err
+		}
+		resolved := rosterFile
+		roster := file(c)
+		argv, picked := cmd.Menu(roster)
+		if !picked {
+			// Somebody who picked quit, or pressed Ctrl-C, has said they want
+			// nothing, and a page of help is the one thing they ruled out.
+			return nil
+		}
+		// The roster asked for or picked goes with the pick, so its command
+		// does not ask again.
+		if c.Flags().Changed("file") || c.Flags().Changed("project") || roster != resolved {
+			argv = append(argv, "--file", roster)
+		}
+		return rerun(argv)
+	}
+	rerun = func(argv []string) error {
+		// A fresh tree rather than re-entering this one: cobra keeps parsed
+		// flag state on the command, and a second parse would see the first's.
+		next := newRoot(version, commit)
+		next.SetArgs(argv)
+		return next.Execute()
+	}
+	// Before any command reads or writes: the hook is the runtime's, and
+	// answers root itself (cmd.Hook).
+	root.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
+		keepInterrupt()
+		for p := c; p != nil; p = p.Parent() {
+			if p.Parent() == root && p.Name() == names.Hook {
+				return nil
+			}
+		}
+		if code := cmd.RefuseRoot(); code != 0 {
+			return exitErr(code)
+		}
+		return resolveRoster(c)
+	}
+	root.AddGroup(&cobra.Group{ID: groupMain, Title: "commands"}, &cobra.Group{ID: groupMore, Title: "more"})
+	root.PersistentFlags().String("file", "skein.toml", "The formation file (env: SKEIN_FILE)")
+	root.PersistentFlags().String("project", "", "A registered project, wherever this runs (env: SKEIN_PROJECT)")
+	addCommands(root, version, commit)
+	applyFlags(root)
+	root.CompletionOptions.HiddenDefaultCmd = true
+	// The help flag, the help command and completion are the tree's own, made
+	// here before Execute's WithoutBuiltins turns cobra's off: the help
+	// command hidden, completion hidden and answered as it always was.
+	root.InitDefaultHelpFlag()
+	root.InitDefaultCompletionCmd()
+	root.InitDefaultHelpCmd()
+	for _, c := range root.Commands() {
+		if c.Name() == "help" {
+			c.Hidden = true
+		}
+	}
+	return root
+}
+
+// rerun runs argv in a fresh tree: the menu's pick, and a dry run a person
+// said yes to. newRoot sets it.
+var rerun func(argv []string) error
+
+// annotationApplyUsage is what a command's --apply says in its help, which
+// go-console words once for every command and skein words for each.
+const annotationApplyUsage = "skein.apply.usage"
+
+// withApply marks c as one that writes (go-console's ui.Writes), so it takes
+// --apply and runs as a dry run without it. At a terminal a dry run that ends
+// on its --apply line asks "Apply?", and a yes runs that line, so a person
+// never retypes it. Off a terminal, in an agent's session, or for --json, it
+// asks nothing and ends as before. The offer is skein's: go-console's comes
+// with its own closing words, which skein does not end on.
+func withApply(c *cobra.Command, usage string) *cobra.Command {
+	look.Writes(c)
+	c.Annotations[annotationApplyUsage] = usage
+	run := c.RunE
+	c.RunE = func(c *cobra.Command, a []string) error {
+		// the flag sets the dry run only when it is given, and the session
+		// outlives a run in the tests and the menu
+		if f := c.Flags().Lookup("apply"); f == nil || !f.Changed {
+			cmd.Console().SetDryRun(true)
+		}
+		applied := !cmd.Console().DryRun()
+		cmd.Typed, cmd.Offered = applyLine(c, a), false
+		err := run(c, a)
+		if applied || err != nil || !cmd.Offered || !cmd.CanAsk() || forProgram(c) {
+			return err
+		}
+		if yes, _ := cmd.Console().Confirm("apply", "", "--apply"); !yes {
+			return nil
+		}
+		return rerun(applyArgs(c, a))
+	}
+	return c
+}
+
+// applyFlags gives every command withApply marked its --apply, through the
+// session, so the tree can be read before Execute runs it (a rerun's fresh
+// tree, a test), and words each in the command's own usage.
+func applyFlags(root *cobra.Command) {
+	cmd.Console().AddFlags(root)
+	var walk func(c *cobra.Command)
+	walk = func(c *cobra.Command) {
+		if usage, ok := c.Annotations[annotationApplyUsage]; ok {
+			if f := c.PersistentFlags().Lookup("apply"); f != nil {
+				f.Usage = usage
+				// in the command's own set too, which cobra fills from the
+				// persistent one only as it parses: a fresh tree's reader
+				// finds it there, as it found the flag withApply defined
+				c.Flags().AddFlag(f)
+			}
+		}
+		for _, sub := range c.Commands() {
+			walk(sub)
+		}
+	}
+	walk(root)
+}
+
+// answer sets each flag a wizard asked for, as name and value, so the run
+// takes them and the line a yes to Apply? runs carries them, as if typed.
+// false is a value the flag refuses, which the wizard's own check let by.
+func answer(c *cobra.Command, set [][2]string) bool {
+	for _, kv := range set {
+		if err := c.Flags().Set(kv[0], kv[1]); err != nil {
+			ui.Die("--%s %s: %v", kv[0], kv[1], err)
+			return false
+		}
+	}
+	cmd.Typed = applyLine(c, c.Flags().Args())
+	return true
+}
+
+// forProgram is a run whose output a program reads: --json or --format.
+func forProgram(c *cobra.Command) bool {
+	for _, name := range []string{"json", "format"} {
+		if f := c.Flags().Lookup(name); f != nil && f.Changed {
+			return true
+		}
+	}
+	return false
+}
+
+// applyLine is c's line as it was typed, its arguments and every flag it
+// was given, with --apply: the line its dry run ends on. --json and
+// --format are a dry run's forms, which --apply refuses, so they are left out.
+// An argument that begins with a dash goes after --, as it must have come.
+// An argument no shell line carries, a newline or a rune that does not show,
+// is said in words with the argv as Go quotes it, never as a line.
+func applyLine(c *cobra.Command, args []string) string {
+	words := append([]string{c.Root().Name()}, applyArgs(c, args)...)
+	line, err := shell.Quote(shell.POSIX, words)
+	if err != nil {
+		return fmt.Sprintf("run %q (no line to paste: %v)", words, err)
+	}
+	return line
+}
+
+// applyArgs is applyLine as the argv a fresh tree runs, under the root.
+func applyArgs(c *cobra.Command, args []string) []string {
+	words, dash := strings.Fields(c.CommandPath())[1:], false
+	for _, a := range args {
+		dash = dash || strings.HasPrefix(a, "-")
+	}
+	if !dash {
+		words = append(words, args...)
+	}
+	c.Flags().Visit(func(f *pflag.Flag) {
+		switch f.Name {
+		case "apply", "json", "format":
+			return
+		}
+		if s, ok := f.Value.(pflag.SliceValue); ok {
+			for _, v := range s.GetSlice() {
+				words = append(words, "--"+f.Name, v)
+			}
+			return
+		}
+		switch v := f.Value.String(); {
+		case f.Value.Type() == "bool" && v == "true":
+			words = append(words, "--"+f.Name)
+		case f.Value.Type() == "bool":
+			words = append(words, "--"+f.Name+"="+v)
+		default:
+			words = append(words, "--"+f.Name, v)
+		}
+	})
+	words = append(words, "--apply")
+	if dash { // an argument that reads as a flag goes after --
+		words = append(append(words, "--"), args...)
+	}
+	return words
+}
+
+// The roster the command in hand runs on, resolved once before it runs.
+var rosterFile string
+
+// rosterAsk is what the command was told, and picked whether file has asked.
+var (
+	rosterAsk cmd.RosterAsk
+	picked    bool
+)
+
+// resolveRoster sets rosterFile for c, by ResolveRoster's order. A command
+// whose own --project means something else (init, view) leaves it to --file.
+func resolveRoster(c *cobra.Command) error {
+	project := ""
+	if f := c.Flags().Lookup("project"); f != nil && f == c.Root().PersistentFlags().Lookup("project") {
+		project = f.Value.String()
+	}
+	file, err := c.Flags().GetString("file")
+	if err != nil || file == "" {
+		file = "skein.toml"
+	}
+	rosterAsk = cmd.RosterAsk{File: file, FileSet: c.Flags().Changed("file"), Project: project}
+	picked = false
+	d, _ := cmd.FoldersOrUnread() // unread, the registry reads as none and the load says what is missing
+	f, code := cmd.ResolveRoster(d, rosterAsk)
+	if code != 0 {
+		return exitErr(code)
+	}
+	rosterFile = f
+	return nil
+}
+
+// file is the roster every command shares: --file, --project and the rest of
+// ResolveRoster's order.
+//
+// A command that reaches for the roster when none is named and several are
+// registered asks which, once, on a terminal; the commands that never
+// reach for it never ask.
+func file(*cobra.Command) string {
+	if !picked {
+		picked = true
+		ask := rosterAsk
+		ask.Pick = true
+		d, _ := cmd.FoldersOrUnread()
+		if f, code := cmd.ResolveRoster(d, ask); code == 0 {
+			rosterFile = f
+		}
+	}
+	if rosterFile == "" {
+		return "skein.toml"
+	}
+	return rosterFile
+}

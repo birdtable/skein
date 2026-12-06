@@ -1,0 +1,12 @@
+# The project's hooks: each runs for every agent.
+
+[[hook]]
+name = "ticket-scope"
+on = "tool.before"
+run = ["scripts/scope-check", "--ticket"]
+mode = "closed"
+
+[[hook]]
+name = "push-gate"
+on = "tool.before"
+run = ["scripts/push-gate"]

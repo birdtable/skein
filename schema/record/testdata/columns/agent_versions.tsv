@@ -1,0 +1,16 @@
+# name	type	nullable	key
+machine	text	no	1
+project	text	no	2
+agent	text	no	3
+from_at	integer	no	4
+to_at	integer	yes	0
+kind	text	yes	0
+team	text	yes	0
+reports_to	text	yes	0
+runtime	text	yes	0
+model	text	yes	0
+effort	text	yes	0
+account	text	yes	0
+config_version_id	text	yes	0
+# not in 12.2: the record adds it
+native	json	yes	0

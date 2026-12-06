@@ -1,0 +1,27 @@
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 4
+
+[phase]
+repo    = "acme/hq"
+file    = "phase.json"
+max_age = "10m"
+
+[states.building]
+roles = ["*"]
+repos = ["*"]
+
+[states.paused]
+roles      = []
+repos      = ["acme/hq"]
+unattended = true
+ask        = ["hub"]
+
+[rules.irreversible]
+tags        = ["bash:git push *", "bash:make deploy *"]
+allow_paths = ["docs/**", "**/*.md"]
+
+[agents]
+hub       = { kind = "lead", repo = "acme/hq" }
+builder-2 = { kind = "builder", repo = "acme/shop", reports_to = "hub" }

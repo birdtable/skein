@@ -1,0 +1,22 @@
+{
+  "rules project pc dark": {
+    "aria-allowed-attr": 1,
+    "nested-interactive": 1
+  },
+  "rules project pc light": {
+    "aria-allowed-attr": 1,
+    "nested-interactive": 1
+  },
+  "rules project phone dark": {
+    "aria-allowed-attr": 1,
+    "nested-interactive": 1
+  },
+  "rules project phone light": {
+    "aria-allowed-attr": 1,
+    "nested-interactive": 1
+  },
+  "rules project wide light": {
+    "aria-allowed-attr": 1,
+    "nested-interactive": 1
+  }
+}

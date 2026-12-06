@@ -1,0 +1,108 @@
+# Testing skein: the gate's tiers
+
+skein's checks are the gate's members, each one line in `gate/members.yaml`, run by go-task
+from `Taskfile.yml` (#3450). go-task is pinned in `tools/task.mod`, as every tool is (A-23):
+
+    go tool -modfile=tools/task.mod task pre-commit   # what is staged, in about a second
+    go tool -modfile=tools/task.mod task pre-push     # a branch push; HATCH_HOOK_FULL=1 for main's
+    go tool -modfile=tools/task.mod task check        # the push to main's, by hand, in the check slot
+    go tool -modfile=tools/task.mod task verify       # before a merge: check, race, the page's browsers
+    go tool -modfile=tools/task.mod task release-mac  # every member over every package, fuzz, parity
+    go tool -modfile=tools/task.mod task run IDS="race accept"   # members by themselves, judged
+    go tool -modfile=tools/task.mod task --list       # the tiers, each member, and the rest
+
+Each hook is one `hatch hook` line that runs its tier: `hooks/pre-commit` runs `task
+pre-commit` and `hooks/pre-push` runs `task pre-push`, with `HATCH_HOOK_FULL=1` when the push
+carries main (#3450). A push of a `v*` tag, and `SKEIN_PREPUSH=full`, is full too.
+
+## By hand, on our own machines
+
+`task machine` runs every test uncached and compares each result with the cached one for the same
+tree, naming a package that differs; then the full parity, the fuzz targets for a minute each,
+govulncheck, the secret scan over the history, and a build of the last tag.
+
+`hook-p99`, in `task verify`, holds `skein hook claude PreToolUse` to a p99 under 300 ms over 101
+cold starts, or says "not measured: load".
+
+## Slots
+
+Where machine.toml declares them, `task check`, a full push E2E did not prove, `task verify` and
+`task release-mac` take the machine's `check` slot through `skein job`, and verify, release-mac,
+`task parity`, `task smoke` and `task journeys-chromium` take `heavy-test`. Each takes a slot
+once and tells what it runs that it holds it (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`), so nothing
+inside waits on its own caller. A branch push and the commit tier take none.
+
+## What a tier does
+
+A tier runs its own members and the members of every tier before it, side by side, and every
+one of them runs past the first red. It then prints each member's result, the red ones again,
+cheapest first, and the skipped ones with why: a member that does not run on this system, one
+marked `full` on a branch push, which the push to main runs, every member of a full push whose
+tree E2E proved, or one marked `page` for a change that reaches no page (`SKEIN_VERIFY=all` runs
+it). A member that left no result is red. `task run` runs the members it names by themselves,
+full and page ones too, and is red when one is.
+
+Each member's time is judged by `hatch budget` against its row in `gate/budgets.yaml`. A member
+over its limit is red, and a test member names its slowest tests. With the 1-minute load above
+the CPUs, the time is "not measured: load", never judged by a higher limit. A limit only falls:
+a rise needs a line `budget <id>: <reason>` in the change file, which the `budget-rise` member
+checks.
+
+## Which packages a push tests
+
+`task select` prints them. gta lists the packages the change reaches from `origin/main`: each
+changed package and every package that imports it. It is handed the changed files read from the
+branch's fork point, so a branch that merged main tests only its own change. Beside it, the Taskfile's policy adds what
+gta cannot see:
+
+- a build input (`go.mod`, `go.sum`, `Taskfile.yml`, `gate/`, `tools/`, `hooks/`, the fixtures)
+  selects every package;
+- `.golangci.yml` is lint's alone: the lint member checks every package and every line, and
+  no test is selected for it;
+- a document or a change file (`docs/`, `.changes/`, any `.md`) adds the tests that read the
+  tree: `tooling/register`, and every package whose tests run `git ls-files`;
+- a change that reaches `cmd/skein` adds every package that builds the binary through
+  `tooling/clitest`;
+- any other file that is not Go adds every package whose tests name it (#3824): a change to
+  `gate/exemptions.yaml` alone selects `tooling/repo`, whose test reads it.
+
+The packages that read the machine (the adapters, the binary's runners, and the lists
+`tooling/repo` keeps) run uncached in `tests-machine`. The rest run in `tests`, where go's
+cache holds a package nothing changed.
+
+## A test's temp folder
+
+A test makes its folders with `isolate.TempDir(t)` (`internal/tooling/isolate`), which is
+`t.TempDir()` with its links followed. On a Mac, TMPDIR can sit under a link (`/tmp` is
+`/private/tmp`, `/var` is `/private/var`), and code that follows links, such as
+`registry.Register` or `confine.Resolve`, then prints a path the test never wrote. Three drain
+proofs went red on that (26b, 26c and 26h; Refs #896). A seat whose TMPDIR is under no link never
+sees it. With the helper, the test's path and the code's are the same string on any TMPDIR.
+
+The branch push holds this without running a test. `gate tempdirs` counts each changed test
+file's bare `t.TempDir()`, `os.TempDir()` and `os.MkdirTemp("", ...)` calls against
+`gate/tempdirs.txt`:
+- A file with no row is allowed none, so a new test file never edits the list.
+- A file above its row is red, naming the helper.
+- A file below its row is red too: lower or remove the row in the same change, so the list only
+  falls.
+- A row whose file is gone is red, so a change that moves or renames a test file with a row
+  moves its row in the same change.
+- Only `go run ./internal/tooling/gate tempdirs -write gate/tempdirs.txt $(git ls-files '*_test.go')` raises a row: it counts the list again from the tree with the check's own count.
+
+A test that means to run under a link, like a folder guard's, keeps its bare call, and its row
+says `link`. What the scan can't see: a path from the HOME and state folders `testkit.Main` sets,
+and a literal `"/tmp"`.
+
+## Adding a member
+
+1. Add its line to `gate/members.yaml`: its id, tier, kind, task, cost, systems, network, and
+   `full: true` if only the push to main runs it, and `page: true` if it reads the page.
+2. Add its limit and reason to `gate/budgets.yaml`.
+3. Add its task to `Taskfile.yml`, calling `member` with its `ID` and `CMD` (and `JSON: '1'`
+   for a test member that writes `--json`), and add it to its tier's and each later tier's
+   `deps`.
+
+The tests in `internal/tooling/gate` hold the three files to one another. They also check
+that no line calls a script, a `.sh` file or a POSIX tool: go-task's own shell runs every line
+on every system.

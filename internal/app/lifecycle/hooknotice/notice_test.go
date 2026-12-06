@@ -1,0 +1,162 @@
+package hooknotice
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// at is the made-up start the tests run at.
+func at() time.Time { return time.Date(2026, 12, 4, 7, 0, 0, 0, time.UTC) }
+
+func finds() []spec.HookFinding {
+	return []spec.HookFinding{
+		{Hook: "pre-commit", Path: ".git/hooks/pre-commit", Kind: spec.HookNeedsProgram, Need: "lefthook"},
+		{Hook: "pre-commit", Path: ".git/hooks/pre-commit", Kind: spec.HookNeedsProgram, Need: "lefthook"},
+		{Hook: "pre-push", Path: ".git/hooks/pre-push", Kind: spec.HookInterpreter, Need: "python3"},
+		{Hook: "post-merge", Path: ".git/hooks/post-merge", Kind: spec.HookNoOp},
+	}
+}
+
+// fakeInbox keeps each note posted, by agent, or refuses with err.
+type fakeInbox struct {
+	notes map[string][]spec.InboxNote
+	err   error
+}
+
+func (f *fakeInbox) Post(_, _, agent string, n spec.InboxNote) error {
+	if f.err != nil {
+		return f.err
+	}
+	f.notes[agent] = append(f.notes[agent], n)
+	return nil
+}
+
+func (f *fakeInbox) Pending(_, _, agent string) (int, error) { return len(f.notes[agent]), nil }
+
+// A start whose agent's repo has a hook that cannot run for want of a
+// program sends the lead one note per hook and program, naming the agent,
+// the repo, the hook and the program, and writes its ledger line; a second
+// start with the same facts, reading that ledger, sends none. Findings
+// that are no missing program send nothing, and a post that fails is not
+// recorded, so the next start sends it.
+//
+// What it costs when this fails: the lead is never told why an agent's
+// commits fail, or is told again at every start until the notes are
+// ignored.
+func TestOnce(t *testing.T) {
+	t.Parallel()
+	facts := Facts("builder-2", "acme/shop", finds())
+	if len(facts) != 2 {
+		t.Fatalf("facts %+v, want lefthook's and python3's alone", facts)
+	}
+	var lines []ledger.Line
+	got := map[string][]spec.InboxNote{}
+	post := func(lead string, n spec.InboxNote) error { got[lead] = append(got[lead], n); return nil }
+	record := func(l ledger.Line) error { lines = append(lines, l); return nil }
+
+	sent, err := Tell("acme", "lead-a", facts, lines, at(), Ports{post, record})
+	if err != nil || len(sent) != 2 || len(got["lead-a"]) != 2 || len(lines) != 2 {
+		t.Fatalf("the first start: sent %d, posted %d, lines %d, %v; want 2 each", len(sent), len(got["lead-a"]), len(lines), err)
+	}
+	for _, want := range []string{"builder-2", "acme/shop", "pre-commit", "lefthook", "The start went ahead"} {
+		if !strings.Contains(got["lead-a"][0].Text, want) {
+			t.Errorf("the note %q names no %q", got["lead-a"][0].Text, want)
+		}
+	}
+	if l := lines[0]; l.Action != Action || l.Project != "acme" || l.Agent != "builder-2" || l.Reason != "acme/shop's pre-commit hook needs lefthook" {
+		t.Errorf("the ledger line %+v", l)
+	}
+
+	again, err := Tell("acme", "lead-a", facts, lines, at().Add(time.Hour), Ports{post, record})
+	if err != nil || len(again) != 0 || len(got["lead-a"]) != 2 || len(lines) != 2 {
+		t.Errorf("the second start: sent %d, posted %d, lines %d, %v; want none", len(again), len(got["lead-a"]), len(lines), err)
+	}
+	other := Facts("builder-3", "acme/shop", finds()[:1])
+	if s, _ := Tell("acme", "lead-a", other, lines, at(), Ports{post, record}); len(s) != 1 {
+		t.Errorf("another agent on the same repo: sent %d, want 1", len(s))
+	}
+
+	var fresh []ledger.Line
+	refused := func(string, spec.InboxNote) error { return errors.New("inbox full") }
+	if s, err := Tell("acme", "lead-a", facts[:1], fresh, at(), Ports{refused, func(l ledger.Line) error { fresh = append(fresh, l); return nil }}); len(s) != 0 || err == nil || len(fresh) != 0 {
+		t.Errorf("a refused post: sent %d, %v, lines %d; want none recorded and the error", len(s), err, len(fresh))
+	}
+}
+
+// Run reads and appends the real ledger under the state folder and posts
+// through the build's inbox: two starts with the same fact post one note
+// and write one line.
+//
+// What it costs when this fails: the once held in the test above is not
+// the once a start gets.
+func TestRunOnce(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox
+	in := &fakeInbox{notes: map[string][]spec.InboxNote{}}
+	t.Cleanup(spec.RegisterInbox(in))
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	facts := Facts("builder-2", "acme/shop", finds()[:1])
+	for i := range 2 {
+		if _, err := Run(context.Background(), d, "acme", "lead-a", facts, at().Add(time.Duration(i)*time.Hour)); err != nil {
+			t.Fatalf("start %d: %v", i+1, err)
+		}
+	}
+	lines, _, err := ledger.Read(d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(in.notes["lead-a"]) != 1 || len(lines) != 1 {
+		t.Errorf("two starts posted %d notes and wrote %d lines, want 1 and 1", len(in.notes["lead-a"]), len(lines))
+	}
+	in.err = errors.New("inbox full")
+	if _, err := Run(context.Background(), d, "acme", "lead-a", Facts("builder-4", "acme/shop", finds()[:1]), at()); err == nil {
+		t.Error("a refused post says nothing")
+	}
+}
+
+// starting is agent's start on acme/shop, reporting to lead, at now.
+func starting(agent, lead string, now time.Time) Starting {
+	return Starting{Project: "acme", Agent: agent, Repo: "acme/shop", Lead: lead, Dir: "/agents/" + agent, Path: "/usr/bin", Now: now}
+}
+
+// fakeHooks is a spec.HookReader that finds finds in every folder.
+type fakeHooks struct{ finds []spec.HookFinding }
+
+func (f fakeHooks) HookFindings(context.Context, string, string) ([]spec.HookFinding, error) {
+	return f.finds, nil
+}
+
+// Start reads the agent's hooks through the build's reader and tells the
+// lead once: two starts of an agent whose repo's pre-commit hook needs a
+// program not on its PATH post one note to its lead; a build that wired no
+// reader, or an agent whose lead is the operator, posts none.
+//
+// What it costs when this fails: a start reads the hooks and the lead is
+// still never told, or is told at every start.
+func TestStartOnce(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and hook reader
+	in := &fakeInbox{notes: map[string][]spec.InboxNote{}}
+	t.Cleanup(spec.RegisterInbox(in))
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	t.Cleanup(spec.RegisterHooks(nil))
+	if s, err := Start(context.Background(), d, starting("builder-2", "lead-a", at())); len(s) != 0 || err != nil {
+		t.Fatalf("no reader wired: sent %d, %v; want none", len(s), err)
+	}
+	spec.RegisterHooks(fakeHooks{finds()[:1]})
+	if s, _ := Start(context.Background(), d, starting("hub", "operator", at())); len(s) != 0 {
+		t.Errorf("an agent reporting to the operator: sent %d, want none, the operator has no inbox", len(s))
+	}
+	for i := range 2 {
+		if _, err := Start(context.Background(), d, starting("builder-2", "lead-a", at().Add(time.Duration(i)*time.Hour))); err != nil {
+			t.Fatalf("start %d: %v", i+1, err)
+		}
+	}
+	if n := in.notes["lead-a"]; len(n) != 1 || !strings.Contains(n[0].Text, "lefthook") {
+		t.Errorf("two starts posted %+v to the lead, want one note naming lefthook", n)
+	}
+}

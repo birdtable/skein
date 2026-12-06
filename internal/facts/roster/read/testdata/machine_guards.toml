@@ -1,0 +1,7 @@
+# A machine whose disk is small: it warns sooner than G-491's defaults.
+cap = 6
+
+[guards]
+account_reserve = 90
+scratch_warn_bytes = 1_073_741_824
+scratch_warn_files = 50_000

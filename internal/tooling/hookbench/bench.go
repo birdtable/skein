@@ -1,0 +1,139 @@
+// Command hookbench measures skein's own hook start: how many
+// package inits a cold `<binary> hook claude PreToolUse` runs, how long they
+// take, its median wall time and its peak resident memory.
+package main
+
+import (
+	"bytes"
+	"context"
+	"fmt"
+	"os"
+	"os/exec"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// Median is the middle of xs, or the mean of the two middle ones; 0 for none.
+func Median(xs []float64) float64 {
+	if len(xs) == 0 {
+		return 0
+	}
+	s := slices.Clone(xs)
+	slices.Sort(s)
+	n := len(s)
+	if n%2 == 1 {
+		return s[n/2]
+	}
+	return (s[n/2-1] + s[n/2]) / 2
+}
+
+// P99 is the nearest-rank 99th percentile of xs; 0 for none.
+func P99(xs []float64) float64 {
+	if len(xs) == 0 {
+		return 0
+	}
+	s := slices.Clone(xs)
+	slices.Sort(s)
+	return s[(len(s)*99+99)/100-1]
+}
+
+// Judge holds r's p99 to limit: 0 within it, or when load (the 1-minute average, as text) is
+// above cpus and the time says nothing; else 1. A load that can't be read is judged.
+func Judge(r Result, limit time.Duration, load string, cpus int) (string, int) {
+	lim := float64(limit.Milliseconds())
+	if l, err := strconv.ParseFloat(strings.TrimSpace(load), 64); err == nil && l > float64(cpus) {
+		return fmt.Sprintf("hook p99     not measured: load %.2f above %d CPUs", l, cpus), 0
+	}
+	if r.P99MS > lim {
+		return fmt.Sprintf("hook p99     %.2f ms, over the %.0f ms budget", r.P99MS, lim), 1
+	}
+	return fmt.Sprintf("hook p99     %.2f ms, within the %.0f ms budget", r.P99MS, lim), 0
+}
+
+// Peak is the largest of xs; 0 for none.
+func Peak(xs []int64) int64 {
+	var p int64
+	for _, x := range xs {
+		p = max(p, x)
+	}
+	return p
+}
+
+// Result is what Run measured.
+type Result struct {
+	Runs       int
+	Inits      int
+	InitMS     float64
+	MedianMS   float64
+	P99MS      float64
+	PeakRSSKiB int64 // -1 where the system does not report it (Windows)
+}
+
+// String is the report, one number to a line.
+func (r Result) String() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, "inits        %d\n", r.Inits)
+	fmt.Fprintf(&b, "init ms      %.2f\n", r.InitMS)
+	fmt.Fprintf(&b, "median ms    %.2f (of %d runs)\n", r.MedianMS, r.Runs)
+	if r.PeakRSSKiB < 0 {
+		fmt.Fprintf(&b, "peak rss     unread on this system\n")
+	} else {
+		fmt.Fprintf(&b, "peak rss     %.2f MB\n", float64(r.PeakRSSKiB)/1024)
+	}
+	return b.String()
+}
+
+// Run starts bin as `bin hook claude PreToolUse` runs times, cold, with the
+// init trace on, each in benchEnv. The count and time of inits are the first run's.
+func Run(bin string, runs int, goos string, env ...string) (Result, error) {
+	if runs < 1 {
+		return Result{}, fmt.Errorf("hookbench: runs must be at least 1, got %d", runs)
+	}
+	var walls []float64
+	var rss []int64
+	res := Result{Runs: runs}
+	for i := range runs {
+		cmd := exec.CommandContext(context.Background(), bin, "hook", "claude", "PreToolUse")
+		cmd.Env = append(append(benchEnv(), env...), "GODEBUG=inittrace=1")
+		cmd.Stdin = strings.NewReader("{}")
+		var errb bytes.Buffer
+		cmd.Stderr = &errb
+		t0 := time.Now()
+		// The hook fails open; its exit code is not the measure.
+		_ = cmd.Run()
+		walls = append(walls, float64(time.Since(t0).Microseconds())/1000)
+		if cmd.ProcessState == nil {
+			return Result{}, fmt.Errorf("hookbench: %s did not start", bin)
+		}
+		if kib, ok := peakKiB(cmd.ProcessState, goos); ok {
+			rss = append(rss, kib)
+		}
+		if i == 0 {
+			in := ParseTrace(errb.String())
+			res.Inits, res.InitMS = len(in), TotalMS(in)
+		}
+	}
+	res.MedianMS, res.PeakRSSKiB = Median(walls), Peak(rss)
+	res.P99MS = P99(walls)
+	if len(rss) == 0 {
+		res.PeakRSSKiB = -1
+	}
+	return res, nil
+}
+
+// benchEnv is the environment the timed hook runs in: the person's, without
+// what binds a run to a live agent or a lander's git, every SKEIN_ and GIT_
+// variable and the Claude session, as the tests' children have it. hookbench
+// is a person's tool, not a test, so it has no testkit.Main to clean it.
+func benchEnv() []string {
+	var out []string
+	for _, kv := range os.Environ() { //nolint:forbidigo // cli.config.3: a tool of the repo's, not skein; each variable is filtered here // not a child's environment
+		k, _, _ := strings.Cut(kv, "=")
+		if !strings.HasPrefix(k, "SKEIN_") && !strings.HasPrefix(k, "GIT_") && k != "CLAUDE_CODE_SESSION_ID" {
+			out = append(out, kv)
+		}
+	}
+	return out
+}

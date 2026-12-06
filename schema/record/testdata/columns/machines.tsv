@@ -1,0 +1,7 @@
+# name	type	nullable	key
+machine	text	no	1
+region	text	yes	0
+tenant	text	yes	0
+first_seen_at	integer	no	0
+last_seen_at	integer	no	0
+declared	json	yes	0

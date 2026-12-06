@@ -1,0 +1,4 @@
+machine	project	agent	from_at	to_at	kind	team	model	account
+box	acme	builder-2	1795072800000	1795136400000	builder	core	m-a	acct-1
+box	acme	builder-2	1795136400000	NULL	builder	core	m-b	acct-2
+box	acme	hub	1795072800000	NULL	hub	NULL	m-a	acct-1

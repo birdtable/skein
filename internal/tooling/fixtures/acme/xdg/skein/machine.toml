@@ -1,0 +1,14 @@
+# This machine only: what it holds, and what no fleet on it may ask for.
+cap = 8
+
+[memory]
+available = "6G"
+per_start = "250M"
+
+[jobs.heavy-test]
+slots    = 1
+commands = ["Bash(npm test*)", "Bash(npx vitest*)"]
+
+[defaults]
+context_max = 400_000
+mcp_deny    = ["notes"]

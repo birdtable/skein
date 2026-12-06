@@ -1,0 +1,351 @@
+/* table */
+.tview {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s3);
+    min-width: 0;
+}
+.nstrip {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+    align-items: center;
+}
+.nlabel {
+    font: 600 var(--fs-s) var(--display);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.nitem {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 999px;
+    padding: var(--s1) var(--s3);
+    min-height: 34px;
+    font-size: var(--fs-s);
+    cursor: pointer;
+    max-width: 420px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+/* every account past its line says who waits beside it, so it wraps rather than cut (#271) */
+.nitem.wrap {
+    white-space: normal;
+    max-width: none;
+    text-align: left;
+    border-radius: 12px;
+}
+.nitem.attn {
+    background: var(--attn-soft);
+    color: var(--attn);
+    border-color: color-mix(in srgb, var(--attn) 45%, var(--line));
+}
+.nitem.bad {
+    background: var(--bad-soft);
+    color: var(--bad);
+    border-color: color-mix(in srgb, var(--bad) 45%, var(--line));
+}
+.tfil {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2) var(--s3);
+    align-items: center;
+}
+.tfil label {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+.tfil select,
+.tfil input {
+    font: 500 var(--fs-s) var(--display);
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 34px;
+    padding: 0 var(--s2);
+}
+.chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--s2);
+}
+.chip2 {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 999px;
+    padding: 0 var(--s3);
+    min-height: 34px;
+    font-size: var(--fs-s);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.chip2[aria-pressed='true'] {
+    background: var(--action-soft);
+    border-color: var(--action);
+    color: var(--action);
+}
+.chip2.zero {
+    border-style: dashed;
+    color: var(--muted);
+}
+.chip2.need {
+    border-color: var(--attn);
+    color: var(--attn);
+}
+.tfil input[type='search'] {
+    min-width: 200px;
+}
+.tsum {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    margin-left: auto;
+}
+.lnk {
+    border: 0;
+    background: none;
+    padding: 0;
+    font: inherit;
+    color: var(--action);
+    cursor: pointer;
+}
+.twrap {
+    overflow: auto;
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    background: var(--surface);
+    max-width: 100%;
+}
+.otable {
+    border-collapse: separate;
+    border-spacing: 0;
+    font-size: var(--fs-s);
+    width: 100%;
+}
+.otable th,
+.otable td {
+    padding: var(--s2);
+    text-align: left;
+    vertical-align: middle;
+    white-space: nowrap;
+    border-bottom: 1px solid var(--line);
+    height: 40px;
+}
+.otable thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+    font-weight: 600;
+    color: var(--muted);
+}
+.otable thead th button {
+    border: 0;
+    background: none;
+    font: 600 var(--fs-s) var(--display);
+    color: var(--muted);
+    cursor: pointer;
+    padding: 0;
+    min-height: 24px;
+}
+.otable .num {
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+.otable .stk {
+    position: sticky;
+    background: var(--surface);
+    z-index: 1;
+}
+.otable .stk0 {
+    left: 0;
+    min-width: 200px;
+    max-width: 200px;
+}
+.otable .stk1 {
+    left: 200px;
+    border-right: 1px solid var(--line);
+}
+.otable thead .stk {
+    z-index: 3;
+}
+.trow {
+    cursor: pointer;
+}
+.trow:hover td {
+    background: var(--sunk);
+}
+.trow.sel td {
+    background: var(--action-soft);
+}
+.trow:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: -2px;
+}
+.grow th {
+    background: var(--bg);
+    text-align: left;
+    padding: 0;
+}
+.gbtn {
+    border: 0;
+    background: none;
+    width: 100%;
+    text-align: left;
+    padding: var(--s2);
+    min-height: 36px;
+    font-size: var(--fs-s);
+    cursor: pointer;
+    display: flex;
+    gap: var(--s2);
+    align-items: baseline;
+    color: var(--fg);
+}
+.gbtn b {
+    font: 600 var(--fs-s) var(--mono);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+}
+.gbtn span {
+    color: var(--muted);
+}
+.gbtn .gbl {
+    color: var(--attn);
+}
+.gneed .gbtn b {
+    color: var(--attn);
+}
+.offrow td {
+    color: var(--muted);
+}
+.offrow .ti {
+    opacity: 0.7;
+}
+.tst {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+.ti {
+    width: 22px;
+    height: 22px;
+    flex: none;
+}
+.ti svg {
+    width: 100%;
+    height: 100%;
+}
+.tag-wrap {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+.tag-wrap .tag {
+    margin-left: 0;
+}
+.tn {
+    font: 600 var(--fs-s) var(--mono);
+}
+.clip {
+    display: block;
+    max-width: 260px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+.c-role .clip {
+    max-width: 220px;
+}
+.tctx {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    justify-content: flex-end;
+}
+.tctx .bar {
+    width: 56px;
+    flex: none;
+}
+.mutedc {
+    color: var(--muted);
+}
+
+.otable .trow td.stk0 {
+    box-shadow: inset 4px 0 0 var(--rail, transparent);
+}
+.otable .trow.lead td {
+    background: color-mix(in srgb, var(--rail) 8%, var(--surface));
+    font-weight: 600;
+}
+.otable .trow.lead .tn {
+    font-weight: 700;
+}
+.otable .oprow td {
+    background: var(--action-soft);
+}
+.tguide {
+    display: inline-block;
+    width: 14px;
+    color: var(--muted);
+    font-family: var(--mono);
+}
+.tri {
+    border: 0;
+    background: none;
+    width: 22px;
+    min-height: 22px;
+    padding: 0;
+    cursor: pointer;
+    color: var(--muted);
+    font-size: var(--fs-s);
+}
+.tri0 {
+    display: inline-block;
+    width: 22px;
+}
+.c-agent {
+    white-space: nowrap;
+}
+.c-agent .tag-wrap {
+    display: inline-flex;
+}
+.subrow td,
+.subhead td {
+    color: var(--muted);
+}
+.muted2 {
+    color: var(--muted);
+}
+.chk {
+    flex-direction: row !important;
+    align-items: center;
+    gap: var(--s2) !important;
+    min-height: 34px;
+}
+.tbtns {
+    display: flex;
+    gap: var(--s2);
+}
+.arow.lvl {
+    border-left: 4px solid var(--rail, transparent);
+}
+.bird.hl .halo {
+    stroke: var(--action);
+    stroke-width: 2.5;
+    stroke-dasharray: 5 4;
+    fill: none;
+}
+.edge.hl {
+    stroke: var(--action);
+    stroke-opacity: 0.9;
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .chip2,
+    .lnk {
+        min-height: 44px;
+    }
+}

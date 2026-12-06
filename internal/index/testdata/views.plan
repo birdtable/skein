@@ -1,0 +1,258 @@
+-- work_v
+CO-ROUTINE (subquery-3)
+CO-ROUTINE (subquery-6)
+CO-ROUTINE work_all_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN work
+UNION ALL
+SCAN now_work
+SCAN w
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-6)
+SCAN (subquery-3)
+
+-- subagent_ticket_v
+CO-ROUTINE (subquery-3)
+CO-ROUTINE (subquery-10)
+CO-ROUTINE open
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+MATERIALIZE up
+SETUP
+SEARCH s USING INDEX sessions_by_parent (parent_session_id>?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+RECURSIVE STEP
+SCAN u
+SEARCH p USING INDEX sqlite_autoindex_sessions_1 (id=?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+SCAN u
+SEARCH w USING PRIMARY KEY (session_id=?)
+UNION ALL
+SCAN u
+SEARCH n USING PRIMARY KEY (session_id=?)
+SCAN o
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-10)
+SCAN (subquery-3)
+
+-- call_ticket_v
+CO-ROUTINE call_ticket_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+CO-ROUTINE work_all_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN work
+UNION ALL
+SCAN now_work
+SCAN w
+SEARCH c USING INDEX calls_by_session (session_id=? AND at>?)
+CORRELATED SCALAR SUBQUERY 16
+SEARCH x USING PRIMARY KEY (session_id=?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH x USING PRIMARY KEY (session_id=?)
+UNION ALL
+CO-ROUTINE (subquery-4)
+CO-ROUTINE (subquery-18)
+CO-ROUTINE open
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+MATERIALIZE up
+SETUP
+SEARCH s USING INDEX sessions_by_parent (parent_session_id>?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+RECURSIVE STEP
+SCAN u
+SEARCH p USING INDEX sqlite_autoindex_sessions_1 (id=?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+SCAN u
+SEARCH w USING PRIMARY KEY (session_id=?)
+UNION ALL
+SCAN u
+SEARCH n USING PRIMARY KEY (session_id=?)
+SCAN o
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-18)
+SCAN (subquery-4)
+CORRELATED SCALAR SUBQUERY 11
+SEARCH x USING PRIMARY KEY (session_id=?)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH x USING PRIMARY KEY (session_id=?)
+SEARCH c USING INDEX calls_by_session (session_id=?)
+SCAN call_ticket_v
+
+-- call_cost_v
+SCAN c
+SEARCH p USING PRIMARY KEY (model=? AND from_day=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 3
+SEARCH prices USING PRIMARY KEY (model=? AND from_day<?)
+
+-- calls_v
+MATERIALIZE call_ticket_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+CO-ROUTINE work_all_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN work
+UNION ALL
+SCAN now_work
+SCAN w
+SEARCH c USING INDEX calls_by_session (session_id=? AND at>?)
+CORRELATED SCALAR SUBQUERY 17
+SEARCH x USING PRIMARY KEY (session_id=?)
+CORRELATED SCALAR SUBQUERY 18
+SEARCH x USING PRIMARY KEY (session_id=?)
+UNION ALL
+CO-ROUTINE (subquery-5)
+CO-ROUTINE (subquery-21)
+CO-ROUTINE open
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+MATERIALIZE up
+SETUP
+SEARCH s USING INDEX sessions_by_parent (parent_session_id>?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+RECURSIVE STEP
+SCAN u
+SEARCH p USING INDEX sqlite_autoindex_sessions_1 (id=?)
+SEARCH pa USING AUTOMATIC COVERING INDEX (spawned_session_id=?) LEFT-JOIN
+SCAN u
+SEARCH w USING PRIMARY KEY (session_id=?)
+UNION ALL
+SCAN u
+SEARCH n USING PRIMARY KEY (session_id=?)
+SCAN o
+USE TEMP B-TREE FOR ORDER BY
+SCAN (subquery-21)
+SCAN (subquery-5)
+CORRELATED SCALAR SUBQUERY 12
+SEARCH x USING PRIMARY KEY (session_id=?)
+CORRELATED SCALAR SUBQUERY 13
+SEARCH x USING PRIMARY KEY (session_id=?)
+SEARCH c USING INDEX calls_by_session (session_id=?)
+MATERIALIZE call_cost_v
+SCAN c
+SEARCH p USING PRIMARY KEY (model=? AND from_day=?) LEFT-JOIN
+CORRELATED SCALAR SUBQUERY 20
+SEARCH prices USING PRIMARY KEY (model=? AND from_day<?)
+SCAN s
+SEARCH c USING INDEX calls_by_session (session_id=?)
+SEARCH ag USING PRIMARY KEY (machine=? AND project=? AND agent=? AND from_at<?) LEFT-JOIN
+SEARCH t USING AUTOMATIC COVERING INDEX (call_id=?) LEFT-JOIN
+SEARCH k USING AUTOMATIC COVERING INDEX (call_id=?) LEFT-JOIN
+
+-- action_cost_v
+CO-ROUTINE sh
+CO-ROUTINE (subquery-5)
+SCAN a USING INDEX actions_by_call
+SEARCH k USING INDEX sqlite_autoindex_tool_kinds_1 (tool=?) LEFT-JOIN
+SCAN (subquery-5)
+MATERIALIZE nxt
+CO-ROUTINE (subquery-6)
+SCAN calls USING INDEX sqlite_autoindex_calls_2
+SCAN (subquery-6)
+SCAN sh
+SEARCH n USING AUTOMATIC COVERING INDEX (id=?)
+
+-- minutes_v
+CO-ROUTINE k
+MERGE (UNION)
+LEFT
+MERGE (UNION)
+LEFT
+MATERIALIZE c
+SCAN calls USING INDEX calls_by_session
+USE TEMP B-TREE FOR GROUP BY
+SCAN c
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MATERIALIZE a
+SCAN a USING INDEX actions_by_session
+SEARCH c USING INDEX sqlite_autoindex_calls_1 (id=?)
+USE TEMP B-TREE FOR GROUP BY
+SCAN a
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MERGE (UNION)
+LEFT
+MATERIALIZE p
+SCAN prompts USING COVERING INDEX prompts_by_session
+USE TEMP B-TREE FOR GROUP BY
+SCAN p
+USE TEMP B-TREE FOR ORDER BY
+RIGHT
+MATERIALIZE x
+SCAN compactions USING COVERING INDEX compactions_by_session
+USE TEMP B-TREE FOR GROUP BY
+SCAN x
+USE TEMP B-TREE FOR ORDER BY
+SCAN k
+BLOOM FILTER ON c (model=? AND minute_at=? AND session_id=?)
+SEARCH c USING AUTOMATIC COVERING INDEX (model=? AND minute_at=? AND session_id=?) LEFT-JOIN
+BLOOM FILTER ON a (model=? AND minute_at=? AND session_id=?)
+SEARCH a USING AUTOMATIC COVERING INDEX (model=? AND minute_at=? AND session_id=?) LEFT-JOIN
+BLOOM FILTER ON p (model=? AND minute_at=? AND session_id=?)
+SEARCH p USING AUTOMATIC COVERING INDEX (model=? AND minute_at=? AND session_id=?) LEFT-JOIN
+BLOOM FILTER ON x (model=? AND minute_at=? AND session_id=?)
+SEARCH x USING AUTOMATIC COVERING INDEX (model=? AND minute_at=? AND session_id=?) LEFT-JOIN
+
+-- ticket_outcome_v
+CO-ROUTINE ticket_outcome_v
+SCAN outcomes
+SCAN ticket_outcome_v
+
+-- trace_v
+CO-ROUTINE trace_v
+COMPOUND QUERY
+LEFT-MOST SUBQUERY
+SCAN s
+SEARCH c USING INDEX sqlite_autoindex_calls_3 (source_id=?)
+UNION ALL
+SCAN a
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN s
+SEARCH p USING INDEX prompts_by_source (source_id=?)
+UNION ALL
+SCAN w
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN e USING INDEX events_by_at
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN s
+SEARCH c USING PRIMARY KEY (source_id=?)
+UNION ALL
+SCAN s
+SEARCH f USING PRIMARY KEY (source_id=?)
+UNION ALL
+SCAN o
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN c
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN p
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN s
+SEARCH k USING PRIMARY KEY (source_id=?)
+UNION ALL
+SCAN t
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+UNION ALL
+SCAN s
+SEARCH r USING PRIMARY KEY (source_id=?)
+UNION ALL
+SCAN s
+SEARCH b USING INDEX backgrounds_by_source (source_id=?)
+UNION ALL
+SCAN s
+SEARCH t USING PRIMARY KEY (source_id=?)
+UNION ALL
+SCAN n USING COVERING INDEX now_lines_by_agent
+SEARCH s USING INTEGER PRIMARY KEY (rowid=?)
+SCAN trace_v
+

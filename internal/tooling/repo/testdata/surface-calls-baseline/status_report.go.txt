@@ -1,0 +1,6 @@
+status_report.go contract.Idle
+status_report.go formation.Formation
+status_report.go formation.Formation
+status_report.go ledger.Ended
+status_report.go ledger.Read
+status_report.go state.Within

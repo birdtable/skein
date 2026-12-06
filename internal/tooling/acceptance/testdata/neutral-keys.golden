@@ -1,0 +1,45 @@
+# skein config show web-builder --json (acme, kind builder).
+# class     json key         toml key                 top level
+neutral     kind             kind                     yes
+neutral     runtime          runtime                  yes
+neutral     launcher         launcher                 no
+neutral     model            model                    yes
+neutral     effort           effort                   yes
+neutral     context          context                  yes
+neutral     contextMax       context_max              yes
+neutral     subagentModel    subagent_model           no
+neutral     allow            allow                    yes
+neutral     deny             deny                     yes
+neutral     mcp              mcp                      yes
+neutral     mcpStrict        mcp_strict               no
+neutral     mcpDeny          mcp_deny                 yes
+neutral     start            start                    no
+neutral     idleTimeout      idle_timeout             yes
+neutral     parkAfter        park_after               no
+neutral     resumeMax        resume_max               no
+neutral     account          account                  no
+neutral     limits           cap, max, ttl, worktree  yes
+neutral     instructions     card                     yes
+claude      permissionMode   permission_mode          yes, owed to [runtime.claude]
+claude      remoteControl    remote_control           yes, owed to [runtime.claude]
+claude      chrome           chrome                   no
+claude      inbound          cross_session_inbound    no
+claude      plugins          plugins                  yes, owed to [runtime.claude]
+frame       schema           -                        yes
+frame       project          project                  yes
+frame       agent            -                        yes
+frame       skein            skein                    yes
+frame       summary          summary                  no
+frame       hash             -                        yes
+frame       sources          -                        yes
+frame       notes            -                        no
+frame       unread           -                        no
+unplaced    addDirs          add_dirs                 yes
+unplaced    accountResume    account_resume           no
+unplaced    priority         priority                 yes
+unplaced    idleNoticeAfter  idle_notice_after        no
+unplaced    wakeAfter        wake_window              no
+unplaced    startPrompt      start_prompt             no
+unplaced    env              env                      no
+unplaced    messageMax       message_max              no
+# only Claude has: chrome, cross_session_inbound, permission_mode, plugins, remote_control

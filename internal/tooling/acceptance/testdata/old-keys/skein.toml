@@ -1,0 +1,15 @@
+# The five keys set the old way, in [defaults]: each refused, naming its place.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[defaults]
+permission_mode       = "acceptEdits"
+cross_session_inbound = "accept"
+remote_control        = false
+chrome                = true
+plugins               = ["plugins/review"]
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy" }

@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="230 0 1010 530" width="1010" height="530" role="img" aria-labelledby="t d">
+<title id="t">How one agent's configuration is merged from five levels</title>
+<desc id="d">Five stacked levels, default at the bottom, then machine, project, kind and agent at the top, all feed a merge. Each key merges by its class: override, strictest, grant, deny or accumulate. The result is one Effective configuration per agent, where every value keeps its source and the whole has a sha256 hash recorded at every start.</desc>
+<style>
+text{font-family:-apple-system,Helvetica,Arial,sans-serif}
+.b{fill:#fff;stroke:#ccc}.bm{fill:#f3f3f1;stroke:#ccc}
+.x{fill:#fff;stroke:#999;stroke-width:1.5;stroke-dasharray:6 5}
+.chip{fill:#fff;stroke:#a8671a;stroke-width:2}.chipx{fill:#fff;stroke:#a8671a;stroke-width:2;stroke-dasharray:6 4}
+.d{fill:#222;stroke:none}
+.h{fill:#222;font-size:20px;font-weight:700}
+.n{fill:#222;font-size:15px;font-weight:700}.f{fill:#666;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.t{fill:#222;font-size:13px}.lab{fill:#666;font-size:13px}
+.cn{fill:#7a4a10;font-size:15px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.td{fill:#fff;font-size:15px;font-weight:700}.tds{fill:#fff;font-size:13px}.tdm{fill:#fff;font-size:13px;font-family:ui-monospace,Menlo,monospace}
+.a{fill:none;stroke:#666;stroke-width:1.5}.ad{fill:none;stroke:#999;stroke-width:1.5;stroke-dasharray:5 4}.ah{fill:#666}
+.dv{stroke:#555}
+</style>
+<rect x="230" width="1010" height="530" fill="#ffffff"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<text x="250" y="34" class="h" text-anchor="start">One agent's configuration: five levels, merged key by key into one Effective</text>
+<rect x="250" y="60" width="400" height="76" rx="6" class="b"/>
+<text x="266" y="84" class="n" text-anchor="start">agent</text>
+<text x="346" y="84" class="f" text-anchor="start">agents/&lt;name&gt;.toml</text>
+<text x="266" y="106" class="t" text-anchor="start">any key the key table lets an agent set</text>
+<rect x="250" y="146" width="400" height="76" rx="6" class="b"/>
+<text x="266" y="170" class="n" text-anchor="start">kind</text>
+<text x="346" y="170" class="f" text-anchor="start">kinds/&lt;kind&gt;.toml</text>
+<text x="266" y="192" class="t" text-anchor="start">model, effort, allow, deny, max, ttl, launcher</text>
+<rect x="250" y="232" width="400" height="76" rx="6" class="b"/>
+<text x="266" y="256" class="n" text-anchor="start">project</text>
+<text x="346" y="256" class="f" text-anchor="start">skein.toml</text>
+<text x="266" y="278" class="t" text-anchor="start">[defaults]: model, allow, deny, plugins, account</text>
+<rect x="250" y="318" width="400" height="76" rx="6" class="bm"/>
+<text x="266" y="342" class="n" text-anchor="start">machine</text>
+<text x="346" y="342" class="f" text-anchor="start">machine.toml</text>
+<text x="266" y="364" class="t" text-anchor="start">context_max, message_max, deny, mcp_deny, env</text>
+<text x="266" y="384" class="lab" text-anchor="start">a person writes it: limits, denies and env, never a model</text>
+<rect x="250" y="404" width="400" height="76" rx="6" class="bm"/>
+<text x="266" y="428" class="n" text-anchor="start">default</text>
+<text x="346" y="428" class="lab" text-anchor="start">skein's own</text>
+<text x="266" y="450" class="t" text-anchor="start">where no level sets a key: remote_control on</text>
+<text x="266" y="470" class="lab" text-anchor="start">every other key unset is Claude's own default</text>
+<path d="M650 98 L690 98" class="a"/>
+<path d="M650 184 L690 184" class="a"/>
+<path d="M650 270 L690 270" class="a"/>
+<path d="M650 356 L690 356" class="a"/>
+<path d="M650 442 L690 442" class="a"/>
+<rect x="730" y="70" width="260" height="50" rx="25" class="chip"/>
+<text x="752" y="91" class="cn" text-anchor="start">override</text>
+<text x="752" y="110" class="t" text-anchor="start">the most specific level wins</text>
+<path d="M690 95 L726 95" class="a" marker-end="url(#ah)"/>
+<rect x="730" y="132" width="260" height="50" rx="25" class="chip"/>
+<text x="752" y="153" class="cn" text-anchor="start">strictest</text>
+<text x="752" y="172" class="t" text-anchor="start">the lowest value of all wins</text>
+<path d="M690 157 L726 157" class="a" marker-end="url(#ah)"/>
+<rect x="730" y="194" width="260" height="50" rx="25" class="chip"/>
+<text x="752" y="215" class="cn" text-anchor="start">grant</text>
+<text x="752" y="234" class="t" text-anchor="start">the most specific list replaces it</text>
+<path d="M690 219 L726 219" class="a" marker-end="url(#ah)"/>
+<rect x="730" y="256" width="260" height="50" rx="25" class="chip"/>
+<text x="752" y="277" class="cn" text-anchor="start">deny</text>
+<text x="752" y="296" class="t" text-anchor="start">every level's list adds up</text>
+<path d="M690 281 L726 281" class="a" marker-end="url(#ah)"/>
+<rect x="730" y="318" width="260" height="50" rx="25" class="chip"/>
+<text x="752" y="339" class="cn" text-anchor="start">accumulate</text>
+<text x="752" y="358" class="t" text-anchor="start">each level appends, general first</text>
+<path d="M690 343 L726 343" class="a" marker-end="url(#ah)"/>
+<path d="M690 95 L690 442" class="a"/>
+<path d="M990 95 L1008 95 L1008 275 L1026 275" class="a" marker-end="url(#ah)"/>
+<path d="M990 157 L1008 157 L1008 275 L1026 275" class="a" marker-end="url(#ah)"/>
+<path d="M990 219 L1008 219 L1008 275 L1026 275" class="a" marker-end="url(#ah)"/>
+<path d="M990 281 L1008 281 L1008 275 L1026 275" class="a" marker-end="url(#ah)"/>
+<path d="M990 343 L1008 343 L1008 275 L1026 275" class="a" marker-end="url(#ah)"/>
+<rect x="1030" y="140" width="190" height="270" rx="6" class="d"/>
+<text x="1046" y="170" class="td" text-anchor="start">Effective</text>
+<text x="1046" y="190" class="tds" text-anchor="start">one per agent</text>
+<text x="1046" y="224" class="tds" text-anchor="start">every value keeps its</text>
+<text x="1046" y="242" class="tds" text-anchor="start">source: level, file, line</text>
+<line x1="1046" y1="268" x2="1204" y2="268" class="dv"/>
+<text x="1046" y="296" class="tds" text-anchor="start">sha256 → hash,</text>
+<text x="1046" y="314" class="tds" text-anchor="start">recorded at every start</text>
+<line x1="1046" y1="340" x2="1204" y2="340" class="dv"/>
+<text x="1046" y="368" class="tdm" text-anchor="start">skein config show</text>
+<text x="1046" y="386" class="tds" text-anchor="start">prints it</text>
+<text x="250" y="512" class="lab" text-anchor="start">Read the levels bottom to top, the most general to the most specific. Which levels may set a key, and its class, is the key table.</text>
+</svg>

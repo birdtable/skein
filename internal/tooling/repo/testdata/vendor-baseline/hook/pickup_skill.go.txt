@@ -1,0 +1,1 @@
+internal/hook/pickup_skill.go 1

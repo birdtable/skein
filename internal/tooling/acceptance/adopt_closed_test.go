@@ -1,0 +1,50 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// adopt --closed binds an agent to a session that ended, found by its
+// transcript in a folder the agent does not work in, and the agent's next
+// start resumes it by that path: Claude finds a conversation by its folder,
+// and by id only in the active home.
+//
+// What it costs when this fails: an agent moved to a new folder starts
+// fresh, and its history stays in the old one.
+func TestAdoptClosedResumesTheTranscriptByItsPath(t *testing.T) {
+	t.Parallel()
+	_, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	pushed(t, filepath.Join(agents, "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	const id = "0a1b2c3d-1111-4111-8111-111111111111"
+	old := filepath.Join(env["CLAUDE_CONFIG_DIR"], "projects", "-old-folder", id+".jsonl")
+	if err := os.MkdirAll(filepath.Dir(old), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(old, []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	r := run("adopt", id, "--as", "builder", "--closed")
+	if r.Code != 0 || !strings.Contains(r.Out(), "claude --resume "+old) || !strings.Contains(r.Out(), "the transcript is 3 B") || strings.Contains(r.Out(), "over 50") {
+		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("adopt", id, "--as", "builder", "--closed", "--apply"); r.Code != 0 {
+		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("start", "builder", "--apply"); r.Code != 0 {
+		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); !strings.Contains(c, "--resume "+old) {
+		t.Errorf("the start did not resume the transcript by its path:\n%s", c)
+	}
+}

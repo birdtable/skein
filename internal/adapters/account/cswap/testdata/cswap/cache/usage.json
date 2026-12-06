@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 2,
+  "accounts": {
+    "1": {"email": "alex@example.com", "organizationUuid": "00000000-0000-4000-8000-0000000000a1", "consecutiveFailures": 0, "lastError": null,
+          "lastGood": {"five_hour": {"pct": 12.0, "resets_at": "2026-10-21T15:00:00.123456+00:00"},
+                       "seven_day": {"pct": 48.0, "resets_at": "2026-10-24T08:00:00+00:00"}},
+          "fetchedAt": 1792573200.5, "nextPollAt": 1792573800.0, "pollIntervalS": 600.0},
+    "2": {"email": "sam@example.com", "organizationUuid": "00000000-0000-4000-8000-0000000000a2", "consecutiveFailures": 0, "lastError": null,
+          "lastGood": {"five_hour": {"pct": 93.0, "resets_at": "2026-10-21T14:10:00+00:00"},
+                       "seven_day": {"pct": 71.0, "resets_at": "2026-10-23T08:00:00+00:00"}},
+          "fetchedAt": 1792573000.0},
+    "3": {"email": "someone-else@example.com", "lastGood": {"five_hour": {"pct": 5.0}}, "fetchedAt": 1792573000.0}
+  }
+}

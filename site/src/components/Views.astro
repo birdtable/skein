@@ -1,0 +1,18 @@
+---
+// The content: the graph (its canvas and overlays), the list and the home, one at a time. The approved mock-up's markup, as it is (site/test/reference/view.html).
+---
+
+<main id="content">
+  <section class="view" id="graph" aria-label="Graph">
+    <svg id="canvas" role="img" aria-label="The fleet: you, the operator, at the top; the Orchestrator hub; each team below it with its lead at the point. Select an agent to see what it is doing.">
+      <defs><path id="bd" d="M-54 40 L0 -40 L54 40 L24 40 L0 4 L-24 40 Z"/><marker id="arr-msg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="var(--action)"/></marker><marker id="arr-side" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="var(--bad)"/></marker><marker id="arr-out" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 Z" fill="var(--slate)"/></marker></defs>
+      <g id="world"></g>
+    </svg>
+    <div class="ov crumbbar"><div class="crumbs" id="crumbs"></div><span class="tkey" id="tkey" hidden aria-label="Traffic key"><span><i class="k1"></i>messages</span><span><i class="k2"></i>sideways</span><span><i class="k3"></i>outside</span></span></div>
+    <button type="button" class="ov btn morehint" id="morehint" hidden></button>
+        <div class="ov zoom" role="group" aria-label="Zoom"><button type="button" id="zout" aria-label="Zoom out">−</button><button type="button" id="zfit" aria-label="Show the whole fleet">Fit</button><button type="button" id="zin" aria-label="Zoom in">+</button><button type="button" id="helpbtn" aria-label="Legend: what the marks and lines mean" aria-expanded="false" aria-controls="pop-help">?</button></div>
+    <button type="button" class="ov edgetab" id="edgetab" hidden aria-controls="panel" aria-label="Open the side panel"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg><span>Overview</span><em id="edgecount"></em></button>
+  </section>
+  <section class="view" id="list" aria-label="List" hidden></section>
+  <section class="view" id="home" aria-label="All projects" hidden></section>
+</main>

@@ -1,0 +1,73 @@
+package cmd
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io/fs"
+	"os"
+	"path/filepath"
+
+	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+)
+
+// guards are R4's, in the order R4 lists them.
+func (fl *crew) guards() *guard.Registry {
+	f, m := fl.f, fl.tree.Machine
+	shares := map[string]float64{}
+	for n, tm := range f.Teams {
+		shares[n] = tm.Share
+	}
+	ph := lifecycle.PhaseGuard(f, fl.dirs, fl.now, &fl.releases, &fl.phaseRead, phaseSource)
+	return new(guard.Registry).MustAdd(guard.NameCap, guard.Cap{Max: f.Cap}).
+		MustAdd(guard.NameShare, guard.Share{Cap: f.Cap, Shares: shares}).
+		MustAdd(guard.NameKind, guard.KindMax{}).
+		MustAdd(guard.NamePhase, ph).
+		MustAdd(guard.NameMachine, guard.Machine{Cap: m.Cap}).
+		MustAdd(guard.NameMemory, guard.Memory{Limits: m.Memory.Limits(), Read: func() spec.MemoryReading { return machineInfo(fl.dirs.State).Reading() }}).
+		MustAdd(lifecycle.DiskGuard(m.DiskLimits(), func() spec.DiskReading { return machineInfo(fl.dirs.State).Disk })).
+		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.cswap, func() []spec.ConfigHome { return fl.found.Homes }),
+			On: m.Guards.AccountGuard(), Reserve: m.Guards.AccountReserve, Scoped: m.Accounts.Scoped, Now: fl.now}).
+		MustAdd(guard.NameHolder, guard.Holder{})
+}
+
+// The plugin skein passes every session: its hooks and the
+// standdown skill, under d's data folder, ${XDG_DATA_HOME:-~/.local/share}/skein.
+func pluginDir(d paths.Dirs) (string, error) {
+	if d.Data == "" {
+		return "", errors.New("skein's data folder is not known, where the machine's plugin is")
+	}
+	return filepath.Join(d.Data, "plugins", "claude"), nil
+}
+
+// mcpDefs are the MCP servers a roster may name: Claude's .mcp.json shape
+// in mcp.json beside machine.toml, then beside skein.toml, the project's
+// winning a name both define.
+func (fl *crew) mcpDefs() (map[string]json.RawMessage, error) {
+	defs := map[string]json.RawMessage{}
+	mp, err := machine.ConfigPath(fl.dirs)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range []string{filepath.Join(filepath.Dir(mp), "mcp.json"), filepath.Join(fl.tree.Dir(), "mcp.json")} {
+		b, err := os.ReadFile(p) //nolint:gosec // the person's and the project's own files
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+		if err != nil {
+			return nil, err
+		}
+		d, err := spec.Wired.Runtime(fl.f.RuntimeOf("")).MCP.ParseMCPDefs(b)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", p, err)
+		}
+		for k, v := range d {
+			defs[k] = v
+		}
+	}
+	return defs, nil
+}

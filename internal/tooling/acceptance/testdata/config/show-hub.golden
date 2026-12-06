@@ -1,0 +1,25 @@
+exit 0
+--- stdout
+hub  kind orchestrator  config 2850a24de85e
+
+  summary          Delivery: tickets in, dispatche... skein.toml:44
+  model            opus                               kinds/orchestrator.toml:1
+  effort           high                               kinds/orchestrator.toml:2
+  context          400,000                            kinds/orchestrator.toml:3
+  context_max      400,000                            machine.toml:13
+  allow            Read, Grep, Bash(gh *)             kinds/orchestrator.toml:5
+  mcp              github                             kinds/orchestrator.toml:4
+  mcp_deny         notes                              machine.toml:14
+  account          auto → default (account unread)    skein's default
+  idle_timeout     never                              kinds/orchestrator.toml:6
+  remote_control   true                               skein's default
+  cap              8                                  machine.toml:2
+  runtime          claude                             skein's default
+  skein            0.1                                skein.toml:4
+  instructions     machine.md                         machine
+                   skein.md                           project
+                   kinds/orchestrator.md              kind
+  run logs         acme/hq:docs/runs                  skein.toml [runs]
+
+  unset, so Claude's own: resume_max, subagent_model, permission_mode, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+--- stderr

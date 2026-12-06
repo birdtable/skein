@@ -1,0 +1,30 @@
+#!/bin/sh
+# A stand-in for an agent CLI that prints a JSON stream, the kind the command
+# runtime runs, in skein's tests. It starts nothing and reads nothing of the
+# machine's: it prints a recorded stream for a scenario and exits with the
+# code it is given. A test's [runtime.command] argv names it, as a project's
+# names its own CLI.
+#
+#   cli <scenario> [code]   the scenario's lines on stdout, then exit code
+#                           (0 when none is given)
+#     run      the whole stream: session start, tool use, usage, end
+#     died     the stream up to its usage line, as a CLI that stopped mid-run
+#     silent   no line at all
+#   FAKE_CLI_STREAM   the recorded stream (testdata/stream.jsonl beside this folder)
+#   FAKE_CLI_LOG      a file each call appends its folder and words to
+#
+# Any other scenario is refused on stderr with exit 64.
+here=$(cd "$(dirname "$0")" && pwd)
+stream="${FAKE_CLI_STREAM:-$here/../stream.jsonl}"
+[ -n "$FAKE_CLI_LOG" ] && echo "$(pwd) $*" >> "$FAKE_CLI_LOG"
+code="${2:-0}"
+case "$code" in
+  ''|*[!0-9]*) echo "the fake cli refuses the exit code: $code" >&2; exit 64 ;;
+esac
+case "$1" in
+  run) cat "$stream" ;;
+  died) sed '/"type":"usage"/,$d' "$stream" ;;
+  silent) ;;
+  *) echo "the fake cli refuses the scenario: $1" >&2; exit 64 ;;
+esac
+exit "$code"

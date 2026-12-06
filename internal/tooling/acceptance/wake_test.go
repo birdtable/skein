@@ -1,0 +1,166 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// Wake on message, through the binary against the fake tmux: an
+// on-demand builder is left by plan until a note is sent to it; a dry send
+// posts and starts nothing; send --apply posts, logs a sent line and
+// starts it with the note as its first prompt, taken once it launched; a
+// second send to it running nudges its hook and starts nothing; and a stop
+// holds it down whatever is sent, until start, which carries the note.
+//
+// What it costs when this fails: a lead's work sent to a sleeping agent is
+// never delivered, or a message starts what a person stopped.
+func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
+	t.Parallel()
+	dir, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	roster := filepath.Join(dir, "skein.toml")
+	b, _ := os.ReadFile(roster)
+	onDemand := strings.Replace(string(b), `repo = "me/tidy" }`, `repo = "me/tidy", start = "on-demand" }`, 1)
+	if onDemand == string(b) {
+		t.Fatalf("the roster init wrote:\n%s", b)
+	}
+	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
+	pushed(t, filepath.Join(agents, "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("plan"); r.Code != 0 || !strings.Contains(r.Out(), "a note sent to it") {
+		t.Fatalf("plan of an on-demand agent: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("release", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
+		t.Fatalf("release with nothing held: exit %d:\n%s", r.Code, r.Out())
+	}
+	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")
+	if r := run("send", "builder", "ticket 41 is yours"); r.Code != 0 || !strings.Contains(r.Out(), "would post") || !strings.Contains(r.Out(), "builder") {
+		t.Fatalf("a dry send: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := os.Stat(inbox); err == nil || strings.Contains(calls(t, env), "new-session") {
+		t.Fatalf("a dry send changed something:\n%s", calls(t, env))
+	}
+
+	if r := run("send", "builder", "ticket 41 is yours: https://github.com/me/tidy/issues/41", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("send --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 || !strings.Contains(c, "ticket 41 is yours") {
+		t.Errorf("the woken start does not carry the note:\n%s", c)
+	}
+	wokenLedger(t, env)
+	if r := run("release", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held") {
+		t.Errorf("the note it started with is still held: exit %d:\n%s", r.Code, r.Out())
+	}
+
+	// No hook runs here to take the note, so send's wait for one is cut
+	// from 5 s to what still shows the note was not taken (#3844).
+	env["SKEIN_SEND_WAIT"] = "300ms"
+	if r := run("send", "builder", "and ticket 42", "--apply"); r.Code == 0 || !namesWhatHoldsIt(r.Out()) {
+		t.Fatalf("a send to it running, whose hook takes nothing: exit %d:\n%s", r.Code, r.Out())
+	}
+	delete(env, "SKEIN_SEND_WAIT")
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 {
+		t.Errorf("a send to a running agent started it again:\n%s", c)
+	}
+
+	done := claudeHooks(t, env, "tidy")
+	defer done()
+	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
+		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("send", "builder", "ticket 43", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in its inbox") {
+		t.Fatalf("a send to a stopped agent: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 {
+		t.Errorf("a message woke what a stop held down:\n%s", c)
+	}
+	if r := run("start", "builder", "--apply"); r.Code != 0 {
+		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 2 || !strings.Contains(c, "ticket 43") {
+		t.Errorf("start does not carry the notes held while it was stopped:\n%s", c)
+	}
+}
+
+// wokenLedger holds the ledger of a note that woke its agent to a sent
+// line with the note's ticket and not its text, and a started line
+// that names its session, so the index puts the work on that session.
+func wokenLedger(t *testing.T, env map[string]string) {
+	t.Helper()
+	ledger, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
+	if !strings.Contains(string(ledger), `"action":"sent"`) || strings.Contains(string(ledger), "ticket 41") {
+		t.Errorf("the ledger holds no sent line, or the note's text:\n%s", ledger)
+	}
+	if !regexp.MustCompile(`"action":"sent".*"ticket":"me/tidy#41"`).Match(ledger) ||
+		!regexp.MustCompile(`"action":"started".*"session":"[0-9a-f-]{36}"`).Match(ledger) {
+		t.Errorf("the ledger names no ticket for the note, or no session for its start:\n%s", ledger)
+	}
+}
+
+// Through the binary against the fake tmux: a lead's SendMessage to
+// an on-demand builder that is not running is denied by skein's PreToolUse
+// hook, held in the builder's inbox with a sent line, and the next up
+// --apply starts the builder with it as its first prompt.
+//
+// What it costs when this fails: agents talk with SendMessage, which
+// reaches only a session that runs, so a ticket sent to an asleep builder
+// goes nowhere and the night stalls.
+func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) {
+	t.Parallel()
+	dir, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	roster := filepath.Join(dir, "skein.toml")
+	b, _ := os.ReadFile(roster)
+	onDemand := strings.Replace(string(b), `repo = "me/tidy" }`, `repo = "me/tidy", start = "on-demand" }`, 1)
+	if err := os.WriteFile(roster, []byte(onDemand), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+
+	lead := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "hub"}
+	for k, v := range env {
+		if _, ok := lead[k]; !ok {
+			lead[k] = v
+		}
+	}
+	r := clitest.RunStdin(t, dir, lead, `{"hook_event_name":"PreToolUse","tool_name":"SendMessage","tool_use_id":"tu1","tool_input":{"to":"builder","message":"ticket 41 is yours"}}`,
+		"hook", "claude", "PreToolUse")
+	if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "held for builder; skein wakes it") {
+		t.Fatalf("the lead's SendMessage: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Contains(c, "new-session") {
+		t.Fatalf("the hook started something:\n%s", c)
+	}
+
+	if r := run("up", "--apply"); r.Code != 0 {
+		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 || !strings.Contains(c, "ticket 41 is yours") {
+		t.Errorf("the start does not carry the held message:\n%s", c)
+	}
+}
+
+// namesWhatHoldsIt is whether a refused send says why the note stayed held
+// and what delivers it.
+func namesWhatHoldsIt(out string) bool {
+	return strings.Contains(out, "has not delivered") && strings.Contains(out, "ook is not loaded") &&
+		strings.Contains(out, "park builder --apply, then release builder --apply")
+}

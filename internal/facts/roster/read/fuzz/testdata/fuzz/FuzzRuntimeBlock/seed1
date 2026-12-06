@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("[runtime]\nuse = \"claude\"\n\n[runtime.claude]\nmodel = \"opus\"\n\n[runtime.claude.env]\nA = \"1\"\n\n[runtime.claude.env.deeper]\nB = 2\n\n[runtime.claude.env.deeper.still]\nC = [1, [2, [3]]]\nD = { e = { f = { g = true } } }\n")

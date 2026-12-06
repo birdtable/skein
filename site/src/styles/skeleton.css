@@ -1,0 +1,98 @@
+/* The page while it reads (lib/skeleton.ts, lib/paint.ts): shimmer bars in the boxes the
+   values will have, the graph's team boxes and badge places, the time track, and the notes of
+   a region still waiting or failed. Palette tokens only (L-7); with motion reduced, plain grey.
+   The approved design's rules (site/test/reference/view.html, ?slow=1), as they are. */
+@keyframes skshim {
+    from {
+        background-position: 100% 0;
+    }
+    to {
+        background-position: -100% 0;
+    }
+}
+@keyframes skpulse {
+    from {
+        opacity: 1;
+    }
+    to {
+        opacity: 0.55;
+    }
+}
+.sk {
+    display: inline-block;
+    max-width: 100%;
+    height: 0.9em;
+    line-height: 0.9em;
+    overflow: hidden;
+    vertical-align: middle;
+    color: transparent;
+    border-radius: 4px;
+    background: linear-gradient(90deg, var(--line) 30%, var(--sunk) 50%, var(--line) 70%);
+    background-size: 200% 100%;
+    animation: skshim 1.4s linear infinite;
+}
+.skzone {
+    fill: var(--sunk);
+    stroke: var(--line);
+    stroke-width: 2;
+    animation: skpulse 1.4s ease-in-out infinite alternate;
+}
+.skdot {
+    fill: var(--line);
+    animation: skpulse 1.4s ease-in-out infinite alternate;
+}
+.sk-track .ovband,
+.sk-track .detail {
+    background: linear-gradient(90deg, var(--line) 30%, var(--sunk) 50%, var(--line) 70%);
+    background-size: 200% 100%;
+    animation: skshim 1.4s linear infinite;
+}
+.sk-meter i {
+    visibility: hidden;
+}
+.sk-track .brush,
+.sk-track .range {
+    visibility: hidden;
+}
+.sknote {
+    margin: 8px 0;
+    padding: 8px 12px;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    background: var(--surface);
+    color: var(--fg);
+    font-size: 13px;
+    line-height: 1.45;
+}
+.sknote.bad {
+    border-color: var(--bad);
+    background: var(--bad-soft);
+}
+.sknote .btn {
+    margin-left: 8px;
+}
+.trnote {
+    position: absolute;
+    right: 8px;
+    bottom: 2px;
+    max-width: 70%;
+    color: var(--muted);
+    font-size: 12px;
+}
+.trnote .sknote {
+    margin: 0;
+    padding: 4px 8px;
+}
+body[data-updating] #livebox i {
+    opacity: 0.5;
+}
+@media (prefers-reduced-motion: reduce) {
+    .sk,
+    .skzone,
+    .skdot,
+    .sk-track .ovband,
+    .sk-track .detail {
+        animation: none;
+        background: var(--line);
+    }
+}

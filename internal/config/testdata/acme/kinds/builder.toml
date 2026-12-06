@@ -1,0 +1,7 @@
+model           = "sonnet"
+context         = 200_000
+allow           = ["Bash(npm test*)", "Bash(git push *)"]
+idle_timeout    = "30m"
+
+[runtime.claude]
+permission_mode = "acceptEdits"

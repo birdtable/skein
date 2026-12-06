@@ -1,0 +1,4 @@
+session_id	ticket	how	depth
+sa1	acme/acme#1	dispatch	1
+sa2	acme/acme#1	dispatch	2
+sa4	acme/acme#5	pr-link	1

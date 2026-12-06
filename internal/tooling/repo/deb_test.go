@@ -1,0 +1,99 @@
+package repo
+
+import (
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// nfpmsStanza is the text of .goreleaser.yaml's nfpms: section, up to the next top-level key.
+func nfpmsStanza(cfg string) string {
+	var out []string
+	in := false
+	for line := range strings.Lines(cfg) {
+		if line != "" && line[0] != ' ' && line[0] != '#' && line[0] != '\n' {
+			in = strings.HasPrefix(line, "nfpms:")
+			continue
+		}
+		if in {
+			out = append(out, line)
+		}
+	}
+	return strings.Join(out, "")
+}
+
+// debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
+// for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
+// /usr/bin/skein, /usr/bin/skein-hook and the licence, or anything under /etc or /lib/systemd.
+func debContentsFaults(cfg string) []string {
+	st := nfpmsStanza(cfg)
+	if st == "" {
+		return []string{".goreleaser.yaml has no nfpms, so no deb or rpm is built"}
+	}
+	var out []string
+	formats := regexp.MustCompile(`(?m)^    formats:\s*\[(.*)\]`).FindStringSubmatch(st)
+	if formats == nil {
+		out = append(out, "nfpms names no formats")
+	} else if f := list(formats[1]); !slices.Contains(f, "deb") || !slices.Contains(f, "rpm") {
+		out = append(out, "nfpms formats are "+formats[1]+", not deb and rpm")
+	}
+	for _, b := range releaseBuilds(cfg) {
+		if b.main == "./cmd/skein" && (!slices.Contains(b.goos, "linux") || !slices.Contains(b.goarch, "amd64") || !slices.Contains(b.goarch, "arm64")) {
+			out = append(out, "the skein build is not for linux on amd64 and arm64, so the packages are not")
+		}
+	}
+	dsts := map[string]bool{"/usr/bin/skein-hook": false}
+	for _, m := range regexp.MustCompile(`dst:\s*([^,}\s]+)`).FindAllStringSubmatch(st, -1) {
+		d := m[1]
+		switch {
+		case strings.HasPrefix(d, "/etc") || strings.HasPrefix(d, "/lib/systemd") || strings.HasPrefix(d, "/usr/lib/systemd"):
+			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein setup writes the user's (R6)")
+		case d == "/usr/bin/skein-hook":
+			dsts[d] = true
+		case d == "/usr/share/doc/skein/LICENSE":
+			dsts[d] = true
+		default:
+			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook and the licence")
+		}
+	}
+	for _, want := range []string{"/usr/bin/skein-hook", "/usr/share/doc/skein/LICENSE"} {
+		if !dsts[want] {
+			out = append(out, "nfpms does not put "+want+" in the package")
+		}
+	}
+	if !regexp.MustCompile(`(?m)^    bindir:\s*/usr/bin\s*$`).MatchString(st) {
+		out = append(out, "nfpms bindir is not /usr/bin, so skein is not /usr/bin/skein")
+	}
+	return out
+}
+
+// #2746: the release's Linux packages hold skein, skein-hook and the licence, for amd64 and arm64
+// in both formats, and no unit file or anything under /etc (R6). This holds the config as data;
+// that the built deb lists exactly these is what the release tier's snapshot proves. The plants: a
+// systemd unit added to the contents, the rpm taken out, and a config file under /etc.
+//
+// What it costs when this fails: a package installs a unit or a config as root, or leaves out the
+// hook binary or the licence a download must carry.
+func TestDebContents(t *testing.T) {
+	t.Parallel()
+	cfg := readRepoFile(t, ".goreleaser.yaml")
+	for _, f := range debContentsFaults(cfg) {
+		t.Error(f)
+	}
+	plant := func(name, from, to, want string) {
+		t.Helper()
+		bad := strings.Replace(cfg, from, to, 1)
+		if bad == cfg {
+			t.Fatalf("%s: the plant took nothing out: nfpms is not written as this test expects", name)
+		}
+		if f := debContentsFaults(bad); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, want) }) {
+			t.Errorf("%s passed: %v", name, f)
+		}
+	}
+	unit := "      - {src: LICENSE, dst: /usr/share/doc/skein/LICENSE}\n"
+	plant("a systemd unit", unit, unit+"      - {src: skein.service, dst: /lib/systemd/system/skein.service}\n", "/lib/systemd")
+	plant("a config under /etc", unit, unit+"      - {src: skein.toml, dst: /etc/skein/skein.toml}\n", "/etc/skein")
+	plant("no rpm", "formats: [deb, rpm]", "formats: [deb]", "not deb and rpm")
+	plant("no licence", unit, "", "LICENSE")
+}

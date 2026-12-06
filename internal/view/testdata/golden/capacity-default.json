@@ -1,0 +1,103 @@
+{
+  "schema": 1,
+  "profile": {
+    "name": "here",
+    "ramBytes": 68719476736,
+    "cores": 10,
+    "reserveBytes": 0,
+    "headroom": 0,
+    "swap": ""
+  },
+  "profiles": [
+    {
+      "name": "here",
+      "title": "here",
+      "ramBytes": 68719476736
+    },
+    {
+      "name": "mini",
+      "title": "mini",
+      "ramBytes": 68719476736
+    }
+  ],
+  "usableBytes": 68719476736,
+  "roles": [
+    {
+      "role": "orchestrator",
+      "agents": 1,
+      "usage": {
+        "memMean": 584056832,
+        "memP95": 584056832,
+        "memPeak": 584056832,
+        "cpuMean": 84.3,
+        "cpuP95": 84.3,
+        "samples": 1,
+        "thin": true,
+        "source": "proc"
+      }
+    },
+    {
+      "role": "lead",
+      "agents": 1,
+      "usage": {
+        "memMean": null,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 0,
+        "thin": true,
+        "source": "proc"
+      }
+    },
+    {
+      "role": "builder",
+      "agents": 3,
+      "usage": {
+        "memMean": null,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 0,
+        "thin": true,
+        "source": "proc"
+      }
+    },
+    {
+      "role": "reviewer",
+      "agents": 1,
+      "usage": {
+        "memMean": null,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 0,
+        "thin": true,
+        "source": "proc"
+      }
+    }
+  ],
+  "binds": "unread",
+  "cap": null,
+  "fits": [],
+  "duplicates": null,
+  "unread": [
+    {
+      "what": "the reserve",
+      "source": "machine",
+      "why": "the profile sets none, and the rest of the machine is not sampled"
+    },
+    {
+      "what": "lead's cost",
+      "source": "proc",
+      "why": "no live agent of the role to sample"
+    },
+    {
+      "what": "each role's p95",
+      "source": "proc",
+      "why": "one sample per live agent, taken now"
+    }
+  ]
+}

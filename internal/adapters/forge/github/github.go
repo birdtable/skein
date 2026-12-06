@@ -1,0 +1,196 @@
+// Package github is the Forge over GitHub (spec.Forge), with gh and only
+// to read (R8): whether an issue or a pull request is open
+// and the milestone it is on, and a repo's default branch. Every gh it runs
+// goes through run, which runs gh api reads and nothing else, by go-proc's
+// proc.Run (A-16). It is one of the places R8 lets run a program.
+package github
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/tickets"
+)
+
+// ticketRef is the owner/repo#123 a ticket is named by.
+var ticketRef = regexp.MustCompile(`^([A-Za-z0-9][A-Za-z0-9-]*)/([A-Za-z0-9._-]+)#([1-9][0-9]{0,9})$`)
+
+// A State is what a held note is judged by: open or closed, and
+// the milestone it sits on, which is where a lead moves a deferred ticket.
+// Labels are left out, since they change for reasons that withdraw nothing.
+type State struct {
+	Closed    bool   `json:"closed"`
+	Milestone string `json:"milestone,omitempty"`
+}
+
+// String is the state as one word to keep with a note and compare later:
+// "open|v0.2.1", "closed|".
+func (s State) String() string {
+	w := "open"
+	if s.Closed {
+		w = "closed"
+	}
+	return w + "|" + s.Milestone
+}
+
+var (
+	mu    sync.Mutex
+	cache = map[string]cached{}
+)
+
+type cached struct {
+	at time.Time
+	s  State
+}
+
+// Reader is spec.Forge, and tickets.Tickets, over gh. StateDir is skein's
+// state folder, where the tickets' shared cache lives; "" keeps no file, as
+// a test's Reader{} does, so a test never writes the machine's (#3455).
+type Reader struct {
+	StateDir string
+}
+
+var (
+	_ tickets.Tickets = Reader{}
+	_ spec.Forge      = Reader{}
+)
+
+// State is tickets.Tickets' State: Read's state as one word.
+func (r Reader) State(ctx context.Context, ticket string) (string, error) {
+	s, err := r.Read(ctx, ticket)
+	return s.String(), err
+}
+
+// program is the gh to run, and fake whether SKEIN_GH named it: under go
+// test nothing else is run, so a test never reaches GitHub.
+func program() (gh string, fake bool, err error) {
+	if p := os.Getenv("SKEIN_GH"); p != "" {
+		return p, true, nil
+	}
+	if testing.Testing() {
+		return "", false, errors.New("under go test, gh runs only the program SKEIN_GH names")
+	}
+	return "gh", false, nil
+}
+
+// Read is the state of ticket, owner/repo#123: ReadMany of one, so it
+// shares its caches and its one call.
+func (r Reader) Read(ctx context.Context, ticket string) (State, error) {
+	got, err := r.ReadMany(ctx, []string{ticket})
+	if s, ok := got[ticket]; ok {
+		return s, nil
+	}
+	if err == nil {
+		err = fmt.Errorf("gh answered for %s with no state", ticket)
+	}
+	return State{}, err
+}
+
+// writes are gh api's flags that make a call write: a method other than
+// GET, or a field or input, which turns the call into a POST.
+var writes = []string{"-X", "--method", "-f", "--raw-field", "-F", "--field", "--input"}
+
+// readOnly is what is wrong with args as a gh call, "" for a read: only gh
+// api, with no flag that writes (R8, D25).
+func readOnly(args []string) string {
+	if len(args) == 0 || args[0] != "api" {
+		return fmt.Sprintf("gh %s is not a gh api read", strings.Join(args, " "))
+	}
+	if len(args) > 1 && args[1] == "graphql" {
+		return graphqlRead(args)
+	}
+	for _, a := range args[1:] {
+		flag, _, _ := strings.Cut(a, "=")
+		if slices.Contains(writes, flag) {
+			return fmt.Sprintf("gh %s writes (%s), and the forge only reads", strings.Join(args, " "), flag)
+		}
+	}
+	return ""
+}
+
+// ghTimeout is how long one gh read may take, and ghMaxOutput how much of
+// either stream it may write: past either, go-proc ends gh with every child
+// it started (A-16).
+//
+// ghTimeout stays a variable: a test shortens it, and only run may start
+// gh (TestTheForgeOnlyReads), so it is not run's argument.
+var ghTimeout = 20 * time.Second //nolint:gochecknoglobals // test seam: a test shortens it
+
+const ghMaxOutput = 1 << 20
+
+// ghEnv is all of skein's environment gh is given beside proc.Bare's PATH,
+// LANG and HOME: its token, its host, where its login lives, and the proxy
+// and certificates its way to the host takes, which Go reads in either case.
+// A fake that SKEIN_GH names keeps SKEIN_FAKE_GH_STATE too, the answer it
+// prints.
+func ghEnv() []string {
+	return []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME",
+		"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
+		"SSL_CERT_FILE", "SSL_CERT_DIR"}
+}
+
+// run is the one place gh runs: a read, refused otherwise, through go-proc's
+// proc.Run, its tree ended whole at ghTimeout or past ghMaxOutput, with what
+// it was asked for named in the error.
+func run(ctx context.Context, what string, args ...string) ([]byte, error) {
+	if why := readOnly(args); why != "" {
+		return nil, errors.New(why)
+	}
+	gh, fake, err := program()
+	if err != nil {
+		return nil, err
+	}
+	path, err := exec.LookPath(gh)
+	if err != nil {
+		return nil, fmt.Errorf("gh could not read %s: %w", what, err)
+	}
+	keep := ghEnv()
+	if fake {
+		keep = append(keep, "SKEIN_FAKE_GH_STATE", "SKEIN_FAKE_GH_CALLS")
+	}
+	r, err := proc.Run(ctx, proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: proc.Bare(keep...)})
+	var ended proc.Ended
+	switch {
+	case errors.As(err, &ended) && ended.Why == proc.WhyDeadline:
+		return nil, fmt.Errorf("gh could not read %s: no answer in %s, so it was ended with what it started", what, ghTimeout)
+	case errors.As(err, &ended) && ended.Why == proc.WhyCap:
+		return nil, fmt.Errorf("gh could not read %s: it wrote past %d bytes, so it was ended", what, ghMaxOutput)
+	case err != nil:
+		return nil, fmt.Errorf("gh could not read %s: %w", what, err)
+	case r.Code != 0 && len(r.Stderr) > 0:
+		return nil, fmt.Errorf("gh could not read %s: %s", what, strings.TrimSpace(string(r.Stderr)))
+	case r.Code != 0:
+		return nil, fmt.Errorf("gh could not read %s: gh exited %d", what, r.Code)
+	}
+	return r.Stdout, nil
+}
+
+// graphqlRead is what is wrong with args as a GraphQL read, "" for one:
+// exactly gh api graphql -f query=<a query>, which is a POST that reads.
+// Any other flag, or a mutation or a subscription anywhere in its text, is
+// refused (R8, #4013).
+func graphqlRead(args []string) string {
+	q, ok := strings.CutPrefix(strings.Join(args[2:], " "), "-f query=")
+	low := strings.ToLower(q)
+	switch {
+	case len(args) != 4 || !ok:
+		return fmt.Sprintf("gh %s is not one GraphQL query", strings.Join(args, " "))
+	case !strings.HasPrefix(strings.TrimSpace(low), "query") && !strings.HasPrefix(strings.TrimSpace(low), "{"):
+		return "gh api graphql is asked for something other than a query, and the forge only reads"
+	case strings.Contains(low, "mutation") || strings.Contains(low, "subscription"):
+		return "gh api graphql is asked for a mutation, and the forge only reads"
+	}
+	return ""
+}

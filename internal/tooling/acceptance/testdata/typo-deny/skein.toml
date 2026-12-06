@@ -1,0 +1,11 @@
+# deny misspelt: a guard silently off, so check refuses it.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[defaults]
+denny = ["Bash(rm -rf *)"]
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy" }

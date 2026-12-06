@@ -1,0 +1,277 @@
+package cmd
+
+// config show and config diff: an agent's effective config, every value
+// with the file and line it came from, and what changed since the agent
+// started. Both only read.
+
+import (
+	"cmp"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// ConfigOptions are config show's and config diff's flags.
+type ConfigOptions struct {
+	File  string
+	Agent string
+	JSON  bool
+}
+
+// configOut is where show, diff and the split print: stdout as it is at
+// the time, which the tests swap for a pipe.
+func configOut() io.Writer { return os.Stdout }
+
+// loadTree reads every config file of the project at file and of this
+// machine, under d, or says what is wrong with them, every line, and ends not ready.
+func loadTree(d paths.Dirs, file string) (*config.Tree, int) {
+	mp, err := machine.ConfigPath(d)
+	if err != nil {
+		return nil, ending.As(ending.Failed, ui.Die("could not tell where machine.toml is: %v", err))
+	}
+	t, err := config.Load(config.Paths{Roster: file, Machine: mp, Dirs: d})
+	if err != nil {
+		return nil, ending.As(ending.NotReady, ui.Die("%s", loadMessage(d, err)))
+	}
+	return t, 0
+}
+
+// accountKey is the config key of the account.
+const accountKey = "account"
+
+// ConfigShow prints an agent's effective config, or an instance's of a
+// kind, each value with its source.
+func ConfigShow(d paths.Dirs, o ConfigOptions) int {
+	t, code := loadTree(d, o.File)
+	if t == nil {
+		return code
+	}
+	e, err := t.Resolve(o.Agent)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
+	}
+	if o.JSON {
+		return printJSON(e)
+	}
+	team := ""
+	if a, ok := t.Formation.Agent(e.Agent); ok {
+		team = a.Team
+	}
+	by := commandAccount(d, t.Formation.Project, e.Agent)
+	if by != "" {
+		// a command chose its home: show that, not the roster's pin
+		e.Account = by
+		e.Sources[accountKey] = []config.Source{{File: "the command"}}
+	}
+	var at *accounts.Place
+	if found, _, _, err := machineHomes(d); err == nil {
+		pl := found.Place(e.Account)
+		at = &pl
+	}
+	_, _ = io.WriteString(configOut(), Show(e, runsRow(t.Formation, team), at))
+	return 0
+}
+
+// commandAccount is the home a command put agent on while its binding says
+// so (account_by = command), else "".
+func commandAccount(d paths.Dirs, project, agent string) string {
+	if project == "" || agent == "" {
+		return ""
+	}
+	if b, err := bound.Read(d, project, agent); err == nil && b.AccountBy == bound.AccountByCommand {
+		return b.Home
+	}
+	return ""
+}
+
+// runsRow is where an agent on team reads its run logs, and the table that
+// says so: config show's "run logs" row, "" when none does.
+func runsRow(f *formation.Formation, team string) [2]string {
+	r, at, ok := f.RunsFor(team)
+	if !ok {
+		return [2]string{}
+	}
+	return [2]string{r.Repo + ":" + r.Folder(), formation.FileName + " " + at}
+}
+
+// Show is config show's text: the set values, each with where it came from,
+// where the agent's run logs are when runs is set, then the keys no level
+// set, in one line. at is where a start runs, shown as the account row
+// whether or not a level set it; nil leaves it out.
+func Show(e config.Effective, runs [2]string, at *accounts.Place) string {
+	var b strings.Builder
+	who := e.Agent
+	if who == "" {
+		who = "an instance of " + e.Kind
+	}
+	fmt.Fprintf(&b, "%s  kind %s  config %s\n\n", who, e.Kind, e.Hash)
+	row := func(k, v, from string) {
+		b.WriteString(strings.TrimRight(fmt.Sprintf("  %-16s %-34s %s", k, v, from), " ") + "\n")
+	}
+	for _, f := range config.Fields(e) {
+		if f.Name == accountKey && at != nil {
+			accountRow(row, e, *at)
+			continue
+		}
+		if f.Value == "" || f.Name == "instructions" || f.Name == "kind" {
+			continue
+		}
+		var from []string
+		for _, s := range e.Sources[f.Name] {
+			from = append(from, s.String())
+		}
+		v := f.Value
+		if len(v) > 34 {
+			v = v[:31] + "..."
+		}
+		row(f.Name, v, strings.Join(from, ", "))
+	}
+	for i, in := range e.Instructions {
+		k := "instructions"
+		if i > 0 {
+			k = ""
+		}
+		row(k, in.Path, in.Level)
+	}
+	if runs[0] != "" {
+		row("run logs", runs[0], runs[1])
+	}
+	u := config.Unset(e)
+	if at != nil {
+		u = slices.DeleteFunc(u, func(k string) bool { return k == accountKey })
+	}
+	if len(u) > 0 {
+		fmt.Fprintf(&b, "\n  unset, so Claude's own: %s\n", strings.Join(u, ", "))
+	}
+	for _, f := range config.Fields(e) {
+		if id, ok := config.Unacted[f.Name]; ok && f.Value != "" {
+			fmt.Fprintf(&b, "  note: %s is read and nothing acts on it (%s)\n", f.Name, id)
+		}
+	}
+	for _, n := range e.Notes {
+		fmt.Fprintf(&b, "  note: %s\n", n)
+	}
+	for _, u := range e.Unread {
+		fmt.Fprintf(&b, "  unread: %s\n", u)
+	}
+	return b.String()
+}
+
+// accountRow is the account row: the pin, or auto, then the home it picks
+// and that home's account, "auto → default (account-3)", from the file
+// that set it, or cswap when the account is its active one.
+func accountRow(row func(k, v, from string), e config.Effective, at accounts.Place) {
+	pin := e.Account
+	if pin == "" {
+		pin = accounts.Auto
+	}
+	v := pin + " → unread"
+	if at.Err == nil {
+		v = pin + " → " + at.Home + " (" + at.AccountOr() + ")"
+	}
+	var from []string
+	for _, s := range e.Sources[accountKey] {
+		if s.File == "the command" {
+			// the binding says a command chose it
+			v = strings.Replace(v, pin, pin+" (from the command)", 1)
+			continue
+		}
+		from = append(from, s.String())
+	}
+	if at.Active {
+		from = append(from, "cswap active")
+	}
+	if len(from) == 0 {
+		from = append(from, "skein's default")
+	}
+	row("account", v, strings.Join(from, ", "))
+	if at.Err != nil {
+		row("", accounts.Pathless(at.Err), "")
+	}
+}
+
+// DiffReport is config diff --json.
+type DiffReport struct {
+	Schema  int             `json:"schema"`
+	Agent   string          `json:"agent"`
+	Started string          `json:"started"`
+	Now     string          `json:"now"`
+	Changes []config.Change `json:"changes"`
+	// Unread is why there is nothing to compare against, ending failed:
+	// started is then "" and changes empty, never a diff against nothing.
+	Unread string `json:"unread,omitempty"`
+}
+
+// ConfigDiff compares an agent's effective config with the one it was last
+// started with, by the hash the start recorded. It exits 0 when they are
+// the same, 2 when they differ, and 69 when no start
+// recorded one: unread, never "the same" (R5).
+func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
+	t, code := loadTree(d, o.File)
+	if t == nil {
+		return code
+	}
+	now, err := t.Resolve(o.Agent)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
+	}
+	if now.Agent == "" {
+		return ending.As(ending.Usage, ui.Die("%s is a kind: diff an instance by the name run gave it", o.Agent))
+	}
+	was, err := config.Started(d, t.Formation.Project, o.Agent)
+	if err != nil && o.JSON {
+		printJSON(DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()})
+		return ending.Code(ending.Failed)
+	}
+	if errors.Is(err, config.ErrNotStarted) {
+		return ending.As(ending.Failed, ui.Die("%s: config %s now, and %v", o.Agent, now.Hash, err))
+	}
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read the config %s started with: %v", o.Agent, err))
+	}
+	changes := config.Diff(was, now)
+	if by := commandAccount(d, t.Formation.Project, o.Agent); by != "" {
+		for i, c := range changes {
+			if c.Field == accountKey {
+				changes[i].Old = by + " (from the command)"
+				changes[i].Applies = "from its next start after a stop; until then it runs on the command's account"
+			}
+		}
+	}
+	if o.JSON {
+		if c := printJSON(DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}); c != 0 {
+			return c
+		}
+	} else {
+		_, _ = io.WriteString(configOut(), diffText(o.Agent, was.Hash, now.Hash, changes))
+	}
+	if len(changes) > 0 {
+		return ending.Code(ending.Failed)
+	}
+	return 0
+}
+
+func diffText(agent, was, now string, changes []config.Change) string {
+	if len(changes) == 0 {
+		return fmt.Sprintf("%s  config %s, as it started\n", agent, now)
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "%s  config %s → %s\n\n", agent, was, now)
+	for _, c := range changes {
+		old, nw := cmp.Or(c.Old, "unset"), cmp.Or(c.New, "unset")
+		fmt.Fprintf(&b, "  %-16s %s → %s   %s\n", c.Field, old, nw, c.Applies)
+	}
+	return b.String()
+}

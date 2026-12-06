@@ -1,0 +1,12 @@
+status_print.go contract.Held
+status_print.go contract.Idle
+status_print.go contract.Queued
+status_print.go contract.StandingDown
+status_print.go contract.Starting
+status_print.go contract.State
+status_print.go contract.StoppedUnexpectedly
+status_print.go contract.Unknown
+status_print.go contract.WaitingOnYou
+status_print.go contract.Working
+status_print.go formation.Operator
+status_print.go formation.Operator

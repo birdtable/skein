@@ -1,0 +1,12 @@
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy", team = "core", reports_to = "lead" }
+lead = { kind = "lead", team = "core", repo = "me/tidy" }
+
+[teams.core]
+share = 1.0
+lead = "lead"

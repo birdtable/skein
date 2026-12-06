@@ -1,0 +1,6 @@
+model        = "opus"
+effort       = "high"
+context      = 400_000
+mcp          = ["github"]
+allow        = ["Read", "Grep", "Bash(gh *)"]
+idle_timeout = "never"

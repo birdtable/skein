@@ -1,0 +1,8 @@
+# A roster an older skein wrote: [gate] commands and allow_paths, which
+# [rules.irreversible] tags and allow_paths replaced.
+project = "acme"
+
+[gate]
+commands = ["git push"]
+allow_paths = ["docs/**"]
+land_requires = "verdict"

@@ -1,0 +1,164 @@
+package state
+
+// Which agent a session record is. The order is the
+// design's, and the basename is never one of the ways: two projects with a
+// builder each, or a Superset worktree named by its branch, made the
+// scaffold's folder-name match claim the wrong session or none.
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/birdtable/go-files/confine"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A Candidate is one declared agent, as a record is matched against it.
+type Candidate struct {
+	Agent string
+	// Dir is the agent's folder: its dir, or <home>/agents/<agent>.
+	Dir string
+	// MintedID is the session id skein started it with (--session-id),
+	// where a launcher's handle keeps one.
+	MintedID string
+	// Binding is what its SessionStart hook wrote, nil where there is none.
+	Binding *Binding
+}
+
+// How is which of the ways matched a record.
+type How string
+
+// The ways, in their order.
+const (
+	ByEnv     How = "SKEIN_AGENT"
+	ByMinted  How = "the session id skein minted"
+	ByBinding How = "the agent's binding"
+	ByPath    How = "the agent's folder"
+)
+
+// Match is the agent rd is, and how, or "" for a record no agent matches,
+// which is listed and left alone (R2). env is the session's SKEIN_AGENT
+// where the reader knows it, "" where it does not.
+func Match(rd spec.SessionRead, env string, cands []Candidate) (string, How) {
+	r := rd.Record
+	if env != "" {
+		for _, c := range cands {
+			if c.Agent == env {
+				return c.Agent, ByEnv
+			}
+		}
+	}
+	if r.SessionID != "" {
+		for _, c := range cands {
+			if c.MintedID != "" && c.MintedID == r.SessionID {
+				return c.Agent, ByMinted
+			}
+		}
+	}
+	for _, c := range cands {
+		if b := c.Binding; b != nil && boundTo(*b, r) {
+			return c.Agent, ByBinding
+		}
+	}
+	if r.Cwd == "" {
+		return "", ""
+	}
+	cwd, err := resolved(r.Cwd)
+	if err != nil {
+		return "", "" // a folder that can't be resolved matches no agent: left alone (R2)
+	}
+	for _, c := range cands {
+		if c.Dir == "" {
+			continue
+		}
+		if d, err := resolved(c.Dir); err == nil && d == cwd {
+			return c.Agent, ByPath
+		}
+	}
+	return "", ""
+}
+
+// boundTo is whether the binding names r: the same session id, or the same
+// process, started at the same time.
+func boundTo(b Binding, r spec.Session) bool {
+	if b.SessionID != "" && b.SessionID == r.SessionID {
+		return true
+	}
+	return b.PID != nil && *b.PID == r.PID && r.PID > 0 && b.PIDStart != "" &&
+		spec.SameProcStart(b.PIDStart, r.ProcStart)
+}
+
+// errFromHome is a folder written from ~ that reached the matcher unexpanded.
+var errFromHome = errors.New("a folder from ~ reached the matcher unexpanded: the home folder is skein's Dirs' to expand")
+
+// resolved is path with its links followed, so /tmp/x and /private/tmp/x
+// on macOS are one folder; a folder not there yet keeps its linked parent's
+// real path. A folder it may not read, a loop of links, or a ..
+// among the names not made yet is an error, never the spelling (go-files
+// confine.Resolve). A path from ~ is an error: every folder an agent is
+// matched by comes expanded from Dirs (#3455), and a ~ left is never read
+// against the working folder.
+func resolved(path string) (string, error) {
+	if path == "~" || strings.HasPrefix(path, "~/") {
+		return "", errFromHome
+	}
+	if !filepath.IsAbs(path) {
+		wd, err := os.Getwd()
+		if err != nil {
+			return "", err
+		}
+		path = wd + string(filepath.Separator) + path // not filepath.Abs, which cleans a .. by its spelling
+	}
+	return confine.Resolve(path)
+}
+
+// Within is whether path is dir or a folder under it, links followed. A
+// side that can't be resolved is taken as within: a stop then names
+// that session and never closes it, and status lists it, not hides it.
+func Within(path, dir string) bool {
+	rd, derr := resolved(dir)
+	rp, perr := resolved(path)
+	if derr != nil || perr != nil {
+		return true
+	}
+	rel, err := filepath.Rel(rd, rp)
+	return err == nil && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// Assign is Match over every record at once: the records each agent has,
+// and the records no agent has, which are listed and left alone (R2). A
+// record matched by SKEIN_AGENT, the minted id or the binding wins its agent
+// outright: the folder is the fallback for an agent nothing stronger
+// matched, so another session started in a bound agent's folder is not that
+// agent, and never makes it ambiguous. envOf is a record's
+// SKEIN_AGENT where the reader knows it; nil where it knows none.
+func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands []Candidate) (map[string][]spec.SessionRead, []spec.SessionRead) {
+	agents := make([]string, len(reads))
+	folder := make([]bool, len(reads))
+	bound := map[string]bool{}
+	for i, rd := range reads {
+		env := ""
+		if envOf != nil {
+			env = envOf(rd)
+		}
+		var how How
+		agents[i], how = Match(rd, env, cands)
+		folder[i] = how == ByPath
+		if agents[i] != "" && !folder[i] {
+			bound[agents[i]] = true
+		}
+	}
+	mine := map[string][]spec.SessionRead{}
+	var none []spec.SessionRead
+	for i, rd := range reads {
+		if agents[i] == "" || (folder[i] && bound[agents[i]]) {
+			none = append(none, rd)
+			continue
+		}
+		mine[agents[i]] = append(mine[agents[i]], rd)
+	}
+	return mine, none
+}

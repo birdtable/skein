@@ -1,0 +1,4 @@
+{
+  "schema": 1,
+  "error": "at=\"yesterday\" is not an RFC 3339 time, such as 2026-10-21T13:00:00Z"
+}

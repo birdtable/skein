@@ -1,0 +1,191 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// T-289. rename through the binary: builder-2 becomes fixer-1 with its
+// roster line, the reports_to that names it, its agents/ files and its
+// state folder. A dry run writes nothing (R1), check and plan are green
+// after, and a name in use is refused.
+//
+// What it costs when this fails: a renamed agent is half renamed, and
+// start looks for a session and a config under a name that is gone.
+func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
+	t.Parallel()
+	dir, env, run := grown(t)
+	origin(t, env, "me/acme")
+	run("init", "--project", "acme", "--repo", "me/acme", "--apply")
+	for _, args := range [][]string{
+		{"add", "builder-2", "--kind", "builder", "--apply"},
+		{"add", "e2e", "--kind", "e2e", "--reports-to", "builder-2", "--apply"},
+	} {
+		if r := run(args...); r.Code != 0 {
+			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
+		}
+	}
+	roster, files, oldState := seedRename(t, dir, env)
+	was, _ := os.ReadFile(roster)
+	r := run("rename", "builder-2", "fixer-1")
+	if r.Code != 0 || !strings.Contains(r.Out(), "dry run, nothing written") || !strings.Contains(r.Out(), "builder-2 to fixer-1 in skein.toml") {
+		t.Fatalf("dry run: exit %d:\n%s", r.Code, r.Out())
+	}
+	if now, _ := os.ReadFile(roster); string(now) != string(was) {
+		t.Error("a dry run wrote the roster")
+	}
+	for _, p := range append(files, filepath.Join(oldState, "inbox.jsonl")) {
+		if _, err := os.Stat(p); err != nil {
+			t.Errorf("a dry run moved %s", p)
+		}
+	}
+
+	refusedRenames(t, run)
+	if r := run("rename", "builder-2", "fixer-1", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "builder-2 is now fixer-1") {
+		t.Fatalf("apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	renamed(t, run, roster, files, env)
+}
+
+// origin gives the case its own remote for repo: github.com is rewritten
+// to a folder of the case's, where repo is an empty bare repository, so
+// plan's reading of the roster repo's access answers yes, on no network
+// and no login, whatever the seat's git config or temp folder says.
+func origin(t *testing.T, env map[string]string, repo string) {
+	t.Helper()
+	root := t.TempDir()
+	bare := filepath.Join(root, filepath.FromSlash(repo))
+	for _, d := range []string{"objects", "refs/heads", "refs/tags"} {
+		if err := os.MkdirAll(filepath.Join(bare, d), 0o700); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for name, body := range map[string]string{"HEAD": "ref: refs/heads/main\n", "config": "[core]\n\trepositoryformatversion = 0\n\tbare = true\n"} {
+		if err := os.WriteFile(filepath.Join(bare, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	env["GIT_CONFIG_COUNT"], env["GIT_CONFIG_KEY_0"], env["GIT_CONFIG_VALUE_0"] = "1", "url."+root+"/.insteadOf", "https://github.com/"
+}
+
+// seedRename gives builder-2 the files and the state folder a started
+// agent has, and returns the roster, the agents/ files and the state folder.
+func seedRename(t *testing.T, dir string, env map[string]string) (roster string, files []string, oldState string) {
+	t.Helper()
+	roster = filepath.Join(dir, "skein.toml")
+	files = []string{filepath.Join(dir, "agents", "builder-2.md"), filepath.Join(dir, "agents", "builder-2.toml")}
+	if err := os.MkdirAll(filepath.Join(dir, "agents"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if err := os.WriteFile(f, []byte("# builder-2\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	oldState = filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "builder-2")
+	if err := os.MkdirAll(oldState, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	binding := `{"schema":1,"project":"acme","agent":"builder-2","sessionId":"0c3e1d52-aaaa-bbbb-cccc-000000000001","pid":null,"at":"2026-10-24T08:00:00Z"}`
+	if err := os.WriteFile(filepath.Join(oldState, "session.json"), []byte(binding), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(oldState, "inbox.jsonl"), []byte("{}\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	return roster, files, oldState
+}
+
+// refusedRenames are the lines rename turns away with a usage exit.
+func refusedRenames(t *testing.T, run func(args ...string) clitest.Result) {
+	t.Helper()
+	if r := run("rename", "builder-2", "e2e", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "e2e is an agent") {
+		t.Errorf("a name in use: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("rename", "builder-2", "Fixer 1", "--apply"); r.Code != ending.Code(ending.Usage) {
+		t.Errorf("a name that is not one: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("rename", "nobody", "fixer-1", "--apply"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "nobody is not an agent") {
+		t.Errorf("an agent not there: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// oldName is builder-2 as plan prints an agent's name, set off by spaces.
+var oldName = regexp.MustCompile(`(?m)(^|\s)builder-2(\s|$)`)
+
+// renamed holds what the rename left: the roster, the files, the state
+// folder, and a check and a plan that read the new name.
+func renamed(t *testing.T, run func(args ...string) clitest.Result, roster string, files []string, env map[string]string) {
+	t.Helper()
+	oldState := filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "builder-2")
+	after, _ := os.ReadFile(roster)
+	if strings.Contains(string(after), "builder-2") || !strings.Contains(string(after), "fixer-1") || !strings.Contains(string(after), `reports_to = "fixer-1"`) {
+		t.Errorf("the roster after:\n%s", after)
+	}
+	for _, f := range files {
+		// the file's own name: the folder may hold the word, as an agent
+		// named team-builder-2 has it in its TMPDIR
+		moved := filepath.Join(filepath.Dir(f), strings.Replace(filepath.Base(f), "builder-2", "fixer-1", 1))
+		if _, err := os.Stat(f); err == nil {
+			t.Errorf("%s stayed", f)
+		}
+		if _, err := os.Stat(moved); err != nil {
+			t.Errorf("%s did not move", f)
+		}
+	}
+	newState := filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "fixer-1")
+	if b, err := os.ReadFile(filepath.Join(newState, "session.json")); err != nil || !strings.Contains(string(b), `"fixer-1"`) || !strings.Contains(string(b), "0c3e1d52") {
+		t.Errorf("the binding after: %s %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(newState, "inbox.jsonl")); err != nil {
+		t.Error("the inbox did not follow")
+	}
+	if _, err := os.Stat(oldState); err == nil {
+		t.Error("the old state folder stayed")
+	}
+	if r := run("check"); r.Code != 0 {
+		t.Errorf("check after the rename: exit %d:\n%s", r.Code, r.Out())
+	}
+	// plan ends failed when it has something to start, and that is no fault. The
+	// old name is looked for as a name, not inside a path that holds it.
+	if r := run("plan"); (r.Code != 0 && r.Code != ending.Code(ending.Failed)) || !strings.Contains(r.Out(), "fixer-1") || oldName.MatchString(r.Out()) {
+		t.Errorf("plan after the rename: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// A worktree with a file that is not committed is not renamed, and the
+// refusal names the file (R3), the same as remove's.
+//
+// What it costs when this fails: a rename moves a folder out from under
+// work that was never saved.
+func TestRenameRefusesAWorktreeWithUnsavedWork(t *testing.T) {
+	t.Parallel()
+	dir, env, run := grown(t)
+	run("init", "--project", "acme", "--repo", "me/acme", "--apply")
+	run("add", "builder-2", "--kind", "builder", "--apply")
+	wt := filepath.Join(env["XDG_DATA_HOME"], "skein", "acme", "agents", "builder-2")
+	gitDir(t, wt)
+	if err := os.WriteFile(filepath.Join(wt, "notes.txt"), []byte("not saved"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	was, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
+	for _, args := range [][]string{{"rename", "builder-2", "fixer-1"}, {"rename", "builder-2", "fixer-1", "--apply"}} {
+		r := run(args...)
+		if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 path not committed: notes.txt") {
+			t.Errorf("%v: exit %d:\n%s", args, r.Code, r.Out())
+		}
+	}
+	if now, _ := os.ReadFile(filepath.Join(dir, "skein.toml")); string(now) != string(was) {
+		t.Error("a refused rename wrote the roster")
+	}
+	if _, err := os.Stat(wt); err != nil {
+		t.Error("a refused rename moved the worktree")
+	}
+}

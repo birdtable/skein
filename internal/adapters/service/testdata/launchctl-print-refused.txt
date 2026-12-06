@@ -1,0 +1,28 @@
+gui/502/dev.skein.acme = {
+	active count = 1
+	path = /Users/you/Library/LaunchAgents/dev.skein.acme.plist
+	type = LaunchAgent
+	state = spawn scheduled
+
+	program = /Users/you/.local/bin/skein
+	runs = 5
+	immediate reason = semaphore
+	last exit reason = OS_REASON_CODESIGNING
+
+	semaphores = {
+	}
+
+	resource coalition = {
+		ID = 1205
+		type = resource
+		state = active
+		active count = 1
+		name = dev.skein.acme
+	}
+
+	jetsam coalition = {
+		ID = 1206
+		type = jetsam
+		state = active
+	}
+}

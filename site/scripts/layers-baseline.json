@@ -1,0 +1,176 @@
+{
+  "src/lib/accounts.ts": {
+    "L-24": 17
+  },
+  "src/lib/agent-parts.ts": {
+    "L-24": 24
+  },
+  "src/lib/agent.ts": {
+    "L-24": 13
+  },
+  "src/lib/bg.ts": {
+    "L-24": 26
+  },
+  "src/lib/boxes.ts": {
+    "L-24": 4
+  },
+  "src/lib/build.ts": {
+    "L-24": 23
+  },
+  "src/lib/chat.ts": {
+    "L-24": 40
+  },
+  "src/lib/common.ts": {
+    "L-24": 11
+  },
+  "src/lib/els.ts": {
+    "L-24": 1
+  },
+  "src/lib/filter.ts": {
+    "L-24": 10
+  },
+  "src/lib/focus.ts": {
+    "L-24": 39
+  },
+  "src/lib/header.ts": {
+    "L-24": 10
+  },
+  "src/lib/heat.ts": {
+    "L-24": 31
+  },
+  "src/lib/home.ts": {
+    "L-24": 47
+  },
+  "src/lib/labels.ts": {
+    "L-24": 6
+  },
+  "src/lib/layout.ts": {
+    "L-24": 29
+  },
+  "src/lib/legend.ts": {
+    "L-24": 6
+  },
+  "src/lib/list-bar.ts": {
+    "L-24": 4
+  },
+  "src/lib/list.ts": {
+    "L-24": 39
+  },
+  "src/lib/live.ts": {
+    "L-24": 3
+  },
+  "src/lib/marks.ts": {
+    "L-24": 14
+  },
+  "src/lib/names.ts": {
+    "L-24": 23
+  },
+  "src/lib/needs.ts": {
+    "L-24": 22
+  },
+  "src/lib/overview.ts": {
+    "L-24": 27
+  },
+  "src/lib/panel.ts": {
+    "L-24": 29
+  },
+  "src/lib/pops.ts": {
+    "L-24": 14
+  },
+  "src/lib/present.ts": {
+    "L-24": 1
+  },
+  "src/lib/replay.ts": {
+    "L-24": 19
+  },
+  "src/lib/res.ts": {
+    "L-24": 43
+  },
+  "src/lib/sheet.ts": {
+    "L-24": 19
+  },
+  "src/lib/source/demo-world.ts": {
+    "L-13": 410,
+    "L-24": 1
+  },
+  "src/lib/source/demo.ts": {
+    "L-24": 1
+  },
+  "src/lib/start.ts": {
+    "L-24": 13
+  },
+  "src/lib/state.ts": {
+    "L-24": 9
+  },
+  "src/lib/table-lines.ts": {
+    "L-24": 35
+  },
+  "src/lib/table-render.ts": {
+    "L-24": 58
+  },
+  "src/lib/table.ts": {
+    "L-24": 38
+  },
+  "src/lib/tips.ts": {
+    "L-24": 46
+  },
+  "src/lib/track.ts": {
+    "L-24": 32
+  },
+  "src/lib/traffic.ts": {
+    "L-24": 10
+  },
+  "src/lib/types.ts": {
+    "L-13": 503
+  },
+  "src/lib/win.ts": {
+    "L-24": 9
+  },
+  "src/lib/world.ts": {
+    "L-24": 3
+  },
+  "src/lib/zoom.ts": {
+    "L-24": 25
+  },
+  "src/styles/base.css": {
+    "L-25": 39
+  },
+  "src/styles/canvas.css": {
+    "L-13": 603,
+    "L-25": 54
+  },
+  "src/styles/chat.css": {
+    "L-13": 400,
+    "L-25": 48
+  },
+  "src/styles/content.css": {
+    "L-13": 371,
+    "L-25": 49
+  },
+  "src/styles/home.css": {
+    "L-13": 510,
+    "L-25": 56
+  },
+  "src/styles/inline.css": {
+    "L-25": 1
+  },
+  "src/styles/panel.css": {
+    "L-13": 715,
+    "L-25": 74
+  },
+  "src/styles/scrub.css": {
+    "L-13": 384,
+    "L-25": 50
+  },
+  "src/styles/skeleton.css": {
+    "L-25": 13
+  },
+  "src/styles/table.css": {
+    "L-13": 351,
+    "L-25": 38
+  },
+  "src/styles/top.css": {
+    "L-13": 308,
+    "L-25": 31
+  }
+}

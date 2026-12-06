@@ -1,0 +1,9 @@
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy" }
+poc = { kind = "builder", repo = "me/tidy" }
+spike = { kind = "builder", repo = "me/tidy", dir = "<out>" }

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "actions": [
+    {
+      "do": "start",
+      "agent": "hub",
+      "kind": "lead",
+      "reason": "declared, not running; fresh: it has no session yet",
+      "verdicts": [
+        {
+          "guard": "cap",
+          "refused": false,
+          "reason": "0 of cap 2 running"
+        },
+        {
+          "guard": "share",
+          "refused": false,
+          "reason": "in no team"
+        },
+        {
+          "guard": "kind",
+          "refused": false,
+          "reason": "no max for kind lead"
+        },
+        {
+          "guard": "phase",
+          "refused": false,
+          "reason": "no [phase] in skein.toml, so always building"
+        },
+        {
+          "guard": "machine",
+          "refused": false,
+          "reason": "no cap in machine.toml"
+        },
+        {
+          "guard": "memory",
+          "refused": false,
+          "reason": "no [memory] in machine.toml, so no memory guard"
+        },
+        {
+          "guard": "disk",
+          "refused": false,
+          "reason": "disk: 500 GiB free on /state, above skein's default floor of 20G"
+        },
+        {
+          "guard": "account",
+          "refused": false,
+          "not_applicable": true,
+          "reason": "not applicable: no reader declared (no account switcher on this machine)"
+        },
+        {
+          "guard": "holder",
+          "refused": false,
+          "reason": "no session to resume"
+        }
+      ],
+      "home": "default"
+    },
+    {
+      "do": "wait",
+      "agent": "builder",
+      "kind": "builder",
+      "reason": "waits for its parent hub to be at its prompt",
+      "position": 1,
+      "code": 5,
+      "home": "default"
+    }
+  ],
+  "warnings": [
+    "machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = \"https://box.example.com/skein\" under [notify]",
+    "hub: the runtime in default has not trusted <tmp>/acme/agents/hub/scratch, a directory this start adds: --apply trusts it first, setting projects[\"<tmp>/acme/agents/hub/scratch\"].hasTrustDialogAccepted in the .claude.json of home default"
+  ],
+  "notes": [
+    "claude: messaging is partial: a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented (G-019)",
+    "claude: a shared MCP server is off: every stdio MCP server runs once per session, so agents with the same server run one copy each; sharing needs the server to speak HTTP and be safe for several sessions (G-032)"
+  ]
+}

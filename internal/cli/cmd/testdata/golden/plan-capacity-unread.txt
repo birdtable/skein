@@ -1,0 +1,10 @@
+profile   mini  64 GiB, 10 cores, reserve 12 GiB, headroom 15%, no swap
+usable    44 GiB
+roster    1 orchestrator, 1 lead, 2 builders: unread
+  orchestrator   p95 400 MiB, peak 400 MiB, cpu 84%, 1 sample
+  lead           p95 200 MiB, peak 200 MiB, cpu 2%, 1 sample
+  builder        not sampled: no live agent of the role
+fits      unread: a role's cost could not be read, so there is no fit and no cap (R5)
+based on  2 samples, one per live agent taken now: thin
+  not read: builder's cost: no live agent of the role to sample
+  not read: each role's p95: one sample per live agent, taken now

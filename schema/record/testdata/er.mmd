@@ -1,0 +1,45 @@
+erDiagram
+    MACHINE ||--o{ AGENT_VERSION : hosts
+    MACHINE ||--o{ SOURCE : reads
+    MACHINE ||--o{ LEDGER : writes
+    MACHINE ||--o{ ANCHOR : publishes
+    CONFIG_VERSION ||--|{ CONFIG_PART : "is made of"
+    CONFIG_VERSION ||--o{ AGENT_VERSION : governs
+    CONFIG_VERSION ||--o{ RUN : "ran under"
+    CONFIG_VERSION ||--o{ STEP : "ran under"
+    CONFIG_VERSION ||--o{ LEDGER : "stamped on"
+    WORK_ITEM ||--o{ RUN : "worked on by"
+    WORK_ITEM ||--o{ LINK : "joined by"
+    RUN ||--o{ STEP : contains
+    RUN ||--o{ ARTIFACT : produced
+    RUN ||--o{ PROOF : "checked by"
+    RUN ||--o{ DECISION : "shaped by"
+    RUN ||--o{ EVENT : "recorded in"
+    RUN ||--o{ LEASE : holds
+    SESSION ||--o{ STEP : "turns of"
+    SESSION ||--o{ SESSION : "spawned subagent"
+    SESSION ||--o{ MESSAGE : sends
+    SESSION ||--o{ COMPACTION : has
+    SESSION ||--o{ FAILURE : has
+    STEP ||--o{ API_CALL : makes
+    STEP ||--|{ COST_LINE : "costs, per cause"
+    STEP ||--o{ EVENT : "emits"
+    API_CALL ||--o{ TOOL_CALL : requests
+    TOOL_CALL ||--o| DECISION : "gated by"
+    TOOL_CALL ||--o| MESSAGE : "is a send"
+    ARTIFACT ||--o{ PROOF : "proved by"
+    ARTIFACT ||--o{ LINK : "joined by"
+    ARTIFACT ||--o{ DECISION : "approved by (bound to digest)"
+    SOURCE ||--o{ SESSION : "said"
+    SOURCE ||--o{ API_CALL : "said"
+    SOURCE ||--o{ TOOL_CALL : "said"
+    SOURCE ||--o{ EVENT : "said"
+    SOURCE ||--o{ ARTIFACT : "said"
+    SOURCE ||--o{ PROOF : "said"
+    SOURCE ||--o{ WORK_ITEM : "said"
+    SOURCE ||--o{ CLAIM : "asserts"
+    SOURCE ||--|| CHECKPOINT : "resumes at"
+    LEDGER ||--o{ DECISION : "is the record of"
+    LEDGER ||--o{ TOMBSTONE : "records erasure"
+    LEDGER }o--|| LEDGER : "prev_hash"
+    PRICE }o--o{ API_CALL : "prices by model and day"

@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "agents": [
+    {
+      "name": "hub",
+      "role": "lead",
+      "reportsTo": "operator",
+      "worktree": "hub",
+      "state": "not started",
+      "contextLimit": 300000,
+      "context": null
+    },
+    {
+      "name": "builder",
+      "role": "builder",
+      "reportsTo": "hub",
+      "worktree": "builder",
+      "state": "not started",
+      "contextLimit": 300000,
+      "context": null
+    }
+  ],
+  "others": []
+}

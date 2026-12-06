@@ -1,0 +1,4 @@
+hookstate.go index.Budget
+hookstate.go spool.Dir
+hookstate.go spool.Feed
+hookstate.go state.HookReading

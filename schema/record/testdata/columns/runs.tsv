@@ -1,0 +1,21 @@
+# name	type	nullable	key
+id	text	no	1
+project	text	no	0
+agent	text	no	0
+machine	text	no	0
+work_item	text	yes	0
+config_version_id	text	no	0
+started_at	integer	no	0
+ended_at	integer	yes	0
+outcome_kind	text	yes	0
+outcome_ref	text	yes	0
+interventions	integer	no	0
+level	text	yes	0
+# 12.6 sketch: the tenancy columns
+tenant	text	yes	0
+region	text	yes	0
+# not in 12.2: the record adds them
+scope	json	yes	0
+start_reason	text	yes	0
+disputed	integer	no	0
+legacy	integer	no	0

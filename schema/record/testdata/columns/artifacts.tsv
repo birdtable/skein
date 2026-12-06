@@ -1,0 +1,17 @@
+# name	type	nullable	key
+id	text	no	1
+run_id	text	yes	0
+session_id	text	yes	0
+kind	text	no	0
+external_system	text	yes	0
+external_id	text	yes	0
+external_version	text	yes	0
+digest	text	yes	0
+pointer	text	yes	0
+at	integer	no	0
+class	text	no	0
+source_id	integer	no	0
+# not in 12.2: the record adds them
+at_offset	integer	no	0
+native	json	yes	0
+disputed	integer	no	0

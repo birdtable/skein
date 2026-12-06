@@ -1,0 +1,218 @@
+package formation
+
+// [states], [phases], [gate] and [runs]: what each state allows, the gated lines,
+// and where the run logs are.
+
+import (
+	"path"
+	"strings"
+
+	"github.com/birdtable/skein/internal/domain/gate"
+	"github.com/birdtable/skein/internal/domain/gate/tags"
+)
+
+// GatePattern is rule's command pattern, "git push *" for Bash(git push *),
+// and false for a rule the gate cannot hold: the gate's.
+func GatePattern(rule string) (string, bool) { return gate.RulePattern(rule) }
+
+// StateRules is one [states.<name>]: who may start, where a push may go,
+// whether nobody watches and who may still ask. rollout stays in [phases].
+type StateRules struct {
+	Roles      []string `toml:"roles"`
+	Repos      []string `toml:"repos"`
+	Unattended bool     `toml:"unattended"`
+	Ask        []string `toml:"ask"`
+}
+
+// foldStates puts each [states.<name>] into Phases, the map the phase
+// reader reads: its four keys are the phase's, and the phase keeps the
+// rollout a [phases.<name>] sets. A [phases.<name>] that sets one of the
+// four is refused (movedPhases), so nothing else writes them.
+func (f *Formation) foldStates() {
+	for name, s := range f.States {
+		if f.Phases == nil {
+			f.Phases = map[string]PhaseRules{}
+		}
+		r := f.Phases[name]
+		r.Roles, r.Repos, r.Unattended, r.Ask = s.Roles, s.Repos, s.Unattended, s.Ask
+		f.Phases[name] = r
+	}
+}
+
+// stateKeys are the keys [phases.<name>] held and [states.<name>] holds now.
+func stateKeys() []string { return []string{"roles", "repos", "unattended", "ask"} }
+
+// movedPhases refuses each [phases.<name>] that sets roles, repos,
+// unattended or ask, at its own line: those moved to [states.<name>] and
+// are not read from the old table, and where both are set the old one's
+// would decide nothing. A [phases.<name>] holding only rollout stays.
+func (f *Formation) movedPhases() []error {
+	phases := f.phasesAsWritten()
+	var errs []error
+	for _, name := range sortedKeys(phases) {
+		var set []string
+		for _, k := range stateKeys() {
+			if _, ok := phases[name][k]; ok {
+				set = append(set, k)
+			}
+		}
+		if len(set) == 0 {
+			continue
+		}
+		old, now := "[phases."+name+"]", "[states."+name+"]"
+		at := f.line("phases." + name)
+		if _, both := f.States[name]; both {
+			errs = append(errs, f.errAt(at, "%s is now %s, and %s is set too: move %s into it and delete them here", old, now, now, strings.Join(set, ", ")))
+			continue
+		}
+		errs = append(errs, f.errAt(at, "%s is now %s: write %s under %s, which is where they are read", old, now, strings.Join(set, ", "), now))
+	}
+	return errs
+}
+
+func (f *Formation) checkPhases() []error {
+	var errs []error
+	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
+	errs = append(errs, f.movedPhases()...)
+	if len(f.States) > 0 && f.Phase == nil {
+		bad(f.line("states"), "[states] says what each state allows, and there is no [phase] naming the file that says which one holds")
+	}
+	if f.Gate != nil && f.Phase == nil {
+		bad(f.line("gate"), "[gate] holds pushes to the phase, and there is no [phase]")
+	}
+	if f.irreversible() != nil && f.Phase == nil {
+		bad(f.line("rules.irreversible"), "[rules.irreversible] holds pushes to the phase, and there is no [phase]")
+	}
+	errs = append(errs, f.checkIrreversible()...)
+	errs = append(errs, f.checkPhaseTables()...)
+	errs = append(errs, f.checkGateAndRuns()...)
+	return errs
+}
+
+// checkPhaseTables checks each [states.<name>] at its own line.
+func (f *Formation) checkPhaseTables() []error {
+	var errs []error
+	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
+	for _, name := range sortedKeys(f.States) {
+		r := f.States[name]
+		at := f.line("states." + name)
+		for _, a := range r.Ask {
+			if _, ok := f.Agent(a); !ok && !f.hasRole(a) {
+				bad(at, "states.%s ask names %q, which is no agent, kind or role in the roster", name, a)
+			}
+		}
+		if len(r.Ask) > 0 && !r.Unattended {
+			bad(at, "states.%s ask lists who may ask a person in an unattended state, and the state is not unattended", name)
+		}
+		for _, repo := range r.Repos {
+			if repo != "*" && strings.Count(repo, "/") != 1 {
+				bad(at, "states.%s repos holds %q, which is not owner/name or *", name, repo)
+			}
+		}
+	}
+	return errs
+}
+
+func (f *Formation) irreversible() *Irreversible {
+	if f.Rules == nil {
+		return nil
+	}
+	return f.Rules.Irreversible
+}
+
+// checkIrreversible refuses a tag the gate cannot hold, so no roster says it
+// gates what nothing reads: the gate holds Bash lines only.
+func (f *Formation) checkIrreversible() []error {
+	t := f.irreversible()
+	if t == nil {
+		return nil
+	}
+	var errs []error
+	bad := func(key, format string, a ...any) {
+		errs = append(errs, f.errAt(f.line("rules.irreversible."+key), format, a...))
+	}
+	for _, s := range t.Tags {
+		switch tag, err := tags.Parse(s); {
+		case err != nil:
+			bad("tags", "rules.irreversible tags: %v", err)
+		case tag.Kind != tags.Bash:
+			bad("tags", "rules.irreversible tags %q: the gate holds only bash: tags", s)
+		}
+	}
+	for _, p := range t.AllowPaths {
+		if !relativeGlob(p) {
+			bad("allow_paths", "rules.irreversible allow_paths %q is not a path pattern relative to the repo", p)
+		}
+	}
+	return errs
+}
+
+func relativeGlob(p string) bool {
+	_, err := path.Match(strings.ReplaceAll(p, "**", "*"), "x")
+	return err == nil && !strings.HasPrefix(p, "/")
+}
+
+// checkGateAndRuns checks [gate] and [runs], and refuses [gate]'s moved keys.
+func (f *Formation) checkGateAndRuns() []error {
+	var errs []error
+	bad := func(line int, format string, a ...any) { errs = append(errs, f.errAt(line, format, a...)) }
+	if g := f.Gate; g != nil {
+		at := f.line("gate")
+		if g.Commands != nil {
+			bad(f.line("gate.commands"), "[gate] commands is not read: write it as [rules.irreversible] tags")
+		}
+		if g.AllowPaths != nil {
+			bad(f.line("gate.allow_paths"), "[gate] allow_paths is not read: write it as [rules.irreversible] allow_paths")
+		}
+		if g.LandRequires != "" && g.LandRequires != LandVerdict {
+			bad(at, "gate land_requires %q is not %q, the only thing a landing can be held for", g.LandRequires, LandVerdict)
+		}
+	}
+	runs := func(r Runs, label string, at int) {
+		if !IsRepo(r.Repo) {
+			bad(at, "%s repo %q is not owner/name", label, r.Repo)
+		}
+		if strings.Contains(r.Dir, "..") || strings.HasPrefix(r.Dir, "/") {
+			bad(at, "%s dir %q is not a folder inside the repo", label, r.Dir)
+		}
+	}
+	if r := f.Runs; r != nil {
+		runs(*r, "[runs]", f.line("runs"))
+	}
+	for _, name := range sortedKeys(f.Teams) {
+		r := f.Teams[name].Runs
+		if r == nil {
+			continue
+		}
+		// One form for a team's run logs, inside its own table: a
+		// [teams.<team>.runs] header is refused, as it was when RemoveTeam
+		// took a team's table only up to the next header.
+		if at, ok := f.lines.headers["teams."+name+".runs"]; ok {
+			bad(at, "team %s: write its run logs in [teams.%s] as runs = { repo = %q, dir = %q }, so the team's table holds them", name, name, r.Repo, r.Folder())
+			continue
+		}
+		at := f.line("teams." + name)
+		runs(*r, "team "+name+": runs", at)
+	}
+	return errs
+}
+
+// hasRole is whether some agent has role, or a kind is called it.
+func (f *Formation) hasRole(role string) bool {
+	for _, a := range f.Agents {
+		if a.Role == role {
+			return true
+		}
+	}
+	for _, k := range f.Kinds {
+		if k.Name == role {
+			return true
+		}
+	}
+	return false
+}
+
+// MatchPath is whether p, a path relative to the repo, matches pattern,
+// where ** is any number of folders and * any part of one name: the
+// gate's.
+func MatchPath(pattern, p string) bool { return gate.MatchPath(pattern, p) }

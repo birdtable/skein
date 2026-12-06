@@ -1,0 +1,7 @@
+action phase
+run    skein phase paused
+exit   2
+--- stdout
+--- stderr
+error: unknown command "phase" for "skein"
+--- ledger

@@ -1,0 +1,317 @@
+# The public repo's test cycle (#3574): each test runs at the stage where it can find something.
+#
+# - Every pull request, a builder's: two ubuntu jobs. test runs go test over every package without
+#   the race detector, then the race list (gate/race.txt) under it; static runs gofmt, go vet,
+#   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
+#   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences.
+# - A drain's pull request (a drain-* branch of this repo) and the merge queue: the same two jobs
+#   and proof, the one full proof of the merged tree, on ubuntu: vet and build for every system
+#   skein builds, the linked-TMPDIR run and the page's tests in Chromium. When the three pass,
+#   proved uploads an artifact named for the tree they tested. That is the landing gate.
+# - A push to main and a v* tag: no test runs again. verdict looks for the artifact of a green
+#   drain or merge-queue run of this workflow, in this repo, that tested this very tree, and is red
+#   without one: one proof per tree.
+# - By a label on a pull request: ci:os runs go test on Windows and macOS, ci:race-all every
+#   package under the race detector, ci:full both and proof. None of these is a required check.
+#   Windows, macOS, race on every package and the long runs are long-runs.yml's, every night.
+#
+# It runs only once the repository is public: in a private one each job is skipped before it
+# takes a runner.
+#
+# It holds no secret. Its token reads the repository's contents, and in verdict alone the
+# repository's runs and artifacts too. The checkout keeps no credential in the git config, nothing
+# is kept in the Actions cache, and every module comes through the public Go module proxy, as a
+# program that imports skein fetches it. Only standard runners, which are free on a public repo.
+# Every action is pinned to a full commit sha; the comment names the version.
+name: test
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  merge_group:
+  push:
+    branches: [main]
+    tags: ['v*']
+
+# A newer push to a builder's pull request cancels the run it supersedes, so its runners go back to
+# the pool. A drain's run is its proof and is never cancelled, nor is a push to main or a tag: each
+# is a group of its own.
+concurrency:
+  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: https://proxy.golang.org
+  SKEIN_TEST: all
+  # The landers' budget (G-460), as the release's Linux job took it: a shared runner is slower
+  # than the Linux box, and under -race internal/tooling/repo outran the 4m default.
+  SKEIN_TEST_TIMEOUT: 12m
+  SKEIN_ACCEPT_TIMEOUT: 12m
+
+jobs:
+  # go test over every package without the race detector, then the race list under it.
+  test:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: go test
+        run: go test -count=1 -timeout 20m ./...
+
+      # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
+      # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole.
+      - name: go test -race, the race list
+        if: ${{ !cancelled() }}
+        run: |
+          pkgs=()
+          while read -r p; do
+            case "$p" in ''|'#'*) continue;; esac
+            pkgs+=("./$p")
+          done < gate/race.txt
+          go test -race -count=1 -timeout 20m "${pkgs[@]}"
+
+  # The static checks, each run whatever the one before it ended.
+  static:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the base the change is read against, for the dependency checks
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: gofmt
+        run: |
+          out=$(gofmt -l $(git ls-files '*.go'))
+          [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
+
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: go vet ./...
+
+      - name: golangci-lint, linux and darwin
+        if: ${{ !cancelled() }}
+        run: |
+          lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
+          a=0; GOOS=linux "$lint" run ./... || a=$?
+          b=0; GOOS=darwin "$lint" run ./... || b=$?
+          [ "$a" = 0 ] && [ "$b" = 0 ]
+
+      - name: actionlint
+        if: ${{ !cancelled() }}
+        run: go tool -modfile=tools/actionlint.mod actionlint -shellcheck= -pyflakes=
+
+      - name: go mod tidy and verify
+        if: ${{ !cancelled() }}
+        run: |
+          status=0
+          go mod tidy -diff || status=1
+          for modfile in tools/*.mod; do
+            go mod tidy -diff -modfile="$modfile" || { echo "not tidy: $modfile" >&2; status=1; }
+          done
+          go mod verify || status=1
+          exit "$status"
+
+      # The vulnerabilities and the licences change with the modules: run here when the change
+      # touches go.mod, go.sum or tools/, and every night in long-runs.yml.
+      - name: does the change touch the modules
+        id: deps
+        if: ${{ !cancelled() }}
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          if git diff --name-only "$BASE" HEAD | grep -Eq '^(go\.(mod|sum)|tools/)'; then
+            echo "deps=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "deps=false" >> "$GITHUB_OUTPUT"
+            echo "no module changed: the vulnerabilities and licences are the nightly's"
+          fi
+
+      - name: govulncheck, linux, darwin and windows
+        if: ${{ !cancelled() && steps.deps.outputs.deps == 'true' }}
+        run: |
+          bin=$(go tool -n -modfile=tools/govulncheck.mod govulncheck)
+          status=0
+          for os in linux darwin windows; do
+            echo "govulncheck, GOOS=$os"
+            GOOS=$os "$bin" ./... || status=1
+          done
+          exit "$status"
+
+      - name: licences
+        if: ${{ !cancelled() && steps.deps.outputs.deps == 'true' }}
+        run: go tool -modfile=tools/task.mod task run IDS=licences
+
+  # The one full proof of the merged tree, on a drain's pull request and in the merge queue (and on
+  # ci:full): what test and static leave out.
+  proof:
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: vet and build for every system skein builds
+        run: |
+          status=0
+          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 freebsd/amd64 freebsd/arm64 windows/amd64 windows/arm64; do
+            echo "GOOS/GOARCH=$target"
+            GOOS=${target%/*} GOARCH=${target#*/} go vet ./... || status=1
+            GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null ./cmd/skein || status=1
+          done
+          exit "$status"
+
+      # The linked-TMPDIR run (B-670) and the page's DOM tests in one headless Chromium, each a
+      # member of the gate, judged by task run.
+      - name: linked TMPDIR and the page's tests
+        if: ${{ !cancelled() }}
+        run: go tool -modfile=tools/task.mod task run IDS="linked-tmp page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all
+
+  # The record that this tree was proved: an artifact named for the tree, uploaded only from a
+  # drain's pull request or the merge queue whose test, static and proof all passed. verdict reads
+  # it on main's push and the tag's.
+  proved:
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-'))) }}
+    needs: [test, static, proof]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: name the tree
+        id: tree
+        run: |
+          tree=$(git rev-parse 'HEAD^{tree}')
+          echo "tree=$tree" >> "$GITHUB_OUTPUT"
+          echo "$tree" > "$RUNNER_TEMP/tree.txt"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: proved-tree-${{ steps.tree.outputs.tree }}
+          path: ${{ runner.temp }}/tree.txt
+          retention-days: 90
+
+  # Windows and macOS on a pull request labelled ci:os or ci:full; never required.
+  os:
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: go test
+        run: go test -count=1 -timeout 20m ./...
+
+  # Every package under the race detector, on a pull request labelled ci:race-all or ci:full.
+  race-all:
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:race-all') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: go test -race, every package
+        run: go test -race -count=1 -timeout 25m ./...
+
+  # main's push and a tag's run no test again: this finds the proof of their tree. The artifact
+  # counts only when GitHub's record of the run that uploaded it says this repository's test.yml,
+  # from the merge queue or a pull request from one of this repository's drain-* branches,
+  # completed with success. Any doubt is red.
+  verdict:
+    if: ${{ !github.event.repository.private && github.event_name == 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: read
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: the tree's green proof
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          tree=$(git rev-parse 'HEAD^{tree}')
+          runs=$(gh api "repos/$REPO/actions/artifacts?name=proved-tree-$tree&per_page=100" \
+            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
+          for id in $runs; do
+            ok=$(gh api "repos/$REPO/actions/runs/$id" | jq --arg repo "$REPO" \
+              '.path == ".github/workflows/test.yml" and .repository.full_name == $repo
+               and .head_repository.full_name == $repo and .conclusion == "success"
+               and (.event == "merge_group" or (.event == "pull_request" and (.head_branch | startswith("drain-"))))')
+            if [ "$ok" = true ]; then
+              echo "tree $tree proved by run $id: $(gh api "repos/$REPO/actions/runs/$id" --jq .html_url)" | tee -a "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+          done
+          echo "tree $tree has no green proof: no drain or merge-queue run of test.yml in this repo tested it" | tee -a "$GITHUB_STEP_SUMMARY"
+          exit 1

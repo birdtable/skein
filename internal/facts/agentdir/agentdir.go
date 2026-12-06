@@ -1,0 +1,135 @@
+// Package agentdir is the store of skein's agents' folders in its state,
+// <state>/<project>/agents/<agent>: what is in one, what it
+// weighs and when it was last written, the repositories in it, and its
+// removal. It decides nothing: what may go is app/prune's.
+package agentdir
+
+import (
+	"errors"
+	"fmt"
+	"io/fs"
+	"math"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/treesum"
+)
+
+// An Entry is one name in a folder.
+type Entry struct {
+	Name string
+	Dir  bool
+}
+
+// List is what dir holds; a dir that is not there holds nothing.
+func List(dir string) ([]Entry, error) {
+	ents, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	out := make([]Entry, len(ents))
+	for i, e := range ents {
+		out[i] = Entry{Name: e.Name(), Dir: e.IsDir()}
+	}
+	return out, nil
+}
+
+// A Weight is what a path holds: the disk its files take (a hard link
+// counted once), when it was last written, and each folder in it that holds
+// a .git, a repository's folder or a worktree's file.
+type Weight struct {
+	Bytes   int64
+	Touched time.Time
+	Repos   []string
+}
+
+// Weigh is path's size and the repositories in it, never following a link.
+func Weigh(path string) (Weight, error) {
+	var w Weight
+	err := filepath.WalkDir(path, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Name() == ".git" {
+			w.Repos = append(w.Repos, filepath.Dir(p))
+		}
+		if d.IsDir() {
+			return nil
+		}
+		fi, err := d.Info()
+		if err == nil && fi.ModTime().After(w.Touched) {
+			w.Touched = fi.ModTime()
+		}
+		return err
+	})
+	if err != nil {
+		return Weight{}, err
+	}
+	sz, err := Size(path, math.MaxInt)
+	if err != nil {
+		return Weight{}, err
+	}
+	w.Bytes = sz.Bytes
+	if w.Touched.IsZero() {
+		fi, err := os.Lstat(path)
+		if err != nil {
+			return Weight{}, err
+		}
+		w.Touched = fi.ModTime()
+	}
+	return w, nil
+}
+
+// A Sized is what a path takes on the disk. AtLeast is set when it holds
+// more entries than the cap, so Bytes is only what was walked.
+type Sized struct {
+	Bytes   int64
+	Entries int
+	AtLeast bool
+}
+
+// Size reads path through go-files' treesum.TreeSize, walking at most
+// maxEntries entries of a folder.
+func Size(path string, maxEntries int) (Sized, error) {
+	fi, err := os.Lstat(path)
+	if err != nil {
+		return Sized{}, err
+	}
+	if !fi.IsDir() {
+		return Sized{Bytes: fi.Size(), Entries: 1}, nil
+	}
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if err != nil {
+		return Sized{}, err
+	}
+	defer root.Close() //nolint:errcheck // a failed close changes nothing that was read or removed
+	u, err := treesum.TreeSize(root, filepath.Base(path), maxEntries)
+	over := errors.Is(err, treesum.ErrTooMany)
+	if err != nil && !over {
+		return Sized{}, err
+	}
+	return Sized{Bytes: u.Bytes, Entries: u.Entries, AtLeast: over}, nil
+}
+
+// Remove deletes path and all it holds through go-files'
+// confine.RemoveAllOwned, which follows no link and removes the read-only
+// folders Go's module cache leaves.
+func Remove(path string) error {
+	root, err := os.OpenRoot(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	defer root.Close() //nolint:errcheck // a failed close changes nothing that was read or removed
+	if err := confine.RemoveAllOwned(root, filepath.Base(path)); err != nil {
+		return fmt.Errorf("%s: %w", path, err)
+	}
+	return nil
+}

@@ -1,0 +1,301 @@
+//go:build unix
+
+package machine
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-files/trust"
+)
+
+// put writes body to name in dir, at mode, whatever the umask.
+func put(t *testing.T, dir, name, body string, mode fs.FileMode) string {
+	t.Helper()
+	p := filepath.Join(dir, name)
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(p, mode); err != nil {
+		t.Fatal(err)
+	}
+	return p
+}
+
+// #3548: a roster in a folder another account can write is refused with
+// what was seen and the command that fixes it, and nothing of it is read.
+//
+// What it costs when this fails: another account on the machine drops its
+// own skein.toml in, and skein runs its commands with the operator's rights.
+func TestATrustedReadRefusesAFolderOthersCanWrite(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "acme")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := put(t, dir, "skein.toml", "[project]\n", 0o644)
+	if err := os.Chmod(dir, 0o777); err != nil {
+		t.Fatal(err)
+	}
+	b, err := ReadTrusted(p, 1<<20)
+	if _, ok := errors.AsType[*Untrusted](err); !ok {
+		t.Fatalf("read %q, err %v: want an *Untrusted", b, err)
+	}
+	if !errors.Is(err, trust.ErrOthersWrite) || !strings.Contains(err.Error(), "chmod") || !strings.Contains(err.Error(), dir) {
+		t.Errorf("the refusal does not name the folder and its fix: %v", err)
+	}
+}
+
+// #3548: a 0664 roster in a 0775 folder passes where its group is this
+// account's alone, and the same modes with a group not admitted are refused.
+//
+// What it costs when this fails: every roster in a git checkout on a host
+// with a private group and umask 002 is refused, or a shared group's member
+// writes the roster.
+func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "acme")
+	if err := os.Mkdir(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	p := put(t, dir, "skein.toml", "[project]\n", 0o664)
+	if err := os.Chmod(dir, 0o775); err != nil {
+		t.Fatal(err)
+	}
+	st, err := os.Stat(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sys, ok := st.Sys().(*syscall.Stat_t)
+	if !ok {
+		t.Fatalf("%s: a file on a Unix system with no owning group", p)
+	}
+	own := trust.Who{Group: func(g uint32) bool { return g == sys.Gid }}
+	if b, err := readTrusted(p, 1<<20, own); err != nil || string(b) != "[project]\n" {
+		t.Errorf("a group of the account's own: %q, %v", b, err)
+	}
+	var u *Untrusted
+	if _, err := readTrusted(p, 1<<20, trust.Who{}); !errors.As(err, &u) {
+		t.Errorf("a group not admitted was read: %v", err)
+	}
+}
+
+// #3548: the account's group is read with a deadline, so systemd's userdb
+// may answer for it, and its gid is admitted; an error, a timeout or a
+// group not its alone admits none.
+//
+// What it costs when this fails: on stock Debian and Ubuntu, whose
+// nsswitch names systemd beside files, a roster at 775 under a umask of
+// 002 is refused though its group is the operator's own.
+func TestTheAccountsGroupIsReadWithADeadline(t *testing.T) {
+	t.Parallel()
+	who := trustingWith(func(ctx context.Context) (uint32, bool, error) {
+		at, ok := ctx.Deadline()
+		if !ok || time.Until(at) > ownGroupWait {
+			t.Errorf("the group was read with no deadline of at most %s", ownGroupWait)
+		}
+		return 1000, true, nil
+	}, noHome)
+	if who.Group == nil || !who.Group(1000) || who.Group(1001) {
+		t.Errorf("the account's own gid 1000 alone is admitted; got %v", who.Group != nil)
+	}
+	for _, own := range []func(context.Context) (uint32, bool, error){
+		func(context.Context) (uint32, bool, error) { return 1000, false, nil },
+		func(context.Context) (uint32, bool, error) { return 1000, true, context.DeadlineExceeded },
+	} {
+		if trustingWith(own, noHome).Group != nil {
+			t.Error("a group not read as the account's alone was admitted")
+		}
+	}
+}
+
+// noHome is a home that does not read.
+func noHome() (string, error) { return "", errors.New("no home") }
+
+// #3548: inside a user namespace that maps no root, root's folders read as
+// the kernel's overflow account, and trust takes it as root's only on / and
+// the folders strictly between / and the folder OverflowAbove names. skein
+// names the account's home, cleaned, and nothing where the home does not
+// read as an absolute folder. Which names the overflow account passes on,
+// the seven cases of #3548's narrowing, is go-files' trust's, held by its
+// own table over its /proc seam (trust's overflowabove_test.go); go-files
+// exports no seam over those reads, so this test holds what skein hands it.
+//
+// What it costs when this fails: OverflowAbove unset, every roster read in
+// a rootless container is refused with "/ is owned by uid:65534"; a home
+// not clean, trust refuses every read on every system; a relative home
+// guessed at, the overflow account is trusted on folders off home's way.
+func TestTrustingNamesTheAccountsHomeAsOverflowAbove(t *testing.T) {
+	t.Parallel()
+	group := func(context.Context) (uint32, bool, error) { return 0, false, nil }
+	for _, c := range []struct {
+		name, home string
+		err        error
+		want       string
+	}{
+		{"an absolute home", "/home/you", nil, "/home/you"},
+		{"a home with a trailing separator", "/home/you/", nil, "/home/you"},
+		{"a home with a .. in it", "/home/alex/../you", nil, "/home/you"},
+		{"a relative home", "home/you", nil, ""},
+		{"an empty home", "", nil, ""},
+		{"a home that does not read", "/home/you", errors.New("no $HOME"), ""},
+	} {
+		got := trustingWith(group, func() (string, error) { return c.home, c.err }).OverflowAbove
+		if got != c.want {
+			t.Errorf("%s (%q): OverflowAbove is %q, want %q", c.name, c.home, got, c.want)
+		}
+	}
+	// testkit hands every test package a HOME of its own, absolute.
+	if got := trusting().OverflowAbove; got == "" || !filepath.IsAbs(got) || filepath.Clean(got) != got {
+		t.Errorf("trusting's OverflowAbove is %q, want the account's home, absolute and clean", got)
+	}
+}
+
+// #3548: a read under the Who trusting hands trust, its home spelled with a
+// trailing separator, still passes for a file this account owns: trust
+// refuses every name with an OverflowAbove that is not clean, so a home
+// cleaned too late would stop every roster read.
+//
+// What it costs when this fails: a $HOME ending in a separator stops every
+// command that reads skein.toml or machine.toml.
+func TestATrustedReadPassesUnderTheHomeTrustingNames(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	p := put(t, dir, "skein.toml", "[project]\n", 0o600)
+	who := trustingWith(func(context.Context) (uint32, bool, error) { return 0, false, nil },
+		func() (string, error) { return dir + string(filepath.Separator), nil })
+	if b, err := readTrusted(p, 1<<20, who); err != nil || string(b) != "[project]\n" {
+		t.Errorf("a file of this account's under OverflowAbove %q: %q, %v", who.OverflowAbove, b, err)
+	}
+}
+
+// #3548: a machine.toml that is a link to a file this account owns, as a
+// dotfile manager makes, is read, and a missing one is fs.ErrNotExist.
+//
+// What it costs when this fails: a dotfile-managed machine.toml stops
+// skein, or a missing roster reads as refused, not as no roster.
+func TestATrustedReadFollowsALinkTheAccountOwns(t *testing.T) {
+	t.Parallel()
+	dots := t.TempDir()
+	put(t, dots, "machine.toml", "[guards]\n", 0o644)
+	dir := t.TempDir()
+	link := filepath.Join(dir, "machine.toml")
+	if err := os.Symlink(filepath.Join(dots, "machine.toml"), link); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := ReadTrusted(link, 1<<20); err != nil || string(b) != "[guards]\n" {
+		t.Errorf("a link to the account's own file: %q, %v", b, err)
+	}
+	if _, err := ReadTrusted(filepath.Join(dir, "skein.toml"), 1<<20); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a missing file: %v, want fs.ErrNotExist", err)
+	}
+}
+
+// #3548: a link swapped in at the answered name after the judgement is
+// refused by the read, and the file it names is not read.
+//
+// What it costs when this fails: the walk passes a plain file, a link to
+// another file is renamed over it, and skein reads that one.
+func TestATrustedReadRefusesALinkSwappedInAfterTheJudgement(t *testing.T) {
+	t.Parallel()
+	other := put(t, t.TempDir(), "elsewhere.toml", "[secret]\n", 0o644)
+	dir := t.TempDir()
+	p := filepath.Join(dir, "skein.toml")
+	if err := os.Symlink(other, p); err != nil {
+		t.Fatal(err)
+	}
+	if b, err := readAnswered(p, p, 1<<20); err == nil {
+		t.Errorf("the read followed a link at the answered name: %q", b)
+	}
+}
+
+// #3547 (A-35): a config file that is a pipe is refused at once, never
+// waited on, and one past the cap is refused whole.
+//
+// What it costs when this fails: a pipe where skein.toml stands stops every
+// command that reads the roster, or a roster of gigabytes is read whole.
+func TestATrustedReadRefusesAPipeAtOnceAndAFilePastTheCap(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	p := filepath.Join(dir, "skein.toml")
+	if err := syscall.Mkfifo(p, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan error, 1)
+	go func() { _, err := ReadTrusted(p, 1<<20); done <- err }()
+	select {
+	case err := <-done:
+		if err == nil {
+			t.Error("a pipe was read as a roster")
+		}
+	case <-time.After(5 * time.Second):
+		t.Fatal("the read waited on a pipe")
+	}
+	big := put(t, dir, "machine.toml", strings.Repeat("#", 11), 0o600)
+	if b, err := ReadTrusted(big, 10); err == nil {
+		t.Errorf("a file past the cap was read: %q", b)
+	}
+}
+
+// readWords is line as a POSIX shell splits it into words: single quotes keep
+// everything to the next one, double quotes everything but a backslash or a $
+// (which this reader refuses), and a space ends a bare word.
+func readWords(t *testing.T, line string) []string {
+	t.Helper()
+	var words []string
+	var w strings.Builder
+	in := false
+	for i := 0; i < len(line); i++ {
+		switch c := line[i]; c {
+		case ' ':
+			if in {
+				words, in = append(words, w.String()), false
+				w.Reset()
+			}
+		case '\'', '"':
+			j := strings.IndexByte(line[i+1:], c)
+			if j < 0 {
+				t.Fatalf("%q: an open quote at %d", line, i)
+			}
+			if c == '"' && strings.ContainsAny(line[i+1:i+1+j], `\$`+"`") {
+				t.Fatalf("%q: a double-quoted part this reader does not read", line)
+			}
+			w.WriteString(line[i+1 : i+1+j])
+			i, in = i+1+j, true
+		default:
+			w.WriteByte(c)
+			in = true
+		}
+	}
+	if in {
+		words = append(words, w.String())
+	}
+	return words
+}
+
+// What it costs when this fails: the fix skein prints for an unsafe folder
+// is pasted into a shell and changes another path than the one named, or
+// none, because a quote in the path is quoted twice or not at all.
+func TestATrustedLineQuotesAQuoteOnce(t *testing.T) {
+	t.Parallel()
+	for _, p := range []string{"/tmp/plain", "/tmp/it's here", "/tmp/a'b'c", "/tmp/$HOME `x`", `/tmp/back\slash`, "/tmp/a  b"} {
+		line := fixLine(trust.Fix{Path: p, Clear: 0o022})
+		if got := readWords(t, line); len(got) != 3 || got[0] != "chmod" || got[2] != p {
+			t.Errorf("%q: the shell reads %q, not chmod, a mode and the path", line, got)
+		}
+	}
+	if line := fixLine(trust.Fix{Path: "/tmp/plain", Clear: 0o022}); strings.ContainsAny(line, `'"`) {
+		t.Errorf("%q: a word with nothing to quote was quoted", line)
+	}
+	// Planted: the quote doubled reads back as another path.
+	if got := readWords(t, "chmod go-w '/tmp/it''s'"); got[2] == "/tmp/it's" {
+		t.Error("a quote quoted twice was read back as the path")
+	}
+}

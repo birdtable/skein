@@ -1,0 +1,4 @@
+tool	kind
+Read	read
+Bash	run
+Edit	write

@@ -1,0 +1,23 @@
+# What prettier may not touch, and why each one is here.
+
+# Generated, installed, or somebody else's.
+node_modules
+.astro
+dist
+package-lock.json
+
+# The contract's golden files, copied whole from internal/app/query/shape/testdata by scripts/goldens.mjs.
+test/contract
+
+# The approved design and its checker, as approved: make parity holds the page to them.
+test/reference
+
+# The reference's generator, held line for line to it (test/generator.test.mjs).
+src/lib/source/demo-world.ts
+
+# Copied assets.
+public
+
+# The approved mock-up's markup, as it is: a space between two inline elements is part of
+# the design (compressHTML is off for it), and prettier would add and take away spaces.
+src/components

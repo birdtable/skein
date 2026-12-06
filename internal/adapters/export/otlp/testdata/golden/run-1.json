@@ -1,0 +1,247 @@
+{
+  "resourceSpans": [
+    {
+      "resource": {
+        "attributes": [
+          {
+            "key": "service.name",
+            "value": {
+              "stringValue": "skein"
+            }
+          }
+        ]
+      },
+      "scopeSpans": [
+        {
+          "scope": {
+            "name": "skein"
+          },
+          "spans": [
+            {
+              "traceId": "01563e3ab5d3d6764c61efb99302bd5b",
+              "spanId": "0beca331e070b78d",
+              "name": "invoke_agent builder-2",
+              "kind": 1,
+              "startTimeUnixNano": "1700000000000000000",
+              "endTimeUnixNano": "1700000060000000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "invoke_agent"
+                  }
+                },
+                {
+                  "key": "gen_ai.agent.name",
+                  "value": {
+                    "stringValue": "builder-2"
+                  }
+                },
+                {
+                  "key": "skein.run.id",
+                  "value": {
+                    "stringValue": "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+                  }
+                },
+                {
+                  "key": "skein.project",
+                  "value": {
+                    "stringValue": "acme"
+                  }
+                },
+                {
+                  "key": "skein.machine",
+                  "value": {
+                    "stringValue": "box"
+                  }
+                },
+                {
+                  "key": "skein.work_item",
+                  "value": {
+                    "stringValue": "#12"
+                  }
+                },
+                {
+                  "key": "skein.outcome",
+                  "value": {
+                    "stringValue": "merged"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "01563e3ab5d3d6764c61efb99302bd5b",
+              "spanId": "2e2213aaa577df8a",
+              "parentSpanId": "0beca331e070b78d",
+              "name": "chat claude-sonnet-5-5",
+              "kind": 3,
+              "startTimeUnixNano": "1700000010000000000",
+              "endTimeUnixNano": "1700000011500000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.request.model",
+                  "value": {
+                    "stringValue": "sonnet"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.model",
+                  "value": {
+                    "stringValue": "claude-sonnet-5-5"
+                  }
+                },
+                {
+                  "key": "gen_ai.conversation.id",
+                  "value": {
+                    "stringValue": "s1"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.input_tokens",
+                  "value": {
+                    "intValue": "1200"
+                  }
+                },
+                {
+                  "key": "gen_ai.usage.output_tokens",
+                  "value": {
+                    "intValue": "80"
+                  }
+                },
+                {
+                  "key": "skein.usage.reasoning_tokens",
+                  "value": {
+                    "intValue": "20"
+                  }
+                },
+                {
+                  "key": "skein.usage.cache_read_tokens",
+                  "value": {
+                    "intValue": "900"
+                  }
+                },
+                {
+                  "key": "skein.usage.cache_write_tokens",
+                  "value": {
+                    "intValue": "0"
+                  }
+                },
+                {
+                  "key": "skein.stop_reason",
+                  "value": {
+                    "stringValue": "tool_use"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "01563e3ab5d3d6764c61efb99302bd5b",
+              "spanId": "a3f44f00b9040702",
+              "parentSpanId": "0beca331e070b78d",
+              "name": "chat claude-sonnet-5-5",
+              "kind": 3,
+              "startTimeUnixNano": "1700000020000000000",
+              "endTimeUnixNano": "1700000020000000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "chat"
+                  }
+                },
+                {
+                  "key": "gen_ai.response.model",
+                  "value": {
+                    "stringValue": "claude-sonnet-5-5"
+                  }
+                },
+                {
+                  "key": "gen_ai.conversation.id",
+                  "value": {
+                    "stringValue": "s1"
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "01563e3ab5d3d6764c61efb99302bd5b",
+              "spanId": "6fe1563931f696c7",
+              "parentSpanId": "2e2213aaa577df8a",
+              "name": "execute_tool Bash",
+              "kind": 1,
+              "startTimeUnixNano": "1700000011500000000",
+              "endTimeUnixNano": "1700000012000000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "Bash"
+                  }
+                },
+                {
+                  "key": "gen_ai.conversation.id",
+                  "value": {
+                    "stringValue": "s1"
+                  }
+                },
+                {
+                  "key": "skein.tool.ok",
+                  "value": {
+                    "boolValue": true
+                  }
+                }
+              ]
+            },
+            {
+              "traceId": "01563e3ab5d3d6764c61efb99302bd5b",
+              "spanId": "1e96fba7b28058bc",
+              "parentSpanId": "0beca331e070b78d",
+              "name": "execute_tool mcp__fs__read",
+              "kind": 1,
+              "startTimeUnixNano": "1700000030000000000",
+              "endTimeUnixNano": "1700000030000000000",
+              "attributes": [
+                {
+                  "key": "gen_ai.operation.name",
+                  "value": {
+                    "stringValue": "execute_tool"
+                  }
+                },
+                {
+                  "key": "gen_ai.tool.name",
+                  "value": {
+                    "stringValue": "mcp__fs__read"
+                  }
+                },
+                {
+                  "key": "gen_ai.conversation.id",
+                  "value": {
+                    "stringValue": "s1"
+                  }
+                },
+                {
+                  "key": "skein.tool.mcp_server",
+                  "value": {
+                    "stringValue": "fs"
+                  }
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

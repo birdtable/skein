@@ -1,0 +1,9 @@
+id	machine	kind	project	agent	parent_session_id	started_at	ended_at	source_id
+m1	box	main	acme	builder-2	NULL	1795132800000	1795138800000	1
+m2	box	main	acme	builder-2	NULL	1795140000000	NULL	1
+h1	box	main	acme	hub	NULL	1795132800000	NULL	1
+p1	box	main	NULL	NULL	NULL	1795133400000	NULL	1
+sa1	box	subagent	acme	builder-2	m1	1795134600000	NULL	1
+sa2	box	subagent	acme	builder-2	sa1	1795135200000	NULL	1
+sa3	box	subagent	NULL	NULL	p1	1795134000000	NULL	1
+sa4	box	subagent	acme	hub	h1	1795135800000	NULL	1

@@ -1,0 +1,9 @@
+skein
+Copyright 2026 Marcus Yavorskyy
+
+skein is licensed under the Apache License, Version 2.0; the text is in LICENSE.
+
+skein's go.mod pins the OpenTelemetry OTLP protocol definitions, go.opentelemetry.io/proto/otlp
+v1.11.0, for tests, licensed under the Apache License, Version 2.0 (the text is in the module's
+LICENSE file, and THIRD_PARTY_NOTICES carries every dependency's). No OpenTelemetry code is
+linked into the skein binary.

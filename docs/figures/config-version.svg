@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 500" width="1240" height="500" role="img" aria-labelledby="t d">
+<title id="t">How a configuration version is identified</title>
+<desc id="d">Six kinds of part feed one hash: config, instruction, runtime, model, skein and machine. The parts' canonical form is hashed with sha256 and the first 16 hex characters are the id. Two ids are made this way: config_version for one agent and roster_version for the project.</desc>
+<style>
+text{font-family:-apple-system,Helvetica,Arial,sans-serif}
+.b{fill:#fff;stroke:#ccc}.bm{fill:#f3f3f1;stroke:#ccc}
+.x{fill:#fff;stroke:#999;stroke-width:1.5;stroke-dasharray:6 5}
+.d{fill:#222;stroke:none}
+.h{fill:#222;font-size:20px;font-weight:700}
+.n{fill:#7a4a10;font-size:15px;font-weight:700;font-family:ui-monospace,Menlo,monospace}
+.t{fill:#222;font-size:13px}.lab{fill:#666;font-size:13px}
+.q{fill:#222;font-size:14px;font-style:italic}
+.td{fill:#fff;font-size:15px;font-weight:700}.tds{fill:#fff;font-size:13px}.tdm{fill:#fff;font-size:15px;font-family:ui-monospace,Menlo,monospace}
+.a{fill:none;stroke:#666;stroke-width:1.5}.ah{fill:#666}
+</style>
+<rect width="1240" height="500" fill="#ffffff"/>
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<text x="20" y="34" class="h">A configuration version: six kinds of part, one hash, two ids</text>
+<rect x="20" y="64" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="85" class="n">config</text>
+<text x="36" y="104" class="t">the effective config's values, as one digest</text>
+<path d="M460 89.0 L520 234" class="a"/>
+<rect x="20" y="122" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="143" class="n">instruction</text>
+<text x="36" y="162" class="t">each file by its level and digest, never its path</text>
+<path d="M460 147.0 L520 234" class="a"/>
+<rect x="20" y="180" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="201" class="n">runtime</text>
+<text x="36" y="220" class="t">name and version, or the word unread</text>
+<path d="M460 205.0 L520 234" class="a"/>
+<rect x="20" y="238" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="259" class="n">model</text>
+<text x="36" y="278" class="t">the model</text>
+<path d="M460 263.0 L520 234" class="a"/>
+<rect x="20" y="296" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="317" class="n">skein</text>
+<text x="36" y="336" class="t">skein's own version</text>
+<path d="M460 321.0 L520 234" class="a"/>
+<rect x="20" y="354" width="440" height="50" rx="6" class="b"/>
+<text x="36" y="375" class="n">machine</text>
+<text x="36" y="394" class="t">the digest of the machine's profile</text>
+<path d="M460 379.0 L520 234" class="a"/>
+<rect x="520" y="144" width="270" height="180" rx="8" class="d"/>
+<text x="655" y="179" class="td" text-anchor="middle">the parts</text>
+<text x="655" y="204" class="tds" text-anchor="middle">sorted, in their canonical form</text>
+<text x="655" y="239" class="tdm" text-anchor="middle">sha256</text>
+<text x="655" y="274" class="td" text-anchor="middle">first 16 hex</text>
+<text x="655" y="299" class="tdm" text-anchor="middle">e.g. 3f9a0c1b7d2e4f60</text>
+<rect x="850" y="64" width="370" height="150" rx="6" class="bm"/>
+<text x="866" y="90" class="n">config_version</text>
+<text x="1204" y="90" class="lab" text-anchor="end">per agent</text>
+<text x="866" y="120" class="q">What exactly did builder-2 run under?</text>
+<text x="866" y="148" class="lab">over</text>
+<text x="866" y="168" class="t">the six kinds of part of one agent</text>
+<path d="M790 234 L850 139" class="a" marker-end="url(#ah)"/>
+<rect x="850" y="234" width="370" height="150" rx="6" class="bm"/>
+<text x="866" y="260" class="n">roster_version</text>
+<text x="1204" y="260" class="lab" text-anchor="end">per project</text>
+<text x="866" y="290" class="q">Did the fleet change?</text>
+<text x="866" y="318" class="lab">over</text>
+<text x="866" y="338" class="t">every agent by its name and config_version</text>
+<path d="M790 234 L850 309" class="a" marker-end="url(#ah)"/>
+<rect x="520" y="420" width="700" height="50" rx="6" class="b"/>
+<text x="536" y="450" class="lab">A runtime version that could not be read is hashed as the word unread, never a guess.</text>
+</svg>

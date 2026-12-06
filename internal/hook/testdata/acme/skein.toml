@@ -1,0 +1,44 @@
+# A made-up fleet for the hook's tests (R7).
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 6
+
+[phase]
+repo = "acme/hq"
+file = "phase.json"
+
+[states.building]
+roles = ["*"]
+repos = ["*"]
+
+[states.night]
+roles      = ["*"]
+repos      = ["*"]
+unattended = true
+ask        = ["hub"]
+
+[states.paused]
+roles = []
+repos = ["acme/hq"]
+
+[rules.irreversible]
+tags        = ["bash:git push *", "bash:make deploy *"]
+allow_paths = ["docs/**", "**/*.md"]
+
+[runs]
+repo = "acme/hq"
+dir  = "docs/runs"
+
+[teams.shop]
+share = 0.5
+lead  = "shop-lead"
+
+[defaults]
+effort = "medium"
+
+[agents]
+hub       = { kind = "lead", repo = "acme/hq", summary = "Delivery: tickets in, through the leads, proved before they close." }
+shop-lead = { kind = "lead", team = "shop", reports_to = "hub", repo = "acme/shop" }
+builder-2 = { kind = "builder", team = "shop", reports_to = "shop-lead", repo = "acme/shop", summary = "The shop's tickets, one at a time." }
+e2e       = { kind = "e2e", team = "shop", reports_to = "shop-lead", repo = "acme/shop" }

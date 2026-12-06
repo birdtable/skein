@@ -1,0 +1,1 @@
+internal/cli/cmd/open.go 6

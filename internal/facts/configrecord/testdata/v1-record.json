@@ -1,0 +1,52 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "agent": "builder-2",
+  "kind": "builder",
+  "runtime": "claude",
+  "skein": "v0.1.10",
+  "summary": "builds the parser",
+  "model": "sonnet",
+  "effort": "high",
+  "context": 160000,
+  "contextMax": 180000,
+  "resumeMax": 120000,
+  "permissionMode": "acceptEdits",
+  "allow": [
+    "Bash(go test:*)"
+  ],
+  "deny": [
+    "Bash(git push --force:*)"
+  ],
+  "mcp": null,
+  "mcpDeny": null,
+  "addDirs": [],
+  "plugins": [],
+  "priority": 0,
+  "idleTimeout": "30m",
+  "remoteControl": false,
+  "launcher": "tmux",
+  "inbound": "accept",
+  "instructions": [
+    {
+      "level": "project",
+      "path": "acme/skein.md",
+      "digest": "9f2c1a7e5b3d8f604e1c2b7a9d0e3f5a6b8c1d2e4f60718293a4b5c6d7e8f901",
+      "bytes": 412
+    }
+  ],
+  "limits": {
+    "cap": 4,
+    "kindMax": 2
+  },
+  "hash": "0123456789ab",
+  "sources": {
+    "model": [
+      {
+        "level": "kind",
+        "file": "kinds/builder.toml",
+        "line": 3
+      }
+    ]
+  }
+}

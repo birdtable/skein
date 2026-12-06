@@ -1,0 +1,12 @@
+init.go formation.FileName
+init.go formation.FileName
+init.go formation.FileName
+init.go formation.FileName
+init.go formation.IsName
+init.go formation.IsRepo
+init.go formation.MaxTeam
+init.go formation.MaxTeam
+init.go formation.MaxTeam
+init.go formation.Parse
+init.go formation.Starter
+init.go formation.TeamStarter

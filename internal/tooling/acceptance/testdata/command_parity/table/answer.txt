@@ -1,0 +1,7 @@
+action answer
+run    skein answer d-1 yes
+exit   2
+--- stdout
+--- stderr
+error: unknown command "answer" for "skein"
+--- ledger

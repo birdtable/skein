@@ -1,0 +1,55 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// #199, e2e: skein starts an agent that sits at Claude's trust dialog, so
+// Claude's list has no session for it, and then the tmux server goes away.
+// status says it stopped, and the plan, from the same reading, starts it
+// again: never "runs outside skein's launcher", which leaves it to nobody.
+//
+// What it costs when this fails: a reboot or a killed server under an agent
+// at the dialog leaves it down all night, though the ledger shows skein
+// started it.
+func TestAnAgentAtTheDialogIsStartedAgainWhenItsServerGoes(t *testing.T) {
+	t.Parallel()
+	_, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("up: exit %d:\n%s", r.Code, r.Out())
+	}
+	// At the dialog: Claude trusts no folder and lists no session.
+	for _, home := range []string{env["CLAUDE_CONFIG_DIR"], env["HOME"]} {
+		if home == "" {
+			continue
+		}
+		if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}, "projects": {}}`), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		_ = os.Remove(filepath.Join(home, "fake-agents.json"))
+	}
+	if r := run("status"); !strings.Contains(r.Out(), "trust this folder") {
+		t.Fatalf("the builder is not at the dialog:\n%s", r.Out())
+	}
+	// The server goes, and its sessions with it.
+	if err := os.RemoveAll(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions")); err != nil {
+		t.Fatal(err)
+	}
+	if r := run("status"); !strings.Contains(r.Out(), "stopped unexpectedly") {
+		t.Errorf("status:\n%s", r.Out())
+	}
+	r := run("plan")
+	if strings.Contains(r.Out(), "outside") || !strings.Contains(r.Out(), "stopped unexpectedly") {
+		t.Errorf("the plan does not start it again:\n%s", r.Out())
+	}
+}

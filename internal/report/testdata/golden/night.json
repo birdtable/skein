@@ -1,0 +1,207 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "since": "2026-10-20T18:00:00Z",
+  "until": "2026-10-21T07:30:00Z",
+  "needsYou": [
+    {
+      "agent": "builder-2",
+      "what": "builder-2 waiting on permission for 42m: permission prompt",
+      "kind": "waiting on permission",
+      "minutes": 2
+    }
+  ],
+  "reviewMinutes": 2,
+  "e2e": {
+    "proven": [
+      {
+        "agent": "e2e",
+        "verdict": "proven",
+        "subject": "shop#41",
+        "sha": "3f2a9c1",
+        "note": "checkout, 14 steps",
+        "where": "docs/runs/shop/2026-10-21.md:1"
+      },
+      {
+        "agent": "e2e",
+        "verdict": "proven",
+        "subject": "shop#40",
+        "sha": "1a2b3c4",
+        "note": "checkout, 14 steps",
+        "where": "docs/runs/shop/2026-10-20.md:2"
+      },
+      {
+        "agent": "e2e",
+        "verdict": "proven",
+        "subject": "shop#43",
+        "sha": "77aa001",
+        "note": "search, 9 steps",
+        "at": "2026-10-21T05:40:00Z",
+        "where": "a message from e2e to shop-lead"
+      }
+    ],
+    "waiting": [
+      {
+        "agent": "e2e",
+        "verdict": "waiting",
+        "subject": "shop#44",
+        "note": "needs the staging seed",
+        "where": "docs/runs/shop/2026-10-21.md:2"
+      }
+    ],
+    "failed": [
+      {
+        "agent": "e2e",
+        "verdict": "failed",
+        "subject": "shop#42",
+        "sha": "9c1d044",
+        "note": "the cart total is off by the tax",
+        "at": "2026-10-21T01:10:00Z",
+        "where": "a message from e2e to shop-lead"
+      }
+    ]
+  },
+  "failures": [
+    {
+      "at": "2026-10-21T01:10:00Z",
+      "agent": "e2e",
+      "what": "failed E2E shop#42: the cart total is off by the tax (10 min)"
+    },
+    {
+      "at": "2026-10-21T00:40:00Z",
+      "agent": "builder-3",
+      "what": "a turn failed: rate_limit"
+    },
+    {
+      "agent": "builder-3",
+      "what": "stopped unexpectedly: no clean stand-down since its last start"
+    }
+  ],
+  "stalls": [
+    {
+      "at": "2026-10-21T02:40:00Z",
+      "agent": "shop-lead",
+      "what": "stalled: an instruction from hub, then no tool step and no message, told hub"
+    },
+    {
+      "at": "2026-10-21T03:30:00Z",
+      "agent": "shop-lead",
+      "what": "stalled: an instruction from hub, then no tool step and no message, told hub"
+    },
+    {
+      "at": "2026-10-21T04:30:00Z",
+      "agent": "shop-lead",
+      "what": "stalled: an instruction from hub, then no tool step and no message, told hub"
+    },
+    {
+      "at": "2026-10-21T06:48:00Z",
+      "agent": "builder-2",
+      "what": "still waiting on permission for 42m: permission prompt"
+    }
+  ],
+  "stallNotices": [
+    {
+      "lead": "hub",
+      "notices": 3,
+      "answered": 2,
+      "notBlocked": 1,
+      "unread": 1
+    }
+  ],
+  "refusals": [
+    {
+      "guard": "gate",
+      "agent": "builder-2",
+      "count": 2,
+      "last": "2026-10-21T01:25:00Z",
+      "reason": "skein gate: the phase is paused (ruling 12)"
+    }
+  ],
+  "restarts": [
+    {
+      "agent": "builder-2",
+      "at": "2026-10-21T02:10:00Z",
+      "source": "resume",
+      "from": "3f2a9c1d0e4b",
+      "to": "9c1d044e7f21",
+      "fields": [
+        "context (restart, resume)"
+      ]
+    },
+    {
+      "agent": "hub",
+      "at": "0001-01-01T00:00:00Z",
+      "source": "runs.jsonl",
+      "from": "0000000",
+      "to": "1111111"
+    }
+  ],
+  "roles": [
+    {
+      "role": "lead",
+      "agents": [
+        "hub",
+        "shop-lead"
+      ],
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "tokensUnread": [
+        "hub",
+        "shop-lead"
+      ],
+      "ramPeak": null
+    },
+    {
+      "role": "builder",
+      "agents": [
+        "builder-2",
+        "builder-3"
+      ],
+      "tokens": {
+        "input": 0,
+        "output": 0,
+        "cacheRead": 0,
+        "cacheWrite": 0
+      },
+      "tokensUnread": [
+        "builder-2",
+        "builder-3"
+      ],
+      "ramPeak": null
+    },
+    {
+      "role": "e2e",
+      "agents": [
+        "e2e"
+      ],
+      "tokens": {
+        "input": 150,
+        "output": 60,
+        "cacheRead": 50000,
+        "cacheWrite": 500
+      },
+      "ramPeak": 629145600
+    }
+  ],
+  "queueWaits": [
+    {
+      "agent": "builder-3",
+      "held": "2026-10-21T03:00:00Z",
+      "admitted": "2026-10-21T03:25:00Z",
+      "why": "cap 6 reached"
+    },
+    {
+      "agent": "e2e",
+      "held": "2026-10-21T04:00:00Z",
+      "admitted": null,
+      "why": "the heavy-test slot is held by builder-2"
+    }
+  ],
+  "unread": [
+    "1 spool line torn, skipped"
+  ]
+}

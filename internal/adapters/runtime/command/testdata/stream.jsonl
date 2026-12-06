@@ -1,0 +1,7 @@
+{"type":"session.start","session":"5e1a0c2d-7b3f-4c9e-8a61-2f0d9b4e7c13","model":"made-up-model-1","cwd":"/home/acme/builder-2"}
+{"type":"turn.start","turn":1}
+{"type":"tool.use","id":"call_1","tool":"shell","input":{"command":"head -3 README.md"}}
+{"type":"tool.result","id":"call_1","exit_code":0,"bytes":31}
+{"type":"message","role":"assistant","text":"acme is a made-up project."}
+{"type":"usage","input_tokens":2448,"cached_input_tokens":1920,"output_tokens":61}
+{"type":"session.end","session":"5e1a0c2d-7b3f-4c9e-8a61-2f0d9b4e7c13","reason":"done"}

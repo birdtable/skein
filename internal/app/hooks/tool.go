@@ -1,0 +1,77 @@
+package hooks
+
+// ToolBefore is a PreToolUse's first half (#944, 7.2): it records the step,
+// lets the edge's guards answer, and asks the heavy-job slot (D28) about a
+// Bash call. The SendMessage guards stay the edge's until the next slices
+// compose them here. The slot's answer is Deps.Jobs, which the edge fills
+// from machine.toml (hook.MachineJobs): an L1 read the app takes through
+// that seam, never by import.
+
+import (
+	"context"
+	"encoding/json"
+
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ToolBash is the runtime's shell tool, which the gate and the job slot read.
+const ToolBash = "Bash"
+
+// The data keys and words of a job deny's line, as the edge's guards write
+// theirs.
+const (
+	keyGuard    = "guard"
+	keyDecision = "decision"
+	keyReason   = "reason"
+	guardJob    = "job"
+	decideDeny  = "deny"
+)
+
+// ToolBefore records in's step, then asks first, the edge's guards, which
+// answer the call themselves and say whether they did, then for a Bash call
+// the heavy-job slot. It is the slot's deny, printed as is by the edge, and
+// whether the call is answered: by a guard, by the slot, or as a Bash call,
+// which nothing after the slot asks about. A record that fails is dropped:
+// the hook fails open (R9).
+func ToolBefore(ctx context.Context, in spec.Event, d Deps, first func(spec.Event) bool) ([]byte, bool) {
+	_ = RecordKind(ctx, in, spool.ToolBefore, map[string]any{keyTool: in.Tool, "use_id": in.ToolUse, "target": target(in)}, d) //nolint:errcheck // R9: fails open
+	if first != nil && first(in) {
+		return nil, true
+	}
+	if in.Tool != ToolBash || d.Jobs == nil {
+		return nil, in.Tool == ToolBash
+	}
+	out, ok := d.Jobs(in.Command)
+	if !ok {
+		return nil, true
+	}
+	_ = RecordKind(ctx, in, spool.GuardDecision, map[string]any{keyGuard: guardJob, keyDecision: decideDeny, keyReason: denyReason(out), keyTool: in.Tool}, d) //nolint:errcheck // R9: fails open
+	return out, true
+}
+
+// target is a step's short target: a Bash command's start, a path.
+func target(in spec.Event) string {
+	if in.Command != "" {
+		return redact.Shapes().String(Clip(in.Command, HeadLen))
+	}
+	if in.Target != "" {
+		return Clip(in.Target, HeadLen)
+	}
+	return ""
+}
+
+// denyReason is the reason a PreToolUse deny carries, which names the
+// wrapper; empty when out is not one (the record then says no reason).
+func denyReason(out []byte) string {
+	var o struct {
+		Hook struct {
+			Reason string `json:"permissionDecisionReason"`
+		} `json:"hookSpecificOutput"`
+	}
+	if json.Unmarshal(out, &o) != nil {
+		return ""
+	}
+	return o.Hook.Reason
+}

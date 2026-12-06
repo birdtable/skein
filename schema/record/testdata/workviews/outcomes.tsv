@@ -1,0 +1,5 @@
+ticket	at	kind	ref	machine	source_id	at_offset
+acme/acme#1	1795138800000	pr_opened	pr-11	box	1	301
+acme/acme#1	1795144800000	merged	c0ffee1	box	1	302
+acme/acme#4	1795141800000	pr_opened	pr-14	box	1	303
+acme/acme#9	1795133400000	refused	runs:3	box	1	304

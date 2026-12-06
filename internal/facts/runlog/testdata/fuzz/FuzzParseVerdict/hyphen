@@ -1,0 +1,2 @@
+go test fuzz v1
+string("E2E (e2e): proven cart-web#471 note")

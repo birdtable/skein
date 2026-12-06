@@ -1,0 +1,7 @@
+# name	type	nullable	key
+machine	text	no	1
+anchored_at	integer	no	2
+seq	integer	no	0
+hash	blob	no	0
+anchor_kind	text	no	0
+receipt_pointer	text	yes	0

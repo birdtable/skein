@@ -1,0 +1,16 @@
+{
+  "schema": 2,
+  "project": "acme",
+  "agent": "builder-2",
+  "sessionId": "5b0e8a52-6f1d-4c3e-9a77-1f2e3d4c5b6a",
+  "transcript": "/home/you/.claude/projects/-w-acme-builder-2/5b0e8a52-6f1d-4c3e-9a77-1f2e3d4c5b6a.jsonl",
+  "cwd": "/w/acme/builder-2",
+  "pid": 4101,
+  "pidStart": "Wed Oct 21 09:00:00 2026",
+  "source": "startup",
+  "config": "sha256:c0ffee",
+  "home": "work",
+  "account": "work",
+  "account_by": "roster",
+  "at": "2026-10-21T09:00:00.123456Z"
+}

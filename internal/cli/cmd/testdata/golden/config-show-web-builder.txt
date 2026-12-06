@@ -1,0 +1,22 @@
+web-builder  kind builder  config 25f0006d25a4
+
+  model            sonnet                             kinds/builder.toml:1
+  effort           medium                             skein.toml:19
+  context          400,000                            agents/web-builder.toml:3
+  context_max      400,000                            machine.toml:13
+  permission_mode  acceptEdits                        kinds/builder.toml:7
+  allow            Bash(npm test*), Bash(git push *)  kinds/builder.toml:3
+  mcp              browser                            agents/web-builder.toml:2
+  mcp_deny         notes                              machine.toml:14
+  account          auto → default (account unread)    skein's default
+  idle_timeout     30m                                kinds/builder.toml:4
+  remote_control   true                               skein's default
+  cap              8                                  machine.toml:2
+  runtime          claude                             skein's default
+  skein            0.1                                skein.toml:3
+  instructions     machine.md                         machine
+                   skein.md                           project
+                   kinds/builder.md                   kind
+                   agents/web-builder.md              agent
+
+  unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max

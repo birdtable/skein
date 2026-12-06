@@ -1,0 +1,560 @@
+// Package clitest builds the binary under test and runs it.
+//
+// A real package rather than a helper in a _test.go file, so any suite can
+// call it, as the owner's other tools have it. Nothing under cmd/ imports
+// this, so it never reaches the shipped binary: the linker keeps only what
+// main can reach.
+package clitest
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-gitrun/gitenv/gittest"
+	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/standin"
+)
+
+// skein and claude are the two programs the suites run, each compiled once per
+// test process, into a folder testkit.Main's restore removes. go build -cover
+// is testkit's own where GOCOVERDIR is set.
+var (
+	skein  = testkit.Build("cmd/skein")                       //nolint:gochecknoglobals // one build per process
+	claude = testkit.Build("internal/tooling/standin/claude") //nolint:gochecknoglobals // one build per process
+)
+
+// Binary compiles the real binary once per test process and returns its path.
+//
+// On first use rather than in TestMain, so a -run of a single test still gets
+// it and a build failure surfaces on the test that needed it.
+func Binary(t testing.TB) string {
+	t.Helper()
+	if b := os.Getenv(binaryVar); b != "" { // a shard's child: the parent built it (Shard)
+		return b
+	}
+	p, err := named()
+	if err != nil {
+		t.Fatalf("could not build the binary under test:\n%v", err)
+	}
+	return p
+}
+
+// named is skein's build under the name skein. testkit names every program
+// "binary", and a run takes the skein on its PATH, this folder first, for the
+// installed one: under another name it writes a candidate's plugin and refuses
+// a watch. A hard link in testkit's own folder, so its restore removes it too.
+var named = sync.OnceValues(func() (string, error) { //nolint:gochecknoglobals // one link per process, as the build is
+	p, err := built(skein)
+	if err != nil {
+		return "", err
+	}
+	link := filepath.Join(filepath.Dir(p), "skein")
+	return link, os.Link(p, link)
+})
+
+// built is where b's program is, or why it did not build: a Binary whose Path
+// is empty runs nothing, and its Run says why.
+func built(b *testkit.Binary) (string, error) {
+	if p := b.Path(); p != "" {
+		return p, nil
+	}
+	return "", errors.New(b.Run().Stderr)
+}
+
+// moduleRelative turns a module-relative path into one that works from a test
+// package's own directory, by walking up to go.mod: the only answer that does
+// not encode the depth of every caller.
+func moduleRelative(path string) string {
+	dir, err := os.Getwd()
+	if err != nil {
+		return path
+	}
+	for {
+		if _, err := os.Stat(filepath.Join(dir, "go.mod")); err == nil {
+			return filepath.Join(dir, path)
+		}
+		parent := filepath.Dir(dir)
+		if parent == dir {
+			return path // no go.mod anywhere above, so let the build report it
+		}
+		dir = parent
+	}
+}
+
+// Result is what one run left behind.
+type Result struct {
+	Stdout, Stderr string
+	Code           int
+}
+
+// Out is stdout and stderr together, for the assertions that do not care which
+// stream a line arrived on.
+func (r Result) Out() string { return r.Stdout + r.Stderr }
+
+// Run executes the binary in a folder of the test's own, confined.
+func Run(t *testing.T, env map[string]string, args ...string) Result {
+	t.Helper()
+	return RunIn(t, t.TempDir(), env, args...)
+}
+
+// RunIn executes the binary in dir, with env overlaid on a copy of this
+// process's environment as the package's Main lets it through
+// (testkit.Clean), and the confinement.
+//
+// Its stdout is a pipe and never a terminal, which is the case a scheduled
+// task and a log file see.
+func RunIn(t *testing.T, dir string, env map[string]string, args ...string) Result {
+	t.Helper()
+	return RunStdin(t, dir, env, "", args...)
+}
+
+// RunStdin is RunIn with stdin, as a runtime hands a hook its payload. It
+// runs through go-proc's proc.Run: the binary's tree is ended whole at the
+// test's deadline or past maxOutput on either stream, and whatever it left
+// running when it exited is ended with it, and named (A-14). The test's own
+// end does not cut a run short, so one from a cleanup runs whole.
+func RunStdin(t *testing.T, dir string, env map[string]string, stdin string, args ...string) Result {
+	t.Helper()
+	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: Binary(t), Args: args, Dir: dir, Env: runEnv(t, env), Stdin: strings.NewReader(stdin), Timeout: timeoutFor(t)})
+	if r.left {
+		t.Logf("skein %s left a process running when it exited, ended with its run", strings.Join(args, " "))
+	}
+	if err != nil {
+		t.Fatalf("could not run the binary: %v", err)
+	}
+	return r.Result
+}
+
+// RunBinary is RunStdin for bin, a skein built elsewhere, as a release
+// archive holds it (#3464), with no variable of the caller's: the same confinement, bin's folder first on
+// PATH, and the same proc.Run, ended whole past timeout (the test's
+// deadline when timeout is 0). A run that could not start or ran past its
+// time is err, for the caller to name, never a fatal of its own.
+func RunBinary(t *testing.T, bin, dir, stdin string, timeout time.Duration, args ...string) (Result, error) {
+	t.Helper()
+	if timeout <= 0 {
+		timeout = timeoutFor(t)
+	}
+	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), nil), Stdin: strings.NewReader(stdin), Timeout: timeout})
+	return r.Result, err
+}
+
+// maxOutput is how much of each stream a run keeps; a binary that writes more
+// is ended, and its test fails naming why.
+const maxOutput = 16 << 20
+
+// timeoutFor is how long a run of t's may take: up to the test's deadline,
+// less a margin for the test to fail by name, and noDeadline without one.
+func timeoutFor(t *testing.T) time.Duration {
+	t.Helper()
+	end, ok := t.Deadline()
+	if !ok {
+		return noDeadline
+	}
+	return max(time.Until(end)-deadlineMargin, time.Second)
+}
+
+const (
+	noDeadline     = 10 * time.Minute
+	deadlineMargin = 5 * time.Second
+)
+
+// ran is one run's Result, and whether its binary left a process running
+// when it exited.
+type ran struct {
+	Result
+	left bool
+}
+
+// run runs c through proc.Run, as RunStdin does, its output held to
+// maxOutput, ended with ctx too.
+func run(ctx context.Context, c proc.Cmd) (ran, error) {
+	c.MaxOutput = maxOutput
+	r, err := proc.Run(ctx, c)
+	out := ran{Result{Stdout: string(r.Stdout), Stderr: string(r.Stderr), Code: r.Code}, r.Left}
+	var ended proc.Ended
+	if errors.As(err, &ended) && ended.Why == proc.WhyDeadline {
+		return out, fmt.Errorf("it ran past %s, so it was ended with every process it started", c.Timeout)
+	}
+	return out, err
+}
+
+// FakeTmuxDir is the folder of a case's home the fake tmux keeps its
+// sessions in, where the case sets no SKEIN_FAKE_TMUX_DIR of its own.
+const FakeTmuxDir = "fake-tmux"
+
+// confined is what a run reads unless the test says otherwise: Claude's
+// session records from an empty folder of the test's own, never the
+// machine's ~/.claude; claude, Superset and launchctl skein's Go stand-ins,
+// and tmux the same, placed for the case (#3561), never the machine's; no account switcher and no machine.toml; skein's
+// state folder, and the index in it, of the test's own; git's config only
+// what the test gives it; and no colour.
+func confined(t testing.TB) map[string]string {
+	t.Helper()
+	home := caseHome(t)
+	stand := standinsFor(t)
+	return map[string]string{
+		// git reads no host config (B-643): not the host's ~/.gitconfig, not
+		// $XDG_CONFIG_HOME/git/config, not the system's, whose insteadOf
+		// would send a test to github.com on the host's login. The global
+		// file is the case home's .gitconfig, which skein's git reads through
+		// gitrun's home (#3541), with no GIT_CONFIG_ variable; it holds one
+		// rewrite (noRemote).
+		// HOME is the case's own, the same for each of its runs and never
+		// another case's (#823): Main's is the whole package's, and a
+		// ~/.claude.json one case's start writes is not another's to read
+		"HOME":              home,
+		"CLAUDE_CONFIG_DIR": SignedIn(t, t.TempDir()),
+		"SKEIN_CLAUDE":      stand["claude"],
+		// gh is never the machine's: no ticket is read, and a held note is kept
+		"SKEIN_GH": "/nonexistent/gh",
+		// hatch only ever the fake: a clone reads armed, and nothing is installed
+		"SKEIN_HATCH":     moduleRelative("internal/adapters/hatch/testdata/fake/hatch"),
+		"SKEIN_CSWAP_DIR": filepath.Join(t.TempDir(), "no-switcher"),
+		"XDG_CONFIG_HOME": t.TempDir(),
+		"XDG_STATE_HOME":  t.TempDir(),
+		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
+		// own would be shared by every parallel case (B-690)
+		"XDG_DATA_HOME": t.TempDir(),
+		"NO_COLOR":      "1",
+		// tmux only ever the fake, holding its sessions in the case's home,
+		// the same folder for each of the case's runs: the child is no test
+		// binary, so tmuxexec's own guard (testing.Testing) does not reach
+		// it, and without this a plan listed the machine's sessions (B-718)
+		"SKEIN_TMUX":          stand["tmux"],
+		"SKEIN_FAKE_TMUX_DIR": filepath.Join(home, FakeTmuxDir),
+		// the fake tmux may be slow on a machine the other gates
+		// load, never stuck: a minute, not the machine tmux's 10 s
+		"SKEIN_TMUX_TIMEOUT": "60s",
+		// Superset only ever the fake, holding nothing in a folder of the
+		// test's own
+		"SKEIN_SUPERSET":          stand["superset"],
+		"SKEIN_FAKE_SUPERSET_DIR": t.TempDir(),
+		// launchd only ever the fake; the plists land in the case's own
+		// HOME, the one folder go-proc/service writes them to
+		"SKEIN_LAUNCHCTL":          stand["launchctl"],
+		"SKEIN_FAKE_LAUNCHCTL_DIR": t.TempDir(),
+		// systemd only ever the fake; the unit lands in the case's own
+		// XDG_CONFIG_HOME
+		"SKEIN_SYSTEMCTL":          moduleRelative("internal/adapters/service/testdata/fake/systemctl"),
+		"SKEIN_FAKE_SYSTEMCTL_DIR": t.TempDir(),
+		"XPC_SERVICE_NAME":         "",
+	}
+}
+
+// gitconfigs is a lock for each home noRemote writes the .gitconfig of,
+// for as long as the test binary runs.
+var gitconfigs sync.Map //nolint:gochecknoglobals // one lock per home, shared by the cases side by side
+
+// noRemote writes home's .gitconfig once for the case, by gittest's
+// Rewrite: git never reaches github.com, since a clone or a reading of a
+// roster repo's access asks home's no-remote folder instead, empty unless
+// the test puts a repo there (G-603). gitrun drops every GIT_ variable, so
+// the rewrite is the home's file and not GIT_CONFIG_COUNT (#3541, #3542).
+// A home a test gives that is not a folder of its own, or already holds a
+// .gitconfig, is the test's as it is. Cases side by side on one home
+// write it one at a time, under the home's own lock: the second finds the
+// file, and git's config lock never refuses it (#3609).
+func noRemote(t testing.TB, home string) {
+	t.Helper()
+	if fi, err := os.Stat(home); err != nil || !fi.IsDir() || !filepath.IsAbs(home) || filepath.Clean(home) != home {
+		return
+	}
+	v, _ := gitconfigs.LoadOrStore(home, new(sync.Mutex))
+	if mu, ok := v.(*sync.Mutex); ok {
+		mu.Lock()
+		defer mu.Unlock()
+	}
+	if _, err := os.Lstat(filepath.Join(home, ".gitconfig")); err == nil {
+		return
+	}
+	gittest.Rewrite(t, home, filepath.Join(home, "no-remote")+"/", "https://github.com/")
+}
+
+// SignedIn is home, a config home, with a .claude.json that names a made-up
+// account, as one Claude is signed in to: a start there is not blocked for
+// want of a login (G-603, A-2).
+func SignedIn(t testing.TB, home string) string {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return home
+}
+
+// FakeClaude is the claude stand-in for what has no case to place one for, a
+// TestMain: standin's, built once per process. A failed build is the error,
+// for the TestMain to end on.
+func FakeClaude() (string, error) { return built(claude) }
+
+// Claude is t's stand-in for claude, the one confined gives its runs
+// (internal/tooling/standin): it prints fixtures and refuses every call but
+// the two that read.
+func Claude(t testing.TB) string {
+	t.Helper()
+	return standinsFor(t)["claude"]
+}
+
+// standinNames are the programs confined points at skein's Go stand-in.
+// gh stays absent (no ticket is read), and systemctl and hatch stay
+// the shell fakes a test names until each has a handler.
+func standinNames() []string {
+	return []string{"claude", "superset", "launchctl", "tmux"}
+}
+
+// standins is each case's stand-ins by name, placed once for the case and
+// shared by its runs.
+var standins sync.Map //nolint:gochecknoglobals // one entry per case, shared by its runs and dropped as it ends
+
+// standinsFor is t's stand-ins, each in one folder of t's own, placed on
+// t's first run: fake's Program copies the stand-in, built once per test
+// binary, and records t's deadline as the latest it runs to.
+func standinsFor(t testing.TB) map[string]string {
+	t.Helper()
+	if v, ok := standins.Load(t); ok {
+		if m, ok := v.(map[string]string); ok {
+			return m
+		}
+	}
+	dir := t.TempDir()
+	m := make(map[string]string, len(standinNames()))
+	for _, name := range standinNames() {
+		m[name] = standin.Place(t, dir, name)
+	}
+	if v, loaded := standins.LoadOrStore(t, m); loaded {
+		if held, ok := v.(map[string]string); ok {
+			return held // another run of t's placed them first; this folder goes with t
+		}
+	}
+	t.Cleanup(func() { standins.Delete(t) })
+	return m
+}
+
+// A Process is the binary running in the background, for a command that
+// serves until it is stopped: a tree go-proc's proc.Start started, its
+// stdout and stderr together in one file of the test's.
+type Process struct {
+	tree   proc.Tree
+	output string
+	once   sync.Once
+	done   chan struct{}
+	state  *os.ProcessState
+}
+
+// runEnv is a run's environment: what this package's Main lets through
+// (testkit.Clean) less every GIT_ variable, the confinement, then env; and
+// the binary under test first on PATH, the installed skein, as a release's
+// install leaves it (B-652), before a test's own PATH. Its home folders are t's until t ends (hold).
+func runEnv(t testing.TB, env map[string]string) []string {
+	t.Helper()
+	return runEnvFor(t, filepath.Dir(Binary(t)), env)
+}
+
+// runEnvFor is runEnv with binDir, the folder of the skein a run starts,
+// first on PATH.
+func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
+	t.Helper()
+	// Main points git's global file into its own folder; a run's git reads
+	// the case's HOME/.gitconfig instead, and no GIT_ variable (B-643, B-656).
+	// And no variable naming a build cache, which `go test` hands down: doctor
+	// weighs each one, so every run of it walked the machine's own (#975).
+	out := slices.DeleteFunc(testkit.Clean(os.Environ()), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return strings.HasPrefix(k, "GIT_") || slices.Contains(cacheKeys(), k)
+	})
+	homes := map[string]string{}
+	for k, v := range confined(t) {
+		if _, set := env[k]; !set {
+			out = append(out, k+"="+v)
+			homes[k] = v
+		}
+	}
+	for k, v := range env {
+		if k != "PATH" {
+			out = append(out, k+"="+v)
+			homes[k] = v
+		}
+	}
+	hold(t, homes)
+	noRemote(t, homes["HOME"])
+	path, set := env["PATH"]
+	if !set {
+		path = os.Getenv("PATH")
+	}
+	return append(out, "PATH="+binDir+string(os.PathListSeparator)+path)
+}
+
+// cacheKeys name the shared caches doctor weighs; with none set, a run
+// looks for each under its case's HOME.
+func cacheKeys() []string {
+	return []string{"GOCACHE", "GOMODCACHE", "GOPATH", "GOLANGCI_LINT_CACHE", "PLAYWRIGHT_BROWSERS_PATH"}
+}
+
+// homeKeys are the folders a run writes as its case's own: its HOME, its
+// config, state and data folders, and Claude's config home (#823).
+var homeKeys = []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME", "CLAUDE_CONFIG_DIR"}
+
+// held is each live case's own HOME. Cases run side by side under
+// t.Parallel, so it is read and written under mu.
+var held = struct {
+	mu    sync.Mutex
+	homes map[string]string
+}{homes: map[string]string{}}
+
+// Home is the HOME t's runs have, unless t sets its own: where a run's
+// ~/Library/LaunchAgents is.
+func Home(t testing.TB) string {
+	t.Helper()
+	return caseHome(t)
+}
+
+// caseHome is t's own HOME, made at its first run and the same for each
+// run after, until t ends.
+func caseHome(t testing.TB) string {
+	t.Helper()
+	held.mu.Lock()
+	defer held.mu.Unlock()
+	if h, ok := held.homes[t.Name()]; ok {
+		return h
+	}
+	h, name := t.TempDir(), t.Name()
+	held.homes[name] = h
+	t.Cleanup(func() {
+		held.mu.Lock()
+		defer held.mu.Unlock()
+		delete(held.homes, name)
+	})
+	return h
+}
+
+// hold claims each home folder of a run's environment for t until t ends,
+// through go-testkit's Claim, which fails t naming a folder another live case
+// holds: two cases running side by side that write one folder pass or fail
+// by which ran first (#823). A case and its subtests are one case, as they
+// run in turn.
+func hold(t testing.TB, env map[string]string) {
+	t.Helper()
+	var dirs []string
+	for _, k := range homeKeys {
+		if env[k] != "" {
+			dirs = append(dirs, env[k])
+		}
+	}
+	testkit.Claim(t, dirs...)
+}
+
+// Start runs the binary in dir without waiting, and stops it when the test
+// ends.
+func Start(t *testing.T, dir string, env map[string]string, args ...string) *Process {
+	t.Helper()
+	return start(t, Binary(t), dir, runEnv(t, env), args...)
+}
+
+// StartBinary is Start for bin, a skein built elsewhere, as a release archive
+// holds it (#3464, B-719), confined as RunBinary's runs are: no variable of
+// the caller's, and bin's folder first on PATH.
+func StartBinary(t *testing.T, bin, dir string, args ...string) *Process {
+	t.Helper()
+	return start(t, bin, dir, runEnvFor(t, filepath.Dir(bin), nil), args...)
+}
+
+// start runs bin in dir with env without waiting, and stops it when the test
+// ends.
+func start(t *testing.T, bin, dir string, env []string, args ...string) *Process {
+	t.Helper()
+	out, err := os.Create(filepath.Join(t.TempDir(), "output"))
+	if err != nil {
+		t.Fatalf("could not make the binary's output file: %v", err)
+	}
+	defer out.Close() //nolint:errcheck // the child holds its own copy
+	tree, err := proc.Start(proc.Detached{Path: bin, Args: args, Dir: dir, Env: env, Output: out})
+	if err != nil {
+		if tree.ID != "" {
+			_ = proc.Stop(tree.ID) //nolint:errcheck // it is stopped either way
+		}
+		t.Fatalf("could not start the binary: %v", err)
+	}
+	p := &Process{tree: tree, output: out.Name(), done: make(chan struct{})}
+	t.Cleanup(func() { p.Stop() })
+	return p
+}
+
+// stopWithin is how long Stop waits on an interrupted process before it ends
+// its tree.
+const stopWithin = 30 * time.Second
+
+// Stop interrupts the process, as a person's ^C does, and waits for it, up
+// to stopWithin; past it the tree is ended whole.
+func (p *Process) Stop() Result {
+	select {
+	case <-p.done:
+		return p.result()
+	default:
+	}
+	go p.wait()
+	_ = proc.Interrupt(p.tree.ID) //nolint:errcheck // a tree already gone is stopped
+	select {
+	case <-p.done:
+	case <-time.After(stopWithin):
+		_ = proc.Stop(p.tree.ID) //nolint:errcheck // the wait below says how it ended
+		<-p.done
+	}
+	return p.result()
+}
+
+// Wait waits for the process to end on its own, and is what it printed.
+func (p *Process) Wait() Result {
+	p.wait()
+	return p.result()
+}
+
+// wait reaps the leader, once, and closes done.
+func (p *Process) wait() {
+	p.once.Do(func() {
+		p.state, _ = p.tree.Leader.Wait() //nolint:errcheck // a state not read reads as -1 below
+		close(p.done)
+	})
+}
+
+// result is what the process printed and how it ended: both streams in
+// Stdout, and -1 for an end not read or a signal.
+func (p *Process) result() Result {
+	code := -1
+	if p.state != nil {
+		code = p.state.ExitCode()
+	}
+	return Result{Stdout: p.Out(), Code: code}
+}
+
+// Out is what it has printed so far.
+func (p *Process) Out() string {
+	b, _ := os.ReadFile(p.output) //nolint:errcheck // nothing printed reads as ""
+	return string(b)
+}
+
+// Pushed makes clone a git clone of a new bare remote, its branch pushed,
+// as git would make it: gittest's Pair, a copy of the test process's one
+// pair, which runs no git after the first (#178, #3542), its clone moved to
+// clone, a folder the caller names (a fleet's agents folder), whose parent
+// is made. The remote stays in Pair's own temp folder, which the clone's
+// origin names.
+func Pushed(t testing.TB, clone string) {
+	t.Helper()
+	_, made := gittest.Pair(t)
+	if err := os.MkdirAll(filepath.Dir(clone), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Rename(made, clone); err != nil {
+		t.Fatal(err)
+	}
+}

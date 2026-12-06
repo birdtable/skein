@@ -1,0 +1,16 @@
+# A roster's rules, read the same at project, kind and agent level.
+name = "acme"
+
+[rules.force_push]
+deny = [
+  "Bash(git push --force *)",
+  "Bash(git push -f *)",
+  "Bash(git push --force-with-lease *)",
+]
+say = "Push a new commit instead; a force push rewrites what others have pulled."
+
+[rules.deploy_off_hours]
+deny = ["Bash(make deploy *)"]
+say = "Deploy in the morning, with the hub watching."
+when = "hour >= 18"
+mode = "open"

@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "name": "acme",
+      "path": "/p/acme/",
+      "status": "ok"
+    },
+    {
+      "name": "tidy",
+      "path": "/p/tidy/",
+      "status": "missing"
+    }
+  ],
+  "machine": {
+    "cap": 12,
+    "config": "read",
+    "configFile": "~/.config/skein/machine.toml",
+    "memory": true,
+    "cpu": true,
+    "accounts": [
+      "claude:work",
+      "claude:personal"
+    ]
+  }
+}

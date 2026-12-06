@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "agent": "hub",
+  "kind": "lead",
+  "runtime": "claude",
+  "skein": "0.1",
+  "effort": "high",
+  "context": 300000,
+  "allow": [],
+  "deny": [],
+  "mcp": [],
+  "mcpDeny": [],
+  "addDirs": [],
+  "plugins": [],
+  "priority": 0,
+  "idleTimeout": "never",
+  "remoteControl": true,
+  "instructions": [],
+  "limits": {
+    "cap": 2
+  },
+  "hash": "ed4b1b17f3cb",
+  "sources": {
+    "cap": [
+      {
+        "level": "project",
+        "file": "skein.toml",
+        "line": 4
+      }
+    ],
+    "context": [
+      {
+        "level": "kind",
+        "file": "skein's starter lead",
+        "line": 3
+      }
+    ],
+    "effort": [
+      {
+        "level": "kind",
+        "file": "skein's starter lead",
+        "line": 2
+      }
+    ],
+    "idle_timeout": [
+      {
+        "level": "kind",
+        "file": "skein's starter lead",
+        "line": 5
+      }
+    ],
+    "mcp": [
+      {
+        "level": "kind",
+        "file": "skein's starter lead",
+        "line": 4
+      }
+    ],
+    "remote_control": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
+    "runtime": [
+      {
+        "level": "default",
+        "file": "skein's default",
+        "line": 0
+      }
+    ],
+    "skein": [
+      {
+        "level": "project",
+        "file": "skein.toml",
+        "line": 2
+      }
+    ]
+  }
+}

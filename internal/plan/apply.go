@@ -1,0 +1,559 @@
+package plan
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
+)
+
+// Deps are what Apply acts through, each a seam a test fakes.
+type Deps struct {
+	Launcher spec.Launcher
+	Runtime  spec.Runtime
+	// Provide makes a worktree action's folder: the launcher's own
+	// workspace, or a git worktree.
+	Provide func(ctx context.Context, w workspace.Workspace) error
+	// Clone makes a clone action's main clone.
+	Clone func(ctx context.Context, c workspace.Clone) error
+	// Include copies an include action's files, and says which.
+	Include func(ctx context.Context, in workspace.Include) ([]string, error)
+	// Arm arms an arm action's main clone with its hooks (#3482).
+	Arm func(ctx context.Context, a workspace.Arm) error
+	// Spec is the start's spec for a, its files written: the settings and
+	// MCP files, the plugin, the config home (internal/cli/cmd's).
+	Spec func(a Agent) (spec.StartSpec, error)
+	// Record keeps the config the start runs with under Dirs' state folder,
+	// with the names of the flags its command passes (config.Record).
+	Record func(d paths.Dirs, e config.Effective, flags ...string) error
+	Dirs   paths.Dirs
+	// Launched keeps the session id minted for a, so a later resume finds
+	// the conversation before the binding is written.
+	Launched func(a Agent, session string) error
+	Log      func(l ledger.Line) error
+	NewID    func() (string, error)
+	Now      func() time.Time
+	// By is who asked: SKEIN_AGENT of the caller, or operator.
+	By string
+	// LastQueued is each agent's last logged queue reason, so a watch logs
+	// a wait once and not every round.
+	LastQueued map[string]string
+	// Queue, when set, is told each wait as it begins and each admission
+	// that ends one: the spool's queue.held and queue.admitted, which the
+	// morning report reads.
+	Queue func(agent, why string, admitted bool)
+	// Tell, when set, posts a note to parent's inbox about agent: Apply
+	// tells a parent once when an agent it waited on leaves the queue and
+	// starts.
+	Tell func(parent, agent, text string) error
+	// Sleep is act, a Sleep action for a, as o observed it: the
+	// request and the asleep hold, or the close of one that has settled,
+	// each logged with act's reason. It says what it did.
+	Sleep func(ctx context.Context, a Agent, act Action, o Observed) (string, error)
+	// Park is act, a Park action for a, as o observed it (#125): the parked
+	// hold and the close, logged with act's reason. It says what it did.
+	Park func(ctx context.Context, a Agent, act Action, o Observed) (string, error)
+	// Woke lets the asleep or parked hold of a go, once a started it again.
+	Woke func(a Agent) error
+	// Running is who runs agent name now, read through rt again as its start
+	// launches, since a start can wait minutes behind the round lock or its
+	// parent, and its session can come back by another way meanwhile (#3594,
+	// #3595): the live processes that hold session (the id the start
+	// resumes, or the agent's last) or carry its name in dir, whoever started
+	// them, said as "pid 41 (started 14:05Z)". "" is none. An error is a
+	// reading that failed, and the launch is refused (R4, R9). nil checks
+	// nothing.
+	Running func(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error)
+}
+
+// A runningError is a launch not made because a already runs (#3594, #3595).
+type runningError struct{ agent, held string }
+
+func (e *runningError) Error() string {
+	return fmt.Sprintf("already running: %s's session is live in %s, read again as the start launched, so no second %s was launched", e.agent, e.held, e.agent)
+}
+
+// A Result is what Apply did with one action.
+type Result struct {
+	Agent string `json:"agent"`
+	Did   string `json:"did"`
+	Err   string `json:"error,omitempty"`
+}
+
+// Apply does what p says and nothing else (R1): each start, resume,
+// restart, sleep and park, in the plan's order, each logged with its reason; each queued,
+// waiting or refused agent logged when its reason is new. A failed start is logged
+// and the rest go on.
+func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed, d Deps) []Result {
+	by := map[string]Agent{}
+	for _, a := range agents {
+		by[a.Name] = a
+	}
+	var out []Result
+	pr := prepared{unmade: map[string]string{}, uncloned: map[string]string{}}
+	for _, act := range p.Actions {
+		switch {
+		case act.Prepares():
+			pr.step(ctx, d, p.Project, act)
+		case act.Do == Queued || act.Do == Wait || act.Do == Refused || act.Do == Blocked:
+			d.held(p.Project, act)
+		case act.Starts() && pr.unmade[act.Agent] != "":
+			out = append(out, Result{Agent: act.Agent, Err: "its folder was not made: " + pr.unmade[act.Agent]})
+		case act.Do == Sleep && d.Sleep != nil:
+			out = append(out, d.down(ctx, p.Project, d.Sleep, by[act.Agent], act, obs[act.Agent]))
+		case act.Do == Park && d.Park != nil:
+			out = append(out, d.down(ctx, p.Project, d.Park, by[act.Agent], act, obs[act.Agent]))
+		case act.Starts():
+			a := by[act.Agent]
+			did, err := d.start(ctx, p.Project, a, act, obs[a.Name])
+			r := Result{Agent: a.Name, Did: did}
+			var run *runningError
+			switch {
+			case errors.As(err, &run):
+				// held, as the holder guard holds it: logged once while it
+				// holds, and the next round reads again
+				r.Err = err.Error()
+				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: guard.NameHolder, Reason: err.Error()})
+				out = append(out, r)
+				continue
+			case err != nil:
+				r.Err = err.Error()
+				d.log(p.Project, a.Name, ledger.FailedAction, fmt.Sprintf("%s: %v", act.Do, err))
+			}
+			if err == nil {
+				d.afterStart(p.Project, a, act)
+			}
+			if last, waited := d.LastQueued[a.Name]; waited && !strings.HasPrefix(last, refusedMark) && err == nil {
+				d.admitted(p.Project, a, did, last, act.Reason)
+			}
+			if d.LastQueued != nil {
+				delete(d.LastQueued, a.Name)
+			}
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// provide is a worktree action: the folder made and logged with the plan's
+// words, or its failure logged.
+func (d Deps) provide(ctx context.Context, project string, act Action) error {
+	w := act.Workspace
+	err := errors.New("the plan names no folder")
+	switch {
+	case w == nil:
+	case d.Provide == nil:
+		err = fmt.Errorf("%s is not there, and nothing here makes one", w.Dir)
+	default:
+		err = d.Provide(ctx, *w)
+	}
+	if err != nil {
+		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		return err
+	}
+	d.log(project, act.Agent, ledger.Worktree, act.Reason)
+	return nil
+}
+
+// prepared is what the steps ahead of the starts did not make: unmade,
+// each agent whose folder or files were not made, whose start does not
+// run; uncloned, each main clone not made, from which no worktree is added.
+type prepared struct{ unmade, uncloned map[string]string }
+
+// step runs one clone, worktree or include action, unless what it needs
+// was not made.
+func (pr prepared) step(ctx context.Context, d Deps, project string, act Action) {
+	var err error
+	switch {
+	case act.Do == Clone:
+		if err := d.clone(ctx, project, act); err != nil && act.Clone != nil {
+			pr.uncloned[act.Clone.Dir] = err.Error()
+		}
+		return
+	case act.Do == Arm:
+		// fails open (R9): the start goes ahead, its clone unarmed, and the
+		// failure is logged and said by doctor
+		if act.Arm != nil && pr.uncloned[act.Arm.Main] == "" {
+			d.arm(ctx, project, act)
+		}
+		return
+	case pr.unmade[act.Agent] != "":
+		return
+	case act.Do == Worktree && act.Workspace != nil && pr.uncloned[act.Workspace.Main] != "":
+		err = errors.New(act.Workspace.Repo + " was not cloned: " + pr.uncloned[act.Workspace.Main])
+	case act.Do == Worktree:
+		err = d.provide(ctx, project, act)
+	case act.Do == Include:
+		err = d.include(ctx, project, act)
+	}
+	if err != nil {
+		pr.unmade[act.Agent] = err.Error()
+	}
+}
+
+// clone is a clone action: the main clone made and logged with the plan's
+// words, or its failure logged.
+func (d Deps) clone(ctx context.Context, project string, act Action) error {
+	err := errors.New("the plan names no clone")
+	switch {
+	case act.Clone == nil:
+	case d.Clone == nil:
+		err = fmt.Errorf("%s is not there, and nothing here clones it", act.Clone.Dir)
+	default:
+		err = d.Clone(ctx, *act.Clone)
+	}
+	if err != nil {
+		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		return err
+	}
+	d.log(project, act.Agent, ledger.Cloned, act.Reason)
+	return nil
+}
+
+// arm is an arm action: the clone armed and logged with the plan's words,
+// or its failure logged, which is all a failure does (R9).
+func (d Deps) arm(ctx context.Context, project string, act Action) {
+	err := errors.New("nothing here arms a clone's hooks")
+	if d.Arm != nil {
+		err = d.Arm(ctx, *act.Arm)
+	}
+	if err != nil {
+		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		return
+	}
+	d.log(project, act.Agent, ledger.Armed, act.Reason)
+}
+
+// include is an include action: the files copied and logged by name, or
+// its failure logged. One that copies nothing, every file there by now,
+// logs nothing.
+func (d Deps) include(ctx context.Context, project string, act Action) error {
+	err := errors.New("the plan names no files")
+	var copied []string
+	switch {
+	case act.Include == nil:
+	case d.Include == nil:
+		err = errors.New("nothing here copies a folder's ignored files")
+	default:
+		copied, err = d.Include(ctx, *act.Include)
+	}
+	if err != nil {
+		d.log(project, act.Agent, ledger.FailedAction, act.Do+": "+err.Error())
+		return err
+	}
+	if len(copied) > 0 {
+		d.log(project, act.Agent, ledger.Included, strings.Join(copied, ", ")+" into "+act.Include.Dir)
+	}
+	return nil
+}
+
+// down is a Sleep or a Park of a by do, its failure logged.
+func (d Deps) down(ctx context.Context, project string, do func(context.Context, Agent, Action, Observed) (string, error), a Agent, act Action, o Observed) Result {
+	did, err := do(ctx, a, act, o)
+	r := Result{Agent: a.Name, Did: did}
+	if err != nil {
+		r.Err = err.Error()
+		d.log(project, a.Name, ledger.FailedAction, act.Do+": "+err.Error())
+	}
+	return r
+}
+
+// admitted is a queued agent's start: the spool is told, and its parent,
+// who may be waiting on it with work it sent, since a lead does not poll.
+// A note that can't be posted is logged and changes nothing else
+// (R9).
+func (d Deps) admitted(project string, a Agent, did, waited, why string) {
+	if d.Queue != nil {
+		d.Queue(a.Name, why, true)
+	}
+	if d.Tell == nil || a.Parent == "" {
+		return
+	}
+	text := fmt.Sprintf("%s has %s: it waited in the queue (%s). Work you sent it is in its hands now.", a.Name, did, waited)
+	if err := d.Tell(a.Parent, a.Name, text); err != nil {
+		d.log(project, a.Name, ledger.FailedAction, fmt.Sprintf("telling %s it %s: %v", a.Parent, did, err))
+	}
+}
+
+// InboxTell is Deps.Tell through the build's inbox (spec.Inbox): the note
+// goes to the parent's inbox from the agent, at now, so the surface posts
+// none itself, in d's state folder.
+func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, agent, text string) error {
+	return func(parent, agent, text string) error {
+		in, err := spec.WiredInbox()
+		if err != nil {
+			return err
+		}
+		if d.State == "" {
+			return errNoState
+		}
+		at := now().UTC()
+		return in.Post(d.State, project, parent, spec.InboxNote{ID: "started-" + agent + "-" + at.Format("20060102T150405.000"), At: at, From: agent, Text: text})
+	}
+}
+
+// errNoState is a Dirs with no state folder: the home and XDG_STATE_HOME
+// were not read.
+var errNoState = errors.New("skein's state folder is not known")
+
+// refusedMark marks a refusal's reason in LastQueued.
+const refusedMark = "refused: "
+
+// held logs a queued, waiting or refused agent when its reason is new.
+func (d Deps) held(project string, act Action) {
+	action, last := ledger.Queued, act.Reason
+	// A refusal is kept with the queue's reasons, marked, so a watch logs
+	// it once and a later start is no admission from a queue.
+	switch act.Do {
+	case Refused:
+		action, last = ledger.Refused, refusedMark+act.Reason
+	case Blocked:
+		action, last = ledger.Blocked, refusedMark+act.Reason
+	}
+	if d.LastQueued[act.Agent] == last {
+		return
+	}
+	if _, waiting := d.LastQueued[act.Agent]; !waiting && action == ledger.Queued && d.Queue != nil {
+		d.Queue(act.Agent, act.Reason, false)
+	}
+	d.write(ledger.Line{Project: project, Agent: act.Agent, Action: action, Reason: act.Reason, Fresh: act.Fresh && action == ledger.Queued, Account: queuedAccount(act, action)})
+	if d.LastQueued != nil {
+		d.LastQueued[act.Agent] = last
+	}
+}
+
+// LedgerLog is a Deps.Log that appends each line to the ledger under
+// skein's folders d, read once where the command started.
+func LedgerLog(d paths.Dirs) func(ledger.Line) error {
+	return func(l ledger.Line) error { return ledger.Append(d, l) }
+}
+
+func (d Deps) log(project, agent, action, reason string) {
+	d.write(ledger.Line{Project: project, Agent: agent, Action: action, Reason: reason})
+}
+
+// write logs l, at now and by d.By.
+func (d Deps) write(l ledger.Line) {
+	if d.Log == nil {
+		return
+	}
+	l.At, l.By = d.now(), d.By
+	_ = d.Log(l) //nolint:errcheck // the start stands; a lost line is lost
+}
+
+func (d Deps) now() time.Time {
+	if d.Now == nil {
+		return time.Now()
+	}
+	return d.Now()
+}
+
+// start is one start, resume or restart.
+func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o Observed) (string, error) {
+	resume := act.Do == Resume || act.Then == Resume
+	if resume && o.Session != "" && o.Conversation == spec.No {
+		// claude would exit 1 at once, and every round would try it
+		// again. Refused before a dead pane is closed.
+		return "", fmt.Errorf("no conversation to resume: %s has no transcript", o.Session)
+	}
+	if act.Do == Restart {
+		// The pane's process has ended: closing it ends nothing (R3).
+		if err := d.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+			return "", fmt.Errorf("closing its dead pane: %w", err)
+		}
+	}
+	e := a.Effective
+	if a.Instance {
+		e.Agent = a.Name
+	}
+	sp, err := d.Spec(a)
+	if err != nil {
+		return "", err
+	}
+	sp.Config = e.Hash
+	if sp.StartID == "" {
+		if sp.StartID, err = d.NewID(); err != nil {
+			return "", err
+		}
+	}
+	var c spec.Command
+	did := ledger.Started
+	if resume {
+		if o.Session == "" {
+			return "", errors.New("no conversation to resume: no binding and no minted id")
+		}
+		did = ledger.Resumed
+		c, err = d.Runtime.Resume(spec.SessionRef{ID: o.Session, Transcript: transcriptFor(a, o, act.Acct.Home)}, sp)
+	} else {
+		if sp.SessionID, err = d.NewID(); err != nil {
+			return "", err
+		}
+		c, err = d.Runtime.Start(sp)
+	}
+	if err != nil {
+		return "", err
+	}
+	if d.Record != nil {
+		if err := d.Record(d.Dirs, e, c.Flags...); err != nil {
+			return "", fmt.Errorf("recording its config: %w", err)
+		}
+	}
+	before, err := d.beforeStart(ctx, act, sp.Dir, sp.AddDirs, a.Effective.Mode)
+	if err != nil {
+		return "", err
+	}
+	if d.Running != nil {
+		held, err := d.Running(ctx, d.Runtime, a.Name, sp.Dir, o.Session)
+		switch {
+		case err != nil:
+			return "", fmt.Errorf("could not read who runs %s as it launched, so it was not launched: %w", a.Name, err)
+		case held != "":
+			return "", &runningError{agent: a.Name, held: held}
+		}
+	}
+	if _, err := d.Launcher.Start(ctx, project, a.Name, c); err != nil {
+		return "", err
+	}
+	session := sp.SessionID
+	if resume {
+		session = o.Session
+	}
+	if d.Launched != nil {
+		if err := d.Launched(a, session); err != nil {
+			d.log(project, a.Name, ledger.FailedAction, "keeping its session id: "+err.Error())
+		}
+	}
+	if err := d.tellHooks(ctx, project, a, sp.Dir); err != nil {
+		d.log(project, a.Name, ledger.FailedAction, "telling its lead of its repo's hooks: "+err.Error())
+	}
+	// The line names the session and, for a run, the ticket its task
+	// names: the index's work row for it (#276).
+	ticket := ""
+	if a.Instance {
+		ticket = ledger.TicketOf(a.Why)
+	}
+	reason := act.Reason
+	reason += before
+	d.write(ledger.Line{Project: project, Agent: a.Name, Action: did, Reason: reason, Config: e.Hash, Session: session, Ticket: ticket, PastLimit: act.PastLimit})
+	return did, nil
+}
+
+// beforeStart does what a start needs of the runtime first: the folder's trust
+// (#337) and the mode's acceptance (#572). It says what it did, ready to
+// follow the start's reason, and a start it could not make safe is refused.
+func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs []string, mode string) (string, error) {
+	trusted, err := d.trust(ctx, act, dir)
+	if err != nil {
+		return "", err
+	}
+	added, err := d.trustAdded(ctx, act, addDirs)
+	if err != nil {
+		return "", err
+	}
+	accepted, notAccepted, err := d.accept(ctx, act, mode)
+	if err != nil {
+		return "", err
+	}
+	var said string
+	if trusted != "" {
+		said += "; trusted " + trusted + " first"
+	}
+	for _, k := range added {
+		said += "; trusted " + k + " first"
+	}
+	if accepted != "" {
+		said += "; accepted " + accepted + " first"
+	}
+	if notAccepted != "" {
+		said += "; " + notAccepted
+	}
+	return said, nil
+}
+
+// trust gives dir's repository its trust in act's home before a start there,
+// where the runtime can (#337). It says which root it trusted, "" when it did
+// nothing, and a start it could not make safe is refused.
+func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error) {
+	t, ok := d.Runtime.(spec.Truster)
+	if !ok || act.Home == "" {
+		return "", nil
+	}
+	root, err := t.Trust(ctx, act.Home, dir)
+	if err != nil {
+		return "", fmt.Errorf("trusting its folder: %w", err)
+	}
+	return root, nil
+}
+
+// trustAdded gives each directory skein hands the runtime as an added one
+// (the roster's add_dirs and the agent's scratch, never one an agent names)
+// its trust in act's home before a start there, where the runtime can, so a
+// fresh start asks nothing about them (#3476). It says which keys it trusted.
+func (d Deps) trustAdded(ctx context.Context, act Action, dirs []string) ([]string, error) {
+	t, ok := d.Runtime.(spec.AddedTruster)
+	if !ok || act.Home == "" {
+		return nil, nil
+	}
+	var out []string
+	for _, dir := range dirs {
+		k, err := t.TrustAdded(ctx, act.Home, dir)
+		if err != nil {
+			return nil, fmt.Errorf("trusting its added directory %s: %w", dir, err)
+		}
+		if k != "" {
+			out = append(out, k)
+		}
+	}
+	return out, nil
+}
+
+// accept records the acceptance of mode's disclaimer in act's home before a
+// start there, where the runtime can and the agent asks for that mode (#572).
+// It says what it recorded, "" when it did nothing, and, in notAccepted, why
+// a start goes ahead without it: a home or version that could not be read, or
+// a runtime version whose key skein has not read, is not a reason to refuse a
+// start that only waits at the dialog, but it is said on the ledger line,
+// never passed over. Any other failure refuses the start, as trust does.
+func (d Deps) accept(ctx context.Context, act Action, mode string) (recorded, notAccepted string, err error) {
+	t, ok := d.Runtime.(spec.Accepter)
+	if !ok || act.Home == "" || mode == "" {
+		return "", "", nil
+	}
+	recorded, err = t.Accept(ctx, act.Home, mode)
+	switch {
+	case errors.Is(err, spec.ErrNotRecorded):
+		return "", mode + " acceptance not recorded: " + err.Error(), nil
+	case err != nil:
+		return "", "", fmt.Errorf("recording its permission-mode acceptance: %w", err)
+	}
+	return recorded, "", nil
+}
+
+// afterStart lets a hold go once a start has gone through. A dispatch's lead
+// is told nothing: the start's own line in the run log says the agent was
+// woken for its held note, and a note that asks for nothing is not sent
+// (#3602; it was #128's quiet note).
+func (d Deps) afterStart(project string, a Agent, _ Action) {
+	if (a.Asleep || a.Parked) && d.Woke != nil {
+		if err := d.Woke(a); err != nil {
+			d.log(project, a.Name, ledger.FailedAction, "letting its hold go: "+err.Error())
+		}
+	}
+}
+
+// queuedAccount is the account a command asked of a queue or wait line's
+// start, which the line keeps for the start that runs it.
+func queuedAccount(act Action, action string) string {
+	if action == ledger.Queued {
+		return act.AccountPin
+	}
+	return ""
+}

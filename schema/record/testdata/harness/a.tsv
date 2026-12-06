@@ -1,0 +1,5 @@
+# name	type	nullable	key
+id	text	no	1
+at	integer	no	0
+project	text	yes	0
+body	json	yes	0

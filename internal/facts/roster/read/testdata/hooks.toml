@@ -1,0 +1,20 @@
+# A roster's team hooks, read the same at project, kind and agent level.
+name = "acme"
+
+[[hook]]
+name = "ticket-scope"
+on = "tool.before"
+run = ["scripts/scope-check", "--ticket"]
+mode = "closed"
+timeout = "5s"
+budget = { tokens = 2000, ms = 500 }
+records = ["acme.scope_checked"]
+scope = ["builder", "hub"]
+
+[[hook]]
+name = "reconcile"
+on = "standdown.unsaved"
+run = [
+  "bin/reconcile",
+]
+mode = "open"

@@ -1,0 +1,9 @@
+session_id	from_at	to_at	ticket	how
+h1	1795132800000	NULL	acme/acme#5	pr-link
+h1	1795135200000	NULL	acme/acme#8	now-line
+m1	1795133100000	1795137000000	acme/acme#1	dispatch
+m1	1795135800000	NULL	acme/acme#2	branch
+m1	1795136400000	1795137600000	acme/acme#3	pr-link
+m1	1795137000000	NULL	acme/acme#4	dispatch
+m1	1795138200000	1795138800000	acme/acme#7	now-line
+m2	1795140000000	1795140600000	acme/acme#7	now-line

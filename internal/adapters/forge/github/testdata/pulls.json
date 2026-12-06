@@ -1,0 +1,9 @@
+{"data":{"repository":{"pullRequests":{"totalCount":2,"pageInfo":{"hasNextPage":false,"endCursor":"Y3Vyc29yOjI="},"nodes":[
+{"number":63,"headRefName":"skein/builder-2-4209","headRefOid":"9f3c2a1b7e5d","commits":{"nodes":[{"commit":{"oid":"9f3c2a1b7e5d","message":"The shop takes cards\n\nWhy.\n\nSkein-Agent: builder-2","checkSuites":{"totalCount":3,"nodes":[
+{"databaseId":7001,"status":"COMPLETED","conclusion":"FAILURE","updatedAt":"2026-12-05T23:41:00Z","workflowRun":{"databaseId":101,"workflow":{"name":"test"}},"checkRuns":{"totalCount":2,"nodes":[
+{"name":"test","status":"COMPLETED","conclusion":"SUCCESS","completedAt":"2026-12-05T23:38:00Z","detailsUrl":"https://ci.example.com/runs/1"},
+{"name":"static","status":"COMPLETED","conclusion":"FAILURE","completedAt":"2026-12-05T23:40:00Z","detailsUrl":"https://ci.example.com/runs/2"}]}},
+{"databaseId":7002,"status":"IN_PROGRESS","conclusion":null,"updatedAt":"2026-12-05T23:41:00Z","workflowRun":{"databaseId":102,"workflow":{"name":"release"}},"checkRuns":{"totalCount":1,"nodes":[
+{"name":"build","status":"IN_PROGRESS","conclusion":null,"completedAt":null,"detailsUrl":"https://ci.example.com/runs/3"}]}},
+{"databaseId":7003,"status":"QUEUED","conclusion":null,"updatedAt":"2026-12-05T23:30:00Z","workflowRun":null,"checkRuns":{"totalCount":0,"nodes":[]}}]}}}]}},
+{"number":64,"headRefName":"skein/builder","headRefOid":"abc","commits":{"nodes":[{"commit":{"oid":"abc","checkSuites":{"totalCount":0,"nodes":[]}}}]}}]}}}}

@@ -1,0 +1,12 @@
+# name	type	nullable	key
+id	text	no	1
+entity_kind	text	no	0
+entity_id	text	no	0
+field	text	yes	0
+why	text	no	0
+by	text	no	0
+at	integer	no	0
+kept	text	no	0
+# not in 12.2: the ER diagram's LEDGER to TOMBSTONE relation needs the line's machine
+ledger_machine	text	no	0
+ledger_seq	integer	no	0

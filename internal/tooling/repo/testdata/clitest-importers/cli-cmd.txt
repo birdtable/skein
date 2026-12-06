@@ -1,0 +1,4 @@
+# package internal/cli/cmd
+# A file that imports clitest outside the acceptance suite: "<file> <reason>", only able to go down (TestOnlyTheAcceptanceSuiteRunsTheBinary).
+fleet_helpers_test.go Pushed: no row; a pushed clone for the fleet test
+main_test.go FakeClaude,Isolate: no row; the commands' tests run the fake claude clitest holds

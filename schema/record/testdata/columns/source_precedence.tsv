@@ -1,0 +1,5 @@
+# name	type	nullable	key
+# auxiliary, not in 12.2: 12.4's declared order as data
+field	text	no	1
+source_kind	text	no	2
+rank	integer	no	0

@@ -1,0 +1,214 @@
+package plan
+
+// Room for a start that waits: idle agents make
+// room by parking, not by standing down, since a park costs seconds and a
+// stand-down a push through the repo's gates. While a start waits on the
+// cap, the machine, memory, its team's share or its kind's max, one agent
+// idle at its prompt in the wait's scope is parked for it, and no more (#3880,
+// narrowing B-520's sweep, which parked every one idle past its park_after,
+// twelve for one start): the longest idle past its park_after, else the
+// longest idle once it has been idle ParkFloor. The scope is the
+// project for the cap, the machine and memory, the waiter's team for a share,
+// its kind for a kind's max. A wait on the phase or an account has no room
+// to make.
+//
+// A park takes a round or two to land: the parked agent's process runs on
+// until it exits, its seat still counted, and its waiter still waits. Each
+// park in flight is room already made for one waiter in its scope, so the
+// next round parks nobody else for it. And the longest idle is parked
+// at once only once it has been idle ParkFloor, so one between two turns of
+// its lead's conversation is left to take the next.
+//
+// Never parked, and never stood down for idle_timeout: an agent with a live
+// descendant (running, starting or queued under it), a top agent (one with
+// no reports_to), and an adopted one. Never a session that is not idle at its
+// prompt.
+
+import (
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/formation"
+)
+
+// DefaultParkAfter is park_after unset.
+const DefaultParkAfter = 3 * time.Minute
+
+// ParkFloor is how long the longest idle must have been idle to be parked
+// at once for a waiter.
+const ParkFloor = 30 * time.Second
+
+// waitWords are the guards a park makes room for, as a reason says them.
+var waitWords = map[string]string{
+	guard.NameCap: "the cap", guard.NameMachine: "the machine cap", guard.NameMemory: "memory",
+	guard.NameShare: "its team's share", guard.NameKind: "its kind's max",
+}
+
+// inScope is whether parking c makes room for w, waiting on g.
+func inScope(g string, w, c Agent) bool {
+	switch g {
+	case guard.NameShare:
+		return c.Team == w.Team
+	case guard.NameKind:
+		return c.Kind == w.Kind
+	}
+	_, ok := waitWords[g]
+	return ok
+}
+
+// kept is why a is never parked nor stood down idle, "" when it may be.
+func kept(a Agent, live map[string]string) string {
+	switch {
+	case a.Parent == "":
+		return "a top agent (no reports_to)"
+	case live[a.Name] != "":
+		return live[a.Name]
+	case a.Adopted:
+		return "adopted"
+	}
+	return ""
+}
+
+// holds is why a is not stood down for being idle, "" when nothing
+// holds it: an open ticket on its ledger line, one that could not be read (unread
+// is never no), or the lead it reports to working. Only keep reads it: a park for room
+// keeps the worktree and the conversation, and a waiter's seat is worth more
+// than an idle engineer's.
+func holds(a Agent, w World, byName map[string]Agent) string {
+	o := w.Observed[a.Name]
+	switch {
+	case o.TicketUnread != "":
+		return "its ticket is unread (" + o.TicketUnread + ")"
+	case o.Ticket != "":
+		return "it holds " + o.Ticket
+	}
+	if lead, ok := byName[a.Parent]; ok {
+		if lo := w.Observed[lead.Name]; lo.Held && !lo.Dead && lo.State == contract.Working {
+			return lead.Name + ", which it reports to, is working"
+		}
+	}
+	return ""
+}
+
+// lives is, for each agent with a live descendant, which one and how: one
+// that runs, starts, or is queued or waiting in p.
+func lives(p *Plan, w World, byName map[string]Agent) map[string]string {
+	doing := map[string]string{}
+	for _, act := range p.Actions {
+		switch {
+		case act.Starts():
+			doing[act.Agent] = "starting"
+		case act.Do == Queued || act.Do == Wait:
+			doing[act.Agent] = "queued"
+		}
+	}
+	out := map[string]string{}
+	for _, a := range w.Agents {
+		o := w.Observed[a.Name]
+		how := doing[a.Name]
+		if how == "" && (o.Held && !o.Dead || o.Adopted || !o.Dead && o.State.Running()) {
+			how = "running"
+		}
+		if how == "" {
+			continue
+		}
+		seen := map[string]bool{}
+		for up := a.Parent; up != "" && !seen[up]; up = byName[up].Parent {
+			seen[up] = true
+			if out[up] == "" {
+				out[up] = fmt.Sprintf("%s under it is %s", a.Name, how)
+			}
+		}
+	}
+	return out
+}
+
+// keep takes back an idle_timeout stand-down of an agent kept: the
+// first ask only, since one already asked is settling. The close of an
+// agent a stop holds down is the person's, never taken back.
+func keep(p *Plan, w World, byName map[string]Agent) {
+	live := lives(p, w, byName)
+	for i, act := range p.Actions {
+		a := byName[act.Agent]
+		if act.Do != Sleep || a.Asleep || a.Stopped != "" || !w.Observed[a.Name].Held || w.Observed[a.Name].Dead {
+			continue
+		}
+		why := kept(a, live)
+		if why == "" {
+			why = holds(a, w, byName)
+		}
+		if why != "" {
+			p.Actions[i].Do = Leave
+			p.Actions[i].Reason = "running, idle past its idle_timeout, and kept up: " + why
+		}
+	}
+}
+
+// room parks idle agents for the starts that wait on room.
+func room(p *Plan, w World, byName map[string]Agent, now time.Time) {
+	type waiter struct {
+		agent Agent
+		guard string
+	}
+	var waiters []waiter
+	for _, act := range p.Actions {
+		if _, ok := waitWords[act.Guard]; ok && act.Do == Queued {
+			waiters = append(waiters, waiter{byName[act.Agent], act.Guard})
+		}
+	}
+	if len(waiters) == 0 {
+		return
+	}
+	live := lives(p, w, byName)
+	var cands, landing []int
+	for i, act := range p.Actions {
+		a, o := byName[act.Agent], w.Observed[act.Agent]
+		switch {
+		case a.Parked && o.Held && !o.Dead:
+			landing = append(landing, i)
+			continue
+		case act.Do != Leave || !o.Held || o.Dead || o.State != contract.Idle || o.IdleSince.IsZero() ||
+			a.Instance || a.Asleep || a.Parked || a.WithYou != "" || a.Effective.ParkAfter == formation.Never || kept(a, live) != "":
+			continue
+		}
+		cands = append(cands, i)
+	}
+	// Longest idle first.
+	slices.SortStableFunc(cands, func(x, y int) int {
+		return w.Observed[p.Actions[x].Agent].IdleSince.Compare(w.Observed[p.Actions[y].Agent].IdleSince)
+	})
+	park := func(i int, why string) {
+		p.Actions[i].Do, p.Actions[i].Reason = Park, why
+		cands = slices.DeleteFunc(cands, func(c int) bool { return c == i })
+	}
+	idle := func(i int) time.Duration { return now.Sub(w.Observed[p.Actions[i].Agent].IdleSince) }
+	pastAfter := func(i int) (time.Duration, bool) {
+		after, ok := DefaultParkAfter, true
+		if a := byName[p.Actions[i].Agent]; a.Effective.ParkAfter != "" {
+			after, ok = formation.ParseDuration(a.Effective.ParkAfter)
+		}
+		return after, ok && idle(i) >= after
+	}
+	for _, wt := range waiters {
+		if j := slices.IndexFunc(landing, func(i int) bool { return inScope(wt.guard, wt.agent, byName[p.Actions[i].Agent]) }); j >= 0 {
+			landing = slices.Delete(landing, j, j+1)
+			continue
+		}
+		in := func(i int) bool { return inScope(wt.guard, wt.agent, byName[p.Actions[i].Agent]) }
+		if j := slices.IndexFunc(cands, func(i int) bool { _, past := pastAfter(i); return past && in(i) }); j >= 0 {
+			i := cands[j]
+			after, _ := pastAfter(i)
+			park(i, fmt.Sprintf("idle %s at its prompt, past its park_after of %s, and %s waits on %s: parks it to make room",
+				idle(i).Round(time.Second), after, wt.agent.Name, waitWords[wt.guard]))
+			continue
+		}
+		if j := slices.IndexFunc(cands, func(i int) bool { return idle(i) >= ParkFloor && in(i) }); j >= 0 {
+			i := cands[j]
+			park(i, fmt.Sprintf("idle %s at its prompt, the longest, and %s waits on %s: parks it to make room",
+				idle(i).Round(time.Second), wt.agent.Name, waitWords[wt.guard]))
+		}
+	}
+}

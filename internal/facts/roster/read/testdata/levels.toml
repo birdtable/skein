@@ -1,0 +1,25 @@
+# Two levels of autonomy for acme's roster.
+skein = "0.16"
+
+[levels.supervised]
+approve = ["hub"]
+prove = ["go", "race", "accept"]
+commit = []
+independent_check = true
+review_budget = "30m"
+earned_after = 0
+drop_on = ["red-main", "revert"]
+approvals = true
+[levels.trusted]
+approve = ["hub", "shop-lead"]
+prove = ["go"]
+commit = ["docs/**", "*.md"]
+independent_check = false
+review_budget = "2h"
+earned_after = 20
+drop_on = [
+  "red-main",
+  "revert",
+  "secret",
+]
+approver = "builder-2"

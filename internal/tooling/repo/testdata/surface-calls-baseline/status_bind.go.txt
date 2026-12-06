@@ -1,0 +1,6 @@
+status_bind.go formation.Formation
+status_bind.go formation.Formation
+status_bind.go proc.Alive
+status_bind.go state.Candidate
+status_bind.go state.Candidate
+status_bind.go state.Candidate

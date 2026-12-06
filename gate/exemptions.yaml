@@ -1,0 +1,524 @@
+# arch.ports.24 (no OS name anywhere; the platform libraries hold what a system differs in): one
+# row per skein file that names an operating system or imports syscall, golang.org/x/sys or
+# gopsutil, counted on main at beb96a67 (A-27, #3539). The rows only fall: each is retired
+# by the skein ticket its reason names, and its exit is the file itself, whose change retires it.
+# TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds this list to the tree and to
+# .golangci.yml's arch.ports.24 exclusion. Read by gragas check (gates.exemptions.4).
+# os-code (#3861): the scan widened to gragas's kinds, a system's file name on a test too, a
+# //go:build line naming a system, runtime.GOOS or GOARCH, a /proc/ path and sysctl
+# (internal/tooling/repo/oscode_test.go); the files it found on main at 7934091f, and at
+# 6c1d909e those drain 25a2 brought, have rows. From here TestTheOSCodeRowsOnlyFall refuses
+# a path the list at the merge base does not hold, and make check-fast runs the four at every
+# branch push (make os-code).
+exemptions:
+  - id: os-adapters-account-cswap-accounts
+    rule: arch.ports.24
+    path: internal/adapters/account/cswap/accounts.go
+    reason: "names an operating system; retired when #3455 builds skein's folders from go-files/appdirs, which holds each system's data folder (https://github.com/birdtable/skein/issues/3455)"
+    exit: internal/adapters/account/cswap/accounts.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-account-cswap-accounts-test
+    rule: arch.ports.24
+    path: internal/adapters/account/cswap/accounts_test.go
+    reason: "names an operating system; retired when #3455 builds skein's folders from go-files/appdirs, which holds each system's data folder (https://github.com/birdtable/skein/issues/3455)"
+    exit: internal/adapters/account/cswap/accounts_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-account-cswap-nowait-test
+    rule: arch.ports.24
+    path: internal/adapters/account/cswap/nowait_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/account/cswap/nowait_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-forge-github-run-test
+    rule: arch.ports.24
+    path: internal/adapters/forge/github/run_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/forge/github/run_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-git-git
+    rule: arch.ports.24
+    path: internal/adapters/git/git.go
+    reason: "names an operating system or imports its package; retired when A-29 runs every git through gitrun, which stops a git run itself (https://github.com/birdtable/skein/issues/3541)"
+    exit: internal/adapters/git/git.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-git-nowait-test
+    rule: arch.ports.24
+    path: internal/adapters/git/nowait_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/git/nowait_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-gitread-hooks-unix-test
+    rule: arch.ports.24
+    path: internal/adapters/gitread/hooks_unix_test.go
+    reason: "names an operating system or imports its package; retired when A-29 runs every git through gitrun, which stops a git run itself (https://github.com/birdtable/skein/issues/3541)"
+    exit: internal/adapters/gitread/hooks_unix_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-launcher-tmux-exec-unix-test
+    rule: arch.ports.24
+    path: internal/adapters/launcher/tmux/exec_unix_test.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/adapters/launcher/tmux/exec_unix_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-launcher-tmux-job
+    rule: arch.ports.24
+    path: internal/adapters/launcher/tmux/job.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/adapters/launcher/tmux/job.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-launcher-tmux-job-test
+    rule: arch.ports.24
+    path: internal/adapters/launcher/tmux/job_test.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/adapters/launcher/tmux/job_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-launcher-tmux-probe
+    rule: arch.ports.24
+    path: internal/adapters/launcher/tmux/probe.go
+    reason: "names an operating system; retired when #3462 takes what tmux and psmux differ in from the platform library rather than a GOOS branch (https://github.com/birdtable/skein/issues/3462)"
+    exit: internal/adapters/launcher/tmux/probe.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-memory
+    rule: arch.ports.24
+    path: internal/adapters/machine/memory.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/machine/memory.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-memory-test
+    rule: arch.ports.24
+    path: internal/adapters/machine/memory_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/machine/memory_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-platform-other
+    rule: arch.ports.24
+    path: internal/adapters/machine/platform_other.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/machine/platform_other.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-platform-windows
+    rule: arch.ports.24
+    path: internal/adapters/machine/platform_windows.go
+    reason: "names an operating system or imports its package; retired when A-31 reads memory, cores and load from go-proc (https://github.com/birdtable/skein/issues/3543)"
+    exit: internal/adapters/machine/platform_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-platform-windows-test
+    rule: arch.ports.24
+    path: internal/adapters/machine/platform_windows_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/machine/platform_windows_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-machine-trusted-test
+    rule: arch.ports.24
+    path: internal/adapters/machine/trusted_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/machine/trusted_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-args
+    rule: arch.ports.24
+    path: internal/adapters/proc/args.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/args.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-args-notwindows
+    rule: arch.ports.24
+    path: internal/adapters/proc/args_notwindows.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/args_notwindows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-args-windows
+    rule: arch.ports.24
+    path: internal/adapters/proc/args_windows.go
+    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
+    exit: internal/adapters/proc/args_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-args-windows-test
+    rule: arch.ports.24
+    path: internal/adapters/proc/args_windows_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/args_windows_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-awake-darwin
+    rule: arch.ports.24
+    path: internal/adapters/proc/awake_darwin.go
+    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
+    exit: internal/adapters/proc/awake_darwin.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-awake-darwin-test
+    rule: arch.ports.24
+    path: internal/adapters/proc/awake_darwin_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/awake_darwin_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-awake-other
+    rule: arch.ports.24
+    path: internal/adapters/proc/awake_other.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/awake_other.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-footprint-darwin
+    rule: arch.ports.24
+    path: internal/adapters/proc/footprint_darwin.go
+    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
+    exit: internal/adapters/proc/footprint_darwin.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-footprint-linux
+    rule: arch.ports.24
+    path: internal/adapters/proc/footprint_linux.go
+    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
+    exit: internal/adapters/proc/footprint_linux.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-footprint-other
+    rule: arch.ports.24
+    path: internal/adapters/proc/footprint_other.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/footprint_other.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-footprint-windows
+    rule: arch.ports.24
+    path: internal/adapters/proc/footprint_windows.go
+    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
+    exit: internal/adapters/proc/footprint_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-table-test
+    rule: arch.ports.24
+    path: internal/adapters/proc/table_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/table_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-proc-table-windows-test
+    rule: arch.ports.24
+    path: internal/adapters/proc/table_windows_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/proc/table_windows_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-runtime-claude-nowait-test
+    rule: arch.ports.24
+    path: internal/adapters/runtime/claude/nowait_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/runtime/claude/nowait_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-runtime-claude-read-nowait-test
+    rule: arch.ports.24
+    path: internal/adapters/runtime/claude/read/nowait_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/adapters/runtime/claude/read/nowait_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-service-service
+    rule: arch.ports.24
+    path: internal/adapters/service/service.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/adapters/service/service.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-service-service-test
+    rule: arch.ports.24
+    path: internal/adapters/service/service_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/adapters/service/service_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-adapters-service-systemd-test
+    rule: arch.ports.24
+    path: internal/adapters/service/systemd_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/adapters/service/systemd_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-fleetrun
+    rule: arch.ports.24
+    path: internal/cli/cmd/fleetrun.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/fleetrun.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-fleetup
+    rule: arch.ports.24
+    path: internal/cli/cmd/fleetup.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/fleetup.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-job
+    rule: arch.ports.24
+    path: internal/cli/cmd/job.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/cli/cmd/job.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-launchd
+    rule: arch.ports.24
+    path: internal/cli/cmd/launchd.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/cli/cmd/launchd.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-launchd-down-test
+    rule: arch.ports.24
+    path: internal/cli/cmd/launchd_down_test.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/launchd_down_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-launchd-test
+    rule: arch.ports.24
+    path: internal/cli/cmd/launchd_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/cli/cmd/launchd_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-root-other
+    rule: arch.ports.24
+    path: internal/cli/cmd/root_other.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/root_other.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-root-windows
+    rule: arch.ports.24
+    path: internal/cli/cmd/root_windows.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/root_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-root-windows-test
+    rule: arch.ports.24
+    path: internal/cli/cmd/root_windows_test.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/cli/cmd/root_windows_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-watchhost
+    rule: arch.ports.24
+    path: internal/cli/cmd/watchhost.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/cli/cmd/watchhost.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-cli-cmd-watchhost-test
+    rule: arch.ports.24
+    path: internal/cli/cmd/watchhost_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/cli/cmd/watchhost_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-facts-binding-nowait-test
+    rule: arch.ports.24
+    path: internal/facts/binding/nowait_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/facts/binding/nowait_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-index-process-test
+    rule: arch.ports.24
+    path: internal/index/process_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/index/process_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-index-stat-unix
+    rule: arch.ports.24
+    path: internal/index/stat_unix.go
+    reason: "names an operating system or imports its package; retired when A-38 reads a file's identity through go-files fileid (https://github.com/birdtable/skein/issues/3550)"
+    exit: internal/index/stat_unix.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-index-stat-windows
+    rule: arch.ports.24
+    path: internal/index/stat_windows.go
+    reason: "names an operating system or imports its package; retired when A-38 reads a file's identity through go-files fileid (https://github.com/birdtable/skein/issues/3550)"
+    exit: internal/index/stat_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-pool-unix-test
+    rule: arch.ports.24
+    path: internal/jobs/pool_unix_test.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/pool_unix_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-stop
+    rule: arch.ports.24
+    path: internal/jobs/stop.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/stop.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-stop-test
+    rule: arch.ports.24
+    path: internal/jobs/stop_test.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/stop_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-stop-unix
+    rule: arch.ports.24
+    path: internal/jobs/stop_unix.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/stop_unix.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-stop-windows
+    rule: arch.ports.24
+    path: internal/jobs/stop_windows.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/stop_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-jobs-stopcmd-test
+    rule: arch.ports.24
+    path: internal/jobs/stopcmd_test.go
+    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
+    exit: internal/jobs/stopcmd_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-plan-endwatch-test
+    rule: arch.ports.24
+    path: internal/plan/endwatch_test.go
+    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
+    exit: internal/plan/endwatch_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-plan-terminate-unix
+    rule: arch.ports.24
+    path: internal/plan/terminate_unix.go
+    reason: "names an operating system or imports its package; retired when #3458 ends the holder through go-proc's stop (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/plan/terminate_unix.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-plan-terminate-windows
+    rule: arch.ports.24
+    path: internal/plan/terminate_windows.go
+    reason: "names an operating system or imports its package; retired when #3458 ends the holder through go-proc's stop (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/plan/terminate_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-surfaces-cli-root-ask-test
+    rule: arch.ports.24
+    path: internal/surfaces/cli/root/ask_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/surfaces/cli/root/ask_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-surfaces-cli-ui-nextstep-test
+    rule: arch.ports.24
+    path: internal/surfaces/cli/ui/nextstep_test.go
+    reason: "holds a /proc/ path as data, a fixture's error text or a check's own words; retired when #3861 takes them from the platform's words in one place (https://github.com/birdtable/skein/issues/3861)"
+    exit: internal/surfaces/cli/ui/nextstep_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-acceptance-flags-down-test
+    rule: arch.ports.24
+    path: internal/tooling/acceptance/flags_down_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/tooling/acceptance/flags_down_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-acceptance-flags-up-test
+    rule: arch.ports.24
+    path: internal/tooling/acceptance/flags_up_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/tooling/acceptance/flags_up_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-acceptance-install-smoke-test
+    rule: arch.ports.24
+    path: internal/tooling/acceptance/install_smoke_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/acceptance/install_smoke_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-acceptance-launchd-test
+    rule: arch.ports.24
+    path: internal/tooling/acceptance/launchd_test.go
+    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
+    exit: internal/tooling/acceptance/launchd_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-clitest-run-test
+    rule: arch.ports.24
+    path: internal/tooling/clitest/run_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/clitest/run_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-hookbench-main
+    rule: arch.ports.24
+    path: internal/tooling/hookbench/main.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/hookbench/main.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-hookbench-rss-unix
+    rule: arch.ports.24
+    path: internal/tooling/hookbench/rss_unix.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/hookbench/rss_unix.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-hookbench-rss-unix-test
+    rule: arch.ports.24
+    path: internal/tooling/hookbench/rss_unix_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/hookbench/rss_unix_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-hookbench-rss-windows
+    rule: arch.ports.24
+    path: internal/tooling/hookbench/rss_windows.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/hookbench/rss_windows.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-isolate-program
+    rule: arch.ports.24
+    path: internal/tooling/isolate/program.go
+    reason: "imports syscall for ForkLock, which only it holds, so a test's program is written with no fork in the window that makes it busy (golang/go#22315; https://github.com/birdtable/skein/issues/3609)"
+    exit: internal/tooling/isolate/program.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-repo-killpattern-test
+    rule: arch.ports.24
+    path: internal/tooling/repo/killpattern_test.go
+    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    exit: internal/tooling/repo/killpattern_test.go
+    owner: skein
+    expires: "2027-06-30"
+  - id: os-tooling-repo-machinereads-test
+    rule: arch.ports.24
+    path: internal/tooling/repo/machinereads_test.go
+    reason: "holds a /proc/ path as data, a fixture's error text or a check's own words; retired when #3861 takes them from the platform's words in one place (https://github.com/birdtable/skein/issues/3861)"
+    exit: internal/tooling/repo/machinereads_test.go
+    owner: skein
+    expires: "2027-06-30"

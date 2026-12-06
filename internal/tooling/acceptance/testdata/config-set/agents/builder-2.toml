@@ -1,0 +1,6 @@
+# builder-2 reviews before it builds, so it thinks harder than its kind.
+effort = "high"
+
+# The model it runs on. config set changes this line and no other, and
+# keeps every comment (#1768).
+model = "vendor-a"

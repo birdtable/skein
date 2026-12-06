@@ -1,0 +1,25 @@
+name = "acme"
+
+[[hook]]
+name = "lint-scope"
+on = "tool.before"
+run = ["bin/lint-scope"]
+mode = "open"
+timeout = "20ms"
+scope = ["builder"]
+
+[[hook]]
+name = "ticket-scope"
+on = "tool.before"
+run = ["bin/ticket-scope", "--strict"]
+scope = ["builder", "hub"]
+
+[[hook]]
+name = "after"
+on = "tool.before"
+run = ["bin/after"]
+
+[[hook]]
+name = "standdown"
+on = "standdown.unsaved"
+run = ["bin/standdown"]

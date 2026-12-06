@@ -1,0 +1,148 @@
+{
+  "schema": 1,
+  "at": "2026-10-21T13:00:00Z",
+  "machine": {
+    "running": 4,
+    "cap": 12,
+    "config": "read",
+    "configFile": "~/.config/skein/machine.toml",
+    "pressure": "normal",
+    "ramBytes": 68719476736,
+    "cores": 10,
+    "usedBytes": 22548578304,
+    "swapBytes": 0,
+    "cpuPct": 12.5,
+    "rest": {
+      "memMean": null,
+      "memP95": 12884901888,
+      "memPeak": null,
+      "cpuMean": null,
+      "cpuP95": null,
+      "samples": 360,
+      "thin": false,
+      "source": "machine"
+    },
+    "cpuSeries": null,
+    "source": "machine"
+  },
+  "accounts": [
+    {
+      "name": "claude:work",
+      "sessionPct": 71,
+      "weekPct": 48,
+      "sessionReset": "2026-10-21T15:00:00Z",
+      "weekReset": null,
+      "readAt": "2026-10-21T12:59:00Z",
+      "active": true,
+      "source": "accounts",
+      "scoped": [
+        {
+          "name": "plan-a",
+          "pct": 97,
+          "reset": "2026-10-23T13:00:00Z"
+        },
+        {
+          "name": "plan-b",
+          "pct": null,
+          "reset": null
+        }
+      ],
+      "scopedUnread": null,
+      "binds": null
+    },
+    {
+      "name": "claude:personal",
+      "sessionPct": null,
+      "weekPct": null,
+      "sessionReset": null,
+      "weekReset": null,
+      "readAt": null,
+      "active": false,
+      "source": "accounts",
+      "scoped": [],
+      "scopedUnread": "the scoped windows are not a list of windows",
+      "binds": null
+    }
+  ],
+  "switchPct": 90,
+  "projects": [
+    {
+      "name": "acme",
+      "path": "/p/acme/",
+      "status": "ok",
+      "phase": {
+        "name": "building",
+        "since": "2026-10-19T11:00:00Z",
+        "source": "git"
+      },
+      "running": 3,
+      "total": 3,
+      "needsYou": 2,
+      "failed": 1,
+      "heartbeat": 2.1,
+      "tokensToday": 1840000,
+      "lastActivity": "2026-10-21T12:59:40Z",
+      "accounts": [
+        "claude:work"
+      ],
+      "resources": {
+        "memMean": 2726297600,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 1080,
+        "thin": false,
+        "source": "proc"
+      },
+      "working": null,
+      "turns": null
+    },
+    {
+      "name": "tidy",
+      "path": "/p/tidy/",
+      "status": "missing",
+      "phase": null,
+      "running": 0,
+      "total": 0,
+      "needsYou": 0,
+      "failed": 0,
+      "heartbeat": null,
+      "tokensToday": null,
+      "lastActivity": null,
+      "accounts": [],
+      "resources": null,
+      "working": null,
+      "turns": null
+    }
+  ],
+  "needsYou": [
+    {
+      "project": "acme",
+      "agent": "shop-lead",
+      "kind": "waiting",
+      "since": "2026-10-21T12:54:00Z",
+      "what": "a permission for Bash(gh pr merge)",
+      "headline": "shop-lead is waiting on you",
+      "title": ""
+    },
+    {
+      "project": "acme",
+      "agent": "builder-2",
+      "kind": "stopped",
+      "since": "2026-10-21T12:20:00Z",
+      "what": "stopped unexpectedly",
+      "headline": "",
+      "title": "",
+      "dirty": 3,
+      "unpushed": 1
+    }
+  ],
+  "unread": [
+    {
+      "what": "claude:personal's limits",
+      "source": "accounts",
+      "why": "the account switcher did not answer"
+    }
+  ]
+}

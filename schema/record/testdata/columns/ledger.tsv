@@ -1,0 +1,20 @@
+# name	type	nullable	key
+machine	text	no	1
+seq	integer	no	2
+at	integer	no	0
+project	text	yes	0
+agent	text	yes	0
+run_id	text	yes	0
+action	text	no	0
+reason	text	yes	0
+by	text	yes	0
+config_version_id	text	yes	0
+payload_digest	blob	yes	0
+prev_hash	blob	yes	0
+hash	blob	yes	0
+class	text	no	0
+region	text	yes	0
+tenant	text	yes	0
+# not in 12.2: the record adds them, so trace_v reaches the line's byte
+source_id	integer	no	0
+at_offset	integer	no	0

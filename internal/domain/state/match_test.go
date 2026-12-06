@@ -1,0 +1,141 @@
+package state
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// Each way on its own, and the basename never: two folders called
+// builder, one this project's and one another's, a Superset folder named by
+// its branch and found by its binding, and a folder reached through a link,
+// as /tmp is /private/tmp on macOS.
+//
+// What it costs when this fails: two projects claim each other's agents, or
+// a Superset agent never matches at all.
+func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
+	dir := t.TempDir()
+	target := filepath.Join(dir, "real", "x")
+	if err := os.MkdirAll(target, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	link := filepath.Join(dir, "link")
+	if err := os.Symlink(filepath.Join(dir, "real"), link); err != nil {
+		t.Fatal(err)
+	}
+	for _, l := range [][2]string{{"loop2", "loop1"}, {"loop1", "loop2"}} {
+		if err := os.Symlink(filepath.Join(dir, l[0]), filepath.Join(dir, l[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	looped := filepath.Join(dir, "loop1", "x")
+	pid := 7
+	cands := []Candidate{
+		{Agent: "looped", Dir: looped},
+		{Agent: "builder", Dir: "/h/acme/agents/builder"},
+		{Agent: "lead", Dir: "/h/acme/agents/lead", Binding: &Binding{SessionID: "s-lead"}},
+		{Agent: "scout", Dir: filepath.Join(link, "x")},
+		{Agent: "hub", Dir: "/h/acme/agents/hub", MintedID: "s-hub"},
+		{Agent: "pinned", Binding: &Binding{PID: &pid, PIDStart: "Mon  1"}},
+	}
+	for _, c := range []struct {
+		name string
+		r    spec.Session
+		env  string
+		want string
+		how  How
+	}{
+		{"this project's builder", spec.Session{Cwd: "/h/acme/agents/builder"}, "", "builder", ByPath},
+		{"another project's builder", spec.Session{Cwd: "/h/other/agents/builder"}, "", "", ""},
+		{"a superset folder, by binding", spec.Session{Cwd: "/w/acme/ticket-7", SessionID: "s-lead"}, "", "lead", ByBinding},
+		{"through a link", spec.Session{Cwd: target}, "", "scout", ByPath},
+		{"the minted id", spec.Session{Cwd: "/elsewhere", SessionID: "s-hub"}, "", "hub", ByMinted},
+		{"the environment first", spec.Session{Cwd: "/h/acme/agents/builder", SessionID: "s-hub"}, "lead", "lead", ByEnv},
+		{"the bound pid and its start", spec.Session{PID: 7, ProcStart: "Mon 1"}, "", "pinned", ByBinding},
+		{"the bound pid, started again", spec.Session{PID: 7, ProcStart: "Tue 2"}, "", "", ""},
+		{"nothing to go on", spec.Session{}, "", "", ""},
+		{"a folder that can't be resolved, never matched by its spelling", spec.Session{Cwd: looped}, "", "", ""},
+	} {
+		got, how := Match(spec.SessionRead{Record: c.r}, c.env, cands)
+		if got != c.want || how != c.how {
+			t.Errorf("%s: %q by %q, want %q by %q", c.name, got, how, c.want, c.how)
+		}
+	}
+}
+
+// A record matched by the binding, the minted id or SKEIN_AGENT wins
+// its agent outright: another session in the same folder is nobody's, and
+// is listed and left alone. The folder is the fallback for an agent nothing
+// stronger matched, and two sessions there with nothing stronger stay two,
+// which the readers call unknown.
+//
+// What it costs when this fails: a hub adopted by its session id reads
+// "2 sessions match this agent" beside an unrelated session in its folder,
+// unknown, and the plan starts a second hub.
+func TestABoundSessionWinsItsAgentOverTheFolder(t *testing.T) {
+	cands := []Candidate{
+		{Agent: "hub", Dir: "/h/fleet", Binding: &Binding{SessionID: "s-hub"}},
+		{Agent: "lead", Dir: "/h/lead", MintedID: "s-lead"},
+		{Agent: "scout", Dir: "/h/scout"},
+	}
+	reads := []spec.SessionRead{
+		{Record: spec.Session{Cwd: "/h/fleet", SessionID: "s-other"}},
+		{Record: spec.Session{Cwd: "/h/fleet", SessionID: "s-hub"}},
+		{Record: spec.Session{Cwd: "/h/lead", SessionID: "s-lead"}},
+		{Record: spec.Session{Cwd: "/h/lead", SessionID: "s-hand"}},
+		{Record: spec.Session{Cwd: "/h/scout", SessionID: "s-1"}},
+		{Record: spec.Session{Cwd: "/h/scout", SessionID: "s-2"}},
+		{Record: spec.Session{Cwd: "/h/x", SessionID: "s-env"}},
+	}
+	env := func(rd spec.SessionRead) string {
+		if rd.Record.SessionID == "s-env" {
+			return "scout"
+		}
+		return ""
+	}
+	ids := func(rds []spec.SessionRead) string {
+		var out []string
+		for _, rd := range rds {
+			out = append(out, rd.Record.SessionID)
+		}
+		return strings.Join(out, ",")
+	}
+	mine, none := Assign(reads, nil, cands)
+	for agent, want := range map[string]string{"hub": "s-hub", "lead": "s-lead", "scout": "s-1,s-2"} {
+		if got := ids(mine[agent]); got != want {
+			t.Errorf("%s has %q, want %q", agent, got, want)
+		}
+	}
+	if got := ids(none); got != "s-other,s-hand,s-env" {
+		t.Errorf("nobody's: %q", got)
+	}
+	mine, none = Assign(reads, env, cands)
+	if got := ids(mine["scout"]); got != "s-env" {
+		t.Errorf("scout by SKEIN_AGENT has %q, want s-env alone", got)
+	}
+	if got := ids(none); got != "s-other,s-hand,s-1,s-2" {
+		t.Errorf("nobody's, with SKEIN_AGENT: %q", got)
+	}
+}
+
+// Within takes a folder it can't resolve as within, so a stop names a
+// session there and never closes it, and status lists it rather than hide
+// it as another project's.
+func TestWithinTakesAFolderItCantResolveAsWithin(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for _, l := range [][2]string{{"loop2", "loop1"}, {"loop1", "loop2"}} {
+		if err := os.Symlink(filepath.Join(dir, l[0]), filepath.Join(dir, l[1])); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if !Within(filepath.Join(dir, "loop1", "x"), "/h/acme") {
+		t.Error("an unresolvable folder was read as outside")
+	}
+	if Within("/h/other/x", "/h/acme") {
+		t.Error("another folder was read as within")
+	}
+}

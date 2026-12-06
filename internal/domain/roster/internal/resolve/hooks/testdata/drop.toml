@@ -1,0 +1,19 @@
+# A kind file that drops both project hooks, one with a weaker mode and
+# one with a narrower scope, and adds a hook of its own.
+
+[[hook]]
+name = "ticket-scope"
+on = "tool.before"
+run = ["scripts/scope-check", "--ticket"]
+mode = "open"
+
+[[hook]]
+name = "review-notes"
+on = "tool.after"
+run = ["scripts/review-notes"]
+
+[[hook]]
+name = "push-gate"
+on = "tool.before"
+run = ["scripts/push-gate"]
+scope = ["builder"]

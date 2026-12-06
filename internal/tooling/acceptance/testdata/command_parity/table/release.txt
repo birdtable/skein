@@ -1,0 +1,8 @@
+action release
+run    skein release builder --apply
+exit   0
+--- stdout
+
+  done       nothing is held for builder
+--- stderr
+--- ledger

@@ -1,0 +1,7 @@
+action_id	call_id	session_id	kind	tool	out_share	in_share
+a1	c1	s1	read	Read	25.000000000	390.000000000
+a2	c1	s1	run	Bash	25.000000000	130.000000000
+a3	c2	s1	mcp	mcp__x__y	60.000000000	120.000000000
+a4	c3	s1	write	Edit	30.000000000	130.000000000
+a5	c5	s2	other	Grep	5.000000000	0.000000000
+a6	c8	s3	read	Read	2.000000000	0.000000000

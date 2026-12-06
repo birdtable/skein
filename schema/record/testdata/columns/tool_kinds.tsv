@@ -1,0 +1,4 @@
+# name	type	nullable	key
+# as today: internal/index/testdata/schema.sql (auxiliary)
+tool	text	no	1
+kind	text	no	0

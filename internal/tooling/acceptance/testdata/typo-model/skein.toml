@@ -1,0 +1,11 @@
+# model misspelt: nothing is guarded by it, so check warns and goes on.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[defaults]
+modle = "opus"
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy" }

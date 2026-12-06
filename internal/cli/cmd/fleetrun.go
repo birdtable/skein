@@ -1,0 +1,188 @@
+package cmd
+
+import (
+	"context"
+	"crypto/rand"
+	"encoding/hex"
+	"encoding/json"
+	"fmt"
+	"os"
+	"os/signal"
+	"path/filepath"
+	"slices"
+	"syscall"
+	"time"
+
+	"github.com/birdtable/go-files/write"
+
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/watch"
+)
+
+// RunOptions are run's arguments and flags.
+type RunOptions struct {
+	File, Kind, Task, Branch string
+	// Wait is how long to wait for room, 0 for not at all.
+	Wait time.Duration
+	// PastLimit lifts the account limit's hold on this start.
+	PastLimit bool
+	// Account puts the instance on an account, a label or auto, in place of
+	// its kind's pin.
+	Account string
+}
+
+func hex4() string {
+	var b [2]byte
+	_, _ = rand.Read(b[:])
+	return hex.EncodeToString(b[:])
+}
+
+// Run starts a throwaway instance of a kind, queued up to --wait.
+func Run(o RunOptions) int {
+	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
+		return code
+	}
+	return run(o)
+}
+
+func run(o RunOptions) int {
+	if o.Branch != "" {
+		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
+	}
+	fl, code := openFleetOn(o.File, o.Account)
+	if fl == nil {
+		return code
+	}
+	if !slices.Contains(fl.tree.Kinds(), o.Kind) || slices.Contains(fl.tree.Agents(), o.Kind) {
+		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.f.Project, o.Kind))
+	}
+	e, err := fl.tree.Resolve(o.Kind)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
+	}
+	name := o.Kind + "-" + hex4()
+	parent := caller()
+	in := instance{Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
+	if a, ok := fl.f.Agent(parent); ok {
+		in.Team = a.Team
+	} else {
+		in.Parent = ""
+	}
+	why := o.Task
+	if why == "" {
+		why = "no task given; its start prompt"
+	}
+	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.f.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	try := func(ctx context.Context) (bool, string, error) {
+		fl.read(ctx)
+		only(fl, name)
+		fl.agents = append(fl.agents, inst)
+		fl.world.Agents = fl.agents
+		p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+		if p.Unread != "" {
+			return false, p.Unread, fmt.Errorf("%s", p.Unread)
+		}
+		place(ctx, fl, &p)
+		a, _ := actionFor(p, name)
+		if heldBack(a) {
+			return false, a.Reason, fmt.Errorf("%s", a.Reason)
+		}
+		if !a.Starts() {
+			return false, a.Reason, nil
+		}
+		one := plan.Plan{Project: p.Project, Actions: []plan.Action{a}}
+		one.Warnings = fl.homeWrites(ctx, one)
+		printPlan(one)
+		if con.DryRun() {
+			return true, "dry run", nil
+		}
+		if err := ensurePlugin(fl.dirs); err != nil {
+			return false, "", err
+		}
+		if err := registerFor(fl.dirs, fl.f); err != nil {
+			return false, "", err
+		}
+		if err := writeInstance(fl.dirs, fl.f.Project, name, in); err != nil {
+			return false, "", err
+		}
+		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.agents, fl.world.Observed, fl.deps(map[string]string{name: o.Task}))
+		if len(res) == 1 && res[0].Err != "" {
+			return false, "", fmt.Errorf("%s", res[0].Err)
+		}
+		return true, "started", nil
+	}
+	try = eachInARound(fl.dirs, fl.f.Project, try)
+	if con.DryRun() {
+		done, reason, err := try(ctx)
+		switch {
+		case err != nil:
+			return ending.As(ending.Failed, ui.Die("%v", err))
+		case done:
+			return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {run} "+o.Kind+" … --apply"))))
+		}
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
+	}
+	runsFile, err := ledger.Path(fl.dirs)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not find the ledger, which the wait watches: %v", err))
+	}
+	start := time.Now()
+	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
+		[]plan.Trigger{plan.Changed(statusPoll, runsFile)}, try)
+	switch {
+	case err != nil:
+		return ending.As(ending.Failed, ui.Die("%s did not start: %v", name, err))
+	case expired && o.Wait > 0:
+		line := fmt.Sprintf("waited %s, %s", o.Wait, reason)
+		_ = ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s expired: %s", name, line))))
+	case expired:
+		_ = ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s refused: %s. --wait 30m queues it", name, reason))))
+	}
+	return ui.End(ui.Done(fmt.Sprintf("started %s, reporting to %s", name, parentOr(in.Parent))))
+}
+
+func parentOr(p string) string {
+	if p == "" {
+		return "the operator"
+	}
+	return p
+}
+
+func writeInstance(d paths.Dirs, project, name string, in instance) error {
+	p, err := instancePath(d, project, name)
+	if err != nil {
+		return err
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		return err
+	}
+	b, _ := json.Marshal(in)
+	return write.File(p, append(b, '\n'), write.Mode(0o600))
+}
+
+// outsideHolds are the agents p refuses a start for over a process skein did
+// not start, as findings: their notes cannot be delivered, and the lead and
+// the operator are told so once.
+func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
+	parent := map[string]string{}
+	for _, a := range agents {
+		parent[a.Name] = a.Parent
+	}
+	var out []watch.Finding
+	for _, a := range p.Actions {
+		if a.Do == plan.Queued && a.Guard == guard.NameHolder {
+			out = append(out, watch.OutsideFinding(a.Agent, parent[a.Agent], a.Reason))
+		}
+	}
+	return out
+}

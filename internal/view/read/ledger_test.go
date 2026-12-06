@@ -1,0 +1,187 @@
+package read_test
+
+import (
+	"context"
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/readtest"
+	"github.com/birdtable/skein/internal/view/read"
+)
+
+// Claude's own list reads and holds none of acme's sessions, as after a
+// reboot or a stop. skein status reads the ledger for each agent no live
+// session speaks for, and the view reads the same: the hub skein
+// started and closed has exited, the lead it started and nothing closed
+// stopped unexpectedly, the builder with transcripts and no ledger line is
+// unknown, never idle, and the builder with neither was never
+// started.
+//
+// What it costs when this fails: the view's every agent reads unknown
+// where skein status names how each ended.
+func TestTheViewReadsTheLedgerAsStatusDoes(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	at := readtest.Now.Add(-time.Hour)
+	for _, l := range []ledger.Line{
+		{Project: "acme", Agent: "hub", Action: ledger.Started, At: at},
+		{Project: "acme", Agent: "shop-lead", Action: ledger.Started, At: at},
+		{Project: "acme", Agent: "hub", Action: ledger.Closed, At: at.Add(time.Minute)},
+		{Project: "tidy", Agent: "builder-3", Action: ledger.Started, At: at},
+	} {
+		if err := ledger.Append(cfg.Dirs, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := agents(t, s)
+	for name, want := range map[string]string{"hub": "exited", "shop-lead": "stopped unexpectedly", "builder-2": "unknown", "builder-3": "not started"} {
+		if got := a[name].State; got != want {
+			t.Errorf("%s: %q (%s), want %q", name, got, a[name].Why, want)
+		}
+	}
+	if a["builder-2"].Why == "" {
+		t.Error("builder-2 is unknown and says not why")
+	}
+}
+
+// The lead the ledger says stopped unexpectedly has no live record to say
+// since when. A crash is the agent's state, and no one can answer it from
+// the list, so it is no need (state.NeedOf); and the home never serves the
+// zero time, which the page drew as 1 Jan 00:17.
+//
+// What it costs when this fails: Needs you fills with what no one can act
+// on, and a time from the year 1.
+func TestAStoppedAgentIsNoNeedAndNoZeroTime(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	if err := ledger.Append(cfg.Dirs, ledger.Line{Project: "acme", Agent: "shop-lead", Action: ledger.Started, At: readtest.Now.Add(-time.Hour)}); err != nil {
+		t.Fatal(err)
+	}
+	h, err := read.New(cfg).Home(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if h.Projects[0].Failed != 1 {
+		t.Errorf("the stopped lead is not counted as failed: %+v", h.Projects[0])
+	}
+	if len(h.NeedsYou) != 0 {
+		t.Errorf("needs you holds what no one can act on: %+v", h.NeedsYou)
+	}
+	b, _ := json.Marshal(h)
+	if strings.Contains(string(b), "0001-01-01") {
+		t.Errorf("the home serves the zero time:\n%s", b)
+	}
+}
+
+// A start an account's limit holds back is queued, and the agent says so
+// in the plan's words with the reset's time, and since its hold's first
+// queue line; the page marks it once, on the Accounts button. A start held by anything else is queued with its
+// reason and no mark. Neither is a need: no one can lift a limit or make
+// room by answering (state.NeedOf).
+//
+// What it costs when this fails: a queued agent reads not started or
+// stopped, with nothing saying it waits for 14:40, or Needs you asks the
+// operator for what no one can do.
+func TestAStartALimitHoldsSaysUntilWhenAndIsNoNeed(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	at := readtest.Now.Add(-10 * time.Minute)
+	for _, l := range []ledger.Line{
+		{Project: "acme", Agent: "builder-2", Action: ledger.Queued, At: at, Reason: "limit, until 14:40 today (5-hour window resets): claude:work is at 100% of its 5-hour limit, and every account is at or above account_reserve, 95%"},
+		{Project: "acme", Agent: "shop-lead", Action: ledger.Queued, At: at, Reason: "the cap: 12 of 12 running"},
+		{Project: "acme", Agent: "hub", Action: ledger.Queued, At: at, Reason: "the cap: 12 of 12 running"},
+		{Project: "acme", Agent: "hub", Action: ledger.Started, At: at.Add(time.Minute)},
+		{Project: "acme", Agent: "shop-lead", Action: ledger.Queued, At: at.Add(5 * time.Minute), Reason: "the cap: 12 of 12 running"},
+	} {
+		if err := ledger.Append(cfg.Dirs, l); err != nil {
+			t.Fatal(err)
+		}
+	}
+	r := read.New(cfg)
+	s, err := r.Snapshot(context.Background(), "acme", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	a := agents(t, s)
+	if b := a["builder-2"]; b.State != "queued" || b.Why != "queued until 14:40 today (5-hour window resets): claude:work is at 100% of its 5-hour limit" || !b.HeldByLimit {
+		t.Errorf("builder-2: %s (%s) held by a limit %v", b.State, b.Why, b.HeldByLimit)
+	}
+	if l := a["shop-lead"]; l.State != "queued" || l.Why != "queued: the cap: 12 of 12 running" || l.HeldByLimit {
+		t.Errorf("shop-lead: %s (%s) held by a limit %v", l.State, l.Why, l.HeldByLimit)
+	}
+	// the List's For: since the hold began, not since the plan that last repeated it
+	if l := a["shop-lead"]; l.Since == nil || !l.Since.Equal(at) {
+		t.Errorf("shop-lead queued at %v reads since %v", at, l.Since)
+	}
+	if h := a["hub"]; h.State == "queued" {
+		t.Errorf("hub was started after its hold, and reads queued: %s", h.Why)
+	}
+	h, err := r.Home(context.Background())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, n := range h.NeedsYou {
+		if n.Agent == "builder-2" || n.Agent == "shop-lead" {
+			t.Errorf("a queued start is a need: %+v", n)
+		}
+	}
+}
+
+// An agent a person's skein stop holds down is held by you, never paused:
+// paused is only ever the project's phase.
+func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	if err := plan.HoldStopped(filepath.Join(cfg.Dirs.State, "acme", "stopped.json"), []string{"builder-2"}, "stop", readtest.Now); err != nil {
+		t.Fatal(err)
+	}
+	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n, a := range agents(t, s) {
+		if a.State == "paused" {
+			t.Errorf("%s reads paused", n)
+		}
+		if held := a.State == string(contract.Held); held != (n == "builder-2") {
+			t.Errorf("%s: %s (%s)", n, a.State, a.Why)
+		}
+		if n == "builder-2" && !strings.HasPrefix(a.Why, "stopped with skein stop;") {
+			t.Errorf("builder-2 does not say who held it: %q", a.Why)
+		}
+	}
+}
+
+// A park or an idle stand-down holds an agent only until its next start
+// wakes it: neither is a person's stop, so neither reads held by you.
+func TestAParkedOrAsleepAgentIsNotHeldByYou(t *testing.T) {
+	cfg := readtest.Config(t)
+	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
+	path := filepath.Join(cfg.Dirs.State, "acme", "stopped.json")
+	if err := plan.HoldParked(path, "builder-2", "operator", "", readtest.Now); err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.HoldAsleep(path, "shop-lead", "idle", readtest.Now); err != nil {
+		t.Fatal(err)
+	}
+	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for n, a := range agents(t, s) {
+		if a.State == string(contract.Held) {
+			t.Errorf("%s reads held by you: %s", n, a.Why)
+		}
+	}
+}

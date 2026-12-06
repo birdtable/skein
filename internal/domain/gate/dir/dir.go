@@ -1,0 +1,188 @@
+// Package dir says which directory each simple command of a Bash line runs in, relative to the
+// hook's cwd: git's -C and the cd before a command move it (G-105). The gate checks the repo of
+// the hook's cwd, so `git -C ../other push` was held against the wrong repo (#1816).
+//
+// The line is read by go-shell's shell/bash, as the gate reads it, and not through
+// gate.Commands, which takes git's -C out with its other globals. bash.Commands gives the simple
+// commands in order and flat: it does not say whether a cd and the command after it are joined
+// by && or ;, or whether the cd ran in a subshell. So each command says the directory it runs in
+// when every cd before it took effect (Dir), and every other directory it may run in when one
+// did not (Maybe): a cd after ;, one that failed, or one in a subshell. A caller that guards
+// checks them all, and a directory it cannot read is said (Unknown), never taken as the cwd (R9).
+package dir
+
+import (
+	"fmt"
+	"path"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-shell/shell/bash"
+	"github.com/birdtable/skein/internal/domain/gate"
+)
+
+// MaxCd is the most cd's before one command that are followed: each may or may not have taken
+// effect, so Maybe holds up to 2^MaxCd directories. Past it the directory is Unknown.
+const MaxCd = 6
+
+// A Command is one simple command of a line and where it runs.
+type Command struct {
+	// Words are the command's words as bash.Commands gives them: wrappers and assignments taken
+	// off, git's global options left in.
+	Words []string
+	// Dir is the directory the command runs in when every cd before it took effect, then its own
+	// git -C, each relative to the one before it; "" is the hook's cwd. A path git or cd is
+	// given whole (/srv/x) is kept whole.
+	Dir string
+	// Maybe are the other directories it may run in, had a cd before it not taken effect, ""
+	// among them for the cwd; nil when no cd came before it.
+	Maybe []string
+	// Unknown is why the directory can't be read, "" when it can: a cd or -C to a word the shell
+	// expands, cd with no directory or to -, popd, or git's --git-dir or --work-tree, which
+	// name a repo that is not the directory's.
+	Unknown string
+}
+
+// A step is one move of the directory: a path, or why it can't be read.
+type step struct {
+	to, unknown string
+}
+
+// Of says where each simple command of line runs, in the order the line runs them. A line the
+// gate's reader can't read is gate.ErrUnparsed, with no command.
+func Of(line string) ([]Command, error) {
+	cmds, err := bash.Commands(line, bash.Limits{Depth: gate.MaxDepth, Bytes: gate.MaxCommand})
+	if err != nil {
+		return nil, err
+	}
+	var cds []step
+	out := make([]Command, 0, len(cmds))
+	for _, c := range cmds {
+		w := c.Words
+		if len(w) == 0 {
+			continue
+		}
+		cmd := Command{Words: w}
+		switch path.Base(w[0]) {
+		case "cd", "pushd":
+			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
+			cds = append(cds, cdStep(w))
+		case "popd":
+			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
+			cds = append(cds, step{unknown: "popd goes back to a directory the line does not name"})
+		case "git":
+			own, unknown := gitSteps(w)
+			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, own)
+			if cmd.Unknown == "" {
+				cmd.Unknown = unknown
+			}
+		default:
+			cmd.Dir, cmd.Maybe, cmd.Unknown = where(cds, nil)
+		}
+		out = append(out, cmd)
+	}
+	return out, nil
+}
+
+// where is the directory after cds, every one taken, then own, which always is, and the others
+// had any subset of cds not been taken.
+func where(cds, own []step) (dir string, maybe []string, unknown string) {
+	if len(cds) > MaxCd {
+		return "", nil, fmt.Sprintf("more than %d cd's come before it", MaxCd)
+	}
+	for _, s := range slices.Concat(cds, own) {
+		if s.unknown != "" {
+			return "", nil, s.unknown
+		}
+	}
+	all := 1<<len(cds) - 1
+	dir = walk(cds, own, all)
+	for taken := range all {
+		if d := walk(cds, own, taken); d != dir && !slices.Contains(maybe, d) {
+			maybe = append(maybe, d)
+		}
+	}
+	slices.Sort(maybe)
+	return dir, maybe, ""
+}
+
+// walk is the directory after the cds whose bit is set in taken, then own.
+func walk(cds, own []step, taken int) string {
+	d := ""
+	for i, s := range cds {
+		if taken&(1<<i) != 0 {
+			d = join(d, s.to)
+		}
+	}
+	for _, s := range own {
+		d = join(d, s.to)
+	}
+	return d
+}
+
+// join is to taken from d, as cd and git -C take it: a whole path replaces d.
+func join(d, to string) string {
+	if to == "" {
+		return d
+	}
+	if path.IsAbs(to) {
+		return path.Clean(to)
+	}
+	if j := path.Join(d, to); j != "." {
+		return j
+	}
+	return ""
+}
+
+// cdStep is the move cd or pushd makes: its one directory, its -L, -P, -e and -@ options passed
+// over.
+func cdStep(w []string) step {
+	var args []string
+	for i, a := range w[1:] {
+		if a == "--" {
+			args = append(args, w[i+2:]...)
+			break
+		}
+		if len(a) > 1 && strings.HasPrefix(a, "-") {
+			continue
+		}
+		args = append(args, a)
+	}
+	switch {
+	case len(args) == 0:
+		return step{unknown: w[0] + " with no directory goes to the home folder"}
+	case args[0] == "-":
+		return step{unknown: w[0] + " - goes back to a directory the line does not name"}
+	case !plain(args[0]):
+		return step{unknown: fmt.Sprintf("%s %s is a word the shell expands", w[0], args[0])}
+	}
+	return step{to: args[0]}
+}
+
+// gitSteps are git's -C options, in order, before its subcommand: git takes each relative to the
+// one before it. --git-dir and --work-tree name the repo apart from the directory, so with
+// either the repo is unknown here.
+func gitSteps(w []string) (own []step, unknown string) {
+	for i := 1; i < len(w) && strings.HasPrefix(w[i], "-"); i++ {
+		a := w[i]
+		switch {
+		case a == "-C" && i+1 < len(w):
+			i++
+			if !plain(w[i]) {
+				return nil, fmt.Sprintf("git -C %s is a word the shell expands", w[i])
+			}
+			own = append(own, step{to: w[i]})
+		case a == "--git-dir" || a == "--work-tree" || strings.HasPrefix(a, "--git-dir=") || strings.HasPrefix(a, "--work-tree="):
+			name, _, _ := strings.Cut(a, "=")
+			return nil, "git " + name + " names a repo apart from the directory"
+		case a == "-c" || a == "--namespace" || a == "--config-env":
+			i++
+		}
+	}
+	return own, ""
+}
+
+// plain is whether w is a path as written: nothing in it the shell expands.
+func plain(w string) bool {
+	return !strings.ContainsAny(w, "$`*?[{") && !strings.HasPrefix(w, "~")
+}

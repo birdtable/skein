@@ -1,0 +1,11 @@
+# name	type	nullable	key
+# as today: internal/index/testdata/schema.sql (auxiliary)
+source_id	integer	no	1
+at_offset	integer	no	2
+seq	integer	no	3
+session_id	text	yes	0
+at	integer	no	0
+from_name	text	yes	0
+text_sum	text	yes	0
+msg_id	text	yes	0
+line_bytes	integer	no	0

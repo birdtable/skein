@@ -1,0 +1,6 @@
+  would add        e2e to skein.toml  e2e = { kind = "e2e", repo = "me/tidy" }
+  would write      kinds/e2e.toml  from skein's starter e2e, to change as the project needs
+warning: 2 agents and cap 1 in skein.toml: the rest wait their turn, or raise the cap
+
+  needs you  dry run, nothing written
+    skein add e2e --kind e2e --apply

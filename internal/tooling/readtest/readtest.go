@@ -1,0 +1,187 @@
+// Package readtest is the made-up machine the view's tests read: the acme
+// fleet's records and transcripts under internal/view/read/testdata, a
+// process table, worktrees and a machine that stand in for the real ones,
+// and a clock stopped at 13:00 UTC on 2026-10-21. Nothing under cmd/
+// imports it.
+package readtest
+
+import (
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"regexp"
+	"runtime"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/phase"
+	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/view/read"
+)
+
+// Now is the fixtures' moment.
+var Now = time.Date(2026, 10, 21, 13, 0, 0, 0, time.UTC)
+
+// Root is internal/view/read/testdata, absolute.
+func Root() string {
+	_, file, _, _ := runtime.Caller(0) //nolint:dogsled // this file's own path
+	return filepath.Join(filepath.Dir(file), "..", "..", "view", "read", "testdata")
+}
+
+// runtimeName is the name a Claude session's process has in the table.
+const runtimeName = "claude"
+
+// Table is the fixtures' process table: hub's claude with an MCP server
+// and a shell running go, shop-lead's with a server it may not read, and a
+// session no roster declares.
+func Table() proc.Table {
+	return proc.Table{
+		1:    {PID: 1, Name: "launchd", Start: "Sat Oct 17 18:53:10 2026"},
+		4101: {PID: 4101, PPID: 1, Name: runtimeName, Start: "Wed Oct 21 11:00:00 2026", RSS: 520 << 20, CPU: 4.2},
+		4188: {PID: 4188, PPID: 4101, Name: "node", Start: "Wed Oct 21 11:00:02 2026", RSS: 60 << 20, CPU: 0.1},
+		4190: {PID: 4190, PPID: 4101, Name: "zsh", Start: "Wed Oct 21 12:50:00 2026", RSS: 3 << 20, CPU: 0},
+		4191: {PID: 4191, PPID: 4190, Name: "go", Start: "Wed Oct 21 12:50:01 2026", RSS: 140 << 20, CPU: 80},
+		4202: {PID: 4202, PPID: 1, Name: runtimeName, Start: "Wed Oct 21 11:05:00 2026", RSS: 300 << 20, CPU: 1.5},
+		4250: {PID: 4250, PPID: 4202, Name: "github-mcp-server", Start: "Wed Oct 21 11:05:02 2026", RSS: 40 << 20, CPU: 0},
+		4303: {PID: 4303, PPID: 1, Name: runtimeName, Start: "Wed Oct 21 10:00:00 2026", RSS: 200 << 20, CPU: 0.4},
+	}
+}
+
+var footprints = map[int]int64{4101: 380 << 20, 4188: 55 << 20, 4190: 2 << 20, 4191: 120 << 20, 4202: 250 << 20, 4303: 100 << 20}
+
+// Footprint is each fixture process's, and unread for shop-lead's server.
+func Footprint(pid int) (int64, error) {
+	if b, ok := footprints[pid]; ok {
+		return b, nil
+	}
+	return 0, errors.New("operation not permitted")
+}
+
+// Git is each agent's worktree: hub's clean and pushed, builder-2's dirty
+// on a branch with no upstream, and every other folder not there.
+func Git(_ context.Context, dir string) (gitread.State, error) {
+	zero, three := 0, 3
+	switch dir {
+	case "/acme-home/agents/hub":
+		return gitread.State{Branch: "main", Dirty: &zero, Unpushed: &zero}, nil
+	case "/acme-home/agents/builder-2":
+		return gitread.State{Branch: "ticket-41", Dirty: &three, Why: "the branch has no upstream, so what is unpushed is not known"}, nil
+	}
+	return gitread.State{}, errors.New("stat " + dir + ": no such file or directory")
+}
+
+// Machine is a 64 GB machine of 10 cores with no swap in use.
+func Machine() machine.Info {
+	var swap int64
+	return machine.Info{RAM: 64 << 30, Cores: 10, Swap: &swap, Pressure: "normal",
+		Unread: []string{"memory in use: macOS gives it only through the Mach host calls"}}
+}
+
+// Phase is acme's phase file, read, and tidy's skein.toml, which has no
+// [phase]: always building.
+func Phase(_ context.Context, f *formation.Formation) phase.Reading {
+	if f.Project != "acme" {
+		return phase.Reading{}
+	}
+	return phase.Reading{Configured: true, File: phase.File{Phase: "building", Since: "2026-10-19T11:00:00Z", Decision: "kickoff"}, At: Now.Add(-time.Minute)}
+}
+
+// Projects are acme and tidy, both read, and a registered project whose
+// file is gone.
+func Projects() ([]registry.Project, error) {
+	var out []registry.Project
+	for _, name := range []string{"acme", "tidy"} {
+		file := filepath.Join(Root(), name, "skein.toml")
+		f, err := formation.Load(paths.Dirs{}, file)
+		if err != nil {
+			return nil, err
+		}
+		out = append(out, registry.Project{Name: name, File: file, Status: registry.OK, Formation: f})
+	}
+	out = append(out, registry.Project{Name: "gone", File: "/nowhere/skein.toml", Status: registry.Missing,
+		Err: errors.New("/nowhere/skein.toml is not there any more")})
+	return out, nil
+}
+
+// Config is the reader over the fixtures. It sets XDG_STATE_HOME to an
+// empty folder of the test's own, where the bindings are looked for, and
+// reads Claude's folder from a copy of the test's own, each transcript
+// last written when its last line says, as Claude's would be.
+func Config(t testing.TB) read.Config {
+	t.Helper()
+	state := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", state)
+	root := Root()
+	claude := t.TempDir()
+	if err := Copy(filepath.Join(root, "claude"), claude); err != nil {
+		t.Fatal(err)
+	}
+	return read.Config{
+		ClaudeDir:   claude,
+		CswapDir:    filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
+		ClaudeHome:  claude,
+		Dirs:        paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
+		MachineFile: filepath.Join(root, "machine.toml"),
+		Projects:    Projects,
+		Now:         func() time.Time { return Now },
+		Procs:       func() (proc.Table, error) { return Table(), nil },
+		Footprint:   Footprint,
+		Git:         Git,
+		Machine:     Machine,
+		Phase:       Phase,
+		ProcTTL:     time.Second,
+		GitTTL:      time.Second,
+		HomeGitTTL:  time.Second,
+	}
+}
+
+// Exists is whether path is there: the fixtures must be, or a test reads
+// nothing and passes.
+func Exists(t testing.TB, path string) {
+	t.Helper()
+	if _, err := os.Stat(path); err != nil {
+		t.Fatalf("the fixture %s is not there: %v", path, err)
+	}
+}
+
+// lastStamp is the newest timestamp a transcript's lines hold.
+var lastStamp = regexp.MustCompile(`"timestamp":\s*"([^"]+)"`)
+
+// Copy copies the folder src to dst, a transcript's time set to its last
+// line's.
+func Copy(src, dst string) error {
+	return filepath.WalkDir(src, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		rel, _ := filepath.Rel(src, p)
+		target := filepath.Join(dst, rel)
+		if d.IsDir() {
+			return os.MkdirAll(target, 0o700)
+		}
+		b, err := os.ReadFile(p) //nolint:gosec // a fixture
+		if err != nil {
+			return err
+		}
+		if err := os.WriteFile(target, b, 0o600); err != nil {
+			return err
+		}
+		var newest time.Time
+		for _, m := range lastStamp.FindAllSubmatch(b, -1) {
+			if t, err := time.Parse(time.RFC3339Nano, string(m[1])); err == nil && t.After(newest) {
+				newest = t
+			}
+		}
+		if newest.IsZero() {
+			return nil
+		}
+		return os.Chtimes(target, newest, newest)
+	})
+}

@@ -1,0 +1,183 @@
+package cmd
+
+// status, every declared agent and its state, read from the runtime's own
+// session records (R5). It only reads.
+
+import (
+	"context"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// StatusReport is the --json form, schema 1.
+type StatusReport struct {
+	// dirs is skein's folders the report was read under, for what reads more
+	// of the same agents from it: the panes, the morning report, the watch.
+	dirs    paths.Dirs
+	Schema  int           `json:"schema"`
+	Project string        `json:"project"`
+	Agents  []AgentStatus `json:"agents"`
+	// Others are sessions running here, in the project's home or an agent's
+	// folder, that no agent in the roster matches. They are listed and left
+	// alone (R2).
+	Others []OtherSession `json:"others"`
+	// Elsewhere is how many sessions run on this machine outside the
+	// project's folders: counted, never listed, and not the project's.
+	Elsewhere int `json:"elsewhere,omitempty"`
+	// Unread is each config home, or each source in one, that could not be
+	// read (R5): its sessions are unknown, and it is never skipped.
+	Unread []string `json:"unread,omitempty"`
+	// NoList is set when a home's own list could not be read: every agent
+	// its records do not speak for is unknown, and status ends failed.
+	NoList string `json:"noList,omitempty"`
+	// Sync is each of the project's clones whose last fetch failed, with
+	// why and since when: its roster and phase are as old as the last fetch
+	// that worked (#334).
+	Sync []string `json:"sync,omitempty"`
+	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed (#3482).
+	Unarmed []string `json:"unarmed,omitempty"`
+	// Roster is the line saying the roster's clone is behind its origin,
+	// so what was pushed to it is not what runs, "" when it is in step or
+	// can't be told.
+	Roster string `json:"roster,omitempty"`
+	// Watch is the line saying the project's watch runs another skein than
+	// the installed one, "" when it does not or none runs.
+	Watch string `json:"watch,omitempty"`
+}
+
+// AgentStatus is one declared agent.
+type AgentStatus struct {
+	Name      string `json:"name"`
+	Role      string `json:"role"`
+	Team      string `json:"team,omitempty"`
+	ReportsTo string `json:"reportsTo"`
+	Worktree  string `json:"worktree"`
+	State     string `json:"state"`
+	// Why is set for unknown: what could not be read.
+	Why string `json:"why,omitempty"`
+	// Note is what the runtime adds: why it waits, or parked.
+	Note string `json:"note,omitempty"`
+	// Source is the runtime's reader its state came from, in R5's order:
+	// hook, list or record; absent where no session spoke (#249).
+	Source string `json:"source,omitempty"`
+	// Home is the config home the session runs in, by its label, and
+	// Account the cswap account that home runs on now, where it is known.
+	Home    string `json:"home,omitempty"`
+	Account string `json:"account,omitempty"`
+	// ID is a background session's short id, which claude attach takes.
+	ID           string `json:"id,omitempty"`
+	PID          int    `json:"pid,omitempty"`
+	Session      string `json:"session,omitempty"`
+	ContextLimit int    `json:"contextLimit,omitempty"` // the roster's context
+	// Context is the context used at the session's last reply, from its
+	// transcript as the view reads it, so the two say one figure: null when none is read,
+	// unread, never 0.
+	Context *int `json:"context"`
+	// Config is a running agent's config at its start against the roster
+	// now, with the fields that changed; absent for an
+	// agent not running.
+	Config *config.Drift `json:"config,omitempty"`
+	// Adopted is a session adopt bound that still runs where it was
+	// started: none of skein's hooks are in it, so it has no ask guard and
+	// no push gate until it starts through skein.
+	Adopted bool             `json:"adopted,omitempty"`
+	Denied  []observe.Denial `json:"denied,omitempty"` // calls each deny rule refused it today (#3590)
+	// several is more than one session matching it, none by anything
+	// stronger than its folder: the plan starts nothing beside them.
+	several bool
+	// boundRuns is no record read for it while its bound process may
+	// still run (plan.Observed.BoundRuns).
+	boundRuns bool
+	// adoptedDown is an adopted agent that does not run
+	// (plan.Observed.AdoptedDown).
+	adoptedDown bool
+	// idleSince is when an idle session went idle, from its record: zero
+	// when it is not idle or the record does not say.
+	idleSince time.Time
+	// resumed is the note naming a session resumed outside skein, kept
+	// so the pane's reading, which writes the note again, keeps it.
+	resumed string
+	// started is the ledger's last start of an agent it read no session
+	// record for, and zero otherwise: markPanes asks its launcher whether
+	// its pane still runs.
+	started time.Time
+}
+
+// OtherSession is a session record no declared agent matched.
+type OtherSession struct {
+	PID   int    `json:"pid,omitempty"`
+	Cwd   string `json:"cwd,omitempty"`
+	Name  string `json:"name,omitempty"`
+	State string `json:"state"`
+	Why   string `json:"why,omitempty"`
+}
+
+// StatusOptions are status's flags.
+type StatusOptions struct {
+	File   string
+	JSON   bool
+	Tree   bool
+	Others bool
+	// Format is the --json shape.
+	Format string
+}
+
+// Status reads the roster and Claude's records and prints each agent's state.
+func Status(d paths.Dirs, o StatusOptions) int {
+	if o.Format != "" && o.Format != FormatSkein {
+		return statusFormatted(o)
+	}
+	o.JSON = o.JSON || o.Format == FormatSkein
+	r, code := ReadStatus(context.Background(), d, o.File) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	if code != 0 {
+		return code
+	}
+	if o.JSON {
+		if code := printJSON(r); code != 0 || r.NoList == "" {
+			return code
+		}
+		return ending.Code(ending.Failed)
+	}
+	if o.Tree { // the tree is the formation alone
+		printTree(r)
+	} else {
+		for _, a := range r.Agents {
+			printAgent("", a)
+		}
+		printMachine(d, r.Project) // status_forge.go
+	}
+	printEach(con.Note, "not read: ", r.Unread)
+	printEach(con.Attn, "not synced: ", r.Sync)
+	printEach(con.Attn, "hooks: ", r.Unarmed)
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Watch}, func(s string) bool { return s == "" }))
+	printStrangers(r, o)
+	if r.NoList != "" {
+		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))
+	}
+	return 0
+}
+
+// ReadStatus is the report status prints, for status and the view: every
+// config home's sessions, Claude's own list first, under d.
+func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, int) {
+	f, code := load(d, file)
+	if f == nil {
+		return StatusReport{}, code
+	}
+	r, _, code := statusRead{dirs: d}.readStatus(ctx, f)
+	if code == 0 {
+		markDrift(f, &r)
+		markPanes(ctx, f, &r)
+		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
+		markAsked(f, &r)
+		observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })
+		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
+	}
+	return r, code
+}

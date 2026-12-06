@@ -1,0 +1,12 @@
+# The packages that are additions to the core, one a line: the package, then its
+# domain (D14 incidents, D19 export, D20 experiments, D24
+# the report). Hard rule 2 (7.7): nothing under internal/domain, internal/facts
+# or internal/kernel imports one of these, or anything below it. The layers
+# check says the direction; this list says which packages are additions, so a
+# new one is not taken for core. A package that does not exist is listed
+# all the same, so the rule holds the day it is made.
+internal/app/incidents     D14
+internal/app/export        D19
+internal/app/experiments   D20
+internal/app/report        D24
+internal/surfaces          X

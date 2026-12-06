@@ -1,0 +1,10 @@
+action start
+run    skein start builder --apply
+exit   5
+--- stdout
+  machine cap 0 reached (none counted)
+
+  refused    builder is queued 1st: machine cap 0 reached (none counted); nobody is idle past its park_after yet
+--- stderr
+--- ledger
+{"schema":2,"at":"<time>","project":"tidy","agent":"builder","action":"queued","reason":"machine cap 0 reached (none counted)","by":"operator","seq":1,"payload_digest":"<hash>","prev_hash":"0000000000000000000000000000000000000000000000000000000000000000","hash":"<hash>"}

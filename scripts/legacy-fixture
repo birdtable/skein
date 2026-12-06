@@ -1,0 +1,276 @@
+#!/bin/sh
+# Builds an old release of skein from its tag and writes the state folder its binary leaves after
+# running a made-up fleet, so the tests of reading old state read what an old binary wrote, not what
+# we think it wrote (#2795).
+#
+#   scripts/legacy-fixture <tag>                   writes internal/tooling/acceptance/testdata/legacy/<tag>/
+#   scripts/legacy-fixture --out DIR <tag>         writes DIR/<tag>/
+#   scripts/legacy-fixture --repo DIR <tag>        takes the tag from the git repository DIR
+#
+# The steps, each refused with its reason, nothing kept from a failed run (R9):
+#   1. git archive exports the tag into a temp folder: never a checkout or a worktree in the clone.
+#      The export must be the tag's tree, blob for blob: a file an attribute rewrote (export-subst) or
+#      left out (export-ignore), or one the tree does not hold, is a dirty export, and refused.
+#   2. go builds ./cmd/skein there, with the toolchain the tag's go.mod names (its toolchain line, else
+#      its go line), CGO off and -trimpath.
+#   3. The binary runs the made-up fleet (acme, two agents) in a home of its own, with the tag's own
+#      fakes as SKEIN_TMUX and SKEIN_CLAUDE, wherever that tag keeps them (a tag with no tmux script gets the
+#      last one main held), and a made-up sign-in. git
+#      never reaches github.com: the run's home has a .gitconfig that sends its URLs to a folder of
+#      the run's own, which holds me/acme with one commit at a fixed time, as the tags' own tests
+#      point them (a release from v0.2 on reads a repo's access with ls-remote and clones it). A step
+#      that fails is the run's failure.
+#   4. The state folder is scrubbed: the run's own folder, as TMPDIR spells it and resolved, becomes /legacy, and every RFC 3339 time
+#      2026-01-01T00:00:00Z; each UUID, event ULID and sha256: digest a numbered one, each duration 0, and a file
+#      named for its day 2026-01-01, so the same tag gives the same bytes.
+#      A runs.jsonl a tag chained is then sealed again, in order from Genesis, as the scrub changed
+#      what each sealed line holds. The tag's own Seal does it, never this tree's: a small program is
+#      built in the exported tree, imports that tree's internal/facts/ledger and runs offline (the tag's
+#      go.sum and the machine's module cache), and the tag's own Verify must hold the result. A tag whose
+#      tree has no Seal (v0.2.x) keeps its unchained lines as they are; a program that cannot build or
+#      a log that does not verify refuses the fixture.
+#   5. The folder is written whole, with a MANIFEST of each file's sha256 in path order, in place of
+#      what was there.
+#
+# The fixtures: internal/tooling/acceptance/testdata/legacy/<tag>/ is the state folder an old release
+# wrote, one folder per tag, each with its MANIFEST. The first write makes the folder. They are made by
+# this script, never written by hand: they must come from the old binaries themselves, or they test
+# what we think the old formats were. To add or remake one, run scripts/legacy-fixture v0.2.3 and commit
+# <tag>/ as it is; a file changed there by hand is one the MANIFEST no longer matches. The same tag
+# gives the same bytes: TestLegacyFixtureBuilder in internal/tooling/repo holds this script to that,
+# with a made-up release, and to refusing a dirty export.
+set -eu
+export GIT_OPTIONAL_LOCKS=0 LC_ALL=C
+repo=$(cd "$(dirname "$0")/.." && pwd)
+out=
+while [ $# -gt 1 ]; do
+  case $1 in
+    --repo) repo=$2; shift 2 ;;
+    --out) out=$2; shift 2 ;;
+    *) break ;;
+  esac
+done
+[ $# -eq 1 ] || { echo "usage: scripts/legacy-fixture [--repo DIR] [--out DIR] <tag>" >&2; exit 2; }
+tag=$1
+: "${out:=$repo/internal/tooling/acceptance/testdata/legacy}"
+die() { echo "legacy-fixture: $tag: $*" >&2; exit 1; }
+
+git -C "$repo" rev-parse -q --verify "refs/tags/$tag^{tree}" >/dev/null || die "no such tag"
+work=$(mktemp -d "${TMPDIR:-/tmp}/legacy-fixture.XXXXXX")
+trap 'chmod -R u+w "$work" 2>/dev/null; rm -rf "$work"' EXIT
+# The run records its folders resolved (on macOS every TMPDIR sits under a link, /var to /private/var), so
+# the scrub takes both spellings, the resolved one first: it is the longer, and $work is its tail or
+# another path, never a prefix that would leave half of it behind.
+real=$(cd "$work" && pwd -P)
+src=$work/src
+mkdir "$src"
+
+# 1. The export, and that it is the tag's tree.
+git -C "$repo" archive --format=tar "$tag" | tar -x -C "$src" || die "git archive failed"
+git -C "$repo" ls-tree -r --full-tree "$tag" | awk -F'\t' '$1 !~ / commit / { split($1, a, " "); print a[3] "\t" $2 }' | sort >"$work/tree"
+(cd "$src" && find . -type f -o -type l | sed 's|^\./||' | sort | while IFS= read -r f; do
+  printf '%s\t%s\n' "$(git hash-object --no-filters -- "$f")" "$f"
+done) | sort >"$work/export"
+if ! cmp -s "$work/tree" "$work/export"; then
+  diff "$work/tree" "$work/export" | sed -n 's/^[<>] [0-9a-f]*\t//p' | sort -u | head -5 | sed 's/^/  /' >&2
+  die "the export is not the tag's tree (an export-subst or export-ignore attribute, or a file the tree does not hold): refused"
+fi
+
+# 2. The build, with the tag's own toolchain.
+gomod=$src/go.mod
+[ -f "$gomod" ] || die "the tag has no go.mod"
+toolchain=$(sed -n 's/^toolchain \(go[0-9.]*\)$/\1/p' "$gomod")
+[ -n "$toolchain" ] || toolchain=go$(sed -n 's/^go \([0-9.]*\)$/\1/p' "$gomod")
+[ "$toolchain" != go ] || die "go.mod names no Go version"
+mkdir "$work/bin"
+(cd "$src" && GOTOOLCHAIN=$toolchain CGO_ENABLED=0 GOFLAGS=-mod=readonly go build -trimpath -o "$work/bin/skein" ./cmd/skein) ||
+  die "the build with $toolchain failed"
+
+# 3. The made-up fleet, through the tag's own fakes.
+fake() { (cd "$src" && find . -path "*/testdata/fake/$1" -type f | sed 's|^\./||' | sort | head -1); }
+tmux=$(fake tmux)
+claude=$(fake claude)
+if [ -n "$claude" ]; then
+  claude=$src/$claude
+elif [ -d "$src/internal/tooling/standin/claude" ]; then
+  claude=$work/claude
+  (cd "$src" && GOTOOLCHAIN=$toolchain GOFLAGS=-mod=readonly go build -o "$claude" ./internal/tooling/standin/claude) ||
+    die "the tag's claude stand-in did not build"
+else
+  die "the tag holds no fake claude: no script under testdata/fake and no internal/tooling/standin/claude"
+fi
+if [ -n "$tmux" ]; then
+  tmux=$src/$tmux
+else
+  # A tag cut once Go stood in for tmux (#3561) holds no script of it: this
+  # clone's history gives the last one, at a commit of main.
+  tmux=$work/tmux
+  git -C "$(dirname "$0")/.." show 49cf80c424:internal/adapters/launcher/tmux/testdata/fake/tmux >"$tmux" &&
+    chmod 700 "$tmux" || die "no fake tmux: the tag holds none, and this clone lacks commit 49cf80c424"
+fi
+home=$work/home
+project=$work/acme
+mkdir -p "$home" "$home/state" "$home/data" "$home/config" "$home/claude" "$home/tmux" "$project"
+# A made-up sign-in, as the tags' own tests write one (clitest.SignedIn): a release from v0.2 on blocks
+# a start in a home Claude has not been signed in to (G-603), in HOME's .claude.json for the default
+# home and in CLAUDE_CONFIG_DIR's. It sits in the run's home, outside the state folder the fixture keeps.
+for f in "$home/.claude.json" "$home/claude/.claude.json"; do
+  printf '%s\n' '{"oauthAccount": {"emailAddress": "ops@example.com"}}' >"$f"
+done
+cat >"$project/skein.toml" <<'EOF'
+project = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 2
+
+[agents]
+hub = { kind = "lead", repo = "me/acme" }
+builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
+EOF
+remotes=$work/remotes
+printf '[url "%s/"]\n\tinsteadOf = https://github.com/\n' "$remotes" >"$home/.gitconfig"
+git init -q --bare -b main "$remotes/me/acme" || die "the made-up remote failed"
+seed=$work/seed
+git init -q -b main "$seed" && printf '# acme\n' >"$seed/README.md" &&
+  (cd "$seed" && git add README.md &&
+    GIT_AUTHOR_DATE=2026-01-01T00:00:00Z GIT_COMMITTER_DATE=2026-01-01T00:00:00Z \
+      git -c user.name=builder-2 -c user.email=builder-2@example.com -c commit.gpgsign=false commit -q -m acme &&
+    git push -q "$remotes/me/acme" main) >/dev/null || die "the made-up remote's commit failed"
+run() {
+  (cd "$project" && env -i PATH="$PATH" HOME="$home" TMPDIR="$work" \
+    XDG_STATE_HOME="$home/state" XDG_DATA_HOME="$home/data" XDG_CONFIG_HOME="$home/config" \
+    CLAUDE_CONFIG_DIR="$home/claude" SKEIN_FAKE_TMUX_DIR="$home/tmux" \
+    SKEIN_TMUX="$tmux" SKEIN_CLAUDE="$claude" SKEIN_AGENT=legacy-fixture \
+    "$work/bin/skein" "$@") >"$work/step.log" 2>&1 || {
+    sed 's/^/  /' "$work/step.log" >&2
+    die "skein $* failed"
+  }
+}
+run up --apply
+
+# 4. The scrub.
+state=$home/state
+[ -d "$state" ] || die "the run wrote no state folder"
+find "$state" -type f | while IFS= read -r f; do
+  sed -E -e "s|$real|/legacy|g" -e "s|$work|/legacy|g" \
+    -e 's/[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]+)?(Z|[+-][0-9]{2}:[0-9]{2})/2026-01-01T00:00:00Z/g' \
+    "$f" >"$f.scrub" && mv "$f.scrub" "$f"
+done
+# What a release draws at random, reads off the clock beyond an RFC 3339 time, or digests from the run's
+# folder: each UUID (a session, a start), each event's ULID and each sha256: digest (a redacted path)
+# becomes a numbered one in order of first sight across the files in path order, so a value two files
+# share stays shared; a duration becomes 0; a file named for its day is named 2026-01-01. perl, as sed
+# holds no map across files.
+(cd "$state" && find . -type f | sort | perl -e '
+  my (%u, %l, %d);
+  sub num { my ($seen, $v, $form) = @_; $seen->{$v} = sprintf($form, 1 + keys %$seen) unless exists $seen->{$v}; $seen->{$v} }
+  while (my $f = <STDIN>) {
+    chomp $f;
+    open(my $in, "<", $f) or die "$f: $!";
+    local $/; my $b = <$in>; close $in;
+    $b =~ s{\b([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\b}{num(\%u, $1, "00000000-0000-4000-8000-%012d")}ge;
+    $b =~ s{"id":"([0-9A-HJKMNP-TV-Z]{26})"}{q("id":") . num(\%l, $1, "%026d") . q(")}ge;
+    $b =~ s{sha256:([0-9a-f]{64})}{"sha256:" . num(\%d, $1, "%064d")}ge;
+    $b =~ s/"duration_ns":[0-9]+/"duration_ns":0/g;
+    open(my $out, ">", $f) or die "$f: $!"; print $out $b; close $out;
+  }') || die "the scrub failed"
+find "$state" -type f -name '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9].*' | while IFS= read -r f; do
+  to=$(dirname "$f")/2026-01-01.${f##*.}
+  [ "$f" = "$to" ] || [ ! -e "$to" ] || die "two files of one day name: $f"
+  [ "$f" = "$to" ] || mv "$f" "$to"
+done
+
+# 4b. The chain, sealed again with the tag's own Seal where the tag has one.
+if grep -qs '^func Seal(' "$src"/internal/facts/ledger/*.go; then
+  module=$(sed -n 's/^module //p' "$gomod")
+  [ -n "$module" ] || die "go.mod names no module"
+  mkdir "$src/cmd/legacy-reseal"
+  sed "s|@MODULE@|$module|" >"$src/cmd/legacy-reseal/main.go" <<'EOF'
+package main
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+
+	"@MODULE@/internal/facts/ledger"
+)
+
+func main() {
+	for _, p := range os.Args[1:] {
+		if err := reseal(p); err != nil {
+			fmt.Fprintln(os.Stderr, p+":", err)
+			os.Exit(1)
+		}
+	}
+}
+
+// reseal seals the chained lines of the log at p again from Genesis, with this tree's Seal, and
+// holds the result to this tree's Verify. A log with no chained line is left as it is.
+func reseal(p string) error {
+	b, err := os.ReadFile(p)
+	if err != nil {
+		return err
+	}
+	var out []byte
+	prev, chained := ledger.Genesis, false
+	for line := range bytes.SplitSeq(bytes.TrimSuffix(b, []byte("\n")), []byte("\n")) {
+		var l ledger.Line
+		if err := json.Unmarshal(line, &l); err != nil {
+			return err
+		}
+		if l.Hash == "" {
+			if chained {
+				return errors.New("an unchained line after the chain began")
+			}
+			out = append(append(out, line...), '\n')
+			continue
+		}
+		chained = true
+		s, err := ledger.Seal(prev, l)
+		if err != nil {
+			return err
+		}
+		prev = s.Hash
+		j, err := json.Marshal(s)
+		if err != nil {
+			return err
+		}
+		out = append(append(out, j...), '\n')
+	}
+	if !chained {
+		return nil
+	}
+	rep, err := ledger.Verify(bytes.NewReader(out))
+	if err != nil {
+		return err
+	}
+	if rep.First != nil {
+		return fmt.Errorf("the sealed log fails the tag's own Verify at line %d", rep.First.Line)
+	}
+	return os.WriteFile(p, out, 0o600)
+}
+EOF
+  (cd "$src" && GOTOOLCHAIN=$toolchain CGO_ENABLED=0 GOFLAGS=-mod=readonly GOPROXY=off go build -trimpath -o "$work/bin/reseal" ./cmd/legacy-reseal) ||
+    die "the tag holds its own Seal but the program that seals its log again did not build (its Verify, its Line or a module the cache lacks): refused"
+  logs=$work/logs
+  find "$state" -type f -name runs.jsonl >"$logs"
+  while IFS= read -r f; do
+    "$work/bin/reseal" "$f" || die "the log does not seal again and verify under the tag's own code: refused"
+  done <"$logs"
+fi
+
+# 5. The folder, whole, and its MANIFEST. sha256sum on Linux, shasum on macOS.
+sha256() { if command -v sha256sum >/dev/null; then sha256sum | cut -d' ' -f1; else shasum -a 256 | cut -d' ' -f1; fi; }
+(cd "$state" && find . -type f | sed 's|^\./||' | sort | while IFS= read -r f; do
+  printf '%s  %s\n' "$(sha256 <"$f")" "$f"
+done) >"$work/MANIFEST"
+mv "$work/MANIFEST" "$state/MANIFEST"
+mkdir -p "$out"
+rm -rf "${out:?}/$tag.new"
+cp -R "$state" "$out/$tag.new"
+rm -rf "${out:?}/$tag"
+mv "$out/$tag.new" "$out/$tag"
+echo "legacy-fixture: $tag: $(grep -c . "$out/$tag/MANIFEST") files in $out/$tag (built with $toolchain)"

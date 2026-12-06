@@ -1,0 +1,2 @@
+# cli/cmd test files that may still import internal/launcher, one file name
+# per line. The list only shrinks.

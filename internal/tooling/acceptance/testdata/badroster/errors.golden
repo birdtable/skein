@@ -1,0 +1,96 @@
+=== 1. misspelt key in skein.toml (skein.toml)
+exit 0
+--- stdout
+ok  4 agents, 2 teams, 4 kinds, depth 3
+run logs  acme/hq:docs/runs  [runs]
+  jobs  heavy-test catches none of the scripts read
+  warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+--- stderr
+warning: skein.toml:7: capp is not a key skein knows. Did you mean cap?
+warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+=== 2. misspelt key in a kind (kinds/builder.toml)
+exit 0
+--- stdout
+ok  4 agents, 2 teams, 4 kinds, depth 3
+run logs  acme/hq:docs/runs  [runs]
+  jobs  heavy-test catches none of the scripts read
+  warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+--- stderr
+warning: kinds/builder.toml:1: modell is not a key skein knows. Did you mean model?
+warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+=== 3. misspelt key in an agent (agents/web-builder.toml)
+exit 0
+--- stdout
+ok  4 agents, 2 teams, 4 kinds, depth 3
+run logs  acme/hq:docs/runs  [runs]
+  jobs  heavy-test catches none of the scripts read
+  warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+--- stderr
+warning: agents/web-builder.toml:1: contxt is not a key skein knows. Did you mean context?
+warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+=== 4. misspelt key in machine.toml (xdg/skein/machine.toml)
+exit 0
+--- stdout
+ok  4 agents, 2 teams, 4 kinds, depth 3
+run logs  acme/hq:docs/runs  [runs]
+  jobs  heavy-test catches none of the scripts read
+  warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+--- stderr
+warning: machine.toml:3: capp is not a key skein knows. Did you mean cap?
+warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+=== 5. wrong type for an integer (skein.toml)
+exit 1
+--- stdout
+--- stderr
+error: $ROOT/skein.toml:6: cap: cannot decode TOML string into struct field formation.Formation.Cap of type int
+=== 6. wrong type for a list (kinds/builder.toml)
+exit 1
+--- stdout
+--- stderr
+error: kinds/builder.toml:3: allow is a list of strings
+=== 7. wrong type for a duration (kinds/builder.toml)
+exit 1
+--- stdout
+--- stderr
+error: kinds/builder.toml:4: idle_timeout "soon" is not a time like 30m or 2h, or never
+=== 8. an unknown table (skein.toml)
+exit 0
+--- stdout
+ok  4 agents, 2 teams, 4 kinds, depth 3
+run logs  acme/hq:docs/runs  [runs]
+  jobs  heavy-test catches none of the scripts read
+  warning: jobs: acme/hq's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+  warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
+--- stderr
+warning: skein.toml:49: widgets is not a key skein knows
+warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
+=== 9. a repeated agent (skein.toml)
+exit 1
+--- stdout
+--- stderr
+error: $ROOT/skein.toml:48: key hub is already defined
+=== 10. a bad name (skein.toml)
+exit 1
+--- stdout
+--- stderr
+error: $ROOT/skein.toml:48: agent name "Builder 3!" is not a name skein can give a session
+=== 11. a missing file (no file)
+exit 1
+--- stdout
+--- stderr
+error: $ROOT/nowhere/skein.toml does not exist: name a roster that does with --file, or run skein from a fleet folder
+       skein knows no fleet yet: skein init makes one
+=== 12. a file over the size cap (skein.toml)
+exit 1
+--- stdout
+--- stderr
+error: skein.toml: 1049758 bytes, more than the 1048576 a config file may hold

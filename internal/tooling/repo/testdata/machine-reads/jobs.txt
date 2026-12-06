@@ -1,0 +1,10 @@
+# package internal/jobs
+# Each read of the machine in this package's tests, outside a machine place: only able to go down (TestOnlyMachineTestsReadTheMachine).
+stop_test.go /proc
+stop_test.go /proc
+stop_test.go /proc
+stop_test.go /proc
+stop_test.go /proc
+stop_test.go exec.Command
+stop_test.go time.Since
+stopcmd_test.go /proc

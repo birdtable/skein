@@ -1,0 +1,17 @@
+add.go config.AgentsDir
+add.go config.AgentsDir
+add.go config.AgentsDir
+add.go config.AgentsDir
+add.go config.AgentsDir
+add.go config.CheckSetting
+add.go config.KindTemplate
+add.go config.KindsDir
+add.go config.KindsDir
+add.go config.KindsDir
+add.go config.KindsDir
+add.go config.Starter
+add.go config.Tree
+add.go config.Tree
+add.go formation.Operator
+add.go formation.Operator
+add.go formation.Parse

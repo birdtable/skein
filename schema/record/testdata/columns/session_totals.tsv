@@ -1,0 +1,19 @@
+# name	type	nullable	key
+# as today: internal/index/testdata/schema.sql (auxiliary)
+session_id	text	no	1
+model	text	no	2
+tokens_in	integer	no	0
+tokens_out	integer	no	0
+thinking	integer	no	0
+cache_read	integer	no	0
+cache_write	integer	no	0
+web_searches	integer	no	0
+cost_usd	real	yes	0
+lines_added	integer	yes	0
+lines_removed	integer	yes	0
+api_ms	integer	yes	0
+api_ms_no_retry	integer	yes	0
+tool_ms	integer	yes	0
+at	integer	no	0
+source_id	integer	no	0
+at_offset	integer	no	0

@@ -1,0 +1,4 @@
+go test fuzz v1
+[]byte("hash seed")
+uint32(1097)
+byte('\x01')

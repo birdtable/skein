@@ -1,0 +1,4 @@
+ticket	ended	ref	ended_at
+acme/acme#1	merged	c0ffee1	1795144800000
+acme/acme#4	pr_opened	pr-14	1795141800000
+acme/acme#9	refused	runs:3	1795133400000

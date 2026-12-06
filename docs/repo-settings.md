@@ -1,0 +1,101 @@
+# The repo's settings on GitHub
+
+What `birdtable/skein` is set to. GitHub holds these, not the tree, so this list is what the
+repo is checked against, and anyone can read them back with the calls under each heading. The
+workflows they name are in `.github/workflows`.
+
+## The test cycle
+
+Each test runs at the stage where it can find something:
+
+| Stage | What runs | Where |
+|---|---|---|
+| Commit and push | static checks of seconds, never a test | the hooks, on the machine that pushes |
+| A builder's pull request | `test`: go test without race, then the race list (`gate/race.txt`) under it; `static`: gofmt, vet, lint, actionlint, the modules, and the vulnerabilities and licences when the modules change | `test.yml`, ubuntu |
+| A drain's pull request | the same, and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when all three pass, `proved` records the tree | `test.yml`, ubuntu |
+| A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
+| The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
+| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
+| On a pull request's label | `ci:os` Windows and macOS, `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
+
+## Merges
+
+Squash merges only, so main's history is one commit for each pull request, and that commit's
+message is the pull request's title and body, which `public-text.yml` has read.
+
+| Setting | Value |
+|---|---|
+| `allow_squash_merge` | true |
+| `allow_merge_commit` | false |
+| `allow_rebase_merge` | false |
+| `squash_merge_commit_title` | `PR_TITLE` |
+| `squash_merge_commit_message` | `PR_BODY` |
+| `delete_branch_on_merge` | true |
+| `has_wiki` | false |
+
+Read back: `gh api repos/birdtable/skein --jq '{allow_squash_merge, allow_merge_commit,
+allow_rebase_merge, squash_merge_commit_title, squash_merge_commit_message,
+delete_branch_on_merge, has_wiki}'`.
+
+## Actions
+
+On, with every action pinned to a full commit sha, and a token that reads and approves nothing.
+The workflows set `permissions: contents: read` themselves. Only `verdict` also reads the runs
+and artifacts, the nightly's `report` writes issues and its `keeper` re-enables the schedule. The
+release sets `contents: write` for its own run alone.
+
+| Setting | Value |
+|---|---|
+| `enabled` | true |
+| `allowed_actions` | `all` |
+| `sha_pinning_required` | true |
+| `default_workflow_permissions` | `read` |
+| `can_approve_pull_request_reviews` | false |
+| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` runs only by hand |
+| Labels | `ci:os`, `ci:race-all`, `ci:full`; `nightly-long-runs` is made by the first night's report |
+
+Read back: `gh api repos/birdtable/skein/actions/permissions`,
+`gh api repos/birdtable/skein/actions/permissions/workflow`,
+`gh api repos/birdtable/skein/actions/variables/NIGHTLY` and `gh label list --repo birdtable/skein`.
+
+## The ruleset on main
+
+Named `main`, on the default branch, active, with no one to bypass it.
+
+- **No deletion and no force push** (`deletion`, `non_fast_forward`).
+- **Pull requests only** (`pull_request`): no direct push; no approval required, since the reviews
+  are the fleet's; squash the only merge method.
+- **Required checks** (`required_status_checks`). The branch must be up to date
+  with main before it merges (`strict_required_status_checks_policy`), so the tree the checks
+  proved is the tree main gets, and `verdict` finds its proof:
+  - `test`
+  - `static`
+  - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed)
+  - `public-text / public-text`
+- **Not required:** the Windows and macOS legs (`os (windows-latest)`, `os (macos-latest)`) and
+  `race-all`, which run on a label, and the nightly. They find what the platform did not give us;
+  they hold nothing.
+- **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
+  queue's `merge_group` with the drain's checks, but `public-text.yml` runs on pull requests alone
+  and would have to answer it first.
+
+Read back: `gh api repos/birdtable/skein/rulesets`, then
+`gh api repos/birdtable/skein/rulesets/<id>` for its rules.
+
+## The ruleset on tags
+
+Named `tags`, on `refs/tags/v*` and `refs/tags/**/v*`, active. A published Go version can never be
+withdrawn, so a version tag is never moved or deleted (`deletion`, `non_fast_forward`, `update`),
+and only the release makes one (`creation`, with the repository's admin role the one bypass: the
+hub pushes the tag `task release` made, docs/releasing.md). A tag's push runs `verdict` alone.
+
+## Security
+
+| Setting | Value |
+|---|---|
+| Private vulnerability reporting | on, the only route SECURITY.md names |
+| Secret scanning | on |
+| Secret scanning push protection | on |
+
+Read back: `gh api repos/birdtable/skein/private-vulnerability-reporting` and
+`gh api repos/birdtable/skein --jq .security_and_analysis`.

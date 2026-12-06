@@ -1,0 +1,4 @@
+cmd.go formation.Formation
+cmd.go formation.Load
+cmd.go formation.NoRosterError
+cmd.go registry.Read

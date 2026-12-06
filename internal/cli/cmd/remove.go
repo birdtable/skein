@@ -1,0 +1,256 @@
+package cmd
+
+// remove, downsize: one agent out of the roster, after its stand-down (R3),
+// and a team left with fewer than two agents back to solo, since a team of
+// one is no team. A dry run until --apply (R1). The workspace a launcher made
+// for it is archived, and its folder in skein's state is pruned as
+// an orphan's, unless it holds unsaved work (#3475); its worktree and its
+// agents/<name>.* stay, and are named.
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/go-files/write"
+
+	"github.com/birdtable/skein/internal/app/prune"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// RemoveOptions are remove's arguments.
+type RemoveOptions struct {
+	File string
+	Name string
+}
+
+// A shrink is what taking one agent out does to its team.
+type shrink struct {
+	// collapse is a team left with fewer than two agents: its table goes,
+	// and stay leaves it.
+	collapse bool
+	stay     []formation.Agent
+}
+
+// Remove takes o.Name out of the roster once it has stood down.
+func Remove(o RemoveOptions) int {
+	d, code := ReadFolders()
+	if code != 0 {
+		return code
+	}
+	t, code := loadTree(d, o.File)
+	if t == nil {
+		return code
+	}
+	f := t.Formation
+	a, ok := f.Agent(o.Name)
+	if !ok {
+		msg := fmt.Sprintf("%s is not an agent in %s", o.Name, t.Formation.Name())
+		if s := config.Nearest(o.Name, t.Agents()); s != "" {
+			msg += ". Did you mean " + s + "?"
+		}
+		return ending.As(ending.Usage, ui.Die("%s", msg))
+	}
+	sh, why := removeRefusal(f, a)
+	if why != "" {
+		return ending.As(ending.Usage, ui.Die("%s", why))
+	}
+	ctx := context.Background()
+	tg := target(d, f, a)
+	s := Life.Settled(ctx, tg)
+	if code := settledOrRefuse(a.Name, s); code != 0 {
+		return code
+	}
+	src, err := os.ReadFile(o.File)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("could not read %s: %v", ui.Name(o.File), err))
+	}
+	next, err := shrunk(src, f, a, sh)
+	if err != nil {
+		return ending.As(ending.Usage, ui.Die("%s", err))
+	}
+	after, code := loadNext(d, o.File, next)
+	if after == nil {
+		return code
+	}
+
+	if s.Running {
+		con.Change("stop %s  through its stand-down first: its work committed and pushed, or it stays (R3)", a.Name)
+	}
+	con.Change("remove %s from %s  %s", a.Name, t.Formation.Name(), formation.EntryText(src, a.Name))
+	if sh.collapse {
+		con.Change("remove [teams.%s] from %s  fewer than two agents are no team, and a team of one has no lead", a.Team, t.Formation.Name())
+		for _, b := range sh.stay {
+			con.Change("set %s's team in %s  %s", b.Name, t.Formation.Name(), formation.EntryText(next, b.Name))
+		}
+	}
+	keeps(d, t, after, sh.stay)
+	gone := removedOrphans(ctx, d, t, after, a.Name)
+	for _, o := range gone {
+		if o.Live && s.Running {
+			con.Change("archive %s  the %s workspace of %s, once it has stood down", o.Name, o.Launcher, a.Name)
+			continue
+		}
+		planOrphan(o)
+	}
+	if left := leftBehind(t, tg); len(left) > 0 {
+		con.Info("left as they are, for a person to delete when nothing needs them: %s", strings.Join(left, "; "))
+	}
+	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
+	if con.DryRun() {
+		pruneSaid(a.Name, false)(prune.ForRemoved(ctx, a.Name, deps))
+		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {remove} "+a.Name+" --apply"))))
+	}
+	if s.Running {
+		tg.Hold = true
+		if err := Life.StandDown(ctx, tg); err != nil {
+			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s could not stand down, so it runs on and stays in the roster: %v", a.Name, err))))
+		}
+		if code := settledOrRefuse(a.Name, Life.Settled(ctx, tg)); code != 0 {
+			return code
+		}
+	}
+	if err := write.File(o.File, next, write.KeepMode()); err != nil {
+		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
+	}
+	clearAccountBy(d, f.Project, a.Name)
+	// A stand-down's close has retired its workspace already; an agent that
+	// was not running still has one.
+	if l, err := projectLaunchers(d, t); err == nil {
+		failed := archiveOrphans(ctx, l, f.Project, removedOrphans(ctx, d, t, after, a.Name))
+		for _, why := range failed {
+			con.Info("%s", con.Attn(why))
+		}
+	}
+	pruneSaid(a.Name, true)(prune.ForRemoved(ctx, a.Name, deps))
+	what := fmt.Sprintf("removed %s; %s left in the roster", a.Name, plural(len(after.Formation.Agents), "agent is", "agents are"))
+	if sh.collapse && len(sh.stay) == 1 {
+		what += ", and " + sh.stay[0].Name + " is solo again"
+	}
+	return ui.End(ui.Done(what))
+}
+
+// removedOrphans are what t's launchers made for agent, once after, the
+// roster without it, no longer declares it. One that can't be read is said
+// and none is archived.
+func removedOrphans(ctx context.Context, d paths.Dirs, t, after *config.Tree, agent string) []spec.Orphan {
+	found, _, err := orphansOf(ctx, d, t, declaredIn(after))
+	if err != nil {
+		con.Info("%s", con.Attn(fmt.Sprintf("%s's workspace could not be read, so it is left: %v", agent, err)))
+		return nil
+	}
+	return slices.DeleteFunc(found, func(o spec.Orphan) bool { return o.Agent != agent })
+}
+
+// settledOrRefuse is 0 when s lets the agent go: nothing unsaved and
+// nothing unread. A running agent is the stand-down's to settle.
+func settledOrRefuse(name string, s Settle) int {
+	switch {
+	case s.Unread != "":
+		return ending.As(ending.Failed, ui.Die("could not tell whether %s can stand down clean, so it stays (R5): %s", name, s.Unread))
+	case len(s.Unsaved) > 0:
+		for _, u := range s.Unsaved {
+			con.Info("%s", u)
+		}
+		return ending.As(ending.Refused, ui.End(ui.Refused(name+" has work that is not saved, so it stays in the roster (R3)")))
+	}
+	return 0
+}
+
+// removeRefusal is what taking a out does to its team, or why it can't go.
+func removeRefusal(f *formation.Formation, a formation.Agent) (shrink, string) {
+	var sh shrink
+	if !a.Entry() {
+		return sh, fmt.Sprintf("%s is an [[agent]] block, and remove edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest"))
+	}
+	if a.Team != "" {
+		for _, b := range f.Agents {
+			if b.Team == a.Team && b.Name != a.Name {
+				sh.stay = append(sh.stay, b)
+			}
+		}
+		sh.collapse = len(sh.stay) < 2
+		if !sh.collapse && f.Teams[a.Team].Lead == a.Name {
+			return sh, fmt.Sprintf("%s is team %s's lead, and %d agents stay on it: make another of them [teams.%s]'s lead first",
+				a.Name, a.Team, len(sh.stay), a.Team)
+		}
+	}
+	if !sh.collapse {
+		sh.stay = nil
+	}
+	var kids []string
+	for _, b := range f.Agents {
+		if b.ReportsTo != a.Name {
+			continue
+		}
+		if sh.collapse && len(sh.stay) == 1 && sh.stay[0].Name == b.Name {
+			continue // the one who stays leaves the team, and its lead with it
+		}
+		kids = append(kids, b.Name)
+	}
+	if len(kids) > 0 {
+		verb, them := "report", "them"
+		if len(kids) == 1 {
+			verb, them = "reports", "it"
+		}
+		return sh, fmt.Sprintf("%s %s to %s: give %s another reports_to first", strings.Join(kids, ", "), verb, a.Name, them)
+	}
+	for _, b := range sh.stay {
+		if !b.Entry() {
+			return sh, fmt.Sprintf("%s would leave team %s, and is an [[agent]] block: %s first", b.Name, a.Team, names.Expand(names.Tool+" {check} --suggest"))
+		}
+	}
+	return sh, ""
+}
+
+// shrunk is src without a, and with its team gone when it collapses.
+func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([]byte, error) {
+	next, err := formation.RemoveEntry(src, a.Name)
+	if err != nil || !sh.collapse {
+		return next, err
+	}
+	if next, err = formation.RemoveTeam(next, a.Team); err != nil {
+		return nil, err
+	}
+	for _, b := range sh.stay {
+		unset := []string{"team"}
+		if b.ReportsTo == a.Name || (b.ReportsTo != "" && b.ReportsTo == f.Teams[a.Team].Lead) {
+			unset = append(unset, "reports_to")
+		}
+		if next, err = formation.SetEntry(next, b.Name, nil, unset...); err != nil {
+			return nil, err
+		}
+	}
+	return next, nil
+}
+
+// leftBehind is what of t's agent remove leaves where it is: its own config
+// files and its worktree.
+func leftBehind(tree *config.Tree, t Target) []string {
+	var out []string
+	for _, ext := range []string{".toml", ".md"} {
+		p := filepath.Join(tree.Dir(), config.AgentsDir, t.Agent.Name+ext)
+		if _, err := os.Stat(p); err == nil {
+			out = append(out, config.AgentsDir+"/"+t.Agent.Name+ext)
+		}
+	}
+	kind := filepath.Join(tree.Dir(), config.KindsDir, t.Agent.Role+".toml")
+	if _, err := os.Stat(kind); err == nil && len(tree.Formation.Agents) > 0 && !slices.ContainsFunc(tree.Formation.Agents, func(b formation.Agent) bool {
+		return b.Name != t.Agent.Name && b.Role == t.Agent.Role
+	}) {
+		out = append(out, config.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
+	}
+	if _, err := os.Stat(t.Dir); err == nil {
+		out = append(out, "its worktree "+ui.Name(t.Dir))
+	}
+	return out
+}

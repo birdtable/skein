@@ -1,0 +1,21 @@
+# package internal/tooling/repo
+# Each read of the machine in this package's tests, outside a machine place: only able to go down (TestOnlyMachineTestsReadTheMachine).
+gitenv_test.go exec.CommandContext
+gitenv_test.go exec.CommandContext
+gitenv_test.go exec.CommandContext
+gitenv_test.go exec.LookPath
+golist_test.go exec.Command
+killpattern_test.go exec.Command
+killpattern_test.go exec.Command
+killpattern_test.go exec.Command
+machinereads_test.go /proc
+machinereads_test.go /proc
+machinereads_test.go /proc
+machinereads_test.go /proc
+release_test.go exec.Command
+release_test.go exec.LookPath
+secrets_test.go exec.Command
+secrets_test.go exec.CommandContext
+version_test.go exec.Command
+version_test.go exec.Command
+version_test.go exec.LookPath

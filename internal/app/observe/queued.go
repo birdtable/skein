@@ -1,0 +1,52 @@
+package observe
+
+import (
+	"strings"
+
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
+)
+
+// MarkQueued says queued, with the plan's reason, of each row of project's
+// whose hold the ledger under d says still stands: plan queued it, and
+// nothing has started it since. It read as how its last run ended, stopped
+// unexpectedly or exited, while plan said "queued 1st: cap 4 reached"
+// (G-353). Status's own read alone: the plan's report keeps the run's end,
+// which its restart reads. A person's stop, a live session, an unread state
+// and a pane the launcher read are left as they are, and so is every row
+// while the ledger is unread. row is a row's name, and its state, why and
+// note to write in place.
+func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (name string, state, why, note *string)) {
+	lines, _, err := ledger.Read(d, project)
+	if err != nil {
+		return
+	}
+	for i := range rows {
+		name, st, why, note := row(&rows[i])
+		switch contract.State(*st) {
+		case contract.StoppedUnexpectedly, contract.Exited, contract.NotStarted:
+		default:
+			continue
+		}
+		if hold, ok := ledger.Holding(lines, name); ok {
+			*st, *why, *note = string(contract.Queued), QueuedWhy(hold.Reason), ""
+		}
+	}
+}
+
+// QueuedWhy is a queued agent's why, from the reason of the hold the ledger
+// says stands: "queued until <when>" for an account's limit, else "queued:
+// <the plan's reason>", the words plan printed when it queued it. "" for no
+// reason. Status and the view say it alike.
+func QueuedWhy(reason string) string {
+	if rest, limit := strings.CutPrefix(reason, guard.LimitMark); limit {
+		rest, _, _ = strings.Cut(rest, ", and ")
+		return "queued until " + rest
+	}
+	if reason != "" {
+		return "queued: " + reason
+	}
+	return ""
+}

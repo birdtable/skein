@@ -1,0 +1,18 @@
+# Written by skein for a project's watch: skein edits and removes no unit without this line.
+[Unit]
+Description=skein watch, skein-watch-acme.service
+
+[Service]
+Type=simple
+WorkingDirectory=/w/a b
+ExecStart="/opt/my tools/skein" up --apply --watch --foreground --file "/w/a b/skein.toml" --log /s/skein/acme/watch.log
+Environment="ODD=50%% \"off\" $HOME"
+Environment="PATH=/opt/my tools:/usr/bin"
+Environment=XDG_STATE_HOME=/s
+StandardOutput=append:/s/skein/acme/watch.crash.log
+StandardError=append:/s/skein/acme/watch.crash.log
+Restart=on-failure
+RestartSec=60
+
+[Install]
+WantedBy=default.target

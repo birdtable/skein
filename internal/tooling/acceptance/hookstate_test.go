@@ -1,0 +1,149 @@
+package acceptance
+
+import (
+	"encoding/json"
+	"fmt"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// An agent's state is its hook events' first,
+// as R5 says. A prompt the hook records shows as working in status --json
+// and in the view's snapshot, from source hook, while Claude's own list
+// still says idle. With the spool removed both fall back to the list, and
+// with the list unread to the records, and say which.
+//
+// What it costs when this fails: status and the view show the list's word,
+// which lags the session, and the hooks skein installs in every session are
+// written and never read.
+func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testing.T) {
+	t.Parallel()
+	dir, env, run := grown(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	ops := t.TempDir()
+	const sid = "dddddddd-2222-4222-8222-222222222222"
+	home := env["CLAUDE_CONFIG_DIR"]
+	session := fmt.Sprintf(`{"sessionId":%q,"pid":%d,"cwd":%q,"name":"ops","kind":"interactive","status":"idle","startedAt":1}`, sid, os.Getpid(), ops)
+	if err := os.WriteFile(filepath.Join(home, "fake-agents.json"), []byte("["+session+"]"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if r := run("adopt", "ops", "--as", "builder", "--dir", "--apply"); r.Code != 0 {
+		t.Fatalf("adopt: exit %d:\n%s", r.Code, r.Out())
+	}
+	builder := func(step string) (string, string) {
+		t.Helper()
+		r := run("status", "--json")
+		var s struct {
+			Agents []struct{ Name, State, Source string }
+		}
+		if err := json.Unmarshal([]byte(r.Stdout), &s); err != nil {
+			t.Fatalf("%s: status --json: exit %d: %v\n%s", step, r.Code, err, r.Out())
+		}
+		for _, a := range s.Agents {
+			if a.Name == "builder" {
+				return a.State, a.Source
+			}
+		}
+		t.Fatalf("%s: no builder in %s", step, r.Stdout)
+		return "", ""
+	}
+	if st, src := builder("before the hook"); st != "idle" || src != "list" {
+		t.Errorf("before any hook event: %s from %q, want idle from the list", st, src)
+	}
+
+	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
+	for k, v := range env {
+		hook[k] = v
+	}
+	in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": "UserPromptSubmit", "prompt": "go"}`, sid, ops)
+	if r := clitest.RunStdin(t, t.TempDir(), hook, in, "hook", "claude", "UserPromptSubmit"); r.Code != 0 {
+		t.Fatalf("the hook: exit %d:\n%s", r.Code, r.Out())
+	}
+	if st, src := builder("after the hook"); st != "working" || src != "hook" {
+		t.Errorf("after a prompt the hook recorded: %s from %q, want working from the hook", st, src)
+	}
+	if st, src := snapshotState(t, dir, env); st != "working" || src != "hook" {
+		t.Errorf("the view, after the hook: %s from %q, want working from the hook", st, src)
+	}
+
+	if err := os.RemoveAll(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")); err != nil {
+		t.Fatal(err)
+	}
+	if st, src := builder("no spool"); st != "idle" || src != "list" {
+		t.Errorf("with the spool removed: %s from %q, want idle from the list", st, src)
+	}
+	if st, src := snapshotState(t, dir, env); st != "idle" || src != "list" {
+		t.Errorf("the view, with the spool removed: %s from %q, want idle from the list", st, src)
+	}
+
+	listFailsRecordStays(t, home, sid, ops)
+	if st, src := builder("no list"); st != "idle" || src != "record" {
+		t.Errorf("with the list unread: %s from %q, want idle from the records", st, src)
+	}
+	if st, src := snapshotState(t, dir, env); st != "idle" || src != "record" {
+		t.Errorf("the view, with the list unread: %s from %q, want idle from the records", st, src)
+	}
+}
+
+// listFailsRecordStays makes the fake claude's list fail, and leaves the
+// session's record in its place, for this process, so it reads as alive.
+func listFailsRecordStays(t *testing.T, home, sid, cwd string) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(home, "fake-mode"), []byte("fail"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Join(home, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	record := fmt.Sprintf(`{"sessionId":%q,"pid":%d,"cwd":%q,"name":"ops","kind":"interactive","status":"idle","startedAt":1,"statusUpdatedAt":1}`, sid, os.Getpid(), cwd)
+	if err := os.WriteFile(filepath.Join(home, "sessions", fmt.Sprintf("%d.json", os.Getpid())), []byte(record), 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// snapshotState is builder's state in the view's snapshot of tidy, and the
+// source it names, from a view started in dir and stopped.
+func snapshotState(t *testing.T, dir string, env map[string]string) (string, string) {
+	t.Helper()
+	addr := freeAddr(t)
+	p := clitest.Start(t, dir, env, "view", "--addr", addr)
+	defer p.Stop()
+	var snap struct {
+		Agents []struct {
+			Name, State string
+			Source      *string `json:"stateSource"`
+		} `json:"agents"`
+	}
+	for i := 0; ; i++ {
+		resp, err := http.Get("http://" + addr + "/api/v1/p/tidy/snapshot") //nolint:noctx // the binary under test, on loopback
+		if err == nil {
+			err = json.NewDecoder(resp.Body).Decode(&snap)
+			_ = resp.Body.Close()
+			if err == nil && resp.StatusCode == http.StatusOK {
+				break
+			}
+		}
+		if i > 200 {
+			t.Fatalf("the view never answered the snapshot: %v\n%s", err, p.Out())
+		}
+		time.Sleep(50 * time.Millisecond)
+	}
+	for _, a := range snap.Agents {
+		if a.Name == "builder" {
+			src := ""
+			if a.Source != nil {
+				src = *a.Source
+			}
+			return a.State, src
+		}
+	}
+	t.Fatalf("no builder in the snapshot: %+v", snap.Agents)
+	return "", ""
+}

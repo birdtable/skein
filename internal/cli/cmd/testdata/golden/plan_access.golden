@@ -1,0 +1,13 @@
+plan acme: 0 to start, 0 queued, 0 left as they are, 12 blocked
+  finding      git: me/acme: no access (ls-remote: Authentication failed); where it's set: the machine's git credential helper (osxkeychain) for github.com
+  blocked      builder-1           see git: me/acme
+  blocked      builder-2           see git: me/acme
+  blocked      builder-3           see git: me/acme
+  blocked      builder-4           see git: me/acme
+  blocked      builder-5           see git: me/acme
+  blocked      builder-6           see git: me/acme
+  blocked      builder-7           see git: me/acme
+  blocked      builder-8           see git: me/acme
+  blocked      builder-9           see git: me/acme
+  blocked      builder-10          see git: me/acme
+  blocked      reviewer-1 … reviewer-2 agents folder: not writable: nothing starts there  (2 folded)

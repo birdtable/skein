@@ -1,0 +1,7 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "at": "2026-10-21T13:00:00Z",
+  "what": "agent",
+  "agent": "hub"
+}

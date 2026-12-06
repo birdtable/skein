@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>Label</key>
+	<string>dev.skein.acme</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>/usr/local/bin/skein</string>
+		<string>up</string>
+		<string>--apply</string>
+		<string>--watch</string>
+		<string>--foreground</string>
+		<string>--file</string>
+		<string>/w/a&amp;b/skein.toml</string>
+		<string>--log</string>
+		<string>/s/skein/acme/watch.log</string>
+	</array>
+	<key>WorkingDirectory</key>
+	<string>/w/a&amp;b</string>
+	<key>EnvironmentVariables</key>
+	<dict>
+		<key>PATH</key>
+		<string>/usr/local/bin:/usr/bin</string>
+		<key>XDG_STATE_HOME</key>
+		<string>/s</string>
+	</dict>
+	<key>StandardOutPath</key>
+	<string>/s/skein/acme/watch.crash.log</string>
+	<key>StandardErrorPath</key>
+	<string>/s/skein/acme/watch.crash.log</string>
+	<key>RunAtLoad</key>
+	<true/>
+	<key>KeepAlive</key>
+	<dict>
+		<key>SuccessfulExit</key>
+		<false/>
+	</dict>
+	<key>ThrottleInterval</key>
+	<integer>60</integer>
+</dict>
+</plist>

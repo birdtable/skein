@@ -1,0 +1,389 @@
+package hooks
+
+// The push and deploy gate's reads (7.2, R9): the line is matched against
+// what the roster gates (domain/gate), then the phase, the push's remote and
+// what the push carries are read only as far as the line needs them, and
+// handed to guard.Gate, which decides. What is read and what is recorded
+// stay here; what is decided is domain/guard's.
+
+import (
+	"context"
+	"fmt"
+	"path"
+	"path/filepath"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/gate"
+	"github.com/birdtable/skein/internal/domain/gate/dir"
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/phase"
+)
+
+// The words a guard's entry is called by, after PreToolUse on its line.
+const (
+	GuardGate   = "gate"
+	GuardAsk    = "ask"
+	decideAllow = "allow"
+)
+
+// A verdict is a guard's answer: deny with a reason, or let it through,
+// and whether the command was one the guard holds at all.
+type verdict struct {
+	deny   bool
+	reason string
+	held   bool   // a gated command or a question in a guarded phase: recorded either way
+	rule   string // the deny rule that refused, for status's count
+}
+
+// verdictOf is a guard's decision as the hook records and prints it.
+func verdictOf(v guard.Decision) verdict {
+	return verdict{deny: v.Deny, held: v.Held, reason: v.Reason}
+}
+
+// ctx is the context the hook handed in; the edge sets it before any guard runs.
+func (d Deps) ctx() context.Context { return d.Ctx }
+
+func (d Deps) now() time.Time {
+	if d.Now == nil {
+		return time.Now()
+	}
+	return d.Now()
+}
+
+// Guard runs the closed guard called name on in, which perr says could not
+// be read whole, and answers as a Reply: Deny is why the call is refused,
+// "" lets it through. An unknown name refuses, and anything a guard could
+// not read denies (R9). A session skein did not start is let through (R2).
+// A deny or a held call is recorded as a guard.decision line.
+func Guard(name string, in spec.Event, perr error, d Deps) spec.Reply {
+	if !d.Env.Skein() {
+		return spec.Reply{}
+	}
+	switch name {
+	case GuardAsk:
+		return Ask(in, perr, d)
+	case GuardGate:
+		return Gate(in, perr, d)
+	}
+	v := verdict{deny: true, reason: fmt.Sprintf("skein: no guard called %q, so this entry refuses", name)}
+	return v.answer(name, in, d)
+}
+
+// Gate is the push and deploy gate's answer to in: a deny rule of the
+// roster's first, then the gate. A deny or a held push is recorded.
+func Gate(in spec.Event, perr error, d Deps) spec.Reply {
+	var v verdict
+	if rule, why := ruleDenied(in, perr, d); why != "" {
+		v = verdict{deny: true, reason: why, rule: rule}
+	} else {
+		v = gateVerdict(in, perr, d)
+	}
+	return v.answer(GuardGate, in, d)
+}
+
+// answer records v as guard's decision when it denies or holds, and is the
+// Reply that refuses when it denies. A record that fails is dropped: the
+// answer stands (R9).
+func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
+	if v.deny || v.held {
+		decision := decideAllow
+		if v.deny {
+			decision = decideDeny
+		}
+		data := map[string]any{keyGuard: guard, keyDecision: decision, keyReason: v.reason, keyTool: in.Tool}
+		if v.rule != "" {
+			data["rule"] = v.rule
+		}
+		_ = RecordKind(d.ctx(), in, spool.GuardDecision, data, d) //nolint:errcheck // R9: fails open
+	}
+	if v.deny {
+		return spec.Reply{Deny: v.reason}
+	}
+	return spec.Reply{}
+}
+
+// gateVerdict is the push and deploy gate: it matches the line
+// against what the roster gates (domain/gate), reads the phase, the
+// push's remote and what the push carries only as far as the line needs
+// them, and hands them to guard.Gate, which decides; a held push to a
+// default branch then meets the landing rule.
+func gateVerdict(in spec.Event, perr error, d Deps) verdict {
+	g := guard.GateInput{Payload: perr, Tool: in.Tool, Command: in.Command}
+	if perr != nil || !guard.ReadsLine(in.Tool) {
+		return verdictOf(guard.Gate(g))
+	}
+	refused, repairs := rosterPushes(in, d)
+	if refused != "" {
+		return verdict{deny: true, held: true, reason: refused}
+	}
+	p, err := d.Load(d.Env.Project)
+	if err != nil {
+		if repairs {
+			return verdict{held: true, reason: "the roster could not be read, and this push carries one that loads"}
+		}
+		g.Roster = err
+		g.Rule, _, _ = gate.Gated(gate.Patterns(nil, err), in.Command) //nolint:errcheck // R9: an unreadable line is held below
+		return verdictOf(guard.Gate(g))
+	}
+	f := p.Tree.Formation
+	held, err := Rules(f)
+	if err != nil {
+		g.Roster = err
+	}
+	rule, words, lineErr := gate.Gated(gate.Patterns(held.Commands, err), in.Command)
+	g.Rule, g.Words = rule, words
+	if lineErr != nil {
+		g.Words = nil // a line no shell reads is held by its rule's literal words alone
+	}
+	if g.Rule == "" {
+		return verdict{}
+	}
+	g.Phase = guardPhase(d.readPhase(f))
+	if g.Phase.Configured && g.Phase.Err == nil {
+		readPush(&g, in, f, held.AllowPaths, d)
+	}
+	v := verdictOf(guard.Gate(g))
+	if v.deny {
+		return v
+	}
+	l := landVerdict(in, g.Words, f, held.AllowPaths, d)
+	if l.reason == "" {
+		return v
+	}
+	if v.reason != "" {
+		l.reason = v.reason + "; " + l.reason
+	}
+	l.held = true
+	return l
+}
+
+// readPush fills in what the gate reads of a held push: the repo its remote
+// names and the roster's, and, only when the phase holds that repo and the
+// gate names allow_paths, the paths the push carries.
+func readPush(g *guard.GateInput, in spec.Event, f *formation.Formation, allow []string, d Deps) {
+	if d.Remote != nil {
+		g.Remote, _ = d.Remote(d.ctx(), in.Cwd) //nolint:errcheck // an unread remote falls back to the roster repo
+	}
+	if a, ok := f.Agent(d.Env.Agent); ok {
+		g.Agent = a.Repo
+	}
+	if d.Outgoing != nil {
+		g.AllowPaths = allow
+	}
+	if g.Phase.RepoAllowed(g.Repo()) || !g.DocsPush() {
+		return
+	}
+	g.Carries, g.CarriesErr = d.Outgoing(d.ctx(), in.Cwd)
+}
+
+// readPhase is the phase now, fetched when the cache is stale: a guard
+// never takes a stale read.
+func (d Deps) readPhase(f *formation.Formation) phase.Reading {
+	src, err := d.Phase(f)
+	if err != nil {
+		return phase.Reading{Configured: f.Phase != nil, Err: err}
+	}
+	return phase.Read(d.ctx(), f, src, phase.Options{Fetch: true, Now: d.now, Dirs: d.Dirs})
+}
+
+// guardPhase is r as the guards read it.
+func guardPhase(r phase.Reading) guard.HookPhase {
+	return guard.HookPhase{Configured: r.Configured, Err: r.Err, Name: r.File.Phase, Decision: r.File.Decision, Unattended: r.Rules.Unattended, Ask: r.Rules.Ask, Repos: r.Rules.Repos}
+}
+
+// ruleDenied is the refusal of a Bash line that runs a command one of the
+// agent's deny rules names, and "" for any other call: the rule, the file
+// and line it is written on, the command of the line that matched, and its
+// why. The runtime refuses a launch-time rule with no reason, so the hook
+// answers first. It fails open: a payload, a roster or a line it can't read
+// says nothing here, the same rules were passed at launch, and the gate
+// still reads the line.
+func ruleDenied(in spec.Event, perr error, d Deps) (rule, reason string) {
+	if perr != nil || in.Tool != ToolBash || d.Load == nil {
+		return "", ""
+	}
+	p, err := d.Load(d.Env.Project)
+	if err != nil {
+		return "", ""
+	}
+	e, err := p.Tree.Resolve(d.Env.Agent)
+	if err != nil || len(e.Denies) == 0 {
+		return "", ""
+	}
+	cmds, err := gate.Commands(in.Command)
+	if err != nil {
+		return "", ""
+	}
+	for _, words := range cmds {
+		for _, r := range e.Denies {
+			pat, ok := gate.RulePattern(r.Rule)
+			if !ok || !gate.Match(prefixed(pat), words) {
+				continue
+			}
+			why := r.Why
+			if why == "" {
+				why = "the rule gives no why, so skein can't say what to run instead: ask your lead"
+			}
+			return r.Rule, fmt.Sprintf("skein: the roster denies %s (%s:%d deny), which %q matches: %s", r.Rule, r.File, r.Line, strings.Join(words, " "), why)
+		}
+	}
+	return "", ""
+}
+
+// prefixed is a deny rule's pattern as the gate's matcher takes it. The
+// runtime reads a trailing * as any rest of the line, "comment*" and
+// "push:*" too, where the matcher's globs stay within one word.
+func prefixed(pat string) string {
+	if p, ok := strings.CutSuffix(pat, ":*"); ok {
+		return p + " *"
+	}
+	if strings.HasSuffix(pat, "*") && !strings.HasSuffix(pat, " *") && pat != "*" {
+		return pat + " *"
+	}
+	return pat
+}
+
+// rosterPushes reads each push of the line that lands on a default branch.
+// refused is why one carries a roster that does not load, "" for none.
+// repairs is true when the line pushes only rosters that load, each from a
+// directory the line names for certain.
+func rosterPushes(in spec.Event, d Deps) (refused string, repairs bool) {
+	if d.PushedRoster == nil || d.Default == nil || !strings.Contains(in.Command, "push") {
+		return "", false
+	}
+	cmds, err := dir.Of(in.Command)
+	if err != nil {
+		return "", false
+	}
+	var t tally
+	for _, c := range cmds {
+		if path.Base(c.Words[0]) != "git" {
+			continue
+		}
+		t.commits = t.commits || slices.Contains(c.Words, "commit")
+		if i := slices.Index(c.Words, "push"); i > 0 {
+			if refused := t.push(in, c, c.Words[i:], d); refused != "" {
+				return refused, false
+			}
+		}
+	}
+	return "", t.loaded > 0 && t.other == 0
+}
+
+// tally is what a line's pushes were found to be: rosters that load, and
+// everything else.
+type tally struct {
+	commits       bool
+	loaded, other int
+}
+
+// push judges one git push of the line, whose words from "push" on are
+// words, and is why it is refused, "" when it is not.
+func (t *tally) push(in spec.Event, c dir.Command, words []string, d Deps) string {
+	at := c.Dir
+	if !filepath.IsAbs(at) {
+		at = filepath.Join(in.Cwd, at)
+	}
+	pushes, ok := gate.Pushes(append([]string{"git"}, words...))
+	def, err := d.Default(d.ctx(), at)
+	if c.Unknown != "" || !ok || err != nil {
+		t.other++
+		return ""
+	}
+	if len(pushes) == 0 {
+		pushes = []gate.Push{{Src: "HEAD", Dst: d.Branch(d.ctx(), at)}}
+	}
+	for _, p := range pushes {
+		if p.Dst != def || p.Src == "" {
+			t.other++
+			continue
+		}
+		switch fleet, err := d.PushedRoster(d.ctx(), d.Env.Project, at, p.Src, t.commits); {
+		case !fleet:
+			t.other++
+		case err != nil:
+			return fmt.Sprintf("skein gate: this push would put a roster that does not load on %s, so it is refused: %v", def, err)
+		case len(c.Maybe) > 0:
+			t.other++
+		default:
+			t.loaded++
+		}
+	}
+	return ""
+}
+
+// landWindow is how far back the run logs are read for a proof, as skein
+// proven reads.
+const landWindow = 3 * 24 * time.Hour
+
+// landVerdict is the gate's answer to a push in words, empty when it lands
+// nothing on the default branch or its tree has a verdict. Without
+// land_requires a landing with none is held only to be recorded; with it,
+// it is denied.
+func landVerdict(in spec.Event, words []string, f *formation.Formation, allow []string, d Deps) verdict {
+	if d.Default == nil || d.Recent == nil || d.Runs == nil {
+		return verdict{}
+	}
+	return verdictOf(guard.Land(readLand(in, words, f, allow, d)))
+}
+
+// readLand reads what guard.Land decides on: the pushes words make, the
+// default branch, the commits of each push to it, and, once any were read,
+// the run logs' proofs of their trees. It stops at what the rule cannot
+// pass: a push it cannot parse, or a default branch it cannot read.
+func readLand(in spec.Event, words []string, f *formation.Formation, allow []string, d Deps) guard.LandInput {
+	l := guard.LandInput{Strict: f.Gate != nil && f.Gate.LandRequires == formation.LandVerdict}
+	pushes, ok := gate.Pushes(words)
+	if !ok {
+		l.Unparsed = true
+		return l
+	}
+	if l.Default, l.DefaultErr = d.Default(d.ctx(), in.Cwd); l.DefaultErr != nil {
+		return l
+	}
+	if len(pushes) == 0 {
+		pushes = []gate.Push{{Src: "HEAD", Dst: d.Branch(d.ctx(), in.Cwd)}}
+	}
+	docsGate := len(allow) > 0
+	if docsGate {
+		l.AllowPaths = allow
+	}
+	var trees []string
+	for _, p := range pushes {
+		lp := guard.LandPush{Push: p}
+		if p.Dst != "" && p.Dst == l.Default && p.Src != "" {
+			lp.Commits, lp.Err = d.Recent(d.ctx(), in.Cwd, p.Src, guard.LandWalk)
+			if docsGate && d.Changed != nil {
+				lp.Carries, lp.CarriesErr = d.Changed(d.ctx(), in.Cwd, p.Src)
+			}
+			for _, c := range lp.Commits {
+				trees = append(trees, c.Tree)
+			}
+		}
+		l.Pushes = append(l.Pushes, lp)
+	}
+	if len(trees) > 0 {
+		l.Proven, l.ProofsErr = d.proven(f, trees)
+	}
+	return l
+}
+
+// proven is which of trees the run logs prove, and what could not be read.
+func (d Deps) proven(f *formation.Formation, trees []string) (map[string]bool, []string) {
+	if d.Proofs == nil {
+		return nil, []string{"the run logs were not handed in"}
+	}
+	proof, errs := d.Proofs(d.ctx(), f, d.now().Add(-landWindow), d.Runs)
+	got := map[string]bool{}
+	for _, t := range trees {
+		if proof(t) {
+			got[t] = true
+		}
+	}
+	return got, errs
+}

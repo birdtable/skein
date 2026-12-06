@@ -1,0 +1,21 @@
+# name	type	nullable	key
+id	text	no	1
+api_call_id	text	yes	0
+step_id	text	yes	0
+session_id	text	no	0
+at	integer	no	0
+tool	text	no	0
+mcp_server	text	yes	0
+target	text	yes	0
+target_sum	text	yes	0
+tagged	text	yes	0
+ok	integer	yes	0
+ended_at	integer	yes	0
+result_bytes	integer	yes	0
+spawned_session_id	text	yes	0
+decision_id	text	yes	0
+source_id	integer	no	0
+at_offset	integer	no	0
+# not in 12.2: the record adds them
+native	json	yes	0
+disputed	integer	no	0

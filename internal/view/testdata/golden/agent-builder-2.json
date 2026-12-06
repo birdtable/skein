@@ -1,0 +1,222 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "from": "2026-10-20T00:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "agent": {
+    "name": "builder-2",
+    "title": null,
+    "role": "builder",
+    "team": "shop",
+    "reportsTo": "shop-lead",
+    "kind": "declared",
+    "state": "unknown",
+    "why": "no live session, and the run ledger holds no start of it, so whether it stood down cleanly is not known",
+    "stateSource": null,
+    "since": null,
+    "responsibility": "The shop's tickets, one at a time, each gated before review.",
+    "assignment": null,
+    "task": null,
+    "model": "sonnet",
+    "account": null,
+    "home": null,
+    "context": {
+      "used": 26009,
+      "limit": 200000,
+      "compactions": 0,
+      "source": "transcript"
+    },
+    "heartbeat": 0,
+    "doing": null,
+    "last": {
+      "tool": "Bash",
+      "target": "go test ./...",
+      "summary": null,
+      "since": "2026-10-20T14:02:00Z",
+      "source": "transcript"
+    },
+    "open": {
+      "remoteControl": null,
+      "claude": null,
+      "superset": null
+    },
+    "usage": null,
+    "git": {
+      "path": "/acme-home/agents/builder-2",
+      "branch": "ticket-41",
+      "dirty": 3,
+      "unpushed": null,
+      "source": "git"
+    },
+    "config": null,
+    "background": {
+      "shells": 0,
+      "monitors": 0,
+      "workflows": 0,
+      "subagents": 0,
+      "source": "transcript"
+    },
+    "work": [],
+    "readOnly": false,
+    "session": null,
+    "stopsBy": null,
+    "turns": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ],
+    "today": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "annotations": null,
+    "card": null,
+    "ports": null,
+    "diskBytes": null,
+    "netKBps": null
+  },
+  "steps": [
+    {
+      "at": "2026-10-20T14:02:00Z",
+      "tool": "Bash",
+      "target": "go test ./...",
+      "ok": true,
+      "millis": 100
+    },
+    {
+      "at": "2026-10-20T14:01:00Z",
+      "tool": "Edit",
+      "target": "/acme-home/agents/builder-2/gate.go",
+      "ok": true,
+      "millis": 100
+    }
+  ],
+  "lifecycle": [
+    {
+      "at": "2026-10-20T14:00:00Z",
+      "agent": "builder-2",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    }
+  ],
+  "tokens": {
+    "window": {
+      "input": 18,
+      "output": 160,
+      "cacheRead": 51000,
+      "cacheWrite": 4000
+    },
+    "today": {
+      "input": 0,
+      "output": 0,
+      "cacheRead": 0,
+      "cacheWrite": 0
+    },
+    "buckets": [
+      {
+        "start": "2026-10-20T14:00:00Z",
+        "tokens": {
+          "input": 18,
+          "output": 160,
+          "cacheRead": 51000,
+          "cacheWrite": 4000
+        }
+      }
+    ],
+    "source": "transcript"
+  },
+  "leftOff": null,
+  "messages": [
+    {
+      "at": "2026-10-21T12:31:00Z",
+      "from": "hub",
+      "to": "builder-2",
+      "text": "Your gate on #41 is in the run log.",
+      "summary": null,
+      "provenance": "sent",
+      "delivered": false,
+      "sideways": true,
+      "outside": false,
+      "cost": null
+    }
+  ],
+  "mcp": [],
+  "background": [
+    {
+      "kind": "shell",
+      "what": "go test ./...",
+      "status": "unknown",
+      "start": "2026-10-20T14:02:00Z",
+      "end": null,
+      "tokens": null
+    }
+  ],
+  "process": [],
+  "unread": [
+    {
+      "what": "where it left off",
+      "source": "git",
+      "why": "the team run log's NOW line is not read (001)"
+    },
+    {
+      "what": "the spool",
+      "source": "hook",
+      "why": "no data: this project has no spool yet"
+    },
+    {
+      "what": "assignments",
+      "source": "runlog",
+      "why": "skein assign is not built (G-011)"
+    },
+    {
+      "what": "shop-lead's worktree",
+      "source": "git",
+      "why": "stat /acme-home/agents/shop-lead: no such file or directory"
+    },
+    {
+      "what": "shop-lead's footprint (pid 4250)",
+      "source": "proc",
+      "why": "the system did not give it"
+    },
+    {
+      "what": "builder-2's unpushed commits",
+      "source": "git",
+      "why": "the branch has no upstream, so what is unpushed is not known"
+    },
+    {
+      "what": "builder-3's worktree",
+      "source": "git",
+      "why": "stat /acme-home/agents/builder-3: no such file or directory"
+    }
+  ]
+}

@@ -1,0 +1,44 @@
+{
+  "openapi": "3.1.0",
+  "info": {"title": "acme fleet API", "version": "1.0.0"},
+  "paths": {
+    "/agents": {
+      "get": {
+        "summary": "list the agents",
+        "parameters": [
+          {"name": "limit", "in": "query", "schema": {"type": "integer", "minimum": 1}},
+          {"name": "project", "in": "query", "required": true, "schema": {"type": "string"}}
+        ],
+        "responses": {
+          "200": {"description": "the agents", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/AgentList"}}}},
+          "404": {"description": "no such project"}
+        }
+      },
+      "post": {
+        "requestBody": {"required": true, "content": {"application/json": {"schema": {"$ref": "#/components/schemas/NewAgent"}}}},
+        "responses": {"201": {"description": "made", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Agent"}}}}}
+      }
+    },
+    "/agents/{name}": {
+      "parameters": [{"name": "name", "in": "path", "required": true, "schema": {"type": "string"}}],
+      "get": {
+        "responses": {"200": {"description": "one agent", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/Agent"}}}}}
+      },
+      "delete": {"responses": {"204": {"description": "gone"}}}
+    },
+    "/health": {
+      "get": {"responses": {"200": {"description": "ok"}}}
+    }
+  },
+  "components": {
+    "schemas": {
+      "Agent": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}, "state": {"type": "string"}, "kind": {"type": "string"}}
+      },
+      "AgentList": {"type": "array", "items": {"$ref": "#/components/schemas/Agent"}},
+      "NewAgent": {"type": "object", "required": ["name"], "properties": {"name": {"type": "string"}}}
+    }
+  }
+}

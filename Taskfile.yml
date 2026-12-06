@@ -1,0 +1,1186 @@
+# skein's gates as go-task runs them (#3450): go tool -modfile=tools/task.mod task <tier>.
+# The tiers are pre-commit, pre-push, verify and release; each runs its own members and every
+# tier's before it, side by side, all of them past the first red, and then gate summary lists what
+# failed, cheapest first, and what was skipped and why. gate/members.yaml lists the members,
+# gate/budgets.yaml their limits. Each member calls its tool directly, or through hatch where
+# hatch holds the judgement (a test run's verdict, a time, the secrets). Nothing here needs
+# bash: go-task's own shell runs every line, and no line calls a file under scripts/.
+#
+# Each hook is one hatch hook line that runs pre-commit or pre-push here (#3450 B1); check,
+# verify and release-mac are a person's and e2e's, and run the tiers in the machine's slots.
+version: '3'
+
+# Each member's lines carry its name, and go-task prints its own commands only with -v.
+output: prefixed
+silent: true
+
+# Every git a member runs reads without optional locks: one stopped under index.lock leaves it,
+# and the next git add in that worktree refuses (B-486, #179). hatch hook sets it for a hook's task.
+env:
+  GIT_OPTIONAL_LOCKS: '0'
+
+vars:
+  MODULE: github.com/birdtable/skein
+  # Each is set from the command line for another run: a test's copy of this file runs its planted
+  # members with ROOT the clone (the tools and the helper) and the rest in its own folder.
+  ROOT: '{{.TASKFILE_DIR}}'
+  # A run inside another's names its own folder in its environment (SKEIN_GATE_DIR; a command
+  # line's var is not seen here): goreleaser's before hook runs task run IDS=licences inside
+  # smoke-install, and its reset emptied .tools/gate under the run that started it, taking
+  # smoke-install's start note and every result written so far.
+  OUT: '{{.ROOT}}/.tools/{{default "gate" .SKEIN_GATE_DIR}}'
+  BUDGETS: '{{.ROOT}}/gate/budgets.yaml'
+  MEMBERS: '{{.ROOT}}/gate/members.yaml'
+  GATE: '{{.ROOT}}/.tools/bin/gate{{exeExt}}'
+  GITLEAKS: '{{.ROOT}}/.tools/bin/gitleaks{{exeExt}}'
+  # go build's -overlay carrying the built page where the binary embeds it (B-719): build writes
+  # it, and .goreleaser.yaml's builds read it at this path.
+  PAGE: '{{.ROOT}}/.tools/page.overlay.json'
+  # hatch, gotestsum and golangci-lint, copied out of the shared build cache by tools-bin (#3816).
+  TOOLS: '{{.ROOT}}/.tools/bin'
+  NPM: npm
+  NODE: node
+  BASE: origin/main
+  # The test members' timeouts: A's numbers, or SKEIN_TEST_TIMEOUT and SKEIN_ACCEPT_TIMEOUT from a
+  # loaded machine's environment, never a commit (G-460); the release workflow sets 12m.
+  TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
+  ACCEPT_TIMEOUT: '{{default "60s" .SKEIN_ACCEPT_TIMEOUT}}'
+  # The race over every package (TESTALL: proof-go, release) takes the proof's timeout: on the
+  # Linux box it took 141 to 166 s at low load (25q), past 120 s.
+  RACE_TIMEOUT: '{{if .TESTALL}}{{default "10m" .SKEIN_ACCEPT_TIMEOUT}}{{else}}{{default "120s" .SKEIN_TEST_TIMEOUT}}{{end}}'
+  # linked-tmp's runs under a linked TMPDIR (B-670) take SKEIN_TEST_TIMEOUT too, 240 s when it is unset
+  # (25q's proof 4: a fixed 240 s ignored the machine's number).
+  LINKED_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
+  # linked-tmp's packages (B-670, #896): each whose code resolves a folder through its links
+  # (confine.Resolve, filepath.EvalSymlinks), and so reads a folder another way under a TMPDIR reached
+  # through one, and roster's and the index's folder guards (within), which compare folders as
+  # written. TestLinkedTmpRunsEveryPackageThatResolvesAFolder holds the list to the code, so a
+  # package that gains a guard, or moves, is not left out.
+  LINKED_PKGS: >-
+    ./internal/accounts ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
+    ./internal/adapters/launcher/superset
+    ./internal/adapters/runtime/claude ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
+    ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/index ./internal/jobs
+    ./internal/kernel/paths ./internal/registry ./internal/view/read
+  # The head check's runs (#3836) take it too, 240 s when it is unset, as linked-tmp's do.
+  HEAD_CHECK_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
+  # A member's time is not measured with the 1-minute load above the CPUs (R6).
+  LOAD: '{{numCPU}}'
+  ROW: '\{id: (?P<id>[a-z0-9-]+), limit: (?P<limit>[0-9.]+)'
+  EXCUSED: 'not measured: load'
+  # A push to main or of a v* tag, where the members marked full run too.
+  # hatch hook pre-push sets HATCH_HOOK_FULL to 1 for main and 0 for any other ref, and names each
+  # pushed ref in HATCH_HOOK_REFS as <sha>:<sha>:<the remote ref's name in hex>, so a tag is
+  # refs/tags/v in hex. SKEIN_PREPUSH=full forces it, and the release tier needs it (FULL=1).
+  TAG: ':726566732f746167732f76'
+  # A remote ref the hook cannot place under refs/ gets the full check (golden rule 9, carried from
+  # the old hook's test): HATCH_HOOK_REFS is <sha>:<sha>:<name in hex> triples joined by commas, and
+  # UNNAMED is set when fewer of them name refs/ (726566732f) than there are.
+  UNNAMED: >-
+    {{if and .HATCH_HOOK_REFS (lt (len (regexFindAll ":[0-9a-f]+:726566732f" .HATCH_HOOK_REFS -1)) (len (splitList "," .HATCH_HOOK_REFS)))}}1{{end}}
+  FULL: >-
+    {{if or (eq (default "" .HATCH_HOOK_FULL) "1") (contains .TAG (default "" .HATCH_HOOK_REFS))
+    (eq (default "" .SKEIN_PREPUSH) "full") .UNNAMED}}1{{end}}
+  # A drain branch's push (refs/heads/drain-*, #3450 fix 3b): gofmt and the secrets scan alone, as
+  # the old hook's check-drain script ran, since the drain's proof is its own check and each head it
+  # merges was checked at its own push. A main or v* ref in the same push is full: more, never less.
+  DRAINREF: ':726566732f68656164732f647261696e2d'
+  DRAIN: '{{if and (contains .DRAINREF (default "" .HATCH_HOOK_REFS)) (not .FULL)}}1{{end}}'
+  # A full push of a tree E2E proved with task verify skips the check (#195, #886):
+  # skein proven's line, and empty where skein is not installed or the tree is not proven.
+  PROVEN:
+    sh: >-
+      {{if and .FULL .HATCH_HOOK_REFS}}t=$(git rev-parse "HEAD^{tree}") && s=$(command -v "${SKEIN_BIN:-skein}") &&
+      p=$("$s" proven "$t" </dev/null 2>/dev/null) && echo "$p" || true{{end}}
+  # The head check's tooling/repo tier (#3836); a test's copy names its own package.
+  HEAD_REPO: ./internal/tooling/repo
+  # A proof's runs (#3838): go test over every package and the race on the three packages that
+  # panic under it on the Linux box, at the proof's timeout, and the folder its line is written to.
+  PROOF_TIMEOUT: '{{default "10m" .SKEIN_ACCEPT_TIMEOUT}}'
+  RACE3: ./internal/cli/cmd ./internal/hook ./internal/view/read
+  PROOF_OUT: '{{default (print .ROOT "/.tools/proof") .PROOF_OUT}}'
+  PROOF_LOAD: 'go -C {{.ROOT}} tool -modfile=tools/hatch.mod hatch budget --load --window 1 2>/dev/null || echo unread'
+  # The helper, its results folder and its members file.
+  G: '{{.GATE}} -out {{.OUT}} -members {{.MEMBERS}}'
+  # A child go-task of this Taskfile, and this run's paths for it (held, run). Every tier runs in
+  # one, at most WIDTH tasks at once (go-task's --concurrency): main's fixed width of 6 (#3450),
+  # or SKEIN_GATES. A tier of a dozen members at once timed its tests out on a loaded box.
+  WIDTH: '{{default "6" .SKEIN_GATES}}'
+  CHILD: '{{shellQuote .TASK_EXE}} --concurrency {{.WIDTH}} -t {{shellQuote .TASKFILE}}'
+  PASS: >-
+    ROOT={{shellQuote .ROOT}} OUT={{shellQuote .OUT}} MEMBERS={{shellQuote .MEMBERS}} BUDGETS={{shellQuote .BUDGETS}}
+    GATE={{shellQuote .GATE}} BASE={{shellQuote .BASE}} LOAD={{.LOAD}} NPM={{shellQuote .NPM}} NODE={{shellQuote .NODE}}{{if .PREBUILT}} PREBUILT=1{{end}}
+
+# The tool paths and the selection, shared by the tasks that need them and computed once a run.
+x-tools: &tools
+  HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
+  GOTESTSUM: '{{.TOOLS}}/gotestsum{{exeExt}}'
+x-select: &select
+  HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
+  GOTESTSUM: '{{.TOOLS}}/gotestsum{{exeExt}}'
+  FORK: {sh: 'git merge-base {{.BASE}} HEAD'}
+  CHANGED: {sh: 'git diff --name-only --no-renames {{.BASE}}...HEAD'}
+  # the changed files the tree still holds: lint vets folders, and a package the change deletes
+  # whole has none left to vet (go vet stops "directory not found")
+  KEPT: {sh: 'git diff --name-only --no-renames --diff-filter=d {{.BASE}}...HEAD'}
+  # lint's packages: the changed ones on a branch push, with their new lines; all on a full push,
+  # and all, every line, when the push changes lint's own config.
+  GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'
+  LINTALL: '{{if or .FULL (regexMatch "(?m)^[.]golangci" .CHANGED)}}yes{{end}}'
+  DIRS: >-
+    {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
+  SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'
+  ALL: {sh: go list ./...}
+  # gta lists the packages a change reaches (#3450 amendment 2). It loads every dependency's tests,
+  # which skein's go.mod does not require, so it reads a copy of go.mod in the git folder that go
+  # may write, never go.mod itself. It is handed the change as CHANGED reads it, from the fork
+  # point: its own -base reads a merge of main as the branch's, so a branch that merged a drain
+  # would test all the drain landed (#3450 fix 3b). A folder go.mod's ignore block names is left out
+  # of the change, as go mod edit reads the block: no pattern reaches its packages, and gta, asked
+  # for one, stops with "not found" (#1573's internal/tooling/differential, built only by path with
+  # its own modfile).
+  GOMOD: {sh: go mod edit -json}
+  UNIGNORED: >-
+    {{range (fromYaml .GOMOD).Ignore}}':!{{trimPrefix "./" .Path}}/' {{end}}
+  REACHED:
+    sh: >-
+      m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
+      c=$(git rev-parse --git-path skein-gta.changed) && git diff --name-only --no-renames --line-prefix="$PWD/" {{.BASE}}...HEAD
+      -- . {{.UNIGNORED}} > "$c" &&
+      GOFLAGS="-modfile=$m -mod=mod" $(go -C {{.ROOT}} tool -n -modfile=tools/gta.mod gta) -base {{.BASE}} -changed-files "$c" -include {{.MODULE}}/
+  # skein's policy, the paths gta cannot see (measured against testsel on 20 pushes, #3450):
+  # a build input means every package (.golangci.yml is lint's alone, above); a document or a
+  # change file reaches the tests that read the tree (git ls-files, and the register's); a change
+  # that reaches the binary reaches every package that builds it through clitest; a page change
+  # (site/) reaches the page's server and the README's screens' test, view/web and cli/cmd, as
+  # testsel had it.
+  EVERYTHING: '(?m)^(go\.(mod|sum)|tools/|internal/tooling/fixtures/)'
+  # The gate's own files and the release's and the secrets scan's config reach every package on a
+  # full push. On a branch push they reach the tests that name them (PATHREADERS, below: the gate's
+  # and tooling/repo's), as main's check-fast ran a Makefile change's own tests alone: every package
+  # is past a branch push's minute (B1's push, at load 27 and 61).
+  RUNNER: '(?m)^(Taskfile\.yml|gate/|hooks/|\.gitleaks\.toml|\.goreleaser\.yaml)'
+  DOCS: '(?m)(^docs/|^\.changes/|\.md$)'
+  READERS: {sh: "git grep -l -e ls-files -- '*_test.go' ':!*/testdata/*' || true"}
+  BUILDERS: {sh: "git grep -l -e 'internal/tooling/clitest\"' -- '*.go' ':!*/testdata/*' || true"}
+  # A file that is not Go reaches the test packages that name it, by its file name, as a test
+  # names it in a literal or in filepath.Join: #3824 changed gate/exemptions.yaml alone, which
+  # tooling/repo's test reads, and the branch push before this ran no package for it.
+  PATHREADERS:
+    sh: >-
+      for p in $(git diff --name-only --no-renames {{.BASE}}...HEAD); do case "$p" in *.go) ;;
+      *) git grep -l -F -e "${p##*/}" -- '*_test.go' ':!*/testdata/*' || true ;; esac; done
+  PKGLIST: >-
+    {{if or .TESTALL (regexMatch .EVERYTHING .CHANGED) (and .FULL (regexMatch .RUNNER .CHANGED))}}{{.ALL}}{{else}}{{.REACHED}}
+    {{range splitLines .PATHREADERS}}{{if .}}{{$.MODULE}}/{{dir .}} {{end}}{{end}}
+    {{if regexMatch "(?m)^site/" .CHANGED}}{{.MODULE}}/internal/surfaces/view/web {{.MODULE}}/internal/cli/cmd {{end}}
+    {{if regexMatch .DOCS .CHANGED}}{{.MODULE}}/internal/tooling/register
+    {{range splitLines .READERS}}{{if .}}{{$.MODULE}}/{{dir .}} {{end}}{{end}}{{end}}
+    {{if has (print .MODULE "/cmd/skein") (splitArgs .REACHED)}}{{.MODULE}}/internal/tooling/clitest
+    {{range splitLines .BUILDERS}}{{if .}}{{$.MODULE}}/{{dir .}} {{end}}{{end}}{{end}}{{end}}
+  # One line, each package once: go list and gta print one a line, and a command given the list
+  # as it is ran its first package alone and each next line as a program (25q's race, exit 127).
+  PKGS: '{{splitArgs .PKGLIST | uniq | join " "}}'
+  # The packages that read the machine run uncached (-count=1): the adapters, the binary's runners, the stand-ins,
+  # and the lists tooling/repo holds.
+  MACHINE_READS: {sh: "git grep -h -e '^# package ' -- internal/tooling/repo/testdata/machine-reads || true"}
+  LEGACY: {sh: "git grep -h -E '^[a-z][^ ]* adapters' -- internal/tooling/repo/testdata/legacy || true"}
+  # and each package with a test file under the build constraint machine, as test-set had it
+  MACHINE_TAGGED: {sh: "git grep -l -e '^//go:build machine' -- '*_test.go' ':!*/testdata/*' || true"}
+  MACHINE: >-
+    {{range splitLines .MACHINE_READS}}{{if .}}{{trimPrefix "# package " .}} {{end}}{{end}}
+    {{range splitLines .MACHINE_TAGGED}}{{if .}}{{dir .}} {{end}}{{end}}
+    {{range splitLines .LEGACY}}{{if .}}{{first (splitArgs .)}} {{end}}{{end}}
+  # tooling/repo is docs-tests' on a full push (its tests read every tracked file: minutes at load),
+  # and its os-code tests are a member of their own, on a full push too.
+  CACHEABLE: >-
+    {{range $p := splitArgs .PKGS | uniq}}{{$r := trimPrefix (print $.MODULE "/") $p}}{{if not (or
+    (regexMatch "^internal/(adapters|tooling/clitest|tooling/acceptance|tooling/standin)(/|$)" $r) (has $r (splitArgs $.MACHINE)) (eq $r "internal/tooling/repo"))}}{{$p}} {{end}}{{end}}
+  # The acceptance suite is accept's, never tests-machine's: whole, it takes about 80 s, past a
+  # test member's minute.
+  UNCACHED: >-
+    {{range $p := splitArgs .PKGS | uniq}}{{$r := trimPrefix (print $.MODULE "/") $p}}{{if and (ne $r "internal/tooling/acceptance") (ne $r "internal/tooling/repo") (or
+    (regexMatch "^internal/(adapters|tooling/clitest|tooling/standin)(/|$)" $r) (has $r (splitArgs $.MACHINE)))}}{{$p}} {{end}}{{end}}
+
+# The browser members': whether the change reaches the page (REACH, page or nopage), as
+# scripts/verify-set read it before #3450, and the heavy-test slot they take by themselves when no caller holds
+# it. A path the table does not name reaches the page, and so does an unread view.
+x-page: &page
+  HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
+  CHANGED: {sh: 'git diff --name-only --no-renames {{.BASE}}...HEAD'}
+  VIEWDEPS: {sh: 'go list -deps -f "{{"{{"}}if not .Standard{{"}}"}}{{"{{"}}.Dir{{"}}"}}{{"{{"}}end{{"}}"}}" ./internal/view/... || true'}
+  REACH: >-
+    {{$r := "nopage"}}{{if or (eq (default "" .SKEIN_VERIFY) "all") (not (trim .CHANGED))}}{{$r = "page"}}{{else}}{{range
+    splitLines .CHANGED}}{{if .}}{{if regexMatch "^(site/|e2e/|internal/view/|docs/images/|internal/cli/cmd/view|internal/surfaces/cli/root/|cmd/skein/)" .}}{{$r
+    = "page"}}{{else if regexMatch "([.]md$|^docs/|^skills/)" .}}{{else if regexMatch "^(internal/|cmd/)|[.]go$" .}}{{if or (not (trim $.VIEWDEPS))
+    (has (print $.TASKFILE_DIR "/" (dir .)) (splitLines $.VIEWDEPS))}}{{$r = "page"}}{{end}}{{else}}{{$r = "page"}}{{end}}{{end}}{{end}}{{end}}{{$r}}
+  SKEIN: '{{default "skein" .SKEIN_BIN}}'
+  JOBS: {sh: 's=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true'}
+  HEAVYJOB: '{{if and (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}'
+  # build's stamp: the tag git describe finds, v0.0.0-<commit> where none reaches, -dirty for
+  # changed tracked files, read with no optional lock (B-486).
+  COMMIT: {sh: 'git rev-parse --short=7 HEAD 2>/dev/null || echo none'}
+  VERSION:
+    sh: >-
+      d=$(git --no-optional-locks status --porcelain --untracked-files=no 2>/dev/null) && [ -n "$d" ] && d=-dirty || d=;
+      v=$(git describe --tags --match 'v*' --abbrev=7 2>/dev/null) || v=v0.0.0-$(git describe --always --abbrev=7 2>/dev/null || echo dev); echo "$v$d"
+
+tasks:
+  default:
+    desc: The tiers and the members
+    cmds: ['go tool -modfile=tools/task.mod task --list']
+
+  # What a hook, a person and e2e run. Each runs a tier in a child go-task, wrapped in the
+  # machine's slots (skein job) where machine.toml declares them; jobs.TaskSelfTaking holds that a wrapper never wraps one of them.
+  pre-commit:
+    desc: The commit tier, over what is staged, in about a second; it takes no slot
+    cmds: [task: tier-pre-commit]
+  pre-push:
+    desc: >-
+      The push tier, as the pre-push hook runs it: a branch push's members; on a push to main or a
+      v* tag every member, in the machine's check slot, unless E2E proved the tree
+    cmds: [{task: held, vars: {RUN: '{{if .DRAIN}}tier-drain{{else}}tier-pre-push{{end}}', TAKE: '{{if and .FULL (not .PROVEN)}}check{{end}}'}}]
+  check:
+    desc: The push tier in full, as a push to main runs it, in the machine's check slot
+    cmds: [{task: held, vars: {RUN: tier-pre-push, TAKE: check, EXTRA: FULL=1}}]
+  verify:
+    desc: >-
+      Every member a push to main runs, the race detector, the linked-TMPDIR run and, for a change
+      the page can reach, the browser members, in the check and heavy-test slots: e2e's proof
+      before a merge (SKEIN_VERIFY=all runs the browser members whatever the change)
+    deps: [gate-bin]
+    cmds:
+      - '{{.G}} hold'
+      - {task: held, vars: {RUN: tier-verify, TAKE: check heavy, EXTRA: FULL=1}}
+  release-mac:
+    desc: A release's tiers on the Mac, every member over every package, in the check and heavy-test slots
+    cmds: [{task: held, vars: {RUN: tier-release, TAKE: check heavy, EXTRA: 'FULL=1 TESTALL=1 SKEIN_VERIFY=all{{if .GOPROVEN}} GOPROVEN=1{{end}}'}}]
+  run:
+    desc: >-
+      The members IDS names by themselves (IDS="race accept"), then each one's result, exit 1 on a
+      red one: what the release workflow and goreleaser's before hook run
+    requires: {vars: [IDS]}
+    cmds:
+      # Named, a member runs: a full one and one that reads the page are not skipped here.
+      - '{{.CHILD}} {{.IDS}} {{.PASS}} FULL=1 SKEIN_VERIFY=all{{if .TESTALL}} TESTALL=1{{end}}'
+      - '{{.G}} judge {{.IDS}}'
+
+  # held runs RUN in a child go-task with this run's paths, EXTRA and the slots TAKE names,
+  # wrapped in each slot machine.toml declares and no caller holds already.
+  held:
+    internal: true
+    vars:
+      SKEIN: '{{default "skein" .SKEIN_BIN}}'
+      JOBS: {sh: '{{if .TAKE}}s=$(command -v {{shellQuote (default "skein" .SKEIN_BIN)}}) && "$s" job --json </dev/null 2>/dev/null || true{{end}}'}
+      WRAP: >-
+        {{if and (has "check" (splitArgs .TAKE)) (not .SKEIN_CHECK_HELD) (contains "\"check\": {" .JOBS)}}{{shellQuote .SKEIN}} job check -- {{end}}{{if
+        and (has "heavy" (splitArgs .TAKE)) (not .SKEIN_HEAVY_HELD) (contains "\"heavy-test\"" .JOBS)}}{{shellQuote .SKEIN}} job heavy-test -- {{end}}
+      HELD: '{{if has "check" (splitArgs .TAKE)}}SKEIN_CHECK_HELD=1 {{end}}{{if has "heavy" (splitArgs .TAKE)}}SKEIN_HEAVY_HELD=1{{end}}'
+    cmds: ['{{.WRAP}}{{.CHILD}} {{.RUN}} {{.PASS}} {{.EXTRA}} {{.HELD}}']
+
+  # The tiers. Each runs every member of its tier and of the tiers before it, then the summary.
+  tier-pre-commit:
+    desc: The pre-commit tier's members, then their summary
+    deps: [markers, fmt, secrets-staged]
+    cmds: [{task: summary, vars: {TIER: pre-commit}}]
+  tier-drain:
+    desc: A drain branch's push, gofmt over the module and the secrets scan alone (its proof is its own check), then their verdict
+    deps: [fmt, secrets]
+    cmds: ['{{.G}} judge fmt secrets']
+  tier-pre-push:
+    desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
+    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
+           register-placeholder, build, page-tests]
+    cmds:
+      - '{{if .PROVEN}}echo {{shellQuote (print "pre-push: " .PROVEN "; the check is skipped")}}{{end}}'
+      - {task: summary, vars: {TIER: pre-push}}
+  tier-verify:
+    desc: The verify tier's members, then their summary
+    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99]
+    cmds: [{task: summary, vars: {TIER: verify}}]
+  tier-release:
+    desc: The release tier, every member of every tier; it needs FULL=1
+    preconditions:
+      - sh: '[ -n "{{.FULL}}" ]'
+        msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
+    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+           vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, fuzz, secrets-history,
+           smoke-install, parity, licences]
+    cmds: [{task: summary, vars: {TIER: release}}]
+
+  # The machinery every member runs through.
+  summary:
+    internal: true
+    cmds: ['{{.G}} summary {{.TIER}}']
+  select:
+    desc: The packages a change reaches from BASE (origin/main), one a line, by gta and the policy above
+    vars: *select
+    cmds: ['{{range splitArgs .PKGS | uniq}}echo {{.}}; {{end}}true']
+  # The helper is built every run, a quarter of a second when nothing changed, so it is never stale;
+  # PREBUILT says GATE is built already (a test's).
+  gate-bin:
+    internal: true
+    run: once
+    dir: '{{.ROOT}}'
+    cmds: ['{{if not .PREBUILT}}go build -o {{.GATE}} ./internal/tooling/gate{{end}}']
+  reset:
+    internal: true
+    run: once
+    deps: [gate-bin]
+    cmds: ['{{.G}} reset']
+  # The Go tools the members run, copied once a run from where go tool -n names them, in the
+  # build cache other checkouts' builds write: an exec of a file there while another process
+  # writes it fails "text file busy" (#3816). A copy that is the same is left as it is.
+  tools-bin:
+    internal: true
+    run: once
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    cmds:
+      - >-
+        {{.G}} tools {{shellQuote .TOOLS}} "$(go tool -n -modfile=tools/hatch.mod hatch)"
+        "$(go tool -n -modfile=tools/gotestsum.mod gotestsum)" "$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)"
+  gitleaks-bin:
+    internal: true
+    run: once
+    method: timestamp
+    sources: [tools/gitleaks.mod, tools/gitleaks.sum]
+    generates: ['{{.GITLEAKS}}']
+    dir: '{{.ROOT}}'
+    vars:
+      V: {sh: 'go -C {{.ROOT}} list -modfile=tools/gitleaks.mod -m -f "{{"{{"}}.Version{{"}}"}}" github.com/zricethezav/gitleaks/v8'}
+    cmds:
+      - go build -modfile=tools/gitleaks.mod -trimpath -ldflags "-X=github.com/zricethezav/gitleaks/v8/version.Version={{trimPrefix "v" .V}}" -o {{.GITLEAKS}} github.com/zricethezav/gitleaks/v8
+  # member runs CMD as member ID: skipped where gate skip says (another system, or a branch push
+  # for a full member), its exit kept, its time judged by hatch budget, and a test member's
+  # slowest tests printed when it is red or over its limit. It never fails, so every member runs.
+  member:
+    internal: true
+    label: '{{.ID}}'
+    deps: [reset, tools-bin]
+    status: ['{{.G}} skip {{.ID}} {{OS}} {{if .PROVEN}}proven{{else if .GOPROVEN}}goproven{{else if .FULL}}full{{else}}branch{{end}} {{default "page" .REACH}}']
+    vars: *tools
+    cmds:
+      - '{{.G}} start {{.ID}}'
+      - 'rc=0; ( {{.CMD}} ) || rc=$?; echo $rc > {{.OUT}}/{{.ID}}.rc'
+      - >-
+        rc=0; {{.HATCH}} budget --budgets {{.BUDGETS}} --row {{shellQuote .ROW}} --tier {{.ID}} --since $({{.G}} started {{.ID}})
+        --window 1 --limit {{.LOAD}} --loaded-when either --noun {{.ID}} --excused {{shellQuote .EXCUSED}}
+        > {{.OUT}}/{{.ID}}.budget 2>&1 || rc=$?; echo "exit $rc" >> {{.OUT}}/{{.ID}}.budget
+      - cmd: '{{if .JSON}}{{.G}} slow {{.ID}} && {{.GOTESTSUM}} tool slowest --jsonfile {{.OUT}}/{{.ID}}.json --threshold 1s{{end}}'
+        ignore_error: true
+      # The last line: a red member says so and names task run as its judge (#3459, RB3).
+      - '{{.G}} tell {{.ID}}'
+
+  # pre-commit
+  markers:
+    desc: Conflict markers in what is staged
+    cmds: [{task: member, vars: {ID: markers, CMD: 'git -c core.whitespace=-blank-at-eol,-space-before-tab,-blank-at-eof diff --cached --check'}}]
+  # gofmt over the tracked Go files, named one by one, as git lists them, and a file the work tree
+  # deleted left out, which gofmt cannot read (25q's proof 4): hatch fmt's gofmt -l . walked the
+  # tree, into site/node_modules while web-install's npm ci rewrote it in the same fan-out, and
+  # stopped on a folder npm had just removed. Its exit is hatch fmt's: red on a file it lists, or
+  # on one it cannot parse.
+  fmt:
+    desc: gofmt over the tracked Go files
+    vars:
+      GOFILES: {sh: "git ls-files -- '*.go'"}
+      GONE: {sh: "git ls-files --deleted -- '*.go'"}
+    cmds:
+      - task: member
+        vars:
+          ID: fmt
+          CMD: >-
+            l=$(gofmt -l{{range splitLines .GOFILES}}{{if and . (not (has . (splitLines $.GONE)))}} {{shellQuote .}}{{end}}{{end}}) &&
+            { [ -z "$l" ] || { echo "gofmt would change:"; echo "$l"; false; }; }
+  secrets-staged:
+    desc: gitleaks over what is staged (hatch secrets)
+    deps: [gitleaks-bin]
+    vars: *tools
+    cmds: [{task: member, vars: {ID: secrets-staged, CMD: '{{.HATCH}} secrets --staged --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'}}]
+
+  # pre-push
+  armed:
+    desc: The clone runs origin/main's hooks, as task hooks installs them (hatch hook armed; a start arms the repo's main clone)
+    vars: *tools
+    cmds: [{task: member, vars: {ID: armed, CMD: '{{.HATCH}} hook armed'}}]
+  names:
+    desc: The pushed commits' messages against R7's words (hatch names, #3571)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: names
+          # hatch refuses a list inside the tree, so gate r7list writes it to skein's state folder
+          # and names it (R7LIST names another, a test's); SKEIN_R7_ROSTER adds a roster's names, as
+          # R7's repo test reads it. A message is scanned on stdin, its words kept out of the log.
+          CMD: >-
+            l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} && bad=0 &&
+            for c in $(git rev-list {{.BASE}}..HEAD); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
+            { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
+            [ "$bad" = 0 ]
+  register-placeholder:
+    desc: No register row still holds the PR_LINK placeholder on main (G-620)
+    cmds:
+      - task: member
+        vars:
+          ID: register-placeholder
+          CMD: >-
+            rows=$(git grep -l -F PR_LINK HEAD -- 'docs/register/*.md' ':!docs/register/README.md' || true);
+            [ -z "$rows" ] || { echo "register-placeholder: these rows still hold PR_LINK; put the pull request's link in its place before it lands on main:"; echo "$rows"; false; }
+  golden-ticket:
+    desc: A command parity golden that changed names its ticket in the change file (#3393)
+    vars: *select
+    cmds: [{task: member, vars: {ID: golden-ticket, CMD: '{{.GATE}} golden-ticket .changes {{splitLines .CHANGED | join " "}}'}}]
+  tempdirs:
+    desc: A test file makes no more bare temp folders than its row in gate/tempdirs.txt, and the rows only fall (Refs #896)
+    vars: *select
+    cmds: [{task: member, vars: {ID: tempdirs, CMD: '{{.GATE}} tempdirs gate/tempdirs.txt {{splitLines .CHANGED | join " "}}'}}]
+  budget-rise:
+    desc: A limit in gate/budgets.yaml that rose carries its reason in the change file (#3088)
+    vars:
+      BASE_BUDGETS: '{{.OUT}}/base-budgets.yaml'
+    cmds:
+      - task: member
+        vars:
+          ID: budget-rise
+          # A base with no budgets file (before the gate's) is the head's own: nothing rose.
+          CMD: >-
+            { git show {{.BASE}}:gate/budgets.yaml 2>/dev/null || git show HEAD:gate/budgets.yaml; } > {{.BASE_BUDGETS}} &&
+            {{.G}} budget-rise {{.BASE_BUDGETS}} gate/budgets.yaml .changes
+  secrets:
+    desc: gitleaks over the commits the push carries (hatch secrets)
+    deps: [gitleaks-bin]
+    vars: *select
+    cmds: [{task: member, vars: {ID: secrets, CMD: '{{.HATCH}} secrets --range {{.FORK}}..HEAD --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'}}]
+  lint:
+    desc: go vet and golangci-lint for linux and darwin, the changed packages' new lines (all on a full push); a finding is red (A-27)
+    # golangci-lint runs with a cache and a lock of this clone's own: by default it locks a file in
+    # the temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
+    # running" (B-334).
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: lint
+          CMD: >-
+            {{if .DIRS}}go vet {{.DIRS}} && { a=0; GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} {{.DIRS}} || a=$?;
+            b=0; GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} {{.DIRS}} || b=$?;
+            [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
+  tests:
+    desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: tests
+          JSON: '1'
+          CMD: >-
+            {{if trim .CACHEABLE}}{{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/tests.json -timeout {{.TEST_TIMEOUT}} {{.CACHEABLE}}{{else}}echo "tests: no cacheable package to run"{{end}}
+  tests-machine:
+    desc: The plain suite over the packages the push reaches that read the machine, uncached (hatch tests)
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: tests-machine
+          JSON: '1'
+          CMD: >-
+            {{if trim .UNCACHED}}{{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/tests-machine.json -count=1 -timeout {{.TEST_TIMEOUT}} {{.UNCACHED}}{{else}}echo "tests-machine: no machine package to run"{{end}}
+  # arch.ports.24's OS-code scan over every tracked Go file (#3861, #3872): seconds, a member of the
+  # full push (a branch push runs no test). -count=1: the rows
+  # are held to the list at the fork point, which git reads and Go's test cache does not.
+  os-code:
+    desc: No Go file carries operating-system code without its row, the rows only fall, and each kind's plant is red
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: os-code
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}}
+            -run '^(TestEveryOSFileHasAnExemptionRowAndEveryRowAFile|TestTheOSCodeCheckSeesEachKindRed|TestAPlantedOSFileWithNoRowIsRed|TestTheOSCodeRowsOnlyFall)$' ./internal/tooling/repo
+  vet-cross:
+    desc: Build and vet for every system skein ships or keeps building (#2740)
+    vars:
+      # Beside a Linux proof (a proven release, proof-mac) only the systems no proof builds: the
+      # box's tests and lint build and vet linux, and the Mac's own tiers darwin (#3844).
+      TARGETS: '{{if not (or .GOPROVEN .BOXLINUX)}}darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 {{end}}freebsd/amd64 freebsd/arm64 windows/amd64 windows/arm64'
+    cmds:
+      - task: member
+        vars:
+          ID: vet-cross
+          CMD: >-
+            {{range $t := splitArgs .TARGETS}}{{$o := splitList "/" $t}}GOOS={{index $o 0}} GOARCH={{index $o 1}} go build ./... &&
+            GOOS={{index $o 0}} GOARCH={{index $o 1}} go vet ./... && {{end}}echo "vet-cross: {{.TARGETS}}"
+  # A test that cannot run twice in one process went unseen for days (B-621: the banner is drawn
+  # once a process); the help screen's test runs three times in one, the cheapest place to see it.
+  repeat:
+    desc: The README's help screen test three times in one process (B-621)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: repeat
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/repeat.json -count=3 -timeout {{.TEST_TIMEOUT}} -run '^TestTheREADMEsHelpScreenIsWhatSkeinPrints$' ./internal/surfaces/cli/root/
+  # Each tool's modfile is tidy, read in a module of its own (A-23).
+  tool-mods:
+    desc: Each tools/*.mod is tidy, in a module of its own (go mod tidy -diff)
+    cmds:
+      - task: member
+        vars:
+          ID: tool-mods
+          CMD: >-
+            r=0; for m in tools/*.mod; do d=$({{.G}} toolmod "$m") &&
+            { go -C "$d" mod tidy -diff -modfile="${m##*/}" || { echo "tool-mods: $m is not tidy: above is what go mod tidy, in a module of its own, would change"; r=1; }; } || r=1; done; [ $r = 0 ]
+  accept:
+    desc: The commands through the real binary (hatch tests)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: accept
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.ACCEPT_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/accept.json -count=1 -timeout {{.ACCEPT_TIMEOUT}} ./internal/tooling/acceptance/...
+  docs-tests:
+    desc: The tests over every tracked file, R7 and the register's rows among them (hatch tests)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: docs-tests
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/docs-tests.json -count=1 -timeout {{.TEST_TIMEOUT}} ./internal/tooling/repo ./internal/tooling/register
+  goldens-check:
+    desc: Every golden file compared with what the code prints, none written
+    vars:
+      GOLDEN_PKGS: ./internal/app/query/shape/ ./internal/view/ ./internal/cli/cmd/
+    cmds:
+      - task: member
+        # SKEIN_GOLDEN is emptied, so a shell that exported it to write the files never writes here.
+        # The schema's DDL (#1572): TestGolden compares, and the generator's -check, in memory, writes nothing.
+        vars: {ID: goldens-check, CMD: "SKEIN_GOLDEN= go test -count=1 -run Golden {{.GOLDEN_PKGS}} ./schema/ddl/ && git diff --exit-code -- '*/testdata/golden*'
+          && go run ./schema/ddl/cmd/ddl -check"}
+  mod-verify:
+    desc: Every downloaded module against go.sum
+    cmds: [{task: member, vars: {ID: mod-verify, CMD: go mod verify}}]
+  vuln:
+    desc: Dependencies against the Go vulnerability database (govulncheck)
+    vars:
+      GOVULNCHECK: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/govulncheck.mod govulncheck'}
+    cmds: [{task: member, vars: {ID: vuln, CMD: '{{.GOVULNCHECK}} ./...'}}]
+  actionlint:
+    desc: The workflows under .github (actionlint), without shellcheck or pyflakes, which differ by machine
+    vars:
+      ACTIONLINT: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/actionlint.mod actionlint'}
+    cmds: [{task: member, vars: {ID: actionlint, CMD: '{{.ACTIONLINT}} -shellcheck= -pyflakes='}}]
+  # A Node below 24 is named in one line before npm runs (X-175).
+  web-install:
+    desc: The page's and the journeys' packages from their locks, once a tier
+    run: once
+    cmds: [{task: member, vars: {ID: web-install, CMD: '{{.G}} node "$({{.NODE}} --version 2>/dev/null || true)" && {{.NPM}} ci --prefix site --no-audit --no-fund && {{.NPM}} ci --prefix e2e --no-audit --no-fund'}}]
+  page-unit:
+    desc: The page's unit tests and the runner's helpers
+    deps: [web-install]
+    cmds:
+      - task: member
+        vars:
+          ID: page-unit
+          CMD: >-
+            node site/scripts/goldens.mjs --check && npm --prefix site test --silent &&
+            node --test e2e/lib/free-port.test.mjs e2e/lib/workers.test.mjs e2e/lib/edit.test.mjs e2e/lib/bound.test.mjs e2e/lib/state-dir.test.mjs
+  site:
+    desc: The page type-checked (astro check, strictest)
+    deps: [web-install]
+    cmds: [{task: member, vars: {ID: site, CMD: 'npm --prefix site exec -- astro check --root site --minimumFailingSeverity hint'}}]
+  layers:
+    desc: The page's boundaries (check-layers)
+    deps: [web-install]
+    cmds: [{task: member, vars: {ID: layers, CMD: 'node site/scripts/check-layers.mjs --self && node site/scripts/check-layers.mjs'}}]
+  # From site/, where prettier finds .prettierrc's plugin: from the clone's root it looks for
+  # prettier-plugin-astro beside the root and fails (25q).
+  format-web:
+    desc: Every file under site/ as prettier writes it
+    deps: [web-install]
+    cmds: [{task: member, vars: {ID: format-web, CMD: 'cd site && npm exec -- prettier --check --log-level warn .'}}]
+
+  # The binary, carrying the page, for the members that drive it in a browser: once a run, though
+  # four members of a fan-out need it (25q: four builds at once into one ./skein all went red).
+  # The page goes in through go build's -overlay, and nothing is written under
+  # internal/surfaces/view/web/dist, which the go members compile in the same fan-out (B-719); the page's
+  # own Go check then reads the page this build carries, never one left there.
+  build:
+    desc: Build ./skein carrying the page, stamped with its version
+    run: once
+    deps: [web-install]
+    vars: *page
+    cmds:
+      - task: member
+        vars:
+          ID: build
+          REACH: '{{.REACH}}'
+          CMD: >-
+            {{.NPM}} --prefix site run build && {{.GATE}} overlay {{shellQuote .PAGE}} &&
+            CGO_ENABLED=0 go build -overlay {{shellQuote .PAGE}} -ldflags="-s -w -X main.version={{.VERSION}} -X main.commit={{.COMMIT}}" -o skein{{exeExt}} ./cmd/skein &&
+            {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL -count=1
+            -timeout {{.TEST_TIMEOUT}} -overlay {{shellQuote .PAGE}} -run '^TestTheCarriedPageHoldsNoAbsoluteURLAndNothingInline$' ./internal/surfaces/view/web
+  page-tests:
+    desc: The page's DOM tests in one headless Chromium, reading a made-up machine (needs build)
+    deps: [build]
+    vars: *page
+    cmds:
+      - task: member
+        vars:
+          ID: page-tests
+          REACH: '{{.REACH}}'
+          CMD: '{{.GATE}} browsers chromium && cd e2e && node page/run.mjs --port {{default "0" .SKEIN_PAGE_PORT}}'
+
+  # verify
+  # The Linux proof's go tier (#3839): the tree's results kept in the box's results folder, main's
+  # tree's read (main's go tier run first, in a tree of its own, where none are stored), and the
+  # tree judged by gate compare, not by go test's exit: a test red here and not on main is its own.
+  go-proof:
+    desc: go test over every package for a Linux proof, its results kept and judged against main's tree's by gate compare (#3839)
+    vars:
+      RESULTS: '{{default (print .HOME "/.local/state/skein/gate") .GATE_RESULTS}}'
+    cmds:
+      - task: member
+        vars:
+          ID: go-proof
+          CMD: >-
+            t=$(git rev-parse 'HEAD^{tree}') && git fetch -q origin && m=$(git rev-parse 'origin/main^{tree}') &&
+            { {{.G}} go --results {{shellQuote .RESULTS}} --tree "$t" -count=1 -timeout {{.PROOF_TIMEOUT}} ./... || true; } &&
+            { {{.G}} baseline "$m" --results {{shellQuote .RESULTS}} || [ $? != 1 ] ||
+            { w={{shellQuote .ROOT}}/.tools/main-tree; git worktree add -q --detach "$w" origin/main &&
+            ( cd "$w" && {{.G}} go --results {{shellQuote .RESULTS}} --tree "$m" -count=1 -timeout {{.PROOF_TIMEOUT}} ./... || true );
+            git worktree remove --force "$w"; }; } &&
+            {{.G}} compare {{shellQuote .RESULTS}}/"$m".json {{shellQuote .RESULTS}}/"$t".json
+  go-all:
+    desc: go test over every package at the proof's timeout, a flake gate/flakes.yaml names retried once alone (gate go)
+    cmds: [{task: member, vars: {ID: go-all, CMD: '{{.G}} go --results {{shellQuote .PROOF_OUT}} --tree "$(git rev-parse "HEAD^{tree}")" -count=1 -timeout {{.PROOF_TIMEOUT}} ./...'}}]
+  race3:
+    desc: The race detector on the three packages that panic under it on the Linux box, for the Mac's proof (#3838)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: race3
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.PROOF_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/race3.json -race -count=1 -timeout {{.PROOF_TIMEOUT}} {{.RACE3}}
+  # The checks for our own machines (#3093), by hand at any commit: every test uncached against
+  # the cached results for the same tree, full parity, the long fuzz, govulncheck, the history's
+  # secrets and a rebuild of the last tag.
+  machine:
+    desc: 'The checks for our own machines: uncached against cached, full parity, fuzz 60 s, govulncheck, history secrets, the last tag rebuilt'
+    cmds:
+      - task: run
+        vars: {IDS: 'cache-compare parity fuzz-long vuln secrets-history last-tag', TESTALL: '1'}
+  cache-compare:
+    desc: go test over every package, cached and then uncached; a package that differs is named (gate differs)
+    vars:
+      C: '{{.OUT}}/cache-compare'
+    cmds:
+      - task: member
+        vars:
+          ID: cache-compare
+          CMD: >-
+            t=$(git rev-parse 'HEAD^{tree}') &&
+            { {{.G}} go --results {{.C}}/cached --tree "$t" -timeout {{.PROOF_TIMEOUT}} ./... || true; } &&
+            { u=0; {{.G}} go --results {{.C}}/uncached --tree "$t" -count=1 -timeout {{.PROOF_TIMEOUT}} ./... || u=1;
+            {{.G}} differs {{.C}}/cached/"$t".json {{.C}}/uncached/"$t".json && [ $u = 0 ]; }
+  last-tag:
+    desc: The newest v* tag HEAD reaches, built again in a worktree of its own
+    cmds:
+      - task: member
+        vars:
+          ID: last-tag
+          CMD: >-
+            v=$(git describe --tags --abbrev=0 --match 'v*') && w={{shellQuote .ROOT}}/.tools/last-tag &&
+            git worktree add -q --detach "$w" "$v" &&
+            { r=0; ( cd "$w" && go build -trimpath ./... ) || r=1; git worktree remove --force "$w"; echo "last-tag: $v"; [ $r = 0 ]; }
+
+  linked-tmp:
+    desc: The tests of every package that resolves a folder through its links, under a TMPDIR reached through a link (B-670, #896)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: linked-tmp
+          JSON: '1'
+          CMD: >-
+            l=$({{.G}} linktmp) && { r=0; TMPDIR=$l {{.HATCH}} tests --timeout {{.LINKED_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/linked-tmp.json -count=1 -timeout {{.LINKED_TIMEOUT}} {{.LINKED_PKGS}} || r=$?;
+            {{.G}} linkdone "$l" || true; [ $r = 0 ]; }
+  parity-stamp:
+    desc: The design's reference, its checker and the palette match the last full parity pass
+    vars: *page
+    cmds: [{task: member, vars: {ID: parity-stamp, REACH: '{{.REACH}}', CMD: '{{.GATE}} parity-stamp check'}}]
+  smoke:
+    desc: The twelve screens against their committed pictures in docs/images (needs build; heavy-test by itself)
+    deps: [build]
+    vars: *page
+    cmds:
+      - task: member
+        vars:
+          ID: smoke
+          REACH: '{{.REACH}}'
+          CMD: >-
+            {{.GATE}} browsers chromium webkit && cd e2e &&
+            SKEIN_VIEW_RUN_PORT={{default "" .SKEIN_SMOKE_PORT}} {{.HEAVYJOB}}node lib/view-run.mjs screens/shoot.mjs
+  journeys-chromium:
+    desc: The browser journeys on Chromium, phone, tablet and PC (needs build; heavy-test by itself)
+    deps: [build]
+    vars: *page
+    cmds:
+      - task: member
+        vars:
+          ID: journeys-chromium
+          REACH: '{{.REACH}}'
+          CMD: >-
+            {{.GATE}} browsers chromium && cd e2e && {{.NPM}} exec -- tsc --noEmit &&
+            {{.HEAVYJOB}}{{.NPM}} exec -- playwright test --project=phone-chromium --project=tablet --project=pc
+
+  # The hook's own budget (#3450): its 99th percentile over cold starts, in an empty home, under
+  # 300 ms; with the load above the CPUs it says "not measured: load".
+  hook-p99:
+    desc: skein hook claude PreToolUse's p99 over 101 cold starts, under 300 ms (hookbench)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: hook-p99
+          CMD: >-
+            go build -o {{.OUT}}/hook-p99{{exeExt}} ./cmd/skein &&
+            go run ./internal/tooling/hookbench -bin {{.OUT}}/hook-p99{{exeExt}} -runs 101 -p99-max 300ms
+            -load "$({{.HATCH}} budget --load --window 1 || echo unread)" -cpus {{.LOAD}}
+
+  # release
+  race:
+    desc: The plain suite under the race detector, the packages the change reaches (hatch tests)
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: race
+          JSON: '1'
+          CMD: >-
+            {{.HATCH}} tests --timeout {{.RACE_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
+            --json {{.OUT}}/race.json -race -count=1 -timeout {{.RACE_TIMEOUT}} {{.PKGS}}
+  fuzz:
+    desc: Every fuzz target for 10 s, a quarter of the CPUs at once (hatch fuzz, R5)
+    vars: *tools
+    cmds: [{task: member, vars: {ID: fuzz, CMD: '{{.HATCH}} fuzz -fuzztime 10s ./...'}}]
+  secrets-history:
+    desc: gitleaks over HEAD's whole history and the tracked files (hatch secrets)
+    deps: [gitleaks-bin]
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: secrets-history
+          CMD: '{{.HATCH}} secrets --ref HEAD --config .gitleaks.toml --gitleaks {{.GITLEAKS}} && {{.HATCH}} secrets --tree --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'
+
+  parity:
+    desc: The full parity, both engines, every size; a pass writes the stamp to commit (needs build; heavy-test by itself)
+    deps: [build]
+    vars: *page
+    cmds:
+      - task: member
+        vars:
+          ID: parity
+          REACH: '{{.REACH}}'
+          CMD: >-
+            {{if .PARITY_DONE}}echo "parity: the release ran it first, alone (#3842)"{{else}}{{.GATE}} browsers chromium webkit && cd e2e &&
+            {{.HEAVYJOB}}node lib/view-run.mjs parity/run.mjs{{end}}
+  parity-stamp-write:
+    desc: Write the parity stamp after a full pass of COMPARISONS (e2e/parity/run.mjs runs it)
+    deps: [gate-bin]
+    requires: {vars: [COMPARISONS]}
+    vars:
+      COMMIT:
+        sh: >-
+          c=$(git rev-parse --short=7 HEAD) && { git diff --quiet -- site internal/surfaces/view/web 2>/dev/null && echo "$c" || echo "$c+changes"; }
+    cmds: ['{{.GATE}} parity-stamp write {{.COMPARISONS}} {{shellQuote .COMMIT}}']
+  licences:
+    desc: The licences of every module the binary links, on each target, against the list, and THIRD_PARTY_NOTICES
+    vars:
+      GOLICENSES: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/go-licenses.mod go-licenses'}
+      ALLOWED: '{{default "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC" .LICENCES_ALLOWED}}'
+      TARGETS: darwin/amd64 darwin/arm64 linux/amd64 linux/arm64
+    cmds:
+      - task: member
+        vars:
+          ID: licences
+          CMD: >-
+            {{range $t := splitArgs .TARGETS}}{{$o := splitList "/" $t}}{{$f := print $.OUT "/licences-" (index $o 0) "-" (index $o 1)}}{{$e := print
+            "GOOS=" (index $o 0) " GOARCH=" (index $o 1)}}{ {{$e}} {{$.GOLICENSES}} check ./cmd/skein --allowed_licenses={{$.ALLOWED}} --ignore github.com/birdtable ||
+            { echo "licences: a module the binary links on {{$t}} holds a licence off the list ({{$.ALLOWED}}), named above"; false; }; } &&
+            {{$e}} {{$.GOLICENSES}} report ./cmd/skein --ignore github.com/birdtable --template tools/notices.tpl > {{$f}} &&
+            {{$e}} {{$.GOLICENSES}} report ./cmd/skein --ignore github.com/birdtable --template tools/notices-files.tpl > {{$f}}.files &&
+            {{end}}{{.G}} notices {{.OUT}} {{.TARGETS}}
+  goreleaser-bin:
+    desc: GoReleaser at the version tools.yaml pins, in .tools/bin, checked by its sha256 (hatch tools)
+    run: once
+    deps: [tools-bin]
+    dir: '{{.ROOT}}'
+    vars: *tools
+    status: ['{{.HATCH}} tools check --platform {{OS}}/{{ARCH}} goreleaser']
+    cmds: ['{{.HATCH}} tools fetch --platform {{OS}}/{{ARCH}} goreleaser']
+  smoke-install:
+    desc: The release archive, built as a snapshot, unpacked and run in a home of its own, its page served (Part of #3464, B-719)
+    deps: [goreleaser-bin, build]
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: smoke-install
+          JSON: '1'
+          CMD: >-
+            SKEIN_PAGE_BUILT=1 {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} release --snapshot --skip=publish --clean &&
+            a=$(echo {{.ROOT}}/dist/skein_*_{{OS}}_{{ARCH}}.tar.gz) && [ -f "$a" ] &&
+            SKEIN_SMOKE_ARCHIVE=$a {{.HATCH}} tests --timeout 120s --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL
+            --json {{.OUT}}/smoke-install.json -count=1 -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance
+
+  # on-demand
+  fuzz-long:
+    desc: Every fuzz target for a minute (hatch fuzz)
+    vars: *tools
+    cmds: [{task: member, vars: {ID: fuzz-long, CMD: '{{.HATCH}} fuzz -fuzztime 60s ./...'}}]
+  cover:
+    desc: Coverage of every package, without a threshold
+    cmds: [{task: member, vars: {ID: cover, CMD: 'go test -count=1 -coverprofile={{.OUT}}/coverage.out -coverpkg=./... ./... && go tool cover -func={{.OUT}}/coverage.out'}}]
+
+  # The head check (#3836): it runs the tiers a branch push leaves out, each past a red: lint over the whole
+  # tree (red as the lint member is), tooling/repo, and the head's packages plain and under race.
+  head-check:
+    desc: 'A ready head on the newest main: lint over the tree, tooling/repo, its packages plain and under race (#3836); AGENT and PR name its line'
+    preconditions:
+      - sh: '[ -n "{{.AGENT}}" ] && [ -n "{{.PR}}" ]'
+        msg: 'the head check names its line: AGENT=<seat> PR=<#n> go tool -modfile=tools/task.mod task head-check'
+    vars: *select
+    cmds:
+      - task: member
+        vars:
+          ID: head-check
+          CMD: >-
+            if ! git merge-base --is-ancestor {{.BASE}} HEAD; then echo "head-check: HEAD does not hold {{.BASE}}: merge the newest main in first"; exit 1; fi;
+            load=$({{.HATCH}} budget --load --window 1) || load=unread; echo "$load" > {{.OUT}}/hc.load;
+            {{.G}} start hc-lint; a=0; GOOS=linux {{.GOLANGCI}} run --allow-parallel-runners ./... || a=$?;
+            b=0; GOOS=darwin {{.GOLANGCI}} run --allow-parallel-runners ./... || b=$?;
+            rc=0; [ $a = 0 ] && [ $b = 0 ] || rc=1; echo $rc > {{.OUT}}/hc-lint.rc;
+            {{.G}} start hc-repo; rc=0;
+            {{.HATCH}} tests --timeout {{.HEAD_CHECK_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.HEAD_CHECK_TIMEOUT}} {{.HEAD_REPO}} || rc=$?;
+            echo $rc > {{.OUT}}/hc-repo.rc;
+            {{.G}} start hc-go; rc=0;
+            {{if trim .PKGS}}{{.HATCH}} tests --timeout {{.HEAD_CHECK_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.HEAD_CHECK_TIMEOUT}} {{.PKGS}} || rc=$?;{{end}}
+            echo $rc > {{.OUT}}/hc-go.rc;
+            {{.G}} start hc-race; rc=0;
+            {{if trim .PKGS}}{{.HATCH}} tests --timeout {{.HEAD_CHECK_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -race -count=1 -timeout {{.HEAD_CHECK_TIMEOUT}} {{.PKGS}} || rc=$?;{{end}}
+            echo $rc > {{.OUT}}/hc-race.rc;
+            {{.G}} start hc-done
+      # The member never fails, so every member of a tier runs; the line's exit is the task's.
+      - '{{.G}} head-check {{.AGENT | default "" | shellQuote}} {{.PR | default "" | shellQuote}} $(git rev-parse HEAD) $(git rev-parse {{.BASE}}) $(git rev-parse "HEAD^{tree}")'
+
+  # The freeze check (#3836, LC-1): HEADS='#3856=ee15a26b #3873=a04b2560' (or a file of them) RUNS=<a clone of the run logs' repo>
+  # task freeze-check. It fetches the clone's default branch and reads its run logs of the last three
+  # UTC days off it, oldest first, as skein proven does, and hands them to gate on its input; it names
+  # each head whose newest head check line at its exact commit is missing, for another commit only, or
+  # red, and exits 1 if it names one. A fetch that fails refuses, and a day with no log is an empty
+  # one. Not a member: it judges no time, and writes nothing.
+  freeze-check:
+    desc: "A drain's heads without a green head check line at their commit (#3836); HEADS and RUNS name them and the run logs"
+    deps: [gate-bin]
+    preconditions:
+      - sh: '[ -n "{{.HEADS}}" ] && [ -n "{{.RUNS}}" ]'
+        msg: "the freeze check reads a drain's heads in a clone's run logs: HEADS='#<n>=<sha> ...' RUNS=<clone> go tool -modfile=tools/task.mod task freeze-check"
+    vars:
+      RUNS_BRANCH: '{{.RUNS_BRANCH | default "main"}}'
+      RUNS_DIR: '{{.RUNS_DIR | default "docs/runs"}}'
+      DAYS: '{{range $i := list 2 1 0}}{{dateInZone "2006-01-02" (now | dateModify (print "-" (mul $i 24) "h")) "UTC"}} {{end}}'
+    cmds:
+      - 'git -C {{shellQuote .RUNS}} fetch -q origin {{.RUNS_BRANCH}}'
+      - >-
+        { {{range $d := splitArgs .DAYS}}git -C {{shellQuote $.RUNS}} show "origin/{{$.RUNS_BRANCH}}:{{$.RUNS_DIR}}/{{$d}}.md" 2>/dev/null || true; {{end}}}
+        | {{.G}} freeze-check {{shellQuote .HEADS}} -
+
+  # Not a member: the page built into the binary.
+  embed:
+    desc: Copy the built page where the binary embeds it
+    deps: [gate-bin]
+    cmds: ['{{.GATE}} embed']
+  # The page a release carries (B-719): installed from its lock, built, and handed to
+  # .goreleaser.yaml's builds as go build's -overlay at PAGE; goreleaser's before hook runs it.
+  # Without it every archive carried the placeholder alone, and its skein view answered that it
+  # was built without its page (v0.2.3). SKEIN_PAGE_BUILT says PAGE is already written: by
+  # build in smoke-install's fan-out, where a second npm ci would rewrite node_modules under the
+  # page's members, and by release.yml's own step before GoReleaser runs. With it set and no PAGE, it refuses
+  # and builds nothing.
+  release-page:
+    desc: The page built from its lock and go build's -overlay written for a release's build (goreleaser's before hook)
+    deps: [gate-bin]
+    status: ['{{if .SKEIN_PAGE_BUILT}}test -s {{shellQuote .PAGE}}{{else}}false{{end}}']
+    cmds:
+      - >-
+        {{if .SKEIN_PAGE_BUILT}}echo "release-page: SKEIN_PAGE_BUILT is set and no page is at {{.PAGE}}: it is built
+        before a token is in the git config, never beside one" >&2; exit 1{{else}}{{.G}} node "$({{.NODE}} --version 2>/dev/null || true)" &&
+        {{.NPM}} ci --prefix site --no-audit --no-fund && {{.NPM}} --prefix site run build && {{.GATE}} overlay {{shellQuote .PAGE}}{{end}}
+
+  # A release (#3457): the tag, never pushed, its steps in order.
+  release:
+    desc: >-
+      Tag main as a release after the Mac's tiers, never pushing (VERSION=vX.Y.Z, or changie's next
+      patch); on the release's last drain (drain-*), batch the change files as its last commit and stop
+    deps: [tools-bin]
+    vars:
+      HATCH: '{{.TOOLS}}/hatch{{exeExt}}'
+      CHANGIE: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/changie.mod changie'}
+    cmds:
+      - cmd: |
+          say() { echo "release: $*"; }
+          v={{shellQuote (default "" .VERSION)}}
+          if [ -z "$v" ]; then
+            v=$({{.CHANGIE}} next patch)
+            say "changie proposes $v, the patch after the last version batched. VERSION=vX.Y.Z says another"
+          fi
+          {{.G}} version "$v"
+          # main, or a detached HEAD at the commit origin/main holds after a fetch (#453, B-619).
+          # On main, hatch tag holds the clone to origin's main and the version to no tag here or
+          # there; --dir is the clone's absolute path, as go-gitrun refuses a relative one (#3827).
+          # A drain-* branch is the release's last drain, which only batches (#3841): the batch is its
+          # last commit, so the drain's proof is the proof of the tag's tree once it lands on main.
+          b=$(git rev-parse --abbrev-ref HEAD)
+          d=
+          case $b in
+            main)
+              {{.HATCH}} tag --remote origin --branch main --dir {{shellQuote .TASKFILE_DIR}} "$v" ;;
+            HEAD)
+              git fetch -q origin main || { say "origin/main could not be fetched, so a detached HEAD can't be shown to be main's commit"; exit 1; }
+              m=$(git rev-parse -q --verify refs/remotes/origin/main) || { say "origin/main could not be read, so a detached HEAD can't be shown to be main's commit"; exit 1; }
+              h=$(git rev-parse HEAD)
+              [ "$h" = "$m" ] || { say "a release is made from main, and HEAD is ${h:0:7} while origin/main is ${m:0:7}"; exit 1; }
+              [ -z "$(git status --porcelain)" ] || { say "main has changes not committed"; git status --short; exit 1; }
+              ! git rev-parse -q --verify "refs/tags/$v" >/dev/null || { say "$v is already a tag"; exit 1; } ;;
+            drain-*)
+              d=$b
+              [ -z "$(git status --porcelain)" ] || { say "$d has changes not committed"; git status --short; exit 1; }
+              ! git rev-parse -q --verify "refs/tags/$v" >/dev/null || { say "$v is already a tag"; exit 1; } ;;
+            *)
+              say "a release is made from main, or from a detached HEAD at origin/main, and batched on its last drain (drain-*), and this is the branch $b"; exit 1 ;;
+          esac
+          # The full parity, the longest step (#3842): the stamp, then every size and theme, alone, at
+          # RELEASE_PARITY_WORKERS (4 unless set), timed. A pass is noted under git's common dir for this tree alone, a convenience of this
+          # clone that skein proven never reads: with no note that reads as this tree's, it runs (R9).
+          parity() {
+            t=$(git rev-parse 'HEAD^{tree}')
+            common=$(git rev-parse --git-common-dir) || return 1
+            if had=$({{.GATE}} parity-passed "$common" "$t"); then
+              say "the full parity already passed on tree $t ($had), so it does not run again"; return 0
+            fi
+            w=${RELEASE_PARITY_WORKERS:-4}
+            say "the full parity starts, at $w workers"
+            {{.GATE}} -out {{shellQuote .PROOF_OUT}} start release-parity
+            {{.CHILD}} run {{.PASS}} IDS=parity-stamp && PARITY_STEPS= SKEIN_WORKERS=$w {{.CHILD}} run {{.PASS}} IDS=parity || return 1
+            n=$({{.GATE}} -out {{shellQuote .PROOF_OUT}} elapsed release-parity)
+            say "the full parity took ${n}s at $w workers"
+            {{.GATE}} parity-pass "$common" "$t" "$w" "$n" ||
+              say "the pass could not be noted, so the next run on this tree runs the parity again"
+          }
+          # rebatch: the entry is there and change files came after it, named after the word (#3841)
+          s=$({{.G}} release-state "$v") || exit 1
+          f=
+          case $s in rebatch\ *) f=${s#rebatch }; s=rebatch ;; esac
+          if [ -n "$d" ]; then
+            case $s in
+              rebatch)
+                # changie batches into a new file only, so its lines for the files that came after
+                # go into the batch there, whose heading and opening stay as they are
+                {{.CHANGIE}} batch "$v" --dry-run | {{.G}} rebatch "$v" $f && {{.CHANGIE}} merge && {{.G}} clear-none ||
+                  { say "the change files that came after $v's batch could not be merged into it ($f), so the drain is not ready to prove: the tree is as the step that failed left it"; exit 1; }
+                say "$d carries $v's entry and change files that came after it: merged them into .changes/$v.md and CHANGELOG.md, after its last line, keeping its heading and the opening a person wrote. Read it, commit it as the drain's last commit; then prove the drain with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main"
+                exit 1 ;;
+              entry)
+                parity || { say "the full parity failed on $d, so it is not ready to land"; exit 1; }
+                say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Prove it with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main, where skein proven finds that proof"
+                exit 0 ;;
+              batch)
+                {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+                say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then prove the drain with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main"
+                exit 1 ;;
+            esac
+          fi
+          case $s in
+            entry) ;;
+            rebatch)
+              say "main carries $v's entry and change files that came after its batch, which its notes leave out: $f. Merge them into the batch on the release's last drain (task release VERSION=$v there), prove that drain and land it; nothing is tagged"
+              exit 1 ;;
+            batch)
+              {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+              say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead (#3841)"
+              exit 1 ;;
+            none) say "no change file under .changes/unreleased for $v: write one in plain words (changie new), commit it, and run task release VERSION=$v again"; exit 1 ;;
+            *) exit 1 ;;
+          esac
+          # A tree no Linux machine ran, then the parity, unless the
+          # drain ran it on this tree. release-mac leaves it out either way.
+          t=$(git rev-parse 'HEAD^{tree}')
+          say "tree $t has no Linux run: the Mac runs every tier below"
+          parity || { say "the full parity failed, so nothing is tagged"; exit 1; }
+          # The Mac's tiers. A tree whose Go tiers the Linux box proved (task proof-go's line, read by
+          # skein proven, or SKEIN_GO_PROVEN=<tree>, a person's word) skips the members that proof
+          # stands for; a proof of another tree refuses, naming both (#888, R9).
+          g=
+          if [ -n "${SKEIN_GO_PROVEN:-}" ]; then
+            [ "$SKEIN_GO_PROVEN" = "$t" ] || { say "SKEIN_GO_PROVEN is tree $SKEIN_GO_PROVEN, and this tree is $t: that proof is for another tree, so nothing is tagged"; exit 1; }
+            g=1; say "the Go tiers are proven on Linux at tree $t (SKEIN_GO_PROVEN), not run on this machine"
+          elif p=$(${SKEIN_BIN:-go run ./cmd/skein} proven "$t" </dev/null 2>/dev/null); then
+            # the tree's own skein reads it, as an installed one may not print the note.
+            # A release's proof ran the long fuzz, and its line ends with the seconds (#3846). With no
+            # Linux machine it did not run: SKEIN_FUZZ_LONG_DEFERRED=3574, and no other value, accepts the
+            # line without it, and says so. The Mac's 10 s fuzz is not the long fuzz.
+            case $p in
+              *" fuzz-long="[0-9]*) ;;
+              *) if [ "${SKEIN_FUZZ_LONG_DEFERRED:-}" = 3574 ]; then
+                   say "the long fuzz did not run for this tag"
+                 else
+                   say "the proof of tree $t has no fuzz-long=<s>, so the long fuzz is not shown to have run, and nothing is tagged. On the Linux box run task proof-go RELEASE=1 and write its line in the run log ($p). With no Linux machine, SKEIN_FUZZ_LONG_DEFERRED=3574 defers it"; exit 1
+                 fi ;;
+            esac
+            g=1; say "the Go tiers are proven at tree $t (skein proven: $p), not run on this machine"
+          else
+            say "no proof of tree $t's Go tiers, so this machine runs them"
+          fi
+          {{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}
+          git tag -a "$v" -m "skein $v" -m "What changed: CHANGELOG.md, under $v."
+          say "tagged $v on $(git rev-parse --short=7 HEAD)"
+          say "not pushed: git push origin $v, #460; release.yml builds and publishes it on hosted ubuntu and macos (docs/releasing.md)"
+  # A tree's Go proof on the Linux box (G-633): every tier side by side, then, on a clean tree that
+  # passed, the run log line skein proven reads, each tier's seconds and the load it started at
+  # (#3845). RELEASE=1 adds the long fuzz, every target for a minute, at a release only (#3846).
+  proof-go:
+    desc: >-
+      The Go tiers a Linux box proves for a tree, over every package, then the run log line that proof
+      is, with each tier's seconds and the load (RELEASE=1 adds the long fuzz)
+    vars:
+      LOAD0: {sh: '{{.PROOF_LOAD}}'}
+    cmds:
+      - task: run
+        vars: {IDS: 'go-proof linked-tmp race accept lint fuzz{{if .RELEASE}} fuzz-long{{end}}', TESTALL: '1'}
+      - >-
+        t=$(git rev-parse 'HEAD^{tree}') && [ -z "$(git status --porcelain --untracked-files=no)" ] &&
+        times=$({{.G}} stages go:go-proof,linked-tmp race:race accept:accept lint:lint fuzz:fuzz) &&
+        long={{if .RELEASE}}" $({{.G}} stages fuzz-long:fuzz-long)"{{end}} &&
+        echo "proof-go: tree $t passed. Write this in the run log:" &&
+        echo "E2E (<agent>): proven <ticket> at $(git rev-parse --short HEAD) — tree $t: $times load={{.LOAD0}}$long"
+
+  # The Mac's half of a drain proof (#3838): the twelve gates, the Chromium journeys, go test over
+  # every package and the race on three, side by side under one heavy-test hold, every member past
+  # a red. Its last line, key=value for the verdict to quote, gives each stage its slowest member's
+  # seconds and names a red stage, and is written to PROOF_OUT/proof-mac.line.
+  proof-mac:
+    desc: The Mac's half of a drain proof, one fan-out under one heavy-test hold, its last line naming a red stage
+    deps: [gate-bin]
+    vars:
+      LOAD0: {sh: '{{.PROOF_LOAD}}'}
+    cmds:
+      - '{{.GATE}} -out {{shellQuote .PROOF_OUT}} start proof-mac'
+      - task: held
+        vars: {RUN: proof-mac-run, TAKE: heavy, EXTRA: 'FULL=1 TESTALL=1 BOXLINUX=1 SKEIN_VERIFY=all LOAD0={{.LOAD0}} PROOF_OUT={{shellQuote .PROOF_OUT}}'}
+  proof-mac-run:
+    desc: proof-mac's fan-out, inside its heavy-test hold, then its line
+    deps: [build, secrets, vuln, site, layers, format-web, mod-verify, vet-cross, page-unit, page-tests,
+           parity-stamp, smoke, journeys-chromium, go-all, race3]
+    vars:
+      GATES: build,secrets,vuln,site,layers,format-web,mod-verify,vet-cross,page-unit,page-tests,parity-stamp,smoke
+    cmds:
+      - '{{.G}} judge build secrets vuln site layers format-web mod-verify vet-cross page-unit page-tests parity-stamp smoke journeys-chromium go-all race3 || true'
+      - '{{.G}} proof-mac {{shellQuote .PROOF_OUT}} {{.LOAD0}} gates:{{.GATES}} journeys:journeys-chromium go:go-all race3:race3'
+
+  # People's tasks: none of them is a member.
+  hooks:
+    desc: Arm the clone once, the one way to arm it, with origin/main's hooks installed where git runs them (hatch hook arm)
+    deps: [tools-bin]
+    vars: *tools
+    cmds: ['{{.HATCH}} hook arm']
+  install:
+    desc: Put ./skein on PATH ($GOBIN, or ~/go/bin), replaced in one rename
+    deps: [build]
+    cmds: ['{{.GATE}} install skein{{exeExt}} {{shellQuote (default (print .HOME "/go/bin") .GOBIN)}}']
+  goldens:
+    desc: Write the golden files again, the view contract's and the commands' (goldens-check compares them)
+    cmds: ['SKEIN_GOLDEN=write go test -count=1 -run Golden ./internal/app/query/shape/ ./internal/view/ ./internal/cli/cmd/', {task: schema-ddl}]
+  schema-ddl:
+    desc: Write the record schema's DDL again, both dialects, into schema/ddl/testdata (goldens-check fails on a stale one, #1572)
+    cmds: [go run ./schema/ddl/cmd/ddl]
+  screens:
+    desc: Draw docs/images again, the commands' pictures and the view's from its page (needs build)
+    deps: [build]
+    vars: *page
+    cmds:
+      - SKEIN_SCREENS=write go test -count=1 -run Screen ./internal/cli/...
+      - '{{.GATE}} browsers chromium webkit && cd e2e && node lib/view-run.mjs screens/shoot.mjs --write'
+  register:
+    desc: The register as one table, bugs then gaps, from its rows in docs/register
+    cmds: [go run ./internal/tooling/register/table docs/register]
+  register-split:
+    desc: A docs/register.md a merge brought back, turned into one file per row
+    cmds: [go run ./internal/tooling/register/split]
+  e2e:
+    desc: Every browser journey in WebKit and Chromium, phone, tablet and PC (needs build; heavy-test by itself)
+    deps: [build]
+    vars: *page
+    cmds: ['{{.GATE}} browsers chromium webkit && cd e2e && {{.NPM}} exec -- tsc --noEmit && {{.HEAVYJOB}}{{.NPM}} exec -- playwright test']
+  # The long runs by hand (docs/releasing.md, "Long-run checks, by hand"; #3846): e2e runs
+  # them on the Linux machine, at any commit, never on a schedule and never while it proves a
+  # tree. Each takes the heavy-test slot where machine.toml declares one.
+  shuffle:
+    desc: Every package in a shuffled order, which finds a test that passes only after another; SEED=<n> runs a red run's order again (by hand)
+    env: {SKEIN_TEST: all}
+    vars: *page
+    cmds: ['{{.HEAVYJOB}}go test -shuffle={{default "on" .SEED}} -count=1 ./...']
+  flake-hunt:
+    desc: One test run until it fails; TEST=<TestName> PKG=<./internal/package/>, COUNT (200), RACE=1 for a race (by hand)
+    requires: {vars: [TEST, PKG]}
+    vars: *page
+    cmds:
+      - >-
+        {{.HEAVYJOB}}go test -run {{shellQuote (print "^" .TEST "$")}} -count={{default "200" .COUNT}} -failfast
+        {{if .RACE}}-race{{end}} {{shellQuote .PKG}}
+  parity-quick:
+    desc: Two sizes of the parity, light, for iterating; never enough to merge (needs build)
+    deps: [build]
+    vars: *page
+    cmds: ['{{.GATE}} browsers chromium webkit && cd e2e && node lib/view-run.mjs parity/run.mjs --quick']
+  lint-counts:
+    desc: Every finding of gragas's preset on every line, counted per linter, for linux and darwin (A-27)
+    # the clone's own golangci-lint cache and lock, as lint's (B-334), and the copy tools-bin makes
+    deps: [tools-bin]
+    vars: *select
+    cmds:
+      - '{{.G}} start lint-counts'
+      - for: [linux, darwin]
+        cmd: >-
+          echo "lint ({{.ITEM}}):" && GOOS={{.ITEM}} GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}}
+          {{.GOLANGCI}} run --allow-parallel-runners --new-from-rev= ./... || true
+  release-snapshot:
+    desc: Every release binary built into dist/, without a tag; publishes nothing
+    deps: [goreleaser-bin]
+    cmds: ['{{.ROOT}}/.tools/bin/goreleaser{{exeExt}} build --snapshot --clean']
+  hookbench:
+    desc: Time skein hook claude PreToolUse cold (BIN=./skein RUNS=31); hook-p99 is the member that holds its p99
+    deps: [build]
+    cmds: ['go run ./internal/tooling/hookbench -bin {{default "./skein" .BIN}} -runs {{default "31" .RUNS}}']

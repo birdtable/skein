@@ -1,0 +1,9 @@
+{
+  "total_count": 4,
+  "check_runs": [
+    {"name": "check", "status": "completed", "conclusion": "success", "head_sha": "9f3c2a1", "details_url": "https://ci.example.com/runs/1"},
+    {"name": "race", "status": "completed", "conclusion": "failure", "head_sha": "9f3c2a1", "details_url": "https://ci.example.com/runs/2"},
+    {"name": "accept", "status": "queued", "conclusion": null, "head_sha": "9f3c2a1", "details_url": "https://ci.example.com/runs/3"},
+    {"name": "lint", "status": "in_progress", "conclusion": null, "head_sha": "9f3c2a1", "details_url": "https://ci.example.com/runs/4"}
+  ]
+}

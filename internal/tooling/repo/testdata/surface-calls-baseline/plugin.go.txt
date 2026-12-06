@@ -1,0 +1,7 @@
+plugin.go machine.ConfigPath
+plugin.go machine.OnPATH
+plugin.go machine.ReadConfig
+plugin.go machine.ReadHooks
+plugin.go machine.Runnable
+plugin.go machine.Runnable
+plugin.go machine.Runnable

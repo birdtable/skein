@@ -1,0 +1,261 @@
+package cmd
+
+// plan, up, start and run: the roster against what runs, and the starts that
+// close the gap, inside the start checks and in the queue's order. Each is a
+// plan until --apply, and the plan printed is the plan applied.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// PlanOptions are plan's and up's flags.
+type PlanOptions struct {
+	File  string
+	JSON  bool
+	Watch bool
+	// Foreground runs the watch in this process, not under launchd.
+	Foreground bool
+	// WatchBinary "this" has a binary that is not the installed skein load
+	// the watch under launchd all the same.
+	WatchBinary string
+	// Capacity is plan --capacity's profile: the plan for a machine
+	// instead of the roster against what runs.
+	Capacity string
+	// PastLimit lifts the account limit's hold on up's first round.
+	PastLimit bool
+	// Account puts the agents up's rounds start on this account, a label or
+	// auto, in place of the roster's pin.
+	Account string
+	// Log is the watch's day log, which it writes and rotates itself (#3527).
+	Log string
+}
+
+// leftLine is start's word on an agent its plan leaves: "is" and its state
+// where it runs, else its reason as the plan says it.
+func leftLine(name, reason string) string {
+	if state, ok := strings.CutPrefix(reason, "running, "); ok {
+		return name + " is " + state
+	}
+	return name + ": " + reason
+}
+
+func ordinal(n int) string {
+	suffix := "th"
+	switch {
+	case n%100 >= 11 && n%100 <= 13:
+	case n%10 == 1:
+		suffix = "st"
+	case n%10 == 2:
+		suffix = "nd"
+	case n%10 == 3:
+		suffix = "rd"
+	}
+	return fmt.Sprintf("%d%s", n, suffix)
+}
+
+// printPlan is the plan as a person reads it: what starts through Change,
+// so a dry run says "would", then the queue in order, then what is left.
+func printPlan(p plan.Plan) { printPlanSince(p, nil) }
+
+// printPlanSince is printPlan for a watch's round, which prints a line that
+// states how things stay (the counts, a leave, a queue place, a refusal, a
+// warning, a sleep whose process has exited) only when the round before did
+// not print it, so a watch with nothing new says nothing again. What
+// a round does (a start, a park, a stand-down) is printed every time it is
+// planned. It returns the lines this round held back or printed, for the
+// next. before nil prints everything.
+func printPlanSince(p plan.Plan, before map[string]bool) map[string]bool {
+	now := map[string]bool{}
+	// told is whether line is new since the round before; either way the next round compares to it.
+	told := func(line string) bool {
+		now[line] = true
+		return !before[line]
+	}
+	starts, held := p.Count(plan.Start, plan.Resume, plan.Restart), p.Count(plan.Queued, plan.Wait)
+	counts := fmt.Sprintf(": %d to start, %d queued, %d left as they are", starts, held, p.Count(plan.Leave))
+	if n := p.Count(plan.Sleep); n > 0 {
+		counts += fmt.Sprintf(", %d to stand down", n)
+	}
+	if n := p.Count(plan.Park); n > 0 {
+		counts += fmt.Sprintf(", %d to park", n)
+	}
+	if n := p.Count(plan.Refused); n > 0 {
+		counts += fmt.Sprintf(", %d refused", n)
+	}
+	if n := p.Count(plan.Blocked); n > 0 {
+		counts += fmt.Sprintf(", %d blocked", n)
+	}
+	if told("plan " + p.Project + counts) {
+		con.Log("%s", con.Bold("plan "+p.Project)+con.Note(counts))
+	}
+	printFindings(p, told)
+	for _, a := range p.Actions {
+		switch {
+		case a.Do == plan.Clone:
+			con.Change("clone %s", a.Reason)
+		case a.Do == plan.Worktree:
+			con.Change("add worktree %s", a.Reason)
+		case a.Do == plan.Include:
+			con.Change("%s %s", a.Do, a.Reason)
+		case a.Starts():
+			con.Change("%s %s  %s%s", a.Do, a.Agent, a.Reason, where(a))
+		case a.Do == plan.Sleep && a.Down():
+			if told(fmt.Sprintf("%s %s  %s", a.Do, a.Agent, a.Reason)) {
+				con.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
+			}
+		case a.Do == plan.Arm || a.Do == plan.Sleep || a.Do == plan.Park: // an arm named by the start it goes ahead of, as the JSON names it
+			con.Change("%s %s  %s", a.Do, a.Agent, a.Reason)
+		}
+	}
+	folds := blockedFolds(p.Actions)
+	for _, a := range p.Actions {
+		switch a.Do {
+		case plan.Queued, plan.Wait:
+			printQueued(a, told)
+		case plan.Refused:
+			if told(a.Do + " " + a.Agent + " " + a.Reason) {
+				con.Info("%s%s%s", con.Column(con.Bad(a.Do), 13), con.Column(a.Agent, 20), a.Reason)
+			}
+		case plan.Blocked:
+			printBlocked(a, folds, told)
+		case plan.Leave:
+			if told("leave " + a.Agent + " " + a.Reason) {
+				con.Info("%s%s%s", con.Column(con.Note("leave"), 13), con.Column(a.Agent, 20), con.Note(a.Reason))
+			}
+		}
+	}
+	for _, w := range p.Warnings {
+		if told("warning: " + w) {
+			con.Info("%s", con.Attn("warning: "+w))
+		}
+	}
+	return printNotes(p, told, printChanges(p, told, now)) // plan_changes.go
+}
+
+// where is the home and account a start or a queued one runs on, for its
+// plan line: "  · home work (account-1)".
+func where(a plan.Action) string {
+	p := accounts.Place{Home: a.Home, Account: a.Account}
+	if a.HomeUnread != "" {
+		p.Err = errors.New(a.HomeUnread)
+	}
+	return "  · " + p.String()
+}
+
+// planFor reads fl and plans, with the home and account of every start and
+// queued one; an unread plan has been printed, failed.
+func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
+	fl.read(ctx)
+	p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+	if p.Unread != "" {
+		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
+	}
+	place(ctx, fl, &p)
+	p.Warnings = append(append(p.Warnings, fl.inbound()...), fl.homeWrites(ctx, p)...)
+	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), fl.runtimeNotes() //nolint:contextcheck // only the runtime is read here: nothing is woken
+	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.dirs, p)...), fl.changes(&p)...)
+	return p, 0
+}
+
+// place puts on each start and queued one of p the home and account it
+// runs on, and on each start the folder it makes first. Every plan a
+// person reads goes through it: start and run printed "home  (account
+// unread)" while plan named both.
+func place(ctx context.Context, fl *crew, p *plan.Plan) {
+	fl.refuseNoAccount(p)
+	for i, a := range p.Actions {
+		if a.Do == plan.Leave || a.Do == plan.Sleep || a.Do == plan.Park {
+			continue
+		}
+		p.Actions[i].Home, p.Actions[i].Account = a.Acct.Home, a.Acct.Label
+		if a.AcctErr != nil {
+			p.Actions[i].HomeUnread = accounts.Pathless(a.AcctErr)
+		}
+	}
+	signedIn(fl, p)
+	folders(ctx, fl, p)
+}
+
+// blindEnd is the ending of a plan that refused a start because what runs
+// was not read: failed.
+func blindEnd() int {
+	return ending.As(ending.Failed, ui.End(ui.Refused("nothing starts while claude's session list is unread. "+doctorLine)))
+}
+
+// doctorLine is where a person looks when claude can't be read.
+var doctorLine = names.Expand(names.Tool+" {doctor}") + " checks claude"
+
+// Plan prints the plan and changes nothing: failed when something differs,
+// and when a start was refused unread.
+func Plan(d paths.Dirs, o PlanOptions) int {
+	if o.Capacity != "" {
+		return CapacityPlan(d, o)
+	}
+	fl, code := openFleet(d, o.File)
+	if fl == nil {
+		return code
+	}
+	fl.releases = true
+	p, code := planFor(context.Background(), fl)
+	if code != 0 {
+		return code
+	}
+	if o.JSON {
+		printJSON(p)
+	} else {
+		was := con.DryRun()
+		con.SetDryRun(true)
+		fl.moves(context.Background())
+		printPlan(p)
+		con.SetDryRun(was)
+	}
+	switch {
+	case p.Blind() && o.JSON:
+		return ending.Code(ending.Failed)
+	case p.Blind():
+		return blindEnd()
+	}
+	if p.Drift() {
+		return ending.Code(ending.Failed)
+	}
+	return 0
+}
+
+// watchThis is --watch-binary's one value: run this binary for the watch,
+// though it is not the installed skein.
+const watchThis = "this"
+
+// dryWatch is up --watch without --apply: what --apply would write, and the
+// refusal it would make, then the refusal of the dry run itself.
+func dryWatch(d paths.Dirs, o PlanOptions) int {
+	if !watchHere(o.Foreground, "") {
+		con.Info("%s", con.Note("--apply writes its "+watchUnitName()+": "+configHomeLine(launchdEnv(d))))
+		if why := watchRefusal(d); why != "" && o.WatchBinary != watchThis {
+			con.Info("%s", con.Attn("--apply would refuse: "+why))
+		}
+	}
+	return ending.As(ending.Usage, ui.Die("--watch applies each round, so it needs --apply"))
+}
+
+// watchFlag is the flag of up the login service's watch cannot carry, "" for none.
+func watchFlag(o PlanOptions) string {
+	switch {
+	case o.PastLimit:
+		return "--past-limit"
+	case o.Account != "":
+		return "--account"
+	case o.Log != "":
+		return "--log"
+	}
+	return ""
+}

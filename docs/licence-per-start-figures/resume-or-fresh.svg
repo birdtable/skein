@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 330" width="1240" height="330" role="img" aria-label="How skein decides resume or fresh for an agent whose account may have changed">
+<style>
+text{font-family:-apple-system,Helvetica,Arial,sans-serif}
+.band{fill:#f3f3f1;stroke:none}.b{fill:#fff;stroke:#ccc}
+.c,.d2{fill:#fff;stroke:#a8671a;stroke-width:2}.d{fill:#222;stroke:none}
+.t{fill:#222;font-size:15px}.td{fill:#fff;font-size:15px;font-weight:600}
+.sm{font-size:13px;font-weight:400}.t.sm{fill:#666}
+.h{fill:#222;font-size:20px;font-weight:700}.h3{fill:#222;font-size:15px;font-weight:700}
+.lab{fill:#666;font-size:13px}
+.a,.ad{fill:none;stroke:#666;stroke-width:1.5}.ad{stroke-dasharray:5 4}.ah{fill:#666}
+.life{stroke:#ccc;stroke-dasharray:3 4}.div{stroke:#ccc;stroke-dasharray:6 5}
+.numc{fill:#222}.numt{fill:#fff;font-size:12px;font-weight:700}
+</style>
+<rect width="1240" height="330" fill="#ffffff"/>
+
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<rect x="20" y="30" width="190" height="56" rx="6" class="d"/>
+<text x="115.0" y="63.0" class="td" text-anchor="middle">--fresh?</text>
+<rect x="260" y="30" width="190" height="56" rx="6" class="d"/>
+<text x="355.0" y="63.0" class="td" text-anchor="middle">Conversation on disk?</text>
+<rect x="520" y="30" width="190" height="56" rx="6" class="d"/>
+<text x="615.0" y="63.0" class="td" text-anchor="middle">Home changed?</text>
+<rect x="780" y="30" width="190" height="56" rx="6" class="d"/>
+<text x="875.0" y="63.0" class="td" text-anchor="middle">Your ruling allows it?</text>
+<path d="M210 58 L256 58" class="a" marker-end="url(#ah)"/>
+<text x="235" y="50" class="lab" text-anchor="middle">no</text>
+<path d="M450 58 L516 58" class="a" marker-end="url(#ah)"/>
+<text x="475" y="50" class="lab" text-anchor="middle">no</text>
+<path d="M710 58 L776 58" class="a" marker-end="url(#ah)"/>
+<text x="735" y="50" class="lab" text-anchor="middle">yes</text>
+<rect x="1040" y="30" width="180" height="56" rx="6" class="d"/>
+<text x="1130.0" y="63.0" class="td" text-anchor="middle">Visible here?</text>
+<path d="M970 58 L1036 58" class="a" marker-end="url(#ah)"/>
+<text x="1003" y="50" class="lab" text-anchor="middle">yes</text>
+<rect x="30" y="230" width="170" height="56" rx="6" class="b"/>
+<text x="115.0" y="263.0" class="t" text-anchor="middle">fresh</text>
+<rect x="270" y="230" width="170" height="56" rx="6" class="b"/>
+<text x="355.0" y="254.5" class="t" text-anchor="middle">fresh</text>
+<text x="355.0" y="271.5" class="t sm" text-anchor="middle">says why</text>
+<path d="M115 86 L115 226" class="a" marker-end="url(#ah)"/>
+<text x="125" y="160" class="lab" text-anchor="start">yes</text>
+<path d="M355 86 L355 226" class="a" marker-end="url(#ah)"/>
+<text x="365" y="160" class="lab" text-anchor="start">no</text>
+<rect x="530" y="230" width="170" height="56" rx="6" class="b"/>
+<text x="615.0" y="254.5" class="t" text-anchor="middle">resume by id</text>
+<text x="615.0" y="271.5" class="t sm" text-anchor="middle">as today</text>
+<path d="M615 86 L615 226" class="a" marker-end="url(#ah)"/>
+<text x="625" y="160" class="lab" text-anchor="start">no</text>
+<rect x="790" y="230" width="170" height="56" rx="6" class="c"/>
+<text x="875.0" y="254.5" class="t" text-anchor="middle">fresh, with the brief</text>
+<text x="875.0" y="271.5" class="t sm" text-anchor="middle">the default today</text>
+<path d="M875 86 L875 226" class="a" marker-end="url(#ah)"/>
+<text x="885" y="160" class="lab" text-anchor="start">no</text>
+<rect x="1040" y="230" width="180" height="56" rx="6" class="c"/>
+<text x="1130.0" y="254.5" class="t" text-anchor="middle">resume</text>
+<text x="1130.0" y="271.5" class="t sm" text-anchor="middle">same conversation</text>
+<path d="M1130 86 L1130 226" class="a" marker-end="url(#ah)"/>
+<text x="1140" y="152" class="lab" text-anchor="start">yes: by id</text>
+<text x="1140" y="170" class="lab" text-anchor="start">no: by path</text>
+<text x="20" y="316" class="lab" text-anchor="start">The plan prints the outcome and its reason, for every start.</text></svg>

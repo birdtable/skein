@@ -1,0 +1,153 @@
+# gitleaks' own rules, and three it has no rule for: an assigned password, key or
+# token, a URL's password, and a docker login's auth. Copied from the owner's shared rules, which
+# each tool copies. task secrets-history scans the history and the
+# working tree with them.
+title = "skein"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "assigned-secret-value"
+description = "A password, API key, secret or token written into a file as a quoted value of 12 or more characters"
+regex = '''(?i)\b(?:password|passwd|api_?key|secret|token)\s*[:=]\s*["'][^"'\s]{12,}["']'''
+keywords = ["password", "passwd", "api_key", "apikey", "secret", "token"]
+
+[[rules]]
+id = "database-url-password"
+description = "A URL that carries a password of 8 or more characters between its user's colon and the at sign before its host, not a $ variable's reference: the redactor's rule of the same id (internal/kernel/redact/rules_more.go)"
+regex = '''(?i)\b[a-z][a-z0-9+.-]*://[^\s/:@'"]+:[^\s/@'"$][^\s/@'"]{7,}@[^\s/@'"]+'''
+keywords = ["://"]
+
+[[rules]]
+id = "docker-login-auth"
+description = "A docker login's auth, base64 of the user and the password, as config.json keeps it"
+regex = '''"auth"\s*:\s*"[A-Za-z0-9+/=]{16,}"'''
+keywords = ["\"auth\""]
+
+# R7's rules that need no list (#3535): a home folder by its user's name, a tailnet's name and a
+# home or tailnet address. The names themselves are hatch names' (make r7), from a list kept
+# outside the tree. A planted case of each is in internal/tooling/repo/gitleaksr7_test.go.
+
+# A home path, as the owner's private-path check reads one: home or Users where a path starts, after a slash or a
+# backslash, or Users under a drive letter's folder (/c/Users, /mnt/c/Users), with empty and dot
+# components allowed before the name, which is letters and digits in any script. /home/you,
+# /home/user and /Users/you are the stand-ins any tree may use.
+[[rules]]
+id = "home-folder-by-name"
+description = "A home folder by its user's name: say /home/you, /home/user or /Users/you"
+regex = '''(?m)(?:^|[^\p{L}\p{N}._~-])(?:(?:/mnt)?/[A-Za-z]/Users|[/\\]home|[/\\]Users)(?:[/\\]\.?)*[/\\]([\p{L}\p{N}._-]+)'''
+secretGroup = 1
+keywords = ["home", "users"]
+
+[[rules.allowlists]]
+description = "the stand-ins; the made-up people, hosts and projects skein's fixtures use (AGENTS.md, Workflow); and a hidden folder, which is no user"
+regexes = ['''^(?:you|user|me|someone|alex|ann|dev|ops|box|acme|claude-team)$''', '''^\.''']
+
+# October's test fixtures, in history only (#3535): this rule reads the whole history, and the
+# commits below hold fixtures written before it and since rewritten. History is not rewritten for
+# them, so each commit is passed for its own file and this rule alone (hatch secrets refuses a
+# .gitleaksignore).
+[[rules.allowlists]]
+description = "October's private_test.go fixtures: a made-up user's home folder"
+condition = "AND"
+commits = ["2818105a441245d483c0fdb704d2436c2b2019c8", "ca9a8e26f46b3bb645cb91095f7f93268d8f5ac8"]
+paths = ['''^internal/repo/private_test\.go$''']
+
+# A Tailscale machine's name names its tailnet too; example-tailnet is the stand-in.
+[[rules]]
+id = "tailnet-name"
+description = "A tailnet's name: say example-tailnet.ts.net"
+regex = '''(?i)\b(?:[a-z0-9-]+\.)?([a-z0-9-]+)\.ts\.net\b'''
+secretGroup = 1
+keywords = ["ts.net"]
+
+[[rules.allowlists]]
+description = "the stand-in tailnet"
+regexes = ['''(?i)^example-tailnet$''']
+
+# October's test fixtures, in history only (#3535): this rule reads the whole history, and the
+# commits below hold fixtures written before it and since rewritten. History is not rewritten for
+# them, so each commit is passed for its own file and this rule alone (hatch secrets refuses a
+# .gitleaksignore).
+[[rules.allowlists]]
+description = "October's view fixtures: a made-up tailnet"
+condition = "AND"
+commits = ["d41e21f51aa253efd25741fd3274f125b1a4b94d"]
+paths = ['''^internal/view/guard_test\.go$''']
+
+# A private IPv4 address (10/8, 172.16/12, 192.168/16) or one of Tailscale's (100.64/10), not part
+# of a longer dotted number such as a version. The documentation ranges (192.0.2.x, 198.51.100.x,
+# 203.0.113.x) are none of these.
+[[rules]]
+id = "home-address-ipv4"
+description = "A home or tailnet IPv4 address: say 192.0.2.1"
+regex = '''(?m)(?:^|[^0-9.])((?:10\.[0-9]{1,3}|172\.(?:1[6-9]|2[0-9]|3[01])|192\.168|100\.(?:6[4-9]|[7-9][0-9]|1[01][0-9]|12[0-7]))\.[0-9]{1,3}\.[0-9]{1,3})(?:$|[^0-9.]|\.(?:[^0-9]|$))'''
+secretGroup = 1
+keywords = ["10.", "172.", "192.168.", "100."]
+
+# October's test fixtures, in history only (#3535): this rule reads the whole history, and the
+# commits below hold fixtures written before it and since rewritten. History is not rewritten for
+# them, so each commit is passed for its own file and this rule alone (hatch secrets refuses a
+# .gitleaksignore).
+[[rules.allowlists]]
+description = "October's view fixtures: private-range addresses"
+condition = "AND"
+commits = ["d41e21f51aa253efd25741fd3274f125b1a4b94d"]
+paths = ['''^internal/view/(guard|view)_test\.go$''']
+
+[[rules.allowlists]]
+description = "October's view server fixture: a private-range address"
+condition = "AND"
+commits = ["f41ab63bac932b14b47e8089bb6cafcfd8fbf53b"]
+paths = ['''^internal/view/server_test\.go$''']
+
+# A unique local IPv6 address (fc00::/7), Tailscale's among them. fd00:db8::/32, after 2001:db8::/32,
+# and Tailscale's base and ::1 are the stand-ins.
+[[rules]]
+id = "home-address-ipv6"
+description = "A unique local or tailnet IPv6 address: say 2001:db8::1"
+regex = '''(?im)(?:^|[^0-9a-f:])(f[cd][0-9a-f]{2}:[0-9a-f]{0,4}(?::[0-9a-f]{0,4}){1,6})'''
+secretGroup = 1
+keywords = ["fc", "fd"]
+
+[[rules.allowlists]]
+description = "the stand-ins"
+regexes = ['''(?i)^fd00:0?db8:''', '''(?i)^fd7a:115c:a1e0::1?$''']
+
+# A hardware address a maker gave one device: its first octet's second bit clear. A locally made
+# one (02:42:… in docker) and the zero address name no device.
+[[rules]]
+id = "home-address-mac"
+description = "A device's hardware address: say 02:00:00:00:00:01, a locally made one"
+regex = '''(?im)(?:^|[^0-9a-f:])([0-9a-f][014589cd](?::[0-9a-f]{2}){5})(?:$|[^0-9a-f:])'''
+secretGroup = 1
+
+[[rules.allowlists]]
+description = "the zero address"
+regexes = ['''^00(?::00){5}$''']
+
+[[allowlists]]
+description = "the page's dependencies and build output, which git ignores"
+paths = [
+  '''(^|/)node_modules/''',
+  '''^site/dist/''',
+  '''^site/\.astro/''',
+  '''^internal/surfaces/view/web/dist/''',
+  '''^e2e/(test-results|playwright-report|parity-report)/''',
+  '''^skein$''',
+]
+
+# gitleaks' default passes go.sum by its name alone. The tools' pins are go.sum files under
+# another name, tools/<tool>.sum (A-23): module paths and their checksums, which go writes,
+# and a module named auth before its hash reads as a key (tools/task.sum, #3450).
+[[allowlists]]
+description = "the tools' module checksums, go.sum files by another name (A-23)"
+paths = ['''^tools/[^/]+\.sum$''']
+
+# The fixture set (#2664): one made-up value of each secret shape, for the tests that need a
+# secret; none is or was live. This file alone, by its path; the same value anywhere else is
+# found (internal/tooling/repo's TestGitleaksFindsEachFixtureShape).
+[[allowlists]]
+description = "the made-up secret shapes of the fixture set (#2664)"
+paths = ['''^internal/kernel/redact/fixtures/shapes\.json$''']

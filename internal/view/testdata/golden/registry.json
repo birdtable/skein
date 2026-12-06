@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "projects": [
+    {
+      "name": "acme",
+      "path": "/p/acme/",
+      "status": "ok"
+    },
+    {
+      "name": "tidy",
+      "path": "/p/tidy/",
+      "status": "ok"
+    },
+    {
+      "name": "gone",
+      "path": "/p/gone/",
+      "status": "missing"
+    }
+  ],
+  "machine": {
+    "cap": 12,
+    "config": "read",
+    "configFile": "$TESTDATA/machine.toml",
+    "memory": false,
+    "cpu": false,
+    "accounts": [
+      "account-1",
+      "work",
+      "account-3"
+    ]
+  }
+}

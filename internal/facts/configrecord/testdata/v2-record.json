@@ -1,0 +1,104 @@
+{
+  "schema": 2,
+  "id": "1f0e2d3c4b5a6978",
+  "rosterVersion": "a1b2c3d4e5f60718",
+  "templateVersion": "0f1e2d3c4b5a6987",
+  "rosterCommit": "9fceb02d0ae598e95dc970b74767f19372d61af8",
+  "parts": [
+    {
+      "part_kind": "config",
+      "name": "effective",
+      "digest": "5d41402abc4b2a76b9719d911017c592ae2c6e1f7a8b9c0d1e2f3a4b5c6d7e8f",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "hook",
+      "name": "",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "instruction",
+      "name": "project",
+      "digest": "9f2c1a7e5b3d8f604e1c2b7a9d0e3f5a6b8c1d2e4f60718293a4b5c6d7e8f901",
+      "level": "project",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "machine",
+      "name": "",
+      "digest": "7b52009b64fd0a2a49e6d8a939753077792b0554d1e2f3a4b5c6d7e8f9a0b1c2",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "model",
+      "name": "sonnet",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "rule",
+      "name": "",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "runtime",
+      "name": "claude",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": "ca978112ca1bbdcafac231b39a23dc4da786eff8147c4e72b9807785afee48bb"
+    },
+    {
+      "part_kind": "skein",
+      "name": "v0.14.0",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    },
+    {
+      "part_kind": "template",
+      "name": "",
+      "digest": "",
+      "level": "",
+      "mode": "",
+      "value_digest": ""
+    }
+  ],
+  "effective": {
+    "schema": 1,
+    "project": "acme",
+    "agent": "builder-2",
+    "kind": "builder",
+    "runtime": "claude",
+    "skein": "v0.14.0",
+    "model": "sonnet",
+    "allow": [],
+    "deny": [],
+    "mcp": null,
+    "mcpDeny": null,
+    "addDirs": [],
+    "plugins": [],
+    "priority": 0,
+    "remoteControl": false,
+    "instructions": [],
+    "limits": {
+      "cap": 4
+    },
+    "hash": "0123456789ab",
+    "sources": {}
+  }
+}

@@ -1,0 +1,81 @@
+package repo
+
+import (
+	"strings"
+	"testing"
+)
+
+// The release runs no test again and publishes only a tree a drain proved, built twice to the
+// same bytes and installed on Linux and macOS (#3574).
+// verdict asks for the tree's proved-tree artifact from a green drain run of this repo's test.yml
+// before anything is built; build and rebuild each build the tag, rebuild with no token minted;
+// install runs each system's own archive into a fresh home and asks for the smoke's PASS by name;
+// publish, the one job whose token writes, builds nothing and publishes only when the two
+// checksums.txt are the same. .goreleaser.yaml builds with no path of the runner and the commit's
+// time, in the binary and in every file of the archive, so two builds can be the same.
+//
+// What it costs when this fails: a tag whose tree nothing proved is published, what is published
+// is not what the tag builds, or an archive that does not run on a Mac goes out.
+func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/release.yml")
+	jobs := ciJobs(wf)
+	for _, bad := range []string{"go test -count=1 -timeout 10m ./...", `IDS="race`, "TESTALL"} {
+		if strings.Contains(wf, bad) {
+			t.Errorf("release.yml tests again (%q): the tag's tree was proved by its drain", bad)
+		}
+	}
+	for job, want := range map[string]string{
+		"verdict": "guard", "build": "[guard, verdict]", "rebuild": "[guard, verdict]",
+		"install": "[guard, build]", "publish": "[guard, build, rebuild, install]",
+	} {
+		if got := ciKey(jobs[job], "needs"); got != want {
+			t.Errorf("release.yml's %s needs %q, want %q", job, got, want)
+		}
+	}
+	for job, lines := range jobs {
+		block := strings.Join(lines, "\n")
+		if job != "publish" && !strings.Contains(block, "      contents: read") {
+			t.Errorf("release.yml's %s does not read contents alone: only publish writes", job)
+		}
+	}
+	verdict := strings.Join(jobs["verdict"], "\n")
+	for _, want := range []string{"actions: read", "name=proved-tree-$tree", `.path == ".github/workflows/test.yml"`, `.head_repository.full_name == $repo`, `.conclusion == "success"`, `startswith("drain-")`, "exit 1"} {
+		if !strings.Contains(verdict, want) {
+			t.Errorf("release.yml's verdict lacks %q", want)
+		}
+	}
+	rebuild := strings.Join(jobs["rebuild"], "\n")
+	if strings.Contains(rebuild, "secrets.") {
+		t.Error("release.yml's rebuild holds a secret: it builds with a token that only reads")
+	}
+	if !strings.Contains(rebuild, "SKEIN_PAGE_BUILT: '1'") || !strings.Contains(rebuild, "name: release-rebuild") {
+		t.Error("release.yml's rebuild does not build with the page it built, or does not hand its checksums.txt on")
+	}
+	install := strings.Join(jobs["install"], "\n")
+	for _, want := range []string{"- os: ubuntu-latest\n            archive: linux_amd64", "- os: macos-latest\n            archive: darwin_arm64", "^--- PASS: TestTheReleaseArchiveRunsInAFreshHome "} {
+		if !strings.Contains(install, want) {
+			t.Errorf("release.yml's install lacks %q", want)
+		}
+	}
+	publish := strings.Join(jobs["publish"], "\n")
+	same, pub := strings.Index(publish, "cmp dist/checksums.txt rebuild/checksums.txt"), strings.Index(publish, "gh release create")
+	if same < 0 || pub < 0 || same > pub {
+		t.Error("release.yml's publish does not compare the two builds' checksums.txt before it publishes")
+	}
+	for _, bad := range []string{"goreleaser", "setup-go"} {
+		if strings.Contains(publish, bad) {
+			t.Errorf("release.yml's publish holds %q: the job that writes builds nothing", bad)
+		}
+	}
+	g := readRepoFile(t, ".goreleaser.yaml")
+	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n"} {
+		if !strings.Contains(g, want) {
+			t.Errorf(".goreleaser.yaml lacks %q: two builds of a tag would differ", strings.TrimSpace(want))
+		}
+	}
+	files := archiveFiles([]byte(g))
+	if n := strings.Count(g, "info: {mtime: '{{ .CommitDate }}'}"); len(files) == 0 || n != len(files) {
+		t.Errorf("%d of the archive's %d files take the commit's time: two builds of a tag would differ", n, len(files))
+	}
+}

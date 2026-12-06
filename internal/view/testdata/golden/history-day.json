@@ -1,0 +1,159 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "from": "2026-10-18T00:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "bucket": "day",
+  "buckets": [
+    {
+      "start": "2026-10-18T00:00:00Z",
+      "sources": [],
+      "states": {},
+      "messages": 0,
+      "turns": 0,
+      "tokens": null,
+      "usage": null
+    },
+    {
+      "start": "2026-10-19T00:00:00Z",
+      "sources": [
+        "transcript"
+      ],
+      "states": {},
+      "messages": 0,
+      "turns": 2,
+      "tokens": {
+        "input": 13,
+        "output": 35,
+        "cacheRead": 31000,
+        "cacheWrite": 2000
+      },
+      "usage": null
+    },
+    {
+      "start": "2026-10-20T00:00:00Z",
+      "sources": [
+        "transcript"
+      ],
+      "states": {},
+      "messages": 0,
+      "turns": 1,
+      "tokens": {
+        "input": 18,
+        "output": 160,
+        "cacheRead": 51000,
+        "cacheWrite": 4000
+      },
+      "usage": null
+    },
+    {
+      "start": "2026-10-21T00:00:00Z",
+      "sources": [
+        "transcript"
+      ],
+      "states": {},
+      "messages": 5,
+      "turns": 5,
+      "tokens": {
+        "input": 962,
+        "output": 410,
+        "cacheRead": 529000,
+        "cacheWrite": 5500
+      },
+      "usage": null
+    }
+  ],
+  "events": [
+    {
+      "at": "2026-10-21T12:41:00Z",
+      "agent": "hub",
+      "kind": "outside",
+      "what": "reviewer to hub",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T12:32:00Z",
+      "agent": "hub",
+      "kind": "outside",
+      "what": "hub to reviewer",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T12:31:00Z",
+      "agent": "hub",
+      "kind": "sideways",
+      "what": "hub to builder-2",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T12:30:01Z",
+      "agent": "shop-lead",
+      "kind": "start",
+      "what": "the session took up again after a quiet spell",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T12:00:00Z",
+      "agent": "hub",
+      "kind": "compaction",
+      "what": "the context was compacted",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T11:05:05Z",
+      "agent": "shop-lead",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-21T11:00:05Z",
+      "agent": "hub",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-20T14:00:00Z",
+      "agent": "builder-2",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-19T10:15:00Z",
+      "agent": "hub",
+      "kind": "start",
+      "what": "the session took up again after a quiet spell",
+      "source": "transcript"
+    },
+    {
+      "at": "2026-10-19T09:00:00Z",
+      "agent": "hub",
+      "kind": "start",
+      "what": "a session started",
+      "source": "transcript"
+    }
+  ],
+  "range": {
+    "spool": null,
+    "transcript": "2026-10-19T09:00:00Z"
+  },
+  "unread": [
+    {
+      "what": "the states at each bucket's end",
+      "source": "hook",
+      "why": "they rebuild from the hook events by bucket, which history does not read (G-638)"
+    },
+    {
+      "what": "history before 2026-10-19T09:00:00Z",
+      "source": "transcript",
+      "why": "no data: the oldest transcript left starts there, and Claude keeps them 30 days (cleanupPeriodDays)"
+    },
+    {
+      "what": "history from the spool",
+      "source": "hook",
+      "why": "no data: the project has no spool"
+    }
+  ]
+}

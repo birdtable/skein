@@ -1,0 +1,108 @@
+#!/bin/sh
+# The view's first call, one build against another: each over its own index of
+# one made-up machine the shape of a live one (internal/tooling/firstcall), never the machine's.
+#
+#   scripts/firstcall [BEFORE [AFTER]]     two refs, origin/main and HEAD by default
+#
+# Each build is made from its ref by git archive. The machine is written in part, each
+# build's view makes its index over that part, and then the rest is appended, so the
+# index's stats are from the part, as an index first made on a quiet morning is.
+# Each view then reads the whole machine once, and is measured on its next starts, a
+# before and an after in turn, FIRSTCALL_RUNS pairs (3). A time is worth reading only
+# at a load under 3, which each line prints.
+#
+#   FIRSTCALL_DIR    where the builds, the machine and the indexes go (a new temp folder)
+#   FIRSTCALL_SCALE  every file's size times this (1); 0.1 for a quick look
+#   FIRSTCALL_PART   the share written before the indexes are made (0.02)
+set -eu
+here=$(cd "$(dirname "$0")/.." && pwd)
+before=${1:-origin/main}
+after=${2:-HEAD}
+runs=${FIRSTCALL_RUNS:-3}
+W=${FIRSTCALL_DIR:-$(mktemp -d "${TMPDIR:-/tmp}/firstcall.XXXXXX")}
+mkdir -p "$W"
+echo "firstcall: $before against $after, in $W"
+for v in before after; do
+	ref=$before
+	[ "$v" = after ] && ref=$after
+	rm -rf "$W/src-$v"
+	mkdir -p "$W/src-$v"
+	git -C "$here" archive "$ref" | tar -x -C "$W/src-$v"
+	(cd "$W/src-$v" && go build -o "$W/skein-$v" ./cmd/skein)
+done
+(cd "$W/src-after" && go build -o "$W/madeup" ./internal/tooling/firstcall)
+if [ -d "$W/src-after/internal/tooling/standin/claude" ]; then
+	fake=$W/claude
+	(cd "$W/src-after" && go build -o "$fake" ./internal/tooling/standin/claude)
+else
+	# an AFTER from before #3561 holds a script, one from before the adapters' move where the runtime was
+	fake=$W/src-after/internal/adapters/runtime/claude/testdata/fake/claude
+	[ -x "$fake" ] || fake=$W/src-after/internal/runtime/claude/testdata/fake/claude
+fi
+rm -rf "$W/madeup.d" "$W/before" "$W/after"
+"$W/madeup" -out "$W/madeup.d" -scale "${FIRSTCALL_SCALE:-1}" -part "${FIRSTCALL_PART:-0.02}"
+
+load() { uptime | sed 's/.*load averages*: *//'; }
+size() { # the index's bytes, its log's with them: index.db once, a file per schema since
+	n=0
+	for f in "$1"/index.db "$1"/index.db-wal "$1"/index-[0-9]*.[0-9]*.db "$1"/index-[0-9]*.[0-9]*.db-wal; do
+		[ -f "$f" ] && n=$((n + $(wc -c <"$f")))
+	done
+	echo "$n"
+}
+port=7930
+# view BUILD LABEL: one start of BUILD's view, its first answers timed; a warm start
+# waits until the index has not grown for 15 s
+view() {
+	st=$W/$1/state
+	mkdir -p "$st" "$W/$1/person"
+	while :; do
+		port=$((port + 1))
+		env -u SKEIN_AGENT -u SKEIN_START_ID -u SKEIN_KIND -u SKEIN_PROJECT -u SKEIN_CONFIG -u XDG_CONFIG_HOME -u XDG_DATA_HOME \
+			HOME="$W/$1/person" XDG_STATE_HOME="$st" CLAUDE_CONFIG_DIR="$W/madeup.d/claude" SKEIN_CLAUDE="$fake" \
+			"$W/skein-$1" view --file "$W/madeup.d/skein.toml" --addr "127.0.0.1:$port" >"$W/$2.log" 2>&1 &
+		pid=$!
+		until curl -sf "http://127.0.0.1:$port/healthz" >/dev/null 2>&1; do
+			kill -0 "$pid" 2>/dev/null || break
+			sleep 0.1
+		done
+		kill -0 "$pid" 2>/dev/null && break
+		wait "$pid" || true
+		grep -q 'something else holds' "$W/$2.log" || { cat "$W/$2.log"; exit 1; }
+	done
+	t0=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+	first=$(curl -s -D "$W/$2.h" -o "$W/$2.json" -w '%{time_total}' "http://127.0.0.1:$port/api/v1/projects")
+	timing=$(tr -d '\r' <"$W/$2.h" | awk -F': ' 'tolower($1)=="server-timing"{print $2}')
+	# a view answers within its read budget and says a transcript is still being
+	# read: the time that matters is until no answer says so
+	polls=1
+	while grep -q 'still being read' "$W/$2.json"; do
+		sleep 0.2
+		polls=$((polls + 1))
+		curl -s -o "$W/$2.json" "http://127.0.0.1:$port/api/v1/projects"
+	done
+	t1=$(perl -MTime::HiRes=time -e 'printf "%.3f", time')
+	snap=$(curl -s -o /dev/null -w '%{time_total}' "http://127.0.0.1:$port/api/v1/p/acme/snapshot")
+	echo "$2: first /api/v1/projects ${first}s [$timing]; all read at $(awk "BEGIN { printf \"%.3f\", $t1 - $t0 }")s ($polls answers); /api/v1/p/acme/snapshot ${snap}s; load $(load)"
+	case $2 in
+	*warm*)
+		last=-1
+		while [ "$(size "$st/skein/index")" != "$last" ]; do
+			last=$(size "$st/skein/index")
+			sleep 15
+		done
+		;;
+	*) sleep 5 ;;
+	esac
+	kill -INT "$pid"
+	wait "$pid" || true
+}
+for v in before after; do view $v "$v-warm-part"; done
+"$W/madeup" -out "$W/madeup.d" -scale "${FIRSTCALL_SCALE:-1}"
+for v in before after; do view $v "$v-warm"; done
+i=1
+while [ "$i" -le "$runs" ]; do
+	view before "before-$i"
+	view after "after-$i"
+	i=$((i + 1))
+done

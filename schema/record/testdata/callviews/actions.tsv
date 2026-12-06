@@ -1,0 +1,7 @@
+id	call_id	session_id	at	tool	result_bytes
+a1	c1	s1	1794304800100	Read	300
+a2	c1	s1	1794304800200	Bash	100
+a3	c2	s1	1794700800100	mcp__x__y	NULL
+a4	c3	s1	1794700800200	Edit	0
+a5	c5	s2	1794700800300	Grep	40
+a6	c8	s3	1835524800100	Read	10

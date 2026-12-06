@@ -1,0 +1,55 @@
+# The first fetch of a published version (#3575): the module
+# through the public Go module proxy, then its page on pkg.go.dev, which is what makes pkg.go.dev
+# list it. A person runs it by hand, naming the tag, once the repository is public: in a private
+# one the job is skipped before it takes a runner, and the proxy could not read the module.
+#
+# The proxy and the checksum database keep what they first see of a version for good, so name only
+# a tag that is meant to be public. It holds no secret and its token reads the contents alone.
+name: module
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published tag to fetch, vX.Y.Z
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  fetch:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      # for go.mod's Go version and module path
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # From an empty folder, so the module comes as a program that imports skein gets it, and
+      # through the proxy alone: no ",direct" to fall back on.
+      - name: fetch through the public proxy, then request pkg.go.dev
+        env:
+          TAG: ${{ inputs.tag }}
+          GOPROXY: https://proxy.golang.org
+          GOPRIVATE: ''
+          GONOPROXY: ''
+          GONOSUMDB: ''
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag vX.Y.Z: $TAG"; exit 1; }
+          module=$(go list -m)
+          cd "$(mktemp -d)"
+          go mod download -json "$module@$TAG"
+          curl -fsS --retry 10 --retry-delay 30 --retry-all-errors -o /dev/null "https://pkg.go.dev/$module@$TAG"
+          echo "$module@$TAG is on the proxy and pkg.go.dev answers for it" | tee -a "$GITHUB_STEP_SUMMARY"

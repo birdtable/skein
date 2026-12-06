@@ -1,0 +1,15 @@
+doctor.go accounts.Auto
+doctor.go accounts.Auto
+doctor.go accounts.Dir
+doctor.go accounts.ErrNoSwitcher
+doctor.go accounts.Home
+doctor.go accounts.Pathless
+doctor.go accounts.Pathless
+doctor.go accounts.Pathless
+doctor.go accounts.Pathless
+doctor.go guard.Account
+doctor.go guard.Start
+doctor.go registry.Missing
+doctor.go registry.Projects
+doctor.go registry.Renamed
+doctor.go registry.Unreadable

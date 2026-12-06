@@ -1,0 +1,19 @@
+ agent     │ state       │ context         │ dirty           │ unpushed
+───────────┼─────────────┼─────────────────┼─────────────────┼──────────────────
+ hub       │ not started │ unread: list    │ unread: git not │ unread: git not
+           │             │ not readable    │ readable        │ readable
+ shop-lead │ not started │ unread: list    │ unread: git not │ unread: git not
+           │             │ not readable    │ readable        │ readable
+ builder-2 │ not started │ unread: list    │ unread: git not │ unread: git not
+           │             │ not readable    │ readable        │ readable
+ builder-3 │ not started │ unread: list    │ unread: git not │ unread: git not
+           │             │ not readable    │ readable        │ readable
+
+the spool: no data: this project has no spool yet
+assignments: skein assign is not built (G-011)
+the process table: ps: exit status 1
+the session list: claude agents --json: exit status 1
+hub's worktree: git status: exit status 128
+shop-lead's worktree: git status: exit status 128
+builder-2's worktree: git status: exit status 128
+builder-3's worktree: git status: exit status 128

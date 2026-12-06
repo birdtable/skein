@@ -1,0 +1,12 @@
+status_read.go contract.State
+status_read.go contract.State
+status_read.go contract.State
+status_read.go contract.State
+status_read.go contract.Unknown
+status_read.go contract.Unknown
+status_read.go contract.Unknown
+status_read.go formation.Formation
+status_read.go formation.Formation
+status_read.go formation.Formation
+status_read.go formation.Formation
+status_read.go state.Candidate

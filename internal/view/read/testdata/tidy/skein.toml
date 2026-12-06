@@ -1,0 +1,19 @@
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+home     = "/tidy-home"
+
+[[agent]]
+name     = "reviewer"
+role     = "reviewer"
+repo     = "tidy/app"
+worktree = "reviewer"
+
+# a second agent and no [teams]: every agent reports to the operator, and the page draws the
+# first as the hub and the rest in the box beside it
+[[agent]]
+name     = "builder"
+role     = "builder"
+repo     = "tidy/app"
+worktree = "builder"

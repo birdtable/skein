@@ -1,0 +1,166 @@
+package cmd
+
+// Who may start, stop or park whom (operator, 2026-10-22): leads
+// manage their own agents. An agent may act on itself and on the agents
+// under it, its reports_to descendants; a top agent, one with no
+// reports_to, and a person may act on anyone. The caller is
+// SKEIN_AGENT, which skein sets in every session it starts; without it, the
+// caller is a person. Anything else is refused, naming who may.
+
+import (
+	"fmt"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// mayAct refuses, when the caller may not verb every one of
+// targets, and is 0 when it may.
+func mayAct(fl *crew, verb string, targets ...string) int {
+	if why := authority(fl, os.Getenv("SKEIN_PROJECT"), os.Getenv("SKEIN_AGENT"), verb, targets); why != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+	}
+	return 0
+}
+
+// refuseFlagForAgent refuses, a flag that is a person's to give:
+// an agent (SKEIN_AGENT set) may not lift a limit for itself or for another.
+// It is 0 for a person.
+func refuseFlagForAgent(flag string) int {
+	if who := os.Getenv("SKEIN_AGENT"); who != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is a person's to give, and %s is an agent: ask a person to run it", flag, who))))
+	}
+	return 0
+}
+
+// openFleetOn is startFleet, then --account's refusal of a label that matches
+// no home.
+func openFleetOn(file, asked string) (*crew, int) {
+	fl, code := startFleet(file)
+	if fl == nil {
+		return nil, code
+	}
+	if code := accountFor(fl, asked); code != 0 {
+		return nil, code
+	}
+	return fl, 0
+}
+
+// personsFlags refuses, the flags only a person gives, from an
+// agent: --past-limit and --account.
+func personsFlags(pastLimit bool, account string) int {
+	if code := pastLimitFor(pastLimit); code != 0 {
+		return code
+	}
+	return accountAsked(account)
+}
+
+// accountFor refuses --account, ending refused, from an agent or for a label that
+// matches no home; asked is "" for no flag. The words of the second
+// are accounts.Match's.
+func accountFor(fl *crew, asked string) int {
+	if asked == "" {
+		return 0
+	}
+	if code := refuseFlagForAgent("--account"); code != 0 {
+		return code
+	}
+	if _, err := fl.found.Account(asked); err != nil {
+		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("--account %s: %s", asked, accounts.Pathless(err)))))
+	}
+	return 0
+}
+
+// authority is why caller, an agent of project, may not verb targets: ""
+// when it may.
+func authority(fl *crew, project, caller, verb string, targets []string) string {
+	if caller == "" {
+		return ""
+	}
+	parent := parents(fl)
+	if project != "" && project != fl.f.Project {
+		return fmt.Sprintf("%s is an agent of %s, not of %s: a top agent of %s (one with no reports_to) or a person may %s here", caller, project, fl.f.Project, fl.f.Project, verb)
+	}
+	if top(parent, caller) {
+		return ""
+	}
+	for _, t := range targets {
+		if t == caller || under(parent, t, caller) {
+			continue
+		}
+		return fmt.Sprintf("%s may %s only itself and the agents under it, and %s is not one: %s may %s it",
+			caller, verb, t, mayList(parent, t), verb)
+	}
+	return ""
+}
+
+// parents is every agent's parent: the roster's, and the instances' a read
+// found.
+func parents(fl *crew) map[string]string {
+	out := map[string]string{}
+	for _, a := range fl.f.Agents {
+		out[a.Name] = a.Parent()
+	}
+	for _, a := range fl.agents {
+		if _, ok := out[a.Name]; !ok && a.Parent != "" {
+			out[a.Name] = a.Parent
+		}
+	}
+	return out
+}
+
+// top is whether name is a top agent: one with no reports_to, whose parent
+// is so the operator (formation.Agent.Parent). The one test of it.
+func top(parent map[string]string, name string) bool {
+	p, ok := parent[name]
+	return ok && p == formation.Operator
+}
+
+// under is whether t reports to lead, at any depth.
+func under(parent map[string]string, t, lead string) bool {
+	seen := map[string]bool{}
+	for p := parent[t]; p != "" && p != formation.Operator && !seen[p]; p = parent[p] {
+		if p == lead {
+			return true
+		}
+		seen[p] = true
+	}
+	return false
+}
+
+// mayList is who may act on t: its leads up the tree, the top agents, then
+// a person.
+func mayList(parent map[string]string, t string) string {
+	var who []string
+	seen := map[string]bool{}
+	for p := parent[t]; p != "" && p != formation.Operator && !seen[p]; p = parent[p] {
+		if !top(parent, p) {
+			who = append(who, p)
+		}
+		seen[p] = true
+	}
+	for _, a := range sortedNames(parent) {
+		if top(parent, a) {
+			who = append(who, a+" (a top agent, no reports_to)")
+		}
+	}
+	who = append(who, "a person")
+	if len(who) == 1 {
+		return who[0]
+	}
+	return strings.Join(who[:len(who)-1], ", ") + " or " + who[len(who)-1]
+}
+
+func sortedNames(m map[string]string) []string {
+	out := make([]string, 0, len(m))
+	for k := range m {
+		out = append(out, k)
+	}
+	sort.Strings(out)
+	return out
+}

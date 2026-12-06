@@ -1,0 +1,15 @@
+# name	type	nullable	key
+source_id	integer	no	1
+at_offset	integer	no	2
+at	integer	no	0
+session_id	text	yes	0
+step_id	text	yes	0
+run_id	text	yes	0
+project	text	yes	0
+agent	text	yes	0
+kind	text	no	0
+native	text	yes	0
+src	text	no	0
+hook_name	text	yes	0
+fields	json	yes	0
+config_version_id	text	yes	0

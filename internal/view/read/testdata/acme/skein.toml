@@ -1,0 +1,53 @@
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 6
+home     = "/acme-home"
+
+[teams.core]
+share = 0.25
+
+[teams.shop]
+share = 0.5
+lead  = "shop-lead"
+
+[[agent]]
+name     = "hub"
+role     = "orchestrator"
+team     = "core"
+repo     = "acme/hq"
+worktree = "hub"
+summary  = "Delivery: tickets in, dispatched through the leads, verified before they close."
+model    = "opus"
+effort   = "high"
+context  = 400_000
+
+[[agent]]
+name       = "shop-lead"
+role       = "lead"
+team       = "shop"
+reports_to = "hub"
+repo       = "acme/shop"
+worktree   = "shop-lead"
+model      = "opus"
+context    = 300_000
+
+[[agent]]
+name       = "builder-2"
+role       = "builder"
+team       = "shop"
+reports_to = "shop-lead"
+repo       = "acme/shop"
+worktree   = "builder-2"
+summary    = "The shop's tickets, one at a time, each gated before review."
+model      = "sonnet"
+context    = 200_000
+
+[[agent]]
+name       = "builder-3"
+role       = "builder"
+team       = "shop"
+reports_to = "shop-lead"
+repo       = "acme/shop"
+worktree   = "builder-3"
+start      = "on-demand"

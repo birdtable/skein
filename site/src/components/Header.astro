@@ -1,0 +1,26 @@
+---
+// The top bar: the brand and project switcher, the status summary, live and its heartbeat, and the tools. The approved mock-up's markup (site/test/reference/view.html), with nothing of its example
+// data before the page has read: the project, phase and summary are the page's to write, and the
+// mock-up's badge shows on the example data only.
+---
+
+<header id="top">
+  <div class="r1">
+    <a class="allp" id="allp" href="?project=" rel="noopener noreferrer">‹ All projects</a>
+    <button type="button" class="brand" id="projbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="pop-proj" title="Switch project">
+      <svg viewBox="0 0 256 256" aria-hidden="true"><rect width="256" height="256" rx="56" fill="var(--logo-ground)"/><g fill="var(--logo-grey)"><path transform="translate(145 92) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(145 164) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 56) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g><g fill="var(--logo-ink)"><path transform="translate(197 128) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/><path transform="translate(93 200) scale(0.42)" d="M-80 -54 L0 0 L-80 54 L-80 24 L-44 0 L-80 -24 Z"/></g></svg>
+      <div class="bt"><b><span id="projname"></span> <span class="chev2" aria-hidden="true">▾</span></b><span>fleet<span class="phsep"> · </span><span class="ph" id="phase"></span><span class="mockt" hidden> · mock-up</span></span></div>
+    </button>
+    <button type="button" class="mockb" id="mockb" hidden title="Mock-up with example data. skein reads Claude's own files and keeps no database in v1."><span>mock-up<span class="long"> · example data · read from Claude's own files, no database (v1)</span></span></button>
+    <button type="button" class="summary" id="sumbtn" aria-controls="panel" aria-label="Fleet status: open the overview"><span class="sx"><b id="sum1"></b><span class="s2" id="sum2"></span></span><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg></button>
+    <div class="livebox" id="livebox"><i></i><span id="livelbl">live</span><svg viewBox="0 0 110 24" aria-label="The fleet's heartbeat: turns a minute across all agents"><polyline id="fleetbeat" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" points=""/></svg></div>
+  </div>
+  <div class="tools" role="toolbar" aria-label="View and layers">
+    <div class="seg" role="group" aria-label="View"><button type="button" data-view="graph">Graph</button><button type="button" data-view="list">List</button></div>
+    <button type="button" class="btn tg" id="msgbtn" aria-pressed="false" title="Traffic: draw the messages between agents on the graph"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 4h9m-2.5-2.5L11 4 8.5 6.5M14 12H5m2.5-2.5L5 12l2.5 2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span class="lbl">Traffic</span></button>
+    <button type="button" class="btn tg" id="chatbtn" aria-pressed="false" title="Chat: the agents' messages to each other, as conversations, plus the heatmap over time"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M2 3h8.5v6H5.5L3 11V9H2z" stroke-linejoin="round"/><path d="M12 6h2v6h-1v2l-2.2-2H7.5v-1" stroke-linejoin="round"/></svg><span class="lbl">Chat</span></button>
+    <button type="button" class="btn tg" id="acctbtn" aria-expanded="false" aria-controls="pop-acct" title="Accounts"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="5.5" r="2.8"/><path d="M2.5 14c.8-3 3-4.3 5.5-4.3s4.7 1.3 5.5 4.3" stroke-linecap="round"/></svg><span class="lbl">Accounts</span><span class="warnb" id="acctwarn" aria-hidden="true" hidden></span></button>
+    <button type="button" class="btn tg" id="homehelp" aria-expanded="false" aria-controls="pop-help" title="What the marks mean"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><circle cx="8" cy="8" r="6.2"/><path d="M6.2 6.2a1.9 1.9 0 1 1 2.6 1.8c-.5.2-.8.6-.8 1.1v.4" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".5" fill="currentColor"/></svg><span class="lbl">Legend</span></button>
+    <button type="button" class="btn tg wonly" id="panelbtn" aria-pressed="true" aria-controls="panel" title="Show or hide the side panel"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="1.5" y="2.5" width="13" height="11" rx="2"/><path d="M10 2.5v11"/></svg><span class="lbl">Panel</span></button>
+  </div>
+</header>

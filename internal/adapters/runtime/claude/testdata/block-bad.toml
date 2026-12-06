@@ -1,0 +1,9 @@
+# A block Claude refuses key by key: a mode cut short, a word misspelt, a
+# key misspelt, a switch in quotes, a list of numbers, and a key that is the
+# core's, not Claude's.
+permission_mode = "bypass"
+cross_session_inbound = "acept"
+remot_control = true
+chrome = "yes"
+plugins = [1, 2]
+allow = ["Bash(go test *)"]

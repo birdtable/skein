@@ -1,0 +1,37 @@
+# R8 (AGENTS.md): which package starts which program, judged by
+# `hatch runs --rules gate/runs.txt` (runs_test.go, in make check's tests; A-49, #3562).
+# A row is `<program> <package>...`, each package its folder below the module.
+# A row or a package nothing starts any more is red, so the list only says what is.
+# Only a launcher, a runtime and the adapters named here start a program; a test
+# file starts what it likes and is not read.
+
+claude internal/adapters/runtime/claude
+codex internal/adapters/runtime/codex
+git internal/adapters/git internal/adapters/gitread
+go internal/tooling/gate
+hatch internal/adapters/hatch
+ioreg internal/adapters/machine
+lsappinfo internal/adapters/machine
+nvidia-smi internal/adapters/machine
+pgrep internal/adapters/proc
+ps internal/adapters/proc
+ssh internal/adapters/launcher/ssh
+superset internal/adapters/launcher/superset
+tmux internal/adapters/launcher/tmux
+
+# A program chosen where the check cannot see it, each package with where the
+# program comes from:
+#   forge/github       github.go: the path LookPath(gh) found, gh or the program SKEIN_GH names under go test
+#   forge/github/shim  shim.go: the agent's own gh, the first on its PATH past skein's shim, or the program SKEIN_GH names under go test, through go-proc (#3586)
+#   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
+#   launcher/superset  run.go: the path LookPath(supersetProgram) found
+#   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob)
+#   proc               args.go: the path LookPath(ps) found; awake_darwin.go: args[0] of awakeArgs, caffeinate, started detached through go-proc
+#   proc               awake_other.go: inhibitArgs's args[0], /usr/bin/systemd-inhibit, started detached through go-proc
+#   service            service.go: the service tool go-proc/service names, of its tools only: the path LookPath found, or its fake under go test (#3452)
+#   machine            install.go: a lookup only, of the name or path its caller passes (A-15)
+#   tooling/clitest    clitest.go: the skein binary it built; shard.go: this test binary, run again per shard, both through go-proc (A-14)
+#   tooling/hookbench  bench.go: the skein binary it is handed
+#   tooling/isolate    script.go: the repo's own script, named by the test; tool.go: a pinned tool go install built, or git, named by the test (#3535)
+#   tooling/standin    session.go: this stand-in itself (os.Executable), started detached through go-proc as a host's session process (#3561)
+unseen internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin

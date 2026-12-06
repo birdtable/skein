@@ -1,0 +1,21 @@
+# The organisation's shared public-text check on each pull request (#3574): it reads the text the pull request would publish (its added lines and
+# paths, title, body and commit messages) for a home folder path, a private email address, an
+# internal reference or a secret. With squash merges the commit on main is the pull request's
+# title and body, so this covers main's history too. Its patterns are read at the commit pinned
+# below, so what it checks for changes only when the pin moves. A file of its own, so an edit to
+# the title or body runs this check again and nothing else. Never under pull_request_target.
+#
+# Like test.yml, it runs only once the repository is public: in a private one the job is skipped.
+name: public-text
+
+on:
+  pull_request:
+    types: [opened, edited, synchronize, reopened]
+
+permissions:
+  contents: read
+
+jobs:
+  public-text:
+    if: ${{ !github.event.repository.private }}
+    uses: birdtable/.github/.github/workflows/public-text.yml@f9c34d10f9a720f8a2f5434712a67e752bc39940

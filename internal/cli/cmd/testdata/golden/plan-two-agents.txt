@@ -1,0 +1,7 @@
+plan acme: 1 to start, 1 queued, 0 left as they are
+  would start      hub  declared, not running; fresh: it has no session yet  · home default (account unread)
+  queued 1st   builder             waits for its parent hub to be at its prompt  · home default (account unread)
+  warning: machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = "https://box.example.com/skein" under [notify]
+  warning: hub: the runtime in default has not trusted <tmp>/acme/agents/hub/scratch, a directory this start adds: --apply trusts it first, setting projects["<tmp>/acme/agents/hub/scratch"].hasTrustDialogAccepted in the .claude.json of home default
+  note: claude: messaging is partial: a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented (G-019)
+  note: claude: a shared MCP server is off: every stdio MCP server runs once per session, so agents with the same server run one copy each; sharing needs the server to speak HTTP and be safe for several sessions (G-032)

@@ -1,0 +1,156 @@
+package claude
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// pluginGolden is the hooks.json the plugin writes for the hook's own spec.
+const pluginGolden = "testdata/golden/plugin-hooks.json"
+
+// The plugin's hooks.json, for the hook's spec, is a golden file, byte for
+// byte the one internal/hook wrote before the writer moved here (#947):
+// every hook event skein registers, in exec form, the same for every agent
+// of every project, and onFailure "block" on the gate and the ask guard and
+// on nothing else. Two writes are the same bytes. SKEIN_GOLDEN=write
+// rewrites it.
+//
+// What it costs when this fails: every session skein starts loads hooks
+// that differ from the ones reviewed, and a guard that can't run lets every
+// push or question through.
+func TestHooksJSON(t *testing.T) {
+	t.Parallel()
+	b, err := HooksJSON(hook.Plugin("/usr/local/bin/skein"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.WriteFile(pluginGolden, b, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	want, err := os.ReadFile(pluginGolden)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(b) != string(want) {
+		t.Errorf("hooks.json is not %s (SKEIN_GOLDEN=write writes it again):\n--- got\n%s\n--- want\n%s", pluginGolden, b, want)
+	}
+	if again, _ := HooksJSON(hook.Plugin("/usr/local/bin/skein")); string(again) != string(b) {
+		t.Error("two writes differ")
+	}
+}
+
+// madeUp is a made-up plugin spec, for the writer's own tests.
+func madeUp() spec.PluginSpec {
+	return spec.PluginSpec{Program: "/opt/acme/skein", Events: []string{"SessionStart", "PreToolUse", "Stop", "FileChanged"},
+		Budget:   func(ev, word string) int { return len(ev) + len(word) },
+		Rewake:   map[string]string{"SessionStart": "wake", "FileChanged": ""},
+		Closed:   map[string]string{"gate": "Bash", "ask": "AskUserQuestion"},
+		Skills:   map[string]string{"standdown": "---\nname: standdown\n---\n"},
+		Contract: 7}
+}
+
+// The writer, over a made-up spec: every event the spec names is
+// registered, each entry runs `<program> hook claude <event> [word]` within
+// the spec's budget for it, the rewake entries carry asyncRewake, and only
+// a closed guard's entry carries onFailure, on PreToolUse, matching the
+// guard's tools. BinaryIn reads the program back.
+//
+// What it costs when this fails: a closed guard that fails open, a wake
+// that never comes, or a stale plugin that setup cannot tell from the
+// installed one (B-652).
+func TestThePluginsHooksFile(t *testing.T) {
+	t.Parallel()
+	s := madeUp()
+	b, err := HooksJSON(s)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var h hooksFile
+	if err := json.Unmarshal(b, &h); err != nil {
+		t.Fatal(err)
+	}
+	closed, rewake := 0, []string{}
+	for _, ev := range s.Events {
+		if len(h.Hooks[ev]) == 0 {
+			t.Errorf("%s is not registered", ev)
+		}
+	}
+	for ev, groups := range h.Hooks {
+		for _, g := range groups {
+			for _, c := range g.Hooks {
+				word := ""
+				if len(c.Args) == 4 {
+					word = c.Args[3]
+				}
+				if c.Command != s.Program || c.Args[0] != "hook" || c.Args[1] != binary || c.Args[2] != ev || c.Timeout != s.Budget(ev, word) {
+					t.Errorf("%s: %+v", ev, c)
+				}
+				if c.AsyncRewake {
+					rewake = append(rewake, ev+" "+word)
+				}
+				if c.OnFailure != "" {
+					closed++
+					if ev != eventPreToolUse || c.OnFailure != "block" || s.Closed[word] != g.Matcher {
+						t.Errorf("onFailure on %s %v", ev, c.Args)
+					}
+				}
+			}
+		}
+	}
+	slices.Sort(rewake)
+	if closed != len(s.Closed) || strings.Join(rewake, ",") != "FileChanged ,SessionStart wake" {
+		t.Errorf("%d closed entries, rewake %v", closed, rewake)
+	}
+	if got, err := (Plugin{}).BinaryIn(b); got != s.Program || err != nil {
+		t.Errorf("BinaryIn: %q, %v", got, err)
+	}
+	if _, err := (Plugin{}).BinaryIn([]byte(`{"hooks": {}}`)); err == nil {
+		t.Error("BinaryIn of hooks with no command")
+	}
+}
+
+// A relative program is refused, by the hooks and the write alike; the
+// files are written 0600, with each skill as its SKILL.md and the manifest
+// naming the contract.
+//
+// What it costs when this fails: a hook that cannot start because its
+// path is relative, or a plugin another account on the machine can rewrite.
+func TestWritePlugin(t *testing.T) {
+	t.Parallel()
+	s := madeUp()
+	rel := s
+	rel.Program = "skein"
+	if _, err := HooksJSON(rel); err == nil {
+		t.Error("a relative program was written into the plugin")
+	}
+	dir := isolate.TempDir(t)
+	if err := (Plugin{}).WritePlugin(dir, rel); err == nil {
+		t.Error("WritePlugin with a relative program")
+	}
+	if err := (Plugin{}).WritePlugin(dir, s); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"hooks/hooks.json", ".claude-plugin/plugin.json", "skills/standdown/SKILL.md"} {
+		st, err := os.Stat(filepath.Join(dir, p))
+		if err != nil || st.Mode().Perm() != 0o600 {
+			t.Errorf("%s: %v", p, err)
+		}
+	}
+	if got := (Plugin{}).HooksFile(dir); got != filepath.Join(dir, "hooks", "hooks.json") {
+		t.Errorf("HooksFile: %s", got)
+	}
+	m, _ := os.ReadFile(filepath.Join(dir, ".claude-plugin", "plugin.json"))
+	if !strings.Contains(string(m), `"hookContract": 7`) || !strings.Contains(string(m), `"name": "skein"`) {
+		t.Errorf("the manifest:\n%s", m)
+	}
+}

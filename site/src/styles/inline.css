@@ -1,0 +1,11 @@
+/* The two style attributes the approved mock-up's markup holds, here as rules, since the
+   policy allows no style attribute (internal/surfaces/view/web). Last, and by id, as an inline style
+   would win. */
+svg.defs {
+    position: absolute;
+}
+#acs {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}

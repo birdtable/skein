@@ -1,0 +1,12 @@
+{
+  "crossSessionInbound": "accept",
+  "env": {},
+  "permissions": {
+    "allow": [
+      "Bash(make check)"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)"
+    ]
+  }
+}

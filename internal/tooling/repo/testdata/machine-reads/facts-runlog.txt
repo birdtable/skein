@@ -1,0 +1,6 @@
+# package internal/facts/runlog
+# Each read of the machine in this package's tests, outside a machine place: only able to go down (TestOnlyMachineTestsReadTheMachine).
+git_test.go exec.Command
+git_test.go exec.LookPath
+git_test.go exec.LookPath
+git_test.go time.Since

@@ -1,0 +1,7 @@
+  would add        poc to skein.toml  poc = { kind = "builder", repo = "me/tidy" }
+  would write      kinds/builder.toml  from skein's starter builder, to change as the project needs
+  would bind       poc to session 00000001-1111-4111-8111-111111111111  in the default home, so its next start resumes the conversation
+  the session is idle where it runs: skein starts and closes nothing of it (R2, R3). End it there, and skein start poc --apply resumes it
+
+  needs you  dry run, nothing written
+    skein adopt poc --as poc --apply

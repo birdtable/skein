@@ -1,0 +1,278 @@
+# The long runs (#3574): what a pull request and a drain leave out, every night on main and by hand
+# at any branch. go test on Windows and on macOS, arm
+# and Intel; every package under the race detector; the suite three times, shuffled; every fuzz
+# target for a minute; the browser journeys in WebKit and Chromium; the known vulnerabilities for
+# each system; the licences; the secrets in every commit; and a dry run of the release build. Each
+# job says what it found in the run's summary. Nothing waits for it: on a night's run, report
+# comments on one standing issue (label nightly-long-runs) naming each job that did not pass.
+#
+# By hand (workflow_dispatch, at any branch or sha) it is the flake hunt too: run narrows go test
+# to the tests named (go test's -run) and count runs each that many times (-count), in the os and
+# race jobs. Each input reaches a step as an environment variable alone, never spliced into a script.
+#
+# It runs only once the repository is public. A run by hand in a private repo skips every job. A
+# night's run carries no repository in its event, so it also needs the repository variable
+# NIGHTLY set to on, which docs/repo-settings.md lists; unset, the night runs nothing.
+#
+# It holds no secret. Its token reads the repository's contents alone, but in report (issues:
+# write) and keeper (actions: write). The checkout keeps no credential, nothing is kept in the
+# Actions cache, every module comes through the public proxy, and only standard runners run it.
+# Every action is pinned to a full commit sha; the comment names the version.
+name: long-runs
+
+on:
+  schedule:
+    - cron: '23 2 * * *'
+  workflow_dispatch:
+    inputs:
+      run:
+        description: go test -run, the tests to run in the os and race jobs (empty is every test)
+        type: string
+        default: ''
+      count:
+        description: go test -count, how many times to run each, from 1 to 1000
+        type: string
+        default: '1'
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: https://proxy.golang.org
+  SKEIN_TEST: all
+  SKEIN_TEST_TIMEOUT: 12m
+  SKEIN_ACCEPT_TIMEOUT: 12m
+  GO_TEST_RUN: ${{ inputs.run }}
+  GO_TEST_COUNT: ${{ inputs.count }}
+
+jobs:
+  # go test on Windows and macOS, arm and Intel, without the race detector.
+  os:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-latest, macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: go test
+        run: |
+          count="${GO_TEST_COUNT:-1}"
+          case "$count" in ''|0*|*[!0-9]*|[0-9][0-9][0-9][0-9][0-9]*) echo "count: $count is not a whole number from 1 to 1000" >&2; exit 1;; esac
+          [ "$count" -le 1000 ] || { echo "count: $count is over 1000" >&2; exit 1; }
+          go test -count="$count" -timeout 45m ${GO_TEST_RUN:+-run "$GO_TEST_RUN"} ./...
+
+  # Every package under the race detector, on Linux.
+  race:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: go test -race, every package
+        run: |
+          count="${GO_TEST_COUNT:-1}"
+          case "$count" in ''|0*|*[!0-9]*|[0-9][0-9][0-9][0-9][0-9]*) echo "count: $count is not a whole number from 1 to 1000" >&2; exit 1;; esac
+          [ "$count" -le 1000 ] || { echo "count: $count is over 1000" >&2; exit 1; }
+          go test -race -count="$count" -timeout 45m ${GO_TEST_RUN:+-run "$GO_TEST_RUN"} ./...
+
+  # The whole suite three times in a shuffled order, which finds a test that passes only after another.
+  shuffle:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: go test, three times shuffled
+        run: go test -shuffle=on -count=3 -timeout 45m ./...
+
+  # Every fuzz target for a minute (task fuzz-long).
+  fuzz:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: fuzz, a minute a target
+        run: go tool -modfile=tools/task.mod task run IDS=fuzz-long
+
+  # Every browser journey in WebKit and Chromium (task e2e).
+  journeys:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: the journeys, WebKit and Chromium
+        run: go tool -modfile=tools/task.mod task e2e
+
+  # The known vulnerabilities, as the Go vulnerability database has them tonight, for each system.
+  vuln:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: govulncheck, linux, darwin and windows
+        run: |
+          bin=$(go tool -n -modfile=tools/govulncheck.mod govulncheck)
+          status=0
+          for os in linux darwin windows; do
+            echo "govulncheck, GOOS=$os"
+            GOOS=$os "$bin" ./... || status=1
+          done
+          exit "$status"
+
+  # The licences of every module the binary links, against the list.
+  licences:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: licences
+        run: go tool -modfile=tools/task.mod task run IDS=licences
+
+  # gitleaks over every commit and every tracked file (task secrets-history).
+  secrets:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: secrets, the whole history
+        run: go tool -modfile=tools/task.mod task run IDS=secrets-history
+
+  # Every release binary built as a snapshot, with no tag, publishing nothing (task release-snapshot).
+  release-dry-run:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: the release build, as a snapshot
+        run: go tool -modfile=tools/task.mod task release-snapshot
+
+  # A night's verdict, green or red, as a comment on the standing issue.
+  report:
+    if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
+    needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, release-dry-run]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      issues: write
+    steps:
+      - name: comment on the standing issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          NEEDS: ${{ toJSON(needs) }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          SHA: ${{ github.sha }}
+        run: |
+          set -eu
+          label=nightly-long-runs
+          reds=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
+          {
+            if [ -z "$reds" ]; then
+              echo "Green at ${SHA:0:12}: every long run passed."
+            else
+              echo "Red at ${SHA:0:12}. Not passed:"
+              echo
+              echo "$reds"
+            fi
+            echo
+            echo "Run: $RUN_URL"
+          } > "$RUNNER_TEMP/comment.md"
+          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
+          if [ -z "$number" ]; then
+            gh label create "$label" --color 5319E7 --description "The nightly long runs report here" || true
+            printf '%s\n' "The nightly long runs (.github/workflows/long-runs.yml) comment here once a night, green or red, and never hold a merge. A red names each job that did not pass and links its run." > "$RUNNER_TEMP/body.md"
+            url=$(gh issue create --title "Nightly long runs" --label "$label" --body-file "$RUNNER_TEMP/body.md")
+            number=${url##*/}
+          fi
+          gh issue comment "$number" --body-file "$RUNNER_TEMP/comment.md"
+
+  # A scheduled workflow stops after 60 days without repository activity. Enabling it again each
+  # night counts as that activity, so the schedule outlasts a quiet repository.
+  keeper:
+    if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
+    needs: [report]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: enable this workflow again
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh api -X PUT "repos/$GH_REPO/actions/workflows/long-runs.yml/enable"

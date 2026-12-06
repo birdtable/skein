@@ -1,0 +1,79 @@
+# The members of skein's gate (#3450): one line each, with its tier,
+# its kind, the Taskfile task that runs it (run), its cost in seconds on the fleet's Mac (the
+# order a summary lists failures in), the CPUs it holds (weight), the systems it runs on (os),
+# whether it needs the network (net), and full: true for a member a branch push leaves to the
+# push to main. after names a member it waits
+# for. Each member's time limit is its row in gate/budgets.yaml, which hatch budget judges.
+# hold and engines name the hold set (#2171): what the frozen page keeps, each browser
+# member's files and the engines it runs them in, which task verify prints through gate hold as
+# "hold set: ..." and internal/tooling/testsel's TestHoldSet holds to the files.
+#
+# go tool -modfile=tools/task.mod task <tier> runs a tier: its own members and every tier's
+# before it, all of them past the first red, then gate summary. The hooks run the tiers through
+# hatch hook (#3450); there is no Makefile (#3457).
+format: 1
+members:
+  # pre-commit: what is staged, in about a second.
+  - {id: markers, tier: pre-commit, kind: other, run: markers, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: fmt, tier: pre-commit, kind: format, run: fmt, cost: 2, os: [darwin, linux, windows], net: false}
+  - {id: secrets-staged, tier: pre-commit, kind: scan, run: secrets-staged, cost: 2, os: [darwin, linux, windows], net: false}
+  # pre-push: a branch push runs these without full; the push to main runs them all. A branch push
+  # runs static checks that take seconds and never a test (the operator, 5 Dec): every test,
+  # build and scan of the tree is full, in the push to main and in verify, proven once on the drain.
+  - {id: armed, tier: pre-push, kind: other, run: armed, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: names, tier: pre-push, kind: scan, run: names, cost: 5, os: [darwin, linux], net: false}
+  - {id: register-placeholder, tier: pre-push, kind: other, run: register-placeholder, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: golden-ticket, tier: pre-push, kind: other, run: golden-ticket, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: budget-rise, tier: pre-push, kind: other, run: budget-rise, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: tempdirs, tier: pre-push, kind: scan, run: tempdirs, cost: 1, os: [darwin, linux, windows], net: false}
+  - {id: secrets, tier: pre-push, kind: scan, run: secrets, cost: 10, os: [darwin, linux, windows], net: false}
+  - {id: lint, tier: pre-push, kind: lint, run: lint, cost: 30, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
+  - {id: tests, tier: pre-push, kind: tests, run: tests, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
+  - {id: tests-machine, tier: pre-push, kind: tests, run: tests-machine, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true, proof: go}
+  - {id: actionlint, tier: pre-push, kind: lint, run: actionlint, cost: 3, os: [darwin, linux, windows], net: false}
+  - {id: os-code, tier: pre-push, kind: scan, run: os-code, cost: 5, os: [darwin, linux, windows], net: false, full: true}
+  - {id: vet-cross, tier: pre-push, kind: build, run: vet-cross, cost: 60, weight: 2, os: [darwin, linux, windows], net: false, full: true}
+  - {id: repeat, tier: pre-push, kind: tests, run: repeat, cost: 10, os: [darwin, linux, windows], net: false, full: true}
+  - {id: tool-mods, tier: pre-push, kind: supply, run: tool-mods, cost: 10, os: [darwin, linux, windows], net: true, full: true}
+  - {id: accept, tier: pre-push, kind: tests, run: accept, cost: 60, weight: 2, os: [darwin, linux], net: false, full: true, proof: go}
+  - {id: docs-tests, tier: pre-push, kind: tests, run: docs-tests, cost: 60, os: [darwin, linux], net: false, full: true, proof: go}
+  - {id: goldens-check, tier: pre-push, kind: generated, run: goldens-check, cost: 30, os: [darwin, linux, windows], net: false, full: true}
+  - {id: mod-verify, tier: pre-push, kind: supply, run: mod-verify, cost: 5, os: [darwin, linux, windows], net: true}
+  - {id: vuln, tier: pre-push, kind: scan, run: vuln, cost: 30, weight: 2, os: [darwin, linux, windows], net: true, full: true}
+  # The web install runs once a tier, and each web member waits for it (#3450).
+  - {id: web-install, tier: pre-push, kind: supply, run: web-install, cost: 60, os: [darwin, linux, windows], net: true, full: true}
+  - {id: page-unit, tier: pre-push, kind: tests, run: page-unit, cost: 20, os: [darwin, linux, windows], net: false, full: true, after: [web-install]}
+  - {id: site, tier: pre-push, kind: types, run: site, cost: 40, os: [darwin, linux, windows], net: false, full: true, after: [web-install]}
+  - {id: layers, tier: pre-push, kind: lint, run: layers, cost: 10, os: [darwin, linux, windows], net: false, full: true, after: [web-install]}
+  - {id: format-web, tier: pre-push, kind: format, run: format-web, cost: 10, os: [darwin, linux, windows], net: false, full: true, after: [web-install]}
+  # The binary carrying the page, and the page's DOM tests in it: a change the page cannot reach skips both.
+  - {id: build, tier: pre-push, kind: build, run: build, cost: 60, weight: 2, os: [darwin, linux], net: false, full: true, page: true, after: [web-install]}
+  - {id: page-tests, tier: pre-push, kind: tests, run: page-tests, cost: 40, os: [darwin, linux], net: false, full: true, page: true, after: [build], hold: [machine, network, outside, real], engines: [chromium]}
+  # verify: e2e's proof before a merge, the race detector and the browser members; linked-tmp runs
+  # on demand, in the Linux box's go tier (proof-go, the release workflow).
+  - {id: race, tier: verify, kind: tests, run: race, cost: 120, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
+  - {id: linked-tmp, tier: verify, kind: tests, run: linked-tmp, cost: 60, weight: 2, os: [darwin, linux], net: false, proof: go}
+  - {id: parity-stamp, tier: verify, kind: generated, run: parity-stamp, cost: 1, os: [darwin, linux, windows], net: false, page: true, hold: [view.html, harness.html, palette.css, matrix.json], engines: [chromium, webkit]}
+  - {id: smoke, tier: verify, kind: tests, run: smoke, cost: 90, weight: 2, os: [darwin, linux], net: false, page: true, after: [build], hold: [home, graph, agent, chat, replay, list, phone-home, phone-graph, phone-agent, phone-chat, phone-replay, phone-list], engines: [chromium]}
+  - {id: journeys-chromium, tier: verify, kind: tests, run: journeys-chromium, cost: 120, weight: 2, os: [darwin, linux], net: false, page: true, after: [build], hold: [fonts, hostile, loading, matrix], engines: [chromium]}
+  - {id: hook-p99, tier: verify, kind: tests, run: hook-p99, cost: 20, os: [darwin, linux], net: false}
+  # release: the fuzz targets briefly, the whole history's secrets, the archive, the full parity, the licences.
+  - {id: fuzz, tier: release, kind: fuzz, run: fuzz, cost: 120, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
+  - {id: secrets-history, tier: release, kind: scan, run: secrets-history, cost: 30, os: [darwin, linux, windows], net: false}
+  # The install smoke (#3464): the snapshot archive for this system, run in a fresh home.
+  - {id: smoke-install, tier: release, kind: tests, run: smoke-install, cost: 150, weight: 2, os: [darwin, linux], net: false}
+  - {id: parity, tier: release, kind: tests, run: parity, cost: 240, weight: 2, os: [darwin], net: false, page: true, after: [build]}
+  - {id: licences, tier: release, kind: supply, run: licences, cost: 60, os: [darwin, linux], net: true}
+  # on-demand: no hook runs these.
+  # A proof's own runs (#3838): go test over every package, and the race on three packages, which
+  # proof-go and proof-mac run.
+  - {id: go-proof, tier: on-demand, kind: tests, run: go-proof, cost: 300, weight: 2, os: [darwin, linux, windows], net: true, proof: go}
+  - {id: go-all, tier: on-demand, kind: tests, run: go-all, cost: 300, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
+  - {id: race3, tier: on-demand, kind: tests, run: race3, cost: 120, weight: 2, os: [darwin, linux], net: false}
+  - {id: fuzz-long, tier: on-demand, kind: fuzz, run: fuzz-long, cost: 900, weight: 2, os: [darwin, linux, windows], net: false}
+  # The machine task's own (#3450).
+  - {id: cache-compare, tier: on-demand, kind: tests, run: cache-compare, cost: 600, weight: 2, os: [darwin, linux], net: false}
+  - {id: last-tag, tier: on-demand, kind: build, run: last-tag, cost: 60, os: [darwin, linux], net: true}
+  - {id: cover, tier: on-demand, kind: tests, run: cover, cost: 180, weight: 2, os: [darwin, linux, windows], net: false}
+  # The head check (#3836): a Linux seat's, on a ready head before a drain freezes it; never the Mac's.
+  - {id: head-check, tier: on-demand, kind: tests, run: head-check, cost: 600, weight: 2, os: [linux], net: false}

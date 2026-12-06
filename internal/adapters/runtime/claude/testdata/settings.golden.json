@@ -1,0 +1,19 @@
+{
+  "crossSessionInbound": "accept",
+  "disableClaudeAiConnectors": true,
+  "disableRemoteControl": true,
+  "env": {
+    "SKEIN_AGENT": "builder-2",
+    "SKEIN_PROJECT": "acme"
+  },
+  "permissions": {
+    "allow": [
+      "Bash(make check)",
+      "Bash(git push:*)"
+    ],
+    "deny": [
+      "Bash(git push --force:*)",
+      "Bash(rm -rf:*)"
+    ]
+  }
+}

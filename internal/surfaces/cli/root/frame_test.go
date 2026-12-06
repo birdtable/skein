@@ -1,0 +1,425 @@
+package root
+
+// The frame around every command: exit codes through cobra, the error page,
+// bare skein, the --file every command shares, and each command's help.
+
+import (
+	"bytes"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/spf13/cobra"
+	"github.com/spf13/pflag"
+
+	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+)
+
+// A command's exit code reaches the process through cobra's error, and any
+// other error is cobra's own, bad usage: 64.
+//
+// What it costs when this fails: a refusal exits 0 and a script carries on, or
+// every failure reads as the same 1.
+func TestACommandsExitCodeIsTheProcesss(t *testing.T) {
+	for _, c := range []struct {
+		err  error
+		want int
+	}{
+		{nil, 0},
+		{exitErr(0), 0},
+		{exitErr(1), 1},
+		{exitErr(3), 3},
+		{errors.New("unknown flag: --nope"), ending.Code(ending.Usage)},
+	} {
+		if got := exitFor(c.err); got != c.want {
+			t.Errorf("exitFor(%v) = %d, want %d", c.err, got, c.want)
+		}
+	}
+	if exitErr(0) != nil {
+		t.Error("exit 0 is an error")
+	}
+	if got := exitCode(2).Error(); got != "exit status 2" {
+		t.Errorf("an exit code reads %q", got)
+	}
+}
+
+// A command that printed its own diagnosis and chose its code is not answered
+// with a second page. Any other error is one line off a terminal.
+//
+// What it costs when this fails: a refusal ends on "ERROR / exit status 1"
+// under the sentence that already said what to do.
+func TestTheErrorPageIsOnlyForAnErrorNobodyPrinted(t *testing.T) {
+	var out bytes.Buffer
+	if code := errorPage(&out, exitCode(4)); out.Len() != 0 || code != 4 {
+		t.Errorf("a chosen exit code 4 ended %d and printed:\n%s", code, out.String())
+	}
+	if code := errorPage(&out, errors.New(`unknown command "sapwn" for "skein"`)); code != ending.Code(ending.Usage) {
+		t.Errorf("a misread command line ends %d", code)
+	}
+	if got := out.String(); got != "error: unknown command \"sapwn\" for \"skein\"\n" {
+		t.Errorf("off a terminal the error reads:\n%q", got)
+	}
+}
+
+// Bare skein off a terminal prints its help, never a status.
+//
+// What it costs when this fails: `skein | head` reads the roster and the
+// session records, or prints nothing a person can act on.
+func TestBareSkeinOffATerminalIsItsHelp(t *testing.T) {
+	r := newRoot("", "")
+	var out bytes.Buffer
+	r.SetOut(&out)
+	r.SetArgs(nil)
+	if err := r.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "A project writes its agents down once") || !strings.Contains(out.String(), names.Status) {
+		t.Errorf("bare skein off a terminal printed:\n%s", out.String())
+	}
+	// it ends on skein's table of endings, the one docs/exit-codes.md is written from (#3453)
+	if !strings.Contains(strings.Join(strings.Fields(out.String()), " "), ending.Summary()) {
+		t.Errorf("help does not end on the table %q:\n%s", ending.Summary(), out.String())
+	}
+}
+
+// Help lists what a person comes for, then the rest, and never help or
+// completion.
+func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
+	var main, more []string
+	for _, c := range newRoot("", "").Commands() {
+		switch c.GroupID {
+		case groupMain:
+			main = append(main, c.Name())
+		case groupMore:
+			more = append(more, c.Name())
+		}
+		if c.Name() == "help" && !c.Hidden {
+			t.Errorf("`%s` is listed in help", c.Name())
+		}
+	}
+	wantMain := []string{names.Init, names.Add, names.Team, names.Adopt, names.Remove, names.Rename, names.Check, names.Status, names.Report, names.Plan, names.Up, names.Down, names.Start, names.Stop, names.Park, names.Run, names.Send, names.View, names.TUI}
+	wantMore := []string{names.Config, names.Setup, names.Job, names.Prune, names.Proven, names.Open, names.Release, names.Wait, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version}
+	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
+		t.Errorf("help lists %v, then %v", main, more)
+	}
+}
+
+// skein tui is listed in help under the commands a person comes for, by its
+// name in names.
+//
+// What it costs when this fails: the terminal app is built and nobody finds it.
+func TestHelpListsTui(t *testing.T) {
+	t.Parallel()
+	for _, c := range newRoot("", "").Commands() {
+		if c.Name() == names.TUI {
+			if c.GroupID != groupMain || c.Hidden {
+				t.Errorf("skein %s is in group %q, hidden %v", names.TUI, c.GroupID, c.Hidden)
+			}
+			return
+		}
+	}
+	t.Errorf("help lists no skein %s", names.TUI)
+}
+
+func sameSet(a, b []string) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	seen := map[string]int{}
+	for _, s := range a {
+		seen[s]++
+	}
+	for _, s := range b {
+		seen[s]--
+	}
+	for _, n := range seen {
+		if n != 0 {
+			return false
+		}
+	}
+	return true
+}
+
+// Every command a person can see shows how it is typed in its own help.
+//
+// What it costs when this fails: a command whose help says what it does and
+// never how to type it.
+func TestEveryCommandShowsHowItIsTyped(t *testing.T) {
+	var walk func(c *cobra.Command)
+	seen := 0
+	walk = func(c *cobra.Command) {
+		for _, sub := range c.Commands() {
+			if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+			seen++
+			if strings.TrimSpace(sub.Short) == "" {
+				t.Errorf("`%s` has no Short description", sub.CommandPath())
+			}
+			shown := false
+			for _, line := range strings.Split(sub.Long, "\n") {
+				if strings.HasPrefix(strings.TrimSpace(line), sub.CommandPath()) {
+					shown = true
+				}
+			}
+			if !shown {
+				t.Errorf("`%s` does not show how it is typed", sub.CommandPath())
+			}
+			walk(sub)
+		}
+	}
+	walk(newRoot("", ""))
+	if seen == 0 {
+		t.Fatal("walked no commands, so this proves nothing")
+	}
+}
+
+// --apply is the only way out of a dry run: without it the command runs
+// as one, with it as the real thing.
+func TestApplyIsTheOnlyWayOutOfADryRun(t *testing.T) {
+	was := cmd.Console().DryRun()
+	t.Cleanup(func() { cmd.Console().SetDryRun(was) })
+	var saw []bool
+	c := withApply(&cobra.Command{Use: "x", RunE: func(*cobra.Command, []string) error {
+		saw = append(saw, cmd.Console().DryRun())
+		return nil
+	}}, "do it")
+	applyFlags(c)
+	for _, args := range [][]string{nil, {"--apply"}, {"--apply=false"}} {
+		c.SetArgs(args)
+		if err := c.Execute(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(saw) != 3 || !saw[0] || saw[1] || !saw[2] {
+		t.Errorf("dry run, per run: %v", saw)
+	}
+}
+
+// --file defaults to skein.toml, and an empty one is the default too.
+func TestTheFormationFileDefaultsToSkeinToml(t *testing.T) {
+	for _, c := range []struct {
+		args []string
+		want string
+	}{
+		{nil, "skein.toml"},
+		{[]string{"--file", "../fleet/skein.toml"}, "../fleet/skein.toml"},
+		{[]string{"--file="}, "skein.toml"},
+	} {
+		r := newRoot("", "")
+		var got string
+		probe := &cobra.Command{Use: "probe", RunE: func(c *cobra.Command, _ []string) error {
+			got = file(c)
+			return nil
+		}}
+		r.AddCommand(probe)
+		r.SetArgs(append([]string{"probe"}, c.args...))
+		if err := r.Execute(); err != nil {
+			t.Fatal(err)
+		}
+		if got != c.want {
+			t.Errorf("%v: --file is %q, want %q", c.args, got, c.want)
+		}
+	}
+}
+
+// fang opens its help with a blank line, and the banner ends on one: the
+// first write drops its own when the line above is already blank, once.
+func TestTheBannerAndTheHelpHaveOneGap(t *testing.T) {
+	cmd.Console().Log("") // the banner's closing blank line
+	var out bytes.Buffer
+	g := &oneGap{w: &out}
+	for _, p := range []string{"\nUsage", "\nmore"} {
+		n, err := g.Write([]byte(p))
+		if err != nil || n != len(p) {
+			t.Fatalf("wrote %d of %d: %v", n, len(p), err)
+		}
+	}
+	if got := out.String(); got != "Usage\nmore" {
+		t.Errorf("%q", got)
+	}
+}
+
+// Every command and subcommand answers --help and -h with its own help, its
+// examples among it, never the root's. The live matrix read config
+// show, config diff, hook list and hook claude as printing the root's; three
+// were a shell that passed "config show" as one word, and hook claude had no
+// help of its own: claude was an argument of hook.
+//
+// What it costs when this fails: a person asking a subcommand how it is typed
+// reads what skein is instead.
+func TestEverySubcommandsHelpIsItsOwn(t *testing.T) {
+	rootLong := strings.SplitN(newRoot("", "").Long, "\n", 2)[0]
+	var paths [][]string
+	var walk func(c *cobra.Command, path []string)
+	walk = func(c *cobra.Command, path []string) {
+		for _, sub := range c.Commands() {
+			if sub.Hidden || sub.Name() == "help" || sub.Name() == "completion" {
+				continue
+			}
+			p := append(slices.Clone(path), sub.Name())
+			paths = append(paths, p)
+			walk(sub, p)
+		}
+	}
+	walk(newRoot("", ""), nil)
+	for _, want := range [][]string{{names.Config, names.Show}, {names.Config, names.Diff}, {names.Hook, names.List}, {names.Hook, "claude"}} {
+		if !slices.ContainsFunc(paths, func(p []string) bool { return slices.Equal(p, want) }) {
+			t.Errorf("no `skein %s` to ask for help", strings.Join(want, " "))
+		}
+	}
+	for _, p := range paths {
+		for _, flag := range []string{"--help", "-h"} {
+			r := newRoot("", "")
+			var out bytes.Buffer
+			r.SetOut(&out)
+			r.SetArgs(append(slices.Clone(p), flag))
+			if err := r.Execute(); err != nil {
+				t.Errorf("skein %s %s: %v", strings.Join(p, " "), flag, err)
+				continue
+			}
+			c, _, _ := r.Find(p)
+			own := strings.SplitN(strings.TrimSpace(c.Long), "\n", 2)[0]
+			got := out.String()
+			if strings.Contains(got, rootLong) || !strings.Contains(got, own) || !strings.Contains(got, "skein "+strings.Join(p, " ")) {
+				t.Errorf("skein %s %s printed another command's help:\n%s", strings.Join(p, " "), flag, got)
+			}
+		}
+	}
+}
+
+// A mistyped command is offered the commands it is close to, not only those
+// it begins.
+//
+// What it costs when this fails: `skein stauts` says only "unknown command",
+// and "Did you mean" is there for a typed prefix alone.
+func TestATypoIsOfferedTheCommandItIsCloseTo(t *testing.T) {
+	r := newRoot("", "")
+	for typed, want := range map[string]string{
+		"stauts": names.Status,
+		"pln":    names.Plan,
+		"statu":  names.Status,
+	} {
+		err := unknownCommand(r, []string{typed})
+		if err == nil || !strings.Contains(err.Error(), "Did you mean") || !strings.Contains(err.Error(), want) {
+			t.Errorf("skein %s: %v, want a suggestion of %s", typed, err, want)
+		}
+	}
+}
+
+// up's help says what idle_timeout does now: asked, held asleep,
+// closed once clean and pushed, and never an adopted agent; and neither help
+// keeps the old loose promise of standing down "what is idle".
+//
+// What it costs when this fails: a person sets idle_timeout, runs up --apply
+// --watch, and cannot tell from the help what will be stood down, or when.
+func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
+	r := newRoot("", "")
+	up, _, err := r.Find([]string{names.Up})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for where, text := range map[string]string{"skein --help": r.Long, "skein up --help": up.Long + up.Short} {
+		low := strings.ToLower(text)
+		for _, claim := range []string{"stand down what is idle", "stands\ndown what has been idle", "idle past its timeout"} {
+			if strings.Contains(low, claim) {
+				t.Errorf("%s still says %q", where, claim)
+			}
+		}
+	}
+	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3", "G-090"} {
+		if !strings.Contains(up.Long, want) {
+			t.Errorf("skein up --help does not say %q of the idle stand-down:\n%s", want, up.Long)
+		}
+	}
+}
+
+// Every command that takes --apply ends its dry run on its own line with
+// every flag it was given, --file too, quoted as a shell reads it back, and
+// --json, which --apply refuses, left out.
+//
+// What it costs when this fails: the line a person copies from a dry run
+// applies something else: a project named after the folder, an agent on no
+// team, the roster in another file.
+func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
+	// A root of its own for each: the persistent --file is one flag in
+	// every command, and pflag marks it set once for all of them.
+	var paths [][]string
+	var walk func(*cobra.Command, []string)
+	walk = func(c *cobra.Command, at []string) {
+		for _, k := range c.Commands() {
+			walk(k, append(append([]string(nil), at...), k.Name()))
+		}
+		if c.Flags().Lookup("apply") != nil {
+			paths = append(paths, at)
+		}
+	}
+	walk(newRoot("", ""), nil)
+	if len(paths) < 10 {
+		t.Errorf("%d commands take --apply", len(paths))
+	}
+	for _, at := range paths {
+		c, _, err := newRoot("", "").Find(at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		args, want := []string{"--file", "it's me"}, []string{` --file 'it'\''s me' `}
+		c.Flags().VisitAll(func(f *pflag.Flag) {
+			switch f.Name {
+			case "apply", "help", "file":
+				return
+			case "json", "format":
+				args = append(args, "--"+f.Name+"="+map[bool]string{true: "true", false: "x"}[f.Value.Type() == "bool"])
+				return
+			}
+			switch f.Value.Type() {
+			case "bool":
+				args, want = append(args, "--"+f.Name), append(want, " --"+f.Name+" ")
+			case "int", "float64", "duration":
+				v := map[string]string{"int": "2", "float64": "0.5", "duration": "1m0s"}[f.Value.Type()]
+				args, want = append(args, "--"+f.Name, v), append(want, " --"+f.Name+" "+v+" ")
+			default:
+				args, want = append(args, "--"+f.Name, "it's me"), append(want, " --"+f.Name+` 'it'\''s me' `)
+			}
+		})
+		if err := c.ParseFlags(args); err != nil {
+			t.Fatalf("%s %v: %v", c.CommandPath(), args, err)
+		}
+		got := applyLine(c, []string{"web"}) + " "
+		if !strings.HasPrefix(got, c.CommandPath()+" web ") || !strings.HasSuffix(got, " --apply ") {
+			t.Errorf("%s: %s", c.CommandPath(), got)
+		}
+		for _, w := range want {
+			if !strings.Contains(got, w) {
+				t.Errorf("%s's line lacks %q: %s", c.CommandPath(), w, got)
+			}
+		}
+		if strings.Contains(got, "--json") || strings.Contains(got, "--format") {
+			t.Errorf("%s's line keeps a dry run's form: %s", c.CommandPath(), got)
+		}
+	}
+	if got := applyLine(newRoot("", ""), []string{"-x"}); got != "skein --apply -- -x" {
+		t.Errorf("an argument that reads as a flag: %s", got)
+	}
+}
+
+// A command that refuses as not built says so first in its help, and in
+// its one line, before what the design has it do.
+//
+// What it costs when this fails: `skein usage --help` describes the tokens
+// it reads and the --json it prints, and every `skein usage` refuses.
+func TestANotBuiltCommandsHelpSaysSoFirst(t *testing.T) {
+	r := newRoot("", "")
+	for _, at := range [][]string{{names.Usage}, {names.Assign}, {names.Hook, names.List}} {
+		c, _, err := r.Find(at)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !strings.HasPrefix(c.Long, "Not built: it refuses") || !strings.HasSuffix(c.Short, "(not built)") {
+			t.Errorf("%s --help:\n%s\n%s", c.CommandPath(), c.Short, c.Long)
+		}
+	}
+}

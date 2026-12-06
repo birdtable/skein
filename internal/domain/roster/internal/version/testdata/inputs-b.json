@@ -1,0 +1,15 @@
+{
+  "config": {
+    "project": "acme",
+    "kind": "builder",
+    "model": "sonnet",
+    "effort": "medium",
+    "context": 200000,
+    "allow": ["Bash(npm test*)", "Bash(git push *)"]
+  },
+  "instructions": [
+    {"level": "machine", "path": "/Users/you/Library/Application Support/skein/machine.md", "digest": "3fec255cf7f738e7f647cec31f307e8c2f4bb526d232ac989fb968585889940a"},
+    {"level": "kind", "path": "/Users/you/src/acme/kinds/builder.md", "digest": "2312397b31f94fbf5d3467f35c3c749da1acff68156dc04839c38bdb66bb8b89"}
+  ],
+  "runtime": {"name": "claude", "version": "2.1.0"}
+}

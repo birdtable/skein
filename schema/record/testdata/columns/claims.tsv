@@ -1,0 +1,9 @@
+# name	type	nullable	key
+entity_kind	text	no	1
+entity_id	text	no	2
+field	text	no	3
+source_id	integer	no	4
+at_offset	integer	no	5
+value	text	no	0
+confidence	text	no	0
+at	integer	no	0

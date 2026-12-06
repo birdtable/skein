@@ -1,0 +1,69 @@
+package gate
+
+import (
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// The lines every case of TestIrreversibleEmpty puts to the gate.
+var irreversibleLines = []string{
+	"git push origin main",
+	"cd web && git push --force origin HEAD",
+	"git status",
+	"rm -rf build",
+	"echo 'git push origin main'",
+}
+
+// No tag is built in, so a roster that
+// tags nothing gates nothing; one tag gates that line and no other; and a
+// roster that can't be read holds every push, closed, because the list it
+// would have given may name it. What the gate holds for each case and line
+// is testdata/irreversible.golden (SKEIN_GOLDEN=write writes it).
+//
+// What it costs when this fails: the engine gates a line no roster tagged,
+// a person's own tag does not hold its line, or an unreadable roster lets
+// every push through.
+func TestIrreversibleEmpty(t *testing.T) {
+	cases := []struct {
+		name   string
+		rules  []string
+		unread error
+	}{
+		{"no tags", nil, nil},
+		{"one tag, Bash(git push *)", []string{"Bash(git push *)"}, nil},
+		{"the roster unread", []string{"Bash(rm *)"}, errors.New("skein.toml: unreadable")},
+	}
+	var b strings.Builder
+	for _, c := range cases {
+		fmt.Fprintf(&b, "# %s: %v\n", c.name, Patterns(c.rules, c.unread))
+		for _, l := range irreversibleLines {
+			rule, _, err := Gated(Patterns(c.rules, c.unread), l)
+			held := "passes"
+			if rule != "" {
+				held = "held by " + rule
+			}
+			if err != nil {
+				held += " (unparsed)"
+			}
+			fmt.Fprintf(&b, "%-42s %s\n", l, held)
+		}
+	}
+	golden := filepath.Join("testdata", "irreversible.golden")
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.WriteFile(golden, []byte(b.String()), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(golden) //nolint:gosec // the package's own golden
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b.String() != string(want) {
+		t.Errorf("the gate holds:\n%s\nthe golden says:\n%s", b.String(), want)
+	}
+}

@@ -1,0 +1,16 @@
+# name	type	nullable	key
+id	text	no	1
+run_id	text	yes	0
+artifact_id	text	yes	0
+tree_digest	text	yes	0
+claim	text	no	0
+verdict	text	no	0
+checker_kind	text	no	0
+checker_id	text	yes	0
+checker_config_version_id	text	yes	0
+independent	integer	no	0
+evidence_pointer	text	yes	0
+at	integer	no	0
+source_id	integer	no	0
+# not in 12.2: the record adds it
+disputed	integer	no	0

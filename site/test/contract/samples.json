@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "points": [
+    "2026-10-21T12:00:00Z",
+    "2026-10-21T13:00:00Z"
+  ],
+  "agents": [
+    {
+      "agent": "hub",
+      "samples": [
+        {
+          "cpuPct": null,
+          "bytes": null,
+          "processes": null,
+          "tree": null
+        },
+        {
+          "cpuPct": 4.2,
+          "bytes": 461373440,
+          "processes": 2,
+          "tree": [
+            {
+              "pid": 4101,
+              "name": "claude",
+              "kind": "runtime",
+              "bytes": 398458880,
+              "rss": 545259520,
+              "cpuPct": 4.2,
+              "children": null
+            },
+            {
+              "pid": 4188,
+              "name": "node",
+              "kind": "mcp",
+              "bytes": 62914560,
+              "rss": null,
+              "cpuPct": null,
+              "children": null
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "unread": [
+    {
+      "what": "the first sample",
+      "source": "proc",
+      "why": "skein was not sampling then"
+    }
+  ]
+}

@@ -1,0 +1,12 @@
+# Every waitForTimeout under e2e/, with the line it is and why it cannot be a wait for the DOM.
+# A wait before a read of what the page draws waits for that DOM instead (until, in
+# page/real.mjs). TestEveryFixedWaitInTheJourneysIsKeptWithItsReason holds this file to
+# the tree: a fixed wait not listed, or a listed one that is gone, fails it.
+# file | the line | why
+e2e/page/real.mjs | await page.waitForTimeout(500) | asserts an absence: the Accounts dot stays hidden while no agent is held, and an absence cannot be waited for
+e2e/page/real.mjs | await page.waitForTimeout(250) | asserts a state before an answer: the tab keeps its skeleton, so there is nothing to wait for
+e2e/screens/shoot.mjs | await page.waitForTimeout(400) | lets the page's transitions end after the fake clock ran, before the picture is taken; the picture is the read and no DOM state marks them done
+e2e/lib/checks.ts | if (!frozen) await page.waitForTimeout(600) | lets a live page's own animation settle before the checker measures it; a frozen page advances its clock instead
+e2e/journeys/loading.spec.ts | await page.waitForTimeout(500) | asserts an absence: no flash is counted after the page read again
+e2e/journeys/hostile.spec.ts | await page.waitForTimeout(250) | asserts an absence: nothing hostile was injected after the last step; a recorder catches each step's as it lands
+e2e/journeys/hostile.spec.ts | await page.waitForTimeout(800) | asserts an absence: nothing hostile was injected after the page loaded again

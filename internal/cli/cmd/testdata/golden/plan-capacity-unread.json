@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "profile": {
+    "name": "mini",
+    "ramBytes": 68719476736,
+    "cores": 10,
+    "reserveBytes": 12884901888,
+    "headroom": 0.15,
+    "swap": "none"
+  },
+  "profiles": [
+    {
+      "name": "here",
+      "title": "here",
+      "ramBytes": 68719476736
+    },
+    {
+      "name": "mini",
+      "title": "mini",
+      "ramBytes": 68719476736
+    }
+  ],
+  "usableBytes": 47459388620,
+  "roles": [
+    {
+      "role": "orchestrator",
+      "agents": 1,
+      "usage": {
+        "memMean": 419430400,
+        "memP95": 419430400,
+        "memPeak": 419430400,
+        "cpuMean": 84.3,
+        "cpuP95": 84.3,
+        "samples": 1,
+        "thin": true,
+        "source": "proc"
+      }
+    },
+    {
+      "role": "lead",
+      "agents": 1,
+      "usage": {
+        "memMean": 209715200,
+        "memP95": 209715200,
+        "memPeak": 209715200,
+        "cpuMean": 1.5,
+        "cpuP95": 1.5,
+        "samples": 1,
+        "thin": true,
+        "source": "proc"
+      }
+    },
+    {
+      "role": "builder",
+      "agents": 2,
+      "usage": {
+        "memMean": null,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": null,
+        "cpuP95": null,
+        "samples": 0,
+        "thin": true,
+        "source": "proc"
+      }
+    }
+  ],
+  "binds": "unread",
+  "cap": null,
+  "fits": [],
+  "duplicates": null,
+  "unread": [
+    {
+      "what": "builder's cost",
+      "source": "proc",
+      "why": "no live agent of the role to sample"
+    },
+    {
+      "what": "each role's p95",
+      "source": "proc",
+      "why": "one sample per live agent, taken now"
+    }
+  ]
+}

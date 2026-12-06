@@ -1,0 +1,384 @@
+package repo
+
+import (
+	"path"
+	"regexp"
+	"slices"
+	"strings"
+	"testing"
+)
+
+// ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
+// runs, the org's public-text check, the module's first fetch a person starts (#3575), and the
+// canary's install a person starts (#3576).
+func ciWorkflows() []string {
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml"}
+}
+
+// ciRunners are the standard runners the workflows may name, free on a public repo.
+func ciRunners() []string {
+	return []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
+}
+
+// ciGuards are the openings a job's if may take in each workflow, so a private repo starts none:
+// the repo's own visibility, and for a night's run, whose event carries no repository, the NIGHTLY
+// variable docs/repo-settings.md sets.
+func ciGuards(name string) []string {
+	if name == "long-runs.yml" {
+		return []string{
+			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}",
+			"if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}",
+		}
+	}
+	return []string{"if: ${{ !github.event.repository.private }}", "if: ${{ !github.event.repository.private && "}
+}
+
+// ciJobs is each job of the workflow wf by its name, as the lines of its block.
+func ciJobs(wf string) map[string][]string {
+	jobs := map[string][]string{}
+	head := regexp.MustCompile(`^  ([\w-]+):$`)
+	in, cur := false, ""
+	for l := range strings.SplitSeq(wf, "\n") {
+		switch {
+		case l == "jobs:":
+			in = true
+		case in && head.MatchString(l):
+			cur = head.FindStringSubmatch(l)[1]
+			jobs[cur] = nil
+		case in && cur != "" && strings.HasPrefix(l, "    "):
+			jobs[cur] = append(jobs[cur], l)
+		}
+	}
+	return jobs
+}
+
+// ciKey is the value of the job's own key (four spaces in), or "".
+func ciKey(job []string, key string) string {
+	for _, l := range job {
+		if v, ok := strings.CutPrefix(l, "    "+key+": "); ok {
+			return v
+		}
+	}
+	return ""
+}
+
+// The public repo's CI runs nothing while the repo is private, holds no secret, writes only where
+// the nightly reports, keeps no credential and no cache, pins every action to a full sha, and runs
+// on standard runners alone (#3574); public-text.yml never
+// runs under pull_request_target.
+//
+// What it costs when this fails: a private repo starts a job against the operator's ruling, a
+// moved tag of an action runs with the repo's token, or a pull request's code reads a credential
+// the checkout left behind.
+func TestTheCIWorkflowsRunOnlyInPublicAndHoldNothing(t *testing.T) {
+	t.Parallel()
+	for _, name := range ciWorkflows() {
+		holdCIWorkflow(t, name, readRepoFile(t, ".github/workflows/"+name))
+	}
+}
+
+// holdCIWorkflow reports each way the workflow wf, called name, breaks the rules above.
+func holdCIWorkflow(t *testing.T, name, wf string) {
+	t.Helper()
+	if !strings.Contains(wf, "\npermissions:\n  contents: read\n") {
+		t.Errorf("%s: the token is not contents: read", name)
+	}
+	// what the workflow does, without its comments, which may name what it never does
+	var code []string
+	for l := range strings.SplitSeq(wf, "\n") {
+		if !strings.HasPrefix(strings.TrimSpace(l), "#") {
+			code = append(code, l)
+		}
+	}
+	does := strings.Join(code, "\n")
+	for _, bad := range []string{"secrets.", "pull_request_target", "cache: true"} {
+		if strings.Contains(does, bad) {
+			t.Errorf("%s holds %q", name, bad)
+		}
+	}
+	jobs := ciJobs(wf)
+	if len(jobs) == 0 {
+		t.Errorf("%s: no job", name)
+	}
+	for job, lines := range jobs {
+		holdCIJob(t, name, job, lines)
+	}
+	for _, m := range regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*(\S+)`).FindAllStringSubmatch(wf, -1) {
+		if !regexp.MustCompile(`^[\w.-]+/[\w./-]+@[0-9a-f]{40}$`).MatchString(m[1]) {
+			t.Errorf("%s: an action not pinned to a full sha: %s", name, m[1])
+		}
+	}
+	for want, key := range map[string]string{"actions/checkout@": "persist-credentials: false", "actions/setup-go@": "cache: false"} {
+		if strings.Count(wf, "uses: "+want) != strings.Count(wf, key) {
+			t.Errorf("%s: each %s step does not set %s", name, strings.TrimSuffix(want, "@"), key)
+		}
+	}
+	for _, m := range regexp.MustCompile(`(?m)^\s*runs-on:\s*(.+)$`).FindAllStringSubmatch(wf, -1) {
+		if m[1] != "${{ matrix.os }}" && !slices.Contains(ciRunners(), m[1]) {
+			t.Errorf("%s: runs on %s, not a standard runner", name, m[1])
+		}
+	}
+	for _, m := range regexp.MustCompile(`(?m)^\s*os: \[(.+)\]$`).FindAllStringSubmatch(wf, -1) {
+		for r := range strings.SplitSeq(m[1], ", ") {
+			if !slices.Contains(ciRunners(), r) {
+				t.Errorf("%s: a matrix runs on %s, not a standard runner", name, r)
+			}
+		}
+	}
+}
+
+// holdCIJob reports a job of the workflow called name that does not open with its guard, or that
+// writes anything but the nightly's issue (report) and its schedule (keeper).
+func holdCIJob(t *testing.T, name, job string, lines []string) {
+	t.Helper()
+	if len(lines) == 0 || !slices.ContainsFunc(ciGuards(name), func(g string) bool {
+		return strings.HasPrefix(strings.TrimSpace(lines[0]), g)
+	}) {
+		t.Errorf("%s: job %s does not open with one of %q", name, job, ciGuards(name))
+	}
+	for _, l := range lines {
+		if !strings.HasSuffix(l, ": write") {
+			continue
+		}
+		w := strings.TrimSpace(l)
+		nightly := name == "long-runs.yml" && (job == "report" && w == "issues: write" || job == "keeper" && w == "actions: write")
+		if !nightly {
+			t.Errorf("%s: job %s holds %s", name, job, w)
+		}
+	}
+}
+
+// test.yml is the stage plan's pull request, drain, main and tag (#3574): a builder's pull
+// request runs test and static on ubuntu alone, the race detector on the race list alone; a
+// drain's pull request and the merge queue add proof, and proved records the tree; main's push
+// and a tag's run no test and only verdict, which reads the record; Windows, macOS and race on
+// every package run only on their labels.
+//
+// What it costs when this fails: every pull request waits on Windows and macOS runners and every
+// package under race, a push to main tests the tree its drain already proved, or main gets a tree
+// nothing proved and nothing says so.
+func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
+	for _, want := range []string{"types: [opened, synchronize, reopened, labeled]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+		if !strings.Contains(on, want) {
+			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
+		}
+	}
+	if strings.Contains(on, "workflow_dispatch") {
+		t.Error("test.yml runs by hand: the runs by hand are a pull request's labels and long-runs.yml")
+	}
+	jobs := ciJobs(wf)
+	for job, want := range map[string]string{
+		"test":     "github.event_name != 'push'",
+		"static":   "github.event_name != 'push'",
+		"proof":    "startsWith(github.head_ref, 'drain-')",
+		"proved":   "startsWith(github.head_ref, 'drain-')",
+		"verdict":  "github.event_name == 'push'",
+		"os":       "'ci:os'",
+		"race-all": "'ci:race-all'",
+	} {
+		lines, ok := jobs[job]
+		if !ok {
+			t.Errorf("test.yml has no job %s", job)
+			continue
+		}
+		if !strings.Contains(ciKey(lines, "if"), want) {
+			t.Errorf("test.yml's job %s does not run on %s: %s", job, want, ciKey(lines, "if"))
+		}
+		if job != "os" && ciKey(lines, "runs-on") != "ubuntu-latest" {
+			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(lines, "runs-on"))
+		}
+	}
+	for _, job := range []string{"proof", "os", "race-all"} {
+		if !strings.Contains(ciKey(jobs[job], "if"), "'ci:full'") {
+			t.Errorf("test.yml's job %s does not run on ci:full", job)
+		}
+	}
+	if !strings.Contains(strings.Join(jobs["os"], "\n"), "os: [windows-latest, macos-latest]") {
+		t.Error("test.yml's os job does not run on Windows and macOS")
+	}
+	if race := strings.Join(jobs["test"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
+		t.Error("test.yml's test job does not run the race list alone under the race detector")
+	}
+	if ciKey(jobs["proved"], "needs") != "[test, static, proof]" {
+		t.Error("test.yml's proved does not wait on test, static and proof")
+	}
+	verdict := strings.Join(jobs["verdict"], "\n")
+	for _, want := range []string{"actions: read", "name=proved-tree-$tree", `.head_repository.full_name == $repo`, `.conclusion == "success"`, `startswith("drain-")`} {
+		if !strings.Contains(verdict, want) {
+			t.Errorf("test.yml's verdict lacks %q", want)
+		}
+	}
+	if !strings.Contains(wf, "GOPROXY: https://proxy.golang.org") {
+		t.Error("test.yml does not fetch through the public proxy")
+	}
+	if strings.Contains(wf, "GOPRIVATE") {
+		t.Error("test.yml fetches a module privately: every module skein needs is public")
+	}
+}
+
+// long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
+// Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
+// the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets
+// and the release dry run, reported on the standing issue.
+//
+// What it costs when this fails: what a pull request and a drain leave out is left out
+// everywhere, and a Windows or macOS break waits for a user to find it.
+func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/long-runs.yml")
+	for _, want := range []string{
+		"schedule:", "workflow_dispatch:",
+		"os: [windows-latest, macos-latest, macos-26-intel]",
+		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long", "task e2e",
+		"govulncheck", "IDS=licences", "IDS=secrets-history", "task release-snapshot",
+		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, release-dry-run]",
+	} {
+		if !strings.Contains(wf, want) {
+			t.Errorf("long-runs.yml lacks %q", want)
+		}
+	}
+}
+
+// module.yml runs only when a person starts it, fetches the named tag through the public proxy
+// alone and then requests its pkg.go.dev page (#3575).
+//
+// What it costs when this fails: a push publishes a version the proxy then keeps for good, the
+// fetch falls back to the repository itself and proves nothing of the proxy.
+func TestTheModuleWorkflowFetchesThroughTheProxyByHand(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/module.yml")
+	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\npermissions:")]
+	for _, bad := range []string{"push:", "pull_request", "schedule:"} {
+		if strings.Contains(on, bad) {
+			t.Errorf("module.yml starts on %q, not by hand alone", bad)
+		}
+	}
+	at := -1
+	for _, want := range []string{
+		"workflow_dispatch:", "GOPROXY: https://proxy.golang.org\n", `go mod download -json "$module@$TAG"`,
+		`"https://pkg.go.dev/$module@$TAG"`,
+	} {
+		i := strings.Index(wf, want)
+		if i <= at {
+			t.Errorf("module.yml lacks %q, or has it out of order", want)
+		}
+		at = i
+	}
+	if strings.Count(wf, "${{ inputs.tag }}") != 1 || !strings.Contains(wf, "TAG: ${{ inputs.tag }}") {
+		t.Error("module.yml splices the tag into a script: it reaches one as an environment variable alone")
+	}
+}
+
+// go-live.yml is the canary's install (#3576, #3567): a person starts it with a tag,
+// and go install fetches that tag with an emptied environment, through the public proxy, and the
+// binary reports it.
+//
+// What it costs when this fails: the canary passes on a runner's token or a private module path,
+// or on a binary that is not the tag, and the first stranger's go install is the real test.
+func TestTheGoLiveInstallUsesNoCredential(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/go-live.yml")
+	for _, want := range []string{
+		"workflow_dispatch:", "env -i PATH=", `HOME="$home"`, "GOPROXY=https://proxy.golang.org",
+		`go install "github.com/birdtable/skein/cmd/skein@$TAG"`, "version --json", `[ "$got" = "$TAG" ]`,
+	} {
+		if !strings.Contains(wf, want) {
+			t.Errorf("go-live.yml lacks %q", want)
+		}
+	}
+	for _, bad := range []string{"GOPRIVATE=", "GH_TOKEN", "GITHUB_TOKEN", "github.token", "actions/checkout@", "schedule:"} {
+		if strings.Contains(wf, bad) {
+			t.Errorf("go-live.yml holds %q", bad)
+		}
+	}
+}
+
+// docs/repo-settings.md names as required checks the pull request's ubuntu jobs, the drain's proof
+// and public-text, and the Windows and macOS legs as not required (#3574).
+//
+// What it costs when this fails: the required checks name a job that does not exist, so no pull
+// request can merge, or a Windows or macOS runner holds every merge.
+func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
+	t.Parallel()
+	settings := readRepoFile(t, "docs/repo-settings.md")
+	start := strings.Index(settings, "- **Required checks**")
+	end := strings.Index(settings, "- **Not required:**")
+	if start < 0 || end < start {
+		t.Fatal("docs/repo-settings.md has no required checks, then the ones not required")
+	}
+	required, rest := settings[start:end], settings[end:]
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	for _, c := range []string{"test", "static", "proof"} {
+		if _, ok := jobs[c]; !ok {
+			t.Errorf("a required check names no job of test.yml: %s", c)
+		}
+		if !strings.Contains(required, "`"+c+"`") {
+			t.Errorf("docs/repo-settings.md does not require %q", c)
+		}
+	}
+	if !strings.Contains(required, "`public-text / public-text`") {
+		t.Error("docs/repo-settings.md does not require public-text")
+	}
+	for _, c := range []string{"os (windows-latest)", "os (macos-latest)", "race-all"} {
+		if strings.Contains(required, c) || !strings.Contains(rest, "`"+c+"`") {
+			t.Errorf("docs/repo-settings.md does not name %q as not required", c)
+		}
+	}
+	for _, want := range []string{"`NIGHTLY`", "`ci:os`", "`ci:race-all`", "`ci:full`"} {
+		if !strings.Contains(settings, want) {
+			t.Errorf("docs/repo-settings.md does not set %s", want)
+		}
+	}
+}
+
+// concurrentCode is what marks a package's own code as concurrent for the race list.
+func concurrentCode() *regexp.Regexp {
+	return regexp.MustCompile(`go func|errgroup|sync\.(Mutex|RWMutex|WaitGroup)|<-.*chan|make\(chan`)
+}
+
+// gate/race.txt, the packages a pull request runs under the race detector, is every package whose
+// own code (not its tests, nor the tooling's) runs goroutines, holds a lock or makes a channel,
+// and nothing else.
+//
+// What it costs when this fails: a package that starts goroutines is never raced on a pull
+// request, or the list names a package that is gone and go test fails on it.
+func TestTheRaceListHoldsEveryConcurrentPackage(t *testing.T) {
+	t.Parallel()
+	var listed []string
+	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			listed = append(listed, l)
+		}
+	}
+	found := concurrentPackages(t)
+	for _, p := range found {
+		if !slices.Contains(listed, p) {
+			t.Errorf("gate/race.txt leaves out %s, whose own code is concurrent", p)
+		}
+	}
+	for _, p := range listed {
+		if !slices.Contains(found, p) {
+			t.Errorf("gate/race.txt names %s, which holds no concurrent code or is gone", p)
+		}
+	}
+}
+
+// concurrentPackages are the folders under internal and cmd, slash paths from the root, whose
+// non-test Go files outside the tooling, testdata and node_modules hold concurrent code. It reads
+// the tree the package reads once (repoTree, G-635).
+func concurrentPackages(t *testing.T) []string {
+	t.Helper()
+	re := concurrentCode()
+	files := repoTree(t)
+	var found []string
+	for _, rel := range filesIn(t, func(rel string) bool { return goSource(rel) && !strings.HasPrefix(rel, "internal/tooling/") }) {
+		if dir := path.Dir(rel); re.Match(files[rel].Data) && !slices.Contains(found, dir) {
+			found = append(found, dir)
+		}
+	}
+	slices.Sort(found)
+	return found
+}

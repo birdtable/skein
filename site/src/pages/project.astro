@@ -1,0 +1,24 @@
+---
+// One project: served at /p/<project>/, the server saying which in the page's meta.
+// The same page as the other: the script reads which it is from the meta.
+import Page from '../layouts/Page.astro'
+import Defs from '../components/Defs.astro'
+import Header from '../components/Header.astro'
+import Views from '../components/Views.astro'
+import Panel from '../components/Panel.astro'
+import Scrub from '../components/Scrub.astro'
+import Pops from '../components/Pops.astro'
+---
+
+<Page>
+    <Defs />
+    <Header />
+    <Views />
+    <Panel />
+    <Scrub />
+    <Pops />
+</Page>
+
+<script>
+    import '../lib/main'
+</script>

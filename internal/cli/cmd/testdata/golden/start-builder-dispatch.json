@@ -1,0 +1,65 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "actions": [
+    {
+      "do": "start",
+      "agent": "builder",
+      "kind": "builder",
+      "reason": "declared, not running; fresh: it has no session yet",
+      "dispatch": true,
+      "verdicts": [
+        {
+          "guard": "cap",
+          "refused": false,
+          "reason": "0 of cap 2 running"
+        },
+        {
+          "guard": "share",
+          "refused": false,
+          "reason": "in no team"
+        },
+        {
+          "guard": "kind",
+          "refused": false,
+          "reason": "no max for kind builder"
+        },
+        {
+          "guard": "phase",
+          "refused": false,
+          "reason": "no [phase] in skein.toml, so always building"
+        },
+        {
+          "guard": "machine",
+          "refused": false,
+          "reason": "no cap in machine.toml"
+        },
+        {
+          "guard": "memory",
+          "refused": false,
+          "reason": "no [memory] in machine.toml, so no memory guard"
+        },
+        {
+          "guard": "disk",
+          "refused": false,
+          "reason": "disk: 500 GiB free on /state, above skein's default floor of 20G"
+        },
+        {
+          "guard": "account",
+          "refused": false,
+          "not_applicable": true,
+          "reason": "not applicable: no reader declared (no account switcher on this machine)"
+        },
+        {
+          "guard": "holder",
+          "refused": false,
+          "reason": "no session to resume"
+        }
+      ],
+      "home": "default"
+    }
+  ],
+  "warnings": [
+    "builder: the runtime in default has not trusted <tmp>/acme/agents/builder/scratch, a directory this start adds: --apply trusts it first, setting projects[\"<tmp>/acme/agents/builder/scratch\"].hasTrustDialogAccepted in the .claude.json of home default"
+  ]
+}

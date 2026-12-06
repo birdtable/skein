@@ -1,0 +1,20 @@
+base
+  proofs     *
+  checker    yes, by a party other than the builder
+  approvers  operator
+  review in  (no budget)
+steward-checked
+  proofs     tests
+  checker    yes, by a party other than the builder
+  approvers  steward
+  review in  (no budget)
+supervised
+  proofs     go, race, accept
+  checker    yes, by a party other than the builder
+  approvers  hub
+  review in  30m0s
+trusted
+  proofs     go
+  checker    no
+  approvers  hub, shop-lead
+  review in  2h0m0s

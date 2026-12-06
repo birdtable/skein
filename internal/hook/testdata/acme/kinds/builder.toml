@@ -1,0 +1,7 @@
+model           = "sonnet"
+context         = 200_000
+message_max     = 4
+
+[runtime.claude]
+permission_mode = "acceptEdits"
+cross_session_inbound = "hold"

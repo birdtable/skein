@@ -1,0 +1,244 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/standin"
+)
+
+// sendFlagRows are send's refusals that need no fleet: a note over inbox.MaxText (1000
+// characters) is refused before any roster is read, a usage error, naming --body-file as the way past
+// it; a flag with no agent named is refused by its argument rule, a usage error.
+var sendFlagRows = []flagRow{
+	{name: "a note of 1001 characters names --body-file", args: []string{"send", "builder", strings.Repeat("x", 1001), "--apply"}, flags: []string{"--apply"},
+		code: ending.Code(ending.Usage), stderr: []string{"the note is 1001 characters, and one note holds 1000", "skein send builder --body-file <file> --apply"}},
+	{name: "send --held names no agent", args: []string{"send", "--held"}, flags: []string{"--held"},
+		code: ending.Code(ending.Usage), stderr: []string{"accepts 1 arg(s), received 0"}},
+}
+
+// send's refusals that need no fleet hold through the binary, in parallel; and send with an
+// agent and no text ends usage, its argument rule asking for two.
+//
+// What it costs when this fails: a long brief is cut, or refused with no way past it named.
+func TestSendsRefusalsAreRows(t *testing.T) {
+	t.Parallel()
+	runFlagRows(t, sendFlagRows)
+	if r := clitest.RunIn(t, t.TempDir(), nil, "send", "builder"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Stderr, "accepts 2 arg(s), received 1") {
+		t.Errorf("send builder with no text: exit %d, want usage:\n%s", r.Code, r.Out())
+	}
+}
+
+// sendFleet is heldAndDeclared with the fake gh, its one ticket open on milestone v1: the
+// builder runs idle in the fake tmux, with no hook to deliver what is posted, so a note sent to
+// it stays held, and send does not wait for one (SKEIN_SEND_WAIT=0; wake_test.go and
+// internal/cli/cmd's stillheld_test.go hold the wait).
+// With parked, the builder is parked first: a sleeper, which a note wakes.
+func sendFleet(t *testing.T, parked bool) (string, map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
+	dir, env, run := heldAndDeclared(t)
+	gh := standin.Place(t, t.TempDir(), "gh")
+	issue := filepath.Join(t.TempDir(), "issue.json")
+	if err := os.WriteFile(issue, []byte(`{"state":"open","milestone":{"title":"v1"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env["SKEIN_GH"], env["SKEIN_FAKE_GH_STATE"] = gh, issue
+	env["SKEIN_SEND_WAIT"] = "0"
+	if parked {
+		if r := run("park", "builder", "--apply"); r.Code != 0 {
+			t.Fatalf("park: exit %d:\n%s", r.Code, r.Out())
+		}
+	}
+	return dir, env, run
+}
+
+func inboxOf(t *testing.T, env map[string]string) string {
+	t.Helper()
+	b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")) //nolint:gosec // the test's own state
+	return string(b)
+}
+
+// postedID is the id send says it posted the note as.
+var postedID = regexp.MustCompile(`posted to builder's inbox as (send-[0-9a-f]+)`)
+
+func posted(t *testing.T, r clitest.Result) string {
+	t.Helper()
+	m := postedID.FindStringSubmatch(r.Out())
+	if m == nil {
+		t.Fatalf("send posted no note: exit %d:\n%s", r.Code, r.Out())
+	}
+	return m[1]
+}
+
+// send's flags as rows, each on a fleet of its own (sendFleet):
+//   - text posts a note and wakes the sleeper, which starts with it;
+//   - --body-file with a path, and with - for stdin, keeps the body beside the inbox and sends
+//     a pointer note to it;
+//   - --ticket records the ticket on the note;
+//   - --held lists the sender's held notes: an agent's own alone, and every sender's for the
+//     operator, a person, who may withdraw any;
+//   - --withdraw takes one back by its id;
+//   - a newer note about the same ticket from the same sender replaces the held one, and the
+//     ledger says so.
+//
+// What it costs when this fails: a note to a sleeping builder wakes nothing, a long brief is lost,
+// or two notes about one ticket are both delivered and the older one is acted on.
+func TestSendsFlagsAreRows(t *testing.T) {
+	t.Parallel()
+	for _, r := range []struct {
+		name   string
+		parked bool
+		row    func(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result)
+	}{
+		{"text posts a note and wakes the sleeper", true, sendWakes},
+		{"--body-file keeps the body and sends a pointer", true, sendBodyFile},
+		{"--body-file - reads the body from stdin", true, sendBodyStdin},
+		{"--ticket records the ticket", true, sendTicket},
+		{"--held lists the sender's held notes", false, sendHeld},
+		{"--withdraw takes one back by id", false, sendWithdraw},
+		{"a newer note on the ticket replaces the held one", false, sendReplaces},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			dir, env, run := sendFleet(t, r.parked)
+			r.row(t, dir, env, run)
+		})
+	}
+}
+
+func sendWakes(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
+	r := run("send", "builder", "the review is yours", "--apply")
+	posted(t, r)
+	if r.Code != 0 || strings.Count(calls(t, env), "new-session -d -s tidy_builder") != 2 {
+		t.Fatalf("the sleeper was not woken: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
+	}
+	c := calls(t, env)
+	if !strings.Contains(c[strings.LastIndex(c, "new-session -d -s tidy_builder"):], "the review is yours") {
+		t.Errorf("the start does not carry the note:\n%s", c)
+	}
+}
+
+// bodyKept checks that body is kept in a file beside the builder's inbox and that the note posted
+// as id is a pointer to it, not the body.
+func bodyKept(t *testing.T, env map[string]string, id, body string) {
+	t.Helper()
+	notes := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "notes")
+	ents, err := os.ReadDir(notes)
+	if err != nil || len(ents) != 1 {
+		t.Fatalf("the notes beside the inbox: %v %v", ents, err)
+	}
+	kept, _ := os.ReadFile(filepath.Join(notes, ents[0].Name())) //nolint:gosec // the test's own state
+	if string(kept) != body {
+		t.Errorf("the body kept is %d bytes, want the %d sent", len(kept), len(body))
+	}
+	var line string
+	for _, l := range strings.Split(inboxOf(t, env), "\n") {
+		if strings.Contains(l, `"id":"`+id+`"`) {
+			line = l
+		}
+	}
+	if !strings.Contains(line, ents[0].Name()) || strings.Contains(line, body) {
+		t.Errorf("the note %s is not a pointer to %s:\n%s", id, ents[0].Name(), line)
+	}
+}
+
+// longBody is a brief past the note's limit, its end marked so a cut loses it.
+var longBody = "The desktop layout, ticket 156\n" + strings.Repeat("Every panel uses the width. ", 47) + "The end of the brief."
+
+func sendBodyFile(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result) {
+	file := filepath.Join(dir, "brief.md")
+	if err := os.WriteFile(file, []byte(longBody), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := run("send", "builder", "--body-file", file, "--apply")
+	if r.Code != 0 {
+		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
+	}
+	bodyKept(t, env, posted(t, r), longBody)
+}
+
+func sendBodyStdin(t *testing.T, dir string, env map[string]string, _ func(args ...string) clitest.Result) {
+	r := clitest.RunStdin(t, dir, env, longBody, "send", "builder", "--body-file", "-", "--apply")
+	if r.Code != 0 {
+		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
+	}
+	bodyKept(t, env, posted(t, r), longBody)
+}
+
+func sendTicket(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
+	r := run("send", "builder", "take it", "--ticket", "me/tidy#41", "--apply")
+	if r.Code != 0 {
+		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
+	}
+	id := posted(t, r)
+	if !strings.Contains(inboxOf(t, env), `"id":"`+id+`","at":`) || !regexp.MustCompile(`"id":"`+id+`"[^\n]*"ticket":"me/tidy#41"`).MatchString(inboxOf(t, env)) {
+		t.Errorf("the note %s does not record me/tidy#41:\n%s", id, inboxOf(t, env))
+	}
+}
+
+func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result) {
+	a := posted(t, run("send", "builder", "the first", "--apply"))
+	b := posted(t, run("send", "builder", "the second", "--apply"))
+	lead := `{"id":"send-1ead0001","at":"2026-11-01T09:00:00Z","from":"lead","text":"the lead's"}` + "\n"
+	f, err := os.OpenFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl"), os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.WriteString(lead); err != nil {
+		t.Fatal(err)
+	}
+	_ = f.Close()
+	// the operator, a person, lists every sender's held notes, and may withdraw any
+	r := run("send", "builder", "--held")
+	if r.Code != 0 || !strings.Contains(r.Out(), a) || !strings.Contains(r.Out(), b) || !strings.Contains(r.Out(), "send-1ead0001") ||
+		!strings.Contains(r.Out(), "3 note(s) held for builder that operator may withdraw") {
+		t.Errorf("the operator's --held: exit %d, want %s, %s and the lead's:\n%s", r.Code, a, b, r.Out())
+	}
+	// an agent lists the notes it sent, and no other sender's
+	asLead := map[string]string{"SKEIN_AGENT": "lead"}
+	for k, v := range env {
+		asLead[k] = v
+	}
+	asLead["SKEIN_AGENT"] = "lead"
+	l := clitest.RunIn(t, dir, asLead, "send", "builder", "--held")
+	if l.Code != 0 || strings.Contains(l.Out(), a) || strings.Contains(l.Out(), b) || !strings.Contains(l.Out(), "send-1ead0001") ||
+		!strings.Contains(l.Out(), "1 note(s) held for builder that lead may withdraw") {
+		t.Errorf("the lead's --held: exit %d, want its own note alone:\n%s", l.Code, l.Out())
+	}
+}
+
+func sendWithdraw(t *testing.T, _ string, _ map[string]string, run func(args ...string) clitest.Result) {
+	id := posted(t, run("send", "builder", "take it back", "--apply"))
+	if r := run("send", "builder", "--withdraw", id, "--apply"); r.Code != 0 {
+		t.Fatalf("--withdraw: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("send", "builder", "--held"); strings.Contains(r.Out(), id) {
+		t.Errorf("%s is still held after its withdrawal:\n%s", id, r.Out())
+	}
+}
+
+func sendReplaces(t *testing.T, _ string, env map[string]string, run func(args ...string) clitest.Result) {
+	first := run("send", "builder", "the first word on 41", "--ticket", "me/tidy#41", "--apply")
+	old := posted(t, first)
+	if strings.Contains(first.Out(), "has not delivered") {
+		t.Errorf("send waited for a hook this fleet never runs, seconds a row (SKEIN_SEND_WAIT):\n%s", first.Out())
+	}
+	r := run("send", "builder", "the last word on 41", "--ticket", "me/tidy#41", "--apply")
+	newer := posted(t, r)
+	if !strings.Contains(r.Out(), "withdrew the note "+old+" held for builder: replaced by "+newer+", a newer note from operator on me/tidy#41") {
+		t.Errorf("the second send does not say it replaced %s:\n%s", old, r.Out())
+	}
+	held := run("send", "builder", "--held").Out()
+	if strings.Contains(held, old) || !strings.Contains(held, newer) {
+		t.Errorf("held after the replace, want %s alone:\n%s", newer, held)
+	}
+	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")) //nolint:gosec // the test's own state
+	if !strings.Contains(string(led), `"action":"dropped"`) || !strings.Contains(string(led), "the note "+old+" from operator was dropped unread: replaced by "+newer) {
+		t.Errorf("the ledger does not say %s was replaced:\n%s", old, led)
+	}
+}

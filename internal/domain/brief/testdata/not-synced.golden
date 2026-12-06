@@ -1,0 +1,8 @@
+you are          a, k
+contract         2
+the ladder       disagree in a message, then follow it or escalate it one rung; never stall. A refusal on safety stays a refusal: say so to your lead in one message.
+questions        AskUserQuestion is refused in this phase. unattended run: send your question up the ladder to your lead with SendMessage, state your recommended default, and carry on with it unless the work is irreversible.
+not synced       /x/acme has not fetched since 2026-10-23 16:18: git fetch: error: cannot lock ref The roster and the phase you read may be old; tell hub.
+pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.
+messages         batch them: one message per checkpoint, and no reply that only acknowledges. Questions and findings go to hub.
+                 To reach a teammate, run `skein send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.

@@ -1,0 +1,6 @@
+summary  = "Reviews one branch and reports what it found."
+model    = "opus"
+context  = 200_000
+max      = 2
+ttl      = "45m"
+worktree = true

@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "project": "acme",
+  "from": "2026-10-21T12:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "messages": [
+    {
+      "at": "2026-10-21T12:58:30Z",
+      "from": "hub",
+      "to": "shop-lead",
+      "text": "ship #41 when green",
+      "summary": "ship #41",
+      "provenance": "both",
+      "delivered": true,
+      "sideways": false,
+      "outside": false,
+      "cost": 1200
+    },
+    {
+      "at": "2026-10-21T12:59:30Z",
+      "from": "tidy · reviewer",
+      "to": "hub",
+      "text": null,
+      "summary": null,
+      "provenance": "received",
+      "delivered": null,
+      "sideways": false,
+      "outside": true,
+      "cost": null
+    }
+  ],
+  "agents": [
+    {
+      "agent": "hub",
+      "tokens": {
+        "input": 12000,
+        "output": 3400,
+        "cacheRead": 410000,
+        "cacheWrite": 9000
+      },
+      "mcp": [
+        {
+          "server": "github",
+          "source": "user",
+          "tools": [
+            {
+              "tool": "get_pull_request",
+              "calls": 30,
+              "errors": 0,
+              "last": "2026-10-21T12:59:00Z"
+            },
+            {
+              "tool": "create_issue",
+              "calls": 11,
+              "errors": 2,
+              "last": "2026-10-21T12:00:00Z"
+            }
+          ],
+          "calls": 41,
+          "errors": 2,
+          "last": "2026-10-21T12:59:00Z"
+        }
+      ]
+    },
+    {
+      "agent": "shop-lead",
+      "tokens": null,
+      "mcp": []
+    }
+  ],
+  "unread": [
+    {
+      "what": "shop-lead's tokens",
+      "source": "transcript",
+      "why": "its transcript could not be read"
+    }
+  ]
+}

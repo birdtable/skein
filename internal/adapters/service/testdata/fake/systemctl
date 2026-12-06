@@ -1,0 +1,65 @@
+#!/bin/sh
+# A stand-in for systemctl --user in skein's tests. It runs no program: each
+# unit it holds is a file under $SKEIN_FAKE_SYSTEMCTL_DIR/units, named by the
+# unit, holding its enablement, its active state and a pid; a unit loads
+# while its file is in the user's systemd folder (XDG_CONFIG_HOME or
+# ~/.config, /systemd/user), as go-proc/service writes it.
+#
+#   SKEIN_FAKE_SYSTEMCTL_DIR     the units, and calls.log, every call
+#   --user daemon-reload         forgets a unit whose file is gone
+#   --user enable --now <u>      enabled, active, pid 4242; 1 with no file
+#   --user disable <u>           disabled
+#   --user stop <u>              inactive, no pid
+#   --user start|restart <u>     active, a new pid; 5 when not loaded
+#   --user show -p <props> <u>   each prop as Name=value
+#   SKEIN_FAKE_SYSTEMCTL_FAULT   set: every call fails as with no user
+#                                session ("Failed to connect to bus")
+set -u
+d="${SKEIN_FAKE_SYSTEMCTL_DIR:?the fake systemctl needs SKEIN_FAKE_SYSTEMCTL_DIR}"
+mkdir -p "$d/units"
+echo "$*" >> "$d/calls.log"
+if [ -n "${SKEIN_FAKE_SYSTEMCTL_FAULT:-}" ]; then
+  echo "Failed to connect to bus: No medium found" >&2; exit 1
+fi
+[ "${1:-}" = --user ] || { echo "fake systemctl: --user only: $*" >&2; exit 64; }
+shift
+folder="${XDG_CONFIG_HOME:-$HOME/.config}/systemd/user"
+read_unit() { en=disabled; act=inactive; pid=0; [ -f "$d/units/$1" ] && read -r en act pid < "$d/units/$1"; :; }
+write_unit() { echo "$2 $3 $4" > "$d/units/$1"; }
+case "${1:-}" in
+daemon-reload)
+  for f in "$d/units"/*; do
+    [ -f "$f" ] || continue
+    [ -f "$folder/${f##*/}" ] || rm "$f"
+  done ;;
+enable)
+  [ "$2" = --now ] || { echo "fake systemctl: enable --now only" >&2; exit 64; }
+  [ -f "$folder/$3" ] || { echo "Failed to enable unit: Unit file $3 does not exist." >&2; exit 1; }
+  write_unit "$3" enabled active 4242 ;;
+disable)
+  read_unit "$2"; write_unit "$2" disabled "$act" "$pid" ;;
+stop)
+  read_unit "$2"; [ -f "$d/units/$2" ] && write_unit "$2" "$en" inactive 0 ;;
+start|restart)
+  [ -f "$folder/$2" ] || { echo "Failed to $1 $2: Unit $2 not found." >&2; exit 5; }
+  read_unit "$2"; write_unit "$2" "$en" active "$((pid + 1))" ;;
+show)
+  [ "$2" = -p ] || { echo "fake systemctl: show -p only" >&2; exit 64; }
+  u="$4"; read_unit "$u"
+  load=not-found; ufs=""; path=""
+  if [ -f "$folder/$u" ]; then load=loaded; ufs=$en; path="$folder/$u"; fi
+  sub=dead; [ "$act" = active ] && sub=running
+  for p in $(echo "$3" | tr ',' ' '); do
+    case "$p" in
+    LoadState) echo "LoadState=$load" ;;
+    UnitFileState) echo "UnitFileState=$ufs" ;;
+    ActiveState) echo "ActiveState=$act" ;;
+    SubState) echo "SubState=$sub" ;;
+    Result) echo "Result=success" ;;
+    MainPID) echo "MainPID=$pid" ;;
+    FragmentPath) echo "FragmentPath=$path" ;;
+    esac
+  done ;;
+*)
+  echo "fake systemctl: no such call: $*" >&2; exit 64 ;;
+esac

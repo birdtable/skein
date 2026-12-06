@@ -1,0 +1,79 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 600" width="1240" height="600" role="img" aria-label="A start with an override, step by step through the layers">
+<style>
+text{font-family:-apple-system,Helvetica,Arial,sans-serif}
+.band{fill:#f3f3f1;stroke:none}.b{fill:#fff;stroke:#ccc}
+.c,.d2{fill:#fff;stroke:#a8671a;stroke-width:2}.d{fill:#222;stroke:none}
+.t{fill:#222;font-size:15px}.td{fill:#fff;font-size:15px;font-weight:600}
+.sm{font-size:13px;font-weight:400}.t.sm{fill:#666}
+.h{fill:#222;font-size:20px;font-weight:700}.h3{fill:#222;font-size:15px;font-weight:700}
+.lab{fill:#666;font-size:13px}
+.a,.ad{fill:none;stroke:#666;stroke-width:1.5}.ad{stroke-dasharray:5 4}.ah{fill:#666}
+.life{stroke:#ccc;stroke-dasharray:3 4}.div{stroke:#ccc;stroke-dasharray:6 5}
+.numc{fill:#222}.numt{fill:#fff;font-size:12px;font-weight:700}
+</style>
+<rect width="1240" height="600" fill="#ffffff"/>
+
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<rect x="8" y="14" width="184" height="50" rx="6" class="b"/>
+<text x="100.0" y="35.5" class="t" text-anchor="middle">Surface</text>
+<text x="100.0" y="52.5" class="t sm" text-anchor="middle">cli</text>
+<line x1="100" y1="64" x2="100" y2="584" class="life"/>
+<rect x="216" y="14" width="184" height="50" rx="6" class="b"/>
+<text x="308.0" y="35.5" class="t" text-anchor="middle">Application</text>
+<text x="308.0" y="52.5" class="t sm" text-anchor="middle">lifecycle, observe</text>
+<line x1="308" y1="64" x2="308" y2="584" class="life"/>
+<rect x="424" y="14" width="184" height="50" rx="6" class="d"/>
+<text x="516.0" y="35.5" class="td" text-anchor="middle">Domain</text>
+<text x="516.0" y="52.5" class="td sm" text-anchor="middle">roster, reconcile, guard</text>
+<line x1="516" y1="64" x2="516" y2="584" class="life"/>
+<rect x="632" y="14" width="184" height="50" rx="6" class="b"/>
+<text x="724.0" y="35.5" class="t" text-anchor="middle">Facts</text>
+<text x="724.0" y="52.5" class="t sm" text-anchor="middle">binding, ledger</text>
+<line x1="724" y1="64" x2="724" y2="584" class="life"/>
+<rect x="840" y="14" width="184" height="50" rx="6" class="b"/>
+<text x="932.0" y="35.5" class="t" text-anchor="middle">Runtime</text>
+<text x="932.0" y="52.5" class="t sm" text-anchor="middle">runtime/claude</text>
+<line x1="932" y1="64" x2="932" y2="584" class="life"/>
+<rect x="1048" y="14" width="184" height="50" rx="6" class="b"/>
+<text x="1140.0" y="35.5" class="t" text-anchor="middle">Launcher</text>
+<text x="1140.0" y="52.5" class="t sm" text-anchor="middle">tmux, Superset</text>
+<line x1="1140" y1="64" x2="1140" y2="584" class="life"/>
+<path d="M106 100 L302 100" class="a" marker-end="url(#ah)"/>
+<text x="204.0" y="92" class="lab" text-anchor="middle">--account work</text>
+<circle cx="100" cy="100" r="11" class="numc"/>
+<text x="100" y="104" class="numt" text-anchor="middle">1</text>
+<path d="M314 152 L718 152" class="a" marker-end="url(#ah)"/>
+<text x="516.0" y="144" class="lab" text-anchor="middle">read roster and binding</text>
+<circle cx="308" cy="152" r="11" class="numc"/>
+<text x="308" y="156" class="numt" text-anchor="middle">2</text>
+<path d="M314 204 L926 204" class="ad" marker-end="url(#ah)"/>
+<text x="620.0" y="196" class="lab" text-anchor="middle">accounts and reading, as values</text>
+<circle cx="308" cy="204" r="11" class="numc"/>
+<text x="308" y="208" class="numt" text-anchor="middle">3</text>
+<path d="M314 256 L510 256" class="a" marker-end="url(#ah)"/>
+<text x="412.0" y="248" class="lab" text-anchor="middle">all of it, as plain values</text>
+<circle cx="308" cy="256" r="11" class="numc"/>
+<text x="308" y="260" class="numt" text-anchor="middle">4</text>
+<circle cx="516" cy="308" r="11" class="numc"/>
+<text x="516" y="312" class="numt" text-anchor="middle">5</text>
+<rect x="534" y="278" width="340" height="62" rx="6" class="d"/>
+<text x="548" y="299" class="td sm" text-anchor="start">pin = work, and the guard checks work</text>
+<text x="548" y="316" class="td sm" text-anchor="start">conversation: resume, or fresh with a reason</text>
+<text x="548" y="333" class="td sm" text-anchor="start">decides here, touches nothing</text>
+<path d="M510 368 L314 368" class="a" marker-end="url(#ah)"/>
+<text x="412.0" y="360" class="lab" text-anchor="middle">the action and its reason</text>
+<circle cx="516" cy="368" r="11" class="numc"/>
+<text x="516" y="372" class="numt" text-anchor="middle">6</text>
+<text x="216" y="398" class="lab" text-anchor="start"></text>
+<path d="M314 420 L926 420" class="ad" marker-end="url(#ah)"/>
+<text x="620.0" y="412" class="lab" text-anchor="middle">start on work, with --apply only (R1)</text>
+<circle cx="308" cy="420" r="11" class="numc"/>
+<text x="308" y="424" class="numt" text-anchor="middle">7</text>
+<path d="M938 472 L1134 472" class="a" marker-end="url(#ah)"/>
+<text x="1036.0" y="464" class="lab" text-anchor="middle">command, with the home set</text>
+<circle cx="932" cy="472" r="11" class="numc"/>
+<text x="932" y="476" class="numt" text-anchor="middle">8</text>
+<path d="M314 524 L718 524" class="a" marker-end="url(#ah)"/>
+<text x="516.0" y="516" class="lab" text-anchor="middle">binding: account work, set by a command</text>
+<circle cx="308" cy="524" r="11" class="numc"/>
+<text x="308" y="528" class="numt" text-anchor="middle">9</text></svg>

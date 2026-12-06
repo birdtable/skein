@@ -1,0 +1,21 @@
+# name	type	nullable	key
+id	text	no	1
+run_id	text	yes	0
+step_id	text	yes	0
+tool_call_id	text	yes	0
+kind	text	no	0
+by	text	no	0
+rule_key	text	yes	0
+hook_name	text	yes	0
+outcome	text	no	0
+# 12.2 calls it reason; the record names it reason_code, a code, never text
+reason_code	text	yes	0
+bound_to	text	yes	0
+asked_at	integer	yes	0
+decided_at	integer	yes	0
+source_id	integer	no	0
+# not in 12.2: the ER diagram's LEDGER to DECISION relation needs the ledger line
+ledger_machine	text	yes	0
+ledger_seq	integer	yes	0
+# not in 12.2: the record adds it
+disputed	integer	no	0

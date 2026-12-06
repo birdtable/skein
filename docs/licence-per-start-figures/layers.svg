@@ -1,0 +1,116 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1240 640" width="1240" height="640" role="img" aria-label="The six layers of architecture 010 with the packages this design changes marked">
+<style>
+text{font-family:-apple-system,Helvetica,Arial,sans-serif}
+.band{fill:#f3f3f1;stroke:none}.b{fill:#fff;stroke:#ccc}
+.c,.d2{fill:#fff;stroke:#a8671a;stroke-width:2}.d{fill:#222;stroke:none}
+.t{fill:#222;font-size:15px}.td{fill:#fff;font-size:15px;font-weight:600}
+.sm{font-size:13px;font-weight:400}.t.sm{fill:#666}
+.h{fill:#222;font-size:20px;font-weight:700}.h3{fill:#222;font-size:15px;font-weight:700}
+.lab{fill:#666;font-size:13px}
+.a,.ad{fill:none;stroke:#666;stroke-width:1.5}.ad{stroke-dasharray:5 4}.ah{fill:#666}
+.life{stroke:#ccc;stroke-dasharray:3 4}.div{stroke:#ccc;stroke-dasharray:6 5}
+.numc{fill:#222}.numt{fill:#fff;font-size:12px;font-weight:700}
+</style>
+<rect width="1240" height="640" fill="#ffffff"/>
+
+<defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" class="ah"/></marker></defs>
+<rect x="20" y="20" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="60" class="h" text-anchor="start">L5</text>
+<text x="36" y="80" class="t sm" text-anchor="start">Surfaces</text>
+<rect x="132" y="40" width="92" height="46" rx="6" class="c"/>
+<text x="178.0" y="68.0" class="t" text-anchor="middle">cli</text>
+<rect x="238" y="40" width="92" height="46" rx="6" class="b"/>
+<text x="284.0" y="68.0" class="t" text-anchor="middle">hook</text>
+<rect x="344" y="40" width="92" height="46" rx="6" class="c"/>
+<text x="390.0" y="68.0" class="t" text-anchor="middle">view</text>
+<rect x="20" y="124" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="164" class="h" text-anchor="start">L4</text>
+<text x="36" y="184" class="t sm" text-anchor="start">Application</text>
+<rect x="132" y="144" width="101.39999999999999" height="46" rx="6" class="c"/>
+<text x="182.7" y="172.0" class="t" text-anchor="middle">lifecycle</text>
+<rect x="247.39999999999998" y="144" width="92" height="46" rx="6" class="c"/>
+<text x="293.4" y="172.0" class="t" text-anchor="middle">observe</text>
+<rect x="353.4" y="144" width="92" height="46" rx="6" class="c"/>
+<text x="399.4" y="172.0" class="t" text-anchor="middle">apply</text>
+<rect x="459.4" y="144" width="92" height="46" rx="6" class="c"/>
+<text x="505.4" y="172.0" class="t" text-anchor="middle">doctor</text>
+<rect x="565.4" y="144" width="92" height="46" rx="6" class="c"/>
+<text x="611.4" y="172.0" class="t" text-anchor="middle">query</text>
+<rect x="671.4" y="144" width="92" height="46" rx="6" class="b"/>
+<text x="717.4" y="172.0" class="t" text-anchor="middle">watch</text>
+<rect x="777.4" y="144" width="92" height="46" rx="6" class="b"/>
+<text x="823.4" y="172.0" class="t" text-anchor="middle">hooks</text>
+<rect x="20" y="228" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="268" class="h" text-anchor="start">L3</text>
+<text x="36" y="288" class="t sm" text-anchor="start">Domain</text>
+<rect x="132" y="248" width="92" height="46" rx="6" class="d"/>
+<text x="178.0" y="276.0" class="td" text-anchor="middle">roster</text>
+<rect x="238" y="248" width="101.39999999999999" height="46" rx="6" class="d"/>
+<text x="288.7" y="276.0" class="td" text-anchor="middle">reconcile</text>
+<rect x="353.4" y="248" width="92" height="46" rx="6" class="d"/>
+<text x="399.4" y="276.0" class="td" text-anchor="middle">guard</text>
+<rect x="459.4" y="248" width="101.39999999999999" height="46" rx="6" class="d"/>
+<text x="510.09999999999997" y="276.0" class="td" text-anchor="middle">authority</text>
+<rect x="574.8" y="248" width="92" height="46" rx="6" class="b"/>
+<text x="620.8" y="276.0" class="t" text-anchor="middle">state</text>
+<rect x="680.8" y="248" width="92" height="46" rx="6" class="b"/>
+<text x="726.8" y="276.0" class="t" text-anchor="middle">queue</text>
+<rect x="786.8" y="248" width="101.39999999999999" height="46" rx="6" class="b"/>
+<text x="837.5" y="276.0" class="t" text-anchor="middle">standdown</text>
+<rect x="20" y="332" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="372" class="h" text-anchor="start">L2</text>
+<text x="36" y="392" class="t sm" text-anchor="start">Facts</text>
+<rect x="132" y="352" width="92" height="46" rx="6" class="c"/>
+<text x="178.0" y="380.0" class="t" text-anchor="middle">binding</text>
+<rect x="238" y="352" width="92" height="46" rx="6" class="c"/>
+<text x="284.0" y="380.0" class="t" text-anchor="middle">ledger</text>
+<rect x="344" y="352" width="127.19999999999999" height="46" rx="6" class="c"/>
+<text x="407.6" y="380.0" class="t" text-anchor="middle">configrecord</text>
+<rect x="485.2" y="352" width="92" height="46" rx="6" class="b"/>
+<text x="531.2" y="380.0" class="t" text-anchor="middle">index</text>
+<rect x="591.2" y="352" width="92" height="46" rx="6" class="b"/>
+<text x="637.2" y="380.0" class="t" text-anchor="middle">spool</text>
+<rect x="697.2" y="352" width="92" height="46" rx="6" class="b"/>
+<text x="743.2" y="380.0" class="t" text-anchor="middle">runlog</text>
+<rect x="20" y="436" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="476" class="h" text-anchor="start">L1</text>
+<text x="36" y="496" class="t sm" text-anchor="start">Adapters</text>
+<rect x="132" y="456" width="221.79999999999998" height="46" rx="6" class="c"/>
+<text x="242.89999999999998" y="484.0" class="t" text-anchor="middle">runtime/claude/accounts</text>
+<rect x="367.79999999999995" y="456" width="92" height="46" rx="6" class="c"/>
+<text x="413.79999999999995" y="484.0" class="t" text-anchor="middle">…/read</text>
+<rect x="473.79999999999995" y="456" width="92.8" height="46" rx="6" class="c"/>
+<text x="520.1999999999999" y="484.0" class="t" text-anchor="middle">…/launch</text>
+<rect x="580.5999999999999" y="456" width="110.0" height="46" rx="6" class="b"/>
+<text x="635.5999999999999" y="484.0" class="t" text-anchor="middle">launcher/*</text>
+<rect x="704.5999999999999" y="456" width="92" height="46" rx="6" class="b"/>
+<text x="750.5999999999999" y="484.0" class="t" text-anchor="middle">proc</text>
+<rect x="810.5999999999999" y="456" width="92" height="46" rx="6" class="b"/>
+<text x="856.5999999999999" y="484.0" class="t" text-anchor="middle">git</text>
+<rect x="20" y="540" width="1000" height="86" rx="6" class="band"/>
+<text x="36" y="580" class="h" text-anchor="start">L0</text>
+<text x="36" y="600" class="t sm" text-anchor="start">Kernel</text>
+<rect x="132" y="560" width="92" height="46" rx="6" class="c"/>
+<text x="178.0" y="588.0" class="t" text-anchor="middle">spec</text>
+<rect x="238" y="560" width="92" height="46" rx="6" class="b"/>
+<text x="284.0" y="588.0" class="t" text-anchor="middle">paths</text>
+<rect x="344" y="560" width="92" height="46" rx="6" class="b"/>
+<text x="390.0" y="588.0" class="t" text-anchor="middle">seam</text>
+<rect x="450" y="560" width="92" height="46" rx="6" class="b"/>
+<text x="496.0" y="588.0" class="t" text-anchor="middle">clock</text>
+<text x="1060" y="34" class="h3" text-anchor="start">What may call what</text>
+<path d="M1062 63.0 L1062 159.0" class="a" marker-end="url(#ah)"/>
+<text x="1078" y="118" class="lab" text-anchor="start">calls down</text>
+<path d="M1062 175.0 L1062 263.0" class="a" marker-end="url(#ah)"/>
+<text x="1070" y="265.0" class="lab" text-anchor="start">hands values</text>
+<path d="M1158 175.0 L1158 375.0" class="a" marker-end="url(#ah)"/>
+<text x="1150" y="369.0" class="lab" text-anchor="end">reads, writes</text>
+<path d="M1222 175.0 L1222 479.0" class="ad" marker-end="url(#ah)"/>
+<text x="1214" y="473.0" class="lab" text-anchor="end">at run time,</text>
+<text x="1214" y="489.0" class="lab" text-anchor="end">through spec</text>
+<rect x="1050" y="550" width="20" height="14" rx="6" class="d"/>
+<text x="1078" y="562" class="lab" text-anchor="start">decides</text>
+<rect x="1050" y="572" width="20" height="14" rx="6" class="c"/>
+<text x="1078" y="584" class="lab" text-anchor="start">changes</text>
+<rect x="1050" y="594" width="20" height="14" rx="6" class="b"/>
+<text x="1078" y="606" class="lab" text-anchor="start">untouched</text></svg>

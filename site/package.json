@@ -1,0 +1,25 @@
+{
+  "name": "skein-view",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "astro dev",
+    "build": "astro build && node scripts/relative.mjs",
+    "check": "astro check --minimumFailingSeverity hint && npm run build",
+    "goldens": "node scripts/goldens.mjs",
+    "test": "node --import ./scripts/ts-resolve.mjs --test \"test/*.test.mjs\"",
+    "fmt": "prettier --write .",
+    "fmt:check": "prettier --check ."
+  },
+  "dependencies": {
+    "@fontsource/ibm-plex-sans": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "astro": "7.3.3"
+  },
+  "devDependencies": {
+    "@astrojs/check": "0.9.10",
+    "prettier": "3.9.9",
+    "prettier-plugin-astro": "1.0.1",
+    "typescript": "6.0.3"
+  }
+}

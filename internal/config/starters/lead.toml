@@ -1,0 +1,5 @@
+# skein's starter lead: splits the work, hands it out, and checks the proof.
+effort       = "high"
+context      = 300_000
+mcp          = []
+idle_timeout = "never"

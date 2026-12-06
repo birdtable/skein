@@ -1,0 +1,7 @@
+action job
+run    skein job heavy-test -- true
+exit   2
+--- stdout
+--- stderr
+error: machine.toml has no [jobs.heavy-test]; it has none
+--- ledger

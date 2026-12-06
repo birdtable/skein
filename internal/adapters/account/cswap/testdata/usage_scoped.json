@@ -1,0 +1,15 @@
+{"schemaVersion": 2, "accounts": {
+  "1": {"email": "alex@example.com", "fetchedAt": 1792573200.5, "lastError": null,
+        "lastGood": {"seven_day": {"pct": 40.0, "resets_at": "2026-11-07T02:59:59.756586+00:00"},
+                     "scoped": [{"name": "fable", "pct": 99.0, "resets_at": "2026-11-06T08:00:00+00:00"},
+                                {"name": "model-b", "resets_at": "2026-11-06T08:00:00+00:00"}]}},
+  "2": {"email": "sam@example.com", "fetchedAt": 1792573200.5,
+        "lastGood": {"five_hour": {"pct": 12.0, "resets_at": "2026-11-03T12:00:00+00:00"},
+                     "seven_day": {"pct": 20.0, "resets_at": "2026-11-07T02:59:59+00:00"}}},
+  "3": {"email": "kim@example.com", "fetchedAt": 1792573200.5,
+        "lastGood": {"seven_day": {"pct": 30.0, "resets_at": "2026-11-07T02:59:59+00:00"},
+                     "scoped": {"name": "fable", "pct": 50.0}}},
+  "4": {"email": "lee@example.com", "fetchedAt": 1792573200.5,
+        "lastGood": {"seven_day": {"pct": 10.0, "resets_at": "2026-11-07T02:59:59+00:00"},
+                     "scoped": [{"pct": 50.0}]}}
+}}

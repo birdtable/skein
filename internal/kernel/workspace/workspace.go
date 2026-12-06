@@ -1,0 +1,129 @@
+// Package workspace is the folder a start needs, as it crosses the layers:
+// decided in internal/app/lifecycle, made by a launcher
+// that makes its own or through GitWrite. It imports nothing of skein's.
+// kernel/spec is at the kernel's size, so the slot has its own package.
+package workspace
+
+import (
+	"context"
+	"errors"
+	"path/filepath"
+	"strings"
+)
+
+// A Workspace is what an agent needs before its runtime can start: a
+// folder of its own on a branch of its own, from a repo the roster names.
+type Workspace struct {
+	Project string `json:"project"`
+	Agent   string `json:"agent"`
+	Repo    string `json:"repo"` // owner/name
+	// Main is the repo's main clone on this machine.
+	Main string `json:"main"`
+	// Dir is the agent's folder, and Branch the branch it is made on.
+	Dir    string `json:"dir"`
+	Branch string `json:"branch"`
+	// Seat is the launcher's own place for the agent (a Superset workspace),
+	// "" where the roster names none; Instance is the
+	// throwaway of a kind this request is for, "" for a named agent. Neither
+	// changes the folder or the branch: the agent's name does.
+	Seat     string `json:"seat,omitempty"`
+	Instance string `json:"instance,omitempty"`
+	// Base is where the folder is checked out from, as the plan names it:
+	// origin's default branch for a new branch, the branch itself for one
+	// that is there already.
+	Base Ref `json:"base"`
+	// New is a branch that is not there yet, made at Base. An existing one,
+	// the clone's or origin's, is checked out with its commits.
+	New bool `json:"new"`
+}
+
+// A Clone is a repo's main clone, made where it is missing: from URL, by
+// the machine's own git login, into Dir.
+type Clone struct {
+	Repo string `json:"repo"` // owner/name
+	URL  string `json:"url"`
+	Dir  string `json:"dir"`
+}
+
+// An Include is the ignored files copied from a main clone into an
+// agent's folder: Files, relative to both, or nil where the
+// clone was not there to read when the plan was made.
+type Include struct {
+	Main  string   `json:"main"`
+	Dir   string   `json:"dir"`
+	Files []string `json:"files"`
+}
+
+// An Arm is a repo's main clone armed with its hooks: Folder,
+// the hooks folder, installed from From, origin's default branch, into the
+// clone's git dir, with core.hooksPath pointed there, which its worktrees
+// share. Folder is "" where the clone was not there to read when the plan
+// was made: Setting, the roster's hooks for the repo, is decided again then.
+type Arm struct {
+	Repo    string `json:"repo"` // owner/name
+	Main    string `json:"main"`
+	Folder  string `json:"folder"`
+	From    string `json:"from"`
+	Setting string `json:"setting,omitempty"`
+}
+
+// HooksNone is a repo whose hooks skein neither arms nor reads.
+const HooksNone = "none"
+
+// HookTools are the hook managers a repo's hooks may come from. skein
+// never runs one, nor a package install to get it: it reads and reports.
+func HookTools() []string { return []string{"lefthook", "husky", "pre-commit", "overcommit"} }
+
+// HooksDetected are the folders skein arms, the first origin's default
+// branch holds, where the roster sets no hooks for a repo.
+func HooksDetected() []string { return []string{"hooks", ".githooks"} }
+
+// ArmedFolder is the folder of a clone's common git folder its hooks are
+// armed into, which its worktrees share.
+const ArmedFolder = "hatch-hooks"
+
+// HooksFolder is whether h is a folder hatch arms: relative to the top of
+// the tree, clean, with / and no .., and not the top itself.
+func HooksFolder(h string) bool {
+	return h != "." && filepath.IsLocal(h) && filepath.ToSlash(filepath.Clean(h)) == h && !strings.Contains(h, `\`)
+}
+
+// A Ref is a branch by its name and the commit it was at when read.
+type Ref struct {
+	Name   string `json:"name"`
+	Commit string `json:"commit"`
+}
+
+// Provided is what a provider did, for the ledger.
+type Provided struct {
+	Dir, Branch string
+	// Made is a folder that was not there before.
+	Made bool
+}
+
+// GitWrite is skein's one effector that writes with git. Its verbs add,
+// or move a clean checkout forward, and never remove (R3, R8).
+type GitWrite interface {
+	// Clone makes dir a clone of url, with the login the machine already
+	// has: never a prompt, never a credential of skein's (R6).
+	Clone(ctx context.Context, url, dir string) error
+	// WorktreeAdd makes dir a worktree of main on branch: a new branch at
+	// base when create, else the branch the clone or origin has.
+	WorktreeAdd(ctx context.Context, main, dir, branch string, base Ref, create bool) error
+	// Include copies each of files from main into dir where dir lacks it,
+	// and says which it copied: an ignored file, so git status stays clean.
+	Include(ctx context.Context, main, dir string, files []string) ([]string, error)
+	// FastForward moves clone's checkout of branch to origin's, as git
+	// merge --ff-only does, once: ErrLocked while another git holds lock,
+	// the clone's index.lock, which it never removes: the roster's clone
+	// only, read clean and behind, as the operator ruled.
+	FastForward(ctx context.Context, clone, branch, lock string) error
+}
+
+// ErrLocked is a write that did not run because another git holds the
+// repository's lock: tried again later, the lock left as it is.
+var ErrLocked = errors.New("another git holds its lock")
+
+// A Runner runs one git command line and returns what it printed: the
+// adapter's own, or a test's that records and runs nothing.
+type Runner func(ctx context.Context, argv []string) ([]byte, error)

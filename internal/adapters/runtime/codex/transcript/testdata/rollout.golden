@@ -1,0 +1,173 @@
+{
+  "Facts": {
+    "Sessions": [
+      {
+        "ID": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "Kind": "main",
+        "Parent": "",
+        "Project": "",
+        "Agent": "",
+        "StartedAt": "2026-12-04T07:00:00Z",
+        "EndedAt": "0001-01-01T00:00:00Z",
+        "End": "",
+        "Exit": null
+      }
+    ],
+    "Totals": null,
+    "Prompts": [
+      {
+        "ID": "0199a213-81c0-7800-8aa1-bbab2a035a53/638",
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "Origin": "user",
+        "PermissionMode": "",
+        "FromAction": "",
+        "At": "2026-12-04T07:00:01Z",
+        "Offset": 638
+      }
+    ],
+    "Calls": [
+      {
+        "ID": "0199a213-81c0-7800-8aa1-bbab2a035a53#1",
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "Prompt": "0199a213-81c0-7800-8aa1-bbab2a035a53/638",
+        "Seq": 1,
+        "At": "2026-12-04T07:00:03Z",
+        "Model": "gpt-5-codex",
+        "RequestedModel": "",
+        "Effort": "",
+        "ServiceTier": "",
+        "Speed": "",
+        "Branch": "",
+        "StopReason": "",
+        "Endpoint": "",
+        "Sidechain": false,
+        "Duration": null,
+        "In": 528,
+        "Out": 61,
+        "Thinking": 32,
+        "CacheRead": 1920,
+        "Cache5m": 0,
+        "Cache1h": 0,
+        "WebSearches": 0,
+        "Offset": 1332
+      },
+      {
+        "ID": "0199a213-81c0-7800-8aa1-bbab2a035a53#2",
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "Prompt": "0199a213-81c0-7800-8aa1-bbab2a035a53/638",
+        "Seq": 2,
+        "At": "2026-12-04T07:00:05Z",
+        "Model": "gpt-5-codex",
+        "RequestedModel": "",
+        "Effort": "",
+        "ServiceTier": "",
+        "Speed": "",
+        "Branch": "",
+        "StopReason": "",
+        "Endpoint": "",
+        "Sidechain": false,
+        "Duration": null,
+        "In": 220,
+        "Out": 79,
+        "Thinking": 32,
+        "CacheRead": 2432,
+        "Cache5m": 0,
+        "Cache1h": 0,
+        "WebSearches": 0,
+        "Offset": 2825
+      }
+    ],
+    "Actions": [
+      {
+        "ID": "call_acme1",
+        "Call": "0199a213-81c0-7800-8aa1-bbab2a035a53#1",
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "At": "2026-12-04T07:00:02.5Z",
+        "Tool": "shell",
+        "MCPServer": "",
+        "Target": "",
+        "TargetSum": "dRMWXxGMlgW/nvcajTDIWdQFji8sBrp4uUipKz2Z2aw=",
+        "Async": false,
+        "Task": "",
+        "OK": null,
+        "EndedAt": "2026-12-04T07:00:03.1Z",
+        "ResultOffset": 1737,
+        "ResultBytes": 108,
+        "Spawned": "",
+        "Offset": 958
+      },
+      {
+        "ID": "call_acme2",
+        "Call": "0199a213-81c0-7800-8aa1-bbab2a035a53#2",
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "At": "2026-12-04T07:00:04Z",
+        "Tool": "apply_patch",
+        "MCPServer": "",
+        "Target": "",
+        "TargetSum": "pzC51wV6eRgvXO5ZSK12ejbXPQw8YmMAVJ+s51VBvxw=",
+        "Async": false,
+        "Task": "",
+        "OK": null,
+        "EndedAt": "2026-12-04T07:00:04.2Z",
+        "ResultOffset": 2630,
+        "ResultBytes": 53,
+        "Spawned": "",
+        "Offset": 2389
+      }
+    ],
+    "Messages": null,
+    "Events": null,
+    "Compactions": [
+      {
+        "Session": "0199a213-81c0-7800-8aa1-bbab2a035a53",
+        "Trigger": "",
+        "At": "2026-12-04T07:00:07Z",
+        "PreTokens": null,
+        "PostTokens": null,
+        "Dropped": null,
+        "Offset": 3798
+      }
+    ],
+    "Failures": null,
+    "Work": null,
+    "Outcomes": null,
+    "Commits": null,
+    "PRs": null,
+    "SkeinActions": null,
+    "Received": null,
+    "Backgrounds": null,
+    "Starts": [
+      {
+        "At": "2026-12-04T07:00:00Z",
+        "Offset": 0
+      }
+    ],
+    "RunNows": null,
+    "JobTakes": null,
+    "ForgeCalls": null,
+    "Steps": null,
+    "Artifacts": null,
+    "Proofs": null,
+    "Decisions": null,
+    "Links": null,
+    "CostLines": null
+  },
+  "Native": [
+    {
+      "Kind": "event_msg/exec_command_begin",
+      "Offset": 1164,
+      "Bytes": 168
+    },
+    {
+      "Kind": "ghost_snapshot",
+      "Offset": 3701,
+      "Bytes": 97
+    },
+    {
+      "Kind": "malformed",
+      "Offset": 3911,
+      "Bytes": 19
+    }
+  ],
+  "End": 3930
+}

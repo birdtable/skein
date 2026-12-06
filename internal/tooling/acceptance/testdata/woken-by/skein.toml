@@ -1,0 +1,11 @@
+# An on-demand reviewer that only its lead may wake (#160).
+# builder is not in woken_by: its send to reviewer is refused, naming lead.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 3
+
+[agents]
+lead     = { kind = "builder", repo = "me/tidy" }
+builder  = { kind = "builder", repo = "me/tidy" }
+reviewer = { kind = "builder", repo = "me/tidy", start = "on-demand", woken_by = ["lead"] }

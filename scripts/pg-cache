@@ -1,0 +1,64 @@
+#!/bin/sh
+# Fills the clone's .tools/pg-cache with PostgreSQL 18 for this machine, for the
+# differential test (internal/tooling/differential, 13.3). It is the one step that
+# uses the network: the test reads the cache and fails, naming this script, when
+# the archive is not there; it never downloads.
+#
+# The archive is embedded-postgres's: zonky's jar on Maven Central, held to the
+# sha256 pinned below for each system, and the .txz inside it is put where
+# embedded-postgres looks for it. A new version is a new pin here and in
+# differential.Version.
+set -eu
+cd "$(git rev-parse --show-toplevel)"
+say() { echo "pg-cache: $*"; }
+
+version=18.3.0
+case "$(uname -s)/$(uname -m)" in
+Darwin/arm64) platform=darwin-arm64v8 sum=a18ec9ec6a905e04f5a08a8f7870bddadd635feb54dee332a3daf80fada3cb1a ;;
+Darwin/x86_64) platform=darwin-amd64 sum=cb68c57232945f5e74db946e6077d70cec56bfed35959b21acc750cc80ca0977 ;;
+Linux/x86_64) platform=linux-amd64 sum=1974c3a59c3ae010e9818e81637e425aad94eaac26e4ef533b42e081fe7ca345 ;;
+Linux/aarch64 | Linux/arm64) platform=linux-arm64v8 sum=1fb555a6602c13a113ab1f0cc9224d599948e85e51ac5f001393605505eaf78e ;;
+*)
+	say "no PostgreSQL $version is pinned for $(uname -s)/$(uname -m)"
+	exit 1
+	;;
+esac
+if [ -e /etc/alpine-release ]; then
+	say "Alpine needs zonky's -alpine build, which is not pinned here"
+	exit 1
+fi
+
+cache=.tools/pg-cache
+archive=$cache/embedded-postgres-binaries-$platform-$version.txz
+if [ -f "$archive" ]; then
+	say "$archive is there"
+	exit 0
+fi
+for tool in curl unzip; do
+	command -v "$tool" >/dev/null || { say "$tool is not on the PATH"; exit 1; }
+done
+if command -v sha256sum >/dev/null; then
+	sha() { sha256sum "$1" | cut -d' ' -f1; }
+else
+	sha() { shasum -a 256 "$1" | cut -d' ' -f1; }
+fi
+
+url=https://repo1.maven.org/maven2/io/zonky/test/postgres/embedded-postgres-binaries-$platform/$version/embedded-postgres-binaries-$platform-$version.jar
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+say "fetching $url"
+curl -fsSL --proto '=https' -o "$tmp/pg.jar" "$url"
+got=$(sha "$tmp/pg.jar")
+if [ "$got" != "$sum" ]; then
+	say "the jar's sha256 is $got, not the pinned $sum: nothing is kept"
+	exit 1
+fi
+txz=$(unzip -Z1 "$tmp/pg.jar" | grep '\.txz$')
+if [ "$(printf '%s\n' "$txz" | wc -l | tr -d ' ')" != 1 ]; then
+	say "the jar holds $(printf '%s' "$txz" | grep -c . || true) .txz files, not one: nothing is kept"
+	exit 1
+fi
+unzip -p "$tmp/pg.jar" "$txz" >"$tmp/pg.txz"
+mkdir -p "$cache"
+mv "$tmp/pg.txz" "$archive"
+say "PostgreSQL $version for $platform is in $archive"

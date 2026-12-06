@@ -1,0 +1,116 @@
+# Every file under site/src as ruling 82 froze it (1 Nov 2026, #2169). The page gets
+# no new screen, component or style; it is fixed only where it breaks the build or
+# misleads. TestTheAstroTreeIsFrozen refuses a file under site/src that no line here
+# names. The frozen list below is held by its digest in the test, so a path is never
+# added to it. A new file is allowed by a line at the end, after the list: its path,
+# then the issue and the reason, as in
+#   site/src/lib/fix.ts #1234 the build broke without it
+# A file deleted from site/src may keep its line. This file goes with the Astro tree.
+#
+# site/test/reference/view.html and harness.html are frozen too (#2170): parity holds
+# the page to them, so they change only for a fix. TestTheReferenceIsOnlyChangedByAFix
+# holds each to its frozen sha256, or to one a fix line here names: the file, its
+# sha256 after the fix (shasum -a 256), then the issue and the fix, as in
+#   site/test/reference/view.html <64 hex> #1234 the legend misnamed a state
+# An older fix's line may stay. Every fix runs make parity for a fresh stamp.
+site/src/components/Defs.astro
+site/src/components/Header.astro
+site/src/components/Panel.astro
+site/src/components/Pops.astro
+site/src/components/Scrub.astro
+site/src/components/Views.astro
+site/src/layouts/Page.astro
+site/src/lib/accounts.ts
+site/src/lib/again.ts
+site/src/lib/agent-parts.ts
+site/src/lib/agent.ts
+site/src/lib/bg.ts
+site/src/lib/boxes.ts
+site/src/lib/build.ts
+site/src/lib/capacity-real.ts
+site/src/lib/chat.ts
+site/src/lib/common.ts
+site/src/lib/dom.ts
+site/src/lib/els.ts
+site/src/lib/filter.ts
+site/src/lib/focus.ts
+site/src/lib/format.ts
+site/src/lib/header.ts
+site/src/lib/heat.ts
+site/src/lib/home-real.ts
+site/src/lib/home.ts
+site/src/lib/honest.ts
+site/src/lib/html.ts
+site/src/lib/labels.ts
+site/src/lib/layout.ts
+site/src/lib/legend.ts
+site/src/lib/limits.ts
+site/src/lib/links.ts
+site/src/lib/list-bar.ts
+site/src/lib/list.ts
+site/src/lib/live.ts
+site/src/lib/load.ts
+site/src/lib/main.ts
+site/src/lib/marks.ts
+site/src/lib/mirror-parts.ts
+site/src/lib/mirror-served.ts
+site/src/lib/mirror.ts
+site/src/lib/names.ts
+site/src/lib/needs.ts
+site/src/lib/overview-panel.ts
+site/src/lib/overview.ts
+site/src/lib/paint.ts
+site/src/lib/panel.ts
+site/src/lib/pops.ts
+site/src/lib/present.ts
+site/src/lib/progress.ts
+site/src/lib/regions.ts
+site/src/lib/replay.ts
+site/src/lib/reread.ts
+site/src/lib/res.ts
+site/src/lib/rows.ts
+site/src/lib/serial.ts
+site/src/lib/sheet.ts
+site/src/lib/skeleton.ts
+site/src/lib/source/demo-agent.ts
+site/src/lib/source/demo-home.ts
+site/src/lib/source/demo-time.ts
+site/src/lib/source/demo-world.ts
+site/src/lib/source/demo.ts
+site/src/lib/source/http.ts
+site/src/lib/sources.ts
+site/src/lib/start.ts
+site/src/lib/state.ts
+site/src/lib/table-lines.ts
+site/src/lib/table-render.ts
+site/src/lib/table.ts
+site/src/lib/time.ts
+site/src/lib/tips.ts
+site/src/lib/track.ts
+site/src/lib/traffic.ts
+site/src/lib/types.ts
+site/src/lib/units.ts
+site/src/lib/waits.ts
+site/src/lib/win.ts
+site/src/lib/world.ts
+site/src/lib/zoom.ts
+site/src/pages/index.astro
+site/src/pages/project.astro
+site/src/styles/base.css
+site/src/styles/canvas.css
+site/src/styles/chat.css
+site/src/styles/content.css
+site/src/styles/home.css
+site/src/styles/inline.css
+site/src/styles/palette.css
+site/src/styles/panel.css
+site/src/styles/scrub.css
+site/src/styles/skeleton.css
+site/src/styles/table.css
+site/src/styles/top.css
+# Allowed after the freeze.
+site/test/reference/view.html 4ea2c063c37711ed63628814f111ad67479271c141962abde319cda975a7969c #318 the List says an outside session's own state beside the outside icon
+site/test/reference/view.html 9855c121490cc23f47735262b58c0b6971384a0414f0224a2e73a92f429dc9c1 #3571 the demo names a made-up ruling for its pause, and the scrubber's comment cites no private design
+site/test/reference/view.html d18b8ef21deaf7149c36d1bc6dfd69d76e8b87d1e09485bb6d2184c88a4d4886 #3385 the Accounts tile names a model's scoped week where it binds, "86% · opus week", its rows on one grid
+site/src/lib/key.ts #2159 the Traffic key showed over a window with no message; its rule needs a module that imports nothing, for the node tests
+site/src/lib/scoped.ts #3384 an account's scoped windows and the window that binds, beside types.ts, which is at its line limit

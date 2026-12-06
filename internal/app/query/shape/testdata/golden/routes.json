@@ -1,0 +1,58 @@
+[
+  {
+    "name": "RouteHealth",
+    "path": "/healthz"
+  },
+  {
+    "name": "RouteProjects",
+    "path": "/api/v1/projects"
+  },
+  {
+    "name": "RouteRegistry",
+    "path": "/api/v1/registry"
+  },
+  {
+    "name": "RouteSnapshot",
+    "path": "/api/v1/p/{project}/snapshot"
+  },
+  {
+    "name": "RouteAgent",
+    "path": "/api/v1/p/{project}/agents/{agent}"
+  },
+  {
+    "name": "RouteHistory",
+    "path": "/api/v1/p/{project}/history"
+  },
+  {
+    "name": "RouteRelations",
+    "path": "/api/v1/p/{project}/relations"
+  },
+  {
+    "name": "RouteActivity",
+    "path": "/api/v1/p/{project}/activity"
+  },
+  {
+    "name": "RouteTimeline",
+    "path": "/api/v1/p/{project}/timeline"
+  },
+  {
+    "name": "RouteSamples",
+    "path": "/api/v1/p/{project}/samples"
+  },
+  {
+    "name": "RouteCapacity",
+    "path": "/api/v1/capacity"
+  },
+  {
+    "name": "RouteEvents",
+    "path": "/api/v1/events"
+  },
+  {
+    "name": "RouteProject",
+    "path": "/p/{project}/"
+  },
+  {
+    "name": "RouteHome",
+    "path": "/"
+  }
+]

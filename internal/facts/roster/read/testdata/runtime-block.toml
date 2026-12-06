@@ -1,0 +1,13 @@
+# A kind's file that sets the runtime's own keys in [runtime.claude].
+model = "opus"
+
+[runtime.claude]
+permission_mode = "acceptEdits"
+plugins = [
+  "plugins/review",
+  "plugins/ship",
+]
+chrome = true
+
+[runtime.claude.env]
+SHOP_MODE = "strict"

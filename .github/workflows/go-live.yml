@@ -1,0 +1,47 @@
+# The canary's install step (#3576, from #3567): on a clean runner, with no token,
+# no GOPRIVATE and an empty home, go install fetches the tag through the public proxy and the
+# binary it builds reports that tag. A person starts it, with the tag, once the repository is
+# public; while it is private every job is skipped.
+#
+# The rest of the canary is not here. The one-way link check is internal/tooling/golive, run by
+# hand, since it takes a private repository's name.
+name: go-live
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: the released tag to install, vX.Y.Z
+        type: string
+        required: true
+
+permissions:
+  contents: read
+
+jobs:
+  install:
+    if: ${{ !github.event.repository.private }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version: stable
+          cache: false
+      - name: go install the tag from an empty home
+        shell: bash
+        env:
+          TAG: ${{ inputs.tag }}
+        run: |
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "tag: not vX.Y.Z" >&2; exit 1; }
+          home="$(mktemp -d)"
+          cd "$home"
+          env -i PATH="$PATH" HOME="$home" GOPATH="$home/go" GOCACHE="$home/cache" GOTOOLCHAIN=auto GOPROXY=https://proxy.golang.org GIT_CONFIG_NOSYSTEM=1 GIT_TERMINAL_PROMPT=0 \
+            go install "github.com/birdtable/skein/cmd/skein@$TAG"
+          got="$(env -i HOME="$home" "$home/go/bin/skein" version --json | jq -r .version)"
+          [ "$got" = "$TAG" ] || { echo "skein version says $got, not $TAG" >&2; exit 1; }
+          echo "installed $TAG with no token, and the binary reports it" >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,182 @@
+# Where things live
+
+If you're looking for something, start here.
+
+    cli/         what a person sees and types
+    kernel/      the architecture design's L0: what every layer may name, importing nothing of skein's
+                 outside it (below)
+    adapters/    the architecture design's L1, one directory per thing skein reaches:
+                 runtime/claude/, Claude Code's command lines and the one place
+                 claude runs (#791); runtime/claude/read/, Claude's session records; git/, the
+                 one git write: a main clone, an agent's worktree, its ignored files
+                 copied in (G-604, G-605); machine/, the OS reader: memory, swap,
+                 pressure, cores and boot time (#868); proc/, the process table, kernel/spec's
+                 Processes slot: whether a pid runs, since when, its tree and footprint;
+                 Alive, whether a pid is still the process that started when a record says
+                 (#869)
+    app/         the architecture design's L4: observe/, the one gathering of
+                 what runs, matched to a roster and derived by one Derive, which status, the
+                 plan's world and the view each read through; its Drift names, by
+                 ticket, where status and the view still decide apart; lifecycle/, what a
+                 start needs before it runs: its agent's folder, used, made or refused (G-605);
+                 logins/, what a roster needs of the machine's logins, each as one finding
+                 doctor prints and the plan blocks with, its readings handed in (G-603)
+                 host/, the machine's own faults that take the controls down with them: a
+                 failing user lookup and a launchd that does not answer (#3606)
+    facts/       the architecture design's L2: the stores of what happened, each the one place its file
+                 is read and written (below)
+    formation/   skein.toml: parse it, and check every field and the tree
+    config/      an agent's settings from machine.toml, skein.toml, kinds/ and agents/,
+                 merged into one effective config with each value's file and line
+    domain/state/  the eleven states, derived from what the runtime read (the architecture design, L3)
+    launcher/    the one interface to tmux and Superset, and a fake for the tests
+    runtime/     the one interface to an agent CLI; claude/transcript/ reads its transcripts
+    adapters/gitread/   a worktree's branch, dirty paths and unpushed commits, through git status (#772)
+    adapters/dirs/   skein's folders, paths.Dirs, from go-files appdirs: XDG on Linux and macOS,
+                 LOCALAPPDATA on Windows; cmd/skein reads them once (#3455)
+    machine/     machine.toml; reader.go forwards the
+                 OS reader's names to adapters/machine (#868)
+    accounts/    the account switcher's files (cswap), read only: usage, resets, the active
+                 account, the threshold, never a credential; Match chooses a start's home and
+                 account once, as a value (kernel/spec.Account), and imports no machine.toml
+    registry/    the projects on this machine (projects.toml), read only, and which one a
+                 command means
+    index/       the derived index (the index design): what skein has read of each transcript, the
+                 spool and the ledger, in SQLite, each read once; disposable. The only
+                 importer of database/sql and the driver
+    kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
+    kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
+                 skein.toml's check and the launcher share (G-618)
+    kernel/fact/ what feeders hand the index, and the file it came from: a leaf (L0) the parser imports instead of the index; the file's dev and ino come from its
+                 caller, read through go-files' fileid (#3550)
+    kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
+                 passed over and counted (#3550), for the ledger, the spool and the watch
+    view/        the read-only live view, served on loopback only; api/ is its data contract
+    domain/guard/  R4's checks on a start, each behind one interface: the cap, the share, a
+                 kind's max, the phase, the machine cap, memory and the account, each handed
+                 what it decides on as a value (L3)
+    domain/words/  how skein says what it found: a missing access as one finding text,
+                 which doctor prints and the plan blocks a start with (G-603, L3)
+    plan/        the reconcile: the roster against what runs, the queue, Apply, the watch
+    standdown/   the stand-down request and its delivery, and what R3 calls unsaved
+    jobs/        the machine's heavy-job slots: a flock per slot, waiters in turn
+    hook/        what Claude runs for each event: records it, briefs, and guards (the unattended-runs design)
+    domain/brief/ the brief's text, from what the hook read, under Claude's cap
+    gate/        which commands a Bash line runs, read as a shell reads it
+    phase/       the phase file, its cache, and what each phase allows
+    talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
+    watch/       who waits on a person, who stalled, and telling their lead and the person on call;
+                 a CI run that ended on a fleet pull request's head, told to who pushed it and their lead (#4209)
+    notify/      the push to a person: ntfy, behind one interface
+    report/      the morning report, from what the rest read
+    tooling/     what only tests use, outside the architecture design's layers:
+      screens/     the README's pictures, drawn from what the tests print
+      repo/        tests over the repository itself: R7's guard (hatch names over r7names'
+                   list, and .gitleaks.toml's rules), the changelog, and the architecture design's layers
+                   (layers_test.go, its baseline in testdata/)
+      r7names/     R7's list for hatch names: the floor's digests and a real roster's names;
+                   r7list/ writes it outside the tree (#3535)
+      register/    docs/register, one file per bug or gap: each row checked, and the table
+                   task register prints; split/ turns a docs/register.md back into rows
+      clitest/     builds the real binary once and runs it
+      golive/      the one-way link check, run by hand, signed out (#3576)
+      ask/         a person at a terminal for a test: a go-console session's questions,
+                   asked as plain lines, answered (#3460)
+      acceptance/  the commands through that binary: exit codes, streams, dry runs
+      readtest/    the made-up machine the view's tests serve
+      fixtures/    the made-up projects every config test reads: acme (its roster, kinds,
+                   agents' files, md companions and machine.toml) and tidy
+
+## cli
+
+    root/     moved to surfaces/cli/root (#1209): the command tree, the banner's rule, and
+              exit codes through cobra
+    cmd/      one file per command, each returning an exit code
+    ui/       skein's style layer: the theme, words, error page, closing words, Die, Warn and Needed
+
+skein prints through go-console's session (`cli/cmd/console.go`, #3460): its look, its
+questions, its progress and its banner, in skein's words (`Words`), colours (`Look`) and
+mark (`brand.go`). The root makes the session once a run and nothing else sets it; a test
+package's TestMain makes its own. What is left of Rook's copy in `ui/` prints through the
+same session.
+
+## kernel
+
+    paths/    skein's own folders, an agent's binding file and its scratch
+    spec/     what crosses the layers: Tri, a Command to host, a Git to read a clone through
+    clock/    time as a value: the machine's, or a test's Fake
+    seam/     the one shape every extension point takes: a small ordered registry
+    nearest/  the one "Did you mean": the known key closest to a typo in a config file
+    redact/   gitleaks' rules, one home: what the view serves and the logs write
+    logx/     skein's structured log: JSON lines, redacted, no message and no token
+    names/    every command's name, in one place: a rename is one line there
+    workspace/ the folder a start asks for: its clone, folder, branch and where the
+              branch comes from, which a launcher or the git adapter makes (G-605)
+    access/   one reading of an access a roster needs, as an adapter read it (G-603)
+
+## facts
+
+    ledger/   runs.jsonl, every action taken or refused with its reason
+    spool/    every event, one line each, a file per project per day
+    inbox/    notes skein delivers to an agent without typing
+    runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
+              a spec.Git, so it parses and never runs git
+
+## The rest
+
+    formation/   formation.go (the file's shape and Validate), starter.go (what init writes)
+    config/      load.go (every file, each key checked), effective.go (the merge), crowd.go
+                 (check's warnings), suggest.go (the split), store.go (the hash and diff),
+                 starters/ (the starter kinds, in the binary)
+    domain/state/  binding.go (which session an agent is, and which home and account it runs on,
+                 written by the SessionStart hook under $XDG_STATE_HOME/skein), holders.go (the live processes of a
+                 session, by the spec.Liveness it is handed), state.go (the state table),
+                 ladder.go (Resolve, the ladder climbed); contract/ holds the State, the
+                 eleven, the ladder's rungs and the Source what imports it takes (#1117)
+    launcher/    launcher.go (the interface, the versioned handle and the Runner),
+                 exec.go (RunnerFor, HoldJob and EnvSettings, what the launchers share),
+                 open.go; the Mux is app/lifecycle's (#787)
+    runtime/     runtime.go (the interface, the start spec, a minted session id)
+    adapters/runtime/claude/   runtime #1, moved from runtime/claude (#791): the flags, the
+                 resume; exec.go, the one place claude runs, and only to read; agents.go,
+                 claude agents --json read tolerantly; sessions.go, every config home's
+                 list merged; open.go, claude attach; settings.go, the
+                 built-in settings doctor reports; compat.go, the versions read;
+                 conversation.go, whether a session has a transcript to resume
+    adapters/launcher/tmux/   the tmux launcher (#782): tmux.go, tmuxexec.go (the one place tmux
+                 runs), run.go (its own run), job.go (a heavy job's command, the job host);
+                 cmd/skein's wire registers both
+    adapters/launcher/superset/   the Superset launcher (#783): superset.go (a workspace per agent, by
+                 tag, name and record), superset_move.go, superset_orphans.go, layout.go (the
+                 clone and session layouts), titles.go, supersetexec.go (the one place superset
+                 runs) and run.go (its run); cmd/skein's wire registers it
+    adapters/launcher/fake/   the launcher held in memory that the tests above the launchers hand
+                 in (#785): fake.New, Hold, Exit, ServerGone, Provide, Gone
+    adapters/launcher/claudebg/   the claude launcher, claude --bg: argv only, refused (G-050),
+                 on kernel/spec's launcher types (#786)
+    adapters/service/   spec.Service (#781, #3452): the watch as a login service through
+                 go-proc/service, its one importer, which runs launchctl or systemctl through
+                 Exec, the one runner; and the units skein writes, the plist on macOS and the
+                 systemd user unit on Linux (G-220); cmd/skein wires it in
+    adapters/daylog/   the watch's day log (#3527): --log's file through timberjack, its one
+                 importer, a new file at midnight and seven kept, and Streams, which sends the
+                 process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
+    adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
+                 open pull requests and the CI runs on each head (#4209), held
+                 notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
+    adapters/runtime/claude/read/   Claude's session records, ~/.claude/sessions/<pid>.json,
+                 read into the kernel's spec.SessionRead: every runtime/claude list
+                 takes its records from here, and a Records source is the folder alone
+    adapters/runtime/claude/transcript/   Claude's transcripts, read streaming and from where a
+                 file stopped: turns, tokens, steps, messages, MCP, background work;
+                 facts.go, the facts it emits for the index;
+                 where.go, the one place a transcript's path is made
+    view/        view.go: the address check and the server; server.go: the contract's
+                 routes and /api/v1/events. read/ fills every shape from the readers above,
+                 over tooling/readtest's made-up machine in its tests
+
+A runtime builds the command line, and a launcher hosts it: no launcher knows a model, an
+effort or a prompt. Every launcher hands its commands to a Runner: tmux's is
+`tmux.Exec` (adapters/launcher/tmux/tmuxexec.go), which under `go test` runs only the fake in
+skein's tmux stand-in (tooling/standin), and every other launcher's refuses (G-001). The tests hand
+it one that records, or the fake.

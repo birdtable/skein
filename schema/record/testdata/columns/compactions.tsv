@@ -1,0 +1,12 @@
+# name	type	nullable	key
+source_id	integer	no	1
+at_offset	integer	no	2
+session_id	text	no	0
+at	integer	no	0
+trigger	text	yes	0
+pre_tokens	integer	yes	0
+post_tokens	integer	yes	0
+dropped	integer	yes	0
+# 12.2 adds them to 009's table
+step_id	text	yes	0
+run_id	text	yes	0

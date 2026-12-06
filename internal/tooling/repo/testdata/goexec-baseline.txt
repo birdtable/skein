@@ -1,0 +1,2 @@
+# The go commands a test of internal/tooling/repo runs outside goexec_test.go and golist_test.go
+# (TestRepoTestsRunGoOnlyThroughTheSharedHelpers): only able to go down (X-165).

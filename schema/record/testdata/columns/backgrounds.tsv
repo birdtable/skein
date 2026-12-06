@@ -1,0 +1,14 @@
+# name	type	nullable	key
+# as today: internal/index/testdata/schema.sql (auxiliary)
+action_id	text	no	1
+session_id	text	yes	0
+kind	text	no	0
+what	text	yes	0
+at	integer	no	0
+ended_at	integer	yes	0
+status	text	no	0
+tokens	integer	yes	0
+async	integer	no	0
+task_id	text	yes	0
+source_id	integer	no	0
+at_offset	integer	no	0

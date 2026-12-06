@@ -1,0 +1,204 @@
+package tmux
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// Launcher is the built-in launcher: one tmux session per agent, named
+// <project>_<agent>, labelled with the user options @skein-project and
+// @skein-agent, and kept with remain-on-exit so a crash leaves its exit
+// status. tmux is gone after a reboot, so persistence is the
+// service manager's (LaunchdPlist).
+type Launcher struct {
+	Run spec.Runner
+	// probeDone and probeErr are the probe's answer (probe.go, #3462),
+	// asked at the first start and kept for the launcher's life.
+	probeDone bool
+	probeErr  error
+}
+
+// Name is "tmux".
+func (*Launcher) Name() string { return "tmux" }
+
+// Capabilities is what it can do: tmux hosts any command line and can type into it, labels
+// its sessions, and owns no resume and no reboot.
+func (*Launcher) Capabilities() spec.LauncherCaps {
+	return spec.LauncherCaps{Argv: true, Send: true, Labels: true, Kept: "pane"}
+}
+
+// exact makes tmux match a session's whole name, never a prefix of another's,
+// where a command takes a session (has-session, kill-session, attach-session).
+func exact(name string) string { return "=" + name }
+
+// pane is the same session where a command takes a pane or a window
+// (set-option, send-keys, list-panes): "=name:", the session's current
+// window. tmux 3.8 reads a bare "=name" there as a pane and finds none
+// ("no such session: =acme_hub"), so every start failed after new-session
+// had already run the agent, unlabelled.
+func pane(name string) string { return exact(name) + ":" }
+
+// Start is tmux new-session, detached, in the command's folder, with its
+// environment, then the labels and remain-on-exit on it.
+func (t *Launcher) Start(ctx context.Context, project, agent string, c spec.Command) (spec.Handle, error) {
+	if err := t.probed(ctx); err != nil {
+		return spec.Handle{}, err
+	}
+	name := c.Name
+	if name == "" {
+		name = spec.SessionName(project, agent)
+	}
+	argv := []string{"tmux", "new-session", "-d", "-s", name}
+	if c.Dir != "" {
+		argv = append(argv, "-c", c.Dir)
+	}
+	keys := make([]string, 0, len(c.Env))
+	for k := range c.Env {
+		keys = append(keys, k)
+	}
+	slices.Sort(keys)
+	for _, k := range keys {
+		argv = append(argv, "-e", k+"="+c.Env[k])
+	}
+	argv = append(append(argv, "--"), homeArgv(c.Env, c.Argv)...)
+	if _, err := t.Run(ctx, argv); err != nil {
+		return spec.Handle{}, err
+	}
+	for _, cmd := range [][]string{
+		{"tmux", "set-option", "-t", pane(name), "@skein-project", project},
+		{"tmux", "set-option", "-t", pane(name), "@skein-agent", agent},
+		{"tmux", "set-option", "-t", pane(name), "remain-on-exit", "on"},
+	} {
+		if _, err := t.Run(ctx, cmd); err != nil {
+			// The session runs and carries no label, so no List would ever
+			// find it: a start that failed would leave a session skein did
+			// not start running (R2). It has had milliseconds, nothing to
+			// save, so it is closed.
+			_, _ = t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(name)}) //nolint:errcheck // the label's error is the one reported
+			return spec.Handle{}, err
+		}
+	}
+	return spec.NewHandle(t.Name(), agent, name, nil), nil
+}
+
+// Resume is not tmux's: a resume is a new start with the runtime's resume
+// command line.
+func (*Launcher) Resume(context.Context, spec.Handle, spec.Command) (spec.Handle, error) {
+	return spec.Handle{}, spec.ErrNotSupported
+}
+
+// Close is kill-session, after has-session, so a closed session closes
+// again without an error. tmux has no grace of its own: the caller has
+// waited for the session to settle.
+func (t *Launcher) Close(ctx context.Context, h spec.Handle, _ time.Duration) error {
+	if err := spec.CheckHandle(t.Name(), h); err != nil {
+		return err
+	}
+	if _, err := t.Run(ctx, []string{"tmux", "has-session", "-t", exact(h.Key)}); err != nil {
+		if exitCode(err) > 0 {
+			return nil
+		}
+		return err
+	}
+	_, err := t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(h.Key)})
+	return err
+}
+
+// Send types text literally and presses Enter.
+func (t *Launcher) Send(ctx context.Context, h spec.Handle, text string) error {
+	if err := spec.CheckHandle(t.Name(), h); err != nil {
+		return err
+	}
+	if _, err := t.Run(ctx, []string{"tmux", "send-keys", "-t", pane(h.Key), "-l", text}); err != nil {
+		return err
+	}
+	_, err := t.Run(ctx, []string{"tmux", "send-keys", "-t", pane(h.Key), "Enter"})
+	return err
+}
+
+// List is every tmux session whose @skein-project is project. A session
+// whose name looks like the project's but has no label is not skein's.
+func (t *Launcher) List(ctx context.Context, project string) ([]spec.Handle, error) {
+	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
+	if err != nil {
+		if exitCode(err) > 0 {
+			return nil, nil // no tmux server running: no sessions
+		}
+		return nil, err
+	}
+	var hs []spec.Handle
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) == 3 && f[1] == project && f[2] != "" {
+			hs = append(hs, spec.NewHandle(t.Name(), f[2], f[0], nil))
+		}
+	}
+	return hs, nil
+}
+
+// ListAll is every session tmux holds with skein's labels, of every
+// project on the machine, for the machine cap. A session without both
+// labels is not skein's and is not counted.
+func (t *Launcher) ListAll(ctx context.Context) ([]spec.Labelled, error) {
+	out, err := t.Run(ctx, []string{"tmux", "list-sessions", "-F", "#{session_name}\t#{@skein-project}\t#{@skein-agent}"})
+	if err != nil {
+		if exitCode(err) > 0 {
+			return nil, nil
+		}
+		return nil, err
+	}
+	var all []spec.Labelled
+	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
+		f := strings.Split(line, "\t")
+		if len(f) == 3 && f[1] != "" && f[2] != "" {
+			all = append(all, spec.Labelled{Project: f[1], Handle: spec.NewHandle(t.Name(), f[2], f[0], nil)})
+		}
+	}
+	return all, nil
+}
+
+// State reads the pane: held while its process runs, gone with its exit
+// status once remain-on-exit kept a dead one, gone when tmux has no such
+// session, and unread when tmux could not be asked.
+func (t *Launcher) State(ctx context.Context, h spec.Handle) (spec.Holding, spec.Handle, error) {
+	if err := spec.CheckHandle(t.Name(), h); err != nil {
+		return spec.Holding{}, h, err
+	}
+	out, err := t.Run(ctx, []string{"tmux", "list-panes", "-t", pane(h.Key), "-F", "#{pane_dead} #{pane_dead_status}"})
+	switch {
+	case err == nil:
+	case exitCode(err) > 0:
+		return spec.Holding{Is: spec.HoldGone}, h, nil
+	default:
+		return spec.Holding{Is: spec.HoldUnread}, h, err
+	}
+	f := strings.Fields(strings.SplitN(string(out), "\n", 2)[0])
+	if len(f) == 0 {
+		return spec.Holding{Is: spec.HoldUnread}, h, errors.New("tmux listed no pane for " + h.Key)
+	}
+	if f[0] != "1" {
+		return spec.Holding{Is: spec.HoldHeld}, h, nil
+	}
+	hold := spec.Holding{Is: spec.HoldGone}
+	if len(f) > 1 {
+		if n, err := strconv.Atoi(f[1]); err == nil {
+			hold.Exit = &n
+		}
+	}
+	return hold, h, nil
+}
+
+// exitCode is the status a command exited with, -1 when err is not an exit.
+func exitCode(err error) int {
+	var e interface{ ExitCode() int }
+	if errors.As(err, &e) {
+		return e.ExitCode()
+	}
+	return -1
+}

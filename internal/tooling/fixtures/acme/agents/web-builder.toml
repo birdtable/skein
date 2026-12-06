@@ -1,0 +1,3 @@
+# The web repo needs the browser and a larger window.
+mcp     = ["browser"]
+context = 400_000

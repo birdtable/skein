@@ -1,0 +1,63 @@
+package acceptance
+
+import (
+	"encoding/json"
+	"path/filepath"
+	"strings"
+	"testing"
+)
+
+// #2509, through the binary: after a start under --apply,
+// doctor --edges lists every adapter the binary links. tmux, the roster's
+// launcher, is linked and named with the calls the start made; Superset,
+// linked and never called, is a row with no calls, not named by the
+// roster; and the human form greys it as the JSON says.
+//
+// What it costs when this fails: an adapter skein links and never called is
+// not seen, so the outside call that did not happen is the one doctor
+// cannot show.
+func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
+	t.Parallel()
+	_, env, run := fleetMachine(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	r := run("doctor", "--edges", "--json")
+	var report struct {
+		Edges []struct {
+			Adapter       string
+			Linked, Named bool
+			Calls         int
+		}
+		Unread []string
+	}
+	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || r.Code != 0 {
+		t.Fatalf("doctor --edges --json: exit %d, %v:\n%s", r.Code, err, r.Out())
+	}
+	rows := map[string]int{}
+	for i, e := range report.Edges {
+		rows[e.Adapter] = i
+	}
+	tmux, ok := rows["launcher/tmux"]
+	if !ok || !report.Edges[tmux].Linked || !report.Edges[tmux].Named || report.Edges[tmux].Calls == 0 {
+		t.Errorf("tmux, the launcher the start used: %+v in %+v", report.Edges[tmux], report.Edges)
+	}
+	superset, ok := rows["launcher/superset"]
+	if !ok || !report.Edges[superset].Linked || report.Edges[superset].Named || report.Edges[superset].Calls != 0 {
+		t.Errorf("Superset, linked and never called, is not a row of no calls: %+v", report.Edges)
+	}
+	if len(report.Unread) != 0 {
+		t.Errorf("the record was not read: %v", report.Unread)
+	}
+	human := run("doctor", "--edges")
+	if human.Code != 0 || !strings.Contains(human.Out(), "launcher/superset") || !strings.Contains(human.Out(), "0 calls; not named by the roster") {
+		t.Errorf("doctor --edges: exit %d:\n%s", human.Code, human.Out())
+	}
+}

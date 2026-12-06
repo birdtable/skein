@@ -1,0 +1,9 @@
+# name	type	nullable	key
+project	text	no	1
+scope_kind	text	no	2
+scope	text	no	3
+from_at	integer	no	4
+agent	text	no	0
+run_id	text	yes	0
+to_at	integer	yes	0
+released_by	text	yes	0

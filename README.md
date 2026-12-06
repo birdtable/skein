@@ -1,0 +1,442 @@
+<p align="center">
+    <img width="72" alt="" src="docs/skein.svg" />
+</p>
+
+<h1 align="center">skein</h1>
+
+<p align="center"><strong>Your AI coding agents, written down once and kept to it.</strong></p>
+
+<p align="center">
+    <a href="https://github.com/birdtable/skein/releases"><img src="https://img.shields.io/github/release/birdtable/skein.svg" alt="Latest release"></a>
+    <a href="https://pkg.go.dev/github.com/birdtable/skein"><img src="https://pkg.go.dev/badge/github.com/birdtable/skein.svg" alt="Go reference"></a>
+    <img src="https://img.shields.io/badge/licence-Apache--2.0-blue" alt="Apache-2.0 licence">
+    <img src="https://img.shields.io/badge/go-1.27%2B-00ADD8" alt="Go 1.27+">
+    <img src="https://img.shields.io/badge/runs%20on-macOS%20%C2%B7%20Linux-4c1" alt="macOS, Linux">
+</p>
+
+skein is for anyone who runs more than a couple of Claude Code agents on one project. You
+write the agents down in one file, `skein.toml`: each one's name, kind, repo and who it
+reports to. skein starts what is missing, starts again what crashed, briefs each session on
+who it is, and stands an agent down only once its work is pushed.
+
+<p align="center"><img width="760" alt="skein status --tree: the reporting tree from the person at the top, the hub working, the shop's lead idle, a builder not started, and a session skein did not start" src="docs/images/status.svg" /></p>
+
+## Installation
+
+Download an archive for macOS or Linux (amd64 and arm64) from the
+[releases page](https://github.com/birdtable/skein/releases), check it against
+`checksums.txt`, and put `skein` on your `PATH`:
+
+```bash
+VERSION=v0.2.2                                       # the release you picked
+ARCH=darwin_arm64                                    # or darwin_amd64, linux_amd64, linux_arm64
+gh release download "$VERSION" -R birdtable/skein \
+  --pattern "skein_${VERSION#v}_${ARCH}.tar.gz" --pattern checksums.txt
+shasum -a 256 -c --ignore-missing checksums.txt      # sha256sum on Linux; must say OK
+tar -xzf "skein_${VERSION#v}_${ARCH}.tar.gz" skein
+mv ./skein ~/.local/bin/
+skein version
+```
+
+The binaries are not signed or notarised; [docs/releasing.md](docs/releasing.md) says what a
+release holds and how it is made.
+
+Or build it from source with Go 1.27 or later:
+
+```bash
+git clone https://github.com/birdtable/skein
+cd skein
+go tool -modfile=tools/task.mod task build     # ./skein, with the view's page built in (needs Node)
+go tool -modfile=tools/task.mod task install   # into $GOBIN, or ~/go/bin
+```
+
+`go install github.com/birdtable/skein/cmd/skein@latest` works too, but that build carries
+no page for `skein view`, and says so when you open it.
+
+On Windows, install in a WSL distro: [docs/wsl.md](docs/wsl.md) says where the files go and how
+to reach the page.
+
+skein drives these, which you install yourself:
+
+- **[Claude Code](https://claude.ai/code)**, the one runtime today.
+- **tmux** or **[Superset](https://superset.sh)** to host the sessions.
+- **git**, and **gh** for the repos skein clones.
+
+## Quick start
+
+From nothing to one agent running in tmux. Every command that changes something prints its
+plan first and does nothing until you add `--apply`.
+
+**1. Write a roster.** In an empty git repository beside your code:
+
+```bash
+skein init --project tidy --repo you/tidy           # what it would write
+skein init --project tidy --repo you/tidy --apply   # skein.toml, and the first run log
+skein check                                         # ok  1 agent, 0 teams, 1 kind, depth 1
+```
+
+That writes a roster like this one, which you grow one line at a time:
+
+```toml
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 3
+
+[agents]
+hub       = { kind = "orchestrator", repo = "acme/hq" }
+builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop", summary = "The shop's tickets, one at a time, each gated before review." }
+```
+
+**2. Ready the machine.** `skein setup` installs skein's Claude Code plugin, which briefs and
+guards the sessions skein starts, and registers the project. It prints any step that is
+yours, such as trusting a folder in Claude for the first time.
+
+```bash
+skein setup
+skein setup --apply
+```
+
+**3. Start it.**
+
+```bash
+skein doctor           # the claude found, its version, every config home
+skein plan             # what up would do; exits 1 while something is to start
+skein up --apply       # start it, inside the cap, memory, the disk and the account
+skein status --tree    # every agent and its state
+skein open builder     # the line that attaches you to its session
+```
+
+**4. Day to day.**
+
+```bash
+skein add e2e --kind e2e --apply    # one more agent
+skein config show builder           # every setting, and the file and line it came from
+skein send builder "ticket 41 is yours" --apply
+skein report --since 18:00          # the morning report: what needs you
+skein view                          # the same, as a page on 127.0.0.1:7420
+skein stop builder --apply          # stand it down once its work is pushed
+```
+
+<p align="center"><img width="760" alt="skein init without --apply: the skein.toml and run log it would write, and the line that writes them" src="docs/images/init.svg" /></p>
+
+## How it works
+
+**One file per concern.** `skein.toml` holds the roster and the project's `[defaults]`.
+What a kind of agent runs with (its model, effort, MCP servers, permission mode and allow
+rules) goes in `kinds/<kind>.toml`, and one agent's exceptions in `agents/<name>.toml`. The
+machine's own limits are in `~/.config/skein/machine.toml`: how many agents may run, the
+memory and disk floors, and the heavy-job slots. Instructions are Markdown beside each file:
+`skein.md`, `kinds/<kind>.md`, `agents/<name>.md`. Every file is optional; skein ships
+starter kinds `builder`, `e2e`, `lead` and `reviewer`. `skein config show NAME` prints what
+an agent gets and where each value came from.
+
+**Guardrails on every start.** A start is checked against the cap, its team's share, its
+kind's maximum, the project's phase, the machine cap, free memory, free disk and the Claude
+account's usage, in that order. A start that doesn't fit is queued, never forced, and the
+plan says why. An agent idle at its prompt can be parked to make room: closed with its
+worktree and conversation kept, and resumed by its next start.
+
+**A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has
+`[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
+that sends keystrokes or clicks) is held while the screen is locked or a person used the
+keyboard or pointer within `idle`. A line that tells an app to type waits until that app is in
+front. A reading the system doesn't give lets the call through, and the spool says what was
+unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+been held is recorded as `measure` under the agent's name, so you can count what holding would
+cost.
+
+```
+# ~/.config/skein/machine.toml
+[guards.gui]
+mode = "measure"   # or "hold", the default
+idle = "60s"       # since the last keyboard or pointer input
+# tools = ["mcp__computer-use__*", "mcp__claude-in-chrome__*"]   # the defaults
+# commands = ['\bosascript\b.*\b(keystroke|key code|click)\b', '\bcliclick\b']
+```
+
+**Status is the runtime's own.** Whether an agent is working, idle or waiting on you comes
+from Claude Code itself: its hook events, then `claude agents --json`, then its session
+records. What skein can't read is shown as unread, never guessed.
+
+**Stopping is a stand-down.** `skein stop` asks the agent to finish, commit and push, and
+closes the session only when the tree is clean and pushed. A refused stop says what is
+unsaved. skein never kills a session.
+
+**It never runs as root, and holds no credentials.** skein uses the git, gh and Claude logins
+already on the machine and never prompts for one.
+
+## The commands
+
+`skein <command> --help` says what each one does, with examples. Run `skein` alone at a
+terminal and it offers them.
+
+| Command | What it does |
+|---|---|
+| `skein init` | a starter `skein.toml` and run log; `--team 3` for a lead, a builder and an e2e agent |
+| `skein add NAME --kind KIND` | add an agent to the roster |
+| `skein team TEAM` | the agents on no team become a team under a new lead, each keeping its name, worktree, session and config |
+| `skein adopt SESSION --as NAME` | bring a Claude session skein did not start into the roster |
+| `skein rename OLD NEW` | call an agent something else once it stands down: its roster lines, files, state, session and worktree move; its branch stays |
+| `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work, and archive what its launcher made for it |
+| `skein check` | check `skein.toml` and every file beside it |
+| `skein config show NAME` | an agent's effective config, each value with its file and line |
+| `skein config diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
+| `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
+| `skein plan` | the roster against what runs, and each guard's verdict |
+| `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
+| `skein down` | stop the project's watch under launchd, or its systemd user unit on Linux, so it does not come back at login; stops no agent |
+| `skein start NAME` | start one agent, or say why it is queued |
+| `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
+| `skein stop NAME` | stand an agent down once its work is pushed |
+| `skein park NAME` | close an idle agent now, keeping its worktree and conversation |
+| who may | inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents under it; a top agent and a person act on anyone |
+| `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
+| `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
+| `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs a running watch |
+| `skein stop A B C` | stand several agents down, each checked on its own |
+| `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
+| `skein setup` | install skein's plugin and register the project |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein prune` | the agents' folders in skein's state that may go |
+| `skein report` | the morning report: what needs you, failures, stalls, tokens |
+| `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
+| `skein view` | the read-only live view of every project on the machine |
+| `skein open NAME` | print the line that attaches you to an agent's session |
+| `skein projects` | the projects skein knows and the roster each names; `add` and `forget` change the list with `--apply` |
+| `skein doctor` | what this machine gives skein, read-only |
+| `skein version` | this build |
+| `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
+
+**Exit codes** follow `sysexits`, so a script can tell a refusal from a blind spot:
+
+| Code | Meaning |
+|---|---|
+| 0 | done, or nothing to do |
+| 1 | any other failure |
+| 2 | `plan` found what runs differs from the roster, or `config diff` found a change |
+| 64 | the command line is wrong |
+| 69 | a reading could not be taken, so nothing starts |
+| 75 | a guardrail refused: a start queued, unsaved work, or skein run as root |
+| 78 | `skein.toml` does not pass `skein check` |
+
+A command finds its roster from `--file`, `--project`, `SKEIN_FILE`, `SKEIN_PROJECT`, the
+`skein.toml` in the current folder, or the one project skein knows, in that order:
+
+```bash
+skein status --project acme
+SKEIN_PROJECT=acme skein park builder-2 --apply
+```
+
+## The view
+
+`skein view` serves a read-only page of every project on the machine, on `127.0.0.1:7420`
+and nowhere else: what each agent is doing, its conversations with the others, and the project
+as it was earlier. It writes nothing, loads nothing from elsewhere, and answers only to
+loopback's names. To read it from a phone, put Tailscale in front of it:
+
+```bash
+skein view
+tailscale serve --bg http://127.0.0.1:7420
+```
+
+On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
+first request and leaves when idle. `?demo=1` shows the page on made-up data.
+
+<!-- view-screens -->
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-home-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-home-light.png">
+  <img src="docs/images/view-home-light.png" width="760" alt="The projects home: the machine, what needs you across every project, each project, and the capacity planner">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-graph-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-graph-light.png">
+  <img src="docs/images/view-graph-light.png" width="760" alt="skein view: the fleet as a graph, you at the top, the hub, each team in its box, and the overview in the panel">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-agent-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-agent-light.png">
+  <img src="docs/images/view-agent-light.png" width="760" alt="An agent selected: its chain, reports and partners stay strong and the rest is muted, and the panel shows what it is doing">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-chat-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-chat-light.png">
+  <img src="docs/images/view-chat-light.png" width="760" alt="Chat: a conversation between two agents, rebuilt from both transcripts, with its provenance">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-replay-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-replay-light.png">
+  <img src="docs/images/view-replay-light.png" width="760" alt="Replay: the fleet as it was two hours ago, the scrubber amber, every number as of then">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-list-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-list-light.png">
+  <img src="docs/images/view-list-light.png" width="760" alt="The list: every agent by team, what it is doing, for how long, its context and messages">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-phone-graph-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-phone-graph-light.png">
+  <img src="docs/images/view-phone-graph-light.png" width="390" alt="On a phone: skein view: the fleet as a graph, you at the top, the hub, each team in its box, and the overview in the panel">
+</picture></p>
+
+<p align="center"><picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/images/view-phone-list-dark.png">
+  <source media="(prefers-color-scheme: light)" srcset="docs/images/view-phone-list-light.png">
+  <img src="docs/images/view-phone-list-light.png" width="390" alt="On a phone: the list: every agent by team, what it is doing, for how long, its context and messages">
+</picture></p>
+<!-- /view-screens -->
+
+## A repo's git hooks
+
+A push from an agent's worktree runs the hooks its repo holds on origin's default branch,
+armed once in the repo's main clone by hatch (`hatch
+hook arm`), so no branch checked out changes them. Without a setting, skein arms `hooks/` or
+`.githooks/`, the first the default branch holds. A repo says otherwise in `skein.toml`:
+
+```
+# skein.toml
+[repos."acme/shop"]
+hooks = "ci/git-hooks"   # a folder of the repo; or lefthook, husky, pre-commit, overcommit; or "none"
+```
+
+A hook manager's name is read and reported, never run: skein runs no `npm install` and no
+manager's install. `up` plans the arm ahead of a repo's first start; `check` and `doctor` run
+`hatch hook armed` and are red, naming the agents, for a clone whose pushes run none of its
+hooks; `status` says the same from git's config alone. A machine without hatch is a warning
+and a red line in `doctor`, never a refused start (R9).
+
+## Permissions
+
+Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
+`skein.toml`, `kinds/<kind>.toml` or `agents/<name>.toml`: `permission_mode`,
+`cross_session_inbound`, `remote_control`, `chrome`, `plugins`, `plugins_enabled` and
+`claude_ai_skills`. Set anywhere else, they are refused at their line. A table runs to the next one, so the block goes after a file's other keys:
+
+```
+# kinds/builder.toml
+allow = ["Bash(make check)"]
+
+[runtime.claude]
+permission_mode = "acceptEdits"
+```
+
+`plugins_enabled = ["name@marketplace", ...]` is the plugins a session loads, an allow-list,
+the narrowest level that sets it winning. skein writes each named plugin on and every other
+plugin Claude knows off, in the session's settings: the ones installed in its config home, and
+the ones the home's settings and the worktree's `.claude` settings name. `[]` turns every one
+off, and unset leaves the home's own. Where those files can't be read, the start writes no
+plugin list and says so; a misspelling of the key is refused, since it guards what runs in a
+session.
+
+`claude_ai_skills = false` keeps the skills the account syncs from claude.ai out of a session:
+skein writes Claude's own `syncClaudeAiSkills = false` in the session's settings, which blocks
+and hides them for that session alone and moves nothing. The narrowest level that sets it wins.
+Unset leaves Claude's own, and so does `true`, since Claude honours only false. A misspelling of
+the key is refused.
+
+An agent runs in the permission mode its files set (`permission_mode`), and the allow rules
+they set (`allow = [...]`) are what runs without asking. A command no rule allows is a
+permission prompt, and an unattended agent has nobody to answer it. `skein config show
+<agent>` prints the rules an agent gets, and the file and line each came from.
+
+In `bypassPermissions` nothing prompts and the allow rules have no effect. Deny rules and
+skein's own `PreToolUse` guards still hold, and `skein plan` and `skein doctor` name each
+agent that runs in the mode. Claude's
+[permission modes](https://code.claude.com/docs/en/permission-modes) page says to use it only
+in isolated environments.
+
+`skein doctor` also prints the roster's policy floor: Claude's managed settings file
+(`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
+agent of the roster runs in it) and the admin location it goes to. That file sets policy for
+every Claude session on the machine, so skein writes it only on a machine whose
+`machine.toml` says so:
+
+```
+# machine.toml
+[floor]
+write = true    # skein setup --apply writes the managed file; missing or false writes nothing
+```
+
+Without the key `skein setup` says what it would write and where, and a person installs the
+file as admin. With it, `skein setup --apply` writes the file where you can already write its
+folder. Where you can't, setup writes nothing, names the path and leaves it to a person with
+admin rights. skein never asks for sudo and never changes a folder's rights.
+
+A lead whose team's run log lives in another repo writes it from its own worktree, and each
+of those commands needs a rule. For a lead in `acme/shop` whose team's log is in
+`acme/hq`:
+
+```
+# agents/shop-lead.toml: its team's run log is in acme/hq's main clone
+add_dirs = ["repos/acme/hq"]                 # relative to home: reading the log
+allow = [
+  "Bash(git -C ../../repos/acme/hq *)",      # pull, add, commit and push the log line
+  "Bash(head ../../repos/acme/hq/*)",
+  "Bash(git log @{u}..*)",                      # what is not pushed yet
+]
+```
+
+A rule matches the command's text, so `git -C /full/path` needs a rule of its own.
+
+**Sessions in different permission modes.** Claude holds a message between sessions in
+different mode classes (bypassing and prompting) until a person approves it. A team under a
+hub in the other class sets `cross_session_inbound = "accept"`, which skein writes into each
+agent's settings; `skein plan` and `skein doctor` warn while it is missing. See Claude's
+[cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages).
+
+## More
+
+- **Several Claude accounts.** skein reads every Claude config home on the machine, and an
+  agent may pin one by label (`account = "work"`). The plan says where each start runs.
+- **The ssh launcher, opt-in.** A machine's owner may let skein start agents on another
+  machine of theirs over ssh: machine.toml's `[launcher]` with `kind = "ssh"` and the
+  `host`. It is never a roster's key and never a default. skein runs the system `ssh` by its
+  argv in batch mode, as you, with your own keys and `known_hosts`, and still listens on
+  nothing and holds no credential. Today the key is read and checked, and no start runs
+  over ssh. [SECURITY.md](SECURITY.md) says what you
+  trust with it.
+- **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
+  origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
+  skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
+  names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
+  and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+- **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
+  (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
+  started is running. Where logind or polkit refuses the hold, as on an ssh or headless
+  session, the session starts anyway and its start event says the machine may sleep.
+- **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
+  status source, an account reader or a guard.
+- **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).
+
+## Systems
+
+macOS and Linux. Windows is not supported. The launchd agent is macOS only.
+
+## Stability
+
+v0: commands, flags and the files' keys may change between minor versions.
+[CHANGELOG.md](CHANGELOG.md) says what each release changed.
+
+## Contributing
+
+Issues and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
+
+A push to `main` is refused while a `docs/register` row still holds the `PR_LINK` placeholder (`hooks/pre-push`, the push tier's `task register-placeholder`); a branch may carry it until its pull request has a number.
+
+A push runs the push tier through the pre-push hook (`task pre-push`, the full one on main), and `task verify` runs before a merge. The workflows in `.github/workflows` are `release.yml` (builds and publishes a release, started by a person naming its tag), `test.yml` (a pull request's tests and a drain's proof), `long-runs.yml` (the long checks, every night and by hand), `public-text.yml` (the text a pull request would publish), and `module.yml` and `go-live.yml` (a published version fetched through the Go proxy, and installed on a clean runner, each started by a person).
+
+## Security
+
+Please report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a
+public issue.
+
+## Licence
+
+[Apache-2.0](LICENSE), with the [NOTICE](NOTICE) every archive carries.

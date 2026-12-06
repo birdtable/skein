@@ -1,0 +1,143 @@
+package shim
+
+import (
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// TestOfSaysWhatAGhCallAsks holds the one reading of gh's arguments: which
+// API a call reaches, whether it writes, and whether it watches (#3586).
+func TestOfSaysWhatAGhCallAsks(t *testing.T) {
+	t.Parallel()
+	rest, graphql := spec.ForgeREST, spec.ForgeGraphQL
+	for _, c := range []struct {
+		args []string
+		want spec.ForgeCall
+	}{
+		{[]string{"api", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest}},
+		{[]string{"api", "--cache", "60s", "repos/acme/app/pulls"}, spec.ForgeCall{API: rest}},
+		{[]string{"api", "-H", "Accept: x", "repos/acme/app"}, spec.ForgeCall{API: rest}},
+		{[]string{"api", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql, Write: true}},
+		{[]string{"api", "-X", "GET", "graphql", "-f", "query=x"}, spec.ForgeCall{API: graphql}},
+		{[]string{"api", "--method=PATCH", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest, Write: true}},
+		{[]string{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"}, spec.ForgeCall{API: rest, Write: true}},
+		{[]string{"api", "-q", ".state", "repos/acme/app/issues/1"}, spec.ForgeCall{API: rest}},
+		{[]string{"issue", "view", "1"}, spec.ForgeCall{API: graphql}},
+		{[]string{"pr", "comment", "1", "--body", "x"}, spec.ForgeCall{API: graphql, Write: true}},
+		{[]string{"pr", "checks", "1", "--watch"}, spec.ForgeCall{API: graphql, Watch: true}},
+		{[]string{"run", "watch", "123"}, spec.ForgeCall{API: rest, Watch: true}},
+		{[]string{"pr", "checks", "1", "--interval=5"}, spec.ForgeCall{API: graphql, Watch: true}},
+		{[]string{"run", "view", "123"}, spec.ForgeCall{API: rest}},
+		{[]string{"workflow", "run", "release.yml"}, spec.ForgeCall{API: rest, Write: true}},
+		{nil, spec.ForgeCall{API: rest}},
+	} {
+		if got := (CLI{}).Of(c.args); got != c.want {
+			t.Errorf("Of(%q) = %+v, want %+v", c.args, got, c.want)
+		}
+	}
+}
+
+// TestRealIsTheFirstGhPastTheShim: the shim runs the first gh on the PATH
+// that is not a link to skein, and none past it is ErrNoGH, never itself.
+func TestRealIsTheFirstGhPastTheShim(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	self := filepath.Join(dir, "skein")
+	shims, bin := filepath.Join(dir, "shims"), filepath.Join(dir, "bin")
+	for _, d := range []string{shims, bin} {
+		if err := os.Mkdir(d, 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, f := range []string{self, filepath.Join(bin, Program)} {
+		if err := os.WriteFile(f, []byte("#!/bin/sh\n"), 0o755); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink(self, filepath.Join(shims, Program)); err != nil {
+		t.Fatal(err)
+	}
+	self, err := filepath.EvalSymlinks(self)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sep := string(filepath.ListSeparator)
+	got, err := realIn(filepath.Join(dir, "none")+sep+shims+sep+bin, self, lookIn)
+	if want := mustEval(t, filepath.Join(bin, Program)); err != nil || mustEval(t, got) != want {
+		t.Errorf("realIn = %q, %v, want the gh in %s", got, err, bin)
+	}
+	if got, err := realIn(shims, self, lookIn); !errors.Is(err, ErrNoGH) {
+		t.Errorf("a PATH with only the shim = %q, %v, want ErrNoGH", got, err)
+	}
+}
+
+func mustEval(t *testing.T, p string) string {
+	t.Helper()
+	r, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
+}
+
+// TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins: Link makes dir/gh, a
+// link to skein, makes a link to an older skein again, and refuses a gh
+// that is no link of skein's rather than remove it (#3586).
+func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
+	t.Parallel()
+	dir := filepath.Join(t.TempDir(), "bin")
+	self, old := filepath.Join(t.TempDir(), "skein"), filepath.Join(t.TempDir(), "skein-old")
+	if err := linkIn(dir, old); err != nil {
+		t.Fatal(err)
+	}
+	for range 2 {
+		if err := linkIn(dir, self); err != nil {
+			t.Fatal(err)
+		}
+		if to, err := os.Readlink(filepath.Join(dir, Program)); err != nil || to != self {
+			t.Fatalf("the link = %q, %v, want %s", to, err, self)
+		}
+	}
+	other := t.TempDir()
+	if err := os.WriteFile(filepath.Join(other, Program), []byte("#!/bin/sh\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := linkIn(other, self); err == nil {
+		t.Error("Link replaced a gh that is not skein's link")
+	}
+}
+
+// TestCachedAddsACacheToARestReadOnly: a gh api GET of the REST API gets
+// --cache, so a loop re-reads gh's own cache; a write, a GraphQL call,
+// another command, a call with its own --cache, or no ttl is left as it is
+// (#3586 Ask 2).
+//
+// What it costs when this fails: a poll loop spends one call of the shared
+// quota a turn, or a write is answered from a cache.
+func TestCachedAddsACacheToARestReadOnly(t *testing.T) {
+	t.Parallel()
+	read := []string{"api", "repos/acme/app/actions/runs/1", "-q", ".status"}
+	if got := strings.Join((CLI{}).Cached(read, time.Minute), " "); got != "api --cache 1m0s repos/acme/app/actions/runs/1 -q .status" {
+		t.Errorf("a REST read: %q", got)
+	}
+	for _, args := range [][]string{
+		{"api", "-X", "POST", "repos/acme/app/issues"},
+		{"api", "repos/acme/app/issues/1/comments", "-f", "body=hi"},
+		{"api", "graphql", "-f", "query=x"},
+		{"api", "--cache=5m", "repos/acme/app"},
+		{"pr", "view", "1"},
+	} {
+		if got := (CLI{}).Cached(args, time.Minute); strings.Join(got, " ") != strings.Join(args, " ") {
+			t.Errorf("Cached(%q) = %q, want it as it is", args, got)
+		}
+	}
+	if got := (CLI{}).Cached(read, 0); len(got) != len(read) {
+		t.Errorf("no ttl: %q", got)
+	}
+}

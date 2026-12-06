@@ -1,0 +1,115 @@
+{
+  "_note": "Made-up values, one of each secret shape the engine's redactor and gitleaks take out (#2664): none is or was a live secret. .gitleaks.toml passes this file by its path.",
+  "shapes": [
+    {
+      "rule": "private-key",
+      "gitleaks": "private-key",
+      "value": "-----BEGIN RSA PRIVATE KEY-----\nMIIBfakeFixtureBodyForSkeinShapeTestsOnlyNotAKey0123456789abcdef\nMIIBfakeFixtureBodyForSkeinShapeTestsOnlyNotAKey0123456789abcdef\nMIIBfakeFixtureBodyForSkeinShapeTestsOnlyNotAKey0123456789abcdef\n-----END RSA PRIVATE KEY-----"
+    },
+    {
+      "rule": "anthropic-api-key",
+      "gitleaks": "anthropic-api-key",
+      "value": "sk-ant-api03-Qz8Xk2Wv5Nt7Lp3Hr6Jm9Bc4Df1GsQz8Xk2Wv5Nt7Lp3Hr6Jm9Bc4Df1GsQz8Xk2Wv5Nt7Lp3Hr6Jm9Bc4Df1GsQz8Xk2AA"
+    },
+    {
+      "rule": "github-pat",
+      "gitleaks": "github-pat",
+      "value": "ghp_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
+    },
+    {
+      "rule": "github-fine-grained-pat",
+      "gitleaks": "github-fine-grained-pat",
+      "value": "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"
+    },
+    {
+      "rule": "aws-access-token",
+      "gitleaks": "aws-access-token",
+      "value": "AKIAZQ7FXT2SHPK4MDUV"
+    },
+    {
+      "rule": "slack-bot-token",
+      "gitleaks": "slack-bot-token",
+      "value": "xoxb-1234567890-9876543210-Fx7Fixture9Shape2Skein5M"
+    },
+    {
+      "rule": "openai-api-key",
+      "gitleaks": "openai-api-key",
+      "value": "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"
+    },
+    {
+      "rule": "jwt",
+      "gitleaks": "jwt",
+      "value": "eyJhbGciOiAiSFMyNTYiLCAidHlwIjogIkpXVCJ9.eyJzdWIiOiAiZml4dHVyZSIsICJpc3MiOiAiaHR0cHM6Ly9leGFtcGxlLmNvbSJ9.Fx7Fixture9Shape2Skein5Made4Up8"
+    },
+    {
+      "rule": "generic-api-key",
+      "gitleaks": "generic-api-key",
+      "value": "token = Qz8Xk2Wv5Nt7Lp3Hr6Jm9Bc4Df1Gs"
+    },
+    {
+      "rule": "github-app-token",
+      "gitleaks": "github-app-token",
+      "value": "ghs_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
+    },
+    {
+      "rule": "github-oauth",
+      "gitleaks": "github-oauth",
+      "value": "gho_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
+    },
+    {
+      "rule": "github-refresh-token",
+      "gitleaks": "github-refresh-token",
+      "value": "ghr_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
+    },
+    {
+      "rule": "slack-user-token",
+      "gitleaks": "slack-user-token",
+      "value": "xoxp-1234567890-1234567890-1234567890-Fx7Fixture9Shape2Skein5Made4Up"
+    },
+    {
+      "rule": "slack-token",
+      "gitleaks": "slack-legacy-token",
+      "value": "xoxs-1234567890-1234567890-1234567890-0f1e2d3c4b5a69788796a5b4c3d2e1f0"
+    },
+    {
+      "rule": "assigned-secret-value",
+      "gitleaks": "assigned-secret-value",
+      "value": "password = \"Zq7Hx2Lm9Rt4\""
+    },
+    {
+      "rule": "stripe-access-token",
+      "gitleaks": "stripe-access-token",
+      "value": "sk_test_Fx7Fixture9Shape2Skein5Made4Up8Val3Q"
+    },
+    {
+      "rule": "npm-access-token",
+      "gitleaks": "npm-access-token",
+      "value": "npm_fx7fixture9shape2skein5made4up8val3q"
+    },
+    {
+      "rule": "pypi-upload-token",
+      "gitleaks": "pypi-upload-token",
+      "value": "pypi-AgEIcHlwaS5vcmcCJFx7Fixture9Shape2Skein5Made4Up8Value3Qw6Er1Ty0Ui7Op5As3Df1Gh9"
+    },
+    {
+      "rule": "gcp-api-key",
+      "gitleaks": "gcp-api-key",
+      "value": "AIzaSyFx7Fixture9Shape2Skein5Made4Up8Va"
+    },
+    {
+      "rule": "azure-ad-client-secret",
+      "gitleaks": "azure-ad-client-secret",
+      "value": "Fx78Q~Fixture9Shape2Skein5Made4Up8Val3"
+    },
+    {
+      "rule": "bearer-token",
+      "gitleaks": "curl-auth-header",
+      "value": "curl -H \"Authorization: Bearer Fx7Fixture9Shape2Skein5Made4Up8\" https://example.com/api"
+    },
+    {
+      "rule": "database-url-password",
+      "gitleaks": "database-url-password",
+      "value": "postgres://app:Fx7Fixture9Shape2@db.example.com:5432/acme"
+    }
+  ]
+}

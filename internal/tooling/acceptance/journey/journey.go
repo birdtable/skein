@@ -1,0 +1,94 @@
+// Package journey plays a scripted day over the made-up machine, through
+// the real binary: a list of steps (run a command, advance the clock, change
+// a file, send a hook event), each with what it must leave behind (its
+// stdout, its exit code, the ledger lines and the guard's decisions it
+// wrote). A failing step names its number and its command.
+//
+// It is the scaffolding the journeys share: clitest's binary,
+// built once, with the fake tmux as the launcher and the fake claude as the
+// runtime, so no real session, claude, tmux or superset ever runs.
+//
+// The clock is a time the journey holds. The binary reads
+// the machine's own time, and no variable of its environment moves it, so
+// the journey moves its inputs instead: an event or a file a step writes is
+// written at now, and each Advance makes every one written before it older
+// by as much, so a command after it reads each at its age in the day, as
+// acceptance's cases stamp theirs back from time.Now(). What the binary
+// wrote itself keeps the time it was written at.
+package journey
+
+import (
+	"fmt"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/standin"
+)
+
+// A Journey is one confined machine and the day played on it.
+type Journey struct {
+	t *testing.T
+	// Dir is the project's folder, where every command runs.
+	Dir string
+	// Env is the binary's environment over the confinement: its own config,
+	// state and data folders, one signed-in config home and the fake tmux.
+	// A step may set a key in it (SKEIN_AGENT, as an agent runs a command).
+	Env map[string]string
+	// Clock is the day's time, from the binary's now when Play starts. The
+	// binary takes no time from the journey: it reads the machine's own, so
+	// the day moves by aging what the journey wrote (age), and Clock keeps
+	// the count of how far.
+	Clock time.Time
+
+	now func() time.Time // the binary's time, the machine's unless a test pins it
+
+	events []written // the events the day wrote, aged by each Advance
+	files  []string  // the files the day wrote, aged by each Advance
+}
+
+// New is a journey on a machine of its own: the case's own folders, so
+// two journeys side by side share nothing.
+func New(t *testing.T) *Journey {
+	t.Helper()
+	tmux := standin.Place(t, t.TempDir(), "tmux")
+	return &Journey{t: t, Dir: t.TempDir(), Env: map[string]string{
+		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
+		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
+		"SKEIN_TMUX":        tmux, "SKEIN_FAKE_TMUX_DIR": t.TempDir(),
+	}, now: time.Now}
+}
+
+// State is skein's state folder on the journey's machine.
+func (j *Journey) State() string { return filepath.Join(j.Env["XDG_STATE_HOME"], "skein") }
+
+// Data is skein's data folder on the journey's machine.
+func (j *Journey) Data() string { return filepath.Join(j.Env["XDG_DATA_HOME"], "skein") }
+
+// T is the journey's test, for a Do step that needs one.
+func (j *Journey) T() *testing.T { return j.t }
+
+// Ledger is the machine's runs.jsonl.
+func (j *Journey) Ledger() string { return filepath.Join(j.State(), "runs.jsonl") }
+
+// Play runs the steps in order, on a clock that starts at the binary's now. The first step that fails ends the journey,
+// naming its number and its command.
+func (j *Journey) Play(steps ...Step) {
+	j.t.Helper()
+	if err := j.play(steps); err != nil {
+		j.t.Fatal(err)
+	}
+}
+
+// play is Play's day, its first failing step returned as the error.
+func (j *Journey) play(steps []Step) error {
+	j.t.Helper()
+	j.Clock = j.now()
+	for i, s := range steps {
+		if err := j.step(s); err != nil {
+			return fmt.Errorf("step %d (%s): %w", i+1, s.name, err)
+		}
+	}
+	return nil
+}

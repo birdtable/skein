@@ -1,0 +1,30 @@
+# The 7.9 matrix, deliverables against domains: O owns, E embeds, C client, empty none.
+# Cell notes (fillers, local, server, dormant, ...) are dropped; only the letter is data.
+domain	CLI	tui	Server image	Web UI	Desktop client	Desktop server	Phone	Adapters	Schemas	Templates	Docs
+D1 roster and loop	O	E	O	C	C	E	C				
+D2 policy and level	O		E			E				C	
+D3 runtimes (slot)	O		E			E		O			
+D4 launchers (slot)	O		E			E		O			
+D5 accounts	O		O			E		E			
+D6 guards	O		E			E					
+D7 floor	O		E			E		E			
+D8 identity	O		O			E		E			
+D9 change control	O	E	E	C	C	E	C				
+D10 the record	O	C	O	C	C	E	C	E	O		
+D11 ingest	O		E			E		E			
+D12 cost	O	C	O	C	C	E	C		O		
+D13 governance	O		O			E					
+D14 incidents	O	C	O	C	C	E	C				
+D15 the seat	O	C	O	C	C	E	C		O		
+D16 placement	O		O			E					
+D17 hosting	C		O			E					
+D18 setup	O	E	E		C	E					C
+D19 evidence	O	C	O	C		E					
+D20 data for learning	O		O			E					
+D23 templates	C							E		O	
+D24 messaging	O	E	O		C	E	C	E			
+D25 brief	O		E			E					
+D27 attention	O		O			E					
+D28 leases	O		O			E					
+D29 work pattern	O		E			E		E			
+D30 proof (as a Source)	O		E			E		E			

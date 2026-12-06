@@ -1,0 +1,9 @@
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 1
+
+[agents]
+builder = { kind = "builder", repo = "me/tidy" }
+e2e = { kind = "e2e", repo = "me/tidy" }
+builder-2 = { kind = "builder", reports_to = "builder", repo = "me/tidy" }

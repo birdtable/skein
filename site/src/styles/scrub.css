@@ -1,0 +1,384 @@
+/* SCRUBBER */
+#scrub {
+    position: fixed;
+    z-index: 20;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: calc(var(--scrub-h) + var(--sab));
+    padding: 0 max(var(--gut), var(--sar)) var(--sab) max(var(--gut), var(--sal));
+    background: var(--surface);
+    border-top: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+}
+#scrub {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: stretch;
+    gap: var(--s1);
+    padding-top: var(--s1);
+}
+/* touch, between a phone and a PC: the 44 px controls keep 8 px from the scrubber's edge */
+@media (pointer: coarse) and (min-width: 700px) and (max-width: 1099px) {
+    :root {
+        --scrub-h: 116px;
+    }
+    #scrub {
+        padding-top: var(--s2);
+    }
+}
+#scrub > .track {
+    width: 100%;
+}
+#scrub.past {
+    background: var(--attn-soft);
+    border-top: 2px solid var(--attn);
+}
+.srow {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 40px;
+    min-width: 0;
+}
+.mode {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 30px;
+    padding: 0 var(--s3);
+    border-radius: 999px;
+    border: 1.5px solid var(--good);
+    color: var(--good);
+    flex: none;
+    white-space: nowrap;
+}
+.mode i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: blink 1.6s ease-in-out infinite;
+}
+.mode b {
+    font: 700 var(--fs-s) var(--mono);
+    letter-spacing: 0.08em;
+}
+.mode #modesub {
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+#scrub.past .mode {
+    border-color: var(--attn);
+    background: var(--attn);
+    color: var(--surface);
+}
+#scrub.past .mode i {
+    animation: none;
+}
+#scrub.past .mode #modesub {
+    color: var(--surface);
+    font-weight: 600;
+}
+.btn.golive {
+    background: var(--attn);
+    border-color: var(--attn);
+    color: var(--surface);
+    font-weight: 700;
+}
+.speed {
+    display: flex;
+    align-items: center;
+    gap: var(--s1);
+    font-size: var(--fs-s);
+    color: var(--muted);
+    flex: none;
+}
+.speed select {
+    font: 500 var(--fs-s) var(--display);
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 34px;
+    padding: 0 var(--s1);
+}
+.presets {
+    display: flex;
+    gap: var(--s2);
+    flex: none;
+}
+.presets button {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 8px;
+    min-height: 34px;
+    min-width: 40px;
+    padding: 0 var(--s2);
+    font: 600 var(--fs-s) var(--mono);
+    cursor: pointer;
+    color: var(--fg);
+}
+.presets button[aria-pressed='true'] {
+    background: var(--action);
+    border-color: var(--action);
+    color: var(--surface);
+}
+#timemenu {
+    display: none;
+}
+.ticker {
+    flex: 1 1 200px;
+    min-width: 0;
+    font-size: var(--fs-s);
+    color: var(--muted);
+    line-height: 1.3;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+.ticker b {
+    color: var(--fg);
+    font-weight: 600;
+}
+.track {
+    position: relative;
+    flex: none;
+    height: 60px;
+    min-width: 0;
+    outline-offset: 2px;
+}
+.ovband {
+    position: relative;
+    height: 14px;
+    cursor: pointer;
+    touch-action: none;
+    overflow: hidden;
+}
+#band {
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 2px;
+    width: 100%;
+    height: 10px;
+}
+.brush {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    border: 1.5px solid var(--action);
+    background: color-mix(in srgb, var(--action) 14%, transparent);
+    border-radius: 3px;
+    cursor: grab;
+}
+.e {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 10px;
+    cursor: ew-resize;
+    z-index: 1;
+}
+.e.l {
+    left: -5px;
+}
+.e.r {
+    right: -5px;
+}
+.detail {
+    position: relative;
+    height: 26px;
+    margin-top: 4px;
+    background: var(--sunk);
+    border: 1px solid var(--line);
+    border-radius: 6px;
+    cursor: crosshair;
+    touch-action: none;
+    overflow: hidden;
+}
+#density {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+}
+.gaplabels {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+}
+.gaplab {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font: 600 var(--fs-s) var(--mono);
+    color: var(--muted);
+    pointer-events: auto;
+    overflow: hidden;
+    white-space: nowrap;
+}
+.range {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    background: color-mix(in srgb, var(--action) 22%, transparent);
+    border-left: 2px solid var(--action);
+    border-right: 3px solid var(--action);
+    cursor: grab;
+}
+.range.clipl {
+    border-left-style: dashed;
+}
+#scrub.past .range {
+    background: color-mix(in srgb, var(--attn) 26%, transparent);
+    border-color: var(--attn);
+}
+.rlab {
+    position: absolute;
+    top: 0;
+    line-height: 24px;
+    font: 600 var(--fs-s) var(--mono);
+    color: var(--fg);
+    white-space: nowrap;
+    pointer-events: none;
+    padding: 0 var(--s1);
+}
+.rlab.l {
+    left: 0;
+}
+.rlab.r {
+    right: 0;
+}
+.range.narrow .rlab.l {
+    display: none;
+}
+.range.tiny .rlab {
+    display: none;
+}
+.ticks {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    height: 16px;
+    line-height: 16px;
+    font: 500 var(--fs-s) var(--mono);
+    color: var(--muted);
+    pointer-events: none;
+}
+.ticks span {
+    position: absolute;
+    transform: translateX(-50%);
+    white-space: nowrap;
+}
+.guide {
+    top: 14px !important;
+    bottom: 16px !important;
+}
+.pphone {
+    display: none;
+}
+.ph3 {
+    margin: var(--s2) 0 0;
+    font-size: var(--fs-s);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.07em;
+}
+@media (max-width: 1279px) {
+    .speed .lbl0 {
+        display: none;
+    }
+    .ticker {
+        display: none;
+    }
+}
+@media (max-width: 1099px) {
+    .speed,
+    .presets:not(.pphone),
+    #datebtn {
+        display: none;
+    }
+    #timemenu {
+        display: inline-flex;
+    }
+    .pphone {
+        display: flex;
+    }
+    .mode #modesub {
+        display: none;
+    }
+}
+@media (max-width: 699px) {
+    #scrub {
+        flex-direction: row;
+        align-items: center;
+        gap: var(--s2);
+        padding-top: 0;
+    }
+    .srow {
+        display: contents;
+    }
+    .mode {
+        order: 0;
+    }
+    #play {
+        order: 1;
+    }
+    #scrub > .track {
+        order: 2;
+        flex: 1;
+        height: 58px;
+        width: auto;
+    }
+    #timemenu {
+        order: 3;
+    }
+    #golive {
+        order: 4;
+    }
+    #scrub.past .mode {
+        display: none;
+    }
+    .ticks span:nth-child(even) {
+        display: none;
+    }
+    #play .lbl {
+        display: none;
+    }
+    .ovband {
+        height: 12px;
+    }
+    .detail {
+        height: 30px;
+    }
+    .rlab {
+        line-height: 28px;
+    }
+}
+@media (max-width: 699px) {
+    #play,
+    #golive {
+        min-width: 44px;
+    }
+    #scrub {
+        gap: var(--s2);
+        padding-bottom: calc(var(--sab) + 8px);
+    }
+    .ticks span:nth-child(even) {
+        display: none;
+    }
+    #play .lbl {
+        display: none;
+    }
+}

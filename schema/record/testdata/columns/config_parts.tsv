@@ -1,0 +1,8 @@
+# name	type	nullable	key
+config_version_id	text	no	1
+part_kind	text	no	2
+name	text	no	3
+digest	text	yes	0
+level	text	yes	0
+mode	text	yes	0
+value_digest	text	yes	0

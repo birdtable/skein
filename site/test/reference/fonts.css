@@ -1,0 +1,8 @@
+/* The reference's fonts: the same fontsource files the binary serves, where the approved
+   mock-up asked Google Fonts. A delivery change, not a design change. */
+@import url('../../node_modules/@fontsource/ibm-plex-sans/400.css');
+@import url('../../node_modules/@fontsource/ibm-plex-sans/500.css');
+@import url('../../node_modules/@fontsource/ibm-plex-sans/600.css');
+@import url('../../node_modules/@fontsource/jetbrains-mono/400.css');
+@import url('../../node_modules/@fontsource/jetbrains-mono/500.css');
+@import url('../../node_modules/@fontsource/jetbrains-mono/700.css');

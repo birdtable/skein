@@ -1,0 +1,19 @@
+# name	type	nullable	key
+id	text	no	1
+project	text	yes	0
+agent	text	yes	0
+roster_version_id	text	yes	0
+template_name	text	yes	0
+template_version	text	yes	0
+template_digest	text	yes	0
+runtime	text	yes	0
+runtime_version	text	yes	0
+model	text	yes	0
+effort	text	yes	0
+skein_version	text	yes	0
+machine_profile	text	yes	0
+first_seen_at	integer	no	0
+last_seen_at	integer	no	0
+stored_at	text	yes	0
+# not in 12.2: the record adds it
+legacy	integer	no	0

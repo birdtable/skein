@@ -1,0 +1,11 @@
+{
+  "tabWidth": 4,
+  "printWidth": 100,
+  "semi": false,
+  "singleQuote": true,
+  "plugins": ["prettier-plugin-astro"],
+  "overrides": [
+    { "files": ["*.json", "*.md", "*.yml"], "options": { "tabWidth": 2 } },
+    { "files": "*.astro", "options": { "parser": "astro" } }
+  ]
+}

@@ -1,0 +1,3 @@
+model	from_day	currency	per_mtok_in	per_mtok_out	per_mtok_cache_read	per_mtok_cache_5m	per_mtok_cache_1h	per_search
+m-a	2026-11-01	USD	3	15	0.3	3.75	6	0.01
+m-b	2026-11-01	USD	1	5	0.1	1.25	2	NULL

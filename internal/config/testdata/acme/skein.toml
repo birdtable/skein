@@ -1,0 +1,27 @@
+# The project: who is on it and who they report to. Settings live in kinds/ and agents/.
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 12
+
+[phase]
+repo = "acme/hq"
+file = "phase.json"
+
+[teams.core]
+share = 0.25
+
+[teams.shop]
+share = 0.5
+lead  = "shop-lead"
+
+[defaults]
+effort  = "medium"
+context = 300_000
+mcp     = []
+
+[agents]
+hub         = { kind = "orchestrator", team = "core", repo = "acme/hq", summary = "Delivery: tickets in, dispatched through the leads, verified before they close." }
+shop-lead   = { kind = "lead", team = "shop", reports_to = "hub", repo = "acme/shop" }
+builder-2   = { kind = "builder", team = "shop", reports_to = "shop-lead", repo = "acme/shop" }
+web-builder = { kind = "builder", team = "shop", reports_to = "shop-lead", repo = "acme/web" }

@@ -1,0 +1,308 @@
+/* TOP BAR */
+#top {
+    position: fixed;
+    z-index: 40;
+    left: 0;
+    right: 0;
+    top: 0;
+    padding-top: var(--sat);
+    padding-left: max(var(--gut), var(--sal));
+    padding-right: max(var(--gut), var(--sar));
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+}
+.r1 {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: var(--top-h);
+    display: flex;
+    align-items: center;
+    gap: var(--s3);
+}
+.brand {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-width: 0;
+    flex: none;
+}
+.brand svg {
+    width: 28px;
+    height: 28px;
+    flex: none;
+}
+.bt {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.15;
+    min-width: 0;
+}
+.bt b {
+    font-family: var(--mono);
+    font-size: var(--fs-s);
+}
+.bt span {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    white-space: nowrap;
+}
+.bt .ph {
+    color: var(--good);
+    font-weight: 600;
+}
+.mockb {
+    flex: none;
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    min-height: 32px;
+    display: flex;
+    align-items: center;
+}
+.mockb > span {
+    font: 600 var(--fs-s) var(--mono);
+    color: var(--attn);
+    background: var(--attn-soft);
+    border: 1px solid currentColor;
+    border-radius: 999px;
+    padding: var(--s1) var(--s2);
+    white-space: nowrap;
+}
+.mockb .long {
+    display: none;
+}
+@media (min-width: 1760px) {
+    .mockb .long {
+        display: inline;
+    }
+}
+.summary {
+    flex: 0 1 auto;
+    min-width: 0;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    border: 1px solid var(--line);
+    background: var(--surface);
+    border-radius: 10px;
+    padding: var(--s1) var(--s3);
+    min-height: 36px;
+    cursor: pointer;
+    text-align: left;
+}
+.summary:hover {
+    background: var(--sunk);
+}
+.summary.on {
+    border-color: var(--action);
+}
+.summary .sx {
+    display: flex;
+    gap: 0 var(--s2);
+    min-width: 0;
+    align-items: baseline;
+}
+.summary b {
+    font: 600 var(--fs-s) var(--display);
+    white-space: nowrap;
+}
+.summary .s2 {
+    font-size: var(--fs-s);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: var(--muted);
+}
+.summary .s2::before {
+    content: '· ';
+    color: var(--muted);
+}
+.summary .w {
+    color: var(--attn);
+    font-weight: 600;
+}
+.summary .c {
+    color: var(--bad);
+    font-weight: 600;
+}
+.summary svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+    color: var(--muted);
+}
+.livebox {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    font: 500 var(--fs-s) var(--mono);
+    color: var(--good);
+    white-space: nowrap;
+    flex: none;
+}
+.livebox i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: currentColor;
+    display: block;
+    animation: blink 1.6s ease-in-out infinite;
+}
+.livebox.past {
+    color: var(--attn);
+}
+.livebox svg {
+    width: 110px;
+    height: 24px;
+    display: none;
+}
+@media (min-width: 1440px) {
+    .livebox svg {
+        display: block;
+    }
+}
+.tools {
+    flex: none;
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+}
+.tools .tg .lbl {
+    font-size: var(--fs-s);
+}
+.tr {
+    cursor: pointer;
+}
+/* the switcher can't be read: the button red, as the strip and the panel are (v48) */
+#acctbtn.down {
+    color: var(--bad);
+    border-color: var(--bad);
+}
+.warnb {
+    width: 8px;
+    height: 8px;
+    flex: none;
+    border-radius: 50%;
+    background: var(--bad);
+}
+.warnb.attn {
+    background: var(--attn);
+}
+@media (max-width: 1099px) {
+    #top {
+        flex-wrap: wrap;
+        row-gap: 0;
+    }
+    .r1 {
+        flex-basis: 100%;
+    }
+    .tools {
+        flex-basis: 100%;
+        height: var(--tools-h);
+        border-top: 1px solid var(--line);
+        margin: 0 calc(-1 * max(var(--gut), var(--sar))) 0 calc(-1 * max(var(--gut), var(--sal)));
+        padding: 0 max(var(--gut), var(--sar)) 0 max(var(--gut), var(--sal));
+        justify-content: space-between;
+    }
+    .tools .wonly {
+        display: none;
+    }
+    .tools .seg {
+        border: 0;
+        background: none;
+        padding: 0;
+        gap: var(--s2);
+    }
+    .tools .seg button {
+        min-width: 44px;
+        padding: 0 var(--s2);
+        box-shadow: none;
+        background: none;
+    }
+    .tools .seg button[aria-pressed='true'] {
+        color: var(--action);
+        font-weight: 600;
+        background: none;
+        box-shadow: none;
+    }
+    .tools .tg {
+        gap: var(--s1);
+        min-width: 44px;
+        padding: 0 var(--s2);
+        min-height: 44px;
+        border-color: transparent;
+        background: none;
+    }
+    .tools .tg:hover {
+        background: none;
+    }
+    .tools .tg[aria-pressed='true'] {
+        color: var(--action);
+        font-weight: 600;
+        background: none;
+    }
+    .tools .seg button {
+        min-height: 44px;
+    }
+    .summary {
+        margin-left: auto;
+    }
+}
+@media (max-width: 699px) {
+    .tools .tg {
+        flex-direction: column;
+    }
+    :root {
+        --gut: 12px;
+        --top-h: 60px;
+        --tools-h: 52px;
+        /* the time axis under the track keeps 8 px from the bottom edge */
+        --scrub-h: 80px;
+    }
+    .mockb,
+    .livebox {
+        display: none;
+    }
+    .bt .ph,
+    .bt .phsep {
+        display: none;
+    }
+    .bt .mockt {
+        display: inline;
+    }
+    .summary {
+        flex-direction: row;
+        padding: 0 var(--s2);
+        min-height: 0;
+        height: 44px;
+    }
+    .summary .sx {
+        flex-direction: column;
+        gap: 0;
+        line-height: 1.15;
+    }
+    .summary .s2::before {
+        content: none;
+    }
+    .summary svg {
+        display: none;
+    }
+    .tools {
+        gap: var(--s2);
+    }
+    .tools .tg .lbl {
+        line-height: 1;
+    }
+    .tools #helpbtn .lbl {
+        display: none;
+    }
+}
+.bt .mockt {
+    display: none;
+    color: var(--attn);
+    font-weight: 600;
+}

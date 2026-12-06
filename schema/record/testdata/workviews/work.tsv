@@ -1,0 +1,8 @@
+session_id	how	from_at	to_at	ticket	source_id	at_offset
+m1	dispatch	1795133100000	1795137000000	acme/acme#1	1	101
+m1	branch	1795133100000	1795135800000	acme/acme#2	1	102
+m1	branch	1795135800000	NULL	acme/acme#2	1	103
+m1	pr-link	1795136400000	1795137600000	acme/acme#3	1	104
+m1	dispatch	1795137000000	NULL	acme/acme#4	1	105
+h1	pr-link	1795132800000	NULL	acme/acme#5	1	106
+h1	branch	1795132800000	NULL	acme/acme#6	1	107

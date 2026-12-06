@@ -1,0 +1,4 @@
+id	call_id	session_id	at	tool	result_bytes	spawned_session_id	source_id	at_offset
+x1	k2	m1	1795134540000	Agent	500	sa1	1	501
+x2	k10	sa1	1795135140000	Agent	200	sa2	1	502
+x3	k3	m1	1795136160000	Read	100	NULL	1	503

@@ -1,0 +1,142 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// rootFleet is two registered projects, alpha and beta, each in a folder of its
+// own, and a folder that holds no roster. Two, so each step of the order is
+// told from the next by the roster the plan names.
+type rootFleet struct {
+	env                  map[string]string
+	alpha, beta, nowhere string
+}
+
+func newRootFleet(t *testing.T) rootFleet {
+	t.Helper()
+	_, env, _ := grown(t)
+	f := rootFleet{env: env, alpha: t.TempDir(), beta: t.TempDir(), nowhere: t.TempDir()}
+	for name, dir := range map[string]string{"alpha": f.alpha, "beta": f.beta} {
+		if r := clitest.RunIn(t, dir, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
+			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
+		}
+		if r := clitest.RunIn(t, dir, env, "projects", "add", name, filepath.Join(dir, "skein.toml"), "--apply"); r.Code != 0 {
+			t.Fatalf("add %s: exit %d:\n%s", name, r.Code, r.Out())
+		}
+	}
+	return f
+}
+
+func (f rootFleet) roster(name string) string {
+	return filepath.Join(map[string]string{"alpha": f.alpha, "beta": f.beta}[name], "skein.toml")
+}
+
+// plan runs plan in dir with extra variables, as the order's rows do.
+func (f rootFleet) plan(t *testing.T, dir string, vars map[string]string, args ...string) clitest.Result {
+	t.Helper()
+	env := map[string]string{}
+	for k, v := range f.env {
+		env[k] = v
+	}
+	for k, v := range vars {
+		env[k] = v
+	}
+	return clitest.RunIn(t, dir, env, append([]string{"plan"}, args...)...)
+}
+
+// Each step of the order wins over the one after it, through the binary,
+// and the plan's first line names the roster it used (hard rule 12):
+// --file, --project, SKEIN_FILE, SKEIN_PROJECT, the folder's skein.toml.
+//
+// What it costs when this fails: a command meant for one fleet runs on
+// another, and an agent of the wrong project is started or stopped.
+func TestTheRosterIsChosenInTheOrderTheCodeSays(t *testing.T) {
+	t.Parallel()
+	f := newRootFleet(t)
+	rows := []struct {
+		name string
+		dir  string
+		vars map[string]string
+		args []string
+		want string
+	}{
+		{"--file over --project", f.nowhere, nil, []string{"--file", f.roster("beta"), "--project", "alpha"}, "plan beta:"},
+		{"--project over SKEIN_FILE", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta")}, []string{"--project", "alpha"}, "plan alpha:"},
+		{"SKEIN_FILE over SKEIN_PROJECT", f.nowhere, map[string]string{"SKEIN_FILE": f.roster("beta"), "SKEIN_PROJECT": "alpha"}, nil, "plan beta:"},
+		{"SKEIN_PROJECT over the folder's skein.toml", f.beta, map[string]string{"SKEIN_PROJECT": "alpha"}, nil, "plan alpha:"},
+		{"the folder's skein.toml", f.beta, nil, nil, "plan beta:"},
+	}
+	for _, c := range rows {
+		if r := f.plan(t, c.dir, c.vars, c.args...); r.Code != 0 || !strings.Contains(r.Out(), c.want) {
+			t.Errorf("%s: exit %d, want 0 and %q:\n%s", c.name, r.Code, c.want, r.Out())
+		}
+	}
+}
+
+// With one project registered and no skein.toml in the folder, that project
+// is the roster and stderr says it was the only one.
+//
+// What it costs when this fails: a command run away from any fleet picks
+// nothing, or picks a project with no word.
+func TestTheOneRegisteredProjectIsTheRosterAndSaysSo(t *testing.T) {
+	t.Parallel()
+	_, env, _ := grown(t)
+	dir, away := t.TempDir(), t.TempDir()
+	for _, args := range [][]string{{"init", "--project", "alpha", "--repo", "me/alpha", "--apply"}, {"projects", "add", "alpha", filepath.Join(dir, "skein.toml"), "--apply"}} {
+		if r := clitest.RunIn(t, dir, env, args...); r.Code != 0 {
+			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
+		}
+	}
+	if r := clitest.RunIn(t, away, env, "plan"); r.Code != 0 || !strings.Contains(r.Out(), "plan alpha:") || !strings.Contains(r.Out(), "project alpha, the only one registered") {
+		t.Errorf("the only project: exit %d:\n%s", r.Code, r.Out())
+	}
+}
+
+// An unregistered --project is a usage error that says so, and a registry
+// that cannot be read ends failed and says so, the roster never guessed.
+//
+// What it costs when this fails: a mistyped project name runs on whatever
+// roster is nearest, or an unreadable registry reads as no projects.
+func TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69(t *testing.T) {
+	t.Parallel()
+	f := newRootFleet(t)
+	if r := f.plan(t, f.alpha, nil, "--project", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered project") {
+		t.Errorf("--project ghost: exit %d, want usage naming it:\n%s", r.Code, r.Out())
+	}
+	reg := filepath.Join(stateOf(f.env), registry.FileName)
+	if err := os.Remove(reg); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Mkdir(reg, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if r := f.plan(t, f.nowhere, nil, "--project", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the project registry") {
+		t.Errorf("an unreadable registry: exit %d, want failed saying so:\n%s", r.Code, r.Out())
+	}
+}
+
+// On main today, skein run from a subfolder of a fleet finds no
+// skein.toml and ends not ready, naming the fleets skein knows. When a fix
+// finds the project from the subfolder, this row flips to that project's plan.
+//
+// What it costs when this fails: the fix lands with nothing to show it did,
+// or the lines that name a fleet stop reaching a person who is lost.
+func TestFromASubfolderMainFindsNoProjectAndNamesTheFleets(t *testing.T) {
+	t.Parallel()
+	f := newRootFleet(t)
+	sub := filepath.Join(f.alpha, "sub")
+	if err := os.Mkdir(sub, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	r := f.plan(t, sub, nil)
+	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "no skein.toml in") || !strings.Contains(r.Out(), "name one of the fleets skein knows:") || !strings.Contains(r.Out(), "skein plan --project alpha") || !strings.Contains(r.Out(), "skein plan --project beta") {
+		t.Errorf("a subfolder run: exit %d, want not ready naming both fleets (a fix that finds the project flips this):\n%s", r.Code, r.Out())
+	}
+}

@@ -1,0 +1,20 @@
+---
+// The popovers: the projects, the time, the accounts (read-only), the legend. The approved mock-up's markup, as it is (site/test/reference/view.html).
+---
+
+<div class="pop" id="pop-proj" role="dialog" aria-label="Projects" hidden>
+  <div class="phd"><h2>Projects</h2><button type="button" class="btn ico" data-closepop aria-label="Close">×</button></div>
+  <div class="pbd"><ul class="plist" id="projlist"></ul></div>
+</div>
+<div class="pop" id="pop-time" role="dialog" aria-label="Time" hidden>
+  <div class="phd"><h2>Time</h2><button type="button" class="btn ico" data-closepop aria-label="Close">×</button></div>
+  <div class="pbd"><div class="presets pphone" role="group" aria-label="Window length"><button type="button" data-win="30m">30m</button><button type="button" data-win="1h">1h</button><button type="button" data-win="4h">4h</button><button type="button" data-win="24h">24h</button><button type="button" data-win="7d">7d</button><button type="button" data-win="30d">30d</button></div><label class="speed pphone">Speed <select id="speed2"><option value="1">1×</option><option value="10">10×</option><option value="60" selected>60×</option><option value="600">600×</option></select></label><h3 class="ph3">Day</h3><ul class="plist" id="daylist"></ul></div>
+</div>
+<div class="pop" id="pop-acct" role="dialog" aria-label="Accounts" hidden>
+  <div class="phd"><h2>Accounts, from claude-swap</h2><button type="button" class="btn ico" data-closepop aria-label="Close">×</button></div>
+  <div class="pbd"><p class="note">Switching at 90%, cswap's own setting · read from cswap 0.27.1 just now</p><div id="acs"></div></div>
+</div>
+<div class="pop wide" id="pop-help" role="dialog" aria-label="Legend" hidden>
+  <div class="phd"><h2>Legend</h2><button type="button" class="btn ico" data-closepop aria-label="Close">×</button></div>
+  <div class="pbd" id="helpbody"></div>
+</div>

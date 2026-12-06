@@ -1,0 +1,15 @@
+# The agents this project has, for skein. The README's "How it works" says what goes in each file.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 4
+
+[teams.core]
+share = 1.0
+lead  = "lead"
+
+[agents]
+lead      = { kind = "lead", team = "core", repo = "me/tidy" }
+builder   = { kind = "builder", team = "core", reports_to = "lead", repo = "me/tidy" }
+builder-2 = { kind = "builder", team = "core", reports_to = "lead", repo = "me/tidy" }
+e2e       = { kind = "e2e", team = "core", reports_to = "lead", repo = "me/tidy" }

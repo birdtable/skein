@@ -1,0 +1,2 @@
+go test fuzz v1
+string("\vE2E (a):proven 0")

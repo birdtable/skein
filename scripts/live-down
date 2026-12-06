@@ -1,0 +1,65 @@
+#!/bin/sh
+# A live check's processes, saved by pid when it starts and stopped by those pids when it
+# ends. Never by a pattern: a kill by name from one check reached other agents' jobs on the
+# whole machine, so this script takes numbers only and refuses anything else (#806).
+#
+#   scripts/live-down save FILE PID...   note each process, with the time it started
+#   scripts/live-down stop FILE          ask each saved process to end (TERM), only the ones
+#                                        still the process that was saved, then forget the file
+#
+# The start time is saved beside the pid, so a pid the machine has since given to another
+# process is left alone.
+set -eu
+
+usage() {
+	echo "usage: scripts/live-down save FILE PID... | stop FILE" >&2
+	exit 2
+}
+
+started() { ps -o lstart= -p "$1" 2>/dev/null | sed 's/^ *//; s/ *$//'; }
+
+[ $# -ge 2 ] || usage
+cmd=$1
+file=$2
+shift 2
+
+case $cmd in
+save)
+	[ $# -ge 1 ] || usage
+	for pid in "$@"; do
+		case $pid in
+		'' | *[!0-9]*)
+			echo "live-down: '$pid' is not a pid; it takes numbers, never a name or a pattern" >&2
+			exit 2
+			;;
+		esac
+		when=$(started "$pid")
+		if [ -z "$when" ]; then
+			echo "live-down: no process $pid to save" >&2
+			exit 1
+		fi
+		printf '%s\t%s\n' "$pid" "$when" >>"$file"
+	done
+	;;
+stop)
+	[ $# -eq 0 ] || usage
+	[ -f "$file" ] || {
+		echo "live-down: $file does not exist; nothing was saved" >&2
+		exit 1
+	}
+	while IFS="	" read -r pid when; do
+		[ -n "$pid" ] || continue
+		now=$(started "$pid")
+		if [ -z "$now" ]; then
+			echo "live-down: $pid already ended"
+		elif [ "$now" != "$when" ]; then
+			echo "live-down: $pid is another process now (started $now, saved $when); left alone"
+		else
+			kill -TERM "$pid"
+			echo "live-down: $pid asked to end"
+		fi
+	done <"$file"
+	rm -f "$file"
+	;;
+*) usage ;;
+esac

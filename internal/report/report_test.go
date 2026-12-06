@@ -1,0 +1,287 @@
+package report
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/watch"
+)
+
+var (
+	since = time.Date(2026, 10, 20, 18, 0, 0, 0, time.UTC)
+	now   = time.Date(2026, 10, 21, 7, 30, 0, 0, time.UTC)
+)
+
+func at(h, m int) time.Time { return time.Date(2026, 10, 21, h, m, 0, 0, time.UTC) }
+
+// The binary wires the reader (cmd/skein/wire_transcript.go).
+func init() { //nolint:gochecknoinits // as the binary does
+	spec.RegisterTranscripts(transcript.Reader{})
+	spec.RegisterVerdicts(runlog.Reader)
+}
+
+func e(t time.Time, agent, kind string, data map[string]any) spool.Event {
+	return spool.Event{V: 1, TS: t, Project: "acme", Agent: agent, Kind: kind, Src: "hook", Data: data}
+}
+
+// night is a made-up night of the acme fleet: run logs, one E2E
+// transcript, and the spool's events.
+func night(t *testing.T) Inputs {
+	t.Helper()
+	fh, err := os.Open("testdata/e2e.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer fh.Close()
+	p := transcript.NewParser("testdata/e2e.jsonl")
+	if err := p.Feed(fh); err != nil {
+		t.Fatal(err)
+	}
+	e2e := p.File()
+	return Inputs{
+		Project: "acme", Since: since, Now: now,
+		Agents: []Agent{
+			{Name: "hub", Kind: "lead", Parent: "operator", State: contract.Idle, TranscriptErr: "no binding"},
+			{Name: "shop-lead", Kind: "lead", Parent: "hub", State: contract.Idle, TranscriptErr: "no binding"},
+			{Name: "builder-2", Kind: "builder", Parent: "shop-lead", State: contract.WaitingOnYou, Note: "permission prompt", TranscriptErr: "no binding",
+				ConfigFields: []string{"context (restart, resume)"}},
+			{Name: "builder-3", Kind: "builder", Parent: "shop-lead", State: contract.StoppedUnexpectedly, TranscriptErr: "no binding"},
+			{Name: "e2e", Kind: "e2e", Parent: "shop-lead", State: contract.Idle, Transcript: e2e},
+		},
+		Logs: map[string]string{
+			"docs/runs/shop/2026-10-20.md": "E2E (e2e): waiting shop#41 — the box is busy\nE2E (e2e): proven shop#40 at 1a2b3c4 — checkout, 14 steps\n",
+			"docs/runs/shop/2026-10-21.md": "- 03:12 E2E (e2e): proven shop#41 at 3f2a9c1 — checkout, 14 steps\nE2E (e2e): waiting shop#44 — needs the staging seed\n",
+			"docs/runs/2026-10-01.md":      "E2E (e2e): failed shop#1 at aaaaaaa — long ago\n",
+		},
+		Events: spool.Read{Events: []spool.Event{
+			e(at(0, 5), "builder-3", spool.SessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
+			e(at(0, 40), "builder-3", spool.TurnError, map[string]any{"error": "rate_limit"}),
+			e(at(1, 0), "builder-2", spool.SessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
+			e(at(1, 20), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
+			e(at(1, 25), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
+			e(at(1, 30), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "allow"}),
+			e(at(2, 0), "builder-2", spool.SessionStart, map[string]any{"source": "compact", "config": "3f2a9c1d0e4b"}),
+			e(at(2, 10), "builder-2", spool.SessionStart, map[string]any{"source": "resume", "config": "9c1d044e7f21"}),
+			e(at(2, 40), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(2, 40), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "ntfy"}),
+			e(at(2, 50), "hub", spool.MessageSent, map[string]any{"to": "shop-lead [ref]", "text": "Not blocked: it is waiting on a build"}),
+			e(at(3, 30), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "y", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(3, 35), "hub", spool.MessageSent, map[string]any{"to": "shop-lead"}),
+			e(at(4, 30), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "z", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(3, 0), "builder-3", spool.QueueHeld, map[string]any{"why": "cap 6 reached"}),
+			e(at(3, 1), "builder-3", spool.QueueHeld, nil),
+			e(at(3, 25), "builder-3", spool.QueueAdmitted, nil),
+			e(at(4, 0), "e2e", spool.QueueHeld, map[string]any{"why": "the heavy-test slot is held by builder-2"}),
+			e(at(4, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(400 << 20)}),
+			e(at(5, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(600 << 20)}),
+		}, Torn: 1},
+		Runs:     []string{`{"ts":"2026-10-21T02:10:00Z","text":"restarted builder-2: config 3f2a9c1 → 9c1d044 (context 300,000 → 400,000), resumed"}`, `{"text":"restarted hub: config 0000000 → 1111111"}`},
+		Findings: []watch.Finding{{Agent: "builder-2", Kind: watch.WaitingPermission, Since: at(6, 48), Lead: "shop-lead", Operator: true, Detail: "permission prompt"}},
+		Fields: func(agent, _, _ string) []string {
+			if agent == "builder-2" {
+				return []string{"context (restart, resume)"}
+			}
+			return nil
+		},
+	}
+}
+
+// The morning report over a made-up night: needs-you first with its
+// minutes, E2E's proof of record with a later verdict replacing an earlier,
+// then failures, stalls, refusals, restarts with their hashes, tokens and
+// RAM per role and queue waits, as a golden Markdown file and a golden JSON
+// one.
+//
+// What it costs when this fails: the operator reads twenty logs to find the
+// one agent that waited all night on a yes.
+func TestGoldenMorningReport(t *testing.T) {
+	r := Build(night(t))
+	md := Markdown(r)
+	golden(t, "night.md", md)
+	b, _ := json.MarshalIndent(r, "", "  ")
+	golden(t, "night.json", string(b)+"\n")
+
+	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00\n\n## Needs you: 1 item, about 2 minutes") {
+		t.Errorf("the report does not lead with what needs the operator:\n%s", md[:200])
+	}
+	if len(r.E2E.Proven) != 3 || r.E2E.Proven[0].Subject != "shop#41" || r.E2E.Proven[0].SHA != "3f2a9c1" || r.E2E.Proven[2].Subject != "shop#43" {
+		t.Errorf("proven: %+v", r.E2E.Proven)
+	}
+	if len(r.E2E.Failed) != 1 || r.E2E.Failed[0].Subject != "shop#42" || r.E2E.Failed[0].At.IsZero() {
+		t.Errorf("failed, read from the e2e role's message: %+v", r.E2E.Failed)
+	}
+	if len(r.E2E.Waiting) != 1 || r.E2E.Waiting[0].Subject != "shop#44" {
+		t.Errorf("waiting: %+v", r.E2E.Waiting)
+	}
+	if len(r.Restarts) != 2 || r.Restarts[0].From != "3f2a9c1d0e4b" || r.Restarts[0].To != "9c1d044e7f21" || r.Restarts[1].Agent != "hub" {
+		t.Errorf("restarts: %+v", r.Restarts)
+	}
+	if len(r.Refusals) != 1 || r.Refusals[0].Count != 2 {
+		t.Errorf("refusals: %+v", r.Refusals)
+	}
+	var e2e Role
+	for _, x := range r.Roles {
+		if x.Role == "e2e" {
+			e2e = x
+		}
+	}
+	if e2e.Tokens.CacheRead != 50000 || e2e.RAMPeak == nil || *e2e.RAMPeak != 600<<20 {
+		t.Errorf("the e2e role, its night only: %+v", e2e)
+	}
+	if len(r.QueueWaits) != 2 || r.QueueWaits[0].Admitted == nil || r.QueueWaits[1].Admitted != nil {
+		t.Errorf("queue: %+v", r.QueueWaits)
+	}
+}
+
+// A night with nothing read says so in every section, never an empty
+// "all fine".
+func TestAnEmptyNightSaysWhatWasNotRead(t *testing.T) {
+	r := Build(Inputs{Project: "acme", Since: since, Now: now, EventsErr: "the state folder could not be read", LogsErr: []string{"skein.toml has no [runs]"},
+		Agents: []Agent{{Name: "hub", Kind: "lead", State: contract.Unknown, TranscriptErr: "no binding"}}})
+	md := Markdown(r)
+	for _, want := range []string{"Needs you: 0 items, about 0 minutes", "Nothing.", "No verdict in the run logs", "## Not read", "the spool: the state folder", "the run logs: skein.toml has no [runs]", "RAM per role: no resource sample", "| lead | hub (transcript unread: hub) | 0 |"} {
+		if !strings.Contains(md, want) {
+			t.Errorf("lacks %q:\n%s", want, md)
+		}
+	}
+}
+
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", "golden", name)
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("%v (make goldens writes it)", err)
+	}
+	if got != string(want) {
+		t.Errorf("%s is not what is printed now (make goldens writes it again):\n--- got\n%s\n--- want\n%s", name, got, want)
+	}
+}
+
+// An agent at Claude's trust dialog is one item for the operator,
+// under Needs you, and no stall; a stall names its agent once.
+//
+// What it costs when this fails: the morning report lists one dialog
+// twice, the second time as a stall a person goes looking into, and every
+// stall reads "builder: still builder ...".
+func TestTheTrustDialogIsListedOnceUnderNeedsYou(t *testing.T) {
+	r := Build(Inputs{Project: "acme", Since: since, Now: now, Findings: []watch.Finding{
+		{Agent: "builder", Kind: watch.WaitingTrust, Operator: true, Detail: "trust this folder: /box/acme/repos/shop"},
+		{Agent: "hub", Kind: watch.Stalled, Since: at(7, 0)},
+	}})
+	if len(r.NeedsYou) != 1 || r.NeedsYou[0].Kind != watch.WaitingTrust {
+		t.Errorf("needs you: %+v", r.NeedsYou)
+	}
+	if len(r.Stalls) != 1 || r.Stalls[0].Agent != "hub" || r.Stalls[0].What != "still "+watch.Stalled+" for 30m" {
+		t.Errorf("stalls: %+v", r.Stalls)
+	}
+}
+
+// A message whose text can no longer be read back from
+// its transcript is a verdict the report did not see, and says so, never a
+// message that held none.
+func TestAMessageNoLongerReadableIsSaidUnread(t *testing.T) {
+	in := night(t)
+	gone := &transcript.File{Path: filepath.Join(t.TempDir(), "gone.jsonl"),
+		Sent: []transcript.Sent{{At: at(3, 0), To: "hub", Key: "0123abcd"}}}
+	in.Agents = append(in.Agents, Agent{Name: "e2e-2", Kind: "e2e", Parent: "shop-lead", State: contract.Idle, Transcript: gone})
+	r := Build(in)
+	if !strings.Contains(strings.Join(r.Unread, "\n"), "1 message from e2e-2 could not be read again for its verdicts") {
+		t.Errorf("unread %q, want the message from e2e-2 that could not be read", r.Unread)
+	}
+}
+
+// A run log's line that opens as an E2E verdict and does not read as
+// one is named among what the report did not read, with its log, so a
+// proof written wrong is seen, never dropped.
+//
+// What it costs when this fails: "E2E (e2e): proved shop#41" is no verdict,
+// and the report says nothing of it.
+func TestARejectedVerdictLineIsSaidUnread(t *testing.T) {
+	r := Build(Inputs{Project: "acme", Since: since, Now: now, Logs: map[string]string{"docs/runs/2026-10-21.md": "E2E (e2e): proven shop#40 at 3f2a9c1\nE2E (e2e): proved shop#41\nE2E (e2e): maybe shop#42\n"}})
+	if len(r.E2E.Proven) != 1 || !slices.Contains(r.Unread, "2 lines of docs/runs/2026-10-21.md open as an E2E verdict and do not read as one") {
+		t.Errorf("proven %+v, unread %q", r.E2E.Proven, r.Unread)
+	}
+}
+
+// One night had three failed verdicts, on hyphenated
+// subjects, and the report said "Failures: None". Each reads whole, and a
+// failed one is under Failures, a waiting one in the E2E count.
+//
+// What it costs when this fails: the operator reads "Failures: None" beside
+// three failed proofs.
+func TestFailedVerdictsOnHyphenatedSubjectsAreFailuresAndNeedsYouIsUnchanged(t *testing.T) {
+	in := Inputs{Project: "acme", Since: since, Now: now, Logs: map[string]string{"docs/runs/2026-10-21.md": strings.Join([]string{
+		"E2E (e2e): failed acme-web#471 response shape — the list drops a row",
+		"E2E (e2e): failed builder-adapter#60 at 3f2a9c1 — token refresh",
+		"E2E (e2e): failed shop-service#120 at 3f2a9c1-- the seed is stale",
+		"E2E (e2e): proven acme-catalog-api#255 at 77aa001 —checkout, 14 steps",
+		"E2E (e2e): waiting acme-label-api#82 the box is busy",
+	}, "\n") + "\n"}}
+	r := Build(in)
+	var failed []string
+	for _, v := range r.E2E.Failed {
+		failed = append(failed, v.Subject)
+	}
+	if want := []string{"acme-web#471", "builder-adapter#60", "shop-service#120"}; !slices.Equal(failed, want) {
+		t.Errorf("failed subjects %v, want %v", failed, want)
+	}
+	if len(r.E2E.Proven) != 1 || r.E2E.Proven[0].Subject != "acme-catalog-api#255" || r.E2E.Proven[0].SHA != "77aa001" || r.E2E.Proven[0].Note != "checkout, 14 steps" {
+		t.Errorf("proven: %+v", r.E2E.Proven)
+	}
+	if len(r.E2E.Waiting) != 1 || r.E2E.Waiting[0].Subject != "acme-label-api#82" || r.E2E.Waiting[0].Note != "the box is busy" {
+		t.Errorf("waiting: %+v", r.E2E.Waiting)
+	}
+	if len(r.Failures) != 3 || !strings.Contains(r.Failures[0].What, "failed E2E acme-web#471") || !strings.Contains(r.Failures[0].What, "(10 min)") {
+		t.Errorf("failures: %+v", r.Failures)
+	}
+	if md := Markdown(r); !strings.Contains(md, "## Needs you: 0 items") || !strings.Contains(md, "waiting for E2E 1 (1 min)") {
+		t.Errorf("Needs you stays as NeedOf gives it, and the waiting count has its minutes:\n%s", md)
+	}
+}
+
+// The report counts the stall notices each lead was told, the replies, and those saying "not
+// blocked". A reply whose text the spool did not keep is unread, never "not blocked", since an
+// unread reply is not a no; a notice to a channel that is no roster agent is no lead's; a notice
+// nobody answered is a notice only.
+//
+// What it costs when this fails: the stall detector's false alarms cannot be told from its
+// true ones, so nobody can tell whether a change to it helped.
+func TestTheReportCountsStallNoticesAndTheLeadsNotBlockedReplies(t *testing.T) {
+	r := Build(night(t))
+	want := []StallNotices{{Lead: "hub", Notices: 3, Answered: 2, NotBlocked: 1, Unread: 1}}
+	if !slices.Equal(r.StallNotices, want) {
+		t.Errorf("stall notices: %+v; want %+v", r.StallNotices, want)
+	}
+	md := Markdown(r)
+	if !strings.Contains(md, "- hub: 3 notices, 2 answered, 1 \"not blocked\", 1 reply unread\n") {
+		t.Errorf("the Markdown does not say it:\n%s", md)
+	}
+}
+
+// With no verdict reader wired the report reads no verdict and says so: none is never 0 proven.
+func TestAReportWithNoVerdictReaderSaysItReadNone(t *testing.T) { //nolint:paralleltest // serial: it unwires the build's verdict reader, which the other tests read
+	t.Cleanup(spec.RegisterVerdicts(nil))
+	since := time.Date(2026, 10, 21, 22, 0, 0, 0, time.UTC)
+	r := Build(Inputs{Project: "acme", Since: since, Now: since.Add(10 * time.Hour),
+		Logs: map[string]string{"docs/runs/2026-10-21.md": "E2E (e2e): proven shop#40 at 3f2a9c1\n"}})
+	if len(r.E2E.Proven) != 0 || !slices.Contains(r.Unread, "the E2E verdicts: the E2E verdict reader: not registered") {
+		t.Errorf("proven %v, unread %q: want none proven and the reader said missing", r.E2E.Proven, r.Unread)
+	}
+}

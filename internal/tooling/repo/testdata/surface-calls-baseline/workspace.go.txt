@@ -1,0 +1,15 @@
+workspace.go formation.Agent
+workspace.go gitread.Absent
+workspace.go gitread.Branch
+workspace.go gitread.Clone
+workspace.go gitread.Default
+workspace.go gitread.FetchIfOld
+workspace.go gitread.File
+workspace.go gitread.Folder
+workspace.go gitread.Found
+workspace.go gitread.Included
+workspace.go gitread.Look
+workspace.go gitread.Missing
+workspace.go gitread.WorktreeElse
+workspace.go gitread.WorktreeOfMain
+workspace.go gitread.Worktrees

@@ -1,0 +1,25 @@
+# A made-up fleet whose teams keep their run logs in their leads' repos (G-141, R7).
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 6
+
+[runs]
+repo = "acme/hq"
+
+[teams.shop]
+share = 0.5
+lead  = "shop-lead"
+runs  = { repo = "acme/shop" }
+
+[teams.web]
+share = 0.25
+lead  = "web-lead"
+runs  = { repo = "acme/web", dir = "logs" }
+
+[agents]
+hub         = { kind = "lead", repo = "acme/hq" }
+shop-lead   = { kind = "lead", team = "shop", reports_to = "hub", repo = "acme/shop" }
+shop-e2e    = { kind = "builder", team = "shop", reports_to = "shop-lead", repo = "acme/shop" }
+web-lead    = { kind = "lead", team = "web", reports_to = "hub", repo = "acme/web" }
+web-e2e     = { kind = "builder", team = "web", reports_to = "web-lead", repo = "acme/web" }

@@ -1,0 +1,4 @@
+{"schema":2,"at":"2026-01-01T00:00:00Z","project":"acme","agent":"hub","action":"cloned","reason":"me/acme into repos/me/acme from https://github.com/me/acme, with the machine's git login","by":"legacy-fixture"}
+{"schema":2,"at":"2026-01-01T00:00:00Z","project":"acme","agent":"hub","action":"worktree","reason":"agents/hub on skein/hub, from what origin has once cloned","by":"legacy-fixture"}
+{"schema":2,"at":"2026-01-01T00:00:00Z","project":"acme","agent":"hub","action":"started","reason":"declared, not running; fresh: it has no session yet; trusted /legacy/home/data/skein/acme/repos/me/acme first; trusted /legacy/home/state/skein/acme/agents/hub/scratch first","by":"legacy-fixture","config":"ed4b1b17f3cb","session":"00000000-0000-4000-8000-000000000001"}
+{"schema":2,"at":"2026-01-01T00:00:00Z","project":"acme","agent":"builder","action":"queued","reason":"waits for its parent hub to be at its prompt","by":"legacy-fixture"}

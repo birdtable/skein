@@ -1,0 +1,34 @@
+#!/bin/sh
+# A stand-in for the Codex CLI in skein's tests. It starts nothing and reads
+# nothing of the machine's: it prints the version, the login status and a
+# recorded headless run, and refuses every other call.
+#
+#   CODEX_HOME, else $HOME/.codex   the home, as codex reads it
+#   <home>/fake-login, else FAKE_CODEX_LOGIN   chatgpt, apikey or none (chatgpt)
+#   FAKE_CODEX_VERSION              what --version prints (0.46.0)
+#   FAKE_CODEX_STREAM               the run's JSON lines (testdata/stream.jsonl
+#                                   beside this folder)
+#   FAKE_CODEX_LOG                  a file each call appends its home and words to
+#
+# A run is `exec --json <prompt>`; a resume is `exec --json resume <id> <prompt>`,
+# whose stream names <id> as its thread.
+home="${CODEX_HOME:-$HOME/.codex}"
+here=$(cd "$(dirname "$0")" && pwd)
+stream="${FAKE_CODEX_STREAM:-$here/../stream.jsonl}"
+login="${FAKE_CODEX_LOGIN:-chatgpt}"
+[ -f "$home/fake-login" ] && login=$(cat "$home/fake-login")
+[ -n "$FAKE_CODEX_LOG" ] && echo "${CODEX_HOME:-default} $*" >> "$FAKE_CODEX_LOG"
+case "$*" in
+  "--version") echo "codex-cli ${FAKE_CODEX_VERSION:-0.46.0}"; exit 0 ;;
+  "login status")
+    case "$login" in
+      chatgpt) echo "Logged in using ChatGPT"; exit 0 ;;
+      apikey) echo "Logged in using an API key"; exit 0 ;;
+      *) echo "Not logged in"; exit 1 ;;
+    esac ;;
+  "exec --json resume "?*" "*)
+    id="$4"
+    sed "s/\"thread_id\":\"[^\"]*\"/\"thread_id\":\"$id\"/" "$stream"; exit 0 ;;
+  "exec --json "?*) cat "$stream"; exit 0 ;;
+  *) echo "the fake codex refuses: $*" >&2; exit 64 ;;
+esac

@@ -1,0 +1,166 @@
+{
+  "schema": 1,
+  "at": "2026-10-21T13:00:00Z",
+  "machine": {
+    "running": 2,
+    "cap": 12,
+    "config": "read",
+    "configFile": "$TESTDATA/machine.toml",
+    "pressure": "normal",
+    "ramBytes": 68719476736,
+    "cores": 10,
+    "usedBytes": null,
+    "swapBytes": 0,
+    "cpuPct": null,
+    "rest": null,
+    "cpuSeries": null,
+    "source": "machine"
+  },
+  "accounts": [
+    {
+      "name": "account-1",
+      "sessionPct": 12,
+      "weekPct": 48,
+      "sessionReset": "2026-10-21T15:00:00.123456Z",
+      "weekReset": "2026-10-24T08:00:00Z",
+      "readAt": "2026-10-21T09:00:00.5Z",
+      "active": false,
+      "source": "accounts",
+      "scoped": [],
+      "scopedUnread": null,
+      "binds": null
+    },
+    {
+      "name": "work",
+      "sessionPct": 93,
+      "weekPct": 71,
+      "sessionReset": "2026-10-21T14:10:00Z",
+      "weekReset": "2026-10-23T08:00:00Z",
+      "readAt": "2026-10-21T08:56:40Z",
+      "active": true,
+      "source": "accounts",
+      "scoped": [],
+      "scopedUnread": null,
+      "binds": null
+    },
+    {
+      "name": "account-3",
+      "sessionPct": null,
+      "weekPct": null,
+      "sessionReset": null,
+      "weekReset": null,
+      "readAt": null,
+      "active": false,
+      "source": "accounts",
+      "scoped": [],
+      "scopedUnread": null,
+      "binds": null
+    }
+  ],
+  "switchPct": 85,
+  "projects": [
+    {
+      "name": "acme",
+      "path": "/p/acme/",
+      "status": "ok",
+      "phase": {
+        "name": "building",
+        "since": "2026-10-19T11:00:00Z",
+        "source": "git"
+      },
+      "running": 2,
+      "total": 4,
+      "needsYou": 1,
+      "failed": 0,
+      "heartbeat": 0.4,
+      "tokensToday": 1372,
+      "lastActivity": "2026-10-21T12:59:30Z",
+      "accounts": [
+        "work"
+      ],
+      "resources": {
+        "memMean": null,
+        "memP95": null,
+        "memPeak": null,
+        "cpuMean": 85.8,
+        "cpuP95": 85.8,
+        "samples": 2,
+        "thin": true,
+        "source": "proc"
+      },
+      "working": 1,
+      "turns": null
+    },
+    {
+      "name": "tidy",
+      "path": "/p/tidy/",
+      "status": "ok",
+      "phase": {
+        "name": "building",
+        "since": null,
+        "source": "roster"
+      },
+      "running": 0,
+      "total": 2,
+      "needsYou": 0,
+      "failed": 0,
+      "heartbeat": 0,
+      "tokensToday": 0,
+      "lastActivity": null,
+      "accounts": [],
+      "resources": null,
+      "working": 0,
+      "turns": null
+    },
+    {
+      "name": "gone",
+      "path": "/p/gone/",
+      "status": "missing",
+      "phase": null,
+      "running": 0,
+      "total": 0,
+      "needsYou": 0,
+      "failed": 0,
+      "heartbeat": null,
+      "tokensToday": null,
+      "lastActivity": null,
+      "accounts": [],
+      "resources": null,
+      "working": null,
+      "turns": null
+    }
+  ],
+  "needsYou": [
+    {
+      "project": "acme",
+      "agent": "shop-lead",
+      "kind": "question",
+      "since": "2026-10-21T12:48:00Z",
+      "what": "waiting on an answer",
+      "headline": "",
+      "title": ""
+    }
+  ],
+  "unread": [
+    {
+      "what": "account-3's usage",
+      "source": "accounts",
+      "why": "the usage row is for another account in this slot"
+    },
+    {
+      "what": "project gone",
+      "source": "registry",
+      "why": "/nowhere/skein.toml is not there any more"
+    },
+    {
+      "what": "the machine",
+      "source": "machine",
+      "why": "memory in use: macOS gives it only through the Mach host calls"
+    },
+    {
+      "what": "the machine's CPU and the rest of the machine",
+      "source": "machine",
+      "why": "the machine is not sampled"
+    }
+  ]
+}

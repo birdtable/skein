@@ -1,0 +1,6 @@
+# The old plain runtime beside the [runtime.claude] table: TOML refuses the file.
+project = "acme"
+runtime = "claude"
+
+[runtime.claude]
+permission_mode = "acceptEdits"

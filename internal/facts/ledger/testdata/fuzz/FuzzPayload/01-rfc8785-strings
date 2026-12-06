@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"schema\":2,\"at\":\"2026-11-02T09:00:00Z\",\"project\":\"acme\",\"agent\":\"hub\",\"action\":\"started\",\"reason\":\"declared and not running\",\"string\":\"\\u20ac$\\u000F\\u000aA'\\u0042\\u0022\\u005c\\\\\\\"\\/\"}")

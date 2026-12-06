@@ -1,0 +1,14 @@
+doctorlocks.go config.Load
+doctorlocks.go config.Paths
+doctorlocks.go formation.Formation
+doctorlocks.go formation.Formation
+doctorlocks.go gitread.CommonDir
+doctorlocks.go gitread.Lock
+doctorlocks.go gitread.Locks
+doctorlocks.go gitread.ReadFetchFailure
+doctorlocks.go machine.ConfigPath
+doctorlocks.go proc.Proc
+doctorlocks.go proc.Proc
+doctorlocks.go proc.Proc
+doctorlocks.go proc.ReadTable
+doctorlocks.go proc.When

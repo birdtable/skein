@@ -1,0 +1,345 @@
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+)
+
+// Check is check of the formation file at path and every config file
+// beside it, as root's check runs it, under a root context of its own.
+func Check(path string) int {
+	d, _ := testDirs() // unread, the check says what it could not read
+	return CheckWith(context.Background(), d, CheckOptions{File: path})
+}
+
+// capture is what f prints on stdout, and on stderr after it.
+func capture(t *testing.T, f func() int) (string, int) {
+	t.Helper()
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	so, se := os.Stdout, os.Stderr
+	os.Stdout, os.Stderr = w, w
+	done := make(chan string, 1)
+	go func() {
+		b, _ := io.ReadAll(r)
+		done <- string(b)
+	}()
+	code := f()
+	os.Stdout, os.Stderr = so, se
+	_ = w.Close()
+	return <-done, code
+}
+
+// dryRun sets the session's dry run to on for t, and puts it back after.
+func dryRun(t *testing.T, on bool) {
+	t.Helper()
+	was := con.DryRun()
+	t.Cleanup(func() { con.SetDryRun(was) })
+	con.SetDryRun(on)
+}
+
+func swap[T any](t *testing.T, p *T, v T) {
+	t.Helper()
+	was := *p
+	t.Cleanup(func() { *p = was })
+	*p = v
+}
+
+func says(t *testing.T, what, out string, wants ...string) {
+	t.Helper()
+	for _, want := range wants {
+		if !strings.Contains(out, want) {
+			t.Errorf("%s lacks %q:\n%s", what, want, out)
+		}
+	}
+}
+
+// A command not built refuses, exit 1, and says so: it never looks like
+// it did something.
+//
+// What it costs when this fails: a command that is not built exits 0 and looks as if it did something (R1).
+func TestACommandNotBuiltRefuses(t *testing.T) {
+	out, code := capture(t, func() int { return NotBuilt("start") })
+	if code != 1 {
+		t.Errorf("exit %d", code)
+	}
+	says(t, "start", out, "refused", "skein start is not built")
+}
+
+// init is a dry run until --apply (R1), writes a starter that passes its own
+// check, and refuses to write over a skein.toml that is there.
+//
+// What it costs when this fails: init writes without --apply (R1), writes a starter its own check refuses, or overwrites a skein.toml.
+func TestInitWritesOnlyWithApplyAndNeverOverAnother(t *testing.T) {
+	dir := t.TempDir()
+	o := InitOptions{Dir: dir, Project: "tidy", Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
+
+	dryRun(t, true)
+	out, code := capture(t, func() int { return Init(o) })
+	says(t, "init", out, "would write", "skein.toml", "docs/runs/2026-10-21.md", "skein init --apply")
+	if _, err := os.Stat(filepath.Join(dir, "skein.toml")); code != 0 || err == nil {
+		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
+	}
+
+	con.SetDryRun(false)
+	out, code = capture(t, func() int { return Init(o) })
+	if code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	f, err := formation.Load(envDirs(t), filepath.Join(dir, "skein.toml"))
+	if err != nil {
+		t.Fatalf("what init wrote does not load: %v", err)
+	}
+	if f.Project != "tidy" || f.Agents[0].Repo != "me/tidy" {
+		t.Errorf("%+v", f)
+	}
+	if _, err := os.Stat(filepath.Join(dir, "docs", "runs", "2026-10-21.md")); err != nil {
+		t.Error(err)
+	}
+
+	before, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
+	out, code = capture(t, func() int { return Init(InitOptions{Dir: dir, Project: "other", Pin: "0.1"}) })
+	after, _ := os.ReadFile(filepath.Join(dir, "skein.toml"))
+	if code != 1 || string(before) != string(after) {
+		t.Errorf("init wrote over skein.toml (exit %d):\n%s", code, out)
+	}
+	says(t, "init again", out, "refused", "is there already")
+}
+
+// What it costs when this fails: check says ok for a roster with a problem, or names only the first problem.
+func TestRosterSaysTheShapeOrEveryProblem(t *testing.T) {
+	out, code := capture(t, func() int { return Check("../../formation/testdata/acme.toml") })
+	if code != 0 {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	says(t, "roster", out, "ok  3 agents, 2 teams, 2 kinds, depth 3")
+
+	bad := filepath.Join(t.TempDir(), "skein.toml")
+	if err := os.WriteFile(bad, []byte("launcher = \"screen\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, code = capture(t, func() int { return Check(bad) })
+	if code != ending.Code(ending.Failed) {
+		t.Errorf("exit %d", code)
+	}
+	says(t, "roster", out, "project is not set", "cap is 0", "launcher \"screen\"")
+}
+
+// status matches each record to its agent, never by
+// the folder's name. The hub runs in its own folder under the project's home;
+// the shop's lead in a Superset-style folder named by its branch, found by
+// its binding; another project's builder-2, in a folder of the same name,
+// goes to others. A record that could not be read leaves the agents it may
+// be unknown, never idle (R5), and a dead pid is left out. It fails against
+// the scaffold, which matched by basename.
+//
+// What it costs when this fails: status shows an agent idle or running from the wrong record, or reads an unread record as idle (R5).
+func TestStatusReadsClaudesOwnRecords(t *testing.T) {
+	// The list cannot be read here, so the records answer, next in R5's order.
+	t.Setenv("FAKE_CLAUDE_MODE", "fail")
+	home := t.TempDir()
+	data := t.TempDir()
+	t.Setenv("CLAUDE_CONFIG_DIR", home)
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	sessions := filepath.Join(home, "sessions")
+	if err := os.MkdirAll(sessions, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	write := func(name, body string) {
+		if err := os.WriteFile(filepath.Join(sessions, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
+	if err := os.MkdirAll(hub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "shop-lead", SessionID: "s-lead"}); err != nil {
+		t.Fatal(err)
+	}
+	write("101.json", `{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`)
+	write("102.json", `{"pid":102,"cwd":"/w/superset/acme/ticket-7","sessionId":"s-lead","status":"idle","procStart":"b"}`)
+	write("103.json", `{"pid":103,"cwd":"/w/other/notes","status":"waiting","procStart":"c"}`)
+	write("104.json", `{"pid":104,"cwd":"/w/acme/builder-2",`)
+	write("105.json", `{"pid":105,"cwd":"/w/other/gone","status":"busy","procStart":"old"}`)
+	write("106.json", `{"pid":106,"cwd":"`+filepath.Join(data, "skein", "other", "agents", "builder-2")+`","sessionId":"s-o","status":"busy","procStart":"d"}`)
+	swap(t, &proc.StartOf, func(pid int) (string, error) {
+		return map[int]string{101: "a", 102: "b", 103: "c", 105: "new", 106: "d"}[pid], nil
+	})
+
+	out, code := capture(t, func() int {
+		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+	})
+	if code != ending.Code(ending.Failed) {
+		t.Fatalf("exit %d, and the list was not read (want 69):\n%s", code, out)
+	}
+	var r StatusReport
+	if err := json.Unmarshal([]byte(out), &r); err != nil {
+		t.Fatalf("%v:\n%s", err, out)
+	}
+	got := map[string]string{}
+	for _, a := range r.Agents {
+		got[a.Name] = a.State
+		if a.Context != nil {
+			t.Errorf("%s: context %d, and nothing reads it", a.Name, *a.Context)
+		}
+	}
+	want := map[string]string{"hub": "working", "shop-lead": "idle", "builder-2": "unknown"}
+	if why := r.Agents[2].Why; !strings.Contains(why, "1 session record here could not be read") {
+		t.Errorf("builder-2's unknown should name the record that could not be read: %q", why)
+	}
+	for k, v := range want {
+		if got[k] != v {
+			t.Errorf("%s is %q, want %q", k, got[k], v)
+		}
+	}
+	var pids []int
+	for _, o := range r.Others {
+		pids = append(pids, o.PID)
+	}
+	// Only a session in the project's folders is here. 103 works
+	// outside them and 106 is another project's builder-2: both are counted
+	// elsewhere. 104's folder can't be read, so it stays here (R5).
+	if !slices.Equal(pids, []int{104}) || r.Elsewhere != 2 {
+		t.Errorf("others, with the dead pid 105 left out and 103 and 106 elsewhere: %+v, %d elsewhere", r.Others, r.Elsewhere)
+	}
+
+	out, _ = capture(t, func() int {
+		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", Tree: true})
+	})
+	says(t, "status --tree", out, "operator", "`- hub", "`- builder-2", "may be this agent's", "1 session here that skein did not start",
+		"2 other sessions on this machine, outside the project's folders")
+
+	if err := os.WriteFile(filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "shop-lead", "session.json"), []byte("{"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = capture(t, func() int {
+		return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+	})
+	says(t, "a broken binding", out, `"why": "its binding could not be read`)
+}
+
+// The hook prints nothing and exits 0: a failing start hook
+// must never stop an agent from working.
+//
+// What it costs when this fails: a hook with nothing to read prints or exits non-zero, and a session stops on it (R9).
+func TestTheHookNeverStopsASession(t *testing.T) {
+	out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") })
+	if code != 0 || out != "" {
+		t.Errorf("exit %d:\n%s", code, out)
+	}
+}
+
+// view refuses an address off loopback before it reads anything, and a roster
+// it cannot read before it listens.
+//
+// What it costs when this fails: the view is served to the network, or comes
+// up empty over a roster that does not load.
+func TestViewRefusesBeforeItListens(t *testing.T) {
+	for _, c := range []struct {
+		file, addr, says string
+		code             int
+	}{
+		{"../../formation/testdata/acme.toml", "0.0.0.0:7420", "refused", ending.Code(ending.Usage)},
+		{"../../formation/testdata/acme.toml", "192.0.2.1:7420", "refused", ending.Code(ending.Usage)},
+		{filepath.Join(t.TempDir(), "missing.toml"), "127.0.0.1:7420", "missing.toml", ending.Code(ending.NotReady)},
+	} {
+		out, code := capture(t, func() int { return View(envDirs(t), ViewOptions{File: c.file, Addr: c.addr}) })
+		if code != c.code {
+			t.Errorf("view %s on %s: exit %d", c.file, c.addr, code)
+		}
+		says(t, "view on "+c.addr, out, c.says)
+	}
+}
+
+// Claude's SessionStart writes the agent's binding: the session id, the
+// transcript, the cwd and $CLAUDE_PID, for a session skein started. One
+// without SKEIN_PROJECT and SKEIN_AGENT is not skein's and is left alone,
+// and a payload that cannot be read still exits 0 and prints nothing (R9).
+//
+// What it costs when this fails: a /clear's new session id is missed and
+// the agent is matched to nothing, or a broken payload stops a session.
+func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
+	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	swap(t, &hookNow, func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) })
+	payload := `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","transcript_path":"/h/.claude/projects/x/0f1e.jsonl","cwd":"/w/acme/hub","source":"clear"}`
+
+	t.Setenv("SKEIN_PROJECT", "")
+	t.Setenv("SKEIN_AGENT", "")
+	swap[io.Reader](t, &hookIn, strings.NewReader(payload))
+	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	if _, err := bound.Read(envDirs(t), "acme", "hub"); !errors.Is(err, state.ErrNoBinding) {
+		t.Fatalf("a session skein did not start was bound: %v", err)
+	}
+
+	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_AGENT", "hub")
+	t.Setenv("CLAUDE_PID", strconv.Itoa(os.Getpid()))
+	hookIn = strings.NewReader(payload)
+	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || strings.Contains(out, "additionalContext") {
+		t.Fatalf("exit %d:\n%s", code, out)
+	}
+	b, err := bound.Read(envDirs(t), "acme", "hub")
+	if err != nil || b.SessionID != "0f1e2d3c-4b5a-4968-8776-655443322110" || b.Source != "clear" || b.Cwd != "/w/acme/hub" ||
+		b.PID == nil || *b.PID != os.Getpid() || b.PIDStart == "" {
+		t.Errorf("%+v %v", b, err)
+	}
+
+	t.Setenv("CLAUDE_PID", "")
+	hookIn = strings.NewReader("{not json")
+	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || out != "" {
+		t.Errorf("a broken payload: exit %d:\n%s", code, out)
+	}
+	if b, _ := bound.Read(envDirs(t), "acme", "hub"); b.Source != "clear" {
+		t.Error("a broken payload replaced the binding")
+	}
+}
+
+// The hook under uid 0: a closed guard in a session skein started denies
+// with R6's reason, and the recording entry and a session skein did not
+// start are left as a hook leaves what it cannot read: exit 0, nothing said.
+//
+// What it costs when this fails: a fleet run as root pushes through the
+// gate, or a root session's hook breaks a turn it only records.
+func TestTheHookUnderRoot(t *testing.T) {
+	swap(t, &UID, func() int { return 0 })
+	t.Setenv("SKEIN_PROJECT", "acme")
+	t.Setenv("SKEIN_AGENT", "builder")
+	out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") })
+	if code != 0 || !strings.Contains(out, `"permissionDecision":"deny"`) || !strings.Contains(out, "never runs as root (R6)") {
+		t.Errorf("the gate as root: %d %s", code, out)
+	}
+	for _, guard := range []string{""} {
+		if out, code := capture(t, func() int { return Hook("claude", "SessionStart", guard) }); code != 0 || out != "" {
+			t.Errorf("the recording hook as root: %d %q", code, out)
+		}
+	}
+	t.Setenv("SKEIN_AGENT", "")
+	if out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") }); code != 0 || out != "" {
+		t.Errorf("the gate as root, outside a skein session: %d %q", code, out)
+	}
+	swap(t, &UID, func() int { return 501 })
+	if code := RefuseRoot(); code != 0 {
+		t.Errorf("a user is refused: %d", code)
+	}
+}

@@ -1,0 +1,9 @@
+{
+  "allowManagedHooksOnly": true,
+  "env": {
+    "DISABLE_TELEMETRY": "1"
+  },
+  "permissions": {
+    "disableBypassPermissionsMode": "disable"
+  }
+}

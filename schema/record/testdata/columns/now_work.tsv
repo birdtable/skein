@@ -1,0 +1,10 @@
+# name	type	nullable	key
+# as today: internal/index/testdata/schema.sql (auxiliary)
+session_id	text	no	1
+project	text	no	0
+agent	text	no	0
+from_at	integer	no	0
+to_at	integer	yes	0
+ticket	text	no	0
+source_id	integer	no	2
+at_offset	integer	no	3

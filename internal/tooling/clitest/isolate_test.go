@@ -1,0 +1,122 @@
+package clitest
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+)
+
+// A runCase is one acceptance case as hold and caseHome see it: a name of
+// its own, what it was told, and its ends, run when the self-test says it
+// ended. Everything else is the test it runs inside.
+type runCase struct {
+	testing.TB
+	name string
+	mu   sync.Mutex
+	said []string
+	ends []func()
+}
+
+func (c *runCase) Name() string     { return c.name }
+func (c *runCase) Cleanup(f func()) { c.ends = append(c.ends, f) }
+func (c *runCase) Errorf(format string, args ...any) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	c.said = append(c.said, fmt.Sprintf(format, args...))
+}
+
+// end runs c's ends last first, as a test's cleanups run.
+func (c *runCase) end() {
+	for _, f := range slices.Backward(c.ends) {
+		f()
+	}
+}
+
+// told is what c was told, as one text.
+func (c *runCase) told() string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return strings.Join(c.said, "\n")
+}
+
+// sideBySide makes each of envs a run's environment at once, each for a
+// case of its own, as cases under t.Parallel do, and is the cases, still
+// running.
+func sideBySide(t *testing.T, envs ...map[string]string) []*runCase {
+	t.Helper()
+	cases := make([]*runCase, len(envs))
+	var wg sync.WaitGroup
+	for i, env := range envs {
+		cases[i] = &runCase{TB: t, name: fmt.Sprintf("%s/case-%d", t.Name(), i+1)}
+		wg.Go(func() { runEnv(cases[i], env) })
+	}
+	wg.Wait()
+	return cases
+}
+
+// #823: a run's home folders are its case's until the case ends. Two
+// cases running side by side given one HOME, or one state folder, are
+// told so by the folder's name, and a case that ends hands it on. The
+// control: cases each with their own folders, one case running twice, and
+// a case with its subtest are told nothing, and each case left to its
+// own HOME has one, the same for each of its runs. The two cases run at
+// once, so a hold that read or wrote its record unlocked reds under the
+// race detector.
+//
+// What it costs when this fails: a parallel acceptance case shares a
+// folder with another and passes or fails by which ran first, and nothing
+// says why.
+func TestTwoCasesGivenOneHomeAreToldItsName(t *testing.T) {
+	home, state := t.TempDir(), t.TempDir()
+	cases := sideBySide(t, map[string]string{"HOME": home}, map[string]string{"HOME": home})
+	var told []string
+	for _, c := range cases {
+		if s := c.told(); s != "" {
+			told = append(told, s)
+		}
+	}
+	if len(told) != 1 || !strings.Contains(told[0], home+" is held by ") || !strings.Contains(told[0], "/case-") {
+		t.Errorf("two cases given one HOME were told %q, want one told the folder and the case holding it", told)
+	}
+	for _, c := range cases {
+		c.end()
+	}
+
+	two := sideBySide(t, map[string]string{"XDG_STATE_HOME": state}, map[string]string{"XDG_STATE_HOME": state})
+	if a, b := two[0].told(), two[1].told(); a+b == "" || !strings.Contains(a+b, state+" is held by ") {
+		t.Errorf("two cases given one state folder were told %q and %q", a, b)
+	}
+	two[0].end()
+	two[1].end()
+
+	after := sideBySide(t, map[string]string{"HOME": home})
+	if s := after[0].told(); s != "" {
+		t.Errorf("a case given a HOME the cases before it left was told %q", s)
+	}
+	after[0].end()
+
+	own := sideBySide(t, nil, nil)
+	for _, c := range own {
+		if s := c.told(); s != "" {
+			t.Errorf("a case with folders of its own was told %q", s)
+		}
+	}
+	first, again := envOf(runEnv(own[0], nil))["HOME"], envOf(runEnv(own[0], nil))["HOME"]
+	if first == "" || first != again || first == envOf(runEnv(own[1], nil))["HOME"] {
+		t.Errorf("a case's own HOME is %q, then %q, and the other case's %q: want one per case, the same each run", first, again, envOf(runEnv(own[1], nil))["HOME"])
+	}
+	if s := own[0].told() + own[1].told(); s != "" {
+		t.Errorf("a case running again was told %q", s)
+	}
+	parent := own[0]
+	sub := &runCase{TB: t, name: parent.name + "/sub"}
+	runEnv(sub, map[string]string{"HOME": first})
+	if s := sub.told(); s != "" {
+		t.Errorf("a subtest given its case's HOME was told %q", s)
+	}
+	for _, c := range own {
+		c.end()
+	}
+}

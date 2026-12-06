@@ -1,0 +1,25 @@
+# name	type	nullable	key
+id	text	no	1
+step_id	text	yes	0
+session_id	text	no	0
+seq	integer	no	0
+at	integer	no	0
+model	text	yes	0
+requested_model	text	yes	0
+effort	text	yes	0
+stop_reason	text	yes	0
+duration_ms	integer	yes	0
+tokens_in	integer	yes	0
+tokens_out	integer	yes	0
+reasoning_out	integer	yes	0
+cache_read	integer	yes	0
+cache_write	integer	yes	0
+native	json	yes	0
+vendor_units	json	yes	0
+billing_basis	text	yes	0
+machine	text	no	0
+endpoint	text	yes	0
+source_id	integer	no	0
+at_offset	integer	no	0
+# not in 12.2: the record adds it
+disputed	integer	no	0

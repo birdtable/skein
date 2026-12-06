@@ -1,0 +1,475 @@
+//go:build unix
+
+package jobs
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"fmt"
+	"go/ast"
+	"go/parser"
+	"go/token"
+	"os"
+	"os/exec"
+	"os/signal"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"syscall"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-files/lock"
+	"github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+	"golang.org/x/sys/unix"
+
+	kspec "github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// recordGroup writes group into h's slot as a skein job once did,
+// for the stop of an old slot.
+func recordGroup(h *Held, group int) error {
+	h.holder.Group = group
+	return h.s.Record(h.holder)
+}
+
+// The helper processes: the test binary run again as a run that holds a
+// slot in its own process group, as skein job's command does, or as a
+// decoy whose command line says the same words and holds nothing.
+const helperEnv = "JOBS_STOP_HELPER" // kept by name in TestMain, as testkit.Main drops what it is not told to keep
+
+// TestHelperRun is not a test: it is the helper, run only as a child of
+// startHelper, which sets helperEnv.
+func TestHelperRun(t *testing.T) {
+	mode := os.Getenv(helperEnv)
+	if mode == "" {
+		t.Skip("the stop tests' helper process, run only by them")
+	}
+	if mode == "stubborn" || mode == "hold-stubborn" {
+		signal.Ignore(syscall.SIGTERM)
+	}
+	if strings.HasPrefix(mode, "hold") {
+		h, err := Acquire(context.Background(), Spec{Dir: os.Getenv("JOBS_STOP_DIR"), Slots: 1, Poll: 2 * time.Millisecond,
+			Holder: Holder{Project: "acme", Agent: os.Getenv("JOBS_STOP_AGENT"), PID: os.Getpid(), Command: os.Getenv("JOBS_STOP_COMMAND")}})
+		if err != nil {
+			fmt.Println("acquire:", err) //nolint:forbidigo // helper-child: this test binary runs itself as the child
+			os.Exit(1)                   //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+		if err := recordGroup(h, syscall.Getpgrp()); err != nil {
+			fmt.Println("group:", err)
+			os.Exit(1) //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+	}
+	switch mode {
+	case "tree": // skein job: hold the slot, run the command in a tree, record it
+		h, err := Acquire(context.Background(), Spec{Dir: os.Getenv("JOBS_STOP_DIR"), Slots: 1, Poll: 2 * time.Millisecond,
+			Holder: Holder{Project: "acme", Agent: os.Getenv("JOBS_STOP_AGENT"), PID: os.Getpid(), Command: os.Getenv("JOBS_STOP_COMMAND")}})
+		if err != nil {
+			fmt.Println("acquire:", err) //nolint:forbidigo // helper-child: this test binary runs itself as the child
+			os.Exit(1)                   //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+		env := append(testkit.Clean(os.Environ()), helperEnv+"=fork", "JOBS_STOP_PIDFILE="+os.Getenv("JOBS_STOP_PIDFILE"))
+		_, err = proc.Foreground(context.Background(), proc.Fore{Path: os.Args[0], Args: []string{"-test.run=^TestHelperRun$"}, Env: env,
+			Started: func(id proc.TreeID) error {
+				if err := h.RecordTree(string(id)); err != nil {
+					return err
+				}
+				fmt.Println("ready") //nolint:forbidigo // helper-child: this test binary runs itself as the child
+				return nil
+			}})
+		_ = h.Release()
+		if err != nil {
+			fmt.Println("foreground:", err) //nolint:forbidigo // helper-child: this test binary runs itself as the child
+		}
+		os.Exit(0) //nolint:revive // helper-child: this test binary runs itself as the child
+	case "fork": // the command: starts a child that leaves for a session of its own
+		c := helperCmd("-test.run=^TestHelperRun$")
+		c.Env = append(testkit.Clean(os.Environ()), helperEnv+"=setsid", "JOBS_STOP_PIDFILE="+os.Getenv("JOBS_STOP_PIDFILE"))
+		if err := c.Run(); err != nil {
+			os.Exit(1) //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+		os.Exit(0) //nolint:revive // helper-child: this test binary runs itself as the child
+	case "setsid":
+		if _, err := syscall.Setsid(); err != nil {
+			os.Exit(2) //nolint:revive // helper-child: this test binary runs itself as the child
+		}
+		_ = os.WriteFile(os.Getenv("JOBS_STOP_PIDFILE"), []byte(strconv.Itoa(os.Getpid())), 0o600)
+		time.Sleep(time.Hour) //nolint:forbidigo // helper-child: this test binary runs itself as the child
+	}
+	fmt.Println("ready")  //nolint:forbidigo // helper-child: this test binary runs itself as the child
+	time.Sleep(time.Hour) // until a signal ends it: select{} alone is a deadlock the runtime ends
+}
+
+// helperCmd is the test binary run again with args: the one child start
+// the helpers make, the run's and the command's.
+func helperCmd(args ...string) *exec.Cmd {
+	return exec.Command(os.Args[0], args...) //nolint:gosec,noctx // the test binary itself
+}
+
+// startHelper starts the helper as mode, the leader of its own process
+// group, with the words of command on its command line, and waits for it
+// to be ready. It is killed, by its own group, when the test ends.
+func startHelper(t *testing.T, mode, dir, agent, command string) *exec.Cmd {
+	t.Helper()
+	c := helperCmd(append([]string{"-test.run=^TestHelperRun$", "--"}, strings.Fields(command)...)...)
+	c.Env = append(testkit.Clean(os.Environ()), helperEnv+"="+mode, "JOBS_STOP_DIR="+dir, "JOBS_STOP_AGENT="+agent, "JOBS_STOP_COMMAND="+command,
+		"JOBS_STOP_PIDFILE="+filepath.Join(dir, "setsid.pid"))
+	c.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
+	out, err := c.StdoutPipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Start(); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		_ = syscall.Kill(-c.Process.Pid, syscall.SIGKILL)
+		_ = c.Wait()
+	})
+	ready := make(chan string, 1)
+	go func() {
+		s := bufio.NewScanner(out)
+		s.Scan()
+		ready <- s.Text()
+	}()
+	select {
+	case line := <-ready:
+		if line != "ready" {
+			t.Fatalf("the %s helper: %q", mode, line)
+		}
+	case <-time.After(30 * time.Second):
+		t.Fatalf("the %s helper did not start", mode)
+	}
+	return c
+}
+
+// running is whether the helper c has not exited.
+func running(c *exec.Cmd) bool {
+	return syscall.Kill(c.Process.Pid, 0) == nil && !exited(c)
+}
+
+// exited is whether c has exited, reaped or not: a zombie answers kill 0.
+func exited(c *exec.Cmd) bool {
+	b, err := os.ReadFile(filepath.Join("/proc", strconv.Itoa(c.Process.Pid), "stat")) //nolint:gosec // the helper's own
+	if err != nil {
+		return true
+	}
+	f := strings.Fields(string(b))
+	return len(f) > 2 && f[2] == "Z"
+}
+
+// marked is a command with a word no other process on the machine has, so
+// that a stop that kills by pattern, as the drive makes it, reaches only
+// this test's processes.
+func marked() string {
+	return fmt.Sprintf("npm test --skein-stop-test=%d-%d", os.Getpid(), time.Now().UnixNano())
+}
+
+// Stop ends the caller's own run by a terminate to the
+// process group recorded in its slot, and returns once the slot is free.
+//
+// What it costs when this fails: an agent that wants its gate gone has no
+// way but pkill -f, which on 25 Oct ended other teams' gates with 143.
+func TestStopEndsTheCallersOwnRunAndFreesTheSlot(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("reads /proc")
+	}
+	dir := t.TempDir()
+	run := startHelper(t, "hold", dir, "builder-2", marked())
+	st, err := Read(dir, 1)
+	if err != nil || len(st.Holders) != 1 || st.Holders[0].Group != run.Process.Pid || st.Holders[0].Agent != "builder-2" {
+		t.Fatalf("the slot does not record the run's group %d: %+v %v", run.Process.Pid, st, err)
+	}
+	stopped, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"})
+	if err != nil || len(stopped) != 1 || stopped[0].Group != run.Process.Pid {
+		t.Fatalf("stop: %+v %v", stopped, err)
+	}
+	if st, err := Read(dir, 1); err != nil || st.Free != 1 {
+		t.Errorf("the slot is not free after the stop: %+v %v", st, err)
+	}
+	err = run.Wait()
+	var ee *exec.ExitError
+	if !errors.As(err, &ee) || ee.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
+		t.Errorf("the run did not end by a terminate: %v", err)
+	}
+}
+
+// A run another agent holds is refused, naming whose it is, and
+// nothing is signalled, though its command is the very same words.
+//
+// What it costs when this fails: builder-2's stop ends builder-3's gate,
+// the 25 Oct night again by another road.
+func TestStopRefusesANeighboursRunByName(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("reads /proc")
+	}
+	dir := t.TempDir()
+	cmd := marked()
+	neighbour := startHelper(t, "hold", dir, "builder-3", cmd)
+	stopped, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"})
+	if len(stopped) != 0 || !errors.Is(err, ErrNotYours) || !strings.Contains(err.Error(), "acme/builder-3") || !strings.Contains(err.Error(), cmd) {
+		t.Errorf("builder-2 stopping builder-3's run: %+v %v", stopped, err)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if !running(neighbour) {
+		t.Error("the neighbour's run was ended")
+	}
+	if st, _ := Read(dir, 1); st.Free != 0 {
+		t.Errorf("the neighbour's slot was freed: %+v", st)
+	}
+	if _, err := Stop(context.Background(), dir, 1, Owner{}); !errors.Is(err, ErrNotYours) {
+		t.Errorf("a person's terminal stopping an agent's run: %v", err)
+	}
+	if _, err := Stop(context.Background(), t.TempDir(), 1, Owner{Project: "acme", Agent: "builder-2"}); err == nil || !strings.Contains(err.Error(), "every one of 1 is free") {
+		t.Errorf("no run at all: %v", err)
+	}
+}
+
+// A holder Stop can't read, a run with no group recorded, a group of 1
+// or less and the caller's own group are each refused, and nothing is
+// signalled for any of them.
+//
+// What it costs when this fails: a stop guesses, and a terminate reaches
+// every process (kill(-1)) or the agent's own shell.
+func TestStopRefusesAnOwnerOrGroupItCannotRead(t *testing.T) {
+	var sent []int
+	was := kill
+	kill = func(pid int, _ syscall.Signal) error { sent = append(sent, pid); return nil }
+	t.Cleanup(func() { kill = was })
+	me := Owner{Project: "acme", Agent: "builder-2"}
+
+	// a slot whose file is not a holder skein wrote
+	dir := t.TempDir()
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	l, err := lock.Take(slotPath(dir, 0), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = l.Release() })
+	if err := os.WriteFile(slotPath(dir, 0), []byte("not json\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := Stop(context.Background(), dir, 1, me); !errors.Is(err, ErrUnreadOwner) {
+		t.Errorf("an unread holder: %v", err)
+	}
+
+	// a run of mine whose group was never recorded, then one whose group is mine
+	for _, c := range []struct {
+		group int
+		says  string
+	}{{0, "no tree or process group is recorded"}, {1, "no tree or process group is recorded"}, {-4242, "no tree or process group is recorded"}, {syscall.Getpgrp(), "the caller's own"}} {
+		d := t.TempDir()
+		h, err := Acquire(context.Background(), spec(d, 1, "builder-2", 0))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if c.group != 0 {
+			if err := recordGroup(h, c.group); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if _, err := Stop(context.Background(), d, 1, me); err == nil || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("group %d: %v, want %q", c.group, err, c.says)
+		}
+		_ = h.Release()
+	}
+	h, err := Acquire(context.Background(), spec(t.TempDir(), 1, "builder-2", 0))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := h.RecordTree(""); err == nil {
+		t.Error("an empty tree id was taken")
+	}
+	_ = h.Release()
+	if err := h.RecordTree("4242.1"); err == nil {
+		t.Error("RecordTree on a released slot was taken")
+	}
+	if len(sent) != 0 {
+		t.Errorf("signals were sent to %v", sent)
+	}
+}
+
+// A run whose group ignores the terminate holds its slot: Stop waits
+// StopWait for it, no longer, and says the slot is still held.
+func TestStopWaitsABoundedTimeAndSaysTheSlotIsStillHeld(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("reads /proc")
+	}
+	was := StopWait
+	StopWait = 300 * time.Millisecond
+	t.Cleanup(func() { StopWait = was })
+	dir := t.TempDir()
+	run := startHelper(t, "hold-stubborn", dir, "builder-2", marked())
+	t0 := time.Now()
+	_, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"})
+	if err == nil || !strings.Contains(err.Error(), "still held after 300ms") {
+		t.Errorf("a run that ignores the terminate: %v", err)
+	}
+	if took := time.Since(t0); took > 5*time.Second {
+		t.Errorf("the wait took %s", took)
+	}
+	if !running(run) {
+		t.Error("the stubborn run is gone: Stop sent more than a terminate")
+	}
+}
+
+// The stop reaches the run by its recorded group alone. A process
+// whose command line holds the run's very words, in a group of its own
+// and holding no slot, is left running; stop.go runs no program, so no
+// pkill, and its one signal goes to -Group.
+//
+// What it costs when this fails: the stop is pkill -f by another name.
+func TestStopNeverMatchesByPattern(t *testing.T) {
+	if _, err := os.Stat("/proc/self/stat"); err != nil {
+		t.Skip("reads /proc")
+	}
+	dir := t.TempDir()
+	cmd := marked()
+	run := startHelper(t, "hold", dir, "builder-2", cmd)
+	decoy := startHelper(t, "decoy", dir, "builder-2", cmd)
+	if _, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"}); err != nil {
+		t.Fatal(err)
+	}
+	_ = run.Wait()
+	time.Sleep(100 * time.Millisecond)
+	if !running(decoy) {
+		t.Error("a process that only shares the run's command line was ended")
+	}
+
+	f, err := parser.ParseFile(token.NewFileSet(), "stop.go", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, imp := range f.Imports {
+		if p, _ := strconv.Unquote(imp.Path.Value); p == "os/exec" || p == "os" {
+			t.Errorf("stop.go imports %s: it runs or finds no process by name", p)
+		}
+	}
+	calls := 0
+	ast.Inspect(f, func(n ast.Node) bool {
+		c, ok := n.(*ast.CallExpr)
+		if !ok {
+			return true
+		}
+		if id, ok := c.Fun.(*ast.Ident); ok && id.Name == "kill" {
+			calls++
+			u, ok := c.Args[0].(*ast.UnaryExpr)
+			if !ok || u.Op != token.SUB {
+				t.Errorf("stop.go signals something other than a negated group")
+				return true
+			}
+			if s, ok := u.X.(*ast.SelectorExpr); !ok || s.Sel.Name != "Group" {
+				t.Errorf("stop.go signals the negation of something other than a holder's Group")
+			}
+		}
+		return true
+	})
+	if calls != 1 {
+		t.Errorf("stop.go signals in %d places, want 1", calls)
+	}
+}
+
+// Stop, from another process, ends the tree skein job
+// recorded, a process that left the command's group and session for one
+// of its own included, and returns once the slot is free.
+//
+// What it costs when this fails: a stopped run's test server, started in a
+// session of its own, runs on after the stop and the next heavy run starts
+// on top of it; or a stop signals only the command's group and leaves it.
+func TestStopEndsTheRunsTreeAcrossSessions(t *testing.T) { //nolint:paralleltest // serial: Stop reads the kill and endTree seams, which another test swaps
+	dir := t.TempDir()
+	run := startHelper(t, "tree", dir, "builder-2", marked())
+	pidFile := filepath.Join(dir, "setsid.pid")
+	var pid int
+	for end := time.Now().Add(30 * time.Second); pid == 0; time.Sleep(10 * time.Millisecond) { //nolint:forbidigo // sleep-polls: waits on a real process, which synctest can't hold
+		if time.Now().After(end) {
+			t.Fatal("the run's grandchild never left for a session of its own")
+		}
+		b, _ := os.ReadFile(pidFile)
+		pid, _ = strconv.Atoi(string(b))
+	}
+	t.Cleanup(func() { _ = syscall.Kill(pid, syscall.SIGKILL) })
+	if sid, err := unix.Getsid(pid); err != nil || sid != pid {
+		t.Fatalf("the grandchild %d is in session %d (%v), not one of its own: the test proves nothing", pid, sid, err)
+	}
+	st, err := Read(dir, 1)
+	if err != nil || len(st.Holders) != 1 || st.Holders[0].Tree == "" || st.Holders[0].Group != 0 {
+		t.Fatalf("the slot does not record the run's tree alone: %+v %v", st, err)
+	}
+	stopped, err := Stop(context.Background(), dir, 1, Owner{Project: "acme", Agent: "builder-2"})
+	if err != nil || len(stopped) != 1 || stopped[0].Tree != st.Holders[0].Tree {
+		t.Fatalf("stop: %+v %v", stopped, err)
+	}
+	if st, err := Read(dir, 1); err != nil || st.Free != 1 {
+		t.Errorf("the slot is not free after the stop: %+v %v", st, err)
+	}
+	for end := time.Now().Add(5 * time.Second); syscall.Kill(pid, 0) == nil; time.Sleep(10 * time.Millisecond) { //nolint:forbidigo // sleep-polls: waits on a real process, which synctest can't hold
+		if time.Now().After(end) {
+			t.Fatalf("the grandchild %d in a session of its own runs on after the stop", pid)
+		}
+	}
+	_ = run.Wait()
+}
+
+// readsInTurn is a Slots whose Read says each status in turn, the last one
+// again once they run out, and counts the reads.
+type readsInTurn struct {
+	kspec.Slots
+	says  []Status
+	reads int
+}
+
+func (r *readsInTurn) Read(string, int) (Status, error) {
+	st := r.says[min(r.reads, len(r.says)-1)]
+	r.reads++
+	return st, nil
+}
+
+// Stop returns once the slot is free, never while it reads held by a
+// holder with no note: go-files' Release removes the note before it
+// unlocks, so the run Stop ended is unread for that moment, and Stop that
+// took it as gone returned with the slot still locked. A new holder whose
+// note has not landed is waited out too, until it says whose it is, and a
+// holder that never does ends the wait at StopWait.
+//
+// What it costs when this fails: skein job stop returns, the next heavy
+// run reads the slot taken and queues behind a run that has ended, and a
+// test that reads the slot right after the stop fails under load.
+func TestStopReturnsOnlyOnceTheSlotIsFree(t *testing.T) { //nolint:paralleltest // serial: it swaps the slots and endTree seams and StopWait
+	since := time.Date(2026, 12, 4, 6, 0, 0, 0, time.UTC)
+	h := Holder{Slot: 0, Project: "acme", Agent: "builder-2", Command: "go test ./...", Tree: "tree-1", Since: since}
+	unread := Holder{Slot: 0, Command: unreadCommand, Since: since}
+	other := Holder{Slot: 0, Project: "acme", Agent: "hub", Command: "make check", Tree: "tree-2", Since: since.Add(time.Minute)}
+	held := func(x Holder) Status { return Status{Holders: []Holder{x}, Waiting: []Holder{}} }
+	free := Status{Holders: []Holder{}, Waiting: []Holder{}, Free: 1}
+
+	wasSlots, wasEnd, wasWait, wasPoll := slots, endTree, StopWait, stopPoll
+	t.Cleanup(func() { slots, endTree, StopWait, stopPoll = wasSlots, wasEnd, wasWait, wasPoll })
+	endTree = func(proc.TreeID, time.Duration) (proc.TreeEnd, error) { return proc.TreeEnd{}, nil }
+	StopWait, stopPoll = 300*time.Millisecond, time.Millisecond
+
+	for _, c := range []struct {
+		name  string
+		says  []Status
+		reads int  // the read Stop returns on
+		fails bool // the wait runs out
+	}{
+		{"its own release, unread, then free", []Status{held(h), held(h), held(unread), held(unread), free}, 5, false},
+		{"another run takes the slot, unread, then names itself", []Status{held(h), held(h), held(unread), held(other)}, 4, false},
+		{"a holder that never names itself", []Status{held(h), held(h), held(unread)}, 0, true},
+	} {
+		r := &readsInTurn{says: c.says}
+		slots = r
+		_, err := Stop(t.Context(), "slots", 1, Owner{Project: "acme", Agent: "builder-2"})
+		switch {
+		case c.fails && err == nil:
+			t.Errorf("%s: Stop returned with no error after %d reads, want the wait to run out", c.name, r.reads)
+		case !c.fails && (err != nil || r.reads != c.reads):
+			t.Errorf("%s: Stop returned after %d reads (%v), want after read %d", c.name, r.reads, err, c.reads)
+		}
+	}
+}

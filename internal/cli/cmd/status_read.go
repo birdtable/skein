@@ -1,0 +1,163 @@
+package cmd
+
+import (
+	"context"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/talk"
+	"github.com/birdtable/skein/internal/view/read"
+)
+
+// readStatus is ReadStatus for a loaded roster, with the homes it read.
+func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (StatusReport, []spec.Home, int) {
+	found, homes, unread, err := machineHomes(sr.dirs)
+	if err != nil {
+		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("could not find Claude's config home: %v", err))
+	}
+	l := sessions(ctx, homes)
+	unread = append(unread, l.Unread...)
+	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
+		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
+	}
+	r := sr.report(f, l.Reads)
+	r.Unread = unread
+	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
+	var unreadLag string
+	if held, ok := watching(sr.dirs, f.Project); ok {
+		r.Watch = watchStaleLine(sr.dirs, f.Project, held)
+	}
+	if r.Roster, unreadLag = rosterBehind(ctx, f.Path(), false); unreadLag != "" {
+		r.Unread = append(r.Unread, rosterUnread(unreadLag))
+	}
+	blind(&r, l.NoList)
+	if err := markAsleep(f, &r); err != nil {
+		r.Unread = append(r.Unread, "the stops that hold agents down: "+err.Error())
+	}
+	for i := range r.Agents {
+		r.Agents[i].Account = accountOf(found, r.Agents[i].Home)
+	}
+	markTalking(f, &r, fleetNow())
+	readContexts(f, &r, homes, fleetNow())
+	return r, homes, 0
+}
+
+// markTalking notes each running agent the operator has focused on, "with you
+// since 10:52Z until 11:22Z": the first place a lead looks before a park
+// Turns that cannot be read are noted the same way.
+func markTalking(f *formation.Formation, r *StatusReport, now time.Time) {
+	win, ok := f.TalkWindow()
+	if !ok {
+		return
+	}
+	var names []string
+	for _, a := range r.Agents {
+		if contract.State(a.State).Running() {
+			names = append(names, a.Name)
+		}
+	}
+	for name, st := range talk.ReadAll(r.dirs, f.Project, names, now, win) {
+		for i := range r.Agents {
+			if r.Agents[i].Name == name {
+				r.Agents[i].Note = strings.TrimPrefix(strings.Join([]string{r.Agents[i].Note, st.Reason()}, "; "), "; ")
+			}
+		}
+	}
+}
+
+// markAsleep notes each agent an idle stand-down holds and that no longer
+// runs: asleep, until start wakes it; and each a park holds: parked,
+// until start resumes it.
+func markAsleep(f *formation.Formation, r *StatusReport) error {
+	path, err := stoppedFile(r.dirs, f.Project)
+	if err != nil {
+		return err
+	}
+	holds, err := plan.ReadStopped(path)
+	if err != nil {
+		return err
+	}
+	for i := range r.Agents {
+		a := &r.Agents[i]
+		h, ok := holds[a.Name]
+		if ok && h.Reason == plan.Asleep && contract.State(a.State).Running() {
+			// asked to stand down and still up: the hook has read nothing yet
+			a.Note = strings.TrimPrefix(a.Note+"; "+plan.UnreadWords(f, a.Name, h.At, fleetNow()), "; ")
+			continue
+		}
+		if !ok || contract.State(a.State).Running() || a.State == string(contract.Unknown) {
+			continue
+		}
+		// the hold's words replace the note, never the notes it holds (#3601)
+		a.Note = lifecycle.WithHeld(plan.HoldNote(h, a.Name), lifecycle.HeldFor(r.dirs, f.Project, a.Name, fleetNow()))
+	}
+	return nil
+}
+
+// readContexts fills each agent's context from its transcripts, by the
+// view's own reader, so status and the view say the same figure.
+func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time) {
+	dirs := make([]string, 0, len(homes))
+	for _, h := range homes {
+		dirs = append(dirs, h.Dir)
+	}
+	cands, _ := candidates(r.dirs, f)
+	for i := range r.Agents {
+		a := &r.Agents[i]
+		for _, c := range cands {
+			if c.Agent == a.Name && c.Dir != "" {
+				a.Context = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now)
+			}
+		}
+	}
+}
+
+// othersSessions is the session ids every agent but name holds, by its record
+// or its binding: agents that share a dir share its transcripts, and each
+// reads only its own (#336).
+func othersSessions(r *StatusReport, cands []state.Candidate, name string) map[string]bool {
+	out := map[string]bool{}
+	for _, a := range r.Agents {
+		if a.Name != name && a.Session != "" {
+			out[a.Session] = true
+		}
+	}
+	for _, c := range cands {
+		if c.Agent != name && c.Binding != nil && c.Binding.SessionID != "" {
+			out[c.Binding.SessionID] = true
+		}
+	}
+	return out
+}
+
+// blind marks r when a home's own list could not be read: NoList says
+// why, and an agent no live record speaks for is unknown with that
+// reason, never not running. A live record's state stands: the records
+// are R5's word when the list is silent. Status ends failed on it, unread.
+func blind(r *StatusReport, noList []string) {
+	if len(noList) == 0 {
+		return
+	}
+	r.NoList = "claude's session list is unread: " + strings.Join(noList, "; ")
+	nothing := observe.Derive(observe.Agent{}, observe.Project{}, nil, statusDrift)
+	for i := range r.Agents {
+		a := &r.Agents[i]
+		switch {
+		case contract.State(a.State).Running():
+		case a.State == string(contract.Unknown) && a.Why != nothing.Why:
+			// Its own reason, such as a record that could not be read, is
+			// the nearer one.
+		default:
+			a.State, a.Why = string(contract.Unknown), r.NoList
+		}
+	}
+}

@@ -1,0 +1,16 @@
+# Two teams and one lane: builder-2 reports to hub, reviewer to other-lead.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 4
+
+[agents]
+hub        = { kind = "builder", repo = "me/tidy", start = "on-demand" }
+builder-2  = { kind = "builder", repo = "me/tidy", start = "on-demand", reports_to = "hub" }
+builder-3  = { kind = "builder", repo = "me/tidy", start = "on-demand", reports_to = "hub" }
+other-lead = { kind = "builder", repo = "me/tidy", start = "on-demand" }
+reviewer   = { kind = "builder", repo = "me/tidy", start = "on-demand", reports_to = "other-lead" }
+checker    = { kind = "builder", repo = "me/tidy", start = "on-demand", reports_to = "other-lead" }
+
+[lanes]
+review = ["builder-2", "checker"]

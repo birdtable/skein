@@ -1,0 +1,17 @@
+# acme's states: building, with every role and repo, and the night,
+# unattended, where only the hub may ask a person.
+project = "acme"
+
+[states.building]
+roles = ["*"]
+repos = ["acme/web", "acme/api"]
+unattended = false
+
+[states.night]
+roles = ["builder", "reviewer"]
+repos = ["*"]
+unattended = true
+ask = [
+  "hub",
+  "shop-lead",
+]

@@ -1,0 +1,10 @@
+# The roster TestProtectedPaths reads: acme, with only the protected paths
+# every roster has, the skein folder and the hooks, which no file writes.
+project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 2
+
+[agents]
+hub       = { kind = "lead", repo = "acme/hq" }
+builder-2 = { kind = "builder", repo = "acme/shop", reports_to = "hub" }

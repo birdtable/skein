@@ -1,0 +1,60 @@
+package main
+
+// Usage: go run ./internal/tooling/hookbench -bin ./skein [-runs 31] [-p99-max 300ms -load 3.2 -cpus 12]
+//
+// With -p99-max the hook runs in an empty home, and a p99 over it exits 1.
+
+import (
+	"flag"
+	"fmt"
+	"io"
+	"os"
+	"runtime"
+)
+
+func main() {
+	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) //nolint:forbidigo // the tool's one exit, and its two streams
+}
+
+// run is the tool: 0, or 1 on a run that fails or a p99 over its budget, 2 on bad usage.
+func run(args []string, stdout, stderr io.Writer) int {
+	f := flag.NewFlagSet("hookbench", flag.ContinueOnError)
+	f.SetOutput(stderr)
+	bin := f.String("bin", "./skein", "the skein binary to time")
+	runs := f.Int("runs", 31, "how many cold starts")
+	limit := f.Duration("p99-max", 0, "fail when the p99 is over this")
+	load := f.String("load", "", "the 1-minute load; above -cpus the p99 is not judged")
+	cpus := f.Int("cpus", runtime.NumCPU(), "the CPUs the load is held against")
+	if f.Parse(args) != nil {
+		return 2
+	}
+	r, err := bench(*bin, *runs, *limit > 0)
+	if err != nil {
+		_, _ = fmt.Fprintln(stderr, err) //nolint:errcheck // nothing left to tell a failed write to
+		return 1
+	}
+	out, code := r.String(), 0
+	if *limit > 0 {
+		var line string
+		line, code = Judge(r, *limit, *load, *cpus)
+		out += line + "\n"
+	}
+	if _, err := io.WriteString(stdout, out); err != nil {
+		return 1
+	}
+	return code
+}
+
+// bench is Run, in an empty home when emptyHome is set.
+func bench(bin string, runs int, emptyHome bool) (Result, error) {
+	var env []string
+	if emptyHome {
+		home, err := os.MkdirTemp("", "hookbench-*")
+		if err != nil {
+			return Result{}, err
+		}
+		defer func() { _ = os.RemoveAll(home) }() //nolint:errcheck // a temporary home left behind costs nothing
+		env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_STATE_HOME=" + home, "CLAUDE_CONFIG_DIR=" + home}
+	}
+	return Run(bin, runs, runtime.GOOS, env...) //nolint:forbidigo // arch.ports.24: the peak memory's unit differs by system
+}

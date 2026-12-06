@@ -1,0 +1,19 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(make check)"
+    ],
+    "deny": [
+      "Bash(rm -rf:*)",
+      "Edit(skein/**)",
+      "Write(skein/**)",
+      "Bash(*>*skein/*)",
+      "Edit(hooks/**)",
+      "Write(hooks/**)",
+      "Bash(*>*hooks/*)",
+      "Edit(secrets/token.env)",
+      "Write(secrets/token.env)",
+      "Bash(*>*secrets/token.env*)"
+    ]
+  }
+}

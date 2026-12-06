@@ -1,0 +1,2 @@
+go test fuzz v1
+[]byte("{\"schema\":2,\"at\":\"2026-11-02T09:00:00Z\",\"project\":\"acme\",\"agent\":\"hub\",\"action\":\"started\",\"reason\":\"declared and not running\",\"\\u20ac\":\"Euro Sign\",\"\\r\":\"Carriage Return\",\"\\ufb33\":\"Hebrew Letter Dalet With Dagesh\",\"1\":\"One\",\"\\ud83d\\ude00\":\"Emoji: Grinning Face\",\"\\u0080\":\"Control\",\"\\u00f6\":\"Latin Small Letter O With Diaeresis\"}")

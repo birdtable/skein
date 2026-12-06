@@ -1,0 +1,895 @@
+// Package plan is the reconcile: the roster against what runs, and the
+// actions that close the gap, each with its reason. Make is read-only and the
+// same for plan, up and up --apply, so what is applied is what was shown
+// (R1). Apply does it.
+//
+// The queue is the plan's held-back starts, in order: priority, then who
+// queued first (runs.jsonl), then roster order. A child waits for
+// its parent to be at its prompt whatever its priority. A head of the
+// queue held by the machine or the project being full holds everything
+// behind it, so a stream of small starts never starves a large one; a
+// head held by its own team's share, its kind's max, the phase or its
+// account holds only itself.
+package plan
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/domain/state"
+	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
+)
+
+// The actions.
+const (
+	Start   = "start"   // declared, not running: a fresh session
+	Resume  = "resume"  // its process ended badly: resume its conversation
+	Restart = "restart" // a dead pane is closed, then a resume or a start
+	Leave   = "leave"   // running, or not this plan's to start
+	Queued  = "queued"  // held back by a guard, in the queue
+	Wait    = "wait"    // held back by the tree: its parent is not at its prompt
+	Refused = "refused" // not started: what runs could not be read for it (R4)
+	// Clone makes a repo's main clone where it is missing, ahead of the
+	// first start that needs it.
+	Clone = "clone"
+	// Worktree makes an agent's folder before its start, the step ahead of it:
+	// its launcher's own workspace, or a git worktree.
+	Worktree = "worktree"
+	// Include copies the ignored files .worktreeinclude names into an
+	// agent's folder, after it is made.
+	Include = "include"
+	// Arm arms a main clone with its repo's hooks from origin's default
+	// branch, after the clone and before the folders made from it (#3482).
+	Arm = "arm"
+	// Blocked is a start that cannot go for what its folder needs, with
+	// nothing written: a path skein does not own, a main clone that is not
+	// one.
+	Blocked = "blocked"
+	// Sleep stands down an idle agent past its idle_timeout: asks
+	// it, and holds it asleep, then closes it once it has settled clean and
+	// pushed (R3). It is also the close of an agent a stop holds down whose
+	// close was refused, once it has settled again since (#139).
+	Sleep = "sleep"
+	// Park closes an agent idle at its prompt to make room for a start that
+	// waits (#125): no stand-down, its worktree and conversation kept,
+	// held parked until a start or a note resumes it (room.go).
+	Park = "park"
+)
+
+// An Agent is one roster agent, or one instance of a kind, as the plan
+// sees it.
+type Agent struct {
+	Name, Kind, Team, Parent string
+	// Index is its place in the roster, the queue's last tiebreak.
+	Index     int
+	Effective config.Effective
+	// OnDemand is an agent only skein start starts, or a note held for it
+	// wakes.
+	OnDemand bool
+	// WithYou is why the operator has focused on this agent now ("with you
+	// since 10:52Z until 11:22Z"), "" when they have not: its
+	// idle stand-down and its park for room are held while it is set.
+	WithYou string
+	// Asleep is an agent an idle stand-down holds (stopped.json):
+	// asked, or down. Down, it is on-demand: start NAME wakes it.
+	Asleep bool
+	// AsleepAt is when the stand-down was asked, where Asleep is set.
+	AsleepAt time.Time
+	// Named is an agent skein start NAME was asked for: a person or a lead
+	// naming it is the go, as a note held for it is (#128).
+	Named bool
+	// Parked is an agent a park closed at its prompt, with no stand-down
+	// (stopped.json): down, it is on-demand, and its next start
+	// resumes its conversation.
+	Parked bool
+	// Adopted is an agent whose binding adopt wrote: it belongs to whoever
+	// adopted it, so only skein start starts or resumes it, as it does an
+	// on-demand one, never a plan's round.
+	Adopted bool
+	// Held is how many notes wait in its inbox, not yet delivered: an
+	// on-demand agent not running with one is woken. HeldUnread is
+	// why the inbox could not be read, which wakes nothing.
+	Held       int
+	HeldUnread string
+	// Stopped is why a stop holds it down (stopped.json): the plan
+	// leaves it until up --apply or start releases it. "" for no hold.
+	Stopped string
+	// Releases is a hold that the command this plan is for lifts before it
+	// acts: up --apply releases every stop, so its dry run counts the agent
+	// as one to start, with Stopped as the note (#341). The watch lifts
+	// nothing, so its agents leave Releases false and are left.
+	Releases bool
+	// Instance is a throwaway of its kind (skein run), and Run the one this
+	// plan is asked to start; another instance not running is done.
+	Instance, Run bool
+	// Why is a run's reason, its task.
+	Why string
+	// Restarting is an agent stood down to take new config, started again
+	// at once: it keeps its place, and the tree's order, which is for
+	// bringing a fleet up, does not hold it behind a parent new to it.
+	Restarting bool
+	// Fresh is a start asked to be fresh, `skein start --fresh`, or a config
+	// change that takes a fresh session: one of the rule's reasons for it
+	// (#126).
+	Fresh bool
+	// PastLimit is this command's --past-limit for the start. Nothing
+	// stores it: every plan is asked again.
+	PastLimit bool
+	// Account is the account a command chose for this agent in place of the
+	// roster's pin: a label or auto, from this command's --account, from a
+	// queue line that kept it, or from the binding of a session a command
+	// started (AccountBound). "" leaves the roster's pin.
+	Account string
+	// AccountBy is bound.AccountByCommand while Account is set, else "".
+	AccountBy string
+	// AccountBound is an Account read from the binding, not asked for now.
+	AccountBound bool
+	// AccountAsked is an Account this command's --account gave.
+	AccountAsked bool
+}
+
+// Named is the last of agents called name, or the zero Agent when none is.
+func Named(agents []Agent, name string) Agent {
+	var a Agent
+	for _, ag := range agents {
+		if ag.Name == name {
+			a = ag
+		}
+	}
+	return a
+}
+
+// Asked is the account a queue or wait line keeps for the start: the one a
+// command gave, not the one read from a binding.
+func (a Agent) Asked() string {
+	if a.AccountBound {
+		return ""
+	}
+	return a.Account
+}
+
+// OnAccount is a put on acct by a command's --account, "" for none.
+func (a Agent) OnAccount(acct string) Agent {
+	if acct != "" {
+		a.Account, a.AccountBy, a.AccountBound, a.AccountAsked = acct, bound.AccountByCommand, false, true
+	}
+	return a
+}
+
+// Pin is the account the agent's next start is pinned to: a command's, else
+// the roster's.
+func (a Agent) Pin() string {
+	if a.Account != "" {
+		return a.Account
+	}
+	return a.Effective.Account
+}
+
+// Observed is what runs for one agent.
+type Observed struct {
+	// Held is a live session the launcher holds.
+	Held   bool
+	Handle spec.Handle
+	// Dead is a session the launcher still holds whose process ended,
+	// with its exit status where the launcher kept it.
+	Dead bool
+	Exit *int
+	// Kept is the launcher's own word for what it keeps of a dead session
+	// (spec.LauncherCaps.Kept), its pane or its terminal; "" says session.
+	// A restart's reason names it (G-353).
+	Kept string
+	// Closed is a dead session whose pane the log says was closed already,
+	// with no start since: the close is not planned again (#417).
+	Closed bool
+	State  statecontract.State
+	Why    string
+	// Session is the conversation a resume picks up: the binding's, or
+	// the id skein minted at the last start.
+	Session string
+	// Transcript is the file a resume names instead of Session's id, for
+	// a session adopt --closed bound: "" resumes by id.
+	Transcript string
+	// Home is the label of the home the binding says the session ran in,
+	// "" when unread (a schema 1 binding), and BoundTranscript the file it
+	// names. InHome says whether the session's transcript is under the home
+	// of that label (a linked projects/ counts); nil is unread. The three
+	// are what the account rule reads.
+	Home            string
+	BoundTranscript string
+	InHome          func(home string) spec.Tri
+	// BoundSize is the transcript's size in bytes, 0 when it was not found
+	// or not looked for: a move says it when it is known.
+	BoundSize func() int64
+	// RanAt is when the log last started, resumed or adopted it, zero when
+	// its last line is anything else (a close, a park, a sleep): a run that
+	// no line of skein's ended. EndSeen is whether the spool holds a
+	// session.end of it since RanAt: Yes is an exit or a kill the runtime
+	// saw, No a process that vanished with no word, Unread (R5) is neither.
+	RanAt   time.Time
+	EndSeen spec.Tri
+	// Conversation is whether Session's transcript is there to resume:
+	// only No starts it fresh, and Unread resumes (R5).
+	Conversation spec.Tri
+	// Adopted is a session adopt bound, running where it was started and
+	// held by no launcher of skein's: its state is Claude's own, so it is
+	// at its prompt as a held one is, and it runs without skein's hooks.
+	Adopted bool
+	// Several is more than one session matching the agent by its folder,
+	// none by anything stronger: any of them may be it.
+	Several bool
+	// BoundRuns is an agent no session record was read for whose bound
+	// process may still run: its binding's pid, started when the binding
+	// says. It is not stopped, whatever else was read (R5).
+	BoundRuns bool
+	// AdoptedDown is an adopted agent that does not run: status reads it
+	// exited, its person's to end, and its start resumes its conversation
+	// as adopt promised.
+	AdoptedDown bool
+	// IdleSince is when its session went idle, from Claude's own record:
+	// zero when it is not idle or that could not be read, which never
+	// sleeps it (R5).
+	IdleSince time.Time
+	// Settled is an agent asked to stand down that has done it: at its
+	// prompt with the request delivered. StoodDownRefused is one whose
+	// last stand-down was refused over unsaved work since it went idle: it
+	// is not asked again until it has worked since (R3). Refusal is one
+	// whose request a stop refused to close over unsaved work at all: the
+	// stop has ended, and the close is the plan's once it settles again.
+	Settled, StoodDownRefused, Refusal bool
+	// Ticket is the issue on its ledger line that no merged, closed_unmerged
+	// or reverted outcome has closed: work it holds, so an idle
+	// stand-down waits. TicketUnread is why that could not be read, "" when
+	// it was: an unread ticket holds the stand-down too (R5, R9).
+	Ticket, TicketUnread string
+	// Ended is how its last run ended, for the rule that decides a resume
+	// or a fresh start: EndedOwn, EndedAsked, or "" where skein has no
+	// record of it ending (a crash resumes). Cleared is a binding whose
+	// last SessionStart was a /clear, which minted a new session.
+	Ended   string
+	Cleared bool
+	// Holding are the live processes whose session records name Session,
+	// the agent's own (OwnPID, its binding's) among them: more than one is
+	// a hand-run resume of its conversation (#315). HoldersUnread is why
+	// they could not be read.
+	Holding       []state.Holder
+	OwnPID        int
+	HoldersUnread string
+}
+
+// GuardsOff and GuardsOn are what plan, status and doctor say of an adopted
+// session that runs outside skein's launcher. Claude reads hooks and
+// plugins as a session starts, and skein's come in on its command line, so
+// skein can't add them to a session that runs.
+const (
+	GuardsOff = "guards off (adopted, runs outside skein)"
+	GuardsOn  = "restart through skein to turn them on"
+)
+
+// AdoptedDown is what plan and status say of an adopted agent that does not
+// run: its person ended it, or it ended, and it is theirs.
+const AdoptedDown = "adopted, not running: left to whoever adopted it; skein start starts it"
+
+// A World is everything Make reads.
+type World struct {
+	Project string
+	Agents  []Agent
+	// Observed is by agent name. An agent missing from it runs nothing.
+	Observed map[string]Observed
+	// Fleet is what runs now, counted for the guards.
+	Fleet contract.Fleet
+	// Since is when each agent first queued in its current wait.
+	Since map[string]time.Time
+	// Unread is why what runs could not be read: the plan is unread, and
+	// nothing starts (R4, R5).
+	Unread string
+	// NoList is why Claude's own session list could not be read. What the
+	// launcher holds is left, its state unread, and every start is refused:
+	// a session missing from the records may still run (R4, R5).
+	NoList string
+	// Boot is when the machine booted, zero when it could not be read, and
+	// BootUnread says why: the plan then reads no process as a crash (R9).
+	Boot       time.Time
+	BootUnread string
+	// Context is the context size at agent's last reply, in tokens, asked
+	// only of an agent about to resume: nil, or false for one that can't be
+	// read, never reads it past resume_max (R5).
+	Context func(agent string) (int64, bool)
+	// Pick is the account a start pinned to pin runs on (accounts.Match),
+	// asked once per agent per round. nil picks none: the actions carry no
+	// account, and the account guard is told so.
+	Pick func(pin string) (spec.Account, error)
+}
+
+// An Action is one line of the plan.
+type Action struct {
+	Do     string `json:"do"`
+	Agent  string `json:"agent"`
+	Kind   string `json:"kind"`
+	Reason string `json:"reason"`
+	// Finding is the id of the access finding a blocked start is held back
+	// by, whose line is Reason: the plan prints the line once and points
+	// each start to it (#2489, G-603). "" for any other block.
+	Finding string `json:"finding,omitempty"`
+	// Then is what a restart does after the close: start or resume.
+	Then string `json:"then,omitempty"`
+	// Dispatch is a start for a note held for the agent (a dispatch): the
+	// note is the go, so no parent gate holds it, and its lead is told once
+	// without being woken (#128). The parent gate is a roster's first boot.
+	Dispatch bool `json:"dispatch,omitempty"`
+	// Fresh is a queued or waiting start asked for with --fresh, which it
+	// keeps until it starts: the queue line names it, and the run
+	// log's line carries it to the start that runs it.
+	Fresh bool `json:"fresh,omitempty"`
+	// PastLimit is an admitted start the account guard let through because
+	// of --past-limit, which its ledger line records.
+	PastLimit bool `json:"past_limit,omitempty"`
+	// AccountPin is the account a command asked this start to run on, which
+	// a queue or wait line keeps until it starts.
+	AccountPin string `json:"account_pin,omitempty"`
+	// Position is the place in the queue, from 1, for queued and wait.
+	Position int `json:"position,omitempty"`
+	// Guard is which guard held it, and Code its exit: failed unread,
+	// refused held. A refused action is failed and names no guard.
+	Guard string     `json:"guard,omitempty"`
+	Code  int        `json:"code,omitempty"`
+	Until *time.Time `json:"until,omitempty"`
+	Since *time.Time `json:"since,omitempty"`
+	// Verdicts are every guard's answer, for --json and a person asking why.
+	Verdicts []contract.Verdict `json:"verdicts,omitempty"`
+	// Bytes is the memory an admitted start is taken to need.
+	Bytes int64 `json:"bytes,omitempty"`
+	// Home and Account are where a start runs, by label, "" where unread
+	// (R5); HomeUnread is why no home is chosen. Make leaves them to the
+	// caller, which prints them from Acct and AcctErr: the account Make
+	// picked from World.Pick, or why it could not, the one choice the
+	// guard and the plan line both read.
+	Home       string       `json:"home,omitempty"`
+	Account    string       `json:"account,omitempty"`
+	HomeUnread string       `json:"home_unread,omitempty"`
+	Acct       spec.Account `json:"-"`
+	AcctErr    error        `json:"-"`
+	// Workspace is the folder a worktree action makes, and Clone the main
+	// clone a clone action makes. Make leaves both to the caller, which
+	// reads git.
+	Workspace *workspace.Workspace `json:"workspace,omitempty"`
+	Clone     *workspace.Clone     `json:"clone,omitempty"`
+	Include   *workspace.Include   `json:"include,omitempty"`
+	Arm       *workspace.Arm       `json:"arm,omitempty"`
+}
+
+// LeavesDown is the reason's words for a sleep that changes nothing: the
+// agent's process is gone already, and the plan only closes its pane.
+const LeavesDown = "its process exited: closes its pane, which ends nothing, and leaves it down"
+
+// Down is whether the action is such a sleep: a state the plan finds again
+// each round, not something it does (#240).
+func (a Action) Down() bool { return a.Do == Sleep && strings.Contains(a.Reason, LeavesDown) }
+
+// Prepares is a step ahead of a start that makes what it needs: its clone,
+// its clone's hooks, its folder, its ignored files.
+func (a Action) Prepares() bool {
+	return a.Do == Clone || a.Do == Arm || a.Do == Worktree || a.Do == Include
+}
+
+// Starts is whether the action starts something.
+func (a Action) Starts() bool { return a.Do == Start || a.Do == Resume || a.Do == Restart }
+
+// A Plan is one round.
+type Plan struct {
+	Schema  int      `json:"schema"`
+	Project string   `json:"project"`
+	Actions []Action `json:"actions"`
+	Unread  string   `json:"unread,omitempty"`
+	// NoList is World.NoList: the plan was made with Claude's list unread.
+	NoList string `json:"noList,omitempty"`
+	// Warnings are what the plan does not hold back and a person should
+	// know before it runs: a child whose parent's messages Claude will hold
+	// (Inbound). Make leaves them to the caller.
+	Warnings []string `json:"warnings,omitempty"`
+	// Notes are what is true of the roster and no person need act on: what a
+	// runtime is not known to do whole. Make leaves them to the caller.
+	Notes []string `json:"notes,omitempty"`
+	// Changes are the keys of each running agent's config that differ from
+	// what its start recorded (ConfigChanges). Make leaves them to the caller.
+	Changes []KeyChange `json:"changes,omitempty"`
+}
+
+// Schema is the plan's --json shape.
+const Schema = 1
+
+// Drift is whether what runs differs from the roster: anything to start,
+// held back or to stand down idle, or a running agent's changed key.
+func (p Plan) Drift() bool {
+	if len(p.Changes) > 0 {
+		return true
+	}
+	for _, a := range p.Actions {
+		if a.Starts() || a.Do == Queued || a.Do == Wait || a.Do == Sleep || a.Do == Park {
+			return true
+		}
+	}
+	return false
+}
+
+// Blind is whether the plan was made with Claude's list unread, so every
+// start was refused: plan and up end failed.
+func (p Plan) Blind() bool { return p.NoList != "" }
+
+// Count is how many actions do what.
+func (p Plan) Count(do ...string) int {
+	n := 0
+	for _, a := range p.Actions {
+		if slices.Contains(do, a.Do) {
+			n++
+		}
+	}
+	return n
+}
+
+// Findings are the first blocked start of each access finding in p, in the
+// plan's order: one line for each finding, however many starts it holds back.
+func (p Plan) Findings() []Action {
+	var out []Action
+	for _, a := range p.Actions {
+		if a.Do == Blocked && a.Finding != "" && !slices.ContainsFunc(out, func(b Action) bool { return b.Finding == a.Finding }) {
+			out = append(out, a)
+		}
+	}
+	return out
+}
+
+// Next is the earliest time a held start lifts on its own: an account's
+// reset, for the watch's timer.
+func (p Plan) Next() *time.Time {
+	var next *time.Time
+	for _, a := range p.Actions {
+		if a.Until != nil && (next == nil || a.Until.Before(*next)) {
+			next = a.Until
+		}
+	}
+	return next
+}
+
+// atPrompt is whether a parent's session is past its brief: running and
+// not starting. Unknown is not at its prompt (R5).
+func atPrompt(o Observed) bool {
+	return (o.Held || o.Adopted) && (o.State == statecontract.Idle || o.State == statecontract.Working || o.State == statecontract.WaitingOnYou)
+}
+
+// Make is the plan for w: every agent's action, the queue in order.
+func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) Plan {
+	p := Plan{Schema: Schema, Project: w.Project, Actions: []Action{}}
+	if w.Unread != "" {
+		p.Unread = w.Unread
+		return p
+	}
+	p.NoList = w.NoList
+	byName := map[string]Agent{}
+	for _, a := range w.Agents {
+		byName[a.Name] = a
+	}
+	pick := picker(w, byName)
+	var cands []Action
+	for _, a := range w.Agents {
+		act, ok := classify(w, a, w.Observed[a.Name], now)
+		switch {
+		case !ok:
+		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
+			// Without the list, idle is the records' word alone: nothing
+			// is stood down on it (R5).
+			act.Do = Leave
+			act.Reason = "held by the launcher; its state is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoList != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "claude's session list is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case act.Starts():
+			cands = append(cands, act)
+		default:
+			p.Actions = append(p.Actions, act)
+		}
+	}
+	since := func(name string) time.Time {
+		if t, ok := w.Since[name]; ok {
+			return t
+		}
+		return now
+	}
+	order(cands, byName, since)
+	fleet := cloneFleet(w.Fleet)
+	blocked, pos := "", 0
+	for _, act := range cands {
+		a := byName[act.Agent]
+		if t, ok := w.Since[a.Name]; ok {
+			act.Since = &t
+		}
+		act.AccountPin = a.Asked()
+		act.Dispatch = act.Dispatch || a.Named && act.Starts()
+		if parent, ok := byName[a.Parent]; ok && !a.Restarting && !act.Dispatch && !atPrompt(w.Observed[parent.Name]) {
+			pos++
+			act.Do, act.Position, act.Code, act.Fresh = Wait, pos, ending.Code(ending.Refused), a.Fresh
+			act.Reason = fmt.Sprintf("waits for its parent %s to be at its prompt", parent.Name)
+			p.Actions = append(p.Actions, act)
+			continue
+		}
+		if blocked != "" {
+			pos++
+			act.Do, act.Position, act.Code, act.Guard, act.Fresh = Queued, pos, ending.Code(ending.Refused), "queue", a.Fresh
+			act.Reason = "behind " + blocked + ", which does not fit yet (no backfill)"
+			p.Actions = append(p.Actions, act)
+			continue
+		}
+		s := contract.Start{Project: w.Project, Agent: a.Name, Account: a.Pin(), Resume: act.Then == Resume || act.Do == Resume,
+			Kind: a.Kind, Team: a.Team, KindMax: a.Effective.Limits.KindMax, Model: a.Effective.Model, Fleet: &fleet, PastLimit: a.PastLimit}
+		x := pick(a.Name)
+		s.Acct, s.PickErr = x.acct, x.err
+		s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
+		first, all := guard.Check(ctx, guards, s)
+		act.Verdicts = all
+		var bytes int64
+		for _, v := range all {
+			bytes = max(bytes, v.Bytes)
+		}
+		if first != nil {
+			pos++
+			act.Do, act.Position, act.Code, act.Guard, act.Until = Queued, pos, first.Code(), first.Guard, first.Until
+			act.Then, act.Fresh = "", a.Fresh
+			act.Reason = first.Reason
+			if guard.Room(first.Guard) {
+				blocked = a.Name
+			}
+			p.Actions = append(p.Actions, act)
+			continue
+		}
+		act.Bytes = bytes
+		act.PastLimit = lifted(all)
+		fleet.Admit(s, bytes)
+		p.Actions = append(p.Actions, act)
+	}
+	keep(&p, w, byName)
+	if w.NoList == "" {
+		room(&p, w, byName, now)
+	}
+	carryAccounts(&p, w, pick)
+	return p
+}
+
+// lifted is whether --past-limit let a guard's refusal through.
+func lifted(all []contract.Verdict) bool {
+	for _, v := range all {
+		if v.PastLimit {
+			return true
+		}
+	}
+	return false
+}
+
+// picked is the account chosen for an agent, or why none could be.
+type picked struct {
+	acct spec.Account
+	err  error
+}
+
+// picker asks w.Pick once per agent, for the round Make plans, and gives
+// the same answer after: the guard and the plan line read one choice.
+func picker(w World, byName map[string]Agent) func(name string) picked {
+	got := map[string]picked{}
+	return func(name string) picked {
+		x, ok := got[name]
+		if !ok && w.Pick != nil {
+			x.acct, x.err = w.Pick(byName[name].Pin())
+			got[name] = x
+		}
+		return x
+	}
+}
+
+// carryAccounts puts each action that starts something on its agent's
+// chosen account, for the caller that prints and acts on it.
+func carryAccounts(p *Plan, w World, pick func(string) picked) {
+	for i, a := range p.Actions {
+		if w.Pick == nil || a.Do == Leave || a.Do == Sleep || a.Do == Park {
+			continue
+		}
+		x := pick(a.Agent)
+		p.Actions[i].Acct, p.Actions[i].AcctErr = x.acct, x.err
+	}
+}
+
+// classify is a's action before the guards: leave what runs, restart a
+// dead pane, start what is declared and missing. false is an instance
+// that ran and is done.
+func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
+	act := Action{Agent: a.Name, Kind: a.Kind}
+	switch {
+	case o.Held && a.Asleep && o.Settled:
+		act.Do, act.Reason = Sleep, "asked to stand down, and it has: closes it, once clean and pushed (R3), and leaves it asleep"
+	case o.Held && a.Asleep:
+		act.Do, act.Reason = Leave, "asked to stand down: waits for it to settle, "+string(o.State)
+	case o.Held && a.Stopped != "" && !a.Instance && o.Refusal && o.Settled && !o.StoodDownRefused:
+		// A stop asked, found its tree unsaved and ended; the agent saved
+		// its work and settled again, and nothing else looks (#139).
+		act.Do, act.Reason = Sleep, "held down by a stop that was refused over unsaved work, and settled since: closes it, once clean and pushed (R3), and leaves it held down"
+	case o.Held:
+		act.Do, act.Reason = Leave, "running, "+string(o.State)
+		if o.State == "" || o.State == statecontract.Unknown {
+			act.Reason = "held by the launcher; its state is unknown: " + o.Why
+		}
+		if n := state.Outside(o.Holding, o.OwnPID); n != "" {
+			act.Reason += "; " + n
+		}
+		act = withAccountNote(idleStandDown(act, a, o, now), a, o)
+	case !o.Dead && o.State.Running():
+		// Claude's own list has its session up, and no launcher of
+		// skein's holds it: started by hand, in Superset or with --bg. A
+		// start beside it would run a second claude in the same worktree,
+		// so it is left to whoever started it, as an adopted
+		// session is, until it ends.
+		act.Do, act.Reason = Leave, "runs outside skein's launcher, "+string(o.State)+": left to whoever started it until it ends"
+		if o.Adopted {
+			// Its reports start under it: the plan reads it at its prompt
+			// from Claude's own list, as it reads a held one.
+			act.Reason = "runs outside skein's launcher, " + string(o.State) + ": " + GuardsOff + "; " + GuardsOn
+		}
+	case !o.Dead && o.Several:
+		// R5: any of them may be this agent, and a start beside them would
+		// run another claude in its worktree.
+		act.Do, act.Reason = Leave, "its state is unknown: "+o.Why+"; starts nothing beside a session that may be it"
+	case !o.Dead && o.BoundRuns:
+		// A resume beside it would run its conversation twice.
+		act.Do, act.Reason = Leave, "its state is unknown: "+o.Why+"; starts nothing beside the process it is bound to"
+	case a.Stopped != "" && !a.Releases && !a.Instance:
+		act.Do, act.Reason = Leave, a.Stopped
+	case a.Instance && a.Run:
+		act.Do, act.Reason = Start, "run: "+a.Why
+	case a.Instance:
+		return act, false // an instance not running is done; run starts one
+	case o.Dead && a.OnDemand && a.Held > 0:
+		// A note held wakes it as it would one with no pane (#90's way):
+		// the pane goes first.
+		act.Do = Restart
+		act.Then, act.Reason = woken(w, a, o)
+		act.Dispatch = true
+		act.Reason = "its process exited, and " + o.keptBy() + "; " + act.Reason
+	case o.Dead && a.OnDemand && !a.Asleep && !a.Parked && crashed(w, o):
+		// The host took it down: not an exit and not a kill, so the
+		// rule that keeps an on-demand agent down does not apply.
+		act.Do = Restart
+		act.Then, act.Reason = restart(w, a, o)
+		act.Reason = fmt.Sprintf("the host rebooted at %s after its last start at %s, with no end recorded: a crash, not an exit; %s",
+			w.Boot.UTC().Format("15:04Z"), o.RanAt.UTC().Format("15:04Z"), act.Reason)
+	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
+		// Closed once, and the launcher still lists it: a second close
+		// ends nothing and writes a line every round (#417).
+		act.Do, act.Reason = Leave, "its process exited and its pane was closed: left down until skein start"
+	case o.Dead && a.Asleep:
+		// It stood down and its process ended: the pane goes, and it sleeps.
+		act.Do, act.Reason = Sleep, "asleep, and "+LeavesDown
+	case o.Dead && a.OnDemand:
+		// Only skein start starts it, so a round never does, however it
+		// ended: /exit or a kill.
+		act.Do, act.Reason = Sleep, "on-demand, and "+LeavesDown+"; skein start starts it"
+		if w.BootUnread != "" {
+			act.Reason += "; boot time unread, so a crash is not told from an exit: " + w.BootUnread
+		}
+	case o.Dead:
+		act.Do = Restart
+		act.Then, act.Reason = restart(w, a, o)
+	case a.Adopted:
+		act.Do, act.Reason = Leave, AdoptedDown
+	case o.AdoptedDown:
+		act.Do, act.Reason = comes(w, a, o, "adopted, not running")
+	case a.OnDemand && a.Held > 0:
+		act.Do, act.Reason = woken(w, a, o)
+		act.Dispatch = true
+	case a.OnDemand && a.HeldUnread != "":
+		act.Do, act.Reason = Leave, "on-demand; its inbox is unread, so nothing wakes it: "+a.HeldUnread
+	case a.OnDemand && a.Asleep:
+		act.Do, act.Reason = Leave, AsleepNote
+	case a.OnDemand && a.Parked:
+		act.Do, act.Reason = Leave, ParkedNote
+	case a.OnDemand:
+		act.Do, act.Reason = Leave, "on-demand: skein start starts it, or a note sent to it"
+	case a.Parked:
+		// Its conversation and its worktree were both kept for this: the
+		// rule resumes it unless a fresh reason holds.
+		act.Do, act.Reason = comes(w, a, o, "parked")
+	case o.State == statecontract.StoppedUnexpectedly:
+		act.Do, act.Reason = comes(w, a, o, "stopped unexpectedly")
+	default:
+		act.Do, act.Reason = comes(w, a, o, "declared, not running")
+	}
+	if a.Stopped != "" && a.Releases && !a.Instance && act.Do != Leave {
+		act.Reason += "; " + a.Stopped
+	}
+	return act, true
+}
+
+// AsleepNote is what plan and status say of an agent asleep and down.
+const AsleepNote = "asleep: stood down idle; skein start wakes it, or a note sent to it"
+
+// ParkedNote is what plan and status say of an agent parked and down.
+const ParkedNote = "parked: closed at its prompt, its worktree kept; skein start resumes it, or a note sent to it"
+
+// sleepy is why a held agent is stood down for being idle: idle at
+// least its idle_timeout, as Claude's own record dates it, and not asked
+// since a stand-down of it was refused. Never one with idle_timeout never or
+// unset, never one adopted (it is its person's), never one a start names (a
+// person asking for it is not stood down idle in the same breath, and its
+// config, which the start records, keeps its idle_timeout), and never one
+// whose idle start could not be read (R5).
+func sleepy(a Agent, o Observed, now time.Time) (string, bool) {
+	limit, ok := formation.ParseDuration(a.Effective.IdleTimeout)
+	switch {
+	case !ok || a.Adopted || a.Instance || a.Named || o.State != statecontract.Idle || o.IdleSince.IsZero() || o.StoodDownRefused:
+		return "", false
+	case now.Sub(o.IdleSince) < limit:
+		return "", false
+	}
+	return fmt.Sprintf("idle %s, past its idle_timeout of %s: asks it to stand down, and holds it asleep",
+		now.Sub(o.IdleSince).Round(time.Minute), a.Effective.IdleTimeout), true
+}
+
+// order sorts the starts into the queue's order. An agent that was
+// running a moment ago, its pane dead or its session gone unexpectedly,
+// goes ahead of every start that waits: the seat it held is the one its
+// crash freed. Ordered with the rest, it came behind the agents queued
+// before it, and in the live trial a builder killed mid-night lost its seat
+// to e2e and waited behind two more. Then priority, then who
+// queued first, then the roster's order.
+func order(cands []Action, byName map[string]Agent, since func(string) time.Time) {
+	running := func(a Action) int {
+		// A woken agent's resume is no crash: it queues as a start does.
+		if a.Do == Restart || a.Do == Resume && !byName[a.Agent].OnDemand {
+			return 0
+		}
+		return 1
+	}
+	slices.SortStableFunc(cands, func(x, y Action) int {
+		ax, ay := byName[x.Agent], byName[y.Agent]
+		if c := cmp.Compare(running(x), running(y)); c != 0 {
+			return c
+		}
+		if c := cmp.Compare(ay.Effective.Priority, ax.Effective.Priority); c != 0 {
+			return c
+		}
+		if c := since(x.Agent).Compare(since(y.Agent)); c != 0 {
+			return c
+		}
+		return cmp.Compare(ax.Index, ay.Index)
+	})
+}
+
+// comes is a start's action and its reason: how the agent came to be down,
+// then the rule's answer for how it comes up.
+func comes(w World, a Agent, o Observed, situation string) (string, string) {
+	do, why := how(w, a, o)
+	return do, situation + "; " + why
+}
+
+// restart is what follows closing a dead pane, and why. A process that
+// ended is a crash unless it ended 0 with no stand-down asked, which is the
+// agent finished (Ended is the rule's).
+// crashed is a dead process the host took with it: skein's last line for it
+// is a start before the machine booted, and the runtime saw no end since. A
+// boot time not read, or an end not read, is no crash (R5, R9).
+func crashed(w World, o Observed) bool {
+	return !w.Boot.IsZero() && !o.RanAt.IsZero() && o.RanAt.Before(w.Boot) && o.EndSeen == spec.No
+}
+
+func restart(w World, a Agent, o Observed) (string, string) {
+	exited := "its process exited"
+	if o.Exit != nil {
+		exited = fmt.Sprintf("its process exited %d", *o.Exit)
+	}
+	return comes(w, a, o, exited+", and "+o.keptBy())
+}
+
+// keptBy is who kept a dead session and what of it, in the launcher's own
+// words, and the close that comes first: "<launcher> kept its pane: closes
+// the pane". It said pane whatever launcher held it (G-353).
+func (o Observed) keptBy() string {
+	who := cmp.Or(o.Handle.Launcher, "the launcher")
+	what := spec.LauncherCaps{Kept: o.Kept}.KeptWord()
+	return who + " kept its " + what + ": closes the " + what
+}
+
+// woken is what a note held for an on-demand agent does: starts it, or
+// resumes its conversation where the rule says, with the notes.
+func woken(w World, a Agent, o Observed) (string, string) {
+	woken, them := "woken: a note is held in its inbox", "it"
+	if a.Held > 1 {
+		woken, them = fmt.Sprintf("woken: %d notes are held in its inbox", a.Held), "them"
+	}
+	do, why := comes(w, a, o, woken)
+	return do, why + ", with " + them
+}
+
+func cloneFleet(f contract.Fleet) contract.Fleet {
+	c := f
+	c.ByTeam, c.ByKind, c.MachineBy = map[string]int{}, map[string]int{}, map[string]int{}
+	for k, v := range f.ByTeam {
+		c.ByTeam[k] = v
+	}
+	for k, v := range f.ByKind {
+		c.ByKind[k] = v
+	}
+	for k, v := range f.MachineBy {
+		c.MachineBy[k] = v
+	}
+	return c
+}
+
+// holdersOf is, for a start that resumes, the session o would resume, the live processes holding it
+// that are not the agent's own, and why they could not be read (#315).
+func holdersOf(o Observed, resume bool) (string, []contract.Held, string) {
+	if !resume {
+		return "", nil, ""
+	}
+	var held []contract.Held
+	for _, h := range state.Others(o.Holding, o.OwnPID, !o.Held || o.Dead) {
+		held = append(held, contract.Held{PID: h.PID, Started: h.Started})
+	}
+	return o.Session, held, o.HoldersUnread
+}
+
+// idleStandDown is act with the idle_timeout stand-down applied, unless the
+// operator has focused on a: then it stays as it is, with why
+// it waits.
+func idleStandDown(act Action, a Agent, o Observed, now time.Time) Action {
+	why, ok := sleepy(a, o, now)
+	switch {
+	case ok && a.WithYou != "":
+		act.Reason += "; " + a.WithYou + ": its idle stand-down waits (" + why + ")"
+	case ok:
+		act.Do, act.Reason = Sleep, why
+	}
+	return act
+}
+
+// withAccountNote adds accountNote to a leave's reason.
+func withAccountNote(act Action, a Agent, o Observed) Action {
+	if act.Do == Leave {
+		act.Reason += accountNote(a, o)
+	}
+	return act
+}
+
+// accountNote is what a leave of a running agent adds when a command has a
+// say in its account: it is never moved while it runs.
+func accountNote(a Agent, o Observed) string {
+	runs := o.Home
+	switch {
+	case a.AccountAsked:
+		if runs == "" {
+			runs = "a home that is unread"
+		}
+		if runs == a.Account {
+			return ""
+		}
+		return "; runs on " + runs + "; park it, then start with --account to move it"
+	case a.AccountBound:
+		roster := a.Effective.Account
+		if roster == "" {
+			roster = "auto"
+		}
+		if roster == a.Account {
+			return ""
+		}
+		return fmt.Sprintf("; runs on %s (from the command); the roster says %s from its next start after a stop", a.Account, roster)
+	}
+	return ""
+}

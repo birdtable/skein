@@ -1,0 +1,9 @@
+profile   mini  64 GiB, 10 cores, reserve 12 GiB, headroom 15%, no swap
+usable    44 GiB
+roster    1 orchestrator, 1 lead: 600 MiB at p95
+  orchestrator   p95 400 MiB, peak 400 MiB, cpu 84%, 1 sample
+  lead           p95 200 MiB, peak 200 MiB, cpu 2%, 1 sample
+fits      the roster 8 times: 8 orchestrators, 8 leads (16 agents). CPU binds before memory
+cap       suggested machine cap 16, for a person to write into machine.toml (R1)
+based on  2 samples, one per live agent taken now: thin
+  not read: each role's p95: one sample per live agent, taken now

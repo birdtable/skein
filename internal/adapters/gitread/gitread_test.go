@@ -1,0 +1,298 @@
+package gitread
+
+import (
+	"context"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-gitrun/gitrun"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// The NUL-ended porcelain entries are the dirty paths, a space in a path
+// kept, with no quoting to undo.
+//
+// What it costs when this fails: a refused stop names a path that is not
+// the one with the unsaved work.
+func TestThePorcelainEntriesAreTheDirtyPaths(t *testing.T) {
+	t.Parallel()
+	got := porcelainPaths([]byte(" M a.go\x00?? b dir/c.go\x00A  \"q\".go\x00"))
+	if strings.Join(got, "|") != `a.go|b dir/c.go|"q".go` {
+		t.Errorf("paths: %q", got)
+	}
+	if porcelainPaths(nil) != nil {
+		t.Error("an empty answer has paths")
+	}
+}
+
+// A real repository, read and left exactly as it was: not even the index
+// is rewritten. Run under a git hook, as the pre-push hook runs make check,
+// GIT_DIR names the pushing repository, so it is set here to a decoy that
+// neither the test's git nor Read may touch.
+//
+// What it costs when this fails: under the pre-push hook, the test's git
+// init reinitialises the clone it is pushed from, and Read reports that
+// clone's state for every worktree.
+func TestARealWorktreeIsReadAndLeftAlone(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	decoy := filepath.Join(t.TempDir(), "decoy.git")
+	t.Setenv("GIT_DIR", decoy)
+	t.Setenv("GIT_WORK_TREE", decoy)
+	dir := t.TempDir()
+	run := func(args ...string) {
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...) //nolint:noctx // a test's own repository
+		c.Env = append(testkit.Clean(os.Environ()), "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	run("init", "-q", "-b", "main")
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o600)
+	run("add", "a.txt")
+	run("commit", "-q", "-m", "a")
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("b\n"), 0o600)
+	index := filepath.Join(dir, ".git", "index")
+	before, _ := os.Stat(index)
+	s, err := Read(context.Background(), dir)
+	// No upstream and no remote: its one commit is on no remote, so unpushed.
+	if err != nil || s.Branch != "main" || s.Dirty == nil || *s.Dirty != 1 || s.Unpushed == nil || *s.Unpushed != 1 {
+		t.Errorf("%+v %v", s, err)
+	}
+	if after, _ := os.Stat(index); !after.ModTime().Equal(before.ModTime()) {
+		t.Error("reading the status rewrote the index")
+	}
+	if _, err := os.Stat(decoy); err == nil {
+		t.Error("git wrote the repository GIT_DIR names")
+	}
+	if _, err := Read(context.Background(), filepath.Join(dir, "none")); err == nil {
+		t.Error("a folder that is not there was read")
+	}
+	if _, err := Read(context.Background(), t.TempDir()); err == nil {
+		t.Error("a folder outside any repository was read")
+	}
+}
+
+// A worktree branch with no upstream, as setup's `git worktree add -b
+// skein/<agent>` makes it, is unpushed by the commits no remote branch
+// holds: none at first, one after a commit, none after a push without -u.
+// It read as "not known" before, and R3 refused every stand-down of a hub
+// that never pushed (B-113).
+func TestABranchWithNoUpstreamCountsWhatNoRemoteHolds(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	root := t.TempDir()
+	remote, clone, wt := filepath.Join(root, "remote.git"), filepath.Join(root, "clone"), filepath.Join(root, "wt")
+	run := func(dir string, args ...string) {
+		t.Helper()
+		c := exec.Command("git", append([]string{"-C", dir}, args...)...) //nolint:noctx // a test's own repository
+		c.Env = append(testkit.Clean(os.Environ()), "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
+		if out, err := c.CombinedOutput(); err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+	}
+	run(root, "init", "-q", "--bare", "-b", "main", remote)
+	run(root, "clone", "-q", remote, clone)
+	run(clone, "commit", "-q", "--allow-empty", "-m", "init")
+	run(clone, "push", "-q", "origin", "main")
+	run(clone, "worktree", "add", "-q", "-b", "skein/hub", wt)
+	unpushed := func(want int) {
+		t.Helper()
+		s, err := Read(context.Background(), wt)
+		if err != nil || s.Unpushed == nil || *s.Unpushed != want || s.Why != "" {
+			t.Errorf("want %d unpushed: %+v %v", want, s, err)
+		}
+	}
+	unpushed(0)
+	run(wt, "commit", "-q", "--allow-empty", "-m", "work")
+	unpushed(1)
+	run(wt, "push", "-q", "origin", "skein/hub")
+	unpushed(0)
+	// A detached HEAD at a pushed commit, as an e2e agent leaves its
+	// worktree after checking out what it tests, is pushed too.
+	run(wt, "checkout", "-q", "--detach", "origin/main")
+	unpushed(0)
+}
+
+// slowGit puts a git first on PATH that never answers the first slow calls,
+// sleeping until the limit kills it, then answers a clean branch, and counts
+// its calls in dir.
+func slowGit(t *testing.T, slow int) string {
+	t.Helper()
+	bin := t.TempDir()
+	// A fetch's check of the clone's config (#237, through gitrun: its git
+	// version, then a config with only the local row every clone has) and
+	// its read of the default branch's name (#408) are not tries of the fetch.
+	script := `#!/bin/sh
+case " $* " in *" --global "*) exit 1;; esac
+for a in "$@"; do
+	[ "$a" = version ] && { echo "git version 2.56.0"; exit 0; }
+	[ "$a" = config ] && { printf 'local\000core.repositoryformatversion\n0\000'; exit 0; }
+	[ "$a" = for-each-ref ] && exit 0
+	[ "$a" = rev-parse ] && exit 1
+done
+n=$(cat "` + bin + `/calls" 2>/dev/null || echo 0)
+n=$((n+1))
+echo $n > "` + bin + `/calls"
+if [ $n -le ` + strconv.Itoa(slow) + ` ]; then exec sleep 600; fi
+echo "## main...origin/main"
+`
+	if err := os.WriteFile(filepath.Join(bin, "git"), []byte(script), 0o700); err != nil { //nolint:gosec // a test's fake git, run by the test
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
+	return bin
+}
+
+// B-474: a git status that runs past its limit is tried once more before
+// the worktree is unread, and when it is, the reason says it was slow, not
+// an empty "git status: "; a deadline the caller set is not tried again.
+// gitrun ends a run past its deadline (ErrDeadline); a stub stands in for
+// the slow read, so the test waits no real seconds.
+//
+// What it costs when this fails: on a loaded machine R3 refuses every stop
+// and idle sleep over a tree it only could not read in time, and says
+// nothing of why.
+func TestASlowStatusIsTriedAgainAndSaysItWasSlow(t *testing.T) {
+	old := statusOnce
+	t.Cleanup(func() { statusOnce = old })
+	dir := t.TempDir()
+	slow := func(n int) *int {
+		calls := 0
+		statusOnce = func(ctx context.Context, _ string, _ time.Duration) (State, error) {
+			calls++
+			if calls <= n {
+				return State{}, gitrun.ErrDeadline
+			}
+			if err := ctx.Err(); err != nil {
+				return State{}, err
+			}
+			zero := 0
+			return State{Branch: "main", Dirty: &zero, Unpushed: &zero}, nil
+		}
+		return &calls
+	}
+
+	slow(1)
+	st, err := Read(context.Background(), dir)
+	if err != nil || st.Branch != "main" || st.Dirty == nil || *st.Dirty != 0 {
+		t.Fatalf("one slow answer, then a clean tree: %+v %v", st, err)
+	}
+
+	slow(2)
+	if _, err := Read(context.Background(), dir); err == nil || !strings.Contains(err.Error(), "slow to read") {
+		t.Errorf("two slow answers: %v", err)
+	}
+
+	calls := slow(2)
+	ctx, cancel := context.WithCancel(context.Background())
+	cancel()
+	if _, err = Read(ctx, dir); err == nil || !strings.Contains(err.Error(), "canceled") || strings.Contains(err.Error(), "slow") || *calls > 1 {
+		t.Errorf("the caller's deadline: %v, %d calls", err, *calls)
+	}
+
+	// gitrun takes no deadline past 10 seconds: a longer limit is read as 10.
+	t.Cleanup(func() { SetStatusTimeout(0) })
+	SetStatusTimeout(time.Minute)
+	var got time.Duration
+	statusOnce = func(_ context.Context, _ string, limit time.Duration) (State, error) {
+		got = limit
+		return State{}, gitrun.ErrPastCap
+	}
+	_, _ = Read(context.Background(), dir)
+	if got != MaxStatusTimeout {
+		t.Errorf("a minute's limit was read as %s", got)
+	}
+}
+
+// A linked worktree moves with its branch and its work, and a folder that
+// is not a worktree is an error.
+//
+// What it costs when this fails: skein rename leaves an agent's worktree
+// under the name it gave up, or loses what was in it.
+func TestAWorktreeMovesWithItsBranch(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "decoy.git"))
+	root, err := filepath.EvalSymlinks(t.TempDir()) // git lists a worktree by its real path: /var is /private/var on a Mac (B-671)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clone := filepath.Join(root, "clone")
+	from, to := filepath.Join(root, "builder-2"), filepath.Join(root, "fixer-1")
+	run := func(args ...string) string {
+		c := exec.Command("git", append([]string{"-C", clone}, args...)...) //nolint:noctx // a test's own repository
+		c.Env = append(testkit.Clean(os.Environ()), "GIT_AUTHOR_NAME=a", "GIT_AUTHOR_EMAIL=a@example.com", "GIT_COMMITTER_NAME=a", "GIT_COMMITTER_EMAIL=a@example.com")
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("git %s: %v\n%s", strings.Join(args, " "), err, out)
+		}
+		return string(out)
+	}
+	if err := os.MkdirAll(clone, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	run("init", "-q", "-b", "main")
+	_ = os.WriteFile(filepath.Join(clone, "a.txt"), []byte("a\n"), 0o600)
+	run("add", "a.txt")
+	run("commit", "-q", "-m", "a")
+	run("worktree", "add", "-q", "-b", "skein/builder-2", from)
+	_ = os.WriteFile(filepath.Join(from, "b.txt"), []byte("b\n"), 0o600)
+
+	if err := WorktreeMove(context.Background(), from, to); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(from); err == nil {
+		t.Error("the old folder is still there")
+	}
+	if b, err := os.ReadFile(filepath.Join(to, "b.txt")); err != nil || string(b) != "b\n" {
+		t.Errorf("the work did not move: %q %v", b, err)
+	}
+	if list := run("worktree", "list", "--porcelain"); !strings.Contains(list, to) || !strings.Contains(list, "refs/heads/skein/builder-2") {
+		t.Errorf("git does not list the worktree at its new place on its old branch:\n%s", list)
+	}
+	if err := WorktreeMove(context.Background(), filepath.Join(root, "none"), filepath.Join(root, "other")); err == nil {
+		t.Error("a folder that is no worktree was moved")
+	}
+}
+
+// spec.Git reads a worktree through gitread. A real tree is
+// read with its counts, and one with a commit is not clean; a tree that
+// can't be read is an error with no count, so it is unread, never clean
+// (R3, R5).
+//
+// What it costs when this fails: a caller that names only spec stops an
+// agent whose tree it never read, as though it were clean.
+func TestTheGitSlotReadsAWorktreeAndAnUnreadOneIsNotClean(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip("no git")
+	}
+	var g spec.Git = DefaultBranch{}
+	dir := t.TempDir()
+	c := exec.Command("git", "-C", dir, "init", "-q", "-b", "main") //nolint:noctx // a test's own repository
+	c.Env = testkit.Clean(os.Environ())
+	if out, err := c.CombinedOutput(); err != nil {
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	_ = os.WriteFile(filepath.Join(dir, "a.txt"), []byte("a\n"), 0o600)
+	w, err := g.Status(context.Background(), dir)
+	if err != nil || w.Branch != "main" || w.Dirty == nil || *w.Dirty != 1 || len(w.Paths) != 1 || w.Paths[0] != "a.txt" || w.Clean() != spec.No {
+		t.Errorf("a tree with a new file: %+v %v, clean %d", w, err, w.Clean())
+	}
+	for _, d := range []string{filepath.Join(dir, "none"), t.TempDir()} {
+		w, err := g.Status(context.Background(), d)
+		if err == nil || w.Dirty != nil || w.Unpushed != nil || w.Clean() != spec.Unread {
+			t.Errorf("%s, which can't be read: %+v %v, clean %d, want an error and unread", d, w, err, w.Clean())
+		}
+	}
+}

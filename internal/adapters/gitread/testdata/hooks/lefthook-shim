@@ -1,0 +1,6 @@
+#!/bin/sh
+if ! command -v lefthook >/dev/null 2>&1; then
+  echo "Can't find lefthook in PATH"
+  exit 0
+fi
+exec lefthook run "pre-commit" "$@"

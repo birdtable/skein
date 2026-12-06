@@ -1,0 +1,4 @@
+#!/bin/sh
+# The push tier (#3450), in a results folder of its own (#3566): the Taskfile's pre-push members on each pushed tree, a throwaway worktree for one that is not
+# the clean HEAD. A push to main or of a v* tag runs the members marked full too, and skips them all for a tree E2E proved.
+GOWORK=off exec go tool -modfile=tools/hatch.mod hatch hook pre-push --remote="$1" --url="$2" --sources hooks/pre-commit,hooks/pre-push,tools/hatch.mod,tools/hatch.sum --full-when refs/heads/main --keep SKEIN_PREPUSH,SKEIN_BIN,SKEIN_R7_ROSTER,SKEIN_TEST_TIMEOUT,SKEIN_ACCEPT_TIMEOUT -- env SKEIN_GATE_DIR=gate-push go tool -modfile=tools/task.mod task pre-push

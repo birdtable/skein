@@ -1,0 +1,17 @@
+# name	type	nullable	key
+id	text	no	1
+session_id	text	no	0
+run_id	text	yes	0
+seq	integer	no	0
+started_at	integer	no	0
+ended_at	integer	yes	0
+origin	text	yes	0
+from_action_id	text	yes	0
+permission_mode	text	yes	0
+config_version_id	text	yes	0
+compacted	integer	no	0
+source_id	integer	no	0
+at_offset	integer	no	0
+# not in 12.2: the record adds them
+native	json	yes	0
+disputed	integer	no	0

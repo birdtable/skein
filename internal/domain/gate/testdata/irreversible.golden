@@ -1,0 +1,18 @@
+# no tags: []
+git push origin main                       passes
+cd web && git push --force origin HEAD     passes
+git status                                 passes
+rm -rf build                               passes
+echo 'git push origin main'                passes
+# one tag, Bash(git push *): [git push *]
+git push origin main                       held by git push *
+cd web && git push --force origin HEAD     held by git push *
+git status                                 passes
+rm -rf build                               passes
+echo 'git push origin main'                passes
+# the roster unread: [git push *]
+git push origin main                       held by git push *
+cd web && git push --force origin HEAD     held by git push *
+git status                                 passes
+rm -rf build                               passes
+echo 'git push origin main'                passes

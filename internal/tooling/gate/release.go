@@ -1,0 +1,183 @@
+package main
+
+import (
+	"bytes"
+	"errors"
+	"io"
+	"os"
+	"path"
+	"path/filepath"
+	"regexp"
+	"strings"
+)
+
+// The release task's reads of the tree, and the install's rename (#3450 B2,
+// #3457): what scripts/release and scripts/install did with find, grep, cp
+// and mv. The Taskfile runs git, changie and skein and hands the helper what
+// they printed; the helper starts nothing.
+
+// releaseVersion is a release's version as scripts/release took it: vX.Y.Z.
+func releaseVersion() *regexp.Regexp { return regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`) }
+
+// version is 0 for a vX.Y.Z, and 1, saying so, for anything else.
+func version(v string, o *lines) int {
+	if releaseVersion().MatchString(v) {
+		return 0
+	}
+	o.f("release: %s is not vX.Y.Z\n", v)
+	return 1
+}
+
+// releaseState prints where the release of v stands in the tree at root:
+// entry when CHANGELOG.md holds its section and no change file waits under
+// .changes/unreleased; rebatch, then the waiting files, when it holds the
+// section and change files came after the batch (#3841); batch when it does
+// not hold it and a change file waits; none when neither.
+func releaseState(root, v string, o, e *lines) int {
+	log, err := readFile(filepath.Join(root, "CHANGELOG.md"))
+	if err != nil {
+		e.f("release: %v\n", err)
+		return 1
+	}
+	entry := false
+	for l := range strings.SplitSeq(string(log), "\n") {
+		entry = entry || strings.HasPrefix(l, "## "+v+" ")
+	}
+	files, err := filepath.Glob(filepath.Join(root, ".changes", "unreleased", "*.yaml"))
+	if err != nil {
+		e.f("release: %v\n", err)
+		return 1
+	}
+	switch {
+	case entry && len(files) > 0:
+		names := make([]string, len(files))
+		for i, f := range files {
+			names[i] = filepath.ToSlash(filepath.Join(".changes", "unreleased", filepath.Base(f)))
+		}
+		o.f("rebatch %s\n", strings.Join(names, " "))
+	case entry:
+		o.f("entry\n")
+	case len(files) > 0:
+		o.f("batch\n")
+	default:
+		o.f("none\n")
+	}
+	return 0
+}
+
+// rebatch merges change files that came after v's batch into the batch
+// (#3841): batch is what changie batch --dry-run printed for them, v's heading
+// and then their lines, and the lines go after the last line of
+// .changes/<v>.md, whose heading and opening, a person's words, stay as they
+// are. The files are then removed, as changie's batch removes the ones it
+// takes; each must be a change file under .changes/unreleased. CHANGELOG.md is
+// changie merge's to write again.
+func rebatch(root, v string, batch io.Reader, files []string, o, e *lines) int {
+	fail := func(format string, a ...any) int { e.f("release: "+format+"\n", a...); return 1 }
+	for _, f := range files {
+		if path.Dir(f) != ".changes/unreleased" || path.Ext(f) != ".yaml" {
+			return fail("%s is not a change file under .changes/unreleased, so nothing is merged", f)
+		}
+	}
+	if len(files) == 0 {
+		return fail("no change file was named to merge into %s's batch", v)
+	}
+	b, err := io.ReadAll(batch)
+	if err != nil {
+		return fail("%v", err)
+	}
+	head, body, _ := strings.Cut(strings.TrimLeft(string(b), "\n"), "\n")
+	body = strings.Trim(body, "\n")
+	if !strings.HasPrefix(head, "## "+v+" ") || body == "" {
+		return fail("changie's batch of the files that came after %s's batch is not %s's heading and its lines:\n%s", v, v, b)
+	}
+	name := filepath.Join(root, ".changes", v+".md")
+	old, err := readFile(name)
+	if err != nil {
+		return fail("CHANGELOG.md holds %s's entry and %v, so there is no batch to merge into", v, err)
+	}
+	kept := strings.TrimRight(string(old), "\n")
+	last := kept[strings.LastIndex(kept, "\n")+1:]
+	gap := "\n"
+	if !strings.HasPrefix(last, "- ") {
+		gap = "\n\n" // after a paragraph, the list starts as a list of its own
+	}
+	if err := os.WriteFile(name, []byte(kept+gap+body), 0o600); err != nil { //nolint:gosec // .changes/<version>.md in the clone the task runs in
+		return fail("%v", err)
+	}
+	dir, err := os.OpenRoot(filepath.Join(root, ".changes", "unreleased"))
+	for _, f := range files {
+		if err == nil {
+			err = dir.Remove(path.Base(f)) // a name in the folder, checked above, and the root holds it there
+		}
+	}
+	if dir != nil {
+		err = errors.Join(err, dir.Close())
+	}
+	if err != nil {
+		return fail("%v", err)
+	}
+	o.f("release: merged %d change files that came after the batch into .changes/%s.md, after its last line, keeping its heading and opening: %s\n", len(files), v, strings.Join(files, " "))
+	return 0
+}
+
+// clearNone removes the markers under .changes/none that said a change owed
+// no change file: a release has batched the files, and they have done their
+// work (#3457). A folder that is not there is nothing to clear.
+func clearNone(root string, e *lines) int {
+	files, err := filepath.Glob(filepath.Join(root, ".changes", "none", "*.md"))
+	for _, f := range files {
+		if err == nil {
+			err = os.Remove(f)
+		}
+	}
+	if err != nil {
+		e.f("release: %v\n", err)
+		return 1
+	}
+	return 0
+}
+
+// install writes src into dir under a temporary name beside the old binary
+// and renames it over that one: a hook that runs the installed binary sees
+// the old file or the new one, never neither, and never half a file: a copy
+// in place was run half-written and killed, and a remove then copy left a
+// moment with none, where every push gate refused (scripts/install).
+func install(src, dir string, o, e *lines) int {
+	name := filepath.Base(src)
+	err := os.MkdirAll(dir, 0o750) //nolint:gosec // the install folder, $GOBIN or ~/go/bin, as the Taskfile names it
+	var tmp *os.File
+	if err == nil {
+		tmp, err = os.CreateTemp(dir, "."+name+".*")
+	}
+	if err != nil {
+		e.f("install: %v\n", err)
+		return 1
+	}
+	in, err := os.Open(src) //nolint:gosec // the binary the build task wrote, named by the Taskfile
+	if err == nil {
+		var b bytes.Buffer
+		if _, err = io.Copy(&b, in); err == nil {
+			_, err = tmp.Write(b.Bytes())
+		}
+		if cerr := in.Close(); err == nil {
+			err = cerr
+		}
+	}
+	if cerr := tmp.Close(); err == nil {
+		err = cerr
+	}
+	if err == nil {
+		err = os.Chmod(tmp.Name(), 0o755) //nolint:gosec // a program every account on PATH runs
+	}
+	if err == nil {
+		err = os.Rename(tmp.Name(), filepath.Join(dir, name)) //nolint:gosec // into the install folder the Taskfile names
+	}
+	if err != nil {
+		_ = os.Remove(tmp.Name()) //nolint:errcheck,gosec // the temp file in the install folder; the rename's error is the one to tell
+		e.f("install: %v\n", err)
+		return 1
+	}
+	o.f("install: %s\n", filepath.Join(dir, name))
+	return 0
+}

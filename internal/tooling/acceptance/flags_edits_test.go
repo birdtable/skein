@@ -1,0 +1,198 @@
+package acceptance
+
+import (
+	"maps"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+)
+
+// teamRoster is tidy with a team, shop, of a lead and a builder, and one
+// builder outside it.
+const teamRoster = `project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 3
+
+[teams.shop]
+share = 1.0
+lead  = "boss"
+
+[agents]
+boss = { kind = "lead", team = "shop", repo = "me/tidy" }
+maker = { kind = "builder", team = "shop", reports_to = "boss", repo = "me/tidy" }
+builder = { kind = "builder", repo = "me/tidy" }
+`
+
+// spikeSession is a session the fake claude lists, idle, in a config home
+// inside the row's folder (runAdoptRows names it): pid 1, which never ends,
+// working in a folder outside the project's home.
+const spikeSession = `[{"sessionId":"aaaaaaaa-1111-4111-8111-111111111111","pid":1,"cwd":"/nonexistent/spike","name":"spike","kind":"interactive","status":"idle","startedAt":1}]`
+
+// adoptFiles is tidy's roster and a config home that lists spike.
+func adoptFiles() map[string]string {
+	return map[string]string{"skein.toml": setupRoster, "claude/.claude.json": `{"oauthAccount": {"emailAddress": "ops@example.com"}}`, "claude/fake-agents.json": spikeSession}
+}
+
+// editsFlagRows are the flags and variables of the commands that edit the
+// roster: add, team, adopt, remove and rename, each with its default and its
+// effect, the dry run and the --apply form, held through the binary in a folder
+// and a home of its own by the file each writes and its exit code (ruling 83,
+// 11.6). adopt's --closed, which reads a transcript, is held by
+// TestAdoptClosedResumesTheTranscriptByItsPath beside its refusal here.
+var editsFlagRows = []flagRow{
+	{name: "add says what it would add and writes nothing", args: []string{"add", "helper", "--kind", "builder"}, flags: []string{"--kind"}, files: roster(),
+		stdout: []string{`would add        helper to skein.toml  helper = { kind = "builder", repo = "me/tidy" }`, "would write      kinds/builder.toml", "skein add helper --kind builder --apply"}},
+	{name: "add --apply writes the line and the starter kind", args: []string{"add", "helper", "--kind", "builder", "--apply"}, flags: []string{"--kind", "--apply"}, files: roster(),
+		stdout: []string{"added helper, a builder"}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "add --kind of no starter writes a blank kind", args: []string{"add", "helper", "--kind", "scout", "--apply"}, flags: []string{"--kind"}, files: roster(),
+		stdout: []string{"kinds/scout.toml  from a blank template"}, wrote: []string{"skein.toml", "kinds/scout.toml"}},
+	{name: "add without --kind is usage", args: []string{"add", "helper", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{`required flag(s) "kind" not set`}},
+	{name: "add of a name the roster holds ends usage", args: []string{"add", "builder", "--kind", "builder", "--apply"}, flags: []string{"--kind"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"builder is in the roster already"}},
+	{name: "add --repo names the repo, not the first agent's", args: []string{"add", "helper", "--kind", "builder", "--repo", "me/other", "--apply"}, flags: []string{"--repo"}, files: roster(),
+		stdout: []string{`repo = "me/other"`}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "add --team joins it, reporting to its lead", args: []string{"add", "helper", "--kind", "builder", "--team", "shop", "--apply"}, flags: []string{"--team"},
+		files: map[string]string{"skein.toml": teamRoster}, stdout: []string{`team = "shop", reports_to = "boss"`}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "add --team of no team ends usage", args: []string{"add", "helper", "--kind", "builder", "--team", "nope"}, flags: []string{"--team"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"there is no [teams.nope] in skein.toml"}},
+	{name: "add --reports-to names its parent", args: []string{"add", "helper", "--kind", "builder", "--reports-to", "builder", "--apply"}, flags: []string{"--reports-to"}, files: roster(),
+		stdout: []string{`reports_to = "builder"`}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "add --reports-to of no agent ends usage", args: []string{"add", "helper", "--kind", "builder", "--reports-to", "ghost"}, flags: []string{"--reports-to"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"--reports-to ghost is not an agent in the roster"}},
+	{name: "add --model --effort --context write the agent's own file", args: []string{"add", "helper", "--kind", "builder", "--model", "claude-opus-5-5", "--effort", "high", "--context", "200000", "--apply"},
+		flags: []string{"--model", "--effort", "--context"}, files: roster(),
+		stdout: []string{`agents/helper.toml  model = "claude-opus-5-5", effort = "high", context = 200000`}, wrote: []string{"skein.toml", "kinds/builder.toml", "agents/helper.toml"}},
+	{name: "add --effort of no effort ends usage", args: []string{"add", "helper", "--kind", "builder", "--effort", "huge", "--apply"}, flags: []string{"--effort"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{`--effort: "huge" is not one of low, medium, high, xhigh, max`}},
+	{name: "add --summary and --start go on its roster line", args: []string{"add", "helper", "--kind", "builder", "--summary", "keeps the docs", "--start", "on-demand", "--apply"},
+		flags: []string{"--summary", "--start"}, files: roster(),
+		stdout: []string{`start = "on-demand", summary = "keeps the docs"`}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "add --start of no start fails check, failed", args: []string{"add", "helper", "--kind", "builder", "--start", "never", "--apply"}, flags: []string{"--start"}, files: roster(),
+		code: ending.Code(ending.Failed), stderr: []string{`start "never" is not one of auto, on-demand`}},
+
+	{name: "team says what it would make, its lead lead and share 1", args: []string{"team", "shop", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{`would add        [teams.shop] to skein.toml  share = 1.0, lead = "lead"`, `builder = { kind = "builder", repo = "me/tidy", team = "shop", reports_to = "lead"`, "skein team shop --file skein.toml --apply"}},
+	{name: "team --apply writes the team, its lead and the lead's kind", args: []string{"team", "shop", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		wrote: []string{"skein.toml", "kinds/lead.toml"}},
+	{name: "team --lead names the lead", args: []string{"team", "shop", "--lead", "boss"}, flags: []string{"--lead"}, files: roster(),
+		stdout: []string{`share = 1.0, lead = "boss"`, `boss = { kind = "lead", team = "shop"`}},
+	{name: "team --share sets its share", args: []string{"team", "shop", "--share", "0.5"}, flags: []string{"--share"}, files: roster(),
+		stdout: []string{`share = 0.5, lead = "lead"`}},
+	{name: "team --share above 1 ends usage", args: []string{"team", "shop", "--share", "2"}, flags: []string{"--share"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"--share 2 is not above 0 and at most 1"}},
+	{name: "team --cap sets the project's cap", args: []string{"team", "shop", "--cap", "3", "--apply"}, flags: []string{"--cap", "--apply"}, files: roster(),
+		stdout: []string{"cap in skein.toml  1 → 3"}, wrote: []string{"skein.toml", "kinds/lead.toml"}},
+
+	{name: "remove says what it would remove and writes nothing", args: []string{"remove", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"would remove     builder from skein.toml", "skein remove builder --file skein.toml --apply"}},
+	{name: "remove --apply takes its line out", args: []string{"remove", "builder", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		stdout: []string{"removed builder; 0 agents are left in the roster"}, wrote: []string{"skein.toml"}},
+	{name: "remove of no agent ends usage", args: []string{"remove", "ghost", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"ghost is not an agent in skein.toml"}},
+
+	{name: "rename says what it would rename and writes nothing", args: []string{"rename", "builder", "maker", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{`would rename     builder to maker in skein.toml  maker = { kind = "builder", repo = "me/tidy" }`, "skein rename builder maker --file skein.toml --apply"}},
+	{name: "rename --apply renames its line", args: []string{"rename", "builder", "maker", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		stdout: []string{"builder is now maker"}, wrote: []string{"skein.toml"}},
+	{name: "rename of no agent ends usage", args: []string{"rename", "ghost", "maker", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"ghost is not an agent in skein.toml"}},
+	{name: "rename to no name ends usage", args: []string{"rename", "builder", "Bad_Name", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"Bad_Name is not a name"}},
+}
+
+// adoptFlagRows are adopt's rows, each run with claude's config home in its
+// own folder, where adoptFiles lays out the session it lists.
+var adoptFlagRows = []flagRow{
+	{name: "adopt without --as is usage", args: []string{"adopt", "spike", "--file", "skein.toml"}, flags: []string{"--file"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{`required flag(s) "as" not set`}},
+	{name: "adopt --as of no name skein gives ends usage", args: []string{"adopt", "spike", "--as", "Bad_Name"}, flags: []string{"--as"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{`"Bad_Name" is not a name skein can give a session`}},
+	{name: "adopt of no session ends usage", args: []string{"adopt", "ghost", "--as", "spike"}, flags: []string{"--as"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{"no session has the id or the name ghost"}},
+	{name: "adopt of a session outside the home is refused without --dir", args: []string{"adopt", "spike", "--as", "spike", "--apply"}, flags: []string{"--as", "--apply"}, files: adoptFiles(),
+		code: ending.Code(ending.Refused), stdout: []string{"the session works in /nonexistent/spike, outside the project's home"}},
+	{name: "adopt --dir says what it would add and bind", args: []string{"adopt", "spike", "--as", "spike", "--dir"}, flags: []string{"--dir"}, files: adoptFiles(),
+		stdout: []string{`spike = { kind = "builder", repo = "me/tidy", dir = "/nonexistent/spike" }`, "would bind       spike to session aaaaaaaa-1111-4111-8111-111111111111", "skein adopt spike --as spike --dir --apply"}},
+	{name: "adopt --dir --apply writes its line and its kind", args: []string{"adopt", "spike", "--as", "spike", "--dir", "--apply"}, flags: []string{"--dir", "--apply"}, files: adoptFiles(),
+		stdout: []string{"adopted session aaaaaaaa as spike, a builder"}, wrote: []string{"skein.toml", "kinds/builder.toml"}},
+	{name: "adopt --kind --repo --reports-to go on its line", args: []string{"adopt", "spike", "--as", "spike", "--dir", "--kind", "lead", "--repo", "me/other", "--reports-to", "builder", "--apply"},
+		flags: []string{"--kind", "--repo", "--reports-to"}, files: adoptFiles(),
+		stdout: []string{`spike = { kind = "lead", reports_to = "builder", repo = "me/other", dir = "/nonexistent/spike" }`}, wrote: []string{"skein.toml", "kinds/lead.toml"}},
+	{name: "adopt --team of no team ends usage", args: []string{"adopt", "spike", "--as", "spike", "--team", "nope"}, flags: []string{"--team"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{"there is no [teams.nope] in skein.toml"}},
+	{name: "adopt --reports-to of no agent ends usage", args: []string{"adopt", "spike", "--as", "spike", "--reports-to", "ghost"}, flags: []string{"--reports-to"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{"--reports-to ghost is not an agent in the roster"}},
+	{name: "adopt --closed of no full id ends usage", args: []string{"adopt", "spike", "--as", "spike", "--closed"}, flags: []string{"--closed"}, files: adoptFiles(),
+		code: ending.Code(ending.Usage), stderr: []string{`--closed takes a session's full id`}},
+}
+
+// runAdoptRows runs rows as runFlagRows does, each with CLAUDE_CONFIG_DIR the
+// claude folder under its own: a home two rows share is refused (#823), so
+// the folder is the row's, known only once it runs.
+func runAdoptRows(t *testing.T, rows []flagRow) {
+	t.Helper()
+	for _, r := range rows {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			if p := r.problems(); len(p) > 0 {
+				t.Fatalf("row %q: %s", r.name, strings.Join(p, "; "))
+			}
+			dir := t.TempDir()
+			env := maps.Clone(r.env)
+			if env == nil {
+				env = map[string]string{}
+			}
+			env["CLAUDE_CONFIG_DIR"] = filepath.Join(dir, "claude")
+			r.env = env
+			if d := r.run(t, dir); len(d) > 0 {
+				t.Errorf("row %q: %s", r.name, strings.Join(d, "\n"))
+			}
+		})
+	}
+}
+
+// editsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each editing command:
+// SKEIN_FILE names the roster when the folder holds none, and a SKEIN_PROJECT
+// the registry does not hold, with no roster to fall back on, ends not ready. Each is a
+// dry run, so neither writes. The folder holds other.toml alone, and the plan
+// names it (B-705).
+func editsEnvRows() []flagRow {
+	editors := []struct {
+		name string
+		args []string
+		flag string
+		word string
+	}{
+		{"add", []string{"add", "helper", "--kind", "builder"}, "--kind", "would add        helper to other.toml"},
+		{"team", []string{"team", "shop", "--share", "0.5"}, "--share", "would add        [teams.shop] to other.toml"},
+		{"remove", []string{"remove", "builder", "--file", "other.toml"}, "--file", "would remove     builder from other.toml"},
+		{"rename", []string{"rename", "builder", "maker", "--file", "other.toml"}, "--file", "would rename     builder to maker in other.toml"},
+	}
+	var rows []flagRow
+	for _, c := range editors {
+		rows = append(rows,
+			flagRow{name: c.name + " SKEIN_FILE names the roster", args: c.args, flags: []string{c.flag},
+				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, stdout: []string{c.word}},
+			flagRow{name: c.name + " SKEIN_PROJECT of no project, and no roster, is not ready", args: c.args, flags: []string{c.flag},
+				env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}})
+	}
+	rows = append(rows,
+		flagRow{name: "adopt SKEIN_PROJECT of no project, and no roster, is not ready", args: []string{"adopt", "spike", "--as", "spike"}, flags: []string{"--as"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: ending.Code(ending.NotReady), stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}})
+	return rows
+}
+
+// The roster-editing commands' flags and variables hold through the binary, in
+// parallel (ruling 83).
+//
+// What it costs when this fails: a command thinned later writes another line,
+// another file or nothing, under a flag whose help still says what it did.
+func TestTheEditingCommandsFlagsHoldAsRowsSay(t *testing.T) {
+	t.Parallel()
+	runFlagRows(t, append(append([]flagRow{}, editsFlagRows...), editsEnvRows()...))
+	runAdoptRows(t, adoptFlagRows)
+}

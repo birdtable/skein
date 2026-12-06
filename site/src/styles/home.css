@@ -1,0 +1,510 @@
+/* projects */
+.allp {
+    flex: none;
+    color: var(--action);
+    font-size: var(--fs-s);
+    font-weight: 600;
+    text-decoration: none;
+    min-height: 34px;
+    display: flex;
+    align-items: center;
+}
+.brand {
+    border: 0;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    text-align: left;
+    min-height: 44px;
+    color: inherit;
+}
+.chev2 {
+    color: var(--muted);
+    font-size: 0.8em;
+}
+body.home .tools .seg,
+body.home #msgbtn,
+body.home #chatbtn,
+body.home #panelbtn,
+body.home #scrub,
+body.home .summary,
+body.home .livebox,
+body.home #allp {
+    display: none;
+}
+body:not(.home) #homehelp {
+    display: none;
+}
+body.home #content {
+    bottom: var(--sab);
+}
+#home {
+    overflow: auto;
+    padding: var(--s3) max(var(--gut), var(--sar)) var(--s6) max(var(--gut), var(--sal));
+}
+.hwrap {
+    max-width: 1600px;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s5);
+}
+.hwrap section {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+.mstrip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: var(--s2);
+}
+.mtile {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s2) var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+}
+.ml {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+}
+.mv b {
+    font: 700 var(--fs-l) var(--mono);
+}
+.mu,
+.mn {
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+.meter {
+    display: block;
+    height: 6px;
+    border-radius: 3px;
+    background: var(--line);
+    overflow: hidden;
+    min-width: 40px;
+}
+.meter i {
+    display: block;
+    height: 100%;
+    background: var(--action);
+}
+.meter.attn i {
+    background: var(--attn);
+}
+.meter.bad i {
+    background: var(--bad);
+}
+.accm {
+    display: grid;
+    grid-template-columns: 72px 1fr minmax(44px, auto);
+    gap: var(--s1) var(--s2);
+}
+.am {
+    display: grid;
+    grid-column: 1 / -1;
+    grid-template-columns: subgrid;
+    align-items: center;
+    font-size: var(--fs-s);
+}
+.am b {
+    font: 600 var(--fs-s) var(--mono);
+    text-align: right;
+}
+.nlist .nwhat {
+    white-space: normal;
+    min-width: 280px;
+}
+/* on a phone each need is two lines, as spec v48's phone home has it: who, since and Open,
+   then the project and what, wrapped beside it, so nothing runs past the screen's edge and the
+   who is never cut short of two lines (#264) */
+@media (max-width: 699px) {
+    .nlist thead {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip-path: inset(50%);
+    }
+    .nlist tbody tr {
+        display: grid;
+        grid-template-columns: auto minmax(0, 1fr) auto auto;
+        align-items: center;
+        border-bottom: 1px solid var(--line);
+    }
+    .nlist tbody tr:last-child {
+        border-bottom: 0;
+    }
+    .nlist tbody td {
+        display: block;
+        height: auto;
+        border: 0;
+        grid-row: 1;
+    }
+    .nlist tbody td.tn {
+        grid-column: 1 / 3;
+        white-space: normal;
+    }
+    /* the clamp is the who's own, so the cell's padding never shows a third line */
+    .nlist tbody td.tn .who {
+        overflow-wrap: anywhere;
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+        overflow: hidden;
+    }
+    .nlist tbody td.when::before {
+        content: 'since ';
+    }
+    /* with the header hidden a lone dash says nothing; the tip says no time was read */
+    .nlist tbody td.num:not(.when) {
+        visibility: hidden;
+    }
+    .nlist tbody td:first-child {
+        grid-row: 2;
+        grid-column: 1;
+        align-self: start;
+        max-width: 40vw;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+    .nlist tbody .nwhat {
+        grid-row: 2;
+        grid-column: 2 / -1;
+        align-self: start;
+        min-width: 0;
+        overflow-wrap: anywhere;
+    }
+}
+.capgrid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+    gap: var(--s3);
+}
+.capcol {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    min-width: 0;
+}
+.capcol h3 {
+    margin: 0;
+    font-size: var(--fs-m);
+}
+.capbig {
+    margin: 0;
+    font-size: var(--fs-m);
+}
+.capbig b {
+    font: 700 var(--fs-l) var(--mono);
+}
+.tsel {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+.tsel select,
+.tsel input {
+    font: 500 var(--fs-s) var(--display);
+    color: var(--fg);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 8px;
+    min-height: 36px;
+    padding: 0 var(--s2);
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .tsel select,
+    .tsel input {
+        min-height: 44px;
+    }
+}
+.fits {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    font-size: var(--fs-s);
+}
+.fits .ok b {
+    color: var(--good);
+}
+.fits .no b {
+    color: var(--bad);
+}
+.ftab td,
+.ftab th {
+    height: 32px;
+}
+.mcell {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s2) var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+    min-width: 0;
+}
+.mcell b {
+    font: 600 var(--fs-m) var(--mono);
+    overflow-wrap: anywhere;
+}
+.mcell span {
+    font-size: var(--fs-s);
+    color: var(--muted);
+}
+.mneeds {
+    gap: var(--s2);
+}
+.mneeds .nitem {
+    text-decoration: none;
+    color: inherit;
+    max-width: 100%;
+    display: flex;
+    align-items: center;
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .nitem {
+        min-height: 44px;
+    }
+}
+.warnt {
+    font-style: normal;
+    color: var(--attn);
+    font-weight: 600;
+}
+.htitle {
+    margin: 0;
+    font-size: var(--fs-l);
+    display: flex;
+    gap: var(--s2);
+    align-items: baseline;
+    flex-wrap: wrap;
+}
+.pdot {
+    display: inline-block;
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    margin-right: var(--s2);
+    vertical-align: 1px;
+    background: var(--grey);
+}
+.pdot.good {
+    background: var(--good);
+}
+.pdot.attn {
+    background: var(--attn);
+}
+.pdot.bad {
+    background: var(--bad);
+}
+.pdot.idle {
+    background: none;
+    border: 2px solid var(--grey);
+}
+.ptable a.tn {
+    color: var(--fg);
+    text-decoration: none;
+}
+.dimrow td,
+.dimrow {
+    color: var(--muted);
+}
+.dimrow .tn,
+.dimrow b {
+    color: var(--muted);
+}
+.pspark {
+    width: 80px;
+    height: 20px;
+    display: block;
+}
+.pcards {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+.pcard {
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 12px;
+    padding: var(--s3);
+    text-decoration: none;
+    color: inherit;
+    min-height: 44px;
+}
+.pcard.dimrow {
+    border-style: dashed;
+}
+.pc1 {
+    display: flex;
+    align-items: baseline;
+    gap: var(--s2);
+    flex-wrap: wrap;
+}
+.pc1 b {
+    font: 600 var(--fs-m) var(--mono);
+}
+.pc2 {
+    display: flex;
+    gap: var(--s3);
+    flex-wrap: wrap;
+    font-size: var(--fs-s);
+    color: var(--muted);
+    align-items: center;
+}
+.empty {
+    background: var(--surface);
+    border: 1px dashed var(--line);
+    border-radius: 12px;
+    padding: var(--s5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+.empty h2 {
+    margin: 0;
+    font-size: var(--fs-l);
+}
+.plist {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: var(--s1);
+}
+.plink {
+    display: flex;
+    align-items: center;
+    gap: var(--s2);
+    min-height: 44px;
+    padding: var(--s2);
+    border-radius: 8px;
+    text-decoration: none;
+    color: var(--fg);
+    flex-wrap: wrap;
+}
+.plink:hover {
+    background: var(--sunk);
+}
+.plink.cur {
+    background: var(--action-soft);
+}
+.plink .note {
+    flex-basis: 100%;
+    padding-left: 18px;
+    margin-top: -6px;
+}
+@media (max-width: 1439px) {
+    .allp {
+        display: none;
+    }
+}
+/* a value and its unit stay on one line: "48% · week" (real mode's account bars) */
+.nw {
+    white-space: nowrap;
+}
+/* no machine.toml: skein's defaults, said calmly, never amber (v48) */
+.mnote {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    border-left: 2px solid var(--slate);
+    padding: 2px 0 2px var(--s3);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+    max-width: 760px;
+}
+.mnote p {
+    margin: 0;
+    line-height: 1.45;
+}
+/* a figure not read yet says so, in the box and the line height it will have */
+.mtile .bad {
+    color: var(--bad);
+}
+.rd,
+.am b.rd {
+    color: var(--muted);
+}
+/* a path set elsewhere than ~, or a command wider than a phone, wraps in its box, never cut */
+.mnote .cmd code,
+.empty .cmd code {
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+/* the home's first read: the projects named, each reading (v48). The card stands over the
+   foot of the screen, out of the page's flow, so it goes when the answer lands and nothing
+   moves (#262) */
+.lcard {
+    position: fixed;
+    left: var(--s4);
+    right: var(--s4);
+    bottom: var(--s4);
+    z-index: 5;
+    max-width: 620px;
+    box-shadow: var(--shadow);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: var(--s4) var(--s5);
+    display: flex;
+    flex-direction: column;
+    gap: var(--s2);
+}
+.lcard p {
+    margin: 0;
+}
+.ibar {
+    height: 3px;
+    background: var(--sunk);
+    border-radius: 2px;
+    overflow: hidden;
+    position: relative;
+}
+.ibar i {
+    position: absolute;
+    left: 20%;
+    width: 30%;
+    top: 0;
+    bottom: 0;
+    background: var(--action);
+    border-radius: 2px;
+    animation: ibar 1.6s ease-in-out infinite;
+}
+@keyframes ibar {
+    from {
+        left: -30%;
+    }
+    to {
+        left: 100%;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .ibar i {
+        animation: none;
+    }
+}
+.empty .cmd {
+    max-width: 520px;
+}

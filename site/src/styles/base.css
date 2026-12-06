@@ -1,0 +1,170 @@
+/* REGION MAP. Each region has one owner and nothing floats across another region.
+   z40 TOP BAR   fixed, full width. Row 1 (52px): brand + fleet + phase · mock-up badge · status summary (opens the panel's overview) · live + heartbeat (wide).
+                 Tools: on wide, same row at the right; on narrow (<1100px), their own 48px row:
+                 Graph|List switch · Traffic (message lines on the graph) · Chat · Accounts · Legend · Panel (wide only).
+   z0  CONTENT   fixed, between the top bar and the scrubber, and left of the rail when the rail is open. One view at a time: Graph (canvas) or List.
+       z10 canvas overlays, Graph only: crumbs top-left · toast bottom-left · zoom group bottom-right · panel edge tab right-middle (wide, panel closed).
+           All hidden while the phone sheet is pulled up over them.
+   z20 PANEL     wide: a fixed right rail, 360/380px wide, between the top bar and the scrubber. Modes: Overview (default, nothing selected) | Agent | Chat (conversations, a thread, or the heatmap over time).
+                 It can be closed; the content then takes the full width. Its open/closed state is remembered per viewer.
+   z30 SHEET     narrow: the same panel as a bottom sheet sitting on the scrubber: closed | mini | peek | half | full.
+                 At mini and peek the content ends above it; at half and full it covers the content on purpose.
+   z20 SCRUBBER  fixed bottom, full width, one row: play · time · track · window (wide) · Live. It scrubs the graph, list, panel and chat together.
+   z50 POPOVERS  one at a time, anchored under their button: Accounts, Legend. Click outside or Esc closes them. */
+:root {
+    --s1: 4px;
+    --s2: 8px;
+    --s3: 12px;
+    --s4: 16px;
+    --s5: 24px;
+    --s6: 32px;
+    --fs-s: 13px;
+    --fs-m: 14px;
+    --fs-l: 16px;
+}
+@media (max-width: 699px) {
+    :root {
+        --fs-s: 14px;
+        --fs-m: 15px;
+        --fs-l: 17px;
+    }
+}
+@media (max-width: 1099px) {
+    :root {
+        --tools-h: 52px;
+    }
+}
+@media (min-width: 1100px) {
+    body.panel-open {
+        --rail-w: 360px;
+    }
+}
+@media (min-width: 1440px) {
+    body.panel-open {
+        --rail-w: 380px;
+    }
+}
+@media (max-width: 1099px) {
+    body.sheet-low {
+        --reserve: var(--sheet-h, 0px);
+    }
+}
+
+*,
+*::before,
+*::after {
+    box-sizing: border-box;
+}
+[hidden] {
+    display: none !important;
+}
+html,
+body {
+    height: 100%;
+    margin: 0;
+    overflow: hidden;
+}
+body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--display);
+    font-size: 14px;
+    line-height: 1.4;
+    -webkit-text-size-adjust: 100%;
+}
+button {
+    font: inherit;
+    color: inherit;
+}
+button:focus-visible,
+a:focus-visible,
+select:focus-visible,
+input:focus-visible {
+    outline: 2px solid var(--action);
+    outline-offset: 2px;
+}
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--s2);
+    min-height: 34px;
+    padding: 0 var(--s3);
+    border-radius: 8px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--fg);
+    font: 500 var(--fs-s) var(--display);
+    cursor: pointer;
+    white-space: nowrap;
+    text-decoration: none;
+}
+.btn:hover {
+    background: var(--sunk);
+}
+.btn[aria-pressed='true'],
+.btn.on {
+    background: var(--action-soft);
+    border-color: var(--action);
+    color: var(--action);
+}
+.btn.primary {
+    background: var(--action);
+    border-color: var(--action);
+    color: var(--surface);
+}
+.btn svg {
+    width: 16px;
+    height: 16px;
+    flex: none;
+}
+.ico {
+    width: 34px;
+    padding: 0;
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .btn {
+        min-height: 44px;
+    }
+    .ico {
+        width: 44px;
+    }
+}
+.seg {
+    display: inline-flex;
+    border: 1px solid var(--line);
+    border-radius: 9px;
+    padding: var(--s1);
+    background: var(--sunk);
+    gap: var(--s1);
+}
+.seg button {
+    border: 0;
+    background: none;
+    border-radius: 7px;
+    min-height: 30px;
+    padding: 0 var(--s3);
+    font: 500 var(--fs-s) var(--display);
+    color: var(--muted);
+    cursor: pointer;
+    white-space: nowrap;
+}
+.seg button[aria-pressed='true'] {
+    background: var(--surface);
+    color: var(--fg);
+    box-shadow: var(--seg-shadow);
+}
+@media (pointer: coarse), (max-width: 699px) {
+    .seg button {
+        min-height: 44px;
+    }
+}
+.note {
+    font-size: var(--fs-s);
+    color: var(--muted);
+    margin: 0;
+}
+code {
+    font-family: var(--mono);
+    font-size: 1em;
+}

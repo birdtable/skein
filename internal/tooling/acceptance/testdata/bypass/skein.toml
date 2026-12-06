@@ -1,0 +1,13 @@
+# A hub in bypassPermissions over a builder that prompts, with no
+# cross_session_inbound: both warnings are due.
+project  = "tidy"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 2
+
+[runtime.claude]
+permission_mode = "bypassPermissions"
+
+[agents]
+hub     = { kind = "lead", repo = "me/tidy" }
+builder = { kind = "builder", reports_to = "hub", repo = "me/tidy" }

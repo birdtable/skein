@@ -1,0 +1,20 @@
+{
+  "schema": 1,
+  "agent": "hub",
+  "from": "2026-10-20T13:00:00Z",
+  "to": "2026-10-21T13:00:00Z",
+  "chain": [
+    "operator"
+  ],
+  "reports": [
+    "shop-lead"
+  ],
+  "spawned": [
+    "hub/Explore"
+  ],
+  "messaged": [
+    "builder-2",
+    "reviewer",
+    "shop-lead"
+  ]
+}

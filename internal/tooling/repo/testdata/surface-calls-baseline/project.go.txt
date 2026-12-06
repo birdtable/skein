@@ -1,0 +1,6 @@
+project.go registry.Ask
+project.go registry.Entry
+project.go registry.ErrUnknownProject
+project.go registry.Find
+project.go registry.Read
+project.go registry.Resolve

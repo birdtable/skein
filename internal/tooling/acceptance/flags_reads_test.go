@@ -1,0 +1,157 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+)
+
+// readsFlagRows are the flags and variables of the commands that only read:
+// status, report, usage, version, hook list, config show and diff, and check,
+// each with its default and its effect, held through the binary in a folder and
+// a home of its own. None writes a file, so none names one.
+// What differs between macOS and Linux is left out.
+var readsFlagRows = []flagRow{
+	{name: "status prints the table by default", args: []string{"status", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"context unread of", "not started"}},
+	{name: "status --json is the machine-readable form", args: []string{"status", "--json"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"schema": 1`, `"name": "builder"`}},
+	{name: "status --format skein/v1 is the default JSON", args: []string{"status", "--format", "skein/v1"}, flags: []string{"--format"}, files: roster(),
+		stdout: []string{`"schema": 1`, `"agents"`}},
+	{name: "status --format of another name is usage", args: []string{"status", "--format", "nope"}, flags: []string{"--format"}, files: roster(),
+		code: ending.Code(ending.Usage), stdout: []string{`--format "nope" is not one status prints: skein/v1`}},
+	{name: "status --tree draws the reporting tree", args: []string{"status", "--tree"}, flags: []string{"--tree"}, files: roster(),
+		stdout: []string{"operator", "`- builder"}},
+	{name: "status --others says there is no session it did not start", args: []string{"status", "--others"}, flags: []string{"--others"}, files: roster(),
+		stdout: []string{"no session here that skein did not start"}},
+
+	{name: "report summarises the night by default", args: []string{"report"}, flags: []string{"report"}, files: roster(),
+		stdout: []string{"## Needs you", "## What E2E proved"}},
+	{name: "report --json is the machine-readable form", args: []string{"report", "--json"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"schema": 1`, `"needsYou"`}},
+	{name: "report --since takes a duration", args: []string{"report", "--since", "12h"}, flags: []string{"--since"}, files: roster(),
+		stdout: []string{"## Needs you"}},
+	{name: "report --since takes a date and time", args: []string{"report", "--since", "2026-10-20T18:00"}, flags: []string{"--since"}, files: roster(),
+		stdout: []string{"20 Oct 18:00"}},
+	{name: "report --since of no time is usage", args: []string{"report", "--since", "bogus"}, flags: []string{"--since"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{`--since "bogus" is not a time like 18:00, 12h or 2026-10-20T18:00`}},
+
+	{name: "usage is not built", args: []string{"usage", "--file", "skein.toml"}, flags: []string{"--file"},
+		code: 1, stdout: []string{"skein usage is not built"}},
+	{name: "usage --json is not built either", args: []string{"usage", "--json"}, flags: []string{"--json"},
+		code: 1, stdout: []string{"skein usage is not built"}},
+	{name: "usage --resources is not built", args: []string{"usage", "--resources"}, flags: []string{"--resources"},
+		code: 1, stdout: []string{"skein usage --resources is not built"}},
+
+	{name: "version prints the version", args: []string{"version", "--file", "skein.toml"}, flags: []string{"--file"},
+		stdout: []string{"skein  v"}},
+	{name: "version --json is the machine-readable form", args: []string{"version", "--json"}, flags: []string{"--json"},
+		stdout: []string{`"schema": 1`, `"version": "v`, `"commit"`}},
+
+	{name: "hook list is not built", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
+		code: 1, stdout: []string{"skein hook list is not built"}},
+
+	{name: "config show prints the effective config", args: []string{"config", "show", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"builder  kind builder", "account"}},
+	{name: "config show --json is the machine-readable form", args: []string{"config", "show", "builder", "--json"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"agent": "builder"`, `"hash"`}},
+	{name: "config diff of an agent never started ends failed", args: []string{"config", "diff", "builder", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		code: ending.Code(ending.Failed), stderr: []string{"nothing started it through skein yet"}},
+	{name: "config diff --json says it is unread", args: []string{"config", "diff", "builder", "--json"}, flags: []string{"--json"}, files: roster(),
+		code: ending.Code(ending.Failed), stdout: []string{`"unread"`, `"changes": []`}},
+
+	{name: "check counts what the roster holds", args: []string{"check", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"ok  1 agent, 0 teams, 1 kind, depth 1"}},
+	{name: "check --suggest writes nothing and says what it would split", args: []string{"check", "--suggest"}, flags: []string{"--suggest"}, files: roster(),
+		stdout: []string{"nothing to split"}},
+}
+
+// roster is the folder's skein.toml, tidy's one builder.
+func roster() map[string]string { return map[string]string{"skein.toml": setupRoster} }
+
+// readsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each reading command. Five
+// read the roster: SKEIN_FILE names it when the folder holds none, and a
+// SKEIN_PROJECT the registry does not hold is said and the run ends not ready when
+// there is no roster in the folder to fall back on. The three that are not
+// built, or read none, ignore both.
+func readsEnvRows() []flagRow {
+	readers := []struct {
+		name string
+		args []string
+		flag string // a flag the command has, so each row names one
+		word string // what the roster it read makes the command print
+	}{
+		{"status", []string{"status"}, "--json", `"project": "tidy"`},
+		{"report", []string{"report"}, "--json", `"project": "tidy"`},
+		{"config show", []string{"config", "show", "builder"}, "--json", `"project": "tidy"`},
+		{"config diff", []string{"config", "diff", "builder"}, "--json", `"agent": "builder"`},
+		{"check", []string{"check"}, "--suggest", "ok  1 agent"},
+	}
+	var rows []flagRow
+	for _, c := range readers {
+		args := append(append([]string{}, c.args...), c.flag)
+		// check finds no roster as it finds any problem, failed; the rest
+		// have nothing to run on until one loads, not ready.
+		noRoster, word := ending.Code(ending.NotReady), "not ready"
+		if c.name == "check" {
+			noRoster, word = ending.Code(ending.Failed), "failed"
+		}
+		rows = append(rows,
+			flagRow{name: c.name + " SKEIN_FILE names the roster", args: args, flags: []string{c.flag},
+				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: readsExit(c.name), stdout: []string{c.word}},
+			flagRow{name: c.name + " SKEIN_PROJECT of no project, and no roster, is " + word, args: args, flags: []string{c.flag},
+				env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: noRoster, stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}})
+	}
+	rows = append(rows,
+		flagRow{name: "version ignores SKEIN_PROJECT", args: []string{"version", "--json"}, flags: []string{"--json"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, stdout: []string{`"commit"`}},
+		flagRow{name: "usage ignores SKEIN_PROJECT", args: []string{"usage", "--json"}, flags: []string{"--json"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: 1, stdout: []string{"not built"}},
+		flagRow{name: "hook list ignores SKEIN_PROJECT", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: 1, stdout: []string{"not built"}})
+	return rows
+}
+
+// readsExit is the code a reading command exits with on a roster that started
+// nothing: config diff has no start to compare, and says so, failed.
+func readsExit(name string) int {
+	if name == "config diff" {
+		return ending.Code(ending.Failed)
+	}
+	return 0
+}
+
+// The reading commands' flags and variables hold through the binary, in
+// parallel.
+//
+// What it costs when this fails: a command thinned later changes a default or
+// drops a flag, and a script reading status --json or report --json gets prose.
+func TestTheReadingCommandsFlagsHoldAsRowsSay(t *testing.T) {
+	t.Parallel()
+	runFlagRows(t, append(append([]flagRow{}, readsFlagRows...), readsEnvRows()...))
+}
+
+// status draws no tree and lists no other sessions unless asked: both flags
+// default to false, which a row that expects words cannot tell from true.
+//
+// What it costs when this fails: every status shows the tree and the foreign
+// sessions, and a script that read the table finds its lines moved.
+func TestStatusDrawsNoTreeAndListsNoOthersUnlessAsked(t *testing.T) {
+	t.Parallel()
+	dir, _, run := grown(t)
+	if err := os.WriteFile(filepath.Join(dir, "skein.toml"), []byte(setupRoster), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	r := run("status")
+	if r.Code != 0 || !strings.Contains(r.Out(), "context unread of") {
+		t.Fatalf("status: exit %d, want 0 and the table:\n%s", r.Code, r.Out())
+	}
+	for _, w := range []string{"operator", "`- builder", "no session here that skein did not start"} {
+		if strings.Contains(r.Out(), w) {
+			t.Errorf("status without --tree or --others prints %q:\n%s", w, r.Out())
+		}
+	}
+}

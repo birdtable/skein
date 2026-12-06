@@ -1,0 +1,13 @@
+# name	type	nullable	key
+step_id	text	no	1
+cause_kind	text	no	2
+cause_ref	text	no	3
+tokens_in	integer	no	0
+tokens_out	integer	no	0
+cache_read	integer	no	0
+cache_write	integer	no	0
+turns	integer	no	0
+ms	integer	no	0
+method	text	no	0
+basis	text	yes	0
+vendor_units	json	yes	0

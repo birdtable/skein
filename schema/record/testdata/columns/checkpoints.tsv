@@ -1,0 +1,5 @@
+# name	type	nullable	key
+source_id	integer	no	1
+format	integer	no	0
+state	blob	no	0
+state_sum	blob	no	0

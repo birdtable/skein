@@ -1,0 +1,596 @@
+[
+  {
+    "event": "SessionStart",
+    "payload": "{\"session_id\":\"s1\",\"cwd\":\"/data/skein/acme/agents/builder-2\",\"source\":\"startup\",\"model\":\"claude-opus-5-5\"}",
+    "exit": 0,
+    "stdout": "{\"hookSpecificOutput\":{\"hookEventName\":\"SessionStart\",\"additionalContext\":\"phase            building, since 2026-10-20 (acme-11)\\nphase allows     starts any; pushes to any\\nyou are          builder-2, builder on shop, reporting to shop-lead\\ncontract         2\\nresponsible for  The shop's tickets, one at a time.\\nchain            builder-2 -\u003e shop-lead -\u003e hub -\u003e operator\\nthe ladder       disagree in a message, then follow it or escalate it one rung; never stall. A refusal on safety stays a refusal: say so to your lead in one message.\\nfolder           You work in /data/skein/acme/agents/builder-2 (branch skein/builder-2).\\n                 Work only here. Don't create, enter or switch worktrees, and don't work in the main clone.\\nscratch          /state/skein/acme/agents/builder-2/scratch: notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.\\nlog              docs/runs/shop/2026-10-21.md (acme/hq on its default branch). Write your NOW (builder-2): line there as you work, citing a ticket, a sha or a decision, never HEAD.\\nleft off         NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead  (docs/runs/shop/2026-10-21.md:2)\\npickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.\\nmessages         batch them: one message per checkpoint, and no reply that only acknowledges. The 5th to one agent in 10 minutes is refused. Questions and findings go to shop-lead.\\n                 To reach a teammate, run `skein send \u003cname\u003e \u003ctext\u003e --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named \u003cname\u003e, send to `\u003cname\u003e [ref]` with the ref ListAgents shows.\\n                 Your inbound messages are held: each shows as a notice and none starts a turn. Read them at your next checkpoint.\\n\\n--- machine instructions: machine.md\\nThis machine is shared: heavy tests take the slot.\\n\\n--- project instructions: skein.md\\nEvery ticket closes with its proof of record from e2e.\\n\\n--- kind instructions: kinds/builder.md\\nGate a ticket before asking for review. One ticket at a time.\\n\\n--- agent instructions: agents/builder-2.md\\nThe shop's checkout is yours; the catalogue is builder-3's.\\n\",\"watchPaths\":[\"/state/skein/acme/agents/builder-2/inbox.jsonl\"]}}\n",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "cwd": "/data/skein/acme/agents/builder-2",
+        "kind": "session.start",
+        "src": "hook",
+        "data": {
+          "config": "3f2a9c1d0e4b",
+          "model": "claude-opus-5-5",
+          "source": "startup",
+          "transcript": ""
+        }
+      }
+    ]
+  },
+  {
+    "event": "UserPromptSubmit",
+    "payload": "{\"session_id\":\"s1\",\"prompt\":\"\u003ccross-session-message from=\\\"shop-lead\\\"\u003etake #42 token=ghp_abcdefghijklmnopqrstuvwxyz0123456789\u003c/cross-session-message\u003e\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "turn.start",
+        "src": "hook",
+        "data": {
+          "from": "shop-lead",
+          "head": "\u003ccross-session-message from=\"shop-lead\"\u003etake #42 token=[redacted: github-pat]\u003c/cross-session-message\u003e",
+          "len": 119,
+          "prompt_sha": "b3308a3b7f661ca7"
+        }
+      }
+    ]
+  },
+  {
+    "event": "UserPromptExpansion",
+    "payload": "{\"session_id\":\"s1\",\"prompt\":\"/x\",\"command_name\":\"x\",\"command_source\":\"plugin\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "turn.start",
+        "src": "hook",
+        "data": {
+          "head": "/x",
+          "len": 2,
+          "prompt_sha": "b3d1db318671a024"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PreToolUse",
+    "payload": "{\"session_id\":\"s1\",\"cwd\":\"/data/skein/acme/agents/builder-2\",\"hook_event_name\":\"PreToolUse\",\"tool_name\":\"Bash\",\"tool_use_id\":\"toolu_1\",\"tool_input\":{\"command\":\"go test ./...\"}}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "cwd": "/data/skein/acme/agents/builder-2",
+        "kind": "tool.before",
+        "src": "hook",
+        "native": "PreToolUse",
+        "data": {
+          "target": "go test ./...",
+          "tool": "Bash",
+          "use_id": "toolu_1"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PostToolUse",
+    "payload": "{\"session_id\":\"s1\",\"tool_name\":\"Bash\",\"tool_use_id\":\"t1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "tool.after",
+        "src": "hook",
+        "data": {
+          "tool": "Bash",
+          "use_id": "t1"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PostToolUseFailure",
+    "payload": "{\"session_id\":\"s1\",\"tool_name\":\"Bash\",\"tool_use_id\":\"t2\",\"error\":\"exit 1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "tool.failed",
+        "src": "hook",
+        "data": {
+          "error": "exit 1",
+          "ok": false,
+          "tool": "Bash",
+          "use_id": "t2"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PermissionRequest",
+    "payload": "{\"session_id\":\"s1\",\"tool_name\":\"Bash\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "attention",
+        "src": "hook",
+        "data": {
+          "tool": "Bash",
+          "why": "permission"
+        }
+      }
+    ]
+  },
+  {
+    "event": "Notification",
+    "payload": "{\"session_id\":\"s1\",\"notification_type\":\"permission_prompt\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "attention",
+        "src": "hook",
+        "data": {
+          "type": "permission_prompt",
+          "why": "permission"
+        }
+      }
+    ]
+  },
+  {
+    "event": "Stop",
+    "payload": "{\"session_id\":\"s1\",\"background_tasks\":[{\"id\":\"b1\"}]}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "turn.end",
+        "src": "hook",
+        "data": {
+          "background_tasks": 1
+        }
+      }
+    ]
+  },
+  {
+    "event": "StopFailure",
+    "payload": "{\"session_id\":\"s1\",\"error\":\"rate_limit\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "turn.error",
+        "src": "hook",
+        "data": {
+          "error": "rate_limit"
+        }
+      }
+    ]
+  },
+  {
+    "event": "SubagentStart",
+    "payload": "{\"session_id\":\"s1\",\"agent_id\":\"a1\",\"agent_type\":\"Explore\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "subagent.start",
+        "src": "hook",
+        "data": {
+          "id": "a1",
+          "type": "Explore"
+        }
+      }
+    ]
+  },
+  {
+    "event": "SubagentStop",
+    "payload": "{\"session_id\":\"s1\",\"agent_id\":\"a1\",\"agent_type\":\"Explore\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "subagent.end",
+        "src": "hook",
+        "data": {
+          "id": "a1",
+          "type": "Explore"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PreCompact",
+    "payload": "{\"session_id\":\"s1\",\"trigger\":\"auto\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "compact.before",
+        "src": "hook",
+        "data": {
+          "trigger": "auto"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PostCompact",
+    "payload": "{\"session_id\":\"s1\",\"trigger\":\"manual\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "compact.after",
+        "src": "hook",
+        "data": {
+          "trigger": "manual"
+        }
+      }
+    ]
+  },
+  {
+    "event": "PreModelSwitch",
+    "payload": "{\"session_id\":\"s1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "model.switch",
+        "src": "hook"
+      }
+    ]
+  },
+  {
+    "event": "PostModelSwitch",
+    "payload": "{\"session_id\":\"s1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "model.switch",
+        "src": "hook"
+      }
+    ]
+  },
+  {
+    "event": "Elicitation",
+    "payload": "{\"session_id\":\"s1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "attention",
+        "src": "hook",
+        "data": {
+          "why": "elicitation"
+        }
+      }
+    ]
+  },
+  {
+    "event": "ElicitationResult",
+    "payload": "{\"session_id\":\"s1\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "native",
+        "src": "hook"
+      }
+    ]
+  },
+  {
+    "event": "FileChanged",
+    "payload": "{\"session_id\":\"s1\",\"hook_event_name\":\"FileChanged\",\"file_path\":\"/state/skein/acme/agents/builder-2/inbox.jsonl\",\"event\":\"change\"}",
+    "exit": 2,
+    "stdout": "",
+    "stderr": "skein note (hub, 02:14Z): take #42\n",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "native",
+        "src": "hook",
+        "native": "FileChanged",
+        "data": {
+          "file": "/state/skein/acme/agents/builder-2/inbox.jsonl",
+          "woke": true
+        }
+      }
+    ]
+  },
+  {
+    "event": "SessionEnd",
+    "payload": "{\"session_id\":\"s1\",\"reason\":\"exit\"}",
+    "exit": 0,
+    "stdout": "",
+    "stderr": "",
+    "records": [
+      {
+        "v": 0,
+        "id": "",
+        "ts": "2026-10-21T02:14:00Z",
+        "project": "acme",
+        "agent": "builder-2",
+        "start_id": "01JAB3G0C4M7N2P5Q8R1S6T9V3",
+        "runtime": {
+          "name": "claude"
+        },
+        "session": "s1",
+        "proc": {
+          "pid": 4711
+        },
+        "kind": "session.end",
+        "src": "hook",
+        "data": {
+          "reason": "exit"
+        }
+      }
+    ]
+  }
+]

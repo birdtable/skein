@@ -1,0 +1,13 @@
+rename.go config.AgentsDir
+rename.go config.AgentsDir
+rename.go config.AgentsDir
+rename.go config.AgentsDir
+rename.go config.AgentsDir
+rename.go config.Nearest
+rename.go config.Tree
+rename.go formation.Agent
+rename.go formation.EntryText
+rename.go formation.Formation
+rename.go formation.Parse
+rename.go formation.RenameAgent
+rename.go gitread.WorktreeMove

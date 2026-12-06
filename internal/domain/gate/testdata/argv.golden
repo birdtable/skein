@@ -1,0 +1,22 @@
+# [git commit * --no-verify * git commit * -n * task push * --no-verify *]
+the flag in the message    "git commit -m \"docs: say never --no-verify\""            allowed
+-n in the message          "git commit -m \"fix: the -n flag skips the hooks\""       allowed
+in a heredoc               "git commit -F - <<'EOF'\ndocs: never --no-verify, never -n\nEOF" allowed
+a real -n                  "git commit -n -m \"fix: the cap\""                        denied by git commit * -n *
+a real --no-verify         "git commit --no-verify -m \"fix: the cap\""               denied by git commit * --no-verify *
+combined, -nm              "git commit -nm \"fix: the cap\""                          denied by git commit * -n *
+as --no-verify=1           "git commit --no-verify=1 -m \"fix: the cap\""             denied by git commit * --no-verify *
+combined, -an              "git commit -an -m \"fix: the cap\""                       denied by git commit * -n *
+combined, -anm             "git commit -anm \"fix: the cap\""                         denied by git commit * -n *
+-u's value, -uno           "git commit -uno -m \"fix: the cap\""                      allowed
+-m's value, -mn            "git commit -mn"                                           allowed
+an unknown letter, -xn     "git commit -xn -m \"fix: the cap\""                       denied by git commit * -n *
+a message opening with -   "git commit -am \"-n is gone from the docs\""              allowed
+a path after --            "git commit -m \"fix: the cap\" -- -n"                     allowed
+not git, after --, held    "task push -- --no-verify"                                 denied by task push * --no-verify *
+-m's value is --           "git commit -m -- -n"                                      denied by git commit * -n *
+--message's value          "git commit --message --no-verify"                         allowed
+--message=, then -n        "git commit --message=x -n"                                denied by git commit * -n *
+a prefix git takes         "git commit --no-verif -m \"fix: the cap\""                denied by git commit * --no-verify *
+a prefix, with =           "git commit --no-ver=1 -m \"fix: the cap\""                denied by git commit * --no-verify *
+--mess's value, held       "git commit --mess --no-verify"                            denied by git commit * --no-verify *

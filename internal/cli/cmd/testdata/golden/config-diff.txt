@@ -1,0 +1,8 @@
+builder  config <started> → 92ed55d17b27
+
+  model            unset → opus   restart, fresh
+  effort           medium → unset   restart, resume
+  context          300,000 → 400,000   restart, resume
+  permission_mode  acceptEdits → unset   restart, resume
+  mcp              (none) → (Claude's own)   restart, resume
+  idle_timeout     30m → unset   next round

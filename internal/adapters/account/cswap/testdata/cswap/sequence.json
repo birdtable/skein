@@ -1,0 +1,10 @@
+{
+  "activeAccountNumber": 2,
+  "lastUpdated": "2026-10-21T08:00:00Z",
+  "sequence": [1, 2, 3],
+  "accounts": {
+    "1": {"email": "alex@example.com", "uuid": "00000000-0000-4000-8000-000000000001", "organizationUuid": "00000000-0000-4000-8000-0000000000a1", "organizationName": "alex@example.com's Organization", "added": "2026-10-01T08:00:00Z"},
+    "2": {"email": "sam@example.com", "alias": "work", "uuid": "00000000-0000-4000-8000-000000000002", "organizationUuid": "00000000-0000-4000-8000-0000000000a2", "organizationName": "acme", "added": "2026-10-02T08:00:00Z"},
+    "3": {"email": "kim@example.com", "uuid": "00000000-0000-4000-8000-000000000003", "organizationUuid": "00000000-0000-4000-8000-0000000000a3", "organizationName": "acme", "added": "2026-10-03T08:00:00Z"}
+  }
+}

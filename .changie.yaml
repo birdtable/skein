@@ -1,0 +1,18 @@
+# changie writes each release's section of CHANGELOG.md from the change files a person writes
+# under .changes/unreleased, in plain words: `changie new` makes one, the release batches
+# them into .changes/<version>.md and merges every version, newest first, under the header.
+# The past versions are their own files, word for word as CHANGELOG.md held them.
+changesDir: .changes
+unreleasedDir: unreleased
+headerPath: header.tpl.md
+changelogPath: CHANGELOG.md
+versionExt: md
+versionFormat: '## {{.Version}} ({{.Time.Format "2 January 2006"}})'
+changeFormat: '{{.Body}}'
+body:
+  block: true
+newlines:
+  afterChangelogHeader: 0
+  beforeChangelogVersion: 1
+  afterVersion: 1
+  endOfVersion: 0

@@ -1,0 +1,196 @@
+package hook
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/app/hooks"
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/phase"
+)
+
+var at = time.Date(2026, 10, 21, 2, 14, 0, 0, time.UTC)
+
+// The phase files the tests hand the fake source.
+var phases = map[string]string{
+	"building": `{"phase":"building","since":"2026-10-20","decision":"acme-11"}`,
+	"night":    `{"phase":"night","since":"2026-10-20","decision":"acme-14","why":"the fleet runs unattended until 07:00"}`,
+	"paused":   `{"phase":"paused","since":"2026-10-21","decision":"acme-12","why":"the fleet waits for a ruling"}`,
+	"unread":   ``,
+}
+
+var logs = runlog.Fake{Logs: map[string]string{
+	"docs/runs/2026-10-20.md":      "# Run log\n\n- NOW (hub): acme#12, the leads have their queues\n",
+	"docs/runs/shop/2026-10-21.md": "## builder-2\n- NOW (builder-2): ticket #41 gated at 3f2a9c1, review asked of shop-lead\n",
+}}
+
+// fixture is a hook's world: the acme tree, a phase, the run logs, and
+// what was recorded, bound and printed.
+type fixture struct {
+	t        *testing.T
+	d        Deps
+	phase    *phase.Fake
+	events   []spool.Event
+	bindings []state.Binding
+	out, err bytes.Buffer
+	outgoing []string
+	outErr   error
+	loadErr  error
+}
+
+// fixtureDirs is the folders newFixture names in the environment, for a
+// payload that is handed only the test.
+func fixtureDirs() paths.Dirs {
+	return paths.Dirs{State: filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein"), Data: "/data/skein"}
+}
+
+func newFixture(t *testing.T, agent, ph string) *fixture {
+	t.Helper()
+	stateDir := t.TempDir()
+	t.Setenv("XDG_STATE_HOME", stateDir)
+	t.Setenv("XDG_DATA_HOME", "/data")
+	x := &fixture{t: t, phase: &phase.Fake{Body: []byte(phases[ph])}}
+	dirs := paths.Dirs{State: filepath.Join(stateDir, "skein"), Data: "/data/skein"} // the folders the environment above names
+	if ph == "unread" {
+		x.phase.Err = errors.New("git fetch: could not read from remote repository")
+	}
+	x.d = Deps{Read: claude.ReadEvent, Encode: claude.Encode, EncodeDeny: claude.EncodeDeny, Says: &claude.Claude{}, Out: &x.out, Err: &x.err, Deps: hooks.Deps{
+		Now: func() time.Time { return at }, Ctx: context.Background(),
+		Env:  Env{Project: "acme", Agent: agent, StartID: "01JAB3G0C4M7N2P5Q8R1S6T9V3", Config: "3f2a9c1d0e4b", PID: 0},
+		Dirs: dirs,
+		Load: func(string) (*Project, error) {
+			if x.loadErr != nil {
+				return nil, x.loadErr
+			}
+			tr, err := config.Load(config.Paths{Roster: "testdata/acme/skein.toml", Machine: "testdata/machine.toml"})
+			if err != nil {
+				return nil, err
+			}
+			return &Project{Tree: tr}, nil
+		},
+		Redaction: hooks.RedactionOf,
+		Phase:     func(*formation.Formation) (phase.Source, error) { return x.phase, nil },
+		Runs:      func(*formation.Formation, formation.Runs) (runlog.Source, error) { return logs, nil },
+		Proofs:    proofsOf,
+		Outgoing:  func(context.Context, string) ([]string, error) { return x.outgoing, x.outErr },
+		Remote:    func(context.Context, string) (string, error) { return "", errors.New("no origin") },
+		Branch:    func(_ context.Context, dir string) string { return "skein/" + filepath.Base(dir) },
+		Watchers:  []Watcher{&Inbox{Dirs: dirs}},
+		Record:    func(_ paths.Dirs, e spool.Event) error { x.events = append(x.events, e); return nil },
+		Bind:      func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
+	}}
+	return x
+}
+
+// run runs one event with payload, and returns the exit code.
+func (x *fixture) run(event, guard, payload string) int {
+	x.out.Reset()
+	x.err.Reset()
+	x.d.In = strings.NewReader(payload)
+	return Run("claude", event, guard, x.d)
+}
+
+func (x *fixture) kinds() []string {
+	var out []string
+	for _, e := range x.events {
+		out = append(out, e.Kind)
+	}
+	return out
+}
+
+// golden compares got with testdata/golden/name, and writes it under
+// SKEIN_GOLDEN=write (make goldens).
+func golden(t *testing.T, name, got string) {
+	t.Helper()
+	path := filepath.Join("testdata", "golden", name)
+	// the state folder is the test's own: written as /state, so a golden
+	// holds the same bytes on every run (the scratch line names it)
+	if st := os.Getenv("XDG_STATE_HOME"); st != "" {
+		got = strings.ReplaceAll(got, st, "/state")
+	}
+	if os.Getenv("SKEIN_GOLDEN") == "write" {
+		if err := os.MkdirAll(filepath.Dir(path), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(got), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		return
+	}
+	want, err := os.ReadFile(path) //nolint:gosec // the test's own golden file
+	if err != nil {
+		t.Fatalf("%s: %v (make goldens writes it)", path, err)
+	}
+	if got != string(want) {
+		t.Errorf("%s is not what is printed now (make goldens writes it again):\n--- got\n%s\n--- want\n%s", name, got, want)
+	}
+}
+
+func bash(cmd string) string {
+	return `{"session_id":"s1","cwd":"/data/skein/acme/agents/builder-2","hook_event_name":"PreToolUse","tool_name":"Bash","tool_use_id":"toolu_1","tool_input":{"command":` + quote(cmd) + `}}`
+}
+
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch r {
+		case '"', '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case '\n':
+			b.WriteString(`\n`)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
+}
+
+// The stores a hook entry reads or writes, and how each fails in
+// TestEveryEntryFailsAsR9Says: the error a store's reader would give.
+const (
+	failSpool   = "spool unwritable"
+	failProject = "project unreadable"
+	failPhase   = "phase unreadable"
+	failBinding = "binding unreadable"
+	failStdin   = "stdin cut off"
+)
+
+// failures are the five, in the table's order.
+var failures = []string{failSpool, failProject, failPhase, failBinding, failStdin}
+
+// broken is x with what failed: its store's reader errs with why, or, for
+// stdin, payload is cut off mid-object. It returns the payload to run.
+func (x *fixture) broken(what, why, payload string) string {
+	x.t.Helper()
+	err := errors.New(why)
+	switch what {
+	case failSpool:
+		x.d.Record = func(paths.Dirs, spool.Event) error { return err }
+	case failProject:
+		x.loadErr = err
+	case failPhase:
+		x.phase.Body, x.phase.Err = nil, err
+	case failBinding:
+		x.d.Bound = func(paths.Dirs, string, string) (state.Binding, error) { return state.Binding{}, err }
+	case failStdin:
+		return payload[:len(payload)/2]
+	default:
+		x.t.Fatalf("no failure called %q", what)
+	}
+	return payload
+}

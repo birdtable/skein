@@ -1,0 +1,1 @@
+{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"skein gate: the phase is paused (acme-12), and it lets Bash(git push *) reach only acme/hq. This command, to acme/shop, is held until the phase changes: don't retry it. Tell your lead in one message if the work needs it."}}

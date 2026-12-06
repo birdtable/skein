@@ -1,0 +1,3 @@
+fleetup.go formation.Formation
+fleetup.go registry.Lookup
+fleetup.go registry.Register
