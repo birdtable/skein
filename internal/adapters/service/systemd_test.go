@@ -136,7 +136,8 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 	h := New()
 	u := unitFor()
 	u.Skein = "/usr/local/bin/skein"
-	u.Log = filepath.Join(t.TempDir(), "skein", "acme", "watch.log")
+	logs := filepath.Join(t.TempDir(), "skein", "acme")
+	u.Log, u.WatchLog = filepath.Join(logs, "watch.crash.log"), filepath.Join(logs, "watch.log")
 	before := logFolderAtLoad(t, &h, u.Log, "enable")
 	if err := h.Install(ctx, u); err != nil {
 		t.Fatal(err)
