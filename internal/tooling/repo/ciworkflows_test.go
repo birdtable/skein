@@ -196,8 +196,8 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s does not run on ci:full", job)
 		}
 	}
-	if !strings.Contains(strings.Join(jobs["os"], "\n"), "os: [windows-latest, macos-latest]") {
-		t.Error("test.yml's os job does not run on Windows and macOS")
+	if osJob := strings.Join(jobs["os"], "\n"); ciKey(jobs["os"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
+		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
 	}
 	if race := strings.Join(jobs["test"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
 		t.Error("test.yml's test job does not run the race list alone under the race detector")
@@ -322,8 +322,8 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 	if !strings.Contains(required, "`public-text / public-text`") {
 		t.Error("docs/repo-settings.md does not require public-text")
 	}
-	for _, c := range []string{"os (windows-latest)", "os (macos-latest)", "race-all"} {
-		if strings.Contains(required, c) || !strings.Contains(rest, "`"+c+"`") {
+	for _, c := range []string{"os", "race-all"} {
+		if strings.Contains(required, "`"+c+"`") || !strings.Contains(rest, "`"+c+"`") {
 			t.Errorf("docs/repo-settings.md does not name %q as not required", c)
 		}
 	}

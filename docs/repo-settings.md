@@ -16,7 +16,7 @@ Each test runs at the stage where it can find something:
 | A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
-| On a pull request's label | `ci:os` Windows and macOS, `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
+| On a pull request's label | `ci:os` macOS, `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
 
 ## Merges
 
@@ -72,7 +72,7 @@ Named `main`, on the default branch, active, with no one to bypass it.
   - `static`
   - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed)
   - `public-text / public-text`
-- **Not required:** the Windows and macOS legs (`os (windows-latest)`, `os (macos-latest)`) and
+- **Not required:** the macOS job (`os`) and
   `race-all`, which run on a label, and the nightly. They find what the platform did not give us;
   they hold nothing.
 - **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
