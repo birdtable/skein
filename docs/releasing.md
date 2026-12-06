@@ -17,9 +17,9 @@ script it names must exist, and every asset it lists must be one the release bui
    merges `CHANGELOG.md` from `.changes`, and stops so the entry can be read and committed.
    Without `VERSION` it takes changie's next patch. The batch is the drain's final commit:
    nothing merges onto the drain after it. The drain lands on main with its tree, so the
-   drain's proof is the proof of the tag's tree and no second Linux proof runs (#3841). So
-   the release drain is proven with `task proof-go RELEASE=1`, the release's only Linux
-   proof. A batch made on main still works, but its tree is one no drain proved.
+   drain's proof is the proof of the tag's tree and no second proof runs. So the release
+   drain is proven by its pull request's hosted `test.yml` run (step 3). A batch made on main
+   still works, but its tree is one no drain proved.
 
    **A fix that lands on the drain after the batch** adds no file under `.changes/unreleased`.
    Where a person running skein would notice it, it adds its line to `.changes/<version>.md`
@@ -34,24 +34,27 @@ script it names must exist, and every asset it lists must be one the release bui
    while one waits, naming each, as the tag's notes would leave it out.
 
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
-   origin/main, once the drain has landed, does three things:
+   origin/main, once the drain has landed, is the local way to the tag. It does three things:
    - it runs the release's tiers, `task release-mac`;
    - it makes an annotated tag;
    - it stops.
 
    It builds nothing, publishes nothing and never pushes. The release task holds the steps.
-3. **The tag is proven before it is pushed.**
-   - **Go tiers (go, race, accept, lint, fuzz):** a Linux machine runs them once, on the
-     release drain (`task proof-go RELEASE=1`, which prints the proof line, with the long
-     fuzz), whose tree is the tag's; only a tree no drain proved is run after it lands. It
-     writes the line that `skein proven <tree>` reads, or the release is given `SKEIN_GO_PROVEN=<tree>`. Its
-     go tier (`go-proof`) keeps the tree's results, reads the stored results of main's tree (running
-     main's go tier first when there are none) and judges the tree by `gate compare`: a test red
-     here and not on main is the tree's (#3839). With that
-     proof, the Mac runs the rest. A release refuses a proof line that has no `fuzz-long=<s>`, naming
-     it (#3846). Without a proof, the Mac runs the Go tiers itself; a proof of
-     another tree refuses, naming both.
-   - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys. The
+   The workflow reads the tag and the tree's hosted proof, not who made the tag, so a person
+   may make the annotated tag by hand (`git tag -a vX.Y.Z`) on the commit the drain landed.
+3. **The tag's tree is proven by its drain's pull request.**
+   - **Hosted proof:** on a `drain-*` pull request, `test.yml` runs `test` and `static`, and
+     `proof` as well: vet and build for every system, the linked-TMPDIR run and the page's
+     tests in Chromium. `proved` then records the tree as the `proved-tree-<tree>` artifact,
+     which the release's `verdict` job asks for. The drain lands on main with its tree, so the
+     drain's run is the tag's proof.
+   - **Local proof:** `task proof-go` is a Linux box's proof of a tree, its line read by
+     `skein proven <tree>`, and `task release` on main reads it (or `SKEIN_GO_PROVEN=<tree>`)
+     to skip the Go tiers it names; `RELEASE=1` adds the long fuzz, and a release refuses a
+     proof line that has no `fuzz-long=<s>`, naming it. The release workflow does not read it.
+     Without a proof, `task release` runs the Go tiers itself; a proof of another tree refuses,
+     naming both.
+   - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys, which the
      full parity, the longest step, starts first and alone as soon as the tree exists, at `RELEASE_PARITY_WORKERS` (4 unless set), and the release
      says its time; release-mac then leaves it out (#3842). On the release drain that carries
      the entry, `task release` runs it there, beside the Linux proof. A pass is noted for that
@@ -68,10 +71,12 @@ script it names must exist, and every asset it lists must be one the release bui
      second commit, so the batch is no longer the drain's last one. The drain is then proven at
      that commit instead, and the release's parity runs on that tree.
 
-4. **The hub pushes the tag** (#460), through the armed pre-push hook, which skips the full
-   check for a proven tree.
-5. **The release workflow builds and publishes it, on hosted runners.** The workflow's
-   `verdict` job refuses a tree with no green hosted drain proof. Its steps
+4. **A person tags main and pushes the tag.** The annotated tag `vX.Y.Z` goes on the commit
+   the proven drain landed as, on main; `git push origin vX.Y.Z` pushes it. Pushing a tag
+   starts no build.
+5. **The release workflow builds and publishes it, on hosted runners.** A person starts
+   `release.yml` by hand (`workflow_dispatch`, naming the tag). Its `verdict` job refuses a tree
+   with no green hosted drain proof. Its steps
    (`.github/workflows/release.yml`) are, in order:
    - **guard:** refuses a tag that is not `vX.Y.Z`, a lightweight tag or a commit not on main
      (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
@@ -91,16 +96,25 @@ script it names must exist, and every asset it lists must be one the release bui
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
-   - **publish:** only when the two builds' `checksums.txt` are the same, `gh release create
-     --draft` with build's archives and packages, its notes `.changes/<version>.md` without its heading.
+   - **publish:** only when the two builds' `checksums.txt` are the same, `gh release create`
+     with build's archives and packages, its notes `.changes/<version>.md` without its heading.
+     A real tag's release is public; a test tag's is a draft. Publish then asks GitHub for the
+     release it made: named for the tag, a draft only for a test tag, and nine assets (the four
+     archives, the four packages and `checksums.txt`).
 
-   A person starts the workflow for the pushed tag (`workflow_dispatch`). Its six jobs, each
-   with a time limit, do this step: the tree must have its drain's proof, the two builds must
-   be the same, the Linux archive's `skein version` must print the tag, and each system's
-   archive must run in a home of its own, before `gh release create` publishes a draft. The
-   Mac downloads the draft, checks it against `checksums.txt` and runs its own archive's
-   `skein version`, and on green the hub makes the release public (`gh release edit
-   --draft=false`).
+   The workflow's six jobs, each with a time limit, do this step: the tree must have its
+   drain's proof, the two builds must be the same, the Linux archive's `skein version` must
+   print the tag, and each system's archive must run in a home of its own, before `gh release
+   create` publishes.
+6. **Two more workflows are started by hand, each naming the published tag**, once the
+   repository is public:
+   - `module.yml`: the first fetch of the version through the public Go module proxy, then its
+     page on pkg.go.dev, which is what makes pkg.go.dev list it. The proxy and the checksum
+     database keep what they first see of a version for good, so name only a tag meant to be
+     public;
+   - `go-live.yml`: on a clean ubuntu runner and a clean macOS runner, with no token and an
+     empty home, `go install` fetches the tag through the proxy and the binary it builds
+     reports that tag.
 
 A **test tag**, `vX.Y.Z-ci-test`, goes through all six jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow.
@@ -114,11 +128,11 @@ at any branch; on a night's run it reports on one standing issue and never holds
 Each long check has a place:
 
 - **The long fuzz**, every fuzz target for a minute (`task run IDS=fuzz-long`, about 25 minutes
-  of targets, a few at a time), runs at a release on the Linux machine, in the release drain's
-  proof: `task proof-go RELEASE=1` runs it with the Go tiers, and the release's proof line ends
-  with its seconds, `fuzz-long=<s>`.
+  of targets, a few at a time), runs every night in `long-runs.yml`, and by hand on a Linux box
+  with `task proof-go RELEASE=1`, whose proof line ends with its seconds, `fuzz-long=<s>`.
 - **govulncheck and gitleaks over the whole history** are in every proof and every release.
-- **The race detector on every package** is in the Linux proof.
+- **The race detector on every package** runs every night in `long-runs.yml` and in a Linux
+  box's proof.
 
 `task machine` runs the checks for our own machines at once ([testing.md](./testing.md)).
 

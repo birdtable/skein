@@ -127,7 +127,7 @@ run).
   against `site/scripts/layers-baseline.json`, which `--write` lowers and only `--grow` raises), `task format-web` its format, and `task page-unit`
   runs its tests; `task page-tests`, `task smoke` and `task parity` hold it (the tiers,
   above). `task e2e` runs every journey in both engines. Node is a build tool only.
-- `task release VERSION=vX.Y.Z` batches the change notes on the release's last drain (a `drain-*` branch), then tags main after the Mac's tiers. Never pushes.
+- `task release VERSION=vX.Y.Z` batches the change notes on the release's last drain (a `drain-*` branch), then, on main, runs the Mac's tiers and tags: the local way to the tag, which the release workflow does not need. Never pushes.
 - `task hooks` (`hatch hook arm`), once per clone, the one way to arm it: it installs
   origin/main's hooks where git runs them. A start arms the repo's main clone, whose hooks its
   worktrees share, where it is not armed (`lifecycle.ArmStep`).
@@ -158,7 +158,7 @@ pre-push` runs before a push, and `task verify` before a merge.
 
 ## Releases
 
-**Every install is a release**: a tag on main made by `task release`, with a plain-words
+**Every install is a release**: an annotated `vX.Y.Z` tag on main, with a plain-words
 entry in `CHANGELOG.md`, newest at the top. [docs/releasing.md](./docs/releasing.md)
 says how one is made, what it holds and how to check a download. Below 1.0, a feature raises the minor number and a fix the patch number. The
 build takes its version from the tag (`git describe --tags --match 'v*'`), and a build no
@@ -173,13 +173,13 @@ change file in plain words under `.changes/unreleased` (`changie new`), or a lin
 `internal/tooling/repo` holds a branch to it (#3457). Without the version's CHANGELOG entry,
 the release batches the change files into `.changes/<version>.md`, merges `CHANGELOG.md` from
 `.changes` (a test holds the two equal) and stops: read it, commit, run it again. The batch rides
-the release's last drain as its final commit (#3841): on a `drain-*` branch the release batches and
+the release's last drain as its final commit: on a `drain-*` branch the release batches and
 stops, nothing merges onto the drain after it, and the drain lands on main with its tree, so its
-proof is the tag's tree and no second Linux proof runs. A fix that lands on the drain after the
+proof is the tag's tree and no second proof runs. A fix that lands on the drain after the
 batch adds its line to `.changes/<version>.md` by hand (then `changie merge`) or a `.changes/none`
 reason, which the repo test takes in place of a change file; a change file that comes anyway is
 merged into the batch when the release runs on the drain again, keeping the opening a person
-wrote, and on main a waiting change file refuses the tag, named. With the entry, on main, it runs the Mac's
+wrote, and on main a waiting change file refuses the tag, named. With the entry, on main, `task release` runs the Mac's
 tiers, `task release-mac`, and makes an annotated tag, and stops there.
 `task release-mac` is one fan-out after one build, each step once and side by side, the full
 parity first at the width read before any step starts: every gate, race, the linked-TMPDIR run, the parity stamp, the smoke set and the journeys. Where the Linux box
@@ -189,6 +189,18 @@ the Mac runs `task release-mac GOPROVEN=1`: the members the proof doesn't name, 
 stamp, the smoke set, the journeys and the full parity. A proof of another tree, or of this one with changes
 beside it, refuses, naming both trees (#888), and so does a proof line with no `fuzz-long=<s>` (#3846). It builds and publishes nothing and never pushes. changie is pinned in
 `tools/changie.mod` and run from the clone, never installed. The release task holds the steps.
+
+**How a release is made.** A drain's pull request is proven by its hosted `test.yml` run, and
+that run is the tag's proof: `proof` and `proved`, which keeps the `proved-tree-<tree>`
+artifact. With that run green and the drain landed on main with its tree, a person makes the
+annotated tag on main (`git tag -a vX.Y.Z`, or `task release` for the Mac's tiers first) and
+pushes it, which starts no build. Then they start three workflows by hand, each naming the
+tag: `release.yml`, which builds and publishes; `module.yml`, the first fetch of the version
+through the Go module proxy and its page on pkg.go.dev (the proxy keeps what it first sees of a
+version for good, so only a tag meant to be public); and `go-live.yml`, `go install` of the tag
+on a clean ubuntu and macOS runner. Hosted runners build and publish: no local machine does,
+and a Linux box's proof (`task proof-go`, read by `skein proven`) is not what the workflow
+reads.
 
 **What runs where.** A builder's pull request runs
 `test.yml`'s `test` (go test without race, then `gate/race.txt`'s packages under it) and `static`
@@ -204,27 +216,28 @@ again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). Then build has
-GoReleaser, at the pinned version, build the four archives and `checksums.txt` and publish
-nothing: its before hook, `task run IDS=licences`, stops on a module whose licence is off the
+GoReleaser, at the pinned version, build the four archives, the four Linux packages and
+`checksums.txt` and publish nothing: its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
-`hatch release check` holds each archive to `checksums.txt` and runs the Linux archive's `skein
+`hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
 version`. rebuild builds the tag again (`-trimpath` and the commit's time
 make the bytes the same), install runs the Linux and macOS archives each on its own system in a
 fresh home, and only when the two builds' `checksums.txt` are the same does publish's `gh release
-create` publish build's archives, its notes `.changes/<version>.md` word for word without
+create` publish build's archives and packages, its notes `.changes/<version>.md` word for word without
 its heading. Its only credential is the workflow's own `GITHUB_TOKEN`, with `contents: write`:
 every module and tool it fetches is public, hatch among them, and the run fails by name when
 hatch can't be fetched. The token is CI's, and the binary holds none (R6). Every action in
 it is pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
-(the pictures, #192), and the annotated tag. `task release-snapshot` is a dry build into
-`dist/`. A test tag, `vX.Y.Z-ci-test`, goes through every step and publishes only a draft,
-which a person deletes: that is the control for a change to the workflow.
+(the pictures). `task release-snapshot` is a dry build into
+`dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
+step, is only a draft, which a person deletes: that is the control for a change to the workflow.
+Publish then asks GitHub for the release it made, with nine assets.
 
 **The release drain.** The changelog batch
 rides the release's last drain as its final commit: `task release` on a `drain-*` branch batches
 and stops, and nothing merges onto the drain after it. With the batch committed, `task release` there runs the
-full parity beside that proof, and on main skips it for the same tree (#3842). That parity never writes the stamp: a stale one stops it, and the stamp `task parity` writes then is a commit of its own, after the batch unless it was made before (docs/releasing.md, step 3). The drain lands on main with its tree, so
-the drain's proof is the tag's tree: `task release` on main finds it through `skein proven`. docs/releasing.md says each step.
+full parity beside the hosted proof, and on main skips it for the same tree. That parity never writes the stamp: a stale one stops it, and the stamp `task parity` writes then is a commit of its own, after the batch unless it was made before (docs/releasing.md, step 3). The drain lands on main with its tree, so
+the drain's hosted proof is the tag's tree, which the release's `verdict` job finds. docs/releasing.md says each step.
 
 ## Where things are decided
 
