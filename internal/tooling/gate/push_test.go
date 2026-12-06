@@ -183,7 +183,7 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 	if code != 0 {
 		t.Fatalf("go tool -n hatch: exit %d\n%s", code, hatch)
 	}
-	digest, code := isolate.Exec(t, root(t), nil, word, strings.TrimSpace(hatch), "names", "hash")
+	digest, code := isolate.Exec(t, root(t), nil, word, toolPath(hatch), "names", "hash")
 	if code != 0 {
 		t.Fatalf("hatch names hash: exit %d\n%s", code, digest)
 	}

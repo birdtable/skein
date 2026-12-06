@@ -107,6 +107,13 @@ func hatchBin(t *testing.T) string {
 	return pinnedBin(t, &pinned.hatch, "hatch")
 }
 
+// toolPath is the program path go tool -n printed: its last line. isolate.Exec joins the two
+// streams, and on a cold module cache go writes its "go: downloading" lines ahead of the path.
+func toolPath(out string) string {
+	lines := strings.Split(strings.TrimSpace(out), "\n")
+	return strings.TrimSpace(lines[len(lines)-1])
+}
+
 // pinnedBin is tool's copy in pinned's folder, made the first time it is asked
 // for from the program go tool builds from tools/<tool>.mod.
 func pinnedBin(t *testing.T, c *pinnedCopy, tool string) string {
@@ -117,7 +124,7 @@ func pinnedBin(t *testing.T, c *pinnedCopy, tool string) string {
 			t.Errorf("go tool -n %s: exit %d\n%s", tool, code, out)
 			return
 		}
-		cached := strings.TrimSpace(out)
+		cached := toolPath(out)
 		b, err := os.ReadFile(cached)
 		if err != nil {
 			t.Error(err)
