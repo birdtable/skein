@@ -239,7 +239,7 @@ func TestAReleaseIsPublishedOnlyWithAModeAndItsChangeNotes(t *testing.T) {
 
 // B-673: the workflow tells GoReleaser the tag it builds, so a second tag on the same commit
 // cannot rename the release, and a last step fails the run unless the release is the one asked
-// for: named for the tag, a draft only for a test tag, with five assets. The step's shell is
+// for: named for the tag, a draft only for a test tag, with nine assets. The step's shell is
 // run here with a gh that answers with a made-up list of releases.
 //
 // What it costs when this fails: a real tag's build is published under a test tag's name, and
@@ -275,13 +275,13 @@ func TestTheReleaseWorkflowNamesTheTagItBuildsAndChecksWhatItPublished(t *testin
 	for _, c := range []struct {
 		name, tag, mode, releases, want string
 	}{
-		{"a real tag, public, five assets", "v0.2.0", "release", rel("v0.2.0", false, 5), ""},
-		{"a test tag, draft, five assets", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", true, 5), ""},
-		{"the other tag's name was published", "v0.2.0", "release", rel("v0.2.0-ci-test", false, 5), "no release named v0.2.0"},
+		{"a real tag, public, nine assets", "v0.2.0", "release", rel("v0.2.0", false, 9), ""},
+		{"a test tag, draft, nine assets", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", true, 9), ""},
+		{"the other tag's name was published", "v0.2.0", "release", rel("v0.2.0-ci-test", false, 9), "no release named v0.2.0"},
 		{"no release", "v0.2.0", "release", "", "no release named v0.2.0"},
-		{"a real tag as a draft", "v0.2.0", "release", rel("v0.2.0", true, 5), "draft=true, want draft=false"},
-		{"a test tag made public", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", false, 5), "draft=false, want draft=true"},
-		{"four assets", "v0.2.0", "release", rel("v0.2.0", false, 4), "has 4 assets, want 5"},
+		{"a real tag as a draft", "v0.2.0", "release", rel("v0.2.0", true, 9), "draft=true, want draft=false"},
+		{"a test tag made public", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", false, 9), "draft=false, want draft=true"},
+		{"the archives alone", "v0.2.0", "release", rel("v0.2.0", false, 5), "has 5 assets, want 9"},
 	} {
 		if err := os.WriteFile(list, []byte("["+c.releases+"]"), 0o600); err != nil {
 			t.Fatal(err)
@@ -408,9 +408,27 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("the archive check lacks %q:\n%s", want, check)
 		}
 	}
+	// GoReleaser's nfpm block makes a .deb and an .rpm for each Linux arch and lists them in
+	// checksums.txt, so the check names each one (a line it does not name is red), holds any
+	// package in dist to a line, and the upload and the publish carry them
+	for _, ext := range []string{"deb", "rpm"} {
+		for _, arch := range []string{"amd64", "arm64"} {
+			if want := `"skein_${v}_linux_` + arch + "." + ext + `"`; !strings.Contains(check, want) {
+				t.Errorf("the archive check does not name %s:\n%s", want, check)
+			}
+		}
+		if want := "--held '*." + ext + "'"; !strings.Contains(check, want) {
+			t.Errorf("the archive check does not hold every %s in dist to a line: no %s", ext, want)
+		}
+	}
 	wf, err := os.ReadFile(filepath.Join(root, ".github", "workflows", "release.yml"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	for _, ext := range []string{"deb", "rpm"} {
+		if want := "dist/*." + ext; strings.Count(string(wf), want) != 2 {
+			t.Errorf("release.yml does not upload and publish %s once each", want)
+		}
 	}
 	jobs := regexp.MustCompile(`(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)`).FindAllStringSubmatch(string(wf[strings.Index(string(wf), "\njobs:\n"):]), -1)
 	if len(jobs) != 6 {

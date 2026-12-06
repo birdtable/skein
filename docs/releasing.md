@@ -80,11 +80,11 @@ script it names must exist, and every asset it lists must be one the release bui
      the `proved-tree-<tree>` artifact a green drain run of
      `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
-   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds the archives
-     and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
+   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds the archives,
+     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
      v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
-     holds each archive to `checksums.txt`;
+     holds each archive and package to `checksums.txt`;
    - **rebuild:** the same build again, on a runner of its own. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`), so two builds of a tag are the same byte for byte;
@@ -92,7 +92,7 @@ script it names must exist, and every asset it lists must be one the release bui
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
    - **publish:** only when the two builds' `checksums.txt` are the same, `gh release create
-     --draft` with build's archives, its notes `.changes/<version>.md` without its heading.
+     --draft` with build's archives and packages, its notes `.changes/<version>.md` without its heading.
 
    A person starts the workflow for the pushed tag (`workflow_dispatch`). Its six jobs, each
    with a time limit, do this step: the tree must have its drain's proof, the two builds must
@@ -145,10 +145,14 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `skein_<version>_linux_arm64.tar.gz`. `<version>` is the tag without its `v`. Each archive
   holds the `skein` binary, which carries the view's page, `README.md`, `CHANGELOG.md`,
   `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of every module the binary links.
-- `checksums.txt`, the sha256 of each archive.
+- A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
+  `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
+  `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the
+  same binary under the hook command's name) and the licence, and no unit file or config:
+  `skein setup` writes the user's unit, not root. The release check holds each to its line in
+  `checksums.txt`; it does not unpack them.
+- `checksums.txt`, the sha256 of each archive and package.
 - The release notes: the version's change files, in plain words.
-
-There are no .deb or .rpm packages.
 
 The binaries are not signed and not notarised. On macOS, a binary you download with a
 browser may need its quarantine attribute cleared before it runs (`xattr -d
