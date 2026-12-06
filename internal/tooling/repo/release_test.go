@@ -119,8 +119,15 @@ func TestTheReleaseWorkflowRunsOnATagAndHoldsOnlyItsCredentials(t *testing.T) {
 			t.Errorf("the drive, %q put back: nothing named, so the test cannot tell", strings.TrimSpace(back))
 		}
 	}
-	if want := "go mod download -modfile=tools/hatch.mod all ||"; !strings.Contains(wf, want) {
+	if want := "go tool -n -modfile=tools/hatch.mod hatch > /dev/null ||"; !strings.Contains(wf, want) {
 		t.Errorf("the workflow does not fetch hatch first and fail by name: no %q", want)
+	}
+	// go mod download writes the graph's hashes into tools/*.sum, and hatch tag refuses a
+	// checkout that is not clean: a step fetches a tool with go tool -n, which writes nothing
+	for i, line := range strings.Split(wf, "\n") {
+		if code := strings.TrimSpace(line); !strings.HasPrefix(code, "#") && strings.Contains(code, "go mod download") {
+			t.Errorf("release.yml line %d downloads modules into the tag's checkout: %s", i+1, code)
+		}
 	}
 	uses := regexp.MustCompile(`(?m)^\s*-?\s*uses:\s*(\S+)`).FindAllStringSubmatch(wf, -1)
 	if len(uses) == 0 {
