@@ -71,6 +71,11 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
+
       - name: go test
         run: go test -count=1 -timeout 20m ./...
 
@@ -181,6 +186,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # the gate reads the change against origin/main
+          fetch-depth: 0
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:

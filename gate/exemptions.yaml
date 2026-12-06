@@ -1,6 +1,6 @@
 # arch.ports.24 (no OS name anywhere; the platform libraries hold what a system differs in): one
 # row per skein file that names an operating system or imports syscall, golang.org/x/sys or
-# gopsutil, counted on main at beb96a67 (A-27, #3539). The rows only fall: each is retired
+# gopsutil, counted on the first commit (77f51ced). The rows only fall: each is retired
 # by the skein ticket its reason names, and its exit is the file itself, whose change retires it.
 # TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds this list to the tree and to
 # .golangci.yml's arch.ports.24 exclusion. Read by gragas check (gates.exemptions.4).

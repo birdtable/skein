@@ -24,10 +24,10 @@ issues:
   max-same-issues: 0
   # gates.plants.10: a second hit on one line still shows.
   uniq-by-line: false
-  # skein: only the lines changed since this commit, main when the preset was written, are
-  # reported; every line touched since adoption is held, on every tier. A new-from-merge-base would
-  # check nothing on a push of main, whose merge base with main is itself.
-  new-from-rev: beb96a67f9ef90d121a15bde75c433067103e7d2
+  # skein: only the lines changed since this commit, the repository's first, are reported; every
+  # line touched since is held, on every tier. A new-from-merge-base would check nothing on a push
+  # of main, whose merge base with main is itself.
+  new-from-rev: 77f51ced8cef0bebefbf9dc890b45f40ed190f6c
 
 linters:
   default: standard # errcheck, govet, ineffassign, staticcheck, unused
