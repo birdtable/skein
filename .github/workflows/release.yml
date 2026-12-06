@@ -4,10 +4,11 @@
 # that proof (the release checks the verdict, builds twice and
 # compares, and installs what it built). The guard refuses a tag that is not a release; verdict
 # refuses a tag whose tree no green drain proved; build and rebuild each have GoReleaser build the
-# four archives and checksums.txt, build holds them to it and runs the Linux archive's binary;
+# four archives, four Linux packages and checksums.txt, build holds them to it and runs the Linux
+# archive's binary;
 # install unpacks the archive for its runner, on Linux and on macOS, into a home of its own and
 # runs it; and publish, only when the two builds are the same byte for byte, publishes the
-# archives build made, with the version's change notes. Every job has a time limit.
+# archives and packages build made, with the version's change notes. Every job has a time limit.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
 # fetches is public. Every job but publish reads contents alone, and verdict the runs and
@@ -189,7 +190,7 @@ jobs:
           go tool -modfile=tools/task.mod task goreleaser-bin
           .tools/bin/goreleaser release --clean --skip=publish
 
-      # Every archive held to checksums.txt, entry by entry, then the Linux archive's skein,
+      # Every archive held to checksums.txt, entry by entry, every package held to its line, then the Linux archive's skein,
       # unpacked alone, runs `skein version` and prints this tag (hatch release check --run).
       - name: The archives hold and one runs
         run: |
@@ -197,7 +198,9 @@ jobs:
           v=${TAG#v}
           go tool -modfile=tools/hatch.mod hatch release check --dist dist \
             --run "skein_${v}_linux_amd64.tar.gz=skein" --run-timeout 30s --run-expect "^skein +$(printf '%s' "$TAG" | sed 's/[.]/[.]/g') " \
+            --held '*.tar.gz' --held '*.zip' --held '*.deb' --held '*.rpm' \
             "skein_${v}_darwin_amd64.tar.gz" "skein_${v}_darwin_arm64.tar.gz" "skein_${v}_linux_amd64.tar.gz" "skein_${v}_linux_arm64.tar.gz" \
+            "skein_${v}_linux_amd64.deb" "skein_${v}_linux_arm64.deb" "skein_${v}_linux_amd64.rpm" "skein_${v}_linux_arm64.rpm" \
             -- version
 
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -205,6 +208,8 @@ jobs:
           name: release-dist
           path: |
             dist/*.tar.gz
+            dist/*.deb
+            dist/*.rpm
             dist/checksums.txt
           retention-days: 7
 
@@ -354,11 +359,11 @@ jobs:
           draft=
           [ "$MODE" = test ] && draft=--draft
           gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $draft \
-            dist/*.tar.gz dist/checksums.txt
+            dist/*.tar.gz dist/*.deb dist/*.rpm dist/checksums.txt
 
       # Publishing passing is not the release being right (B-673): ask GitHub for the release
       # named $TAG, a draft for a test tag and not a draft for a real one, with the four
-      # archives and checksums.txt. Any other answer fails the run.
+      # archives, the four packages and checksums.txt. Any other answer fails the run.
       - name: The release is the one asked for
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -373,5 +378,5 @@ jobs:
           draft=$(printf '%s' "$rel" | jq -r '.draft')
           [ "$draft" = "$want" ] || { echo "::error::release $TAG has draft=$draft, want draft=$want for a $MODE tag"; exit 1; }
           assets=$(printf '%s' "$rel" | jq -r '.assets | length')
-          [ "$assets" = 5 ] || { echo "::error::release $TAG has $assets assets, want 5"; exit 1; }
+          [ "$assets" = 9 ] || { echo "::error::release $TAG has $assets assets, want 9"; exit 1; }
           echo "release $TAG: draft=$draft, $assets assets"
