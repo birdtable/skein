@@ -56,14 +56,16 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      # go tool -n builds the tool and prints its path, with the sums the tag holds: go mod download
+      # all writes the graph's sums into tools/*.sum, and hatch tag refuses a tree that is not clean.
       - name: Fetch the owner's modules
         run: |
           set -eu
-          go mod download -modfile=tools/hatch.mod all || {
+          go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
             echo "::error::hatch could not be fetched"
             exit 1
           }
-          go mod download -modfile=tools/changie.mod all
+          go tool -n -modfile=tools/changie.mod changie > /dev/null
 
       # A release is vX.Y.Z, annotated, on main (hatch tag --tagged), with its change notes batched
       # (.changes/<version>.md, and changie's latest is that version). A test tag, vX.Y.Z-ci-test,
@@ -165,12 +167,12 @@ jobs:
       - name: Fetch the owner's tools
         run: |
           set -eu
-          go mod download -modfile=tools/hatch.mod all || {
+          go tool -n -modfile=tools/hatch.mod hatch > /dev/null || {
             echo "::error::hatch could not be fetched"
             exit 1
           }
-          go mod download -modfile=tools/go-licenses.mod all
-          go mod download -modfile=tools/task.mod all
+          go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
+          go tool -n -modfile=tools/task.mod task > /dev/null
 
       # GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its before hook
       # writes THIRD_PARTY_NOTICES and stops on a licence off the list (task run IDS=licences).
