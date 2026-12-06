@@ -247,14 +247,12 @@ jobs:
           path: ${{ runner.temp }}/tree.txt
           retention-days: 90
 
-  # Windows and macOS on a pull request labelled ci:os or ci:full; never required.
+  # macOS on a pull request labelled ci:os or ci:full; never required. Windows is not a system
+  # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
+  # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
   os:
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [windows-latest, macos-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: macos-latest
     timeout-minutes: 40
     defaults:
       run:
@@ -268,6 +266,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      # As in the test job: the tidy test reads the module cache offline.
+      - name: fill the module cache
+        run: go mod tidy -diff
 
       - name: go test
         run: go test -count=1 -timeout 20m ./...
