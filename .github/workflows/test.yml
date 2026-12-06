@@ -137,8 +137,12 @@ jobs:
         run: |
           status=0
           go mod tidy -diff || status=1
+          # each tools/*.mod in a module of its own, as the gate's tool-mods member runs it: tidy
+          # with -modfile alone reads the root module's packages too
+          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
           for modfile in tools/*.mod; do
-            go mod tidy -diff -modfile="$modfile" || { echo "not tidy: $modfile" >&2; status=1; }
+            dir=$("$RUNNER_TEMP/gate" toolmod "$modfile") || { status=1; continue; }
+            go -C "$dir" mod tidy -diff -modfile="${modfile##*/}" || { echo "not tidy: $modfile" >&2; status=1; }
           done
           go mod verify || status=1
           exit "$status"
@@ -203,6 +207,13 @@ jobs:
             GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null ./cmd/skein || status=1
           done
           exit "$status"
+
+      # The page's DOM tests need the browser at the version e2e/package.json pins, and the system
+      # libraries it loads, which a runner does not hold.
+      - name: Chromium for the page's tests
+        run: |
+          v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+          npx --yes "playwright@$v" install --with-deps --only-shell chromium
 
       # The linked-TMPDIR run (B-670) and the page's DOM tests in one headless Chromium, each a
       # member of the gate, judged by task run.
