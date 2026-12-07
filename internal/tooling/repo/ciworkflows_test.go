@@ -27,11 +27,13 @@ func ciRunners() []string {
 
 // ciGuards are the openings a job's if may take in each workflow, so a private repo starts none:
 // the repo's own visibility, and for a night's run, whose event carries no repository, the NIGHTLY
-// variable docs/repo-settings.md sets.
+// variable docs/repo-settings.md sets. A long run by hand may be the release dry run alone
+// (dry_run_only), which every other job of it then skips.
 func ciGuards(name string) []string {
 	if name == "long-runs.yml" {
 		return []string{
 			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}",
+			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}",
 			"if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}",
 		}
 	}

@@ -10,6 +10,8 @@
 # By hand (workflow_dispatch, at any branch or sha) it is the flake hunt too: run narrows go test
 # to the tests named (go test's -run) and count runs each that many times (-count), in the os and
 # race jobs. Each input reaches a step as an environment variable alone, never spliced into a script.
+# dry_run_only runs the release dry run alone, the three jobs a change to the release needs, and
+# none of the rest.
 #
 # It runs only once the repository is public. A run by hand in a private repo skips every job. A
 # night's run carries no repository in its event, so it also needs the repository variable
@@ -34,6 +36,10 @@ on:
         description: go test -count, how many times to run each, from 1 to 1000
         type: string
         default: '1'
+      dry_run_only:
+        description: only the release dry run, its build, packaging and compare (a release change's proof)
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -50,7 +56,7 @@ env:
 jobs:
   # go test on Windows and macOS, arm and Intel, without the race detector.
   os:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     strategy:
       fail-fast: false
       matrix:
@@ -77,7 +83,7 @@ jobs:
 
   # Every package under the race detector, on Linux.
   race:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     defaults:
@@ -100,7 +106,7 @@ jobs:
 
   # The whole suite three times in a shuffled order, which finds a test that passes only after another.
   shuffle:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -116,7 +122,7 @@ jobs:
 
   # Every fuzz target for a minute (task fuzz-long).
   fuzz:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -132,7 +138,7 @@ jobs:
 
   # Every browser journey in WebKit and Chromium (task e2e).
   journeys:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -148,7 +154,7 @@ jobs:
 
   # The known vulnerabilities, as the Go vulnerability database has them tonight, for each system.
   vuln:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -174,7 +180,7 @@ jobs:
 
   # The licences of every module the binary links, against the list.
   licences:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -190,7 +196,7 @@ jobs:
 
   # gitleaks over every commit and every tracked file (task secrets-history).
   secrets:
-    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
