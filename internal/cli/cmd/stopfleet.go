@@ -71,10 +71,13 @@ func StopFleet(o StopOptions) int {
 	if o.Team != "" {
 		by = names.Stop + " --team " + o.Team
 	}
+	tally := fleetTally{held: hold, dirs: fl.Dirs, closeBy: fl.closeOwn}
+	if code, handed := fl.teamHanded(ctx, agents, teamStop{by: by, again: again, wait: waitOr(o.Wait)}, &tally); handed {
+		return code
+	}
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
 		return code
 	}
-	tally := fleetTally{held: hold, dirs: fl.Dirs}
 
 	// What is not running is said and left; an exited process's pane is
 	// closed as stop NAME closes it.
@@ -140,11 +143,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 			switch {
 			case ok:
 				con.Info("%s", con.Note(why))
-				out := fl.CloseStopped(ctx, s)
-				if out.Closed {
-					clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
-				}
-				tally.add(a.Name, out)
+				tally.add(a.Name, tally.closeBy(ctx, s))
 			case over:
 				// a request no hook has read by then is one the session
 				// does not hear: said now, not after the whole wait
@@ -166,6 +165,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 type fleetTally struct {
 	// dirs is skein's folders, which the stop read at its start.
 	dirs                 paths.Dirs
+	closeBy              func(context.Context, stopping) stopOutcome // the close of one settled: the command's own, or the worker's
 	closed, ended, panes int
 	// refused are the agents left running, each with R3's words or the
 	// failure, in the order they ended.

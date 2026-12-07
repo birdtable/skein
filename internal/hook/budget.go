@@ -63,7 +63,10 @@ func Run(runtime, event, guard string, d Deps) int {
 	var own atomic.Bool // the hook answers this one itself
 	own.Store(!asks(event, guard, d))
 	go func() {
-		mine := d.sendsRows() // before askEngine, whose ids a row takes
+		mine := d
+		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
+			mine = d.sendsRows() // before askEngine, whose ids a row takes
+		}
 		if !own.Load() {
 			if code, answered := askEngine(runtime, event, guard, &mine); answered {
 				done <- code
