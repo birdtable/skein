@@ -1,0 +1,6 @@
+# name	type	nullable	key
+project	text	no	1
+pattern	text	no	2
+external_id	text	no	3
+scope	json	no	0
+given_at	time	no	0

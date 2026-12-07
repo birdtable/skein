@@ -1,0 +1,3 @@
+body: |-
+  - A person's `skein up` and `skein start` no longer take a socket they may not reach, or a command cancelled while asking, for an Engine that is down: only a socket that is not there or refuses the call is, and only then is the Engine's unit started. The first two are said as what could not be read.
+time: 2026-12-07T08:15:01.000000+01:00

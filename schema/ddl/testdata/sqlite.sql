@@ -309,6 +309,50 @@ CREATE TABLE fleet_orchestrator (
   FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 
+CREATE TABLE given_approvals (
+  project TEXT NOT NULL,
+  decision_id TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  bound_to TEXT,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, decision_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_config (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  config_version_id TEXT NOT NULL,
+  effective TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, agent)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_leases (
+  project TEXT NOT NULL,
+  scope_kind TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_limits (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, name)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_scopes (
+  project TEXT NOT NULL,
+  pattern TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,

@@ -73,6 +73,11 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 			t.Fatalf("%v: %v%s", line, err, timedOut())
 		}
 	}
+	if r.door != nil {
+		was := cmd.EngineDoor
+		defer func() { cmd.EngineDoor = was }()
+		cmd.EngineDoor = func(string) spec.EngineDoor { return r.door }
+	}
 	p := &ask.Person{Yes: func(string) bool { return yes }}
 	atTerminal(t, p)
 	tree := newRoot("", "")
@@ -132,6 +137,7 @@ var reach = map[string]reachLine{
 	"release":         {before: [][]string{{"up", "--apply"}, {"send", "hub", "rebase on main", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"run":             {args: []string{"lead", "a task"}},
 	"backup":          {args: []string{"--to", "backups"}},
+	"export":          {args: []string{"acme", "--name", "before-move"}},
 	"doctor":          {args: []string{"--rebuild-index"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
@@ -141,6 +147,7 @@ var reach = map[string]reachLine{
 	"assign":          {why: "not built"},
 	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
+	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: downEngine{}},
 	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
 	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
@@ -154,6 +161,29 @@ type reachLine struct {
 	// a dry run that reads them, or an up --apply first. A line without it
 	// gets none, as each is two trees copied, most of what a case costs.
 	pushed bool
+	// door is the Engine's socket as the command finds it, after before's
+	// lines: none is wired where it is nil.
+	door spec.EngineDoor
+}
+
+// downEngine is a socket that takes no call. It has nothing but Up: a dry
+// run that asks it more panics.
+type downEngine struct{ spec.EngineDoor }
+
+func (downEngine) Up(context.Context) error { return spec.ErrEngineDown }
+
+// besideEngine puts a stand-in for skein-engine in dir and makes it the
+// Engine's program of every skein this process runs as, there to run.
+func besideEngine(t *testing.T, dir string) {
+	t.Helper()
+	p := filepath.Join(dir, "skein-engine")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	was, ran := cmd.EngineBeside, cmd.Runnable
+	t.Cleanup(func() { cmd.EngineBeside, cmd.Runnable = was, ran })
+	cmd.EngineBeside = func(string) string { return p }
+	cmd.Runnable = func(q string) bool { return q == p }
 }
 
 // heldNothing is an Engine that owns no fleet, so backup's dry run has the
@@ -163,18 +193,19 @@ type heldNothing struct{ spec.EngineBackups }
 
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
-// offMacOS is down's line where launchd runs no watch: there up --apply
-// --watch is the watch itself, run until interrupted, as it hung a Linux
-// run, and down says launchd runs none and asks nothing.
+// offMacOS is the line of down and engine start where launchd runs no watch:
+// there up --apply --watch is the watch itself, run until interrupted, as it
+// hung a Linux run, and with no unit neither asks anything.
 var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply --watch would be the watch, run until stopped"}
 
 // reachFor is c's line in reach, by its path or else its name, and
-// offMacOS for down where launchd runs no watch.
+// offMacOS for down and engine start where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
-	if c.Name() == "down" && goruntime.GOOS != "darwin" {
+	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
+	if (path == "down" || path == "engine start") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
 		return offMacOS, true
 	}
-	r, ok := reach[strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")]
+	r, ok := reach[path]
 	if !ok {
 		r, ok = reach[c.Name()]
 	}
@@ -197,6 +228,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
+	besideEngine(t, dir) // down's up --apply --watch needs the Engine's program
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }

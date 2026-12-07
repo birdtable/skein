@@ -286,6 +286,50 @@ CREATE TABLE fleet_orchestrator (
   PRIMARY KEY (project)
 );
 
+CREATE TABLE given_approvals (
+  project TEXT NOT NULL,
+  decision_id TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  bound_to TEXT,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, decision_id)
+);
+
+CREATE TABLE given_config (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  config_version_id TEXT NOT NULL,
+  effective TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent)
+);
+
+CREATE TABLE given_leases (
+  project TEXT NOT NULL,
+  scope_kind TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+);
+
+CREATE TABLE given_limits (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, name)
+);
+
+CREATE TABLE given_scopes (
+  project TEXT NOT NULL,
+  pattern TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
+);
+
 CREATE TABLE host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,

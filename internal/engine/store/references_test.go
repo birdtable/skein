@@ -168,10 +168,30 @@ const aMinute int64 = 1699999980000
 // which every CHECK on a time takes; a minute; false; an empty list.
 func insertRow(ctx context.Context, t *testing.T, tx *sql.Tx, tb record.Table, set map[string]any) {
 	t.Helper()
+	q, args := rowInsert(tb, set)
+	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
+		t.Fatalf("a %s row: %v", tb.Name, err)
+	}
+}
+
+// checked are the values a table's row takes where insertRow's own would
+// break one of its CHECKs: a digest's 64 hex digits, a day as its date, and
+// an anchor's reason where it has no receipt.
+var checked = map[string]map[string]any{ //nolint:gochecknoglobals // a fixed table the tests read
+	"content": {"digest": strings.Repeat("0", 64)},
+	"anchors": {"reason": "offline"},
+	"prices":  {"from_day": "2026-12-07"},
+}
+
+// rowInsert is insertRow's statement and its values.
+func rowInsert(tb record.Table, set map[string]any) (string, []any) {
 	var cols, marks []string
 	var args []any
 	for _, c := range tb.Columns {
 		v, ok := set[c.Name]
+		if !ok {
+			v, ok = checked[tb.Name][c.Name]
+		}
 		if !ok && (c.Nullable || c.Default != nil) {
 			continue
 		}
@@ -194,10 +214,8 @@ func insertRow(ctx context.Context, t *testing.T, tx *sql.Tx, tb record.Table, s
 		}
 		cols, marks, args = append(cols, `"`+c.Name+`"`), append(marks, mark), append(args, v)
 	}
-	q := `INSERT INTO "` + tb.Name + `" (` + strings.Join(cols, ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")" //nolint:gosec // the schema's own names; the values are bound
-	if _, err := tx.ExecContext(ctx, q, args...); err != nil {
-		t.Fatalf("a %s row: %v", tb.Name, err)
-	}
+	q := `INSERT INTO "` + tb.Name + `" (` + strings.Join(cols, ", ") + ") VALUES (" + strings.Join(marks, ", ") + ")"
+	return q, args
 }
 
 // orphanValue is a value of c of tb that no row insertRow writes holds:
