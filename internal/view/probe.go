@@ -1,6 +1,7 @@
 package view
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -40,6 +41,26 @@ func (p Prober) Ask(addr string) (api.Health, error) {
 
 // ErrOther is a port held by something that is not skein.
 var ErrOther = errors.New("it answers, and not as skein")
+
+// AwaitFree waits until nothing answers on addr, asking again every
+// interval, and tells held once, the first time something does. It is false
+// when ctx ends first.
+func (p Prober) AwaitFree(ctx context.Context, addr string, every time.Duration, held func()) bool {
+	for told := false; ; {
+		if _, err := p.Ask(addr); Refused(err) {
+			return true
+		}
+		if !told {
+			held()
+			told = true
+		}
+		select {
+		case <-ctx.Done():
+			return false
+		case <-time.After(every):
+		}
+	}
+}
 
 // Refused is a probe that found nothing listening.
 func Refused(err error) bool {

@@ -74,6 +74,33 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 	})
 }
 
+// DenyDecision turns the allow in d's row into a deny: the answer was ready
+// too late for its hook, which refused the call. The row and its deny line
+// on its machine's chain, about d's agent at d.Decided, are written in one
+// transaction, so the chain never holds only the allow. Any other row, and
+// an id with none, is left as it is and adds no line.
+func (w *Writer) DenyDecision(ctx context.Context, d spec.Decision) error {
+	switch {
+	case d.Project == "":
+		return errNoProject
+	case d.ID == "" || d.Machine == "":
+		return fmt.Errorf("%w: a denied decision names its id and its machine, and %q on %q does not", spec.ErrRefusedRow, d.ID, d.Machine)
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		var allowed int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ? AND outcome = ?`,
+			d.ID, spec.DecisionAllow).Scan(&allowed); err != nil || allowed == 0 {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE decisions SET outcome = ? WHERE id = ? AND outcome = ?`,
+			spec.DecisionDeny, d.ID, spec.DecisionAllow); err != nil {
+			return fmt.Errorf("deny the decision %s: %w", d.ID, err)
+		}
+		return chainWrite(ctx, tx, d.Project, spec.LedgerEntry{Machine: d.Machine, At: cmp.Or(d.Decided, d.Asked),
+			Action: spec.LedgerDecision, Reason: spec.DecisionDeny + " " + d.ID, Agent: d.Agent})
+	})
+}
+
 // hookSource is the id of the source row of d's machine's hook decisions,
 // made where there is none.
 func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
