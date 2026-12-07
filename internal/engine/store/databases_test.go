@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"os"
 	"path/filepath"
 	"slices"
@@ -100,47 +101,60 @@ func allFacts(t *testing.T, s *Store) [][]string {
 	return r.Rows
 }
 
-// A fleet's database holds the record's live tables, each with the
-// record's columns in its order, made once: a reopen makes nothing again
-// and keeps the rows, and a table's key is enforced. A fleet opened with its
-// writer has them too, and the machine's database holds none of them.
+// A fleet's database holds the record's live tables of a fleet, and the
+// machine's database the machine's, each with the record's columns in its
+// order, made once: a reopen makes nothing again and keeps the rows, and a
+// table's key is enforced. machine_room, keyed by machine and not by fleet,
+// is the machine's alone; neither database holds a table of the other's.
 //
 // What it costs when this fails: the Engine writes an agent's state into a
-// fleet whose database has no table for it, or a reopen loses what the last
-// one wrote.
-func TestAFleetsDatabaseHoldsTheLiveTables(t *testing.T) {
+// fleet whose database has no table for it, two fleets each keep their own
+// copy of the machine's shared room, or a reopen loses what the last one
+// wrote.
+func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	d := paths.Dirs{State: isolate.TempDir(t)}
+	var fleets, machines []record.Table
+	for _, tb := range record.Tables() {
+		switch {
+		case tb.Kind != record.Live:
+		case tb.Name == "machine_room":
+			machines = append(machines, tb)
+		default:
+			fleets = append(fleets, tb)
+		}
+	}
+	if len(fleets) != 4 || len(machines) != 1 {
+		t.Fatalf("the record's live tables are %d of a fleet and %d of the machine, want 4 and machine_room", len(fleets), len(machines))
+	}
+
 	acme, err := OpenFleet(ctx, d, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
-	live := 0
-	for _, tb := range record.Tables() {
-		if tb.Kind != record.Live {
-			continue
-		}
-		live++
-		var want []string
-		for _, c := range tb.Columns {
-			want = append(want, c.Name)
-		}
-		if got := columnsOf(t, acme.db, tb.Name); !slices.Equal(got, want) {
-			t.Errorf("%s has the columns %v, the record's are %v", tb.Name, got, want)
-		}
-	}
-	if live != 5 {
-		t.Errorf("the record holds %d live tables, want 5", live)
-	}
-	insert := `INSERT INTO agent_state (project, agent, machine, state, launcher, since, seen_at) VALUES ('acme', 'hub', 'box', 'running', 'tmux', now(), now())`
-	if _, err := acme.db.ExecContext(ctx, insert); err != nil {
+	m, err := OpenMachine(ctx, d)
+	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := acme.db.ExecContext(ctx, insert); err == nil {
-		t.Error("a second row for acme's hub was taken: agent_state's key is not enforced")
+	holds(t, "acme's database", acme.db, fleets, machines)
+	holds(t, "the machine's database", m.db, machines, fleets)
+
+	for _, c := range []struct {
+		db     *sql.DB
+		insert string
+	}{
+		{acme.db, `INSERT INTO agent_state (project, agent, machine, state, launcher, since, seen_at) VALUES ('acme', 'hub', 'box', 'running', 'tmux', now(), now())`},
+		{m.db, `INSERT INTO machine_room (machine, resource, holder, project, amount, since) VALUES ('box', 'job_slot', 'check', 'acme', 1, now())`},
+	} {
+		if _, err := c.db.ExecContext(ctx, c.insert); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := c.db.ExecContext(ctx, c.insert); err == nil {
+			t.Errorf("a second row was taken: the key is not enforced: %s", c.insert)
+		}
 	}
-	if err := acme.Close(); err != nil {
+	if err := errors.Join(acme.Close(), m.Close()); err != nil {
 		t.Fatal(err)
 	}
 	acme, err = OpenFleet(ctx, d, "acme")
@@ -148,9 +162,19 @@ func TestAFleetsDatabaseHoldsTheLiveTables(t *testing.T) {
 		t.Fatalf("a reopen of a fleet's database with its live tables: %v", err)
 	}
 	t.Cleanup(func() { _ = acme.Close() })
-	var n int
-	if err := acme.db.QueryRowContext(ctx, "SELECT count(*) FROM agent_state").Scan(&n); err != nil || n != 1 {
-		t.Errorf("after a reopen agent_state holds %d rows (%v), want the one written before", n, err)
+	m, err = OpenMachine(ctx, d)
+	if err != nil {
+		t.Fatalf("a reopen of the machine's database with its live tables: %v", err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	for _, c := range []struct {
+		db    *sql.DB
+		table string
+	}{{acme.db, "agent_state"}, {m.db, "machine_room"}} {
+		var n int
+		if err := c.db.QueryRowContext(ctx, "SELECT count(*) FROM "+c.table).Scan(&n); err != nil || n != 1 {
+			t.Errorf("after a reopen %s holds %d rows (%v), want the one written before", c.table, n, err)
+		}
 	}
 
 	tidy, err := OpenFleetWriter(ctx, d, "tidy")
@@ -158,17 +182,26 @@ func TestAFleetsDatabaseHoldsTheLiveTables(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = tidy.Close() })
-	if got := columnsOf(t, tidy.s.db, "machine_room"); len(got) == 0 {
-		t.Error("a fleet opened with its writer has no machine_room")
-	}
+	holds(t, "tidy's database, opened with its writer", tidy.s.db, fleets, machines)
+}
 
-	m, err := OpenMachine(ctx, d)
-	if err != nil {
-		t.Fatal(err)
+// holds checks that db holds each of want with the record's columns in its
+// order, and none of not.
+func holds(t *testing.T, name string, db *sql.DB, want, not []record.Table) {
+	t.Helper()
+	for _, tb := range want {
+		var cols []string
+		for _, c := range tb.Columns {
+			cols = append(cols, c.Name)
+		}
+		if got := columnsOf(t, db, tb.Name); !slices.Equal(got, cols) {
+			t.Errorf("%s: %s has the columns %v, the record's are %v", name, tb.Name, got, cols)
+		}
 	}
-	t.Cleanup(func() { _ = m.Close() })
-	if got := columnsOf(t, m.db, "agent_state"); len(got) != 0 {
-		t.Errorf("the machine's database holds agent_state %v, a fleet's table", got)
+	for _, tb := range not {
+		if got := columnsOf(t, db, tb.Name); len(got) != 0 {
+			t.Errorf("%s holds %s, which is not its table", name, tb.Name)
+		}
 	}
 }
 
