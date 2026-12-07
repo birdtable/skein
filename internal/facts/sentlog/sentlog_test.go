@@ -31,13 +31,13 @@ func TestConcurrentAddsCountBoth(t *testing.T) {
 	var wg sync.WaitGroup
 	for range 40 {
 		wg.Go(func() {
-			if _, err := Add(path, "hub", at, time.Hour, 1000); err != nil {
+			if _, err := Add(t.Context(), path, "hub", at, time.Hour, 1000); err != nil {
 				t.Error(err)
 			}
 		})
 	}
 	wg.Wait()
-	n, err := Add(path, "hub", at, time.Hour, 1000)
+	n, err := Add(t.Context(), path, "hub", at, time.Hour, 1000)
 	if err != nil || n != 40 {
 		t.Errorf("counted %d, want 40 (%v)", n, err)
 	}
@@ -51,20 +51,20 @@ func TestConcurrentAddsCountBoth(t *testing.T) {
 func TestAddCountsWithinTheWindow(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "agents", "b", File)
 	for i := range 3 {
-		if n, err := Add(path, "hub", at.Add(time.Duration(i)*time.Minute), 10*time.Minute, 3); err != nil || n != i {
+		if n, err := Add(t.Context(), path, "hub", at.Add(time.Duration(i)*time.Minute), 10*time.Minute, 3); err != nil || n != i {
 			t.Fatalf("add %d counted %d (%v)", i, n, err)
 		}
 	}
-	if n, _ := Add(path, "hub", at.Add(3*time.Minute), 10*time.Minute, 3); n != 3 {
+	if n, _ := Add(t.Context(), path, "hub", at.Add(3*time.Minute), 10*time.Minute, 3); n != 3 {
 		t.Errorf("at the limit: %d", n)
 	}
-	if n, _ := Add(path, "hub", at.Add(4*time.Minute), 10*time.Minute, 3); n != 3 {
+	if n, _ := Add(t.Context(), path, "hub", at.Add(4*time.Minute), 10*time.Minute, 3); n != 3 {
 		t.Errorf("a refused add was counted: %d", n)
 	}
-	if n, _ := Add(path, "e2e", at.Add(4*time.Minute), 10*time.Minute, 3); n != 0 {
+	if n, _ := Add(t.Context(), path, "e2e", at.Add(4*time.Minute), 10*time.Minute, 3); n != 0 {
 		t.Errorf("another receiver: %d", n)
 	}
-	if n, _ := Add(path, "hub", at.Add(11*time.Minute), 10*time.Minute, 3); n != 1 {
+	if n, _ := Add(t.Context(), path, "hub", at.Add(11*time.Minute), 10*time.Minute, 3); n != 1 {
 		t.Errorf("after the window only the last two minutes remain: %d", n)
 	}
 	if st, _ := os.Stat(path); st.Mode().Perm() != 0o600 {
@@ -81,13 +81,13 @@ func TestCorruptIsEmptyAndRewritten(t *testing.T) {
 	if err := os.WriteFile(path, []byte("{not json"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if n, err := Add(path, "hub", at, time.Hour, 5); err != nil || n != 0 {
+	if n, err := Add(t.Context(), path, "hub", at, time.Hour, 5); err != nil || n != 0 {
 		t.Fatalf("%d %v", n, err)
 	}
-	if n, _ := Add(path, "hub", at.Add(time.Minute), time.Hour, 5); n != 1 {
+	if n, _ := Add(t.Context(), path, "hub", at.Add(time.Minute), time.Hour, 5); n != 1 {
 		t.Errorf("rewritten log: %d", n)
 	}
-	if _, err := Add(filepath.Join(path, "x"), "hub", at, time.Hour, 5); err == nil {
+	if _, err := Add(t.Context(), filepath.Join(path, "x"), "hub", at, time.Hour, 5); err == nil {
 		t.Error("an unwritable path was no error")
 	}
 }

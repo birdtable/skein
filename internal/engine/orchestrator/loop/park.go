@@ -47,7 +47,7 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 	return age, age >= limit
 }
 
-// Park is the watch's park of a, for the start act names: the hold,
+// Park is a round's park of a, for the start act names: the hold,
 // then the close, in the round that planned it. A failed close lets the hold
 // go, and it runs on.
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {

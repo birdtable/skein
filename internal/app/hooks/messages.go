@@ -7,11 +7,8 @@ package hooks
 // its inbox note and its sent line, stay facts/inbox's and facts/ledger's.
 
 import (
-	"path/filepath"
-
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/sentlog"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -79,9 +76,11 @@ func rateGuard(to string, d Deps) (string, error) {
 		}
 	}
 	in := guard.RateInput{To: to, Limit: limit, Window: config.MessageWindow}
-	path, err := d.Dirs.Binding(d.Env.Project, d.Env.Agent)
-	if err == nil {
-		in.Count, err = sentlog.Add(filepath.Join(filepath.Dir(path), sentlog.File), to, d.now(), config.MessageWindow, limit)
+	err := errNoSends
+	if d.Sends != nil {
+		in.Count, err = d.Sends.CountSend(d.ctx(), spec.SendCount{
+			Project: d.Env.Project, Agent: d.Env.Agent, To: to, At: d.now(), Window: config.MessageWindow, Limit: limit,
+		})
 	}
 	in.CountErr = err
 	if dec := guard.Rate(in); dec.Deny {
