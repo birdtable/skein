@@ -150,12 +150,12 @@ func watching(d paths.Dirs, project string) (plan.Watching, bool) {
 type DownOptions struct{ File string }
 
 // Down takes the project off the Engine's list and ends its watch, and
-// removes the project's own unit from before the Engine. With no fleet
-// left, it boots the Engine out and takes its unit away, so it does not
-// come back at login. It stops no agent: stop --all stands them down.
+// removes the project's own unit from before the Engine. It never stops
+// the Engine or touches its unit, with a fleet left or none. It stops no
+// agent: stop --all stands them down.
 // Where launchd refuses a unit's removal, a watch holding the lock is
 // stopped by it instead (byLock, #3606); with none, down refuses.
-func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up to three steps, each said before it is taken
+func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up to two steps, each said before it is taken
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code
@@ -188,9 +188,6 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 	if oldJob.Installed || found.OldThere {
 		con.Change("remove %s  %s's own unit from before the Engine, so it does not load at login; the agents run on", old, project)
 	}
-	if found.Last {
-		con.Change("unload %s  no fleet is left for it, so it does not load at login", l.EngineLabel())
-	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing booted out", applyLine(names.Expand(names.Tool+" {down} --apply"))))
 	}
@@ -210,11 +207,6 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 					return ui.Die("could not remove %s: %v", path, err)
 				}
 			}
-		}
-	}
-	if found.Last {
-		if err := l.Remove(ctx, l.EngineLabel()); err != nil {
-			return ui.Die("could not boot out %s: %v", l.EngineLabel(), err)
 		}
 	}
 	return downEnd(d, project, lock)

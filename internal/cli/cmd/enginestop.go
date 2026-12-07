@@ -1,0 +1,104 @@
+package cmd
+
+// skein engine stop and restart: a person's end of the Engine, as a machine
+// Command the Engine applies to itself, so it exits cleanly and the service
+// manager leaves it stopped. restart then starts it through the service, as
+// engine start does. Each shows the fleets and agents it touches and does
+// nothing without --apply (R1). An agent is refused.
+
+import (
+	"context"
+	"errors"
+	"os"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// How long an Engine told to stop is waited for.
+const engineStopWait = 10 * time.Second
+
+// What a down Engine does to a running agent: the hook refuses a tool call
+// it gets no answer to.
+const toolCallsRefused = "every agent's tool call is refused"
+
+// EngineStop stops the running Engine.
+func EngineStop(ctx context.Context, d paths.Dirs) int {
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+}
+
+// EngineRestart stops the running Engine and starts it again.
+func EngineRestart(ctx context.Context, d paths.Dirs) int {
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+}
+
+// engineStop is EngineStop, and EngineRestart where again, with who, the
+// command's SKEIN_AGENT, read. A restart is refused before anything stops
+// where no installed unit could start the Engine again.
+func engineStop(ctx context.Context, d paths.Dirs, who string, again bool) int {
+	verb, past := "stop", "stopped"
+	if again {
+		verb, past = "restart", "restarted"
+	}
+	if who != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not "+past+": "+who+" is an agent, and only a person runs the Engine")))
+	}
+	if EngineDoor == nil || d.State == "" {
+		return ending.As(ending.Failed, ui.Die("this skein can't ask the Engine: it has no client of its socket, or no state folder"))
+	}
+	door := EngineDoor(d.State)
+	owned, err := door.Fleets(ctx)
+	switch {
+	case errors.Is(err, spec.ErrEngineDown) && again:
+		return engineStart(ctx, d, who)
+	case errors.Is(err, spec.ErrEngineDown):
+		return ui.End(ui.Done("the Engine is not running"))
+	case err != nil:
+		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+	}
+	var label string
+	if again {
+		var code int
+		if label, _, code = engineInstalled(ctx); code != 0 {
+			return code
+		}
+	}
+	con.Change("%s the Engine", verb)
+	for _, f := range owned.Fleets {
+		sayFleet(d, "runs", f.Name, f.File)
+	}
+	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
+	if con.DryRun() {
+		line := names.Tool + " engine {stop} --apply"
+		if again {
+			line = names.Tool + " engine {restart} --apply"
+		}
+		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(names.Expand(line))))
+	}
+	if code := stopEngine(ctx, door, owned.Fleets); code != 0 {
+		return code
+	}
+	if !again {
+		return ui.End(ui.Done("the Engine is stopped until " + names.Expand(names.Tool+" engine {start}") + " or your next login"))
+	}
+	return startEngine(ctx, d, door, label, false)
+}
+
+// stopEngine stops the running Engine and says what it refused.
+func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet) int {
+	a, err := engine.Stop(ctx, door, shown, engineStopWait)
+	for _, act := range a.Actions {
+		if act.Outcome != spec.EngineActionDone {
+			con.Info("%s", con.Attn(act.Reason))
+		}
+	}
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("%v", err))
+	}
+	return a.Code
+}

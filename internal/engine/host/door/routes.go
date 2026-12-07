@@ -55,7 +55,11 @@ type Keeper interface {
 // fleet's rows (rows.go, kept.go), the count of a send (kept.go), the
 // Command call (commands.go) and a hook's question (hookask.go). Any other
 // call is refused.
-func Handler(k Keeper) http.Handler {
+func Handler(k Keeper) http.Handler { return handler(k, nil) }
+
+// handler is Handler with stop, which ends the engine on a person's machine
+// Command (machine.go); nil takes none.
+func handler(k Keeper, stop func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.ContractVersion})
@@ -81,7 +85,9 @@ func Handler(k Keeper) http.Handler {
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
-	commandRoutes(mux, k, newCommands(time.Now))
+	c := newCommands(time.Now)
+	c.stop = stop
+	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	return mux
 }

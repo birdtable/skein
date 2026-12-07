@@ -178,7 +178,7 @@ internal/surfaces/cli/root/ask_test.go	the watch	2
 internal/surfaces/cli/root/commands.go	the watch	9
 internal/surfaces/cli/root/wire_service_test.go	the watch	1
 internal/tooling/acceptance/edges_test.go	the watch	1
-internal/tooling/acceptance/flags_down_test.go	the watch	4
+internal/tooling/acceptance/flags_down_test.go	the watch	3
 internal/tooling/acceptance/flags_machine_test.go	the watch	1
 internal/tooling/acceptance/gitconfigenv_test.go	the watch	2
 internal/tooling/acceptance/launchd_test.go	the watch	3

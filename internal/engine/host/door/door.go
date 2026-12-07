@@ -91,11 +91,14 @@ func isPipe(addr string) bool { return strings.HasPrefix(addr, `\\.\pipe\`) }
 // Addr is the socket's path.
 func (d *Door) Addr() string { return d.l.Addr().String() }
 
-// Serve answers calls until ctx ends, then closes the socket, which removes
-// it. A call open 5 seconds past ctx's end is cut.
+// Serve answers calls until ctx ends or a person's stop is taken, then
+// closes the socket, which removes it. A call open 5 seconds past that is
+// cut.
 func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(Handler(d.k)), o)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(handler(d.k, stop)), o)
 	return errors.Join(err, d.l.Close())
 }
 

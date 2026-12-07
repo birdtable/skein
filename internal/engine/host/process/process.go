@@ -106,6 +106,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err != nil {
 		return err
 	}
+	defer beating(c.Folder, now, c.Say)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
