@@ -3,7 +3,7 @@ package observe
 import (
 	"strings"
 
-	"github.com/birdtable/skein/internal/domain/guard"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -41,7 +41,7 @@ func MarkQueued[T any](d paths.Dirs, project string, rows []T, row func(*T) (nam
 // <the plan's reason>", the words plan printed when it queued it. "" for no
 // reason. Status and the view say it alike.
 func QueuedWhy(reason string) string {
-	if rest, limit := strings.CutPrefix(reason, guard.LimitMark); limit {
+	if rest, limit := strings.CutPrefix(reason, guardcontract.LimitMark); limit {
 		rest, _, _ = strings.Cut(rest, ", and ")
 		return "queued until " + rest
 	}

@@ -116,8 +116,6 @@
 2 internal/app/doctor/location/location_test.go link
 2 internal/app/doctor/scratch/scratch_test.go link
 1 internal/app/doctor/worktrees/worktrees_test.go link
-2 internal/app/edges/record_test.go
-2 internal/app/edges/recorder_test.go
 1 internal/app/hooks/step_test.go
 1 internal/app/hooks/stop_usage_test.go
 2 internal/app/install/hookbinary_test.go

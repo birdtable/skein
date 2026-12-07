@@ -1,4 +1,4 @@
-package edges
+package spool
 
 import (
 	"os"
@@ -7,12 +7,12 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // at is a time on the made-up day the record is read.
-func at(hour int) time.Time { return time.Date(2026, 1, 8, hour, 0, 0, 0, time.UTC) }
+func edgeAt(hour int) time.Time { return time.Date(2026, 1, 8, hour, 0, 0, 0, time.UTC) }
 
 // The record is the machine scope's edge events in the window: another
 // kind, a call before the window and a line torn are not calls, and the
@@ -21,8 +21,8 @@ func at(hour int) time.Time { return time.Date(2026, 1, 8, hour, 0, 0, 0, time.U
 // What it costs when this fails: a torn day reads as a quiet one.
 func TestTheRecordIsTheEdgeEventsInTheWindow(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: t.TempDir()}
-	dir, err := spool.MachineDir(d)
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	dir, err := MachineDir(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -32,24 +32,24 @@ func TestTheRecordIsTheEdgeEventsInTheWindow(t *testing.T) {
 	ev := func(kind string, ts time.Time, data string) string {
 		return `{"v":1,"ts":"` + ts.Format(time.RFC3339) + `","kind":"` + kind + `","src":"edges","data":` + data + "}\n"
 	}
-	day := ev("skein.edge.launcher/tmux.start", at(5), `{"adapter":"launcher/tmux","op":"start","start":"`+at(5).Format(time.RFC3339)+`","duration_ns":1,"outcome":"ok"}`) +
-		ev("skein.edge.launcher/tmux.list", at(6), `{"adapter":"launcher/tmux","op":"list","start":"`+at(6).Format(time.RFC3339)+`","duration_ns":1,"outcome":"failed","reason":"timeout"}`) +
-		ev("hook.Stop", at(6), `{}`) +
+	day := ev("skein.edge.launcher/tmux.start", edgeAt(5), `{"adapter":"launcher/tmux","op":"start","start":"`+edgeAt(5).Format(time.RFC3339)+`","duration_ns":1,"outcome":"ok"}`) +
+		ev("skein.edge.launcher/tmux.list", edgeAt(6), `{"adapter":"launcher/tmux","op":"list","start":"`+edgeAt(6).Format(time.RFC3339)+`","duration_ns":1,"outcome":"failed","reason":"timeout"}`) +
+		ev("hook.Stop", edgeAt(6), `{}`) +
 		"{torn\n"
-	old := ev("skein.edge.git.fetch", at(1).Add(-10*24*time.Hour), `{"adapter":"git","op":"fetch","outcome":"ok"}`)
+	old := ev("skein.edge.git.fetch", edgeAt(1).Add(-10*24*time.Hour), `{"adapter":"git","op":"fetch","outcome":"ok"}`)
 	for name, body := range map[string]string{"2026-01-08.jsonl": day, "2025-12-29.jsonl": old} {
 		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
-	called, unread := Called(d, at(7).Add(-7*24*time.Hour), at(7))
+	called, unread := Called(d, edgeAt(7).Add(-7*24*time.Hour), edgeAt(7))
 	if len(called) != 2 || called[0].Op != "start" || called[1].Reason != "timeout" {
 		t.Errorf("the calls: %+v", called)
 	}
 	if len(unread) != 1 || !strings.Contains(unread[0], "1 lines are not an edge event") {
 		t.Errorf("what was not read: %v", unread)
 	}
-	if none, unread := Called(paths.Dirs{State: t.TempDir()}, at(0), at(7)); len(none) != 0 || len(unread) != 0 {
+	if none, unread := Called(paths.Dirs{State: isolate.TempDir(t)}, edgeAt(0), edgeAt(7)); len(none) != 0 || len(unread) != 0 {
 		t.Errorf("an empty record: %v, %v", none, unread)
 	}
 }

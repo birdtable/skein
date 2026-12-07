@@ -18,14 +18,10 @@ import (
 func importsOffTable() map[string]string {
 	return map[string]string{
 		"HOST-1 -> ORCH-1":  "app/doctor/holds imports domain/roster; app/doctor/hostfacts imports config; app/doctor/worktrees imports domain/roster; app/doctor/worktrees imports formation; registry imports formation",
-		"HOST-11 -> HOST-9": "app/edges imports facts/spool",
 		"HOST-11 -> ORCH-1": "facts/runlog imports formation",
 		"HOST-15 -> ORCH-1": "app/waitfor imports formation; talk imports formation",
-		"HOST-2 -> HOST-1":  "app/prune imports registry",
 		"HOST-2 -> HOST-7":  "app/lifecycle imports domain/guard",
 		"HOST-2 -> ORCH-1":  "app/lifecycle imports config; app/lifecycle imports domain/roster; app/lifecycle imports facts/configrecord; app/lifecycle imports facts/roster/read; app/lifecycle imports formation; app/prune imports formation",
-		"HOST-3 -> HOST-2":  "app/observe imports app/bound",
-		"HOST-3 -> HOST-7":  "app/observe imports domain/guard",
 		"HOST-3 -> HOST-9":  "app/observe imports facts/ledger; app/observe imports facts/spool",
 		"HOST-4 -> HOST-7":  "jobs imports domain/gate",
 		"HOST-4 -> HOST-9":  "app/jobtake imports facts/ledger",
@@ -53,7 +49,6 @@ func importsOffTable() map[string]string {
 		"ORCH-6 -> HOST-3":  "report imports domain/state; watch imports domain/state",
 		"ORCH-6 -> HOST-8":  "watch imports facts/inbox",
 		"ORCH-6 -> HOST-9":  "report imports facts/spool; watch imports facts/spool",
-		"ORCH-6 -> ORCH-2":  "watch imports plan",
 		"ORCH-7 -> HOST-1":  "view/read imports registry",
 		"ORCH-7 -> HOST-11": "view/read imports facts/runlog",
 		"ORCH-7 -> HOST-2":  "view/read imports app/bound",
