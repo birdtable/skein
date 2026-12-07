@@ -1,14 +1,11 @@
 package cmd
 
 // skein-engine's socket from a person's command: up and start find the
-// Engine up as they open the fleet, and start its unit through the service
-// where it does not answer, saying so; a plain up --apply is one round of
-// its own and hands the Engine nothing (only up --apply --watch hands the
-// fleet over, onto the Engine's list), and stop --all has the Engine let
-// the fleet go. Each is one request and fails
-// open (R9): what could not be started or read is said, and the command
-// runs its own round. A dry run sends nothing and starts nothing (R1). An
-// agent's command, the Engine's own worker and the hook never start it.
+// Engine up as they open the fleet, and start its unit where it does not
+// answer, saying so; up --apply --watch hands the fleet over, and stop --all
+// has the Engine let it go. Up and start refuse to apply what they could not
+// start or read (R4). A dry run sends and starts nothing (R1); an agent's
+// command, the Engine's own worker and the hook never start it.
 
 import (
 	"context"
@@ -47,9 +44,13 @@ func startsFleet(o StartOptions) (*crew, int) {
 }
 
 // woken is fl once the Engine answers it (wakeEngine), and a refusal, not
-// ready, where it is down and could not be started.
+// ready, where it is down and could not be started, or unread at an apply
+// (R4): applied beside a worker mid round, it would start an agent twice.
 func woken(fl *crew) (*crew, int) {
 	_, unread, down := wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	if unread && !con.DryRun() {
+		down = errors.New("the Engine's answer could not be read, and an apply goes only through it")
+	}
 	if down != nil {
 		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error())))
 	}
@@ -85,9 +86,8 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 
 // wakeEngine is the Engine's client once it answers: where it does not, it
 // is started (bringUp), which a dry run says it would do. down is why it is
-// not up, a refusal's words; otherwise, what the command does without it, is
-// said where its answer could not be read, and that is unread. nil where it
-// does not answer.
+// not up, a refusal's words; an answer not read is said with otherwise,
+// what the command does then, and is unread. nil where it does not answer.
 func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool, down error) {
 	door := personsDoor(d, project)
 	if door == nil {

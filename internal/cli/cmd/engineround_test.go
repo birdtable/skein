@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -266,5 +267,29 @@ func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it
 	holds, err := plan.ReadStopped(path)
 	if _, held := holds["builder"]; err != nil || !held {
 		t.Errorf("the worker held nothing: %v %v", holds, err)
+	}
+}
+
+// An Engine whose answer can't be read refuses up --apply and start
+// --apply, naming what was unread, and nothing starts; a dry run still
+// plans.
+//
+// What it costs when this fails: up or start applies itself beside a
+// worker that may be mid round, and the agent starts twice.
+func TestAnUnreadEngineRefusesUpAndStart(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	door.err = errors.New("the socket answered garbage")
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 4 || len(p.starts()) != 0 || len(door.sent) != 0 {
+		t.Fatalf("up: exit %d, starts %v, %d sent; want 4, none\n%s", code, p.starts(), len(door.sent), out)
+	}
+	says(t, "up", out, "the Engine could not be read, so nothing is applied: the socket answered garbage", "nothing was done: the Engine's answer could not be read")
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || len(p.starts()) != 0 {
+		t.Fatalf("start: exit %d, starts %v; want 4, none\n%s", code, p.starts(), out)
+	}
+	dryRun(t, true)
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code == 4 || len(p.starts()) != 0 {
+		t.Errorf("a dry up: exit %d, starts %v\n%s", code, p.starts(), out)
 	}
 }
