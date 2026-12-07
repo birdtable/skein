@@ -335,6 +335,31 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	}
 }
 
+// Every job of long-runs.yml that runs every package fills the module cache first:
+// TestRootModuleIsTidy runs go mod tidy offline, and a runner's cache holds only
+// what a build asked for.
+//
+// What it costs when this fails: that test is red every night, and a real failure
+// beside it is read as the same red.
+func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
+	t.Parallel()
+	all := 0
+	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
+		job := strings.Join(lines, "\n")
+		run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
+		if run == nil {
+			continue
+		}
+		all++
+		if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
+			t.Errorf("long-runs.yml's %s runs every package without filling the module cache first", name)
+		}
+	}
+	if all == 0 {
+		t.Error("long-runs.yml has no job that runs every package")
+	}
+}
+
 // module.yml runs only when a person starts it, fetches the named tag through the public proxy
 // alone and then requests its pkg.go.dev page (#3575).
 //
