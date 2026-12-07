@@ -102,7 +102,7 @@ func TestTheCallsAreTheLinesWithTheEnginesSumsBeyondThem(t *testing.T) {
 func TestTheEngineIsAskedOnlyWhereItsDatabaseIs(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	if engineHolds(d) {
+	if spool.DatabaseThere(d) {
 		t.Errorf("no machine database: the Engine would be asked")
 	}
 	p, err := d.MachineDatabase()
@@ -115,7 +115,7 @@ func TestTheEngineIsAskedOnlyWhereItsDatabaseIs(t *testing.T) {
 	if err := os.WriteFile(p, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if !engineHolds(d) {
+	if !spool.DatabaseThere(d) {
 		t.Errorf("a machine database at %s: the Engine would not be asked", p)
 	}
 }

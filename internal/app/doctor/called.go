@@ -2,10 +2,7 @@ package doctor
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -30,24 +27,12 @@ const engineWait = 2 * time.Second
 // Engine never held a call here, and the lines are the whole record.
 func Called(d paths.Dirs, since, now time.Time) ([]spec.EventSum, []string) {
 	var sums spec.MachineEventSums
-	if EngineSums != nil && engineHolds(d) {
+	if EngineSums != nil && spool.DatabaseThere(d) {
 		sums = EngineSums(d.State)
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), engineWait) //nolint:forbidigo // go.concurrency.1: bounded by engineWait; doctor's read takes no context
 	defer cancel()
 	return CalledFrom(ctx, d, sums, since, now)
-}
-
-// engineHolds is whether the machine's database under d is there, so the
-// Engine may hold calls the lines do not; a path that cannot be read is
-// taken as there, and the Engine asked.
-func engineHolds(d paths.Dirs) bool {
-	p, err := d.MachineDatabase()
-	if err != nil {
-		return true
-	}
-	_, err = os.Stat(p)
-	return !errors.Is(err, fs.ErrNotExist)
 }
 
 // CalledFrom is Called with sums, nil for the spool alone. The Engine holds
