@@ -9,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -58,6 +59,14 @@ type Crew struct {
 	Now func() time.Time
 	// WatchLog is --log: the day log the watch takes under its lock.
 	WatchLog string
+	// Host reads and makes agents' folders, Words are the plan's lines for
+	// those steps, and Logins the two login findings.
+	Host   FolderHost
+	Words  FolderWords
+	Logins Logins
+	// GitWrite clones, adds a worktree and copies ignored files: nil does
+	// none, and a step that needs one fails saying so.
+	GitWrite workspace.GitWrite
 	// Say prints a line of the command running the round, and Dry says
 	// whether it is a dry run, which writes nothing.
 	Say Say
@@ -70,4 +79,6 @@ type Crew struct {
 	Mail Mail
 	// Start is what a start takes from the machine.
 	Start Starter
+	// Stand is what a stop and a park do on the machine.
+	Stand Stand
 }

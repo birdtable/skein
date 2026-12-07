@@ -8,10 +8,12 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
@@ -151,8 +153,8 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 		says               string
 	}{
 		"another contract": {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c+1), http.StatusConflict,
-			fmt.Sprintf("speaks contract %d, and the request is contract %d", c, c+1)},
-		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, "the request is contract 0"},
+			reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c))},
+		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.ContractMismatch("0", strconv.Itoa(c))},
 		"not JSON":     {http.MethodPost, OwnPath, `own acme`, http.StatusBadRequest, "not the message /own takes"},
 		"a field more": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c), http.StatusBadRequest, `unknown field "file"`},
 		"two messages": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"a"}{"contract":%d,"name":"b"}`, c, c), http.StatusBadRequest, "more than one message"},

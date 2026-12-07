@@ -1,13 +1,14 @@
-// Package engineclient is a client of skein-engine's socket, the door's: it asks
-// "are you up", asks the engine to own a fleet and to let one go, and
-// sends a fleet's rows, an agent's state and its sign of life, counts its
-// agents' sends and keeps their CI waits (kept.go), each one
-// request of kernel/spec's messages, carrying the contract version, and
-// waits for the socket after a start. It dials through a
+// Package engineclient is a client of skein-engine's socket, the door's: it
+// asks "are you up", asks the engine to own a fleet and to let one go,
+// sends a fleet's rows, its Orchestrator, an agent's state and its sign of
+// life, counts its agents' sends and keeps their CI waits (kept.go), each
+// one request of kernel/spec's messages, carrying the contract
+// version, and waits for the socket after a start. It dials through a
 // LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
-// a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
-// life of an agent with no row spec.ErrNoAgentState.
+// a let-go of a fleet not owned is spec.ErrEngineNotOwned, a sign of life
+// of an agent with no row spec.ErrNoAgentState, and a row the record
+// refuses spec.ErrRefusedRow.
 package engineclient
 
 import (
@@ -90,6 +91,14 @@ func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
+}
+
+// PutOrchestrator sends o, the one place that orchestrates the fleet
+// o.Project, and returns once the engine has committed it:
+// spec.ErrRefusedRow where the record refuses the row.
+func (c Client) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
+	return c.write(ctx, spec.EngineOrchestratorPath, spec.EngineOrchestrator{Contract: spec.ContractVersion, Project: o.Project,
+		Place: o.Place, Machine: o.Machine, Since: o.Since, HandedFrom: o.HandedFrom, Protocol: o.Protocol})
 }
 
 // PutAgentState sends a's agent_state row whole to the fleet a.Project,
@@ -179,6 +188,8 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+		case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
+			return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 		}
 		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 	}
