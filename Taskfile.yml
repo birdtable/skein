@@ -462,7 +462,8 @@ tasks:
     desc: go vet and golangci-lint for linux and darwin, the changed packages' new lines (all on a full push); a finding is red (A-27)
     # golangci-lint runs with a cache and a lock of this clone's own: by default it locks a file in
     # the temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
-    # running" (B-334).
+    # running" (B-334). It holds itself to 4 cores, and go vet to 2 packages at once: the push hook
+    # runs outside any slot, and unbounded each took every core of a machine its builders share.
     vars: *select
     cmds:
       - task: member
@@ -470,8 +471,8 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}h=$({{.GATE}} lintdirs {{.DIRS}}) && l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            { [ -z "$h" ] || go vet $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $l || a=$?;
-            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $d || b=$?;
+            { [ -z "$h" ] || go vet -p 2 $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
+            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)
