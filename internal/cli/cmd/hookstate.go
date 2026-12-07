@@ -30,7 +30,7 @@ func readHooks(d paths.Dirs, project string, found map[string][]spec.SessionRead
 		got, unread = statusread.LastHooks{State: d.State, Reads: EngineReads}.Read(ctx, project, sessions, from, to)
 		return got
 	}
-	got := observe.FromRows(context.Background(), rows, observe.SessionsOf(found), time.Now().Add(-hookDays))
+	got := observe.FromRows(context.Background(), rows, observe.SessionsOf(found), time.Now().Add(-hookDays)) //nolint:forbidigo // the report's callers hand it no context; the read has EngineDeadline
 	return got, unread
 }
 
