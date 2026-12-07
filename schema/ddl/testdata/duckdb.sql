@@ -167,6 +167,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE content (
+  digest VARCHAR NOT NULL CHECK (digest GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+  bytes BLOB NOT NULL CHECK (octet_length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+);
+
 CREATE TABLE cost_lines (
   step_id VARCHAR NOT NULL,
   cause_kind VARCHAR NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
