@@ -1,0 +1,3 @@
+body: |-
+  - A start handed to the Engine runs without a Claude home its caller has unset, and an apply through the Engine ends on the command's own closing words, under the line saying the Engine's worker applied it.
+time: 2026-12-07T18:58:00.000000+01:00

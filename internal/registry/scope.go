@@ -121,3 +121,33 @@ func WalkUp(dir, home string) string {
 		}
 	}
 }
+
+// Served is every registered project, read again on each call so one
+// registered after a view started appears, and the project s found when
+// the registry does not hold it, or holds another file under its name. A
+// state folder with no entry is not served: a leftover from a trial is no
+// project.
+func (s Scope) Served(d paths.Dirs) ([]Project, error) {
+	ps, err := Registered(d)
+	if err != nil {
+		return nil, err
+	}
+	if s.File == "" || s.Name == "" {
+		return ps, nil
+	}
+	for i, p := range ps {
+		if p.Name == s.Name && p.File == s.File {
+			return ps, nil
+		} else if p.Name == s.Name {
+			ps = append(ps[:i], ps[i+1:]...)
+			break
+		}
+	}
+	f, err := formation.Load(d, s.File)
+	p := Project{Name: s.Name, File: s.File, Status: Unregistered, Formation: f,
+		Err: fmt.Errorf("%s is not in the registry; a command that changes things registers it", s.File)}
+	if err != nil {
+		p.Status, p.Formation, p.Err = Unreadable, nil, err
+	}
+	return append(ps, p), nil
+}

@@ -1,0 +1,104 @@
+//go:build cgo
+
+package store
+
+// The Host's inbox: the notes it holds for the agents on its machine until
+// their sessions take them, written by the fleet's one writer.
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// inboxTable is the table a note held, handed or dropped moves.
+const inboxTable = "inbox"
+
+var _ spec.InboxRows = (*Writer)(nil)
+
+// HoldNote is spec.InboxRows': n's row at the agent's next mark, the
+// greatest of its last plus one and the writer's clock in microseconds, so
+// a mark never comes round again once every note is dropped; a note of an
+// id held already changes nothing. A note with no fleet, machine, agent, id
+// or time is refused before the transaction.
+func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
+	if n.Project == "" || n.Machine == "" || n.Agent == "" || n.ID == "" || n.At.IsZero() {
+		return fmt.Errorf("%w: a held note names its fleet, machine, agent, id and when it was sent: %+v", spec.ErrRefusedRow, n)
+	}
+	return w.queueTo(ctx, inboxTable, func(ctx context.Context, tx *sql.Tx) error {
+		var last int64
+		if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) FROM inbox WHERE project = ? AND machine = ? AND agent = ?`,
+			n.Project, n.Machine, n.Agent).Scan(&last); err != nil {
+			return fmt.Errorf("the mark of %s's inbox: %w", n.Agent, err)
+		}
+		_, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
+			n.Project, n.Machine, n.Agent, n.ID, n.From, n.Text, n.Quiet, null(n.Ticket), null(n.Seen), null(n.Hold),
+			max(last+1, time.Now().UnixMicro()), n.At.UTC(), nullTime(n.Handed))
+		if err != nil {
+			return fmt.Errorf("hold %s for %s: %w", n.ID, n.Agent, refusedRow(err))
+		}
+		return nil
+	})
+}
+
+// HeldNotes is spec.InboxRows', read from the database directly, by mark.
+func (w *Writer) HeldNotes(ctx context.Context, project, machine, agent string) (out []spec.HeldNote, err error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at FROM inbox
+		WHERE project = ? AND machine = ? AND agent = ? ORDER BY seq`, project, machine, agent)
+	if err != nil {
+		return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		n := spec.HeldNote{Project: project, Machine: machine, Agent: agent}
+		var ticket, seen, hold sql.NullString
+		var handed sql.NullTime
+		if err := rows.Scan(&n.ID, &n.From, &n.Text, &n.Quiet, &ticket, &seen, &hold, &n.Seq, &n.At, &handed); err != nil {
+			return nil, fmt.Errorf("read %s's inbox: %w", agent, err)
+		}
+		n.Ticket, n.Seen, n.Hold, n.At = ticket.String, seen.String, hold.String, n.At.UTC()
+		if handed.Valid {
+			n.Handed = handed.Time.UTC()
+		}
+		out = append(out, n)
+	}
+	return out, rows.Err()
+}
+
+// HandNotes is spec.InboxRows': each of ids held for agent is marked handed
+// out at at, unless it was before.
+func (w *Writer) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {
+	if at.IsZero() {
+		return fmt.Errorf("%w: notes are handed out at a time", spec.ErrRefusedRow)
+	}
+	return w.eachNote(ctx, ids, "hand", `UPDATE inbox SET handed_at = coalesce(handed_at, ?) WHERE project = ? AND machine = ? AND agent = ? AND id = ?`,
+		at.UTC(), project, machine, agent)
+}
+
+// DropNotes is spec.InboxRows': each of ids held for agent goes.
+func (w *Writer) DropNotes(ctx context.Context, project, machine, agent string, ids []string) error {
+	return w.eachNote(ctx, ids, "drop", `DELETE FROM inbox WHERE project = ? AND machine = ? AND agent = ? AND id = ?`,
+		project, machine, agent)
+}
+
+// eachNote runs query once for each of ids, in one transaction, the id its
+// last argument after args.
+func (w *Writer) eachNote(ctx context.Context, ids []string, what, query string, args ...any) error {
+	if len(ids) == 0 {
+		return nil
+	}
+	return w.queueTo(ctx, inboxTable, func(ctx context.Context, tx *sql.Tx) error {
+		for _, id := range ids {
+			if _, err := tx.ExecContext(ctx, query, append(slices.Clip(args), id)...); err != nil {
+				return fmt.Errorf("%s the note %s: %w", what, id, err)
+			}
+		}
+		return nil
+	})
+}

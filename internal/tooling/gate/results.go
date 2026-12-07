@@ -217,6 +217,46 @@ func summary(c cfg, tier string, o, e *lines) int {
 	return 0
 }
 
+// overrun says, where a tier's members took longer than its row in budgets allows, how long
+// they took and which ran longest. It is the wall time from the first member's start to the
+// last one's end, printed whatever the load, since a member's own overrun is forgiven under it.
+// It colours nothing: the members' results alone decide the tier.
+func overrun(c cfg, tier, budgets string, o, e *lines) {
+	rows, err := gatefile.Budgets(budgets)
+	if err != nil {
+		e.f("gate summary: %v\n", err)
+		return
+	}
+	all, err := gatefile.Members(c.members)
+	if err != nil {
+		e.f("gate summary: %v\n", err)
+		return
+	}
+	var first, last, longest int64
+	name := ""
+	for _, m := range gatefile.In(all, tier) {
+		s, ok := readIn(c.out, m.ID+".start")
+		start, perr := strconv.ParseInt(strings.TrimSpace(s), 10, 64)
+		info, serr := os.Stat(filepath.Join(c.out, m.ID+".rc"))
+		if !ok || perr != nil || serr != nil {
+			continue
+		}
+		end := info.ModTime().Unix()
+		if first == 0 || start < first {
+			first = start
+		}
+		last = max(last, end)
+		if name == "" || end-start > longest {
+			name, longest = m.ID, end-start
+		}
+	}
+	limit := rows["tier-"+tier].Limit
+	if wall := last - first; limit > 0 && float64(wall) > limit {
+		o.f("\n*** OVER BUDGET: %s took %d s, its budget is %g s (tier-%s in gate/budgets.yaml); the longest was %s, %d s ***\n",
+			tier, wall, limit, tier, name, longest)
+	}
+}
+
 // judge prints the result of each member ids names and is 1 when one is red,
 // as summary is for a tier: a run of members by themselves (task run, for the
 // release workflow and goreleaser's before hook), where no tier sums them up.
