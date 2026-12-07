@@ -39,6 +39,9 @@ func All() []State {
 	return []State{Working, WaitingOnYou, Idle, Starting, Queued, StandingDown, Held, Exited, StoppedUnexpectedly, Done, NotStarted}
 }
 
+// MidTurn is whether the session is in a turn: Working.
+func (s State) MidTurn() bool { return s == Working }
+
 // Running is whether the state is drawn as a solid disc: a session is up.
 // The not-running states are hollow, and Unknown is neither.
 func (s State) Running() bool {

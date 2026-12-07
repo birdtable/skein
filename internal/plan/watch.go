@@ -27,8 +27,8 @@ const Floor = 60 * time.Second
 
 // Gap is the least time between a round's end and the next one a trigger
 // starts: the fleet's agents write the ledger all the time, and a round
-// started by each line ran rounds back to back, holding the round lock
-// that send and park wait on. Triggers within it are one round.
+// started by each line ran rounds back to back, holding the fleet's turn
+// that the worker's Commands wait on. Triggers within it are one round.
 const Gap = 5 * time.Second
 
 // A Watcher runs a round, then waits for a trigger, a held start's own

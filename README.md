@@ -54,8 +54,9 @@ go tool -modfile=tools/task.mod task install   # into $GOBIN, or ~/go/bin
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` works too, but that build carries
-no page for `skein view`, and says so when you open it. Neither gives `skein-engine`, which the
-watch needs beside `skein`: build it there with cgo, `go build -o "$(dirname "$(command -v skein)")/skein-engine" ./cmd/skein-engine`
+no page for `skein view`, and says so when you open it. Neither gives `skein-engine`, which
+`up`, `start`, `run`, `park` and `send` need beside `skein`, and refuse without, saying where
+they looked: build it there with cgo, `go build -o "$(dirname "$(command -v skein)")/skein-engine" ./cmd/skein-engine`
 from the clone.
 
 On Windows, install in a WSL distro: [docs/wsl.md](docs/wsl.md) says where the files go and how
@@ -212,9 +213,9 @@ terminal and it offers them.
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
 | `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; the Engine runs on; stops no agent |
-| `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
+| `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but until the Engine is up again every tool call of theirs is refused; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; a dry run without `--apply`; an agent is refused |
-| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents are not stopped, and their tool calls are refused until it answers; refused, with nothing stopped, where no installed unit could start it |
+| `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls are refused until it answers |
 | `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
@@ -508,6 +509,15 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
   names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
   and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+- **An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
+  to the Engine, and starts the Engine where it does not answer: through its unit where one is
+  installed, else `skein-engine` beside `skein`, which then runs on its own and is not kept up
+  at login. That command says so in one line, and `skein doctor` says it while it runs that
+  way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's
+  is the one Engine. One that can't be brought up within 30s is refused, not ready, saying what
+  failed and `skein engine start`. An agent's command never starts the Engine, and nor does
+  `skein stop`: with the Engine down, it asks for the stand-down itself and ends the session
+  once the tree is clean and pushed (R3), and says its lines are not recorded.
 - **The Engine coming back.** The service manager starts the Engine again when it dies, and
   leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and

@@ -23,9 +23,8 @@ Each test runs at the stage where it can find something:
 | On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and race on every package, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
 
 A newer `test.yml` run cancels a drain's running one, so any label added to a running drain starts
-its proof again. The other `ci:full` runs share the group `ci-full`, one at a time, none cancelled
-once running; one waits, and a newer one cancels the waiting one, whose label is then given again.
-`public-text.yml` reads an edit only when the title or body changed: a change of
+its proof again. The other `ci:full` runs share the group `ci-full`, one at a time, none cancelled,
+up to 100 waiting. `public-text.yml` reads an edit only when the title or body changed: a change of
 base alone keeps the last result until the next push.
 
 ## Merges
