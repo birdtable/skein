@@ -29,10 +29,10 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd())  // hidden, in no group of help's
-	root.AddCommand(engineCmd()) // hidden, in no group of help's
-	root.AddCommand(exportCmd()) // hidden, as the engine is
-	root.AddCommand(backupCmd()) // hidden, as the engine is
+	root.AddCommand(forgeCmd())                // hidden, in no group of help's
+	root.AddCommand(engineCmd())               // hidden, in no group of help's
+	root.AddCommand(exportCmd())               // hidden, as the engine is
+	root.AddCommand(backupCmd(), restoreCmd()) // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -1027,6 +1027,31 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	}, "Write them (default: say what would be written)")
 	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
 	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
+	return c
+}
+
+func restoreCmd() *cobra.Command {
+	var o cmd.RestoreOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Restore,
+		Short:  "Restore the fleet's database from its newest backup",
+		Hidden: true,
+		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
+keeps the one it replaced beside it. The folder is --from, or [backup] to in
+machine.toml. The plan names the backup, its age and how many ledger lines were
+written since. After the restore the ledger's chain is checked. Only a person
+applies it.
+
+  skein {restore} --from ~/backups
+  skein {restore} --from ~/backups --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			o.File = file(run)
+			return withDirs(func(d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) })
+		},
+	}, "Restore it (default: say what would be restored)")
+	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
+	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
 	return c
 }
 

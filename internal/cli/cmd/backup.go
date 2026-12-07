@@ -32,7 +32,7 @@ type BackupOptions struct {
 // Backup plans a backup of every database skein-engine holds, and with
 // --apply has the engine make it.
 func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
-	folder, keep, code := backupTo(d, o)
+	folder, keep, code := backupTo(d, "--to", o)
 	if code != 0 {
 		return code
 	}
@@ -63,9 +63,9 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	return saidBackups(made)
 }
 
-// backupTo is the folder a backup goes to, absolute, and how many of each
-// database it keeps: o's, or else machine.toml's [backup].
-func backupTo(d paths.Dirs, o BackupOptions) (folder string, keep, code int) {
+// backupTo is the backups' folder, absolute, and how many of each database
+// are kept: o's, or else machine.toml's [backup]. flag names o.To.
+func backupTo(d paths.Dirs, flag string, o BackupOptions) (folder string, keep, code int) {
 	mc, err := thisMachineConfig(d)
 	if err != nil {
 		return "", 0, ending.As(ending.Failed, ui.Die("machine.toml could not be read: %v", err))
@@ -83,7 +83,7 @@ func backupTo(d paths.Dirs, o BackupOptions) (folder string, keep, code int) {
 		}
 	}
 	if folder == "" {
-		return "", 0, ending.As(ending.Usage, ui.Die("no backup is set: give --to <folder>, or set [backup] to in machine.toml"))
+		return "", 0, ending.As(ending.Usage, ui.Die("no backup is set: give %s <folder>, or set [backup] to in machine.toml", flag))
 	}
 	if folder, err = filepath.Abs(folder); err != nil {
 		return "", 0, ending.As(ending.Failed, ui.Die("the folder %s can't be read: %v", folder, err))

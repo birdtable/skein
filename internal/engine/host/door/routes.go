@@ -75,6 +75,7 @@ func Handler(k Keeper) http.Handler {
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
+	restoreRoute(mux, k)
 	return mux
 }
 

@@ -9,6 +9,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -63,6 +65,28 @@ func Check(ctx context.Context, door spec.EngineLedger, project, machine string)
 		}
 	}
 	return chains, nil
+}
+
+// Since is how many lines of project's ledger, every machine's, were
+// written after at, as the Engine reads it through door.
+func Since(ctx context.Context, door spec.EngineLedger, project string, at time.Time) (int, error) {
+	var all bytes.Buffer
+	if err := door.Ledger(ctx, project, "", &all); err != nil {
+		return 0, err
+	}
+	n := 0
+	for line := range bytes.Lines(all.Bytes()) {
+		var l struct {
+			At time.Time `json:"at"`
+		}
+		if err := json.Unmarshal(line, &l); err != nil {
+			return 0, fmt.Errorf("a line of %s's ledger can't be read: %w", project, err)
+		}
+		if l.At.After(at) {
+			n++
+		}
+	}
+	return n, nil
 }
 
 // A Report is a fleet's chains as skein verify --json gives them: each
