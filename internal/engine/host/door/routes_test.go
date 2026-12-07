@@ -67,9 +67,12 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
+	fake.Queue // the fleet's queue and timers
 	put        map[string]spec.AgentState
 	seen       []string
 	orch       []spec.Orchestrator // each Orchestrator recorded, in order
+	held       []spec.HostQueued   // the starts held, in the order written
+	said       []string            // each queue row held or done, in order
 	fake.Given                     // what the fleet was last given
 	// emptyKinds makes LastGiven give a kind with no rows as an empty
 	// list, not nil, as another store might.

@@ -20,6 +20,7 @@ type fakeDoor struct {
 	upAt, ups   int
 	own, letGo  []string
 	ownErr, err error
+	owned       []spec.EngineFleet
 	// sent is each Command handed to it; applied, where set, is what its
 	// worker did with one, and with none set it has no worker; applyErr is
 	// a Command sent whose answer failed.
@@ -50,6 +51,13 @@ func (f *fakeDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.
 		}
 	}
 	return spec.EngineApplied{}, false, fmt.Errorf("no Command %s", id)
+}
+
+func (f *fakeDoor) Fleets(context.Context) (spec.EngineFleets, error) {
+	if f.upAt == 0 {
+		return spec.EngineFleets{}, spec.ErrEngineDown
+	}
+	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: f.owned}, nil
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -124,7 +132,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		engineHere(t, door, unit)
 		dryRun(t, dry)
 		var got spec.EngineDoor
-		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme"); return 0 })
+		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
 		return out, got
 	}
 	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test
