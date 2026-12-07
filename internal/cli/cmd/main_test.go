@@ -5,6 +5,7 @@ import (
 	"errors"
 	"flag"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -142,8 +143,23 @@ type tests func() int
 func (f tests) Run() int { return f() }
 
 // wiredEvents is the build's event source, as cmd/skein wires it, reading
-// whichever list and rows a test has put in place when it is asked.
+// the rows of the test's EngineReads, and where a test sets none, an Engine
+// that holds a row for every line of the state folder's spool.
 func wiredEvents(state string) spec.EventSource {
-	return statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: Engine.List,
-		Reads: EngineReads}
+	return statusread.Events{State: state, Reads: func(state string) spec.EngineReads {
+		if EngineReads != nil {
+			return EngineReads(state)
+		}
+		return spoolRows{paths.Dirs{State: state}}
+	}}
 }
+
+// spoolRows is that Engine.
+type spoolRows struct{ d paths.Dirs }
+
+func (r spoolRows) EventsOfKind(_ context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	rd, err := spool.Between(r.d, project, from, to)
+	return slices.DeleteFunc(rd.Events, func(e spec.SpoolEvent) bool { return kind != "" && e.Kind != kind }), err
+}
+
+func (spoolRows) AgentStates(context.Context, string) ([]spec.AgentState, error) { return nil, nil }

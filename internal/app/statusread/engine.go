@@ -103,30 +103,3 @@ func OnList(list func(state string) spec.FleetList, state, project string) (bool
 	}
 	return slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == project }), nil
 }
-
-// withEventRows is lines, the spool's events, with those of the Engine's
-// rows no line holds, by id, oldest first. While the spool has every event
-// a row has, the rows add none; where only a row has one, it is counted
-// once. handed is whether the fleet is on the Engine's list; unread says
-// why the Engine did not answer, and the lines are then all there is.
-func withEventRows(ctx context.Context, handed bool, lines []spec.SpoolEvent, read func(context.Context) ([]spec.SpoolEvent, error)) (all []spec.SpoolEvent, unread string) {
-	if !handed || read == nil {
-		return lines, ""
-	}
-	rows, err := inTime(ctx, read)
-	if err != nil {
-		return lines, "skein-engine's event rows: " + err.Error()
-	}
-	held := make(map[string]bool, len(lines))
-	for _, e := range lines {
-		held[e.ID] = true
-	}
-	all = slices.Clone(lines)
-	for _, e := range rows {
-		if !held[e.ID] {
-			all = append(all, e)
-		}
-	}
-	slices.SortStableFunc(all, func(a, b spec.SpoolEvent) int { return a.TS.Compare(b.TS) })
-	return all, ""
-}

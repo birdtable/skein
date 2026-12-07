@@ -9,7 +9,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -19,28 +18,6 @@ import (
 // stateOf is skein's state folder for the home env names, as paths.State finds it, so a
 // test hands it to a function as a value and sets no variable of the process.
 func stateOf(env map[string]string) string { return filepath.Join(env["XDG_STATE_HOME"], "skein") }
-
-// appendSpoolIn writes e as one line of its day's file in the spool under state, as
-// spool.Append does under the state folder it is handed, so a case needs no t.Setenv.
-func appendSpoolIn(state string, e spool.Event) error {
-	e.V, e.TS = spool.Version, e.TS.UTC()
-	e.ID = spool.NewID(e.TS)
-	line, err := spool.Encode(e)
-	if err != nil {
-		return err
-	}
-	dir := filepath.Join(state, e.Project, "events")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	f, err := os.OpenFile(spool.Day(dir, e.TS), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600) //nolint:gosec // a test's own state folder
-	if err != nil {
-		return err
-	}
-	defer f.Close() //nolint:errcheck // the write's error is the one returned
-	_, err = f.Write(line)
-	return err
-}
 
 func grown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
