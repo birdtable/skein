@@ -40,11 +40,13 @@ func changesRun(t *testing.T, edit []string, env ...string) map[string]string {
 	git("init", "-q", "-b", "main")
 	git("config", "user.email", "a@example.com")
 	git("config", "user.name", "a")
-	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/a/a_darwin.go", "internal/b/b.go", "internal/os/x.go", "go.mod", "gate/race.txt", "gate/exemptions.yaml"} {
+	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/a/a_darwin.go", "internal/b/b.go", "internal/os/x.go", "go.mod", "gate/race.txt", "gate/exemptions.yaml", "gate/shards.txt"} {
 		body := "x\n"
 		switch f {
 		case "gate/race.txt":
 			body = "internal/a\n"
+		case "gate/shards.txt":
+			body = "1 internal/a\n1 internal/b\n2 internal/tooling/repo\n"
 		case "gate/exemptions.yaml":
 			body = "  - id: x\n    path: internal/os/x.go\n"
 		}
@@ -97,15 +99,18 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		want map[string]string
 	}{
 		{"documents alone", []string{"docs/a.md"}, nil,
-			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "os": "false"}},
+			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "os": "false", "shards": "[]"}},
 		{"a Go change", []string{"internal/b/b.go"}, nil,
-			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "os": "false", "pkgs": "./internal/a ./internal/b", "race": "./internal/a"}},
+			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "os": "false", "pkgs": "./internal/a ./internal/b", "race": "./internal/a", "shards": "[1]"}},
+		{"a Go change that reaches the repo's own tests", []string{"internal/b/b.go"},
+			[]string{"SELECT=printf '[select] %s\\n' github.com/birdtable/skein/internal/b github.com/birdtable/skein/internal/tooling/repo"},
+			map[string]string{"full": "false", "test": "true", "pkgs": "./internal/b ./internal/tooling/repo", "shards": "[1,2]"}},
 		{"a darwin file", []string{"internal/a/a_darwin.go"}, nil,
 			map[string]string{"full": "false", "test": "true", "os": "true"}},
 		{"a file the exemptions name", []string{"internal/os/x.go"}, nil,
 			map[string]string{"full": "false", "os": "true"}},
 		{"go.mod", []string{"go.mod"}, nil,
-			map[string]string{"full": "true", "test": "true", "static": "true", "os": "true"}},
+			map[string]string{"full": "true", "test": "true", "static": "true", "os": "true", "shards": "[1,2,3,4]"}},
 		{"the gate", []string{"gate/race.txt"}, nil,
 			map[string]string{"full": "true", "os": "true"}},
 		{"a drain", []string{"docs/a.md"}, []string{"HEAD_REF=drain-27a"},
@@ -136,7 +141,7 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 
 // TestTheShardScriptGivesEachPackageToOneShard runs .github/scripts/shard.sh over a made-up package
 // list and the repo's own gate/shards.txt: every package is in exactly one shard, a pinned one in
-// its shard, and shard 0 is the change's own packages.
+// its shard, and a change's own packages (PKGS) split the same way.
 func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
 	t.Parallel()
 	top, err := filepath.Abs(filepath.Join("..", "..", ".."))
@@ -173,7 +178,14 @@ func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
 			t.Errorf("%s is in shard %q, want %s", p, seen[p], want)
 		}
 	}
-	if got := strings.Join(run("0", "./internal/a ./internal/b"), " "); got != "./internal/a ./internal/b" {
-		t.Errorf("shard 0 = %q, want the change's packages", got)
+	// A change's own packages split the same way: the pinned ones where named, each in one shard.
+	picked := map[string]string{}
+	for _, shard := range []string{"1", "2", "3", "4"} {
+		for _, p := range run(shard, "./internal/tooling/repo ./internal/kernel/clock ./internal/hook") {
+			picked[p] = shard
+		}
+	}
+	if len(picked) != 3 || picked["./internal/tooling/repo"] != "2" {
+		t.Errorf("a change's packages went to %v, want each in one shard and the repo's in 2", picked)
 	}
 }

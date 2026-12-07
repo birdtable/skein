@@ -80,6 +80,7 @@ jobs:
       os: ${{ steps.what.outputs.os }}
       pkgs: ${{ steps.what.outputs.pkgs }}
       race: ${{ steps.what.outputs.race }}
+      shards: ${{ steps.what.outputs.shards }}
     defaults:
       run:
         shell: bash
@@ -108,7 +109,8 @@ jobs:
 
   # go test, in shards on a whole-tree run (.github/scripts/shard.sh: gate/shards.txt pins the slow
   # packages, the rest go by a checksum of the path), side by side with the race list. A pull request
-  # that is not tree-wide runs the packages it reaches in the one shard 0.
+  # that is not tree-wide splits the packages it reaches the same way and runs the shards that hold
+  # some (changes.sh's `shards`): a change that reaches one package is one job.
   shard:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
     needs: [changes]
@@ -118,7 +120,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1,2,3,4]' || '[0]') }}
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     defaults:
       run:
         shell: bash

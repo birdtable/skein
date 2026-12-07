@@ -218,6 +218,10 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if osJob := strings.Join(jobs["os-shard"], "\n"); ciKey(jobs["os-shard"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
 		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
 	}
+	// the shards that run are the ones changes.sh found a share of the selection in
+	if !strings.Contains(strings.Join(jobs["shard"], "\n"), "fromJSON(needs.changes.outputs.shards)") {
+		t.Error("test.yml's shard job does not take its matrix from the changes job's shards")
+	}
 	// test stands for the shards and the race run: it runs when they fail, which a skipped check
 	// would pass, and it fails then.
 	if ciKey(jobs["test"], "needs") != "[changes, shard, race]" || !strings.Contains(ciKey(jobs["test"], "if"), "!cancelled()") {
