@@ -13,7 +13,7 @@ import (
 
 // What it costs when this fails: the view asks something other than what the
 // build wired for its projects, a phase or the run logs.
-func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) {
+func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) { //nolint:paralleltest // it wires the process's ports
 	host := &fake.ViewHost[*formation.Formation, formation.RunLog]{
 		Opened: []spec.OpenedProject[*formation.Formation]{{Name: "acme", Status: spec.ProjectMissing}},
 		Sight:  spec.PhaseSight{Configured: true, Name: "building"},
