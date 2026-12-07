@@ -82,6 +82,7 @@ func Handler(k Keeper) http.Handler {
 	})
 	rowRoutes(mux, k)
 	anchorRoutes(mux, k)
+	givenRoutes(mux, k)
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
