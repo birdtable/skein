@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -42,7 +43,18 @@ func appendSpoolIn(state string, e spool.Event) error {
 	return err
 }
 
+// grown is a confined machine with a skein-engine up on its state folder,
+// which a stop and a hook ask.
 func grown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
+	t.Helper()
+	dir, env, run = ungrown(t)
+	enginetest.Start(t, dir, env)
+	return dir, env, run
+}
+
+// ungrown is grown's machine with no Engine, for a case that starts its own
+// or holds what skein does without one.
+func ungrown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
 	dir = t.TempDir()
 	env = map[string]string{

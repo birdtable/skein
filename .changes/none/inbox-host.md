@@ -1,0 +1,1 @@
+skein-engine keeps each note its Host puts into an agent's inbox in the fleet's database as well, and its socket holds, reads, hands out and drops a fleet's notes. Nothing a person runs reads them yet: sessions still take their notes from the inbox file.

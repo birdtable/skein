@@ -24,6 +24,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// machineRecord is the recorder's events on their way to the spool and the
+// engine; main flushes it as the program ends.
+var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
+
 // hookWait is the longest a hook waits for the Engine's event rows.
 const hookWait = 100 * time.Millisecond
 
@@ -41,7 +45,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 // hold. A hook waits for the Engine no longer than hookWait, inside its
 // budget.
 func events(state string) spec.EventSource {
-	s := statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: cmd.Engine.List, Reads: cmd.EngineReads}
+	d := paths.Dirs{State: state}
+	s := statusread.Events{State: state, Lines: spool.Source{Dirs: d}, List: cmd.Engine.List, Reads: cmd.EngineReads,
+		KindLines: func(kind string) spec.EventSource { return spool.KindSource{Dirs: d, Kind: kind} }}
 	if isHook(os.Args[1:]) {
 		s.Deadline = hookWait
 	}

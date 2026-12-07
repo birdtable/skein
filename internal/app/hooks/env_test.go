@@ -2,10 +2,10 @@ package hooks
 
 import (
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/brief"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // EnvFrom reads each variable of a launch into its Env field, the SKEIN_
@@ -39,7 +39,7 @@ func TestEnvMismatch(t *testing.T) {
 	if l := (Env{}).Mismatch(); l != "" {
 		t.Errorf("no contract: %q", l)
 	}
-	if l := (Env{Contract: here + "9"}).Mismatch(); !strings.Contains(l, "contract mismatch") {
+	if l := (Env{Contract: here + "9"}).Mismatch(); l != "skein: "+reasons.ContractMismatch(here+"9", here) {
 		t.Errorf("another version: %q", l)
 	}
 }

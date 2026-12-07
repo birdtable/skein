@@ -61,7 +61,7 @@ type Result struct {
 // sent: with no memory of what went, a send could be a second one.
 func (r Round) Run(ctx context.Context) (Result, error) {
 	var res Result
-	open, err := r.Store.Open(ctx, r.Project)
+	open, err := r.Store.OpenNotices(ctx, r.Project)
 	if err != nil {
 		return res, fmt.Errorf("the notices can't be read, so none is sent: %w", err)
 	}
@@ -76,7 +76,7 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 			continue
 		}
 		n.State, n.Closed = spec.NoticeClosed, r.Now
-		if err := r.Store.Put(ctx, n); err != nil {
+		if err := r.Store.PutNotice(ctx, n); err != nil {
 			res.Errs = append(res.Errs, err)
 			continue
 		}
@@ -143,7 +143,7 @@ func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notic
 	for _, ch := range rt.Channels {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: step + 1, Channel: ch, Kind: a.Kind, To: to,
 			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.due(a.Kind), Created: r.Now}
-		switch err := r.Store.Add(ctx, n); {
+		switch err := r.Store.AddNotice(ctx, n); {
 		case errors.Is(err, spec.ErrNoticeExists):
 		case err != nil:
 			errs = append(errs, err)
@@ -210,7 +210,7 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 			} else {
 				n.State, n.Err, n.Sent = spec.NoticeSent, "", r.Now
 			}
-			if perr := r.Store.Put(ctx, n); perr != nil {
+			if perr := r.Store.PutNotice(ctx, n); perr != nil {
 				errs = append(errs, perr)
 			}
 		}

@@ -283,6 +283,6 @@ func TestUnreadRowsSendNothing(t *testing.T) {
 // unreadable is a store whose rows can't be read.
 type unreadable struct{ spec.Notices }
 
-func (unreadable) Open(context.Context, string) ([]spec.Notice, error) {
+func (unreadable) OpenNotices(context.Context, string) ([]spec.Notice, error) {
 	return nil, errors.New("the database is locked")
 }

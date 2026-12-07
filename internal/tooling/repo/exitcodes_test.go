@@ -162,7 +162,7 @@ func TestNoExitCodeIsANumber(t *testing.T) {
 	// counts are the functions of the surface whose int is a count, not an
 	// exit code. The list only shrinks: a name no file holds any more fails.
 	counts := map[string]bool{
-		"viewUnit": false, // how many of the view agent's steps failed, which setup adds to its own
+		"retireViewUnit": false, // how many of the view agent's steps failed, which setup adds to its own
 	}
 	seen := 0
 	// where a command's exit code is made: the command files, the tree that

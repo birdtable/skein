@@ -14,7 +14,8 @@ func at(hour int) time.Time { return time.Date(2026, 1, 8, hour, 0, 0, 0, time.U
 
 // Every linked adapter is a row, a never-called one with no calls; the calls
 // the record holds are counted under their linked adapter, as the record
-// names them, with the latest failure; an adapter only the record met is a
+// names them, a sum of several as so many, with the latest failure by its
+// time; an adapter only the record met is a
 // row too, not linked; and only the launcher and runtime the roster uses
 // are named (#2509).
 //
@@ -31,14 +32,15 @@ func TestEveryLinkedAdapterIsARowWithItsCalls(t *testing.T) {
 	linked = append(linked, Link{Adapter: "account/cswap"}, Link{Adapter: "runtime/claude/login"}, Link{Adapter: "runtime/claude/sessions"})
 	// as the record names them: a launcher's by its family, the name
 	// leading the op
-	called := []spec.Edge{
-		{Adapter: "launcher", Op: "tmux.start", Start: at(1), Outcome: spec.OutcomeOK},
-		{Adapter: "launcher", Op: "tmux.close", Start: at(2), Outcome: spec.OutcomeFailed, Reason: "timeout"},
-		{Adapter: "launcher", Op: "tmux.list", Start: at(3), Outcome: spec.OutcomeOK},
-		{Adapter: "notify", Op: "send", Start: at(4), Outcome: spec.OutcomeOK},
-		{Adapter: "account", Op: "reading", Start: at(4), Outcome: spec.OutcomeOK},
-		{Adapter: "runtime", Op: "claude.session_list", Start: at(4), Outcome: spec.OutcomeOK},
-		{Adapter: "runtime", Op: "claude.version", Start: at(4), Outcome: spec.OutcomeOK},
+	called := []spec.EventSum{
+		{Adapter: "launcher", Op: "tmux.start", Count: 1, Latest: at(1), Outcome: spec.OutcomeOK},
+		{Adapter: "launcher", Op: "tmux.close", Count: 1, Latest: at(2), Outcome: spec.OutcomeFailed, Reason: "timeout"},
+		{Adapter: "launcher", Op: "tmux.list", Count: 1, Latest: at(3), Outcome: spec.OutcomeOK},
+		{Adapter: "launcher", Op: "tmux.close", Count: 2, Latest: at(1), Outcome: spec.OutcomeRefused, Reason: "auth"},
+		{Adapter: "notify", Op: "send", Count: 1, Latest: at(4), Outcome: spec.OutcomeOK},
+		{Adapter: "account", Op: "reading", Count: 1, Latest: at(4), Outcome: spec.OutcomeOK},
+		{Adapter: "runtime", Op: "claude.session_list", Count: 1, Latest: at(4), Outcome: spec.OutcomeOK},
+		{Adapter: "runtime", Op: "claude.version", Count: 1, Latest: at(4), Outcome: spec.OutcomeOK},
 	}
 	rows := Edges(linked, Uses{Launchers: []string{"tmux"}, Runtimes: []string{"claude"}}, called)
 	var got []string
@@ -50,7 +52,7 @@ func TestEveryLinkedAdapterIsARowWithItsCalls(t *testing.T) {
 		"account/cswap linked named 1 0 ",
 		"forge/github linked named 0 0 ",
 		"launcher/superset linked unnamed 0 0 ",
-		"launcher/tmux linked named 3 1 tmux.close failed timeout at 2026-01-08 02:00Z",
+		"launcher/tmux linked named 5 3 tmux.close failed timeout at 2026-01-08 02:00Z",
 		"notify unlinked named 1 0 ",
 		"runtime/claude unlinked named 1 0 ",
 		"runtime/claude/login linked named 0 0 ",

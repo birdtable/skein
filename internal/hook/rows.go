@@ -2,8 +2,8 @@ package hook
 
 // A recorded event is a row too: it goes to the spool and to the fleet's
 // database. skein-engine writes the rows of a question it answers itself, and
-// a hook sends the engine the rows of what it records, but for a session's
-// start, which never asks it: its line is in the spool alone.
+// a hook sends the engine the rows of what it records. A session's start never
+// asks it, so as not to hold its brief: the entry beside it sends its row.
 
 import (
 	"context"
@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -54,6 +55,22 @@ func (d Deps) sendsRows() Deps {
 		d = d.Told(d.Says)
 	}
 	return d
+}
+
+// sendsStart sends the engine the row of the session's start, where it takes
+// events. A send that fails is let be: the start's line is in the spool.
+func (d Deps) sendsStart(in spec.Event) {
+	events, ok := d.Engine.(spec.EngineEvents)
+	if !ok {
+		return
+	}
+	e, err := spool.Held(hooks.StartEvent(in, d.Deps))
+	if err != nil {
+		return
+	}
+	ctx, cancel := context.WithTimeout(d.ctx(), rowWait)
+	defer cancel()
+	_ = events.PutEvent(ctx, e, nil) //nolint:errcheck // fails open (R9)
 }
 
 // RecordsInto is d with each event it records given to put as well, the

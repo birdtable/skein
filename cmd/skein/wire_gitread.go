@@ -11,7 +11,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/phase"
 )
 
 // refuseCheckout is the check wire_git.go's worktree add asks of the main
@@ -22,7 +24,9 @@ func refuseCheckout(ctx context.Context, clone string) error {
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.GitRead = edges.WrapGit(gitread.DefaultBranch{}, recorder)
-	d, _ := readDirs() //nolint:errcheck // a home not read reads no global config
+	runlog.Wire(cmd.GitRead) // the run logs the view feeds the index, read from the default branch
+	d, _ := readDirs()       //nolint:errcheck // a home not read reads no global config
 	spec.RegisterHooks(edges.WrapHooks(gitread.HookPort{Home: d.Home, Path: getenv("PATH")}, recorder))
 	spec.Wired.SetHookReads(gitread.ArmReads{Home: d.Home})
+	phase.Wire() // a project's phase, read from its remote, as the view reads it
 }
