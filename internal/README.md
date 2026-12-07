@@ -175,8 +175,8 @@ same session.
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
     adapters/engineclient/   spec.EngineDoor and spec.EngineRows: a client of skein-engine's socket,
                  one request a call (Up, Own, LetGo, Await, the wait after a start,
-                 PutAgentState, SeeAgent), each carrying the contract version, dialed through
-                 its LocalDialer port (dial.go): a socket nothing listens on is
+                 PutAgentState and SeeAgent), each carrying the contract version, dialed
+                 through its LocalDialer port (dial.go): a socket nothing listens on is
                  spec.ErrEngineDown, a permission refused or the context's end is not.
                  cmd/skein wires it in, through edges' WrapEngineDoor and WrapEngineRows, as
                  cmd.EngineDoor, which a person's up, start and stop --all ask, and

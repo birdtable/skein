@@ -1,1 +1,0 @@
-internal/facts/spool D10

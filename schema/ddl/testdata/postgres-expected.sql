@@ -44,6 +44,7 @@ CREATE TABLE prices (
   per_mtok_in_long DOUBLE PRECISION,
   per_mtok_out_long DOUBLE PRECISION,
   per_search DOUBLE PRECISION,
+  version TEXT,
   PRIMARY KEY (model, from_day)
 );
 
