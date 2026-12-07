@@ -113,7 +113,7 @@ func short8(id string) string {
 // A session in the folder tied by nothing is named, never asked; two
 // running tied are said, and the recorded one asked.
 func askedSession(fl *crew, name, dir, recorded string) (string, int) {
-	l, n, folder := liveOf(fl.dirs, fl.f, fl.reads, name, dir, recorded)
+	l, n, folder := liveOf(fl.Dirs, fl.Roster, fl.Reads, name, dir, recorded)
 	for _, o := range folder {
 		con.Info("%s", con.Attn(notAsked(name, o)))
 	}
@@ -134,15 +134,15 @@ func askedSession(fl *crew, name, dir, recorded string) (string, int) {
 // close, accepted, of a session resumed outside skein. Nothing is
 // moved for a refused stop.
 func rebindIfMoved(fl *crew, name, session string) {
-	b, err := bound.Read(fl.dirs, fl.f.Project, name)
+	b, err := bound.Read(fl.Dirs, fl.Roster.Project, name)
 	if err != nil || session == "" || b.SessionID == session {
 		return
 	}
-	l, n, _ := liveOf(fl.dirs, fl.f, fl.reads, name, "", session)
+	l, n, _ := liveOf(fl.Dirs, fl.Roster, fl.Reads, name, "", session)
 	if n != 1 || l.Session != session {
 		return
 	}
-	if err := rebind(fl.dirs, fl.f, name, l, fleetNow()); err != nil {
+	if err := rebind(fl.Dirs, fl.Roster, name, l, fleetNow()); err != nil {
 		ui.Warn("%s's record could not be moved to session %s: %v", name, short8(session), err)
 		return
 	}

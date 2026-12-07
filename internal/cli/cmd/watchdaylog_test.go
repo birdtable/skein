@@ -31,7 +31,7 @@ func TestAWatchWithALogWritesItsLinesThereAndNotOnItsStreams(t *testing.T) { //n
 	if err := os.MkdirAll(filepath.Dir(log), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	fl.watchLog = log
+	fl.WatchLog = log
 	restored := true
 	out, _ := capture(t, func() int {
 		// a watch runs its first round whatever its context, then stops on it

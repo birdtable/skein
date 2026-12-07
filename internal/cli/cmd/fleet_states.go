@@ -30,7 +30,7 @@ func (fl *crew) states(ctx context.Context, held []spec.Handle) []heldState {
 		room <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-room }()
-			out[i].hold, _, out[i].err = fl.l.State(ctx, h)
+			out[i].hold, _, out[i].err = fl.Launcher.State(ctx, h)
 		})
 	}
 	wg.Wait()

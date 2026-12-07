@@ -18,6 +18,7 @@ internal/app/edges
 internal/app/observe
 internal/app/runrecord
 internal/cli/cmd
+internal/engine/store
 internal/facts/ledger
 internal/hook
 internal/index

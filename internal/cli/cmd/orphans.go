@@ -117,7 +117,7 @@ func applyMoves(ctx context.Context, l spec.Launcher, project string, found []sp
 // moves prints fl's moves, before its plan, and returns them; one that
 // can't be read is said, and none is moved.
 func (fl *crew) moves(ctx context.Context) []spec.Move {
-	found, err := lifecycle.Moves(ctx, fl.l, fl.f.Project, fl.tree.Agents())
+	found, err := lifecycle.Moves(ctx, fl.Launcher, fl.Roster.Project, fl.Tree.Agents())
 	if err != nil {
 		con.Info("%s", con.Attn("which agents change layout could not be read, so none is moved: "+err.Error()))
 		return nil

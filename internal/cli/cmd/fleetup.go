@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -46,16 +47,16 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if o.Watch && !watchHere(o.Foreground, fl.f.Project) {
+	if o.Watch && !watchHere(o.Foreground, fl.Roster.Project) {
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
-	fl.pastLimit, fl.account, fl.watchLog = o.PastLimit, o.Account, o.Log
+	fl.PastLimit, fl.Account, fl.WatchLog = o.PastLimit, o.Account, o.Log
 	if o.Watch {
 		return watchFleet(ctx, fl)
 	}
-	fl.releases = true
+	fl.Releases = true
 	if !con.DryRun() {
-		defer oneRound(ctx, fl.dirs, fl.f.Project).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
 		if code := releaseStopped(fl, nil); code != 0 {
 			return code
 		}
@@ -78,7 +79,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if p.Blind() {
 		// Nothing starts. Applied, the refusals go in runs.jsonl.
 		if !con.DryRun() {
-			plan.Apply(ctx, p, fl.agents, fl.world.Observed, fl.deps(nil))
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil))
 		}
 		return blindEnd()
 	}
@@ -86,7 +87,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
 	}
 	// The idle agents' old workspaces go first, so a start makes the new one.
-	for _, why := range applyMoves(ctx, fl.l, fl.f.Project, moves) {
+	for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
 		con.Info("%s", con.Attn(why))
 	}
 	return applyPlan(ctx, fl, p, nil)
@@ -96,15 +97,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 // watch's round and a person's apply take turns, a wait said.
 // nil when it could not be taken, said, and the apply goes on alone.
 func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	path, err := projectFile(d, project, "round.lock")
-	if err == nil {
-		var l *plan.WatchLock
-		if l, err = plan.LockRoundSaying(ctx, path, project, con.Info); err == nil {
-			return l
-		}
-	}
-	ui.Warn("could not take %s's round lock, so a running watch may plan the same start: %v", project, err)
-	return nil
+	return loop.Lock(ctx, d, project, con.Info, ui.Warn)
 }
 
 // eachInARound is try holding the project's round lock for each attempt,
@@ -144,15 +137,15 @@ func pluginFor(fl *crew, p plan.Plan) error {
 	if p.Count(plan.Start, plan.Resume, plan.Restart) == 0 {
 		return nil
 	}
-	if err := ensurePlugin(fl.dirs); err != nil {
+	if err := ensurePlugin(fl.Dirs); err != nil {
 		return err
 	}
-	return registerFor(fl.dirs, fl.f)
+	return registerFor(fl.Dirs, fl.Roster)
 }
 
 // applyPlan does p; the plugin is written already (pluginFor).
 func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]string) int {
-	res := plan.Apply(ctx, p, fl.agents, fl.world.Observed, fl.deps(prompts))
+	res := plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(prompts)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 	sleeps := map[string]bool{}
 	for _, a := range p.Actions {
 		sleeps[a.Agent] = a.Do == plan.Sleep || a.Do == plan.Park

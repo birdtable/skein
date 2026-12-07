@@ -53,6 +53,6 @@ func heldStates[N interface{ Judged() string }](notes []N) (map[string]string, e
 // sweepFor is a send's sweep of name's notes; the read that follows it
 // sweeps no other agent's, whose counts a send's plan never reads (only).
 func (fl *crew) sweepFor(name string) (gone, waking int, err error) {
-	fl.sweepOnly = name
+	fl.SweepOnly = name
 	return fl.sweep(name)
 }

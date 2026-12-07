@@ -6,6 +6,6 @@ project	text	yes	0
 by	text	yes	0
 job	text	no	0
 command	text	no	0
-started_at	integer	no	0
-ended_at	integer	no	0
+started_at	time	no	0
+ended_at	time	no	0
 waited_s	integer	no	0

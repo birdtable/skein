@@ -6,8 +6,8 @@ title_hash	text	yes	0
 state	text	yes	0
 scope	json	yes	0
 questions_open	integer	yes	0
-acceptance_ids	json	yes	0
-read_at	integer	no	0
+acceptance_ids	text[]	yes	0
+read_at	time	no	0
 external_version	text	yes	0
 # not in 12.2: the record adds it
-disputed	integer	no	0
+disputed	bool	no	0

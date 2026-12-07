@@ -59,10 +59,10 @@ func inboundHeld(ctx context.Context, d paths.Dirs, file string) []string {
 	if fl == nil {
 		return nil
 	}
-	if fl.read(ctx); fl.world.Unread != "" {
+	if fl.read(ctx); fl.World.Unread != "" {
 		return nil
 	}
-	return append(fl.inbound(), plan.UnreadAll(fl.f, fl.world, fleetNow())...)
+	return append(fl.inbound(), plan.UnreadAll(fl.Roster, fl.World, fleetNow())...)
 }
 
 // readContract is the latest contract.mismatch of each agent of the roster at

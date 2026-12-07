@@ -25,10 +25,10 @@ import (
 // read fills fl.agents and fl.world from the roster, the launcher and
 // Claude's own list. Nothing it reads changes anything.
 func (fl *crew) read(ctx context.Context) {
-	f, t := fl.f, fl.tree
+	f, t := fl.Roster, fl.Tree
 	w := plan.World{Project: f.Project, Observed: map[string]plan.Observed{}, Since: map[string]time.Time{},
 		Fleet: guard.Fleet{ByTeam: map[string]int{}, ByKind: map[string]int{}, MachineBy: map[string]int{}}}
-	fl.agents = nil
+	fl.Agents = nil
 	team := map[string]string{}
 	for i, a := range f.Agents {
 		e, err := t.Resolve(a.Name)
@@ -41,9 +41,9 @@ func (fl *crew) read(ctx context.Context) {
 			parent = ""
 		}
 		team[a.Name] = a.Team
-		b, err := bound.Read(fl.dirs, f.Project, a.Name)
+		b, err := bound.Read(fl.Dirs, f.Project, a.Name)
 		adopted := err == nil && b.Source == SourceAdopt
-		fl.agents = append(fl.agents, fl.counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e,
+		fl.Agents = append(fl.Agents, fl.counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
 			OnDemand: a.OnDemand(), Adopted: adopted}, b, err)))
 	}
 	if err := fl.holdStopped(); err != nil {
@@ -51,10 +51,10 @@ func (fl *crew) read(ctx context.Context) {
 	}
 	held, listErr := fl.held(ctx)
 	if listErr != nil {
-		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", fl.l.Name(), listErr)
+		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", fl.Launcher.Name(), listErr)
 	}
 	roster := map[string]bool{}
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		roster[a.Name] = true
 	}
 	for i, s := range fl.states(ctx, held) {
@@ -66,7 +66,7 @@ func (fl *crew) read(ctx context.Context) {
 		case hold.Is == spec.HoldHeld:
 			o.Held = true
 		default:
-			o.Dead, o.Exit, o.Kept = true, hold.Exit, lifecycle.Kept(fl.l, h.Launcher)
+			o.Dead, o.Exit, o.Kept = true, hold.Exit, lifecycle.Kept(fl.Launcher, h.Launcher)
 		}
 		w.Observed[h.Agent] = o
 		if o.Dead {
@@ -77,13 +77,13 @@ func (fl *crew) read(ctx context.Context) {
 		if !roster[h.Agent] {
 			if m := instanceName.FindStringSubmatch(h.Agent); m != nil && slices.Contains(t.Kinds(), m[1]) {
 				kind = m[1]
-				in, _ := readInstance(fl.dirs, f.Project, h.Agent)
+				in, _ := readInstance(fl.Dirs, f.Project, h.Agent)
 				tm = in.Team
-				fl.agents = append(fl.agents, plan.Agent{Name: h.Agent, Kind: kind, Team: tm, Parent: in.Parent, Instance: true,
+				fl.Agents = append(fl.Agents, plan.Agent{Name: h.Agent, Kind: kind, Team: tm, Parent: in.Parent, Instance: true,
 					Effective: config.Effective{Project: f.Project, Agent: h.Agent, Kind: kind}})
 			}
 		} else {
-			for _, a := range fl.agents {
+			for _, a := range fl.Agents {
 				if a.Name == h.Agent {
 					kind = a.Kind
 				}
@@ -96,26 +96,26 @@ func (fl *crew) read(ctx context.Context) {
 	}
 	fl.countMachine(ctx, &w)
 	fl.observeStates(ctx, &w, listErr)
-	if lines, _, err := ledger.Read(fl.dirs, f.Project); err == nil {
+	if lines, _, err := ledger.Read(fl.Dirs, f.Project); err == nil {
 		w.Since = ledger.QueuedSince(lines)
 		markClosed(&w, lines)
-		markFresh(fl.agents, lines)
-		markQueuedAccount(fl.agents, lines)
+		markFresh(fl.Agents, lines)
+		markQueuedAccount(fl.Agents, lines)
 	}
 	fl.markWithYou()
 	fl.markPastLimit()
 	fl.markAccount()
-	w.Agents = fl.agents
+	w.Agents = fl.Agents
 	w.Pick = fl.found.Account
-	fl.world = w
-	fl.observeEnds(&fl.world)
-	fl.observeCrash(&fl.world)
+	fl.World = w
+	fl.observeEnds(&fl.World) //nolint:contextcheck // the tickets' states are read under their own context, as they always were
+	fl.observeCrash(&fl.World)
 }
 
 // markPastLimit marks each agent with this command's --past-limit.
 func (fl *crew) markPastLimit() {
-	for i := range fl.agents {
-		fl.agents[i].PastLimit = fl.pastLimit
+	for i := range fl.Agents {
+		fl.Agents[i].PastLimit = fl.PastLimit
 	}
 }
 
@@ -131,12 +131,12 @@ func commandBound(ag plan.Agent, b bound.Binding, err error) plan.Agent {
 // markAccount marks each roster agent with this command's --account, which
 // replaces whatever the roster, the binding or the queue held.
 func (fl *crew) markAccount() {
-	if fl.account == "" {
+	if fl.Account == "" {
 		return
 	}
-	for i := range fl.agents {
-		if !fl.agents[i].Instance {
-			fl.agents[i] = fl.agents[i].OnAccount(fl.account)
+	for i := range fl.Agents {
+		if !fl.Agents[i].Instance {
+			fl.Agents[i] = fl.Agents[i].OnAccount(fl.Account)
 		}
 	}
 }
@@ -175,7 +175,7 @@ func markClosed(w *plan.World, lines []ledger.Line) {
 // runs by hand is in Claude's own list, which the plan leaves, and each start
 // says the command it would have run.
 func (fl *crew) held(ctx context.Context) ([]spec.Handle, error) {
-	h, err := fl.l.List(ctx, fl.f.Project)
+	h, err := fl.Launcher.List(ctx, fl.Roster.Project)
 	if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
 		return nil, nil
 	}
@@ -184,9 +184,9 @@ func (fl *crew) held(ctx context.Context) ([]spec.Handle, error) {
 
 // countMachine counts every project's skein sessions, for the machine cap.
 func (fl *crew) countMachine(ctx context.Context, w *plan.World) {
-	al, ok := spec.RoleOf[spec.AllLister](fl.l)
+	al, ok := spec.RoleOf[spec.AllLister](fl.Launcher)
 	if !ok {
-		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", fl.l.Name())
+		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", fl.Launcher.Name())
 		return
 	}
 	all, err := al.ListAll(ctx)
@@ -195,7 +195,7 @@ func (fl *crew) countMachine(ctx context.Context, w *plan.World) {
 		return
 	}
 	for _, s := range all {
-		if o, mine := w.Observed[s.Handle.Agent]; s.Project == fl.f.Project && mine && o.Dead {
+		if o, mine := w.Observed[s.Handle.Agent]; s.Project == fl.Roster.Project && mine && o.Dead {
 			continue
 		}
 		w.Fleet.Machine++
@@ -210,9 +210,9 @@ func (fl *crew) countMachine(ctx context.Context, w *plan.World) {
 // though Claude's list last had it at the trust dialog. listErr is the
 // launcher's, listing what it holds.
 func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error) {
-	l := sessions(ctx, fl.homes)
-	r := statusRead{dirs: fl.dirs}.report(fl.f, l.Reads)
-	if len(fl.homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, fl.homes)) {
+	l := sessions(ctx, fl.Homes)
+	r := statusRead{dirs: fl.Dirs}.report(fl.Roster, l.Reads)
+	if len(fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, fl.Homes)) {
 		for i := range r.Agents {
 			r.Agents[i].State, r.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")
 		}
@@ -223,7 +223,7 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 	}
 	w.NoList = strings.Join(l.NoList, "; ")
 	blind(&r, l.NoList)
-	fl.report, fl.reads = r, l.Reads
+	fl.report, fl.Reads = r, l.Reads
 	for _, a := range r.Agents {
 		o := w.Observed[a.Name]
 		o.State = contract.State(a.State)
@@ -231,13 +231,13 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 			o.Why = a.Why
 		}
 		var tx string
-		if b, err := bound.Read(fl.dirs, fl.f.Project, a.Name); err == nil && b.SessionID != "" {
+		if b, err := bound.Read(fl.Dirs, fl.Roster.Project, a.Name); err == nil && b.SessionID != "" {
 			o.Session, tx = b.SessionID, b.Transcript
 			o.Home, o.BoundTranscript = b.Home, b.Transcript
 			if b.Source == bound.SourceAdoptClosed {
 				o.Transcript = b.Transcript
 			}
-		} else if s, err := readLaunched(fl.dirs, fl.f.Project, a.Name); err == nil {
+		} else if s, err := readLaunched(fl.Dirs, fl.Roster.Project, a.Name); err == nil {
 			o.Session = s
 		}
 		if o.Session != "" {
@@ -247,7 +247,7 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 			var unread []string
 			o.Holding, unread = state.HoldersRead(l.Reads, o.Session, proc.Alive)
 			o.HoldersUnread = strings.Join(unread, "; ")
-			if b, err := bound.Read(fl.dirs, fl.f.Project, a.Name); err == nil && b.PID != nil {
+			if b, err := bound.Read(fl.Dirs, fl.Roster.Project, a.Name); err == nil && b.PID != nil {
 				o.OwnPID = *b.PID
 			}
 		}
@@ -284,12 +284,12 @@ func paneOf(o plan.Observed, listErr error) (spec.Holding, error) {
 // idle at its prompt with the request delivered; or refused over unsaved
 // work since it last went idle, so it is not asked again until it works.
 func (fl *crew) standingDown(o *plan.Observed, agent string) {
-	r, err := standdown.Read(fl.dirs, fl.f.Project, agent)
+	r, err := standdown.Read(fl.Dirs, fl.Roster.Project, agent)
 	if err != nil {
 		return
 	}
-	o.Settled = o.Held && o.State == contract.Idle && standdown.Delivered(fl.dirs, fl.f.Project, agent, r)
-	if at := standdown.RefusedAt(fl.dirs, fl.f.Project, agent, r); !at.IsZero() {
+	o.Settled = o.Held && o.State == contract.Idle && standdown.Delivered(fl.Dirs, fl.Roster.Project, agent, r)
+	if at := standdown.RefusedAt(fl.Dirs, fl.Roster.Project, agent, r); !at.IsZero() {
 		o.Refusal = true
 		o.StoodDownRefused = o.IdleSince.IsZero() || !at.Before(o.IdleSince)
 	}
@@ -299,7 +299,7 @@ func (fl *crew) standingDown(o *plan.Observed, agent string) {
 // project's cap, its kind's max and its team's share.
 func (fl *crew) countOutside(w *plan.World, agent string) {
 	w.Fleet.Running++
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		if a.Name != agent {
 			continue
 		}

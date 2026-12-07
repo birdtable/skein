@@ -91,13 +91,13 @@ func configHomeLine(env map[string]string) string {
 // two watches; an unchanged one is left, and run again when the binary is
 // newer than the watch it runs or it does not run.
 func loadWatch(ctx context.Context, fl *crew, this bool) int {
-	if code := watchBinary(fl.dirs, this); code != 0 {
+	if code := watchBinary(fl.Dirs, this); code != 0 {
 		return code
 	}
-	label := watchLabel(fl.f.Project)
-	path, unit, err := watchAgent(fl.dirs, fl.f)
+	label := watchLabel(fl.Roster.Project)
+	path, unit, err := watchAgent(fl.Dirs, fl.Roster)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not tell where %s's watch unit goes: %v", fl.f.Project, err))
+		return ending.As(ending.Failed, ui.Die("could not tell where %s's watch unit goes: %v", fl.Roster.Project, err))
 	}
 	l := launchd()
 	job, err := l.State(ctx, label)
@@ -115,15 +115,15 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if have, err := os.ReadFile(path); err != nil || !bytes.Equal(have, l.Unit(unit)) { //nolint:gosec // the person's own LaunchAgents
 		changed = true
 		con.Change("write %s  runs skein up --apply --watch at login, and again if it dies", ui.Name(path))
-		con.Info("%s", con.Note(configHomeLine(launchdEnv(fl.dirs))))
+		con.Info("%s", con.Note(configHomeLine(launchdEnv(fl.Dirs))))
 		if job.Installed {
 			con.Change("unload %s  its %s changed", label, unitWord())
 		}
 	}
-	switch why := stale(fl.dirs, fl.f.Project, job); {
+	switch why := stale(fl.Dirs, fl.Roster.Project, job); {
 	case !job.Installed || changed:
 		con.Change("load %s  at login, and now", label)
-		con.Info("%s", con.Note(loginItemLine(fl.f.Project)))
+		con.Info("%s", con.Note(loginItemLine(fl.Roster.Project)))
 		if err := l.Install(ctx, unit); err != nil {
 			return ui.Die("could not load %s: %v", label, err)
 		}
@@ -135,8 +135,8 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	default:
 		con.Info("%s", con.Note(label+" is loaded and its watch runs, unchanged"))
 	}
-	log, _ := projectFile(fl.dirs, fl.f.Project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
-	return ui.End(ui.Done(fmt.Sprintf("%s's watch runs under %s, logging to %s; %s stops it", fl.f.Project, hostName(), log,
+	log, _ := projectFile(fl.Dirs, fl.Roster.Project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
+	return ui.End(ui.Done(fmt.Sprintf("%s's watch runs under %s, logging to %s; %s stops it", fl.Roster.Project, hostName(), log,
 		names.Expand(names.Tool+" {down} --apply"))))
 }
 

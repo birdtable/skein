@@ -17,6 +17,24 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
+// The words more than one dialect writes.
+const (
+	sqlText    = "TEXT"
+	sqlInteger = "INTEGER"
+	sqlBigint  = "BIGINT"
+	notNull    = " NOT NULL"
+)
+
+// createIndex is ix's CREATE INDEX on t, UNIQUE where it is, its columns
+// as names writes them.
+func createIndex(t record.Table, ix record.Index, names func([]string) string) string {
+	unique := ""
+	if ix.Unique {
+		unique = "UNIQUE "
+	}
+	return "CREATE " + unique + "INDEX " + ix.Name + " ON " + t.Name + " (" + names(ix.Columns) + ");"
+}
+
 // A Dialect writes one SQL dialect's statements for a table.
 type Dialect interface {
 	// Table is t's CREATE TABLE statement, with those of fks that it
@@ -66,12 +84,13 @@ func Render(d Dialect, tables []record.Table) (string, error) {
 const GoldenDir = "schema/ddl/testdata"
 
 // Goldens is every table of the record schema as each dialect writes it, by
-// the golden file's name under GoldenDir: sqlite.sql and postgres.sql. A
-// column, a type, a key, an index or a CHECK list that changes is a diff of
-// these files in review.
+// the golden file's name under GoldenDir: sqlite.sql, postgres.sql and
+// duckdb.sql, and references.sql, the query of each relation DuckDB holds
+// no key for (References). A column, a type, a key, an index or a CHECK
+// list that changes is a diff of these files in review.
 func Goldens() (map[string]string, error) {
-	out := map[string]string{}
-	for name, d := range map[string]Dialect{"sqlite.sql": SQLite, "postgres.sql": Postgres} {
+	out := map[string]string{"references.sql": renderReferences(record.Tables())}
+	for name, d := range map[string]Dialect{"sqlite.sql": SQLite, "postgres.sql": Postgres, "duckdb.sql": DuckDB} {
 		s, err := Render(d, record.Tables())
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)

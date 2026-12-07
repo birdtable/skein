@@ -7,8 +7,8 @@ project	text	yes	0
 agent	text	yes	0
 runtime	text	yes	0
 runtime_version	text	yes	0
-started_at	integer	no	0
-ended_at	integer	yes	0
+started_at	time	no	0
+ended_at	time	yes	0
 end	text	yes	0
 exit	integer	yes	0
 transcript_path	text	yes	0
@@ -16,4 +16,4 @@ transcript_digest	text	yes	0
 source_id	integer	no	0
 # not in 12.2: the record adds them
 native	json	yes	0
-disputed	integer	no	0
+disputed	bool	no	0

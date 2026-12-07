@@ -15,9 +15,9 @@ import (
 //
 // In the subset, and used: window functions, CASE, COALESCE, ||, UNION ALL,
 // ON CONFLICT DO UPDATE and DO NOTHING, RETURNING, IS NOT DISTINCT FROM, and
-// named parameters as @name. Every *_at column is an integer of
-// milliseconds, so no date function is needed: days are divided out of the
-// integer.
+// named parameters as @name. Every *_at column is a time, which both
+// dialects hold as integer milliseconds, so no date function is needed:
+// days are divided out of the integer.
 
 // A word is one thing outside the subset: what the error calls it, and
 // the pattern that finds it, a keyword matched whole and in any case.

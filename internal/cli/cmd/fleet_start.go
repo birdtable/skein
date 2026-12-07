@@ -30,19 +30,19 @@ import (
 // They are marked taken once its launch is recorded, and mark is the
 // inbox line they run to, which its bind delivers only what came after.
 func (fl *crew) wake(project, agent string) (wake string, mark int) {
-	notes, mark, err := inbox.Held(fl.dirs, project, agent)
-	if err != nil || len(notes) == 0 || talk.Withholds(fl.dirs, project, agent, notes, fleetNow()) {
+	notes, mark, err := inbox.Held(fl.Dirs, project, agent)
+	if err != nil || len(notes) == 0 || talk.Withholds(fl.Dirs, project, agent, notes, fleetNow()) {
 		return "", 0
 	}
 	for _, n := range notes {
 		if n.Hold != "" && !con.DryRun() {
-			_ = ledger.Append(fl.dirs, ledger.ReleasedLine(fleetNow(), project, agent, n.ID, fleetNow().Sub(n.At))) //nolint:errcheck // the note is delivered either way
+			_ = ledger.Append(fl.Dirs, ledger.ReleasedLine(fleetNow(), project, agent, n.ID, fleetNow().Sub(n.At))) //nolint:errcheck // the note is delivered either way
 		}
 	}
-	if fl.taken == nil {
-		fl.taken = map[string]int{}
+	if fl.Taken == nil {
+		fl.Taken = map[string]int{}
 	}
-	fl.taken[agent] = mark
+	fl.Taken[agent] = mark
 	return strings.TrimSpace(inbox.Wake(notes)), mark
 }
 
@@ -50,35 +50,35 @@ func (fl *crew) wake(project, agent string) (wake string, mark int) {
 // launcher makes its own on its own machine, so none is read here.
 func (fl *crew) folderThere(dir, agent string) bool {
 	st, err := os.Stat(dir)
-	return lifecycle.Remote(fl.l, agent) || (err == nil && st.IsDir())
+	return lifecycle.Remote(fl.Launcher, agent) || (err == nil && st.IsDir())
 }
 
 // startDir is the folder a starts in: its own, and for an instance one of
 // its own too (#3584).
 func (fl *crew) startDir(a plan.Agent) (string, error) {
 	if a.Instance {
-		return lifecycle.ThrowawayDir(fl.dirs, fl.f.Project, fl.f.Home, a.Name, a.Kind, a.Effective.Limits.Worktree)
+		return lifecycle.ThrowawayDir(fl.Dirs, fl.Roster.Project, fl.Roster.Home, a.Name, a.Kind, a.Effective.Limits.Worktree)
 	}
-	ag, _ := fl.f.Agent(a.Name)
-	return fl.f.AgentDir(fl.dirs, ag)
+	ag, _ := fl.Roster.Agent(a.Name)
+	return fl.Roster.AgentDir(fl.Dirs, ag)
 }
 
 // spec writes a's settings and MCP files and returns its start's spec: the
 // launch line, from config.Effective alone.
 func (fl *crew) spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
-	f, e := fl.f, a.Effective
+	f, e := fl.Roster, a.Effective
 	dir, err := fl.startDir(a)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
-	scratch, tmp, err := lifecycle.AgentFolders(fl.dirs, f.Project, a.Name, os.MkdirAll, dir, a.Instance)
+	scratch, tmp, err := lifecycle.AgentFolders(fl.Dirs, f.Project, a.Name, os.MkdirAll, dir, a.Instance)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
 	if !fl.folderThere(dir, a.Name) {
 		return spec.StartSpec{}, fmt.Errorf("its folder %s is not there: %s prints the line that makes it", dir, "skein setup")
 	}
-	sd, err := agentState(fl.dirs, f.Project, a.Name)
+	sd, err := agentState(fl.Dirs, f.Project, a.Name)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
@@ -86,7 +86,7 @@ func (fl *crew) spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	// request still here was asked of a run that ended. A resume keeps the
 	// session id the request names, and its Stop hook told the new run to
 	// stand down.
-	if err := standdown.Clear(fl.dirs, f.Project, a.Name); err != nil {
+	if err := standdown.Clear(fl.Dirs, f.Project, a.Name); err != nil {
 		return spec.StartSpec{}, fmt.Errorf("clearing the stand-down asked of its last run: %w", err)
 	}
 	if err := os.MkdirAll(sd, 0o700); err != nil {
@@ -104,7 +104,7 @@ func (fl *crew) spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if e.SubagentModel != "" {
 		env["CLAUDE_CODE_SUBAGENT_MODEL"] = e.SubagentModel
 	}
-	addDirs, err := f.AddDirs(fl.dirs, e.AddDirs)
+	addDirs, err := f.AddDirs(fl.Dirs, e.AddDirs)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}
@@ -116,7 +116,7 @@ func (fl *crew) spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 		s.Prompt = e.StartPrompt
 	}
 	s.Wake, s.WakeMark = fl.wake(f.Project, a.Name)
-	if pd, _, err := startPlugin(fl.dirs); err == nil {
+	if pd, _, err := startPlugin(fl.Dirs); err == nil {
 		if _, err := os.Stat(filepath.Join(pd, ".claude-plugin", "plugin.json")); err != nil {
 			return spec.StartSpec{}, fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
 		}

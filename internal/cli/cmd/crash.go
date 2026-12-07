@@ -23,7 +23,7 @@ func (fl *crew) observeCrash(w *plan.World) {
 	if len(dead) == 0 {
 		return
 	}
-	info := machineInfo(fl.dirs.State)
+	info := machineInfo(fl.Dirs.State)
 	if info.Boot == nil {
 		w.BootUnread = "the machine's boot time was not read"
 		for _, u := range info.Unread {
@@ -34,7 +34,7 @@ func (fl *crew) observeCrash(w *plan.World) {
 		return
 	}
 	w.Boot = *info.Boot
-	lines, _, err := ledger.Read(fl.dirs, fl.f.Project)
+	lines, _, err := ledger.Read(fl.Dirs, fl.Roster.Project)
 	if err != nil {
 		return
 	}
@@ -55,7 +55,7 @@ func (fl *crew) observeCrash(w *plan.World) {
 						from = t
 					}
 				}
-				rd, rdErr = spool.Between(fl.dirs, fl.f.Project, from, now)
+				rd, rdErr = spool.Between(fl.Dirs, fl.Roster.Project, from, now)
 			}
 			o.EndSeen = endSeen(rd, rdErr, name, o.RanAt)
 		}

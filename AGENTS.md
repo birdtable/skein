@@ -108,8 +108,9 @@ run).
   and every route's answer over the fixtures. `task goldens-check` is the gate: the same packages
   (`GOLDEN_PKGS`) compare with `SKEIN_GOLDEN` emptied and a `git diff --exit-code` over the golden
   folders fails naming a file that moved; it never writes.
-- `task schema-ddl` writes the record schema's DDL, both dialects, into `schema/ddl/testdata`
-  (`sqlite.sql`, `postgres.sql`), and `task goldens` runs it too. `goldens-check` compares them
+- `task schema-ddl` writes the record schema's DDL, each dialect, into `schema/ddl/testdata`
+  (`sqlite.sql`, `postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
+  checks it where DuckDB holds no key), and `task goldens` runs it too. `goldens-check` compares them
   (`TestGolden`) and runs the generator's `-check`, which renders in memory, writes nothing and
   fails naming a stale file and its first differing line (#1572).
   `postgres-expected.sql` and `schema/record`'s column files stay the separate check of the
@@ -351,6 +352,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
 ## Repo orientation
 
     cmd/skein/             main
+    cmd/skein-engine/      a second program: listens on a socket in skein's state folder,
+                           answers "are you up" with the contract version, stops on a signal
+    internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
                            the go-console session every command prints through (#3460)
@@ -369,10 +373,12 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
     internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of database/sql and the driver; Open, Identify, Reader, Round
+                           importer of the SQLite driver; Open, Identify, Reader, Round
                            under its version's lock, a savepoint per source, one file per schema
                            version, an older one's copied, never written (#375); sql.go holds every statement;
                            Feeder, the feeders' store: Resume, Note, and Flush as one round
+    internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
+                           autoload off; with internal/index, the only importer of database/sql
     internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
                            an L0 leaf, so the parser and the index never import each other
     internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the

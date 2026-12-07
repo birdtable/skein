@@ -2,6 +2,7 @@ package ddl_test
 
 import (
 	"database/sql"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -83,9 +84,16 @@ func TestForeignKeysAreEnforced(t *testing.T) {
 	}
 }
 
+// firstAllowed is the first word of a CHECK's IN list.
+var firstAllowed = regexp.MustCompile(`IN \('([^']*)'`)
+
+// aMinute is a minute's start, 14 November 2023 22:13 UTC, in milliseconds.
+const aMinute int64 = 1699999980000
+
 // row is a row of tb: set's values, and a value of its type for every
-// other column that may not be NULL and has no DEFAULT. An integer is a
-// time in milliseconds, which every range CHECK on a time takes.
+// other column that may not be NULL and has no DEFAULT: text the first
+// word its CHECK's list allows, or else x, and an integer and a time a
+// minute's start in milliseconds, which every CHECK on a time takes.
 func row(tb record.Table, set map[string]any) (cols []string, args []any) {
 	for _, c := range tb.Columns {
 		v, ok := set[c.Name]
@@ -93,8 +101,11 @@ func row(tb record.Table, set map[string]any) (cols []string, args []any) {
 			continue
 		}
 		if !ok {
-			v = map[record.Type]any{record.Text: "x", record.JSON: "{}", record.Integer: 1700000000000,
-				record.Real: 0.0, record.Blob: []byte{0}}[c.Type]
+			v = map[record.Type]any{record.Text: "x", record.JSON: "{}", record.Integer: aMinute, record.Time: aMinute,
+				record.Real: 0.0, record.Decimal: 0.0, record.Blob: []byte{0}, record.Bool: 0, record.TextList: "[]"}[c.Type]
+		}
+		if m := firstAllowed.FindStringSubmatch(c.Check); !ok && m != nil && c.Type == record.Text {
+			v = m[1]
 		}
 		cols, args = append(cols, `"`+c.Name+`"`), append(args, v)
 	}
@@ -139,6 +150,16 @@ func TestEveryRelationIsAForeignKey(t *testing.T) {
 		if got := strings.Count(src, " DEFERRABLE INITIALLY DEFERRED"); got != want {
 			t.Errorf("%s defers %d keys of %d", d.name, got, want)
 		}
+	}
+	duck, err := ddl.Render(ddl.DuckDB, record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(duck, " REFERENCES ") || strings.Contains(duck, "FOREIGN KEY") {
+		t.Error("DuckDB writes a foreign key, which it would check at each statement, never at commit")
+	}
+	if got := len(ddl.References(record.Tables())); got != want {
+		t.Errorf("References are %d queries, for %d keys", got, want)
 	}
 	for _, k := range ddl.ForeignKeys(record.Tables()) {
 		if !slices.Equal(k.RefColumns, record.PrimaryKeys[k.Ref]) {

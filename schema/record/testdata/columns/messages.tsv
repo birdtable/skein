@@ -3,9 +3,9 @@ action_id	text	no	1
 from_session_id	text	yes	0
 to_session_id	text	yes	0
 to_channel	text	yes	0
-delivered_at	integer	yes	0
-answered_at	integer	yes	0
+delivered_at	time	yes	0
+answered_at	time	yes	0
 bytes	integer	no	0
-held	integer	no	0
+held	bool	no	0
 thread	text	yes	0
 native	json	yes	0

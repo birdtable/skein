@@ -17,7 +17,6 @@ report.go formation.ParseDuration
 report.go formation.Runs
 report.go gitread.DefaultBranch
 report.go inbox.Pending
-report.go inbox.Post
 report.go inbox.WaitingFor
 report.go machine.Config
 report.go machine.Config
@@ -27,6 +26,5 @@ report.go machine.ReadConfig
 report.go runlog.ReadAll
 report.go runlog.Source
 report.go runlog.SourceWith
-report.go spool.Append
 report.go spool.Between
 report.go spool.Read

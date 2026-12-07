@@ -24,7 +24,7 @@ func init() {
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "seq", Type: Integer, Note: "the line's place in its machine's ledger"},
-			{Name: "at", Type: Integer},
+			{Name: "at", Type: Time},
 			{Name: "project", Type: Text, Nullable: true, Note: "NULL for the machine's scope"},
 			{Name: "agent", Type: Text, Nullable: true},
 			{Name: "run_id", Type: Text, Nullable: true},
@@ -47,7 +47,7 @@ func init() {
 		Note: "one ledger head published outside (PR-35); empty",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
-			{Name: "anchored_at", Type: Integer},
+			{Name: "anchored_at", Type: Time},
 			{Name: "seq", Type: Integer, Note: "the head's place in the machine's ledger"},
 			{Name: "hash", Type: Blob, Note: "the head's hash"},
 			{Name: "anchor_kind", Type: Text,
@@ -65,7 +65,7 @@ func init() {
 			{Name: "field", Type: Text, Nullable: true, Note: "NULL where the whole entity went"},
 			{Name: "why", Type: Text, Note: "a code, never text"},
 			{Name: "by", Type: Text, Note: "a person's role"},
-			{Name: "at", Type: Integer},
+			{Name: "at", Type: Time},
 			{Name: "kept", Type: Text, Check: "kept IN ('digest', 'pointer', 'nothing')"},
 			{Name: "ledger_machine", Type: Text, Note: "the machine whose ledger line recorded it"},
 			{Name: "ledger_seq", Type: Integer, Note: "the ledger line that recorded it"},

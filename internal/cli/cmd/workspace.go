@@ -89,7 +89,7 @@ func cloneURL(repo string) string { return "https://github.com/" + repo }
 // agents get their folders as they are admitted. An instance's folder is
 // its kind's, and is not decided here.
 func folders(ctx context.Context, fl *crew, p *plan.Plan) {
-	home, err := fl.f.HomeDir(fl.dirs)
+	home, err := fl.Roster.HomeDir(fl.Dirs)
 	if err != nil {
 		return
 	}
@@ -103,7 +103,7 @@ func folders(ctx context.Context, fl *crew, p *plan.Plan) {
 	}
 	logins := doctor.NewReach(readAccess)
 	for _, act := range p.Actions {
-		if act.Starts() && lifecycle.Remote(fl.l, act.Agent) {
+		if act.Starts() && lifecycle.Remote(fl.Launcher, act.Agent) {
 			out = append(out, fl.remoteFolder(act)...)
 			continue
 		}
@@ -142,12 +142,12 @@ func folders(ctx context.Context, fl *crew, p *plan.Plan) {
 // folder is not read. The workspace it names is provided, so the start that
 // follows has it.
 func (fl *crew) remoteFolder(act plan.Action) []plan.Action {
-	ag, ok := fl.f.Agent(act.Agent)
+	ag, ok := fl.Roster.Agent(act.Agent)
 	if !ok {
 		return []plan.Action{act}
 	}
-	on := lifecycle.OnWhich(fl.l, act.Agent)
-	w := workspace.Workspace{Project: fl.f.Project, Agent: ag.Name, Repo: ag.Repo, Branch: branchOf(ag)}
+	on := lifecycle.OnWhich(fl.Launcher, act.Agent)
+	w := workspace.Workspace{Project: fl.Roster.Project, Agent: ag.Name, Repo: ag.Repo, Branch: branchOf(ag)}
 	reason := fmt.Sprintf("%s makes %s's folder from %s on %s when it starts", on.Name(), ag.Name, ag.Repo, w.Branch)
 	return []plan.Action{{Do: plan.Worktree, Agent: act.Agent, Kind: act.Kind, Reason: reason, Workspace: &w}, act}
 }
@@ -159,12 +159,12 @@ func (fl *crew) addDirClones(act plan.Action, home string) []*workspace.Clone {
 		return nil
 	}
 	var out []*workspace.Clone
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		if a.Name != act.Agent {
 			continue
 		}
 		for _, d := range a.Effective.AddDirs {
-			p, err := fl.f.AddDir(fl.dirs, d)
+			p, err := fl.Roster.AddDir(fl.Dirs, d)
 			repo := cloneOf(home, p)
 			if err != nil || repo == "" {
 				continue
@@ -180,30 +180,30 @@ func (fl *crew) addDirClones(act plan.Action, home string) []*workspace.Clone {
 // folder is what act's agent's folder needs, nothing for an action that is
 // not a start.
 func (fl *crew) folder(ctx context.Context, act plan.Action, agents string) lifecycle.Need {
-	ag, ok := fl.f.Agent(act.Agent)
+	ag, ok := fl.Roster.Agent(act.Agent)
 	if !act.Starts() || !ok {
 		return lifecycle.Need{}
 	}
-	w := lifecycle.Want{Project: fl.f.Project, Agent: ag.Name, Repo: ag.Repo, Branch: branchOf(ag), Agents: agents, Adopted: ag.Dir != "", URL: cloneURL(ag.Repo)}
+	w := lifecycle.Want{Project: fl.Roster.Project, Agent: ag.Name, Repo: ag.Repo, Branch: branchOf(ag), Agents: agents, Adopted: ag.Dir != "", URL: cloneURL(ag.Repo)}
 	var err error
-	if w.Dir, err = fl.f.AgentDir(fl.dirs, ag); err != nil {
+	if w.Dir, err = fl.Roster.AgentDir(fl.Dirs, ag); err != nil {
 		return lifecycle.Need{}
 	}
 	if ag.Repo != "" {
-		if w.Main, err = fl.f.CloneDir(fl.dirs, ag.Repo); err != nil {
+		if w.Main, err = fl.Roster.CloneDir(fl.Dirs, ag.Repo); err != nil {
 			return lifecycle.Need{}
 		}
 	}
-	return lifecycle.Decide(ctx, folderReads, w, fl.now())
+	return lifecycle.Decide(ctx, folderReads, w, fl.Now())
 }
 
 // provide makes w: by the agent's launcher where its Caps make the folder,
 // else as a git worktree. A w planned before its clone was there is
 // decided again now that it is.
 func (fl *crew) provide(ctx context.Context, w workspace.Workspace) error {
-	if w.Base.Name == "" && !lifecycle.Remote(fl.l, w.Agent) {
+	if w.Base.Name == "" && !lifecycle.Remote(fl.Launcher, w.Agent) {
 		n := lifecycle.Decide(ctx, folderReads, lifecycle.Want{Project: w.Project, Agent: w.Agent, Repo: w.Repo, Main: w.Main, Dir: w.Dir,
-			Branch: w.Branch, Agents: filepath.Dir(w.Dir)}, fl.now())
+			Branch: w.Branch, Agents: filepath.Dir(w.Dir)}, fl.Now())
 		switch {
 		case n.Blocked != "":
 			return errors.New(n.Blocked)
@@ -212,7 +212,7 @@ func (fl *crew) provide(ctx context.Context, w workspace.Workspace) error {
 		}
 		w = *n.Make
 	}
-	if _, err := lifecycle.Provide(ctx, fl.l, w); !errors.Is(err, spec.ErrNotSupported) {
+	if _, err := lifecycle.Provide(ctx, fl.Launcher, w); !errors.Is(err, spec.ErrNotSupported) {
 		return err
 	}
 	if GitWrite == nil {

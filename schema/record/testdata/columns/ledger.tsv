@@ -1,7 +1,7 @@
 # name	type	nullable	key
 machine	text	no	1
 seq	integer	no	2
-at	integer	no	0
+at	time	no	0
 project	text	yes	0
 agent	text	yes	0
 run_id	text	yes	0

@@ -10,9 +10,10 @@ import (
 
 // Postgres is the second dialect of the same data:
 // what a shared store creates from the definitions SQLite's tables come
-// from. Integers are BIGINT, reals DOUBLE PRECISION, blobs BYTEA, and text
-// and JSON are TEXT in both dialects, never JSONB: extraction goes through
-// the helper views. A table's single integer key named id is a surrogate,
+// from. Integers are BIGINT, reals DOUBLE PRECISION, blobs BYTEA, and text,
+// JSON and a list are TEXT in both dialects, never JSONB: extraction goes
+// through the helper views. A time, a bool and an amount are as SQLite
+// keeps them: BIGINT milliseconds, BIGINT 0 or 1 and DOUBLE PRECISION. A table's single integer key named id is a surrogate,
 // BIGINT GENERATED ALWAYS AS IDENTITY. No SQLite word is written: no
 // STRICT, no WITHOUT ROWID, and a CHECK's GLOB becomes the anchored
 // regular expression it means. A column whose name PostgreSQL reserves is
@@ -24,16 +25,17 @@ var Postgres Dialect = postgres{}
 // postgres writes PostgreSQL's statements.
 type postgres struct{}
 
-// pgText is text in PostgreSQL, and JSON with it: never JSONB.
-const pgText = "TEXT"
-
 // postgresTypes are the record's types as PostgreSQL names them.
 var postgresTypes = map[record.Type]string{
-	record.Text:    pgText,
-	record.JSON:    pgText,
-	record.Integer: "BIGINT",
-	record.Real:    "DOUBLE PRECISION",
-	record.Blob:    "BYTEA",
+	record.Text:     sqlText,
+	record.JSON:     sqlText,
+	record.Integer:  sqlBigint,
+	record.Real:     "DOUBLE PRECISION",
+	record.Blob:     "BYTEA",
+	record.Time:     sqlBigint,
+	record.Bool:     sqlBigint,
+	record.Decimal:  "DOUBLE PRECISION",
+	record.TextList: sqlText,
 }
 
 // Table is t's CREATE TABLE: each column with its type, an identity for
@@ -54,13 +56,13 @@ func (postgres) Table(t record.Table, _ []ForeignKey) (string, error) {
 			line += " GENERATED ALWAYS AS IDENTITY"
 		}
 		if !c.Nullable {
-			line += " NOT NULL"
+			line += notNull
 		}
 		if c.Default != nil {
 			line += " DEFAULT " + *c.Default
 		}
-		if c.Check != "" {
-			line += " CHECK (" + pgCheck(c.Check) + ")"
+		if check := boolCheck(c, pgName(c.Name)); check != "" {
+			line += " CHECK (" + pgCheck(check) + ")"
 		}
 		lines = append(lines, line)
 	}
@@ -72,11 +74,7 @@ func (postgres) Table(t record.Table, _ []ForeignKey) (string, error) {
 
 // Index is ix's CREATE INDEX on t, UNIQUE where it is.
 func (postgres) Index(t record.Table, ix record.Index) string {
-	unique := ""
-	if ix.Unique {
-		unique = "UNIQUE "
-	}
-	return "CREATE " + unique + "INDEX " + ix.Name + " ON " + t.Name + " (" + pgNames(ix.Columns) + ");"
+	return createIndex(t, ix, pgNames)
 }
 
 // Keys are each of fks as an ALTER TABLE, written once every table is.

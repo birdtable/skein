@@ -15,14 +15,14 @@ import (
 // adopted parent runs in is read off its own transcript, since nothing of
 // skein's set it.
 func (fl *crew) inbound() []string {
-	dirs := make([]string, 0, len(fl.homes))
-	for _, h := range fl.homes {
+	dirs := make([]string, 0, len(fl.Homes))
+	for _, h := range fl.Homes {
 		dirs = append(dirs, h.Dir)
 	}
-	cands, _ := candidates(fl.dirs, fl.f)
+	cands, _ := candidates(fl.Dirs, fl.Roster)
 	live := map[string]plan.LiveMode{}
-	for _, a := range fl.agents {
-		o := fl.world.Observed[a.Name]
+	for _, a := range fl.Agents {
+		o := fl.World.Observed[a.Name]
 		if !o.Adopted {
 			continue
 		}
@@ -33,8 +33,8 @@ func (fl *crew) inbound() []string {
 			}
 		}
 	}
-	out := append(plan.Bypassing(fl.agents), plan.Inbound(fl.agents, fl.world.Observed, live)...)
-	return append(out, plan.NoChannel(fl.agents, spec.Channel.Warning(fl.tree.Machine.NotifyURL()))...)
+	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
+	return append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's
@@ -47,15 +47,15 @@ func (fl *crew) untrustedStarts(ctx context.Context, p plan.Plan) []string {
 		if !act.Starts() || act.Home == "" {
 			continue
 		}
-		i := slices.IndexFunc(fl.agents, func(a plan.Agent) bool { return a.Name == act.Agent })
+		i := slices.IndexFunc(fl.Agents, func(a plan.Agent) bool { return a.Name == act.Agent })
 		if i < 0 {
 			continue
 		}
-		dir, err := fl.startDir(fl.agents[i])
+		dir, err := fl.startDir(fl.Agents[i])
 		if err != nil {
 			continue
 		}
-		if root := untrustedIn(ctx, GitRead, fl.homes, act.Home, dir); root != "" {
+		if root := untrustedIn(ctx, GitRead, fl.Homes, act.Home, dir); root != "" {
 			if why := fl.writeRefusal(act.Home); why != "" {
 				out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: --apply refuses this start, since %s", act.Agent, act.Home, root, why))
 				continue
@@ -71,19 +71,19 @@ func (fl *crew) untrustedStarts(ctx context.Context, p plan.Plan) []string {
 // entry that can't be placed refuses the start itself, in spec.
 func (fl *crew) adds(ctx context.Context) func(agent, home string) (root string, dirs []string) {
 	return func(agent, home string) (root string, dirs []string) {
-		i := slices.IndexFunc(fl.agents, func(a plan.Agent) bool { return a.Name == agent })
+		i := slices.IndexFunc(fl.Agents, func(a plan.Agent) bool { return a.Name == agent })
 		if i < 0 {
 			return "", nil
 		}
-		dirs, err := fl.f.AddDirs(fl.dirs, fl.agents[i].Effective.AddDirs)
+		dirs, err := fl.Roster.AddDirs(fl.Dirs, fl.Agents[i].Effective.AddDirs)
 		if err != nil {
 			dirs = nil
 		}
-		if scratch, err := fl.dirs.Scratch(fl.f.Project, agent); err == nil {
+		if scratch, err := fl.Dirs.Scratch(fl.Roster.Project, agent); err == nil {
 			dirs = append(dirs, scratch)
 		}
-		if dir, err := fl.startDir(fl.agents[i]); err == nil {
-			root = untrustedIn(ctx, GitRead, fl.homes, home, dir)
+		if dir, err := fl.startDir(fl.Agents[i]); err == nil {
+			root = untrustedIn(ctx, GitRead, fl.Homes, home, dir)
 		}
 		return root, dirs
 	}
@@ -109,7 +109,7 @@ func (fl *crew) trustWrite(label, root string) string {
 // has, which writes nothing.
 func (fl *crew) homeWrites(ctx context.Context, p plan.Plan) []string {
 	rt := fl.deps(nil).Runtime //nolint:contextcheck // only the runtime is read here: nothing is woken
-	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal), plan.Unaccepted(ctx, rt, p, fl.agents), fl.homeDiffers(p))
+	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal), plan.Unaccepted(ctx, rt, p, fl.Agents), fl.homeDiffers(p))
 }
 
 // actingAs says, once, which caller each remote launcher has skein act as,
@@ -124,7 +124,7 @@ func (fl *crew) actingAs(ctx context.Context, p plan.Plan) []string {
 		return nil
 	}
 	var out []string
-	for _, a := range lifecycle.Actors(fl.l) {
+	for _, a := range lifecycle.Actors(fl.Launcher) {
 		line, err := a.ActsAs(ctx)
 		if err != nil {
 			line = "the caller skein acts as was not read: " + err.Error()

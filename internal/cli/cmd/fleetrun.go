@@ -59,17 +59,17 @@ func run(o RunOptions) int {
 	if fl == nil {
 		return code
 	}
-	if !slices.Contains(fl.tree.Kinds(), o.Kind) || slices.Contains(fl.tree.Agents(), o.Kind) {
-		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.f.Project, o.Kind))
+	if !slices.Contains(fl.Tree.Kinds(), o.Kind) || slices.Contains(fl.Tree.Agents(), o.Kind) {
+		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.Roster.Project, o.Kind))
 	}
-	e, err := fl.tree.Resolve(o.Kind)
+	e, err := fl.Tree.Resolve(o.Kind)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
 	name := o.Kind + "-" + hex4()
 	parent := caller()
 	in := instance{Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
-	if a, ok := fl.f.Agent(parent); ok {
+	if a, ok := fl.Roster.Agent(parent); ok {
 		in.Team = a.Team
 	} else {
 		in.Parent = ""
@@ -78,15 +78,15 @@ func run(o RunOptions) int {
 	if why == "" {
 		why = "no task given; its start prompt"
 	}
-	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.f.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
+	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.Roster.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
 	try := func(ctx context.Context) (bool, string, error) {
 		fl.read(ctx)
 		only(fl, name)
-		fl.agents = append(fl.agents, inst)
-		fl.world.Agents = fl.agents
-		p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+		fl.Agents = append(fl.Agents, inst)
+		fl.World.Agents = fl.Agents
+		p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 		if p.Unread != "" {
 			return false, p.Unread, fmt.Errorf("%s", p.Unread)
 		}
@@ -104,22 +104,22 @@ func run(o RunOptions) int {
 		if con.DryRun() {
 			return true, "dry run", nil
 		}
-		if err := ensurePlugin(fl.dirs); err != nil {
+		if err := ensurePlugin(fl.Dirs); err != nil {
 			return false, "", err
 		}
-		if err := registerFor(fl.dirs, fl.f); err != nil {
+		if err := registerFor(fl.Dirs, fl.Roster); err != nil {
 			return false, "", err
 		}
-		if err := writeInstance(fl.dirs, fl.f.Project, name, in); err != nil {
+		if err := writeInstance(fl.Dirs, fl.Roster.Project, name, in); err != nil {
 			return false, "", err
 		}
-		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.agents, fl.world.Observed, fl.deps(map[string]string{name: o.Task}))
+		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(map[string]string{name: o.Task})) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 		if len(res) == 1 && res[0].Err != "" {
 			return false, "", fmt.Errorf("%s", res[0].Err)
 		}
 		return true, "started", nil
 	}
-	try = eachInARound(fl.dirs, fl.f.Project, try)
+	try = eachInARound(fl.Dirs, fl.Roster.Project, try)
 	if con.DryRun() {
 		done, reason, err := try(ctx)
 		switch {
@@ -130,7 +130,7 @@ func run(o RunOptions) int {
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
-	runsFile, err := ledger.Path(fl.dirs)
+	runsFile, err := ledger.Path(fl.Dirs)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the ledger, which the wait watches: %v", err))
 	}
@@ -142,10 +142,10 @@ func run(o RunOptions) int {
 		return ending.As(ending.Failed, ui.Die("%s did not start: %v", name, err))
 	case expired && o.Wait > 0:
 		line := fmt.Sprintf("waited %s, %s", o.Wait, reason)
-		_ = ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
+		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s expired: %s", name, line))))
 	case expired:
-		_ = ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
+		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s refused: %s. --wait 30m queues it", name, reason))))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("started %s, reporting to %s", name, parentOr(in.Parent))))

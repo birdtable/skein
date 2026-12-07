@@ -78,7 +78,7 @@ var ReadLogin logins.Login
 // person's (R6). Each home is read once.
 func signedIn(fl *crew, p *plan.Plan) {
 	homes, lines := map[string]logins.Home{}, doctor.NewLines(ReadLogin)
-	for _, h := range fl.homes {
+	for _, h := range fl.Homes {
 		homes[h.Label] = logins.Home{Label: h.Label, Dir: h.Dir, Default: h.Default}
 	}
 	for i, act := range p.Actions {

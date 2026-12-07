@@ -49,19 +49,19 @@ func Park(ctx context.Context, o ParkOptions) int {
 		// The hold and the close land between two of a watch's rounds, never
 		// inside one: a round that read the hold missing and the session gone
 		// would start it again.
-		l, by, ok := roundLock(ctx, fl.dirs, fl.f.Project, parkLock())
+		l, by, ok := roundLock(ctx, fl.Dirs, fl.Roster.Project, parkLock())
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: "+by.Words(fl.now())+" held "+fl.f.Project+"'s round lock past "+parkLock().String())))
+			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: "+by.Words(fl.Now())+" held "+fl.Roster.Project+"'s round lock past "+parkLock().String())))
 		}
 		defer l.Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	if fl.read(ctx); ctx.Err() != nil {
 		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+parkWithin.String())))
 	}
-	if fl.world.Unread != "" {
-		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.world.Unread))
+	if fl.World.Unread != "" {
+		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
 	}
-	a := plan.Named(fl.agents, o.Name)
+	a := plan.Named(fl.Agents, o.Name)
 	if why := unparkable(fl, a); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
@@ -72,9 +72,9 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+a.Name+" --apply"))))
 	}
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "", fl.now())
+		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now())
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s parked, so nothing was closed: %v", a.Name, err))
@@ -89,7 +89,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	if err := fl.l.Close(context.WithoutCancel(ctx), fl.world.Observed[a.Name].Handle, time.Second); err != nil {
+	if err := fl.Launcher.Close(context.WithoutCancel(ctx), fl.World.Observed[a.Name].Handle, time.Second); err != nil {
 		_ = plan.LetGo(path, a.Name) //nolint:errcheck // the close's failure is what is said
 		return ui.Die("could not close %s: %v", a.Name, err)
 	}
@@ -97,22 +97,22 @@ func Park(ctx context.Context, o ParkOptions) int {
 	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
 	if age, unread := fl.unreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
-		_ = standdown.Clear(fl.dirs, fl.f.Project, a.Name) //nolint:errcheck // the park holds it down either way
+		_ = standdown.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
 	logStop(fl, a.Name, ledger.Parked, why)
 	stop, stopped := plan.PersonsStop(path, a.Name) // the park closed it, and a stop's hold stands
-	return ui.End(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.world, a), stop, stopped)))
+	return ui.End(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 
 // unparkable is why a can't be parked now, "" when it can: only a session
 // skein's launcher holds, idle at its prompt, read from Claude's own list.
 func unparkable(fl *crew, a plan.Agent) string {
-	o := fl.world.Observed[a.Name]
+	o := fl.World.Observed[a.Name]
 	_, unread := fl.unreadFor(a)
 	switch {
-	case fl.world.NoList != "":
-		return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", a.Name, fl.world.NoList)
+	case fl.World.NoList != "":
+		return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", a.Name, fl.World.NoList)
 	case o.Dead:
 		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+" --apply"))
 	case !o.Held && o.State.Running():
@@ -133,11 +133,11 @@ func unparkable(fl *crew, a plan.Agent) string {
 // the roster's standdown_unread_after: an agent idle at its prompt takes no
 // turn, so its hook never reads it. One with no time is never old.
 func (fl *crew) unreadFor(a plan.Agent) (time.Duration, bool) {
-	limit, ok := fl.f.StandDownUnreadLimit()
-	if !ok || a.AsleepAt.IsZero() || fl.world.Observed[a.Name].State != contract.Idle {
+	limit, ok := fl.Roster.StandDownUnreadLimit()
+	if !ok || a.AsleepAt.IsZero() || fl.World.Observed[a.Name].State != contract.Idle {
 		return 0, false
 	}
-	age := fl.now().Sub(a.AsleepAt)
+	age := fl.Now().Sub(a.AsleepAt)
 	return age, age >= limit
 }
 
@@ -145,14 +145,14 @@ func (fl *crew) unreadFor(a plan.Agent) (time.Duration, bool) {
 // then the close, in the round that planned it. A failed close lets the hold
 // go, and it runs on.
 func (fl *crew) park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), fl.now())
+		err = plan.HoldParked(path, a.Name, caller(), "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), fl.Now())
 	}
 	if err != nil {
 		return "", fmt.Errorf("holding it parked: %w", err)
 	}
-	if err := fl.l.Close(ctx, o.Handle, time.Second); err != nil {
+	if err := fl.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
 		_ = plan.LetGo(path, a.Name) //nolint:errcheck // the close's failure is what is said
 		return "", fmt.Errorf("closing it: %w", err)
 	}

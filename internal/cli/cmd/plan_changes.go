@@ -8,7 +8,7 @@ import (
 // since its start (#1766), and is the warnings for those it could not read.
 func (fl *crew) changes(p *plan.Plan) []string {
 	var unread []string
-	p.Changes, unread = plan.ConfigChanges(fl.world, fl.dirs)
+	p.Changes, unread = plan.ConfigChanges(fl.World, fl.Dirs)
 	return unread
 }
 

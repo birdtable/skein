@@ -39,13 +39,13 @@ func init() {
 			{Name: "url_hash", Type: Text, Nullable: true, Note: "a feed's URL, hashed; or else path"},
 			{Name: "offset", Type: Integer, Default: &sourcesZero, Check: `"offset" >= 0`},
 			{Name: "size", Type: Integer, Default: &sourcesZero},
-			{Name: "first_read_at", Type: Integer, Check: "first_read_at BETWEEN 1000000000000 AND 100000000000000"},
-			{Name: "last_read_at", Type: Integer},
-			{Name: "gone_at", Type: Integer, Nullable: true, Note: "swept, or its inode reused; the row stays"},
+			{Name: "first_read_at", Type: Time, Check: "first_read_at BETWEEN 1000000000000 AND 100000000000000"},
+			{Name: "last_read_at", Type: Time},
+			{Name: "gone_at", Type: Time, Nullable: true, Note: "swept, or its inode reused; the row stays"},
 			{Name: "trust", Type: Text, Default: &sourcesPrimary, Check: "trust IN ('primary', 'check')"},
 			{Name: "refused_offset", Type: Integer, Nullable: true, Note: "where the index stopped on it"},
 			{Name: "refused_kind", Type: Text, Nullable: true, Note: "the fact kind it refused"},
-			{Name: "refused_at", Type: Integer, Nullable: true, Note: "when it stopped"},
+			{Name: "refused_at", Type: Time, Nullable: true, Note: "when it stopped"},
 		},
 	})
 	Register(Table{
@@ -70,7 +70,7 @@ func init() {
 			{Name: "value", Type: Text, Note: "the value as text, or its digest"},
 			{Name: "confidence", Type: Text,
 				Check: "confidence IN ('exact', 'derived', 'apportioned', 'declared', 'guessed')"},
-			{Name: "at", Type: Integer},
+			{Name: "at", Type: Time},
 		},
 	})
 	Register(Table{
