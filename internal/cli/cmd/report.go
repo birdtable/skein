@@ -113,11 +113,11 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := spool.Between(st.dirs, f.Project, since, now)
+	ev, rowsUnread, err := guardRows(st.dirs.State, f.Project).Between(ctx, st.dirs, since, now)
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events = ev
+	g.events, g.unread = ev, append(g.unread, rowsUnread...)
 	g.runs = runsLines(st.dirs, f.Project, since, now)
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
