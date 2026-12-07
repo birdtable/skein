@@ -68,6 +68,7 @@ type HostMessage struct {
 	Text      string
 	At        time.Time
 	Thread    string
+	Ticket    string
 	Session   string
 	Delivered time.Time
 	Held      string
