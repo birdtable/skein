@@ -285,6 +285,16 @@ CREATE TABLE fleet_orchestrator (
   PRIMARY KEY (project)
 );
 
+CREATE TABLE host_queue (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  waits_for TEXT NOT NULL CHECK (waits_for IN ('place', 'memory', 'login')),
+  reason TEXT NOT NULL,
+  since BIGINT NOT NULL,
+  PRIMARY KEY (project, machine, agent)
+);
+
 CREATE TABLE host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,

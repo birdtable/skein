@@ -165,6 +165,7 @@ var PrimaryKeys = map[string][]string{
 	"failures":           {"source_id", "at_offset"},
 	"fleet_orchestrator": {"project"},
 	"host_timers":        {"project", "machine", "agent", "kind", "ref"},
+	"host_queue":         {"project", "machine", "agent"},
 	"incidents":          {"id"},
 	"leases":             {"project", "scope_kind", "scope", "from_at"},
 	"ledger":             {"machine", "seq"},

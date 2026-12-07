@@ -1,0 +1,7 @@
+# name	type	nullable	key
+project	text	no	1
+machine	text	no	2
+agent	text	no	3
+waits_for	text	no	0
+reason	text	no	0
+since	time	no	0
