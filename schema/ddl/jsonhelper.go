@@ -7,11 +7,14 @@ import (
 )
 
 // The shared subset has no JSON function (12.3, ruling 69): SQLite reads a
-// key as json_extract(col, '$.k'), PostgreSQL as (col::jsonb)->>'k'. A view
-// or a statement that needs a key of a JSON text column writes a helper in
-// its text instead, and RenderJSON writes each one as the dialect reads it,
-// so the text is the same for both and the dialect is in this file alone.
-// The set is closed at three:
+// key as json_extract(col, '$.k'), PostgreSQL as (col::jsonb)->>'k' and
+// DuckDB as json_extract_string(col, '$.k'). A view or a statement that
+// needs a key of a JSON text column writes a helper in its text instead,
+// and RenderJSON writes each one as the dialect reads it, so the text is
+// the same for every dialect and the dialect is in this file alone. Nor
+// does the subset read a time as a number the same way: SQLite and
+// PostgreSQL hold a time as its milliseconds, DuckDB as a TIMESTAMPTZ. The
+// set is closed at four:
 //
 //   - {json:col:key}, the key's value as text: a string as it is, a number
 //     as its digits, an object or an array as its JSON. A boolean is
@@ -20,13 +23,17 @@ import (
 //     a sum: an integer key, or a string of one.
 //   - {jsonbool:col:key}, the key's boolean as 1 or 0, NULL for any other
 //     value.
+//   - {ms:col}, a time column as its Unix milliseconds, for arithmetic or a
+//     comparison with a time held as an integer: the column itself in SQLite
+//     and PostgreSQL, epoch_ms(col) in DuckDB. col may be named with its
+//     table's alias, as c.at.
 //
-// A missing key, or a null, is NULL in every helper and both dialects. col
-// and key are names: a letter or _, then letters, digits and _. A key is one
-// level of the object; a path is not in the set.
+// A missing key, or a null, is NULL in every JSON helper and every dialect.
+// col and key are names: a letter or _, then letters, digits and _. A key
+// is one level of the object; a path is not in the set.
 
 // helper is one {name:col:key} in a statement's text.
-var helper = regexp.MustCompile(`^\{(json|jsonint|jsonbool):([A-Za-z_][A-Za-z0-9_]*):([A-Za-z_][A-Za-z0-9_]*)\}$`)
+var helper = regexp.MustCompile(`^\{(?:(json|jsonint|jsonbool):([A-Za-z_][A-Za-z0-9_]*):([A-Za-z_][A-Za-z0-9_]*)|(ms):((?:[A-Za-z_][A-Za-z0-9_]*\.)?[A-Za-z_][A-Za-z0-9_]*))\}$`)
 
 // RenderJSON is sql with each JSON helper written as d reads it. A brace
 // that does not hold one of the three, or one left open, is an error,
@@ -50,13 +57,17 @@ func RenderJSON(d Dialect, sql string) (string, error) {
 		}
 		end := strings.IndexByte(sql[i:], '}')
 		if end < 0 {
-			return "", fmt.Errorf("a brace at byte %d is never closed: a JSON helper is {json:col:key}, {jsonint:col:key} or {jsonbool:col:key}", i)
+			return "", fmt.Errorf("a brace at byte %d is never closed: a helper is {json:col:key}, {jsonint:col:key}, {jsonbool:col:key} or {ms:col}", i)
 		}
 		m := helper.FindStringSubmatch(sql[i : i+end+1])
 		if m == nil {
-			return "", fmt.Errorf("%s at byte %d is no JSON helper: the set is {json:col:key}, {jsonint:col:key} and {jsonbool:col:key}", sql[i:i+end+1], i)
+			return "", fmt.Errorf("%s at byte %d is no helper: the set is {json:col:key}, {jsonint:col:key}, {jsonbool:col:key} and {ms:col}", sql[i:i+end+1], i)
 		}
-		b.WriteString(write(m[1], m[2], m[3]))
+		if m[4] != "" {
+			b.WriteString(write(m[4], m[5], ""))
+		} else {
+			b.WriteString(write(m[1], m[2], m[3]))
+		}
 		i += end
 	}
 	return b.String(), nil
@@ -98,6 +109,8 @@ func jsonWriter(d Dialect) (func(name, col, key string) string, error) {
 		return sqliteJSON, nil
 	case postgres:
 		return postgresJSON, nil
+	case duckdb:
+		return duckdbJSON, nil
 	}
 	return nil, fmt.Errorf("the dialect %T is not given the JSON helpers", d)
 }
@@ -107,6 +120,8 @@ func jsonWriter(d Dialect) (func(name, col, key string) string, error) {
 func sqliteJSON(name, col, key string) string {
 	path := "'$." + key + "'"
 	switch name {
+	case "ms":
+		return col
 	case "jsonint":
 		return "CAST(json_extract(" + col + ", " + path + ") AS INTEGER)"
 	case "jsonbool":
@@ -118,6 +133,9 @@ func sqliteJSON(name, col, key string) string {
 // postgresJSON is a helper as PostgreSQL reads it: the text column cast to
 // jsonb, ->> for the key's text, -> for its JSON value.
 func postgresJSON(name, col, key string) string {
+	if name == "ms" {
+		return col
+	}
 	doc := "(" + pgName(col) + "::jsonb)"
 	switch name {
 	case "jsonint":
@@ -126,4 +144,25 @@ func postgresJSON(name, col, key string) string {
 		return "(CASE " + doc + "->'" + key + "' WHEN 'true'::jsonb THEN 1 WHEN 'false'::jsonb THEN 0 END)"
 	}
 	return "(" + doc + "->>'" + key + "')"
+}
+
+// duckdbJSON is a helper as DuckDB reads it: json_extract_string for a
+// key's text, json_extract for its JSON value, and epoch_ms for a time's
+// milliseconds. An integer that is not one is NULL, never an error.
+func duckdbJSON(name, col, key string) string {
+	if name == "ms" {
+		if alias, c, ok := strings.Cut(col, "."); ok {
+			return "epoch_ms(" + alias + "." + duckName(c) + ")"
+		}
+		return "epoch_ms(" + duckName(col) + ")"
+	}
+	path := "'$." + key + "'"
+	col = duckName(col)
+	switch name {
+	case "jsonint":
+		return "TRY_CAST(json_extract_string(" + col + ", " + path + ") AS BIGINT)"
+	case "jsonbool":
+		return "(CASE CAST(json_extract(" + col + ", " + path + ") AS VARCHAR) WHEN 'true' THEN 1 WHEN 'false' THEN 0 END)"
+	}
+	return "json_extract_string(" + col + ", " + path + ")"
 }
