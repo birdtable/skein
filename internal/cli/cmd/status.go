@@ -16,12 +16,12 @@ import (
 
 // StatusReport is the --json form, schema 1.
 type StatusReport struct {
-	// dirs is skein's folders the report was read under, for what reads more
-	// of the same agents from it: the panes, the morning report, the watch.
-	dirs    paths.Dirs
-	Schema  int           `json:"schema"`
-	Project string        `json:"project"`
-	Agents  []AgentStatus `json:"agents"`
+	// dirs is the folders read under, for what reads more; hooksUnread is statusread's.
+	dirs        paths.Dirs
+	hooksUnread string
+	Schema      int           `json:"schema"`
+	Project     string        `json:"project"`
+	Agents      []AgentStatus `json:"agents"`
 	// Others are sessions running here, in the project's home or an agent's
 	// folder, that no agent in the roster matches. They are listed and left
 	// alone (R2).

@@ -15,6 +15,7 @@ import (
 // holds, or why it does not answer.
 type engineReads struct {
 	rows   []spec.AgentState
+	hooks  []spec.LastHook
 	events []spec.SpoolEvent
 	err    error
 }
@@ -136,5 +137,34 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 }
 
 func (e engineReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
-	return nil, e.err
+	return e.hooks, e.err
+}
+
+// With sessions to read and an Engine that does not answer, status and the
+// plan each say once that the hook events are unread, why, and what the
+// states are read from instead, for a fleet on the Engine's list or not.
+//
+// What it costs when this fails: a person reads states made without the
+// hook events as if they were made with them.
+func TestStatusAndThePlanSayOnceThatHookEventsAreUnread(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	p.session(t, map[string]string{"builder": "idle"})
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
+	want := "skein-engine did not answer: " + spec.ErrEngineDown.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+	check := func(what string) {
+		t.Helper()
+		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+		if u := strings.Join(r.Unread, "\n"); code != 0 || strings.Count(u, "did not answer") != 1 || !strings.Contains(u, want) {
+			t.Errorf("%s: status ended %d, unread %q", what, code, r.Unread)
+		}
+		out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+		if flat := strings.Join(strings.Fields(out), " "); strings.Count(flat, "skein-engine did not answer") != 1 || !strings.Contains(flat, "the hook events are unread") {
+			t.Errorf("%s: the plan does not say it once:\n%s", what, out)
+		}
+	}
+	check("a fleet not on the Engine's list")
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	check("a fleet on the Engine's list")
 }

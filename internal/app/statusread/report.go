@@ -49,8 +49,9 @@ type Input struct {
 	// agent's context limit.
 	Held   map[string]bool
 	Limits map[string]int
-	// Hooks is the hook events' last word on the matched sessions.
-	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) map[string]*state.HookReading
+	// Hooks is the hook events' last word on the matched sessions, or why
+	// they could not be read.
+	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error)
 	// Untrusted is the root of dir's repository where the runtime does not
 	// trust it, "" otherwise.
 	Untrusted func(dir string) string
@@ -88,6 +89,9 @@ type Report struct {
 	Others []Other
 	// Elsewhere is how many sessions run outside the project's folders.
 	Elsewhere int
+	// HooksUnread says the hook events were not read, why, and what the
+	// states are read from instead, "" when they were read (R5).
+	HooksUnread string
 }
 
 // Report matches each record to its agent in this order, strongest first: the session id
@@ -99,7 +103,10 @@ func (r Reader) Report(in Input) Report {
 	var out Report
 	lines, _, ledgerErr := ledger.Read(r.Dirs, r.Project)
 	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
-	hooks := in.Hooks(r.Dirs, r.Project, p.Found)
+	hooks, hooksErr := in.Hooks(r.Dirs, r.Project, p.Found)
+	if hooksErr != nil {
+		out.HooksUnread = "skein-engine did not answer: " + hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+	}
 	for _, m := range in.Members {
 		s := Agent{Member: m, ContextLimit: in.Limits[m.Name]}
 		mine, bound := p.Found[m.Name], boundTo(in.Candidates, m.Name)

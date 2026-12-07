@@ -1,0 +1,7 @@
+kind: Changed
+body: >-
+  `skein status`, the plan and the commands over a fleet read an agent's last hook event from
+  skein-engine, whether or not it owns the fleet. With no skein-engine running they go by
+  Claude's list and session records, and `status` and the plan say that the hook events are
+  unread and why.
+time: 2026-12-07T15:30:00Z

@@ -9,16 +9,17 @@ import (
 )
 
 // lastHooksRoute answers a POST of a fleet's last hook event per session, a
-// list even where it has none.
+// list even where it has none. The fleet need not be owned, and one with no
+// database has none, which makes none.
 func lastHooksRoute(mux *http.ServeMux, k Keeper) {
 	mux.HandleFunc("POST "+spec.EngineLastHooksPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.LastHooksAsk
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		rows, err := k.Rows(m.Project)
+		rows, err := k.Ledger(m.Project, false)
 		got := []spec.LastHook{}
-		if err == nil {
+		if err == nil && rows != nil {
 			var found []spec.LastHook
 			found, err = rows.LastHooks(r.Context(), m)
 			got = append(got, found...)

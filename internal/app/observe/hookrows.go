@@ -41,6 +41,12 @@ func withRows(held map[string]*state.HookReading, rows []spec.LastHook, key func
 	return out
 }
 
+// FromRows is the last hook event of each of sessions that has one in rows
+// from from on, read with no index and no spool.
+func FromRows(ctx context.Context, rows HookRows, sessions []string, from time.Time) map[string]*state.HookReading {
+	return HookIndex{Rows: rows}.sessionRows(ctx, nil, sessions, from)
+}
+
 // sessionRows is held, by session, with x's rows of sessions.
 func (x HookIndex) sessionRows(ctx context.Context, held map[string]*state.HookReading, sessions []string, from time.Time) map[string]*state.HookReading {
 	if x.Rows == nil || len(sessions) == 0 {
