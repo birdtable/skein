@@ -55,7 +55,7 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 		pid, pidStart = sql.NullInt64{Int64: int64(e.Proc.PID), Valid: e.Proc.PID > 0}, e.Proc.Start
 	}
 	size := sql.NullInt64{Int64: int64(e.DataBytes), Valid: e.DataBlob != ""}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
 		if len(payload) > 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
 				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
