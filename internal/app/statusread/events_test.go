@@ -70,3 +70,35 @@ func TestEventsAreTheSpoolsWithTheRowsBeside(t *testing.T) {
 		t.Errorf("the rows were asked for %q", kinds)
 	}
 }
+
+// deadlined notes how long each read of the rows was given.
+type deadlined struct {
+	spec.EngineReads
+	given *[]time.Duration
+}
+
+func (d deadlined) EventsOfKind(ctx context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	end, _ := ctx.Deadline()
+	*d.given = append(*d.given, time.Until(end))
+	return nil, nil
+}
+
+// What it costs when this fails: a day's events of every kind take longer
+// than one kind's, and are read as none; or a hook waits past its budget.
+func TestARowReadOfEveryKindIsGivenLonger(t *testing.T) {
+	t.Parallel()
+	var given []time.Duration
+	s := Events{
+		Lines: spooled{},
+		List:  func(string) spec.FleetList { return listed{{Name: "acme"}} },
+		Reads: func(string) spec.EngineReads { return deadlined{given: &given} },
+	}
+	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+	_, _ = s.Between("acme", at, at)
+	_, _ = s.OfKind("acme", "turn.start", at, at)
+	s.Deadline = time.Second
+	_, _ = s.Between("acme", at, at)
+	if len(given) != 3 || given[0] <= EngineDeadline || given[1] > EngineDeadline || given[2] > time.Second {
+		t.Errorf("the reads were given %v", given)
+	}
+}

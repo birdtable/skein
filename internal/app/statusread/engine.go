@@ -73,7 +73,12 @@ func ReadEngine(ctx context.Context, handed bool, read func(context.Context) ([]
 // inTime is read's answer, waited for EngineDeadline at most, though read
 // itself never returns.
 func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (T, error) {
-	ctx, cancel := context.WithTimeout(ctx, EngineDeadline)
+	return within(ctx, EngineDeadline, read)
+}
+
+// within is inTime with wait for the deadline.
+func within[T any](ctx context.Context, wait time.Duration, read func(context.Context) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	type answer struct {
 		got T
@@ -89,7 +94,7 @@ func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (
 		return a.got, a.err
 	case <-ctx.Done():
 		var none T
-		return none, fmt.Errorf("no answer within %s", EngineDeadline)
+		return none, fmt.Errorf("no answer within %s", wait)
 	}
 }
 
@@ -157,10 +162,15 @@ func OnList(list func(state string) spec.FleetList, state, project string) (bool
 // once. handed is whether the fleet is on the Engine's list; unread says
 // why the Engine did not answer, and the lines are then all there is.
 func withEventRows(ctx context.Context, handed bool, lines []spec.SpoolEvent, read func(context.Context) ([]spec.SpoolEvent, error)) (all []spec.SpoolEvent, unread string) {
+	return withEventRowsIn(ctx, EngineDeadline, handed, lines, read)
+}
+
+// withEventRowsIn is withEventRows waiting wait at most for the rows.
+func withEventRowsIn(ctx context.Context, wait time.Duration, handed bool, lines []spec.SpoolEvent, read func(context.Context) ([]spec.SpoolEvent, error)) (all []spec.SpoolEvent, unread string) {
 	if !handed || read == nil {
 		return lines, ""
 	}
-	rows, err := inTime(ctx, read)
+	rows, err := within(ctx, wait, read)
 	if err != nil {
 		return lines, "skein-engine's event rows: " + err.Error()
 	}

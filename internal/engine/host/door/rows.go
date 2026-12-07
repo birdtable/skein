@@ -48,6 +48,7 @@ type Rows interface {
 	// PutTimer sets one of its timers.
 	spec.QueueRows
 	PutTimer(ctx context.Context, t spec.Timer) error
+	eventPages
 	// ChainRows reads the fleet's chains and keeps their anchors.
 	ChainRows
 	// HostRows are what the fleet's Host keeps there.
