@@ -5,7 +5,9 @@ package store
 import (
 	"bufio"
 	"bytes"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"os"
 	"slices"
 	"strings"
@@ -274,5 +276,50 @@ func TestDuckDBKeepsAValueOfEachRecordType(t *testing.T) {
 	}
 	if !bytes.Equal(state, blob) {
 		t.Errorf("blob: read %d bytes, put the 256 byte values in order", len(state))
+	}
+}
+
+// content keeps a payload once, found by its sha256: a second put of the
+// same digest with ON CONFLICT DO NOTHING leaves the one row, and the bytes
+// read back hash to the digest. A digest that is not 64 lower-case hex
+// characters, and a payload of no bytes or past 64 MiB, are refused.
+//
+// What it costs when this fails: a payload is found under a name that is not
+// its hash, or the same bytes are kept twice.
+func TestDuckDBKeepsContentOnceByItsDigest(t *testing.T) {
+	t.Parallel()
+	db := recordDB(t)
+	payload := bytes.Repeat([]byte("a tool's output "), 4096)
+	sum := sha256.Sum256(payload)
+	digest := hex.EncodeToString(sum[:])
+	for range 2 {
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`, digest, payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var n int
+	var got []byte
+	if err := db.QueryRowContext(t.Context(), `SELECT count(*), any_value(bytes) FROM content`).Scan(&n, &got); err != nil {
+		t.Fatal(err)
+	}
+	if back := sha256.Sum256(got); n != 1 || hex.EncodeToString(back[:]) != digest {
+		t.Errorf("after two puts of one payload content holds %d rows, whose bytes hash to %x, want 1 hashing to %s", n, back, digest)
+	}
+
+	big := make([]byte, 64<<20+1)
+	for _, c := range []struct {
+		why    string
+		digest string
+		bytes  []byte
+	}{
+		{"an upper-case digest", strings.ToUpper(digest), []byte("x")},
+		{"a digest with a letter past f", strings.Repeat("g", 64), []byte("x")},
+		{"a digest of 63 characters", digest[:63], []byte("x")},
+		{"no bytes", strings.Repeat("0", 64), []byte{}},
+		{"a payload past 64 MiB", strings.Repeat("1", 64), big},
+	} {
+		if _, err := db.ExecContext(t.Context(), `INSERT INTO content (digest, bytes) VALUES (?, ?)`, c.digest, c.bytes); err == nil {
+			t.Errorf("content took %s", c.why)
+		}
 	}
 }

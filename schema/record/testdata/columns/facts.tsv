@@ -1,0 +1,7 @@
+# name	type	nullable	key
+seq	integer	no	0
+entity	text	no	1
+field	text	no	2
+value	text	no	0
+source	text	no	3
+read_at	time	no	4

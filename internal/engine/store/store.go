@@ -43,23 +43,28 @@ func offline(folders []string) []string {
 	}
 }
 
-// schema is the record's tables. seq keeps the order the store was given
-// rows in, which Query answers in and pages by.
-func schema() []string {
+// schema is the store's tables. facts is the record's, as schema/record
+// declares it; claims and cursors are the store's own, since the record's
+// claims has another shape and the record keeps no cursors of this kind.
+// seq keeps the order the store was given rows in, which Query answers in
+// and pages by: the record leaves its value to the store, which gives each
+// row the next of one sequence, facts' and claims' alike.
+func schema() ([]string, error) {
+	facts, err := recordTable("facts")
+	if err != nil {
+		return nil, err
+	}
 	return []string{
 		"CREATE SEQUENCE IF NOT EXISTS seq",
-		`CREATE TABLE IF NOT EXISTS facts (
-		seq BIGINT NOT NULL DEFAULT nextval('seq'),
-		entity VARCHAR NOT NULL, field VARCHAR NOT NULL, value VARCHAR NOT NULL,
-		source VARCHAR NOT NULL, read_at TIMESTAMP NOT NULL,
-		PRIMARY KEY (entity, field, source, read_at))`,
+		facts,
+		"ALTER TABLE facts ALTER COLUMN seq SET DEFAULT nextval('seq')",
 		`CREATE TABLE IF NOT EXISTS claims (
 		seq BIGINT NOT NULL DEFAULT nextval('seq'),
 		entity VARCHAR NOT NULL, field VARCHAR NOT NULL, value VARCHAR NOT NULL,
 		source VARCHAR NOT NULL, confidence INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS cursors (
 		source VARCHAR PRIMARY KEY, cursor VARCHAR NOT NULL)`,
-	}
+	}, nil
 }
 
 // A view is a named read Query answers: a table, and the columns of its
@@ -94,7 +99,11 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	if err != nil {
 		return nil, err
 	}
-	for _, q := range schema() {
+	stmts, err := schema()
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
+	}
+	for _, q := range stmts {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
 		}
