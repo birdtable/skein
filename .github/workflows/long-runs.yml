@@ -2,8 +2,8 @@
 # at any branch. go test on Windows and on macOS, arm
 # and Intel; every package under the race detector; the suite three times, shuffled; every fuzz
 # target for a minute; the browser journeys in WebKit and Chromium; the known vulnerabilities for
-# each system; the licences; the secrets in every commit; and a dry run of the release build, built
-# twice and compared, skein-engine on each system's own runner. Each
+# each system; the licences; the secrets in every commit; and a dry run of the release, both
+# programs built on each target's own runner, twice, packaged, and compared program by program. Each
 # job says what it found in the run's summary. Nothing waits for it: on a night's run, report
 # comments on one standing issue (label nightly-long-runs) naming each job that did not pass.
 #
