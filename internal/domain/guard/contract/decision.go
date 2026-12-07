@@ -64,3 +64,8 @@ func (d Decision) Check() error {
 	}
 	return nil
 }
+
+// LimitMark begins the reason of a start an account's limit holds back,
+// "limit, until 14:40 today (5-hour window resets): ...", so what reads the
+// ledger can tell a limit's hold from the others' (the view's top-bar mark).
+const LimitMark = "limit, until "

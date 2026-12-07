@@ -9,9 +9,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/logx"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -32,6 +30,9 @@ const (
 	ReasonPermission   = "permission"
 	ReasonError        = "error"
 )
+
+// errNoRecord is a Recorder the wiring gave no Append.
+var errNoRecord = errors.New("no record to write to")
 
 // Sent is what crossed in one call, as the callee counted it: nil is not
 // counted, never 0.
@@ -54,18 +55,13 @@ type Reasoned interface {
 	Reason() string
 }
 
-// A Recorder records outside calls as edge events. Given Dirs, it appends
-// to the machine scope's spool under them on the real clock and logs
-// nothing; with no Dirs and no Append each event is refused, and logged.
+// A Recorder records outside calls as edge events, written through Append,
+// on the real clock. With no Append each event is refused, and logged.
 type Recorder struct {
-	// Project is the spool the events go to; "" is the machine scope's.
+	// Project is the project the events are of; "" is the machine's.
 	Project string
-	// Dirs is skein's folders, whose state folder holds the spool, read once
-	// where the run is wired (#3455).
-	Dirs paths.Dirs
-	// Append writes one event; nil is spool.Append under Dirs, or
-	// spool.AppendMachine for the machine scope.
-	Append func(spool.Event) error
+	// Append writes one event, which the program's wiring gives.
+	Append func(spec.SpoolEvent) error
 	// Now is the clock a call is timed on; nil is time.Now.
 	Now func() time.Time
 	Log *slog.Logger
@@ -83,18 +79,14 @@ type Recorder struct {
 // the record (redact.Target).
 func (r *Recorder) Call(adapter, op, target string, fn func() (Sent, error)) error {
 	e, err := r.run(adapter, op, target, fn)
-	r.record(e, r.appendEdge)
+	r.record(e)
 	return err
 }
 
-// CallContext is Call for a port whose call takes ctx, which the event's
-// append is made under: its values reach the spool, and its end does not
-// drop the event of a call it ended (#3539). The ports with no ctx of
-// their own stay on Call.
-func (r *Recorder) CallContext(ctx context.Context, adapter, op, target string, fn func() (Sent, error)) error {
-	e, err := r.run(adapter, op, target, fn)
-	r.record(e, func(e spec.Edge) error { return r.appendEdgeContext(ctx, e) })
-	return err
+// CallContext is Call for a port whose call takes a context. The event of a
+// call its context ended is written all the same.
+func (r *Recorder) CallContext(_ context.Context, adapter, op, target string, fn func() (Sent, error)) error {
+	return r.Call(adapter, op, target, fn)
 }
 
 // run runs fn and is its edge, timed on r.Now, and what fn returned.
@@ -152,10 +144,9 @@ func reasonOf(err error) string {
 	return ReasonError
 }
 
-// record appends e through appendEdge, and logs a spool that cannot be
-// written once.
-func (r *Recorder) record(e spec.Edge, appendEdge func(spec.Edge) error) {
-	if err := appendEdge(e); err != nil {
+// record appends e, and logs a record that cannot be written once.
+func (r *Recorder) record(e spec.Edge) {
+	if err := r.appendEdge(e); err != nil {
 		if !r.failing.Swap(true) {
 			log := r.Log
 			if log == nil {
@@ -169,43 +160,27 @@ func (r *Recorder) record(e spec.Edge, appendEdge func(spec.Edge) error) {
 	r.failing.Store(false)
 }
 
-// appendEdge writes e as one spool event, its fields the event's data.
+// appendEdge writes e as one event, its fields the event's data.
 func (r *Recorder) appendEdge(e spec.Edge) error {
-	ev, err := r.event(e)
-	switch {
-	case err != nil:
-		return err
-	case r.Append != nil:
-		return r.Append(ev)
-	case r.Project == "":
-		return spool.AppendMachine(r.Dirs, ev)
+	if r.Append == nil {
+		return errNoRecord
 	}
-	return spool.Append(r.Dirs, ev)
-}
-
-// appendEdgeContext is appendEdge, the spool's append made under ctx.
-func (r *Recorder) appendEdgeContext(ctx context.Context, e spec.Edge) error {
 	ev, err := r.event(e)
-	switch {
-	case err != nil:
+	if err != nil {
 		return err
-	case r.Append != nil:
-		return r.Append(ev)
-	case r.Project == "":
-		return spool.AppendMachineContext(ctx, r.Dirs, ev)
 	}
-	return spool.AppendContext(ctx, r.Dirs, ev)
+	return r.Append(ev)
 }
 
 // event is e as the spool event r appends, its fields the event's data.
-func (r *Recorder) event(e spec.Edge) (spool.Event, error) {
+func (r *Recorder) event(e spec.Edge) (spec.SpoolEvent, error) {
 	b, err := json.Marshal(e)
 	if err != nil {
-		return spool.Event{}, err
+		return spec.SpoolEvent{}, err
 	}
 	var data map[string]any
 	if err := json.Unmarshal(b, &data); err != nil {
-		return spool.Event{}, err
+		return spec.SpoolEvent{}, err
 	}
-	return spool.Event{TS: e.Start, Project: r.Project, Kind: e.Kind(), Src: Src, Data: data}, nil
+	return spec.SpoolEvent{TS: e.Start, Project: r.Project, Kind: e.Kind(), Src: Src, Data: data}, nil
 }

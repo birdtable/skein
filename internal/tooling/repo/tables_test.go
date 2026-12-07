@@ -2,8 +2,9 @@ package repo
 
 // The check of testdata/tables.tsv against the tree: every table the tree
 // defines, in the record's schema or as the store's own, has a row, every
-// row names a table the tree defines, and each table has one role that
-// writes it.
+// row names a table the tree defines, each table has one role that writes
+// it, and its domain is a standing row of domains.tsv within that role's
+// part of the Engine.
 
 import (
 	"fmt"
@@ -35,13 +36,13 @@ const (
 	storePackage  = "internal/engine/store"
 )
 
-// parseTables reads tables.tsv into each table's writer, keyed "package
-// table", and returns every fault the file holds on its own: a row that is
-// not three cells, a writer that is not one of tableWriters, and a table
-// with a second row, which would be a second writer.
-func parseTables(text string) (map[string]string, []string) {
-	writers := map[string]string{}
-	var bad []string
+// parseTables reads tables.tsv into each table's writer and its domain,
+// each keyed "package table", and returns every fault the file holds on its
+// own: a row that is not four cells, a writer that is not one of
+// tableWriters, and a table with a second row, which would be a second
+// writer.
+func parseTables(text string) (writers, domains map[string]string, bad []string) {
+	writers, domains = map[string]string{}, map[string]string{}
 	header := false
 	for i, line := range strings.Split(text, "\n") {
 		if strings.TrimSpace(line) == "" || strings.HasPrefix(line, "#") {
@@ -50,13 +51,13 @@ func parseTables(text string) (map[string]string, []string) {
 		cells := strings.Split(line, "\t")
 		if !header {
 			header = true
-			if want := []string{"package", "table", "writer"}; !slices.Equal(cells, want) {
+			if want := []string{"package", "table", "writer", "domain"}; !slices.Equal(cells, want) {
 				bad = append(bad, fmt.Sprintf("line %d: the header is %q, want %q", i+1, cells, want))
 			}
 			continue
 		}
-		if len(cells) != 3 {
-			bad = append(bad, fmt.Sprintf("line %d: %d cells, want package, table and writer", i+1, len(cells)))
+		if len(cells) != 4 {
+			bad = append(bad, fmt.Sprintf("line %d: %d cells, want package, table, writer and domain", i+1, len(cells)))
 			continue
 		}
 		key, w := cells[0]+" "+cells[1], cells[2]
@@ -67,12 +68,35 @@ func parseTables(text string) (map[string]string, []string) {
 			bad = append(bad, fmt.Sprintf("line %d: %s has a second row, so two writers: %s and %s", i+1, key, was, w))
 			continue
 		}
-		writers[key] = w
+		writers[key], domains[key] = w, cells[3]
 	}
 	if !header {
 		bad = append(bad, "no header row")
 	}
-	return writers, bad
+	return writers, domains, bad
+}
+
+// tableDomainFaults holds each table's domain to the catalogue: a row of
+// it, standing, and within the part of the Engine its writer is.
+func tableDomainFaults(writers, domains map[string]string, catalogue []catalogueRow) []string {
+	byID := map[string]catalogueRow{}
+	for _, d := range catalogue {
+		byID[d.id] = d
+	}
+	var bad []string
+	for k, id := range domains {
+		d, ok := byID[id]
+		switch {
+		case !ok:
+			bad = append(bad, fmt.Sprintf("%s's domain %q is no row of %s", k, id, catalogueFile))
+		case len(d.mergedInto) > 0:
+			bad = append(bad, fmt.Sprintf("%s's domain %s is merged into %q", k, id, d.mergedInto))
+		case d.within != writers[k]:
+			bad = append(bad, fmt.Sprintf("%s's domain %s is within %q, and its writer is the %s", k, id, d.within, writers[k]))
+		}
+	}
+	sort.Strings(bad)
+	return bad
 }
 
 // tableTreeFaults holds the map to the tables the tree defines, each keyed
@@ -122,7 +146,8 @@ func treeTables(t *testing.T) []string {
 }
 
 // Every table the tree defines has one row in tables.tsv, naming the one
-// role that writes it, and every row names a table the tree defines.
+// role that writes it and a domain of the catalogue within that role's
+// part, and every row names a table the tree defines.
 //
 // What it costs when this fails: a table is written by a role nobody
 // named, or by two, and nothing says which writer is wrong.
@@ -132,42 +157,56 @@ func TestEveryTableHasOneWriter(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	writers, bad := parseTables(string(b))
+	writers, domains, bad := parseTables(string(b))
 	bad = append(bad, tableTreeFaults(writers, treeTables(t))...)
+	bad = append(bad, tableDomainFaults(writers, domains, readCatalogue(t))...)
 	for _, f := range bad {
 		t.Error(f)
 	}
 }
 
 // The check reports each fault it exists for: a table with no row, a row of
-// no table, a table with two writers, in two rows or in one cell, and a
-// writer that is not a role.
+// no table, a table with two writers, in two rows or in one cell, a writer
+// that is not a role, and a domain that is no row of the catalogue, a
+// merged one, or one within the other role's part.
 //
-// What it costs when this fails: tables.tsv drifts from the tree while its
-// test stays green.
+// What it costs when this fails: tables.tsv drifts from the tree or the
+// catalogue while its test stays green.
 func TestTheTablesCheckReportsEachFault(t *testing.T) {
 	t.Parallel()
-	head := "package\ttable\twriter\n"
+	head := "package\ttable\twriter\tdomain\n"
+	queue, state := "schema/record\tqueue\tOrchestrator\tORCH-1\n", "schema/record\tagent_state\tHost\tHOST-9\n"
 	tree := []string{"schema/record queue", "schema/record agent_state"}
+	catalogue := []catalogueRow{
+		{id: "ORCH-1", app: "Skein Engine", within: "Orchestrator", class: "core"},
+		{id: "HOST-9", app: "Skein Engine", within: "Host", class: "core"},
+		{id: "HOST-2", app: "Skein Engine", within: "Host", class: "core", mergedInto: []string{"HOST-9"}},
+	}
 	for name, tc := range map[string]struct {
 		file string
 		says string
 	}{
-		"a table with no row":       {head + "schema/record\tqueue\tOrchestrator\n", "schema/record agent_state is defined in the tree and has no row"},
-		"a row of no table":         {head + "schema/record\tqueue\tOrchestrator\nschema/record\tagent_state\tHost\nschema/record\tgone\tHost\n", "schema/record gone has a row"},
-		"two rows, two writers":     {head + "schema/record\tqueue\tOrchestrator\nschema/record\tagent_state\tHost\nschema/record\tqueue\tHost\n", "schema/record queue has a second row, so two writers"},
-		"two writers in one cell":   {head + "schema/record\tqueue\tOrchestrator,Host\nschema/record\tagent_state\tHost\n", `writer "Orchestrator,Host" is not one role`},
-		"a writer that is no role":  {head + "schema/record\tqueue\tthe Engine\nschema/record\tagent_state\tHost\n", `writer "the Engine" is not one role`},
-		"a row short of its writer": {head + "schema/record\tqueue\nschema/record\tagent_state\tHost\n", "2 cells"},
+		"a table with no row":       {head + queue, "schema/record agent_state is defined in the tree and has no row"},
+		"a row of no table":         {head + queue + state + "schema/record\tgone\tHost\tHOST-9\n", "schema/record gone has a row"},
+		"two rows, two writers":     {head + queue + state + "schema/record\tqueue\tHost\tHOST-9\n", "schema/record queue has a second row, so two writers"},
+		"two writers in one cell":   {head + "schema/record\tqueue\tOrchestrator,Host\tORCH-1\n" + state, `writer "Orchestrator,Host" is not one role`},
+		"a writer that is no role":  {head + "schema/record\tqueue\tthe Engine\tORCH-1\n" + state, `writer "the Engine" is not one role`},
+		"a row short of its domain": {head + "schema/record\tqueue\tOrchestrator\n" + state, "3 cells"},
+		"a domain of no row":        {head + queue + "schema/record\tagent_state\tHost\tHOST-99\n", `domain "HOST-99" is no row`},
+		"a merged domain":           {head + queue + "schema/record\tagent_state\tHost\tHOST-2\n", "domain HOST-2 is merged into"},
+		"a domain of the other role": {head + "schema/record\tqueue\tOrchestrator\tHOST-9\n" + state,
+			`domain HOST-9 is within "Host", and its writer is the Orchestrator`},
 	} {
-		writers, bad := parseTables(tc.file)
+		writers, domains, bad := parseTables(tc.file)
 		bad = append(bad, tableTreeFaults(writers, tree)...)
+		bad = append(bad, tableDomainFaults(writers, domains, catalogue)...)
 		if !slices.ContainsFunc(bad, func(f string) bool { return strings.Contains(f, tc.says) }) {
 			t.Errorf("%s: the faults are %q, want one saying %q", name, bad, tc.says)
 		}
 	}
-	whole := head + "schema/record\tqueue\tOrchestrator\nschema/record\tagent_state\tHost\n"
-	if writers, bad := parseTables(whole); len(bad)+len(tableTreeFaults(writers, tree)) != 0 {
-		t.Errorf("a whole map reports %q and %q", bad, tableTreeFaults(writers, tree))
+	writers, domains, bad := parseTables(head + queue + state)
+	bad = append(bad, tableTreeFaults(writers, tree)...)
+	if bad = append(bad, tableDomainFaults(writers, domains, catalogue)...); len(bad) != 0 {
+		t.Errorf("a whole map reports %q", bad)
 	}
 }

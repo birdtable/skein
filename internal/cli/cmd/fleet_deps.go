@@ -31,9 +31,9 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		}
 	}
 	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead),
-		Provide: fl.provide, Running: fl.launchCheck,
-		Clone: cloneRepo, Include: include, Arm: armClone,
-		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.spec(a, prompts[a.Name]) },
+		Provide: fl.Provide, Running: fl.launchCheck,
+		Clone: fl.CloneRepo, Include: fl.Include, Arm: armClone,
+		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
 		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
 		Launched: func(a plan.Agent, s string) error {
 			err := writeLaunched(fl.Dirs, fl.Roster.Project, a.Name, s)

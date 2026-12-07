@@ -20,18 +20,30 @@ import (
 type rowsKeeper struct {
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
+	orch []spec.Orchestrator
 }
 
-func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error)           { return nil, nil }
-func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)                 { return nil, nil }
-func (k *rowsKeeper) Owned() []spec.EngineFleet                                { return nil }
-func (k *rowsKeeper) PutOrchestrator(context.Context, spec.Orchestrator) error { return nil }
+func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
+func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
+func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
 
 func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
 	}
 	return k, nil
+}
+
+// PutOrchestrator keeps o, refusing a place the record does not know as
+// the store does, marked ErrRefusedRow.
+func (k *rowsKeeper) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
+	if o.Place != spec.PlaceMachine && o.Place != spec.PlaceServer {
+		return fmt.Errorf("place %q: %w", o.Place, spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.orch = append(k.orch, o)
+	return nil
 }
 
 func (k *rowsKeeper) PutAgentState(_ context.Context, a spec.AgentState) error {

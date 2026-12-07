@@ -45,7 +45,7 @@ func TestMarkTicketsReadsTheNewestTicketOfAnIdleAgent(t *testing.T) {
 		{name: "ledger unread", err: errors.New("denied"), unreadSubstr: "the ledger: denied"},
 	} {
 		w := plan.World{Observed: map[string]plan.Observed{"builder-2": idle}}
-		(&crew{Agents: []plan.Agent{mk()}}).markTickets(&w, c.lines, c.err)
+		(&crew{Agents: []plan.Agent{mk()}}).MarkTickets(context.Background(), &w, heldTickets(c.lines, c.err))
 		o := w.Observed["builder-2"]
 		if o.Ticket != c.ticket || o.TicketUnread != c.unreadSubstr {
 			t.Errorf("%s: ticket %q, unread %q", c.name, o.Ticket, o.TicketUnread)

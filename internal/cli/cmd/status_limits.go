@@ -5,10 +5,8 @@ import (
 	"os"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -40,19 +38,6 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 		}
 	}
 	return warn
-}
-
-// adoptedOutside is whether one of cands, agent's, has a binding that is
-// adopt's and names the session rd, which runs: a session skein starts has
-// its binding rewritten by its SessionStart hook, so one still bound by
-// adopt has not started through skein since.
-func adoptedOutside(cands []state.Candidate, agent string, rd spec.SessionRead, d state.Derived) bool {
-	for _, c := range cands {
-		if b := c.Binding; c.Agent == agent && b != nil && b.Source == SourceAdopt && b.SessionID != "" && b.SessionID == rd.Record.SessionID && d.State.Running() {
-			return true
-		}
-	}
-	return false
 }
 
 // stopHolds is which agents a person's stop holds down (stopped.json),

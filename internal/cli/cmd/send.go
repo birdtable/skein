@@ -281,7 +281,7 @@ func wake(fl *crew, name string, more int) int {
 		}
 		defer round.Release() //nolint:errcheck // the lock goes with the process anyway
 	}
-	gone, _, _ := fl.sweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
+	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
 	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", name, err))

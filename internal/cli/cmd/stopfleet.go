@@ -407,12 +407,12 @@ func (fl *crew) holdStopped() error {
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
 			fl.Agents[i].Asleep, fl.Agents[i].OnDemand, fl.Agents[i].AsleepAt = true, true, h.At
-			fl.Agents[i] = fl.counted(fl.Agents[i])
+			fl.Agents[i] = fl.Counted(fl.Agents[i])
 		case ok && h.Reason == plan.Parked:
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.
 			fl.Agents[i].Parked, fl.Agents[i].OnDemand = true, true
-			fl.Agents[i] = fl.counted(fl.Agents[i])
+			fl.Agents[i] = fl.Counted(fl.Agents[i])
 		case ok:
 			fl.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
