@@ -1,4 +1,3 @@
 fleet_start.go accounts.DirOf
 fleet_start.go brief.Contract
-fleet_start.go config.EnvVar
 fleet_start.go standdown.Clear
