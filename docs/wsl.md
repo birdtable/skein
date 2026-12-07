@@ -8,8 +8,9 @@ you reach the page.
 ## Install in the distro
 
 Open the distro's shell, not PowerShell, and follow the README's
-[Installation](../README.md#installation) with the Linux archive: `ARCH=linux_amd64`, or
-`linux_arm64` on an Arm machine. Put `skein` in `~/.local/bin` and check it:
+[Installation](../README.md#installation) with the Linux archive, `linux_amd64` in place of
+`darwin_arm64`, or `linux_arm64` on an Arm machine. Put `skein` and `skein-engine` in
+`~/.local/bin` and check it:
 
 ```bash
 skein version

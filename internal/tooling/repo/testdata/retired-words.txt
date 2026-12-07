@@ -2,7 +2,6 @@
 # (retiredwords_test.go).
 AGENTS.md	runner	2
 AGENTS.md	the watch	1
-README.md	runner	1
 cmd/skein/wire_daylog.go	the watch	1
 cmd/skein/wire_machine.go	the watch	1
 cmd/skein/wire_notify.go	the watch	1
