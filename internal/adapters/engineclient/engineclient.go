@@ -332,6 +332,8 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+	case path == spec.EngineNoticeAddPath && resp.StatusCode == http.StatusConflict && strings.Contains(r.Error, spec.ErrNoticeExists.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrNoticeExists, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
@@ -347,7 +349,8 @@ func refusal(resp *http.Response, method, path string) error {
 func namesAFleet(path string) bool {
 	switch path {
 	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
-		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
+		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath,
+		spec.EngineFactsHeldPath, spec.EngineFactsPutPath:
 		return true
 	}
 	return false

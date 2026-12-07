@@ -525,7 +525,7 @@ CREATE TABLE meta (
 CREATE TABLE notices (
   project VARCHAR NOT NULL,
   ask VARCHAR NOT NULL,
-  step BIGINT NOT NULL CHECK (step >= 1),
+  step BIGINT NOT NULL CHECK (step >= 0),
   channel VARCHAR NOT NULL,
   recipient VARCHAR NOT NULL,
   kind VARCHAR NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),

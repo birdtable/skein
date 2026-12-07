@@ -98,13 +98,13 @@ func init() {
 	})
 	Register(Table{
 		Name: "notices", Kind: Live, PrimaryKey: []string{"project", "ask", "step", "channel", "recipient"},
-		Note: "one notice: an ask told to one person on one channel at one escalation step, once",
+		Note: "one notice: an ask told to one person or agent on one channel at one escalation step, once",
 		Columns: []Column{
 			{Name: "project", Type: Text, Note: "the fleet"},
 			{Name: "ask", Type: Text, Note: "what it is about: one episode of one agent's finding"},
-			{Name: "step", Type: Integer, Check: "step >= 1", Note: "the escalation step, from 1"},
-			{Name: "channel", Type: Text, Note: "inbox, push and others"},
-			{Name: "recipient", Type: Text, Note: "the operator or an agent"},
+			{Name: "step", Type: Integer, Check: "step >= 0", Note: "the escalation step, from 1; 0 for a message to an agent, or the record"},
+			{Name: "channel", Type: Text, Note: "inbox, push, record and others"},
+			{Name: "recipient", Type: Text, Note: "the operator or an agent; record for the record"},
 			{Name: "kind", Type: Text, Check: "kind IN ('info', 'ask', 'approval')"},
 			{Name: "agent", Type: Text, Note: "the agent the ask is about"},
 			{Name: "line", Type: Text, Note: "the line that tells of it, redacted"},

@@ -29,13 +29,13 @@ func Wait(o WaitOptions) int {
 		return code
 	}
 	said, err := waitfor.Record(context.Background(), //nolint:forbidigo // the command has no context of its own, as on main (#3455)
-		watch.WiredForge(), waitfor.RecordUnder(fl.Dirs), fl.Roster,
+		watch.WiredForge(), engineKept(fl.Dirs.State), fl.Roster,
 		waitfor.Ask{Agent: caller(), Repo: o.Repo, On: o.On, For: o.For, Now: fleetNow()}, con.DryRun())
 	switch {
 	case errors.Is(err, waitfor.ErrUsage):
 		return ending.As(ending.Usage, ui.Die("%v", err))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("%v", err))
+		return notRecorded(err)
 	}
 	con.Info("%s", said)
 	return 0

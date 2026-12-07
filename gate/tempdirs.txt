@@ -202,8 +202,6 @@
 3 internal/facts/ledger/runlog_test.go
 2 internal/facts/ledger/since_test.go
 5 internal/facts/runlog/git_test.go
-1 internal/facts/sentlog/process_test.go
-3 internal/facts/sentlog/sentlog_test.go
 3 internal/facts/spool/append_test.go link
 1 internal/facts/spool/blob_move_test.go
 1 internal/facts/spool/blob_test.go
@@ -215,7 +213,6 @@
 1 internal/facts/spool/salt_test.go
 1 internal/facts/spool/source_test.go
 3 internal/facts/spool/spool_test.go
-1 internal/facts/waits/waits_test.go
 1 internal/formation/formation_test.go
 4 internal/hook/brief_test.go
 1 internal/hook/deny_test.go

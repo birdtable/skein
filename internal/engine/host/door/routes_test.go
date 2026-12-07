@@ -100,13 +100,14 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	fake.Queue // the fleet's queue and timers
-	put        map[string]spec.AgentState
-	seen       []string
-	orch       []spec.Orchestrator // each Orchestrator recorded, in order
-	held       []spec.HostQueued   // the starts held, in the order written
-	said       []string            // each queue row held or done, in order
-	fake.Given                     // what the fleet was last given
+	fake.Queue   // the fleet's queue and timers
+	spec.Notices // the notices' calls are engineclient's test, end to end
+	put          map[string]spec.AgentState
+	seen         []string
+	orch         []spec.Orchestrator // each Orchestrator recorded, in order
+	held         []spec.HostQueued   // the starts held, in the order written
+	said         []string            // each queue row held or done, in order
+	fake.Given                       // what the fleet was last given
 	// emptyKinds makes LastGiven give a kind with no rows as an empty
 	// list, not nil, as another store might.
 	emptyKinds bool
