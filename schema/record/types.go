@@ -79,6 +79,9 @@ type Table struct {
 	PrimaryKey []string
 	Indexes    []Index
 	Note       string
+	// Machine puts a live table in the machine's database though its key
+	// holds a fleet's name: its rows are of every fleet the machine hosts.
+	Machine bool
 }
 
 // Check is what is wrong with t, nil when nothing is: a table needs a name,
