@@ -24,10 +24,27 @@ import (
 // with fail when set, and counts the calls that reach it. Its fleet acme's
 // rows are rows; any other fleet is not owned.
 type keeper struct {
-	owned []spec.EngineFleet
-	fail  error
-	calls int
-	rows  fleetRows
+	owned  []spec.EngineFleet
+	fail   error
+	calls  int
+	rows   fleetRows
+	onCall []spec.Fleet // each fleet put on call, in order
+}
+
+// OnCall puts the fleet on call, as Fleets does: refused with fail when set,
+// and where the fleet is owned with another file.
+func (k *keeper) OnCall(name, file string) error {
+	k.calls++
+	if k.fail != nil {
+		return k.fail
+	}
+	for _, o := range k.owned {
+		if o.Name == name && o.File != file {
+			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
+		}
+	}
+	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, OnCall: true})
+	return nil
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {

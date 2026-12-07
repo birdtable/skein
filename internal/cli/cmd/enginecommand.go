@@ -181,16 +181,9 @@ func startArgs(o StartOptions) map[string]string {
 // withCommands starts the worker's Commands for fl beside its rounds, with the
 // roster at file, and is ctx: nothing where the binary has no socket.
 func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands == nil {
-		return ctx
+	if EngineCommands != nil {
+		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
 	}
-	cmds := serve(EngineCommands(fl.Dirs.State))
-	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
-		if why := declined(c, fl.Dirs); why != "" {
-			return spec.EngineApplied{Declined: why}
-		}
-		return doCommand(ctx, file, c)
-	}, statusPoll, func(format string, a ...any) { ui.Warn(format, a...) })
 	return ctx
 }
 
