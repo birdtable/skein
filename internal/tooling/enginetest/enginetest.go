@@ -58,7 +58,8 @@ func Beside(t *testing.T) string {
 // Start gives env a state folder short enough for a socket's path, starts
 // skein-engine on it in dir, and returns once it answers. The Engine is
 // stopped by its saved id when t ends. A system it can't start on, with no
-// Unix socket or no cgo, skips the test.
+// Unix socket or no cgo, skips the test. Call it before the case writes to
+// its state folder: what env named before is not carried over.
 func Start(t *testing.T, dir string, env map[string]string) {
 	t.Helper()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t)
