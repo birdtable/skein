@@ -22,6 +22,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: weekly-hunt-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+
 env:
   GOFLAGS: -mod=mod
   GOPROXY: https://proxy.golang.org

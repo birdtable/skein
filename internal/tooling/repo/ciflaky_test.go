@@ -3,6 +3,7 @@ package repo
 import (
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -38,6 +39,16 @@ func TestTheFlakeHuntsRunAsTheySay(t *testing.T) {
 		}
 	}
 	hand := readRepoFile(t, ".github/workflows/flake-hunt.yml")
+	const cancel = "\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"
+	if !strings.Contains(weekly, "\n  group: weekly-hunt-${{ github.ref }}"+cancel) {
+		t.Error("weekly-hunt.yml does not group its runs by ref")
+	}
+	// two hunts by hand on one ref are of different things, and neither may cancel the other
+	for _, in := range []string{"test", "package", "count", "os", "race", "sha"} {
+		if !regexp.MustCompile(`(?m)^  group: flake-hunt-.*\$\{\{ inputs\.` + in + ` \}\}`).MatchString(hand) {
+			t.Errorf("flake-hunt.yml's group leaves out inputs.%s", in)
+		}
+	}
 	on := hand[strings.Index(hand, "\non:\n"):strings.Index(hand, "\npermissions:")]
 	for _, bad := range []string{"push:", "pull_request", "schedule:"} {
 		if strings.Contains(on, bad) {

@@ -36,6 +36,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: flake-hunt-${{ github.ref }}-${{ inputs.package }}-${{ inputs.test }}-${{ inputs.os }}-${{ inputs.race }}-${{ inputs.count }}-${{ inputs.sha }}
+  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+
 env:
   GOFLAGS: -mod=mod
   GOPROXY: https://proxy.golang.org
