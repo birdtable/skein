@@ -51,9 +51,9 @@ systemd=true
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
 
 Without systemd there is no login service to run the Engine, so run it by hand: start
-`skein-engine` in a shell of its own, such as a tmux window, where it runs until Ctrl+C. A
-`skein up --apply` then finds it answering and hands it the fleet. Start it again each time
-the distro starts.
+`skein-engine` in a shell of its own, such as a tmux window, where it runs until Ctrl+C.
+`skein up --apply --watch` hands it the fleet, and with no systemd says to run the Engine in
+a terminal. Start it again each time the distro starts.
 
 ## Reach the page from Windows
 
