@@ -153,7 +153,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Attn, "hooks: ", r.Unarmed)
 	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
-	return endStatus(context.Background(), d, r.NoList) //nolint:forbidigo // as ReadStatus above (status_down.go)
+	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
 // ReadStatus is the report status prints, for status and the view: every
