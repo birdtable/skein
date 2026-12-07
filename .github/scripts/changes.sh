@@ -46,7 +46,7 @@ fi
 pkgs=""
 race=""
 if [ "$full" = false ]; then
-  if sel=$(bash -c "$select" 2>/dev/null); then
+  if sel=$(NO_COLOR=1 bash -c "$select" 2>/dev/null); then
     # task prefixes each line with its name, in colour: keep only the import paths
     pkgs=$(printf '%s\n' "$sel" | grep -Eo "$module/[[:alnum:]_./-]+" | sed -e "s|^$module/|./|" | sort -u | tr '\n' ' ')
     pkgs=${pkgs% }
