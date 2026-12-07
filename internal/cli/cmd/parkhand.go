@@ -23,7 +23,7 @@ func parkPlan(project, name string) plan.Plan {
 
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park; false where the command parks name itself,
-// in the worker.
+// in the worker. quiet keeps what the worker did off the output.
 func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bool) {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
