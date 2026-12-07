@@ -225,7 +225,7 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 A drain is proven on Linux: go test of every package on macOS, in one job, runs on a drain labelled
 `ci:os`, and race on every package on one labelled `ci:race-all`; a pull request labelled `ci:full`
 runs both. Windows, macOS and race are also in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
@@ -308,7 +308,9 @@ could not be read is unread, never 0. Today `status` and the view read the hook 
 first, through the index while it holds the spool to its end (#249, G-002), then the
 list, then the records, then runs.jsonl's ledger for an agent no live record speaks for
 (B-115), and name the source; the view's past snapshot takes each state from the hook
-events alone, the last one by then (G-636).
+events alone, the last one by then (G-636). A session's last hook event in the Engine's
+rows, whether or not the Engine owns the fleet, stands where it is later than the index's;
+a tie keeps the index's, and an Engine that does not answer adds nothing.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name

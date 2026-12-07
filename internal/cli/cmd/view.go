@@ -13,6 +13,7 @@ import (
 	"os/signal"
 	"path/filepath"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -119,7 +120,7 @@ func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls v
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}
-	cfg.Projects = func() ([]registry.Project, error) { return at.scope.Served(d) }
+	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return at.scope.Served(d) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For
 	if cfg.IndexErr != nil {
 		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
 	}

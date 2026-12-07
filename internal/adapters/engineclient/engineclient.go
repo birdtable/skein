@@ -327,7 +327,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
 		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
 		return true
 	}

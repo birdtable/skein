@@ -385,6 +385,7 @@ CREATE TABLE inbox (
   ticket TEXT,
   seen TEXT,
   hold TEXT,
+  seq BIGINT NOT NULL,
   at BIGINT NOT NULL,
   handed_at BIGINT,
   PRIMARY KEY (project, machine, agent, id)

@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/index"
@@ -50,7 +51,7 @@ var readHooks = func(d paths.Dirs, project string, found map[string][]spec.Sessi
 	ctx, cancel := context.WithTimeout(context.Background(), hookBudget)
 	defer cancel()
 	fd := x.Feeder()
-	hx := observe.HookIndex{Held: fd, Latest: read.HookLatest(x.Read()), Feed: func(ctx context.Context, dirs []string, since time.Time) error {
+	hx := observe.HookIndex{Held: fd, Latest: read.HookLatest(x.Read()), Rows: statusread.LastHooks{State: d.State, Reads: EngineReads}.For(project), Feed: func(ctx context.Context, dirs []string, since time.Time) error {
 		for _, d := range dirs {
 			if err := spool.Feed(ctx, fd, d, since); err != nil {
 				return err

@@ -201,4 +201,5 @@ func AgentStates(a []AgentState) EngineAgents {
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
+	EngineLastHooks // each session's last hook event (enginelasthooks.go)
 }
