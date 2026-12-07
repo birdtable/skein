@@ -59,6 +59,8 @@ doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply CLAUDE_CONF
 doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply XDG_STATE_HOME: held by #3939, #3945
 doctorindex_test.go TestAnEmptyRebuildIsARebuild CLAUDE_CONFIG_DIR: held by #3939, #3945
 doctorindex_test.go TestAnEmptyRebuildIsARebuild XDG_STATE_HOME: held by #3939, #3945
+engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment SKEIN_TMUX: a hand-over copies the caller's launcher settings from its own environment, and the test is that the Command carries one set in the caller's shell
+engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment PATH: a hand-over copies the caller's PATH from its own environment, and the test is that the Command carries it
 engineround_test.go TestReleaseGoesThroughTheEngineAsItsCaller SKEIN_AGENT: Release takes its caller from SKEIN_AGENT, as an agent's session sets it, and the test is that the worker is asked under that name
 enginewake_test.go TestAPersonsBackupExportAndVerifyStartTheEngine SKEIN_AGENT: the commands tell an agent from a person by SKEIN_AGENT, and the test is that an agent's run starts no Engine
 enginewake_test.go TestTheHookNeverStartsTheEngine XDG_STATE_HOME: Hook takes no folders and reads its state folder from the environment, as Claude runs it
