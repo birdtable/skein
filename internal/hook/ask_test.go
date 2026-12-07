@@ -1,0 +1,73 @@
+package hook
+
+import (
+	"context"
+	"errors"
+	"strconv"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A question answered for a hook is answered as the hook answers it itself:
+// the same bytes on both streams and the same exit status, with the decision
+// they say, whoever's environment the answering process has.
+//
+// What it costs when this fails: a session is refused, or let through,
+// differently once the engine answers for its hook.
+func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for name, c := range map[string]struct {
+		phase, event, guard, payload, contract string
+		want                                   spec.HookDecision
+	}{
+		"a command the gate lets through": {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), want: spec.HookAllow},
+		"a push in a paused phase":        {phase: "paused", event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD"), want: spec.HookRefuse},
+		"a launch of another contract":    {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), contract: strconv.Itoa(spec.ContractVersion + 1), want: spec.HookRefuse},
+		"an event that is only recorded":  {phase: "building", event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, want: spec.HookAllow},
+	} {
+		own := newFixture(t, "builder-2", c.phase)
+		own.d.Env.Contract = c.contract
+		code := own.run(c.event, c.guard, c.payload)
+
+		x := newFixture(t, "builder-2", c.phase)
+		who := x.d.Env
+		x.d.Env = Env{Project: "tidy", Agent: "hub"} // the answering process's, which the question replaces
+		got, err := Answer(context.Background(), spec.HookAsk{
+			Contract: spec.ContractVersion, Runtime: Runtime, Event: c.event, Guard: c.guard, Payload: []byte(c.payload),
+			Caller: spec.HookCaller{Project: who.Project, Agent: who.Agent, StartID: who.StartID, Config: who.Config, LaunchContract: c.contract},
+		}, x.d, x.d.Says)
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		if string(got.Stdout) != own.out.String() || string(got.Stderr) != own.err.String() || got.Exit != code {
+			t.Errorf("%s: answered %q, %q, %d; the hook says %q, %q, %d", name, got.Stdout, got.Stderr, got.Exit, own.out.String(), own.err.String(), code)
+		}
+		if got.Decision != c.want || got.Check() != nil {
+			t.Errorf("%s: decided %q with %q (%v), want %q", name, got.Decision, got.Reason, got.Check(), c.want)
+		}
+		if len(x.events) != len(own.events) || (len(x.events) > 0 && x.events[len(x.events)-1].Agent != "builder-2") {
+			t.Errorf("%s: recorded %v, the hook records %v, each as the asking agent", name, x.kinds(), own.kinds())
+		}
+	}
+}
+
+// What only the hook's own process can answer is refused as such, and
+// nothing runs.
+//
+// What it costs when this fails: the engine waits a day for one session's
+// stop, or a session starts with no env file written.
+func TestAQuestionOfTheHooksOwnIsNotAnswered(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	for _, ask := range []spec.HookAsk{
+		{Runtime: Runtime, Event: EvSessionStart},
+		{Runtime: Runtime, Event: EvSessionStart, Guard: WakeAtBind},
+		{Runtime: Runtime, Event: EvStop, Guard: WaitAtStop},
+	} {
+		if _, err := Answer(context.Background(), ask, x.d, x.d.Says); !errors.Is(err, ErrHooksOwn) {
+			t.Errorf("%s %s: %v, want ErrHooksOwn", ask.Event, ask.Guard, err)
+		}
+	}
+	if len(x.events) != 0 || len(x.bindings) != 0 {
+		t.Errorf("it recorded %v and bound %d", x.kinds(), len(x.bindings))
+	}
+}

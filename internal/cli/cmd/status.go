@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -30,8 +29,7 @@ type StatusReport struct {
 	// Elsewhere is how many sessions run on this machine outside the
 	// project's folders: counted, never listed, and not the project's.
 	Elsewhere int `json:"elsewhere,omitempty"`
-	// Unread is each config home, or each source in one, that could not be
-	// read (R5): its sessions are unknown, and it is never skipped.
+	// Unread is each config home, source or skein-engine answer that could not be read (R5), never skipped.
 	Unread []string `json:"unread,omitempty"`
 	// NoList is set when a home's own list could not be read: every agent
 	// its records do not speak for is unknown, and status ends failed.
@@ -46,9 +44,6 @@ type StatusReport struct {
 	// so what was pushed to it is not what runs, "" when it is in step or
 	// can't be told.
 	Roster string `json:"roster,omitempty"`
-	// Watch is the line saying the project's watch runs another skein than
-	// the installed one, "" when it does not or none runs.
-	Watch string `json:"watch,omitempty"`
 }
 
 // AgentStatus is one declared agent.
@@ -83,6 +78,7 @@ type AgentStatus struct {
 	// now, with the fields that changed; absent for an
 	// agent not running.
 	Config *config.Drift `json:"config,omitempty"`
+	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
 	// started: none of skein's hooks are in it, so it has no ask guard and
 	// no push gate until it starts through skein.
@@ -155,12 +151,9 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Watch}, func(s string) bool { return s == "" }))
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
-	if r.NoList != "" {
-		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))
-	}
-	return 0
+	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
 // ReadStatus is the report status prints, for status and the view: every
@@ -176,7 +169,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
-		observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })
+		observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, guardRows(d.State, f.Project).In(ctx), func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 	}
 	return r, code

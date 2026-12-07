@@ -30,7 +30,7 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
 
 // watchReady is 0 where up --apply --watch may go on: under a login
-// service this binary is the one the watch runs (watchBinary), and the
+// service this binary is the one the Engine runs (watchBinary), and the
 // Engine's program is beside it. Its refusal comes before anything changes.
 func watchReady(d paths.Dirs, this bool) int {
 	if launchdHere {
@@ -53,14 +53,14 @@ func sayHand(d paths.Dirs) {
 	}
 }
 
-// installedEngine is the Engine's program beside the installed skein, and
-// what named that skein, for doctor.
-func installedEngine(d paths.Dirs) (path, from string) {
+// installedEngine is the Engine's program beside the installed skein, that
+// skein, and what named it, for doctor.
+func installedEngine(d paths.Dirs) (path, skein, from string) {
 	p, from := installedSkein(d)
-	return resolved(EngineBeside(p)), from
+	return resolved(EngineBeside(p)), resolved(p), from
 }
 
-// moveUnits is setup's moves of the watch's units: each project's own from
+// moveUnits is setup's moves of the login units: each project's own from
 // before the Engine (moveOldUnits), then the Engine's own (moveEngine). The
 // count of those that failed.
 func moveUnits(ctx context.Context, d paths.Dirs, project, roster string) int {
@@ -83,29 +83,29 @@ func unitFailed(err error) int {
 	return ending.As(ending.Failed, ui.Die("could not tell where the Engine's unit goes: %v", err))
 }
 
-// engineUnit is the Engine's unit file and unit: the Engine's program
-// beside this binary, with skein's folders and skein's own folder on PATH.
-// A fleet's settings, its PATH and config home among them, are its
-// worker's (launchdEnv, handed over with the fleet), so one fleet's up
-// never moves another's watch.
+// engineUnit is the Engine's unit file and unit: its program beside this
+// binary, skein's folders and own folder on PATH, and machine.toml's
+// [engine] for the start again. A fleet's settings, its PATH and config
+// home among them, are its worker's (launchdEnv, handed over with the
+// fleet), so one fleet's up never moves another's watch.
 func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
-	program, err := engineProgram()
-	if err != nil {
+	program, missing := engineProgram()
+	mc, unread := thisMachineConfig(d)
+	if err := errors.Join(missing, unread); err != nil {
 		return "", spec.ServiceUnit{}, err
 	}
 	env := engine.Env(d.Home, os.Environ()) //nolint:forbidigo // where skein's folders are, as this shell has them, which the Engine's unit carries
-	env["PATH"] = launchd().UnitPath(skeinPath(), "")
 	if systemdHere {
 		env[watchUnitVar] = launchd().EngineLabel()
 	}
-	return engine.Unit(launchd(), d.State, program, env)
+	return engine.Unit(launchd(), d.State, skeinPath(), program, env, mc.Engine.ServiceRestart())
 }
 
-// moveEngine is setup's: an installed Engine unit that runs anything but
-// the Engine's program beside this skein, as skein's engine run did, is
-// written again to run it, and loaded again. Where that program is not
-// there it is said by name, and an installed unit is left as it is. Each
-// failure is said here; true when one was.
+// moveEngine is setup's: where a login service runs, it says the step to
+// start the Engine at boot, a person's (R6). An installed Engine unit that
+// runs anything but the Engine's program beside this skein, as engine run
+// did, is written again and loaded again; where that program is not there it
+// is said by name, and the unit is left as it is. True when a step failed.
 func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	path, unit, err := engineUnit(d)
 	if errors.Is(err, engine.ErrNoProgram) {
@@ -114,16 +114,16 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	if !launchdHere {
 		return false
 	}
+	con.Info("%s", con.Note(loginItemLine())) // starting at boot is off, and turning it on is a person's step (R6)
 	move, err := engine.Moving(ctx, launchd(), path, unit, err)
 	switch {
 	case err != nil:
 		con.Info("%s", con.Attn(err.Error()))
 		return true
-	case !move:
-		return false
-	case con.DryRun():
-		con.Change("write %s  runs %s, the Engine's program beside skein, at login", ui.Name(path), unit.Skein)
-		return false
+	case move && con.DryRun():
+		con.Change("write %s  runs %s, the Engine's program beside skein, %s", ui.Name(path), unit.Skein, engine.When(unit))
+	case move:
+		return ensureEngine(ctx, d, project) != 0
 	}
-	return ensureEngine(ctx, d, project) != 0
+	return false
 }

@@ -15,7 +15,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // Deps are what a plan over a roster is handed.
@@ -25,6 +24,8 @@ type Deps struct {
 	// roster's file: where the registry holds another for Project, that
 	// roster owns the folder, and nothing in it goes.
 	Project, Home, Roster string
+	// Registry is the projects on the machine, which say whose folder it is.
+	Registry Registry
 	// Dirs is skein's folders: the agents' folders in its state, and the
 	// project's home under its data folder (#3455).
 	Dirs paths.Dirs
@@ -87,7 +88,7 @@ func forRoster(ctx context.Context, only string, gone bool, d Deps) ([]Item, err
 // to prune: another roster is registered under the project's name, or the
 // registry could not be read (R5); "" when it is d's, or no roster's.
 func notOurs(d Deps) string {
-	owner, err := Owner(d.Dirs, d.Project, d.Roster)
+	owner, err := Owner(d.Registry, d.Dirs, d.Project, d.Roster)
 	switch {
 	case err != nil:
 		return fmt.Sprintf("whose %s's folder is could not be read, so it stays (R5): %v", d.Project, err)
@@ -103,15 +104,15 @@ func notOurs(d Deps) string {
 // roster is registered under project. Both are read with their links
 // followed, as the registry holds a file (D19); a roster not named is
 // another's whenever one is registered.
-func Owner(d paths.Dirs, project, roster string) (string, error) {
-	e, ok, err := registry.Lookup(d, project)
+func Owner(reg Registry, d paths.Dirs, project, roster string) (string, error) {
+	file, ok, err := reg.Roster(d, project)
 	if err != nil || !ok {
 		return "", err
 	}
-	if roster != "" && Real(roster) == Real(e.File) {
+	if roster != "" && Real(roster) == Real(file) {
 		return "", nil
 	}
-	return e.File, nil
+	return file, nil
 }
 
 // Real is path absolute and with its links followed, as the registry holds

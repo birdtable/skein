@@ -104,9 +104,12 @@ func Matched(jobs map[string]machine.Job, command string) (name, part string, ok
 	return best.Job, best.Part, true
 }
 
-// A Need is one part of a command and the job it needs.
+// A Need is one part of a command and the job it needs. Unread is why the
+// command could not be read, for a Part matched as text. Unseen is a Part
+// that is a shell reading a script the hook can't see.
 type Need struct {
-	Job, Part string
+	Job, Part, Unread string
+	Unseen            bool
 }
 
 // Needs is every job a Bash command needs, a part at a time, in the order
@@ -118,7 +121,10 @@ type Need struct {
 // command named only inside a quoted argument is not. A part that is itself a skein job
 // wrapper needs nothing more here: Outside holds what it carries. A part
 // two jobs match needs the one with fewer slots, then the first by name. A
-// command that can't be read is matched as one string.
+// shell reading a script that can't be seen (unseenShell) needs a slot too
+// (anyJob). A
+// command that can't be read is matched as one string, without the bodies
+// of its heredocs (withoutHeredocs).
 func Needs(jobs map[string]machine.Job, command string) []Need {
 	cmd := strings.TrimSpace(command)
 	names := make([]string, 0, len(jobs))
@@ -132,12 +138,14 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 		if wrapped(cmd) || ownsSlot(strings.Fields(cmd)) {
 			return nil
 		}
-		if n, ok := find([]string{cmd}); ok {
-			return []Need{{Job: n, Part: cmd}}
+		text := withoutHeredocs(cmd)
+		if n, ok := find([]string{text}); ok {
+			return []Need{{Job: n, Part: matchedLine(text, find), Unread: err.Error()}}
 		}
 		return nil
 	}
 	var needs []Need
+	looked := lookups(cmd)
 	for _, w := range parts {
 		c := strings.Join(w, " ")
 		if wrapped(c) || ownsSlot(w) {
@@ -145,6 +153,17 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 		}
 		if n, ok := find(w); ok {
 			needs = append(needs, Need{Job: n, Part: c})
+			continue
+		}
+		if !unseenShell(w) {
+			continue
+		}
+		if len(w) == 1 && looked[w[0]] > 0 {
+			looked[w[0]]--
+			continue
+		}
+		if n, ok := anyJob(jobs, names, w); ok {
+			needs = append(needs, Need{Job: n, Part: c, Unseen: true})
 		}
 	}
 	return needs
@@ -172,7 +191,8 @@ func fewest(jobs map[string]machine.Job, names, words []string) (string, bool) {
 // Outside is the first part of argv, a skein job name's command, that
 // needs a job whose slots are not name's: its own, or its pool's.
 // Run under name, it would ride in a slot of another job, as a heavy-test
-// run did in a check slot. argv is read as the shell would run it: sh -c's
+// run did in a check slot. A shell whose script can't be seen is let
+// through: it already holds a slot. argv is read as the shell would run it: sh -c's
 // script, or its words.
 func Outside(jobs map[string]machine.Job, name string, argv []string) (Need, bool) {
 	j, ok := jobs[name]
@@ -180,7 +200,7 @@ func Outside(jobs map[string]machine.Job, name string, argv []string) (Need, boo
 		return Need{}, false
 	}
 	for _, n := range Needs(jobs, script(argv)) {
-		if jobs[n.Job].Queue(n.Job) != j.Queue(name) {
+		if !n.Unseen && jobs[n.Job].Queue(n.Job) != j.Queue(name) {
 			return n, true
 		}
 	}
@@ -495,6 +515,14 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 		return nil, false
 	}
 	why := fmt.Sprintf("skein: %s needs %s. Run it as: %s", part, slotOf(jobs, name), Wrapper(jobs, skein, in.ToolInput.Command, needs))
+	if n := needs[0]; n.Unread != "" {
+		why = fmt.Sprintf("skein: this line can't be read as a shell line (%s), so its text is matched, and this in it is held for %s: %s. If the line runs that, run it under %s job %s, as a command of its own; if it only names it, rewrite what can't be read",
+			n.Unread, slotOf(jobs, n.Job), n.Part, skein, n.Job)
+	}
+	if i := slices.IndexFunc(needs, func(n Need) bool { return n.Unseen && n.Part == part }); i >= 0 {
+		why = fmt.Sprintf("skein: %s reads its script where the hook can't see it (a pipe, a file or the terminal), so it may run anything and is held for %s. Run it as: %s. A script given with -c or as a heredoc is read instead",
+			part, slotOf(jobs, name), Wrapper(jobs, skein, in.ToolInput.Command, needs))
+	}
 	if held != nil {
 		if hs := held(name); len(hs) > 0 {
 			who := make([]string, len(hs))

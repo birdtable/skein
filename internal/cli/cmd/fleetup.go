@@ -28,14 +28,8 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	if o.Watch && o.Foreground {
-		return ending.As(ending.Usage, ui.Die("--watch --foreground: the watch runs in the Engine, a worker for each fleet, and up starts none; --apply --watch hands the fleet to the Engine, and %s runs one fleet's rounds in this terminal", workerLine("<skein.toml>")))
-	}
 	if flag := watchFlag(o); flag != "" && o.Watch {
 		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to up --apply without --watch, which makes one round", flag))
-	}
-	if o.Log != "" && !o.Watch {
-		return ending.As(ending.Usage, ui.Die("--log is the watch's log: it goes with --watch"))
 	}
 	if o.WatchBinary != "" && o.WatchBinary != watchThis {
 		return ending.As(ending.Usage, ui.Die("--watch-binary=%s: the one value is this, the binary that runs now", o.WatchBinary))
@@ -56,7 +50,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases = true
+	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
 		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
 		if act.Load() == nil {        // the Engine's worker lifts no hold: its caller did
@@ -115,7 +109,7 @@ func withMoves(p plan.Plan, moves []spec.Move) plan.Plan {
 // watch's round and a person's apply take turns, a wait said.
 // nil when it could not be taken, said, and the apply goes on alone.
 func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	return loop.Lock(ctx, d, project, con.Info, ui.Warn)
+	return keptRound(loop.Lock(ctx, d, project, con.Info, ui.Warn))
 }
 
 // eachInARound is try holding the project's round lock for each attempt,
@@ -126,7 +120,7 @@ func eachInARound(d paths.Dirs, project string, try func(context.Context) (bool,
 		return try
 	}
 	return func(ctx context.Context) (bool, string, error) {
-		defer oneRound(ctx, d, project).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer releaseRound(oneRound(ctx, d, project)) //nolint:errcheck // the lock goes with the process anyway
 		return try(ctx)
 	}
 }
@@ -205,8 +199,8 @@ func heldEnding(started, held int) ui.Ending {
 	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees")
 }
 
-// projectFile is name in project's folder of skein's state: the watch's lock
-// and log, and the launchd agent's plist.
+// projectFile is name in project's folder of skein's state: the watch's log,
+// and a plist from before the Engine.
 func projectFile(d paths.Dirs, project, name string) (string, error) {
 	if d.State == "" {
 		return "", errors.New("skein's state folder is not known")

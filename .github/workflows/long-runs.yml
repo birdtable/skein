@@ -35,6 +35,11 @@ on:
         type: string
         default: '1'
 
+# A newer run on the same branch cancels the one before it, so its runners go back to the pool.
+concurrency:
+  group: long-runs-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+
 permissions:
   contents: read
 
@@ -68,6 +73,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test
         run: |
           count="${GO_TEST_COUNT:-1}"
@@ -91,6 +100,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test -race, every package
         run: |
           count="${GO_TEST_COUNT:-1}"
@@ -111,6 +124,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test, three times shuffled
         run: go test -shuffle=on -count=3 -timeout 45m ./...
 
@@ -143,8 +160,27 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # The browsers at the version e2e/package.json pins, and the system libraries they load,
+      # which a runner does not hold.
+      - name: Chromium and WebKit for the journeys
+        run: |
+          v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+          npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
+      # BASE=HEAD: the checkout of a branch holds no origin/main, and the journeys are the whole set,
+      # so nothing is selected against a base. FULL=1: the page's install and build are members a
+      # branch push leaves out.
       - name: the journeys, WebKit and Chromium
-        run: go tool -modfile=tools/task.mod task e2e
+        run: go tool -modfile=tools/task.mod task e2e BASE=HEAD FULL=1
+      # A red journey's trace and screenshot, to read why. The journeys read only made-up data
+      # (e2e/lib/stand-in.mjs), so a public repository may keep them.
+      - name: keep a red journey's traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journey-traces-${{ github.run_attempt }}
+          path: e2e/test-results
+          retention-days: 5
+          if-no-files-found: ignore
 
   # The known vulnerabilities, as the Go vulnerability database has them tonight, for each system.
   vuln:

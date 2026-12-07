@@ -2,10 +2,10 @@ package cmd
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -38,9 +38,10 @@ func handOff(t *testing.T, door *fakeDoor, caller string) (int, int, string) {
 	return code, own, out
 }
 
-// tick is a clock for t that moves on by step at each read.
-func tick(t *testing.T, step time.Duration) {
+// tick is a clock for t that moves on by 20 s at each read.
+func tick(t *testing.T) {
 	t.Helper()
+	const step = 20 * time.Second
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	swap(t, &fleetNow, func() time.Time { now = now.Add(step); return now })
 }
@@ -61,21 +62,22 @@ func TestTheCommandSendsItsCaller(t *testing.T) { //nolint:paralleltest // seria
 			t.Fatalf("%q: ended %d, %d own rounds, %d sent", caller, code, own, len(door.sent))
 		}
 		c := door.sent[0]
-		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.Start || c.Plan != enginecmd.Digest(keep) || c.File == "" {
+		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.Start || c.Plan != keep.Digest() || c.File == "" {
 			t.Errorf("%q: sent %+v", caller, c)
 		}
 	}
 }
 
 // A Command the Engine took and never said was done ends not ready, by
-// the round's bound, and the command applies nothing of its own: nor
+// its bound (one line says, once, that the worker applies it past the
+// round's bound), and the command applies nothing of its own: nor
 // where the Engine's answer failed after the Command was sent. The
 // control: the Engine answers done, and the command ends 0.
 //
 // What it costs when this fails: run <kind> starts a second instance
 // beside the worker's, or a person is told it is done when it is not.
 func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	tick(t, 20*time.Second)
+	tick(t)
 	for name, door := range map[string]*fakeDoor{
 		"never answered":  {applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }},
 		"sent then error": {applyErr: errors.New("skein-engine's socket: read: connection reset by peer")},
@@ -85,6 +87,9 @@ func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralle
 			t.Errorf("%s: ended %d, %d own rounds, %d sent: %s", name, code, own, len(door.sent), out)
 		}
 		says(t, name, out, "the Engine took this and has not said it is done")
+		if applying := strings.Count(out, "the Engine's worker is applying this"); applying != map[bool]int{true: 1, false: 0}[door.applyErr == nil] {
+			t.Errorf("%s: said it applies %d times: %s", name, applying, out)
+		}
 	}
 	done := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "started hub", Outcome: spec.EngineActionDone}}}, true
@@ -138,7 +143,7 @@ func TestTheCommandAppliesItsOwnRoundOnlyWhereTheEngineTookNothing(t *testing.T)
 func TestAnAgentsPastLimitIsRefusedThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
 	var got spec.EngineApplied
 	out, _ := capture(t, func() int {
-		got = doCommand("", spec.EngineCommand{Fleet: "acme", Command: names.Start, Caller: "builder-2", Plan: "d",
+		got = doCommand(t.Context(), "", spec.EngineCommand{Fleet: "acme", Command: names.Start, Caller: "builder-2", Plan: "d",
 			Args: map[string]string{"agent": "hub", "past-limit": "true"}})
 		return 0
 	})

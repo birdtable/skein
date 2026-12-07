@@ -12,9 +12,7 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	goruntime "runtime"
 
@@ -25,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -113,49 +110,32 @@ func watchRefusal(d paths.Dirs) string {
 		self, installed, from, hostName(), installed)
 }
 
-// stale is why a loaded job's watch should run again, "" when it need not:
-// it does not run, or the binary is newer than the watch it runs, as after
-// make install.
-func stale(d paths.Dirs, project string, job spec.ServiceJob) string {
+// stale is why the Engine's loaded unit should run again, "" when it need
+// not: it does not run. One whose program is replaced, as by an upgrade,
+// ends by itself and its unit starts the new one, and so does a worker
+// whose skein is (stalewatch.go), so neither is stale here.
+func stale(job spec.ServiceJob) string {
 	if job.PID == 0 {
 		return "loaded, and its watch does not run"
-	}
-	held, ok := watching(d, project)
-	if !ok {
-		return ""
-	}
-	// a release's archive keeps its build time, so its file can be no newer
-	// than the watch it replaces: its build says so (B-655)
-	if held.Build != "" && held.Build != thisBuild.String() {
-		return fmt.Sprintf("the watch runs skein %s, and this is %s", held.Build, thisBuild.String())
-	}
-	if fi, err := os.Stat(skeinPath()); err == nil && fi.ModTime().After(held.Since) {
-		return "the binary is newer than the watch it runs"
 	}
 	return ""
 }
 
-// watching is project's running watch, as its lock says, and false when
-// none holds it or it could not be read. It peeks, never taking or writing
-// the lock, so a status or a doctor never stands in a watch's way (B-655).
-func watching(d paths.Dirs, project string) (plan.Watching, bool) {
-	if path, err := projectFile(d, project, "watch.lock"); err == nil {
-		held, ok, err := plan.PeekWatch(path)
-		return held, ok && err == nil
-	}
-	return plan.Watching{}, false
+// onTheEngine is whether project is on the Engine's list in d, so its
+// worker runs its rounds; false where the list can't be read.
+func onTheEngine(d paths.Dirs, project string) bool {
+	list, err := fleets(d)
+	return err == nil && engine.OnList(list, project)
 }
 
 // DownOptions are down's flags.
 type DownOptions struct{ File string }
 
-// Down takes the project off the Engine's list and ends its watch, and
-// removes the project's own unit from before the Engine. With no fleet
-// left, it boots the Engine out and takes its unit away, so it does not
-// come back at login. It stops no agent: stop --all stands them down.
-// Where launchd refuses a unit's removal, a watch holding the lock is
-// stopped by it instead (byLock, #3606); with none, down refuses.
-func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up to three steps, each said before it is taken
+// Down takes the project off the Engine's list, whose worker ends at the
+// Engine's next reading of it, and removes the project's own unit from
+// before the Engine. It never stops the Engine or touches its unit, with a
+// fleet left or none. It stops no agent: stop --all stands them down.
+func Down(d paths.Dirs, o DownOptions) int {
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code
@@ -175,11 +155,10 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 		return ending.As(ending.Failed, ui.Die("could not read the Engine's list or the host's units: %v", err))
 	}
 	old, oldJob := oldLabel(project), found.Old
-	lock := byLock(d, project, "could not read whether "+old+" is loaded", found.OldErr)
-	if found.OldErr != nil && !lock { // what launchd holds is unread (R5)
+	if found.OldErr != nil { // what launchd holds is unread (R5)
 		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v", old, found.OldErr))
 	}
-	if !found.Handed && !oldJob.Installed && !found.OldThere && !lock {
+	if !found.Handed && !oldJob.Installed && !found.OldThere {
 		return ui.End(ui.Done(project + " is not handed to the Engine, and no unit of its own is loaded"))
 	}
 	if found.Handed {
@@ -188,9 +167,6 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 	if oldJob.Installed || found.OldThere {
 		con.Change("remove %s  %s's own unit from before the Engine, so it does not load at login; the agents run on", old, project)
 	}
-	if found.Last {
-		con.Change("unload %s  no fleet is left for it, so it does not load at login", l.EngineLabel())
-	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing booted out", applyLine(names.Expand(names.Tool+" {down} --apply"))))
 	}
@@ -198,26 +174,13 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 		if _, err := list.Take(ctx, project); err != nil {
 			return ui.Die("could not take %s off the Engine: %v", project, err)
 		}
-		_, lock = watching(d, project) // the worker's watch, ended now rather than at the Engine's next read
 	}
 	if oldJob.Installed || found.OldThere {
-		if removed := l.Remove(ctx, old); removed != nil {
-			if lock = byLock(d, project, "could not boot out "+old, removed); !lock {
-				return ui.Die("could not boot out %s: %v", old, removed)
-			}
-			if path, err := l.UnitFile(old); err == nil { // the host kept the file it could not boot out: gone, it does not load at login
-				if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
-					return ui.Die("could not remove %s: %v", path, err)
-				}
-			}
+		if err := l.Remove(ctx, old); err != nil {
+			return ui.Die("could not boot out %s: %v", old, err)
 		}
 	}
-	if found.Last {
-		if err := l.Remove(ctx, l.EngineLabel()); err != nil {
-			return ui.Die("could not boot out %s: %v", l.EngineLabel(), err)
-		}
-	}
-	return downEnd(d, project, lock)
+	return ui.End(ui.Done(project + "'s watch is down; " + names.Expand(names.Tool+" {up} --apply --watch") + " brings it back"))
 }
 
 // watchWarnings is doctor's word on the roster at file's watch: its fleet
@@ -244,7 +207,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		log = "the watch's log"
 	}
 	doc := engine.Doctor{OldLabel: oldLabel(project), Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why"}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, l, list, project)
@@ -252,9 +215,9 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	if doc.ListErr = err; err == nil && doc.Handed { // the Engine is asked only about a fleet handed to it
 		doc.EngineJob, doc.EngineErr = l.State(ctx, doc.Engine)
 	}
-	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.PID != 0 {
+	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.Installed {
 		doc.Program = resolved(prog)
-		doc.Installed, doc.From = installedEngine(d)
+		doc.Installed, doc.Skein, doc.From = installedEngine(d)
 	}
 	return doc.Warnings()
 }

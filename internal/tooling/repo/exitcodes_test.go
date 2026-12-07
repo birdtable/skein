@@ -26,15 +26,17 @@ while the two differ. SKEIN_GOLDEN=write go test ./internal/tooling/repo
 Every skein command ends on one kind of skein's table (` + "`internal/kernel/ending`" + `,
 checked by go-run/exit): a closing word a person reads and a code a script
 branches on. The code says what a script can do next, and the word tells
-apart the kinds that share one. ` + "`skein --help`" + ` ends on the same table, on one
+apart the kinds that share one. ` + "`skein --help`" + ` ends on the same codes, on one
 line.
 
 | Code | Word | Meaning |
 |---|---|---|
 `)
-	for _, k := range ending.Kinds() {
+	for _, k := range ending.Ends() {
 		fmt.Fprintf(&b, "| %d | %s | %s |\n", k.Code, k.Word, ending.Meaning(k.Name))
 	}
+	fmt.Fprintf(&b, "\nThe table also holds %s, at code %d, because go-console's session needs\nthe kind. No skein command ends on it.\n",
+		ending.Declined, ending.Code(ending.Declined))
 	b.WriteString(`
 ## The old codes
 

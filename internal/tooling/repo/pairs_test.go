@@ -2,7 +2,8 @@ package repo
 
 // testdata/pairs.tsv is which domain depends on which, by the ids of
 // testdata/domains.tsv. This holds the file itself to be readable and to
-// name only domains that are there; it does not yet hold the code to it.
+// name only domains that are there. importpairs_test.go holds the imports to its
+// direct rows.
 
 import (
 	"fmt"
@@ -186,7 +187,7 @@ func TestPairTableParses(t *testing.T) {
 	if len(rows) < 100 {
 		t.Errorf("pairs.tsv holds %d dependencies, want over 100: it was read short", len(rows))
 	}
-	t.Logf("pairs.tsv: %d dependencies, none of them yet held against the code's imports", len(rows))
+	t.Logf("pairs.tsv: %d dependencies", len(rows))
 
 	ids := domainIDs([]catalogueRow{{id: "A-1"}, {id: "A-2"}, {id: "A-3"}, {id: "A-4", mergedInto: []string{"A-1"}}})
 	head := strings.Join(dependencyColumns(), "\t") + "\n"

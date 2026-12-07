@@ -22,8 +22,6 @@ import (
 const (
 	lifeStandDown = "stand-down"
 	lifeStart     = "start-again"
-	// argAgent is the Command's argument naming whom it acts on.
-	argAgent = "agent"
 )
 
 // StandDown asks t's session to stand down, waits for it to settle, and
@@ -138,7 +136,7 @@ func handLife(ctx context.Context, fl *crew, command string, args map[string]str
 
 // lifeRun is one of the two acts in the worker, from its Command's args
 // against the roster at file.
-func lifeRun(command, file string, args map[string]string) int {
+func lifeRun(ctx context.Context, command, file string, args map[string]string) int {
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
@@ -155,7 +153,6 @@ func lifeRun(command, file string, args map[string]string) int {
 	t := target(d, fl.Roster, a)
 	t.Hold, _ = strconv.ParseBool(args["hold"]) //nolint:errcheck // absent is false
 	var err error
-	ctx := context.Background() //nolint:forbidigo // a Command's run is handed no context, as Up's is not
 	if command == lifeStandDown {
 		err = Life.StandDown(ctx, t)
 	} else {

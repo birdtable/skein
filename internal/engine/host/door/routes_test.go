@@ -5,13 +5,19 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -44,6 +50,8 @@ func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
 
 func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
 
+func (k *keeper) Sends() (spec.SendLog, error) { return &k.rows, nil }
+
 func (k *keeper) Rows(fleet string) (Rows, error) {
 	k.calls++
 	switch {
@@ -58,9 +66,65 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
-	put  map[string]spec.AgentState
-	seen []string
-	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	contract.Kept
+	fake.Queue // the fleet's queue and timers
+	put        map[string]spec.AgentState
+	seen       []string
+	orch       []spec.Orchestrator // each Orchestrator recorded, in order
+	held       []spec.HostQueued   // the starts held, in the order written
+	said       []string            // each queue row held or done, in order
+	fake.Given                     // what the fleet was last given
+	// emptyKinds makes LastGiven give a kind with no rows as an empty
+	// list, not nil, as another store might.
+	emptyKinds bool
+	// ledger is the chain's lines, each "<machine> <seq>"; after them,
+	// fault is LedgerLines' error, once it has sent faultAfter of them.
+	ledger     []string
+	fault      error
+	faultAfter int
+}
+
+func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, error) {
+	return spec.AnchorState{}, nil
+}
+func (r *fleetRows) PutAnchor(context.Context, spec.AnchorRow) error           { return nil }
+func (r *fleetRows) Anchors(context.Context, string) ([]spec.AnchorRow, error) { return nil, nil }
+
+func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+	sent := 0
+	for _, l := range r.ledger {
+		if r.fault != nil && sent == r.faultAfter {
+			return r.fault
+		}
+		if machine != "" && !strings.HasPrefix(l, machine+" ") {
+			continue
+		}
+		if _, err := io.WriteString(w, l+"\n"); err != nil {
+			return err
+		}
+		sent++
+	}
+	return r.fault
+}
+
+func (r *fleetRows) LastGiven(ctx context.Context, project string) (spec.Given, error) {
+	g, err := r.Given.LastGiven(ctx, project)
+	if r.emptyKinds {
+		g.Config = nonNil(g.Config)
+		g.Leases = nonNil(g.Leases)
+		g.Limits = nonNil(g.Limits)
+		g.Approvals = nonNil(g.Approvals)
+		g.Scopes = nonNil(g.Scopes)
+	}
+	return g, err
+}
+
+// nonNil is rows, an empty list where it is nil.
+func nonNil[R any](rows []R) []R {
+	if rows == nil {
+		return []R{}
+	}
+	return rows
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
@@ -71,12 +135,29 @@ func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	return nil
 }
 
+func (r *fleetRows) PutEvent(context.Context, spec.SpoolEvent, []byte) error { return nil }
+
 func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {
 	if a, ok := r.put[agent]; !ok || a.Machine != machine {
 		return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
 	}
 	r.seen = append(r.seen, project+" "+machine+" "+agent+" "+at.UTC().Format(time.RFC3339))
 	return nil
+}
+
+func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
+	out := []spec.AgentState{}
+	for _, a := range r.put {
+		if a.Project == project {
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, func(a, b spec.AgentState) int { return strings.Compare(a.Agent, b.Agent) })
+	return out, nil
+}
+
+func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.
@@ -135,8 +216,8 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 		says               string
 	}{
 		"another contract": {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c+1), http.StatusConflict,
-			fmt.Sprintf("speaks contract %d, and the request is contract %d", c, c+1)},
-		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, "the request is contract 0"},
+			reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c))},
+		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.ContractMismatch("0", strconv.Itoa(c))},
 		"not JSON":     {http.MethodPost, OwnPath, `own acme`, http.StatusBadRequest, "not the message /own takes"},
 		"a field more": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c), http.StatusBadRequest, `unknown field "file"`},
 		"two messages": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"a"}{"contract":%d,"name":"b"}`, c, c), http.StatusBadRequest, "more than one message"},

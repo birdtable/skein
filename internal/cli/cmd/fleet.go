@@ -73,7 +73,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	}
 	gitread.SetStatusTimeout(t.Machine.Git.Timeout())
 	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
-	return &crew{Dirs: d, Tree: t, Roster: t.Formation, Launcher: l, Homes: homes, Switcher: cswap, Now: fleetNow, found: found}, 0
+	return asked(withHost(&crew{Dirs: d, Tree: t, Roster: t.Formation, Launcher: l, Homes: homes, Switcher: cswap, Now: fleetNow, GitWrite: GitWrite, found: found})), 0
 }
 
 // rosterFolder is the folder a start of a named agent runs in, as spec

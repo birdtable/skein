@@ -70,8 +70,9 @@ func Moving(ctx context.Context, svc spec.Service, path string, unit spec.Servic
 
 // Unit is the Engine's unit, and the file svc holds it in: program, the
 // Engine's program by its full path, with no argument, in the Engine's
-// folder of skein's state folder state, logging there, with env.
-func Unit(svc spec.Service, state, program string, env map[string]string) (string, spec.ServiceUnit, error) {
+// folder of skein's state folder state, logging there, with env and a PATH
+// that starts at the folder of skein, started again as restart says.
+func Unit(svc spec.Service, state, skein, program string, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
 	if err != nil {
@@ -81,15 +82,23 @@ func Unit(svc spec.Service, state, program string, env map[string]string) (strin
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
-	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, "engine.log"), Env: env,
-		Args: []string{}}, nil
+	env["PATH"] = svc.UnitPath(skein, "")
+	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
+		Args: []string{}, Restart: restart}, nil
+}
+
+// When is when the host runs unit, as a line says it.
+func When(unit spec.ServiceUnit) string {
+	if unit.Restart.Off {
+		return "at login, and not again if it dies: engine.restart is off"
+	}
+	return "at login, and again if it dies"
 }
 
 // Found is what the host and the Engine's list hold for one project.
 type Found struct {
-	// Handed is whether the project is on the list, and Last whether it is
-	// the only fleet there.
-	Handed, Last bool
+	// Handed is whether the project is on the list.
+	Handed bool
 	// Old is the project's own unit from before the Engine as the host
 	// holds it, and OldThere whether its file is in the host's folder,
 	// loaded or not. OldErr is the host's, when it could not say.
@@ -109,7 +118,6 @@ func Find(ctx context.Context, svc spec.Service, list spec.FleetList, project st
 			return f, err
 		}
 		f.Handed = slices.ContainsFunc(listed, func(g spec.Fleet) bool { return g.Name == project })
-		f.Last = f.Handed && len(listed) == 1
 	}
 	units, err := svc.Units()
 	if err != nil {

@@ -104,7 +104,6 @@ jobtake_test.go TestAJobRunWritesOneTakeLine SKEIN_PROJECT: a later group
 jobtake_test.go TestAJobRunWritesOneTakeLine SKEIN_AGENT: a later group
 json_test.go TestGoldenDoctorJSON XDG_CONFIG_HOME: held by #3875, #3935, #3939, #3949
 json_test.go TestGoldenDoctorJSON CLAUDE_CONFIG_DIR: held by #3875, #3935, #3939, #3949
-launchd_down_test.go TestDownStopsTheWatchByItsLockWhenLaunchdRefuses SKEIN_FAKE_LAUNCHCTL_FAULT: held by #3939
 launchd_down_test.go TestDoctorNamesAHostFault SKEIN_FAKE_LAUNCHCTL_FAULT: held by #3939
 launchd_test.go onlyTheFake HOME: held by #3875, #3939, #3949
 launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #3949
@@ -148,10 +147,6 @@ screens_test.go acme CLAUDE_CONFIG_DIR: held by #3939
 screens_test.go acme XDG_DATA_HOME: held by #3939
 screens_test.go acme XDG_STATE_HOME: held by #3939
 send_test.go TestASendToAnotherProjectsAgentNamesItsLead SKEIN_AGENT: a later group
-stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep XPC_SERVICE_NAME: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep watchUnitVar: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep engineFleetVar: the Engine names its worker's fleet in the worker's environment, which thisWatch reads as the binary does
-stalewatch_test.go TestUpRunsAgainALaunchdWatchOfAnotherBuild PATH: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes FAKE_CLAUDE_MODE: a later group
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes CLAUDE_CONFIG_DIR: a later group
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes XDG_DATA_HOME: a later group
@@ -165,7 +160,6 @@ status_homes_test.go TestOpenPrintsTheLineAndRunsNothing CLAUDE_CONFIG_DIR: a la
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_DATA_HOME: a later group
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_STATE_HOME: a later group
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_CONFIG_HOME: a later group
-statusoutside_test.go TestStatusCountsTheNotesAnOutsideHolderKeepsWaiting k: a later group
 stillheld_test.go TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot k: a later group
 stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by #3822, #3939
 stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by #3822, #3939

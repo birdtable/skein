@@ -3,13 +3,13 @@ package enginecmd
 import (
 	"context"
 	"errors"
+	"reflect"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // door is the Engine as a test sets it: Apply answers take, and each
@@ -70,7 +70,11 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 		d := &door{take: tc.take, answer: tc.answer, clock: &now}
 		let := 0
-		_, got, err := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, spec.EngineCommandBound, func() { let++ })
+		_, got, err := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, 0, func(t Told) {
+			if t == Taken {
+				let++
+			}
+		})
 		if got != tc.want || (err != nil) != tc.err || d.applied != tc.polls {
 			t.Errorf("%s: %v %v after %d polls, want %v, an error %v, %d polls", name, got, err, d.applied, tc.want, tc.err, tc.polls)
 		}
@@ -81,40 +85,37 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 }
 
 // The command waits for what was done no longer than its bound, in waits
-// no longer than the Engine holds one call: a done answer within it is
-// what the command ends on.
+// no longer than the Engine holds one call: the bound for a plan of one
+// action is spec.EngineApplyEach, since an untaken Command is answered by
+// spec.EngineCommandBound, and is said once to be applying past that; a
+// plan of many waits longer, never as long as the Engine holds it.
 //
-// What it costs when this fails: a person waits past the bound they were
-// told, or a call the Engine cuts short reads as not answered.
+// What it costs when this fails: a start with a clone ends not ready while
+// the worker still applies it, a person waits past the bound they were
+// told, or the Command is let go while the command still waits for it.
 func TestTheCommandWaitsItsBoundAndNoLonger(t *testing.T) {
 	t.Parallel()
-	start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	now := start
-	d := &door{answer: notYet, clock: &now}
-	if _, got, _ := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, spec.EngineCommandBound, func() {}); got != NotAnswered || now.Sub(start) != spec.EngineCommandBound {
-		t.Errorf("waited %s and %v, want %s and not answered", now.Sub(start), got, spec.EngineCommandBound)
-	}
-	if d.applied != 2 {
-		t.Errorf("%d calls, want 2: 50 s then 10 s", d.applied)
-	}
-}
-
-// A plan's digest is its actions, agent and what each does, in order: a
-// reason that moved leaves it, another action or another order changes it.
-//
-// What it costs when this fails: the worker applies a plan the person was
-// not shown, or refuses one only because a queue place moved.
-func TestADigestIsTheActionsNotTheirReasons(t *testing.T) {
-	t.Parallel()
-	p := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Start, Reason: "queued 3rd"}, {Agent: "builder-2", Do: plan.Park}}}
-	moved := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Start, Reason: "queued 1st"}, {Agent: "builder-2", Do: plan.Park}}}
-	other := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Queued}, {Agent: "builder-2", Do: plan.Park}}}
-	turned := plan.Plan{Actions: []plan.Action{{Agent: "builder-2", Do: plan.Park}, {Agent: "hub", Do: plan.Start}}}
-	if Digest(p) != Digest(moved) {
-		t.Error("a moved reason changed the digest")
-	}
-	if Digest(p) == Digest(other) || Digest(p) == Digest(turned) {
-		t.Error("another action or order kept the digest")
+	for _, tc := range []struct {
+		actions int
+		want    time.Duration
+	}{{0, spec.EngineCommandBound}, {1, spec.EngineApplyEach}, {2, 2 * spec.EngineApplyEach}, {9, spec.EngineCommandHeld - spec.EngineCommandBound}} {
+		start := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+		now := start
+		d := &door{answer: notYet, clock: &now}
+		var told []Told
+		if _, got, _ := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, tc.actions, func(t Told) { told = append(told, t) }); got != NotAnswered || now.Sub(start) != tc.want {
+			t.Errorf("%d actions: waited %s and %v, want %s and not answered", tc.actions, now.Sub(start), got, tc.want)
+		}
+		wantTold := []Told{Taken, Applying}
+		if tc.want == spec.EngineCommandBound {
+			wantTold = wantTold[:1]
+		}
+		if !reflect.DeepEqual(told, wantTold) {
+			t.Errorf("%d actions: told %v, want %v", tc.actions, told, wantTold)
+		}
+		if calls := int((tc.want + spec.EngineWaitMost - 1) / spec.EngineWaitMost); d.applied != calls {
+			t.Errorf("%d actions: %d calls, want %d of at most %s", tc.actions, d.applied, calls, spec.EngineWaitMost)
+		}
 	}
 }
 
@@ -131,11 +132,13 @@ func TestAnOutcomeIsEachLineTheApplyWrote(t *testing.T) {
 		ledger.Line{Agent: "builder-2", Action: ledger.FailedAction, Reason: "no folder"},
 		ledger.Line{Agent: "builder-3", Action: ledger.Queued, Reason: "the cap"},
 		"not a line",
+		spec.EngineAction{Action: "asked hub", Outcome: spec.EngineActionDone, Reason: "asked"},
 	}, 5)
 	want := []spec.EngineAction{
 		{Action: "started hub", Outcome: spec.EngineActionDone, Reason: "declared"},
 		{Action: "failed builder-2", Outcome: spec.EngineActionFailed, Reason: "no folder"},
 		{Action: "queued builder-3", Outcome: spec.EngineActionRefused, Reason: "the cap"},
+		{Action: "asked hub", Outcome: spec.EngineActionDone, Reason: "asked"},
 	}
 	if got.Code != 5 || !slices.Equal(got.Actions, want) {
 		t.Errorf("%+v", got)

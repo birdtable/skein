@@ -48,7 +48,7 @@ func TestTheStoreKeepsTheContract(t *testing.T) {
 		return s
 	}
 	spec.Suite(t, fresh)
-	spec.NotYet(t, fresh, "Append", "Subscribe", "Replicate", "Tombstone")
+	spec.NotYet(t, fresh, "Subscribe", "Replicate")
 }
 
 // A file-backed store keeps its rows and each source's cursor across a
@@ -96,17 +96,29 @@ func TestAStoreOnDiskKeepsItsRowsAndCursors(t *testing.T) {
 	}
 }
 
-// Nothing is fetched when skein runs. The database opens with the download
-// and the autoload of extensions off and its configuration locked,
-// and JSON and Parquet, built into the driver's libraries, still work: a
-// JSON column is read and a table goes out to Parquet and back. An
-// extension that is not built in is refused, and none is installed from
-// outside the build. The test's HOME is its own and empty (testkit.Main),
-// so nothing cached from an earlier run can answer for the build.
+// Nothing is fetched when skein runs, and no file outside the database's
+// folder is read or written. The database opens with the folders it may use
+// set to its own, access to anything else off, extensions neither installed
+// nor loaded, and its configuration locked, none of it set back by a SET on
+// any connection. An INSTALL is refused before it reaches the network or
+// the disk, whichever repository or file it names, and so is a LOAD of an
+// extension file that is there. JSON and Parquet, built into the driver's
+// library, still work inside the folder: a JSON column, a table out to
+// Parquet and back, a JSON file read; the same files outside it are refused.
+// The test's HOME is its own and empty (testkit.Main), so nothing cached
+// from an earlier run can answer for the build.
+//
+// What it costs when this fails: a statement makes skein fetch code from the
+// network, or read or write a file of the machine's it was never meant to.
 func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 	t.Parallel()
-	s := open(t, "")
 	ctx := context.Background()
+	in := filepath.Join(isolate.TempDir(t), "acme")
+	if err := os.Mkdir(in, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	out := isolate.TempDir(t)
+	s := open(t, filepath.Join(in, "fleet.duckdb"))
 	// Two connections held at once: the configuration is the database's,
 	// so the second opens under the same lock as the first.
 	other, err := s.db.Conn(ctx)
@@ -120,7 +132,18 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 	}
 	defer func() { _ = c.Close() }()
 
-	for _, name := range []string{"autoinstall_known_extensions", "autoload_known_extensions"} {
+	configLocked(t, other, c, out)
+	installsRefused(t, c, in)
+	jsonAndParquetInside(t, c, in, out)
+	nothingFetched(t, c)
+}
+
+// configLocked holds that each of conns reads the lockdown's settings off
+// and takes no SET of them, nor of the folders it may use.
+func configLocked(t *testing.T, other, c *sql.Conn, out string) {
+	t.Helper()
+	ctx := t.Context()
+	for _, name := range []string{"enable_external_access", "autoinstall_known_extensions", "autoload_known_extensions", "allow_community_extensions"} {
 		for _, conn := range []*sql.Conn{other, c} {
 			var on bool
 			if err := conn.QueryRowContext(ctx, "SELECT current_setting('"+name+"')").Scan(&on); err != nil || on {
@@ -131,7 +154,48 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 			}
 		}
 	}
+	for _, conn := range []*sql.Conn{other, c} {
+		if _, err := conn.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
+			t.Error("SET allowed_directories was taken: the configuration is not locked")
+		}
+	}
+}
 
+// installsRefused holds that every INSTALL and LOAD on c is refused by the
+// configuration before it reaches the network: the first row names no
+// extension there is, so a fetch it makes can only fail; the others name
+// real ones, and a file in the database's folder in.
+func installsRefused(t *testing.T, c *sql.Conn, in string) {
+	t.Helper()
+	ext := filepath.Join(in, "x.duckdb_extension")
+	if err := os.WriteFile(ext, []byte("not an extension"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{
+		"INSTALL skein_no_such_extension FROM community",
+		"INSTALL quack FROM community",
+		"INSTALL httpfs",
+		"FORCE INSTALL httpfs",
+		"INSTALL '" + ext + "'",
+		"LOAD httpfs",
+		"LOAD '" + ext + "'",
+	} {
+		_, err := c.ExecContext(t.Context(), q)
+		if err == nil || !strings.Contains(err.Error(), "disabled") || !strings.Contains(err.Error(), "configuration") {
+			t.Errorf("%s answered %v, want it refused by the configuration", q, err)
+		}
+		if err != nil && strings.Contains(err.Error(), "HTTP") {
+			t.Errorf("%s reached the network: %v", q, err)
+		}
+	}
+}
+
+// jsonAndParquetInside holds that JSON and Parquet work on c inside the
+// database's folder in, a JSON column, a table out to Parquet and both
+// files read back, and that the same files in out are refused.
+func jsonAndParquetInside(t *testing.T, c *sql.Conn, in, out string) {
+	t.Helper()
+	ctx := t.Context()
 	if _, err := c.ExecContext(ctx, `CREATE TABLE notes (doc JSON)`); err != nil {
 		t.Fatalf("a JSON column: %v", err)
 	}
@@ -142,31 +206,53 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 	if err := c.QueryRowContext(ctx, `SELECT doc->>'agent' FROM notes`).Scan(&agent); err != nil || agent != "builder-2" {
 		t.Errorf("JSON read %q (%v), want builder-2", agent, err)
 	}
-
-	out := filepath.Join(isolate.TempDir(t), "notes.parquet")
-	if _, err := c.ExecContext(ctx, `COPY notes TO '`+out+`' (FORMAT parquet)`); err != nil {
-		t.Fatalf("a Parquet export: %v", err)
+	pq := filepath.Join(in, "notes.parquet")
+	if _, err := c.ExecContext(ctx, `COPY notes TO '`+pq+`' (FORMAT parquet)`); err != nil {
+		t.Fatalf("a Parquet export inside the database's folder: %v", err)
 	}
-	var n int
-	if err := c.QueryRowContext(ctx, `SELECT count(*) FROM read_parquet('`+out+`')`).Scan(&n); err != nil || n != 1 {
-		t.Errorf("the Parquet file read back %d rows (%v), want 1", n, err)
-	}
-
-	// httpfs is not built in: with download and autoload off its first use
-	// is refused by name, never fetched.
-	_, err = c.ExecContext(ctx, `SELECT * FROM read_csv('https://example.com/a.csv')`)
-	if err == nil || !strings.Contains(err.Error(), "httpfs") {
-		t.Errorf("a read over https answered %v, want a refusal naming httpfs", err)
-	}
-	// What was installed outside the build: none, while nothing is fetched.
-	fetched, err := c.QueryContext(ctx, `SELECT extension_name FROM duckdb_extensions() WHERE installed AND install_mode <> 'STATICALLY_LINKED'`)
+	b, err := os.ReadFile(pq)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = fetched.Close() }()
-	for fetched.Next() {
-		var name string
-		_ = fetched.Scan(&name)
-		t.Errorf("extension %s was installed from outside the build", name)
+	doc := []byte(`{"agent": "builder-2", "turns": 3}` + "\n")
+	for _, f := range []struct {
+		name string
+		b    []byte
+	}{{"notes.parquet", b}, {"notes.json", doc}} {
+		for _, dir := range []string{in, out} {
+			if err := os.WriteFile(filepath.Join(dir, f.name), f.b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for _, r := range []struct{ read, file string }{{"read_parquet", "notes.parquet"}, {"read_json", "notes.json"}} {
+		var n int
+		if err := c.QueryRowContext(ctx, `SELECT count(*) FROM `+r.read+`('`+filepath.Join(in, r.file)+`')`).Scan(&n); err != nil || n != 1 {
+			t.Errorf("%s inside the database's folder read %d rows (%v), want 1", r.read, n, err)
+		}
+		err := c.QueryRowContext(ctx, `SELECT count(*) FROM `+r.read+`('`+filepath.Join(out, r.file)+`')`).Scan(&n)
+		if err == nil || !strings.Contains(err.Error(), "disabled by configuration") {
+			t.Errorf("%s outside the database's folder answered %v, want it refused", r.read, err)
+		}
+	}
+}
+
+// nothingFetched holds that a read over https on c is refused before the
+// network, and that nothing was installed: the extensions' folder in the
+// test's own HOME was never made.
+func nothingFetched(t *testing.T, c *sql.Conn) {
+	t.Helper()
+	_, err := c.ExecContext(t.Context(), `SELECT * FROM read_csv('https://example.com/a.csv')`)
+	if err == nil || strings.Contains(err.Error(), "HTTP") {
+		t.Errorf("a read over https answered %v, want it refused before the network", err)
+	}
+	// Nothing was installed: the extensions' folder in the test's own HOME
+	// was never made.
+	home, err := os.UserHomeDir() //nolint:forbidigo // DuckDB keeps its extensions under the process's HOME, which is no skein folder
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(home, ".duckdb")); !os.IsNotExist(err) {
+		t.Errorf("%s is there (%v): an extension was fetched or installed", filepath.Join(home, ".duckdb"), err)
 	}
 }

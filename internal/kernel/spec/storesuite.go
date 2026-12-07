@@ -221,7 +221,7 @@ func answersNotYet(t reporter, s Store, op string) {
 	case "Replicate":
 		_, err = s.Replicate(ctx, "box", "")
 	case "Tombstone":
-		err = s.Tombstone(ctx, "e", "f", "why", "by")
+		_, err = s.Tombstone(ctx, nil)
 	default:
 		t.Errorf("%s is no Store call", op)
 		return

@@ -26,6 +26,15 @@ const EngineWaitMost = 50 * time.Second
 // go, never applied, so the command's "not ready" stays true.
 const EngineCommandBound = 60 * time.Second
 
+// EngineApplyEach is how long a command waits, once its Command is taken,
+// for each action of its plan: a start with a clone, or up starting many,
+// takes longer than the bound, and a Command not taken is answered by then.
+const EngineApplyEach = 5 * time.Minute
+
+// EngineCommandHeld is how long the engine holds a Command and its answer
+// from its arrival, for a caller that does not come back for it.
+const EngineCommandHeld = 15 * time.Minute
+
 // ErrEngineNoWorker is a Command the engine did not take: a fleet it does
 // not own, one whose worker is not asking, another contract, a Command it
 // could not read, or an engine that does not serve the call. Nothing was

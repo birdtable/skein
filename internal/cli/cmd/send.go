@@ -135,7 +135,7 @@ func Send(o SendOptions) int {
 	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
-	outchain.Posted(fl.Dirs, fl.Roster, o.Name, n, ui.Warn)
+	outchain.Posted(context.Background(), fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
 		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
@@ -286,7 +286,7 @@ func wakeRound(ctx context.Context, fl *crew, name string) (release func(), code
 	if !free {
 		return nil, roundBusy(fl.Dirs, fl.Roster.Project, name, by), false
 	}
-	commandRound = round
+	keptRound(round)
 	return func() { _ = round.Release() }, 0, true //nolint:errcheck // the lock goes with the process anyway
 }
 
@@ -303,7 +303,7 @@ func wake(fl *crew, name string, more int) int {
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
-	gone, _, _ := fl.sweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
+	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
 	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", name, err))

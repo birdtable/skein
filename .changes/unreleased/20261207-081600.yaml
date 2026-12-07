@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's worker for a fleet sends each agent's state to skein-engine on its socket each round: running, parked or stopped, with its session and launcher, and, at most once a minute, a running agent's sign of life. skein-engine commits each into the fleet's database. A send that fails is said in the worker's log, once until it changes, and sent again next round, and the round goes on.
+time: 2026-12-07T08:16:00.000000+01:00

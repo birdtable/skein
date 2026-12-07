@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// twelveTwo are 12.2's tables: twenty-seven fact tables, the rollup
-// minutes and the reference prices. Blobs are files, outside the record.
+// twelveTwo are 12.2's tables: twenty-seven fact tables and the reference
+// prices; 12.2's rollup minutes is a view. Large content is content, listed apart.
 // sources and checkpoints are among the twenty-seven, registered as
 // reference: what the facts point at.
 var twelveTwo = []string{
@@ -16,21 +16,33 @@ var twelveTwo = []string{
 	"config_parts", "config_versions", "cost_lines", "decisions", "events", "failures", "incidents",
 	"leases", "ledger", "links", "machines", "messages", "proofs", "runs", "sessions", "sources",
 	"steps", "tombstones", "tool_calls", "work_items",
-	"minutes", "prices",
+	"prices",
 }
 
 // auxiliary are the tables the store keeps for itself, apart from 12.2:
-// ten of today's index, job_takes (G-537) and source_precedence.
+// ten of today's index, job_takes (G-537), source_precedence and the
+// store's facts.
 var auxiliary = []string{
 	"backgrounds", "meta", "job_takes", "now_lines", "now_work", "outcomes", "received", "session_totals",
-	"starts", "tool_kinds", "work", "source_precedence",
+	"starts", "tool_kinds", "work", "source_precedence", "facts",
 }
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
-// a fleet, its queue and timers, each agent's state and the machine's room.
+// a fleet, its queue and timers, each agent's state, its sends and waits on
+// CI, the Host's timers and held starts, the machine's room, what a Host
+// was last given, and the link: the fleet's hosts, its deliveries and a
+// Host's outbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "machine_room"}
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "host_queue", "machine_room",
+	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes",
+	"fleet_hosts", "deliveries", "outbox"}
+
+// stored are the tables of large content, apart from 12.2, which kept it
+// as files: a payload kept once by its hash.
+//
+//nolint:gochecknoglobals // the test's data, read only
+var stored = []string{"content"}
 
 // Principle 2's exceptions: a fact table carries source_id and at_offset,
 // where it came from and where in it, but these do not, each for its
@@ -78,13 +90,15 @@ var openKinds = [][2]string{
 func wholeFaults(tables []Table) []string {
 	var out []string
 	by := map[string]Table{}
-	var main, aux, now []string
+	var main, aux, now, kept []string
 	for _, t := range tables {
 		by[t.Name] = t
-		switch t.Kind {
-		case Auxiliary:
+		switch {
+		case slices.Contains(stored, t.Name):
+			kept = append(kept, t.Name)
+		case t.Kind == Auxiliary:
 			aux = append(aux, t.Name)
-		case Live:
+		case t.Kind == Live:
 			now = append(now, t.Name)
 		default:
 			main = append(main, t.Name)
@@ -93,8 +107,9 @@ func wholeFaults(tables []Table) []string {
 	out = append(out, sameNames("12.2's tables", main, twelveTwo)...)
 	out = append(out, sameNames("the auxiliary tables", aux, auxiliary)...)
 	out = append(out, sameNames("the live tables", now, live)...)
-	if t, ok := by["minutes"]; ok && t.Kind != Rollup {
-		out = append(out, "minutes is "+string(t.Kind)+", not the rollup")
+	out = append(out, sameNames("the tables of large content", kept, stored)...)
+	if _, ok := by["minutes"]; ok {
+		out = append(out, "minutes is a table; it is a view, summed when read")
 	}
 	if t, ok := by["prices"]; ok && t.Kind != Reference {
 		out = append(out, "prices is "+string(t.Kind)+", not reference")
@@ -167,8 +182,8 @@ func sameNames(what string, got, want []string) []string {
 }
 
 // The registry is the whole schema once every table is in: 12.2's 29
-// tables, twenty-seven of fact with minutes and prices, and the auxiliary
-// and live ones listed apart; every fact table carries source_id and
+// tables, twenty-seven of fact with minutes and prices, and the auxiliary,
+// live and large content ones listed apart; every fact table carries source_id and
 // at_offset or is a stated exception (principle 2); every runtime-neutral
 // table has native (ruling 53). Planted faults show each check bites.
 //
@@ -180,8 +195,8 @@ func TestTheWholeSchema(t *testing.T) {
 	for _, f := range wholeFaults(tables) {
 		t.Error(f)
 	}
-	if n := len(tables); n != len(twelveTwo)+len(auxiliary)+len(live) {
-		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary)+len(live))
+	if n := len(tables); n != len(twelveTwo)+len(auxiliary)+len(live)+len(stored) {
+		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary)+len(live)+len(stored))
 	}
 	planted := slices.Clone(tables)
 	for i, tb := range planted {

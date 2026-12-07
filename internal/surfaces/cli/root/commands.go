@@ -3,6 +3,7 @@ package root
 // skein's commands, each named from package names.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -25,12 +26,14 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd())  // hidden, in no group of help's
-	root.AddCommand(engineCmd()) // hidden, in no group of help's
+	root.AddCommand(forgeCmd())                // hidden, in no group of help's
+	root.AddCommand(engineCmd())               // hidden, in no group of help's
+	root.AddCommand(exportCmd())               // hidden, as the engine is
+	root.AddCommand(backupCmd(), restoreCmd()) // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -339,8 +342,9 @@ While claude's session list can't be read, nothing starts and it exits 69
 (B-106); --watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round, until ^C, and one watch runs per
-project: a second exits 75 and names the first's pid.
+changed, reading the file again each round, and one watch runs per project:
+a second, such as a second {engine} worker, exits 3 and names the first's
+pid.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine (#138): up
@@ -358,8 +362,7 @@ fleet over again when its file or settings changed, runs the Engine again
 when the binary is newer than the watch (make install, then {up} --apply
 --watch, is an upgrade), and leaves the rest alone. A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
---foreground runs the watch here instead, as the Engine does, its lines on
-this terminal, or in a day log with --log. {down} --apply stops it.
+{down} --apply takes the fleet off the Engine.
 
 An agent stop held down is left down, by the watch too. up --apply, without
 --watch, releases every hold first and starts them; the watch never releases
@@ -377,8 +380,6 @@ one, since the Engine runs it again on its own.
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().BoolVar(&o.Foreground, "foreground", false, "Refused: the watch runs in the Engine, and engine worker runs one fleet's rounds in a terminal")
-	c.Flags().StringVar(&o.Log, "log", "", "Refused: the Engine's worker writes the fleet's lines to watch.log in its state folder")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
 	return c
@@ -432,9 +433,9 @@ func downCmd() *cobra.Command {
 		Use:   names.Down,
 		Short: "Stop the project's watch in the Engine, and keep it from coming back at login",
 		Long: names.Expand(`Takes the project off the Engine's list, which ends its watch, and removes the
-project's own watch unit from before the Engine where there is one. With no
-fleet left, it boots the Engine's unit out and removes it, so a login does
-not load it again. It stops no agent: {stop} --all stands them down. {up}
+project's own watch unit from before the Engine where there is one. The Engine
+runs on, with a fleet left or none, and its unit stays.
+It stops no agent: {stop} --all stands them down. {up}
 --apply --watch brings the watch back.
 
   skein {down}
@@ -979,8 +980,97 @@ func forgeCmd() *cobra.Command {
 	}
 }
 
-// engineCmd is the Engine, one per user on the machine: hidden, since its
-// login unit runs it and a person never types it yet.
+// exportCmd writes a fleet's database to Parquet through the Engine:
+// hidden, as the Engine is.
+func exportCmd() *cobra.Command {
+	var o cmd.ExportOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Export + " <fleet>",
+		Short:  "Export a fleet's database to Parquet",
+		Hidden: true,
+		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
+own, in a new folder beside the database, with a manifest of the rows and a sum
+of the files, and checks the folder before it answers. --name names the folder;
+the time in UTC when unset, which the --apply line repeats.
+
+  skein {export} acme
+  skein {export} acme --name before-move --apply`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(run *cobra.Command, args []string) error {
+			o.Fleet = args[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.Export(run.Context(), d, o) })
+		},
+	}, "Write it (default: say what would be written)")
+	c.Flags().StringVar(&o.Name, "name", "", "The export's folder name")
+	return c
+}
+
+// backupCmd copies the Engine's databases into a folder: hidden, as the
+// Engine is.
+func backupCmd() *cobra.Command {
+	var o cmd.BackupOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Backup,
+		Short:  "Back up the Engine's databases into a folder",
+		Hidden: true,
+		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
+each, while agents run. The folder is --to, or [backup] to in machine.toml, and
+the newest --keep of each database stay there ([backup] keep, 7 unless set).
+
+  skein {backup} --to ~/backups
+  skein {backup} --to ~/backups --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Backup(run.Context(), d, o) })
+		},
+	}, "Write them (default: say what would be written)")
+	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
+	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
+	return c
+}
+
+func restoreCmd() *cobra.Command {
+	var o cmd.RestoreOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Restore,
+		Short:  "Restore a database from its newest backup",
+		Hidden: true,
+		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
+keeps the one it replaced beside it. The folder is --from, or [backup] to in
+machine.toml. The plan names the backup, its age and how many ledger lines were
+written since. After the restore the ledger's chain is checked. Only a person
+applies it. --machine restores the machine's own database instead, which holds
+no ledger.
+
+  skein {restore} --from ~/backups
+  skein {restore} --from ~/backups --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			o.File = file(run)
+			return withDirs(func(d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) })
+		},
+	}, "Restore it (default: say what would be restored)")
+	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
+	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
+	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
+	return c
+}
+
+// engineVerb is one of a person's `skein engine` commands that acts on the
+// Engine's program: a dry run, asking ask at a terminal, without --apply.
+func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) int) *cobra.Command {
+	return withApply(&cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return run(c.Context(), d) })
+		},
+	}, ask)
+}
+
+// engineCmd is the Engine, one per user on the machine: hidden from help,
+// since a person needs it only where the Engine is down.
 func engineCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,
@@ -988,14 +1078,12 @@ func engineCmd() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.NoArgs,
 	}
-	c.AddCommand(&cobra.Command{
-		Use:   names.Serve,
-		Short: "Run the Engine inside skein in the foreground; the login unit runs skein-engine",
-		Args:  cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
-		},
-	})
+	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
+	var parkFirst bool
+	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, parkFirst) })
+	stop.Flags().BoolVar(&parkFirst, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	c.AddCommand(stop)
+	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,
@@ -1030,6 +1118,32 @@ Exits 0 for a proof, 1 for none, 69 when the run logs could not be read. It only
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
+	return c
+}
+
+// verifyCmd checks a fleet's ledger as the Engine keeps it.
+func verifyCmd() *cobra.Command {
+	var o cmd.VerifyOptions
+	c := &cobra.Command{
+		Use:   names.Verify,
+		Short: "Check the fleet's ledger as the Engine keeps it",
+		Long: names.Expand(`Asks skein-engine for the fleet's ledger, as the Engine keeps it in the fleet's
+database, and checks each machine's chain on its own: every line's digest is its
+payload's, and every line is chained to the one before it. It prints one line a
+machine, the chain whole with its head, or the line where it breaks. It asks the
+Engine through its socket, never opens the database, and only reads.
+Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine could not be read.
+
+  skein {verify}
+  skein {verify} --machine box`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			o.File = file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) })
+		},
+	}
+	c.Flags().StringVar(&o.Machine, "machine", "", "check only this machine's chain")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
 	return c
 }
 

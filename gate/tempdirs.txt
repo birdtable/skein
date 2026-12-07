@@ -116,8 +116,6 @@
 2 internal/app/doctor/location/location_test.go link
 2 internal/app/doctor/scratch/scratch_test.go link
 1 internal/app/doctor/worktrees/worktrees_test.go link
-2 internal/app/edges/record_test.go
-2 internal/app/edges/recorder_test.go
 1 internal/app/hooks/step_test.go
 1 internal/app/hooks/stop_usage_test.go
 2 internal/app/install/hookbinary_test.go
@@ -126,13 +124,12 @@
 2 internal/app/lifecycle/settings_test.go
 4 internal/app/observe/hooks_test.go
 2 internal/app/observe/resume_unread_test.go
-2 internal/app/outchain/outchain_test.go
+1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go
 1 internal/app/runrecord/runrecord_test.go
-1 internal/app/waitfor/waitfor_test.go
 1 internal/cli/cmd/account_reserve_test.go
 1 internal/cli/cmd/accountflag_test.go
 1 internal/cli/cmd/accountresume_test.go
@@ -169,10 +166,8 @@
 1 internal/cli/cmd/runs_test.go
 1 internal/cli/cmd/sameanswer_test.go
 4 internal/cli/cmd/screens_test.go
-1 internal/cli/cmd/stalewatch_test.go
 3 internal/cli/cmd/status_held_test.go
 10 internal/cli/cmd/status_homes_test.go
-1 internal/cli/cmd/statusoutside_test.go
 1 internal/cli/cmd/stillheld_test.go
 2 internal/cli/cmd/throwaway_test.go
 1 internal/cli/cmd/view_test.go
@@ -257,13 +252,12 @@
 4 internal/machine/machine_test.go
 1 internal/phase/phase_test.go
 1 internal/plan/asleep_test.go
-1 internal/plan/endwatch_test.go
 1 internal/plan/mark_test.go
 1 internal/plan/newlines_test.go
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
 2 internal/plan/stopped_test.go
-6 internal/plan/watchlock_test.go
+1 internal/plan/watchlock_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
 1 internal/report/report_test.go
@@ -296,7 +290,7 @@
 2 internal/tooling/acceptance/flags_run_test.go
 3 internal/tooling/acceptance/flags_send_test.go
 1 internal/tooling/acceptance/flags_setup_test.go
-10 internal/tooling/acceptance/fleet_test.go
+9 internal/tooling/acceptance/fleet_test.go
 3 internal/tooling/acceptance/gitconfigenv_test.go
 9 internal/tooling/acceptance/grow_test.go
 2 internal/tooling/acceptance/heldnote_test.go
@@ -351,7 +345,6 @@
 2 internal/tooling/isolate/tempdir_test.go link
 1 internal/tooling/register/register_test.go
 4 internal/tooling/register/split/main_test.go
-1 internal/tooling/repo/domain_test.go
 2 internal/tooling/repo/gitenv_test.go
 2 internal/tooling/repo/gitleaksr7_test.go
 1 internal/tooling/repo/hatch_test.go

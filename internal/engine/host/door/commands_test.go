@@ -23,9 +23,9 @@ func commandDoor(t *testing.T, now *time.Time) *httptest.Server {
 	return s
 }
 
-// ask sends method path with body v, and decodes a 200's or a 202's
+// served sends method path with body v, and decodes a 200's or a 202's
 // answer into out; it answers the status.
-func ask(t *testing.T, s *httptest.Server, method, path string, v, out any) int {
+func served(t *testing.T, s *httptest.Server, method, path string, v, out any) int {
 	t.Helper()
 	var body bytes.Buffer
 	if v != nil {
@@ -73,27 +73,27 @@ func TestACommandNeedsAWorkerThatAsks(t *testing.T) {
 		"no worker yet":  startCmd("d"),
 		"another engine": {Contract: 9, Fleet: "acme", Command: "start", Plan: "d"},
 	} {
-		if got := ask(t, s, http.MethodPost, ApplyPath, c, nil); got != http.StatusConflict {
+		if got := served(t, s, http.MethodPost, ApplyPath, c, nil); got != http.StatusConflict {
 			t.Errorf("%s: %d, want 409", name, got)
 		}
 	}
-	if got := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); got != http.StatusNoContent {
+	if got := served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); got != http.StatusNoContent {
 		t.Fatalf("a worker's ask with none waiting: %d, want 204", got)
 	}
-	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd(""), nil); got != http.StatusBadRequest {
+	if got := served(t, s, http.MethodPost, ApplyPath, startCmd(""), nil); got != http.StatusBadRequest {
 		t.Errorf("a Command with no plan: %d, want 400", got)
 	}
 	other := startCmd("d")
 	other.File = "/box/other/skein.toml"
-	if got := ask(t, s, http.MethodPost, ApplyPath, other, nil); got != http.StatusConflict {
+	if got := served(t, s, http.MethodPost, ApplyPath, other, nil); got != http.StatusConflict {
 		t.Errorf("a Command planned from another roster: %d, want 409", got)
 	}
 	var q spec.EngineQueued
-	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd("d"), &q); got != http.StatusOK || q.ID == "" {
+	if got := served(t, s, http.MethodPost, ApplyPath, startCmd("d"), &q); got != http.StatusOK || q.ID == "" {
 		t.Errorf("a Command after the worker asked: %d %+v, want it taken", got, q)
 	}
 	now = now.Add(workerGone + time.Second)
-	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd("d"), nil); got != http.StatusConflict {
+	if got := served(t, s, http.MethodPost, ApplyPath, startCmd("d"), nil); got != http.StatusConflict {
 		t.Errorf("a Command %s after the worker's last ask: %d, want 409", workerGone, got)
 	}
 }
@@ -108,42 +108,42 @@ func TestACommandIsHandedOnAndAnswered(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	s := commandDoor(t, &now)
-	ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
+	served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
 	taken := make(chan spec.EngineCommand, 1)
 	go func() {
 		var c spec.EngineCommand
-		ask(t, s, http.MethodGet, PendingPath+"?fleet=acme&wait=10s", nil, &c)
+		served(t, s, http.MethodGet, PendingPath+"?fleet=acme&wait=10s", nil, &c)
 		taken <- c
 	}()
 	sent := startCmd("d")
 	sent.Caller = "hub"
 	var q spec.EngineQueued
-	if code := ask(t, s, http.MethodPost, ApplyPath, sent, &q); code != http.StatusOK {
+	if code := served(t, s, http.MethodPost, ApplyPath, sent, &q); code != http.StatusOK {
 		t.Fatalf("the Command: %d", code)
 	}
 	got := <-taken
 	if got.ID != q.ID || got.Caller != "hub" || got.Args["agent"] != "hub" || got.Plan != "d" {
 		t.Fatalf("the worker took %+v, want the Command sent, id %s", got, q.ID)
 	}
-	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, nil); code != http.StatusAccepted {
+	if code := served(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, nil); code != http.StatusAccepted {
 		t.Errorf("a Command not done yet: %d, want 202", code)
 	}
 	done := spec.EngineApplied{Contract: spec.ContractVersion, ID: q.ID, Code: 5,
 		Actions: []spec.EngineAction{{Action: "start hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}}}
-	if code := ask(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusOK {
+	if code := served(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusOK {
 		t.Fatalf("the worker's answer: %d", code)
 	}
-	if code := ask(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusConflict {
+	if code := served(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusConflict {
 		t.Errorf("a second answer: %d, want 409", code)
 	}
 	var a spec.EngineApplied
-	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+q.ID+"?wait=1s", nil, &a); code != http.StatusOK || a.Code != 5 || len(a.Actions) != 1 || a.Actions[0].Reason != "the cap" {
+	if code := served(t, s, http.MethodGet, AppliedPath+"/"+q.ID+"?wait=1s", nil, &a); code != http.StatusOK || a.Code != 5 || len(a.Actions) != 1 || a.Actions[0].Reason != "the cap" {
 		t.Errorf("what was done: %d %+v", code, a)
 	}
-	if code := ask(t, s, http.MethodGet, AppliedPath+"/nope", nil, nil); code != http.StatusNotFound {
+	if code := served(t, s, http.MethodGet, AppliedPath+"/nope", nil, nil); code != http.StatusNotFound {
 		t.Errorf("what was done with no Command: %d, want 404", code)
 	}
-	if code := ask(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: "nope"}, nil); code != http.StatusNotFound {
+	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: "nope"}, nil); code != http.StatusNotFound {
 		t.Errorf("an answer for no Command: %d, want 404", code)
 	}
 }
@@ -159,32 +159,32 @@ func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	s := commandDoor(t, &now)
-	ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
+	served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
 	var late, inTime spec.EngineQueued
-	ask(t, s, http.MethodPost, ApplyPath, startCmd("late"), &late)
+	served(t, s, http.MethodPost, ApplyPath, startCmd("late"), &late)
 	now = now.Add(2 * time.Second)
-	ask(t, s, http.MethodPost, ApplyPath, startCmd("in time"), &inTime)
+	served(t, s, http.MethodPost, ApplyPath, startCmd("in time"), &inTime)
 	now = now.Add(spec.EngineCommandBound - time.Second) // past the late one's bound, inside the other's
 	var got spec.EngineCommand
-	if code := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, &got); code != http.StatusOK || got.ID != inTime.ID {
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, &got); code != http.StatusOK || got.ID != inTime.ID {
 		t.Fatalf("the worker's ask: %d %+v, want only the Command inside the bound, %s", code, got, inTime.ID)
 	}
-	if code := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); code != http.StatusNoContent {
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); code != http.StatusNoContent {
 		t.Fatalf("the worker's next ask: %d, want nothing, the late Command let go", code)
 	}
 	var a spec.EngineApplied
-	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+late.ID, nil, &a); code != http.StatusOK || a.Code != 4 ||
+	if code := served(t, s, http.MethodGet, AppliedPath+"/"+late.ID, nil, &a); code != http.StatusOK || a.Code != 4 ||
 		len(a.Actions) != 1 || a.Actions[0].Outcome != spec.EngineActionNotTaken {
 		t.Errorf("the late Command's caller read %d %+v, want not taken, code 4", code, a)
 	}
-	if code := ask(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: late.ID}, nil); code != http.StatusConflict {
+	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: late.ID}, nil); code != http.StatusConflict {
 		t.Errorf("a worker's answer for the late Command: %d, want 409", code)
 	}
 	var unasked spec.EngineQueued
-	ask(t, s, http.MethodPost, ApplyPath, startCmd("unasked"), &unasked)
+	served(t, s, http.MethodPost, ApplyPath, startCmd("unasked"), &unasked)
 	now = now.Add(spec.EngineCommandBound)
 	var b spec.EngineApplied
-	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+unasked.ID, nil, &b); code != http.StatusOK || b.Code != 4 {
+	if code := served(t, s, http.MethodGet, AppliedPath+"/"+unasked.ID, nil, &b); code != http.StatusOK || b.Code != 4 {
 		t.Errorf("a caller reading before any worker asks again: %d %+v, want not taken, code 4", code, b)
 	}
 }

@@ -3,7 +3,9 @@ package main
 // The machine scope's spool, where every wrapped adapter's calls are
 // recorded (7.7 rule 10), only on a run that may change something: one
 // given --apply, or the hook a runtime runs, which has no dry run. A dry
-// run's reads write nothing (R1).
+// run's reads write nothing (R1). The spool is also the one the
+// Orchestrator's round reads its agents' ends from, through
+// spec.EventSource (D1).
 
 import (
 	"os"
@@ -18,8 +20,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// The folders are read once here, where the recorder is wired, as
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
-	recorder.Dirs = d
 	recorder.Append = onApply(func(e spool.Event) error { return spool.AppendMachine(d, e) })
+	spool.Register()
 }
 
 // onApply is write, where the run that is going is applied (the session's DryRun is

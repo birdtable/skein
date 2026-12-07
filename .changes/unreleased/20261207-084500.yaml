@@ -1,0 +1,3 @@
+body: |-
+  - `skein.toml` takes `[record]`: `classes`, how much of each kind of content is kept, and `retention`, for how long and what is kept after. `check` refuses one it cannot apply as written. Nothing acts on `classes` or `retention` yet: no content is cut down or deleted by them.
+time: 2026-12-07T08:45:00+01:00
