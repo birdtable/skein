@@ -13,6 +13,7 @@ tailscale serve --bg http://127.0.0.1:7420
 On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
 first request and leaves when idle. `?demo=1` shows the page on made-up data.
 
+<!-- view-screens -->
 <p align="center"><picture>
   <source media="(prefers-color-scheme: dark)" srcset="images/view-home-dark.png">
   <source media="(prefers-color-scheme: light)" srcset="images/view-home-light.png">
@@ -60,3 +61,4 @@ first request and leaves when idle. `?demo=1` shows the page on made-up data.
   <source media="(prefers-color-scheme: light)" srcset="images/view-phone-list-light.png">
   <img src="images/view-phone-list-light.png" width="390" alt="On a phone: the list: every agent by team, what it is doing, for how long, its context and messages">
 </picture></p>
+<!-- /view-screens -->

@@ -9,7 +9,7 @@ package record
 // roster gives it; no table of fleets is kept.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers and machine_room, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers, host_queue and machine_room, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -106,6 +106,18 @@ func init() {
 			{Name: "fires_at", Type: Time, Note: "when it is due"},
 			{Name: "set_at", Type: Time, Note: "when it was set"},
 			{Name: "attempts", Type: Integer, Default: new("0"), Check: "attempts >= 0", Note: "times it has fired"},
+		},
+	})
+	Register(Table{
+		Name: "host_queue", Kind: Live, PrimaryKey: []string{"project", "machine", "agent"},
+		Note: "a start the Host of one machine accepted and holds for room or a login; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "machine", Type: Text, Note: "the machine whose Host holds it"},
+			{Name: "agent", Type: Text, Note: "the agent that waits to start"},
+			{Name: "waits_for", Type: Text, Check: "waits_for IN ('place', 'memory', 'login')"},
+			{Name: "reason", Type: Text, Note: "why it waits, as a person reads it"},
+			{Name: "since", Type: Time, Note: "when it was accepted; the oldest starts first"},
 		},
 	})
 	Register(Table{

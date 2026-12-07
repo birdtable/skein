@@ -44,8 +44,9 @@ go tool -modfile=tools/task.mod task build   # ./skein
 go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 ```
 
-`go install github.com/birdtable/skein/cmd/skein@latest` also works, but gives `skein` alone,
-without the view's page or `skein-engine`. On Windows, use WSL: [docs/wsl.md](docs/wsl.md).
+`go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without the
+view's page or `skein-engine`: it plans and checks a roster but starts no agent, so install
+from the release archive first. On Windows, use WSL: [docs/wsl.md](docs/wsl.md).
 
 skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
 git and gh. Install and sign in to those yourself.
@@ -66,19 +67,25 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 ```
 
 Every command that changes something prints its plan and does nothing until you add `--apply`.
+`setup` ends with a step that is yours for each repo: open Claude Code in its clone once and
+accept the trust dialog.
 
 ```console
 $ skein check
 ok  2 agents, 0 teams, 2 kinds, depth 2
 
 $ skein setup --apply            # skein's Claude Code plugin, and the project registered
+  you: trust it once: claude in ~/.local/share/skein/acme/repos/acme/hq, accept the dialog, then /exit
+  you: trust it once: claude in ~/.local/share/skein/acme/repos/acme/shop, accept the dialog, then /exit
 
 $ skein up
+  the Engine is not installed, so it was not started: skein up --apply --watch installs it
 plan acme: 1 to start, 1 queued, 0 left as they are
-  would start      hub  declared, not running; fresh: it has no session yet
+  would arm    hub                 acme/hq's hooks into ~/.local/share/skein/acme/repos/acme/hq once it is cloned, from origin's default branch
+  would start  hub                 declared, not running; fresh: it has no session yet
   queued 1st   builder-2           waits for its parent hub to be at its prompt
 
-$ skein up --apply --watch       # start them, and hand the fleet to the Engine
+$ skein up --apply --watch       # hand the fleet to the Engine, whose worker starts them
 
 $ skein status --tree            # each agent and its state, as in the picture above
 
@@ -127,9 +134,8 @@ what an agent gets and the file and line each value came from.
 - [The view](docs/view.md): what `skein view` shows, with pictures.
 - [Exit codes](docs/exit-codes.md), [launchers](docs/launchers.md),
   [the ledger's chain](docs/ledger-chain.md), [extending skein](docs/extending.md).
-- [Releasing](docs/releasing.md): how a release is made and how to check a download.
-- [What changed](CHANGELOG.md) in each release. Below 1.0, commands, flags and keys may
-  change between minor versions.
+- [Releasing](docs/releasing.md), [what changed](CHANGELOG.md) in each release, and
+  [contributing](CONTRIBUTING.md). Below 1.0, commands, flags and keys may change.
 
 ## Security
 
@@ -141,10 +147,6 @@ what an agent gets and the file and line each value came from.
   over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.
 - Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a public issue.
-
-## Contributing
-
-Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Licence
 
