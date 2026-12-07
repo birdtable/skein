@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -53,6 +54,7 @@ func TestMain(m *testing.M) {
 	}
 	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
 	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
+	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
 	accounts.Wire()                      // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_bound.go)
@@ -144,3 +146,10 @@ type tests func() int
 
 // Run runs them.
 func (f tests) Run() int { return f() }
+
+// wiredEvents is the build's event source, as cmd/skein wires it, reading
+// whichever list and rows a test has put in place when it is asked.
+func wiredEvents(state string) spec.EventSource {
+	return statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: Engine.List,
+		Reads: EngineReads}
+}
