@@ -26,14 +26,8 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	if o.Watch && o.Foreground {
-		return ending.As(ending.Usage, ui.Die("--watch --foreground: the watch runs in the Engine, a worker for each fleet, and up starts none; --apply --watch hands the fleet to the Engine, and %s runs one fleet's rounds in this terminal", workerLine("<skein.toml>")))
-	}
 	if flag := watchFlag(o); flag != "" && o.Watch {
 		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to up --apply without --watch, which makes one round", flag))
-	}
-	if o.Log != "" && !o.Watch {
-		return ending.As(ending.Usage, ui.Die("--log is the watch's log: it goes with --watch"))
 	}
 	if o.WatchBinary != "" && o.WatchBinary != watchThis {
 		return ending.As(ending.Usage, ui.Die("--watch-binary=%s: the one value is this, the binary that runs now", o.WatchBinary))

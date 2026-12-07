@@ -13,11 +13,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -25,6 +23,14 @@ import (
 	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
+
+// parkedAction is what the record calls a park.
+const parkedAction = ledger.Parked
+
+// ListUnread is a park's refusal while the runtime's list is not read.
+func (standing) ListUnread(agent, why string) string {
+	return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", agent, why)
+}
 
 // ParkOptions are park's argument.
 type ParkOptions struct {
@@ -62,7 +68,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
 	}
 	a := plan.Named(fl.Agents, o.Name)
-	if why := unparkable(fl, a); why != "" {
+	if why := fl.Unparkable(a); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	if code := fl.talkRefuses(ledger.WithYouPark, a.Name); code != 0 {
@@ -82,7 +88,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	// Read again just before the close: a note may have given it a turn
 	// since the first read.
 	fl.read(ctx)
-	if why := unparkable(fl, a); why != "" || ctx.Err() != nil {
+	if why := fl.Unparkable(a); why != "" || ctx.Err() != nil {
 		_ = plan.LetGo(path, a.Name) //nolint:errcheck // it runs on; a hold left keeps it down only once it ends
 		if why == "" {
 			why = a.Name + " is not parked, and is left as it was: reading what runs took past " + parkWithin.String()
@@ -95,70 +101,14 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	waitGone(fl.report, a.Name)
 	why := "parked at its prompt by " + caller() + ": no stand-down; its worktree and its conversation are kept"
-	if age, unread := fl.unreadFor(a); a.Asleep && unread {
+	if age, unread := fl.UnreadFor(a); a.Asleep && unread {
 		why = fmt.Sprintf("parked at its prompt by %s: its stand-down went unread for %s, so it was cleared; its worktree and its conversation are kept", caller(), age.Round(time.Minute))
 		_ = standdown.Clear(fl.Dirs, fl.Roster.Project, a.Name) //nolint:errcheck // the park holds it down either way
 		con.Info("%s", why)
 	}
-	logStop(fl, a.Name, ledger.Parked, why)
+	logStop(fl, a.Name, parkedAction, why)          //nolint:contextcheck // the record is written whatever the context says
 	stop, stopped := plan.PersonsStop(path, a.Name) // the park closed it, and a stop's hold stands
 	return ui.End(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
-}
-
-// unparkable is why a can't be parked now, "" when it can: only a session
-// skein's launcher holds, idle at its prompt, read from Claude's own list.
-func unparkable(fl *crew, a plan.Agent) string {
-	o := fl.World.Observed[a.Name]
-	_, unread := fl.unreadFor(a)
-	switch {
-	case fl.World.NoList != "":
-		return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", a.Name, fl.World.NoList)
-	case o.Dead:
-		return fmt.Sprintf("%s's process has exited: there is nothing to park. %s closes its pane", a.Name, names.Expand(names.Tool+" {stop} "+a.Name+" --apply"))
-	case !o.Held && o.State.Running():
-		return outsideWhy(fl, a.Name)
-	case !o.Held:
-		return a.Name + " is not running"
-	case a.Asleep && !unread:
-		return a.Name + " is left running: it was asked to stand down, and a park would cut that short"
-	case o.State == contract.Idle:
-		return ""
-	case o.State == "" || o.State == contract.Unknown:
-		return fmt.Sprintf("%s is left running: its state is unknown, so whether it is at its prompt is not known: %s", a.Name, o.Why)
-	}
-	return fmt.Sprintf("%s is left running: it is %s, not idle at its prompt. A park never closes a session mid turn", a.Name, o.State)
-}
-
-// unreadFor is how long a's stand-down has waited, and whether that is past
-// the roster's standdown_unread_after: an agent idle at its prompt takes no
-// turn, so its hook never reads it. One with no time is never old.
-func (fl *crew) unreadFor(a plan.Agent) (time.Duration, bool) {
-	limit, ok := fl.Roster.StandDownUnreadLimit()
-	if !ok || a.AsleepAt.IsZero() || fl.World.Observed[a.Name].State != contract.Idle {
-		return 0, false
-	}
-	age := fl.Now().Sub(a.AsleepAt)
-	return age, age >= limit
-}
-
-// park is the watch's park of a, for the start act names: the hold,
-// then the close, in the round that planned it. A failed close lets the hold
-// go, and it runs on.
-func (fl *crew) park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), fl.Now())
-	}
-	if err != nil {
-		return "", fmt.Errorf("holding it parked: %w", err)
-	}
-	if err := fl.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck // the close's failure is what is said
-		return "", fmt.Errorf("closing it: %w", err)
-	}
-	waitGone(fl.report, a.Name)
-	logStop(fl, a.Name, ledger.Parked, "parked: "+act.Reason)
-	return "parked to make room", nil
 }
 
 // goneWithin is how long a park waits for the closed session's process to

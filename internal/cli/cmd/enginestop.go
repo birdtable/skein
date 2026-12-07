@@ -12,7 +12,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -126,15 +125,14 @@ func heldSay(fl *crew, name string, held, down bool) {
 
 // askedWords is the request s's ask wrote, as the worker answers it.
 func askedWords(s stopping) string {
-	return strings.Join([]string{askedIt, s.r.Session, s.r.Nonce, s.r.By, s.r.Asked.Format(time.RFC3339Nano)}, "\n")
+	return strings.Join([]string{askedIt, s.Request.Session, s.Request.Nonce, s.Request.By}, "\n")
 }
 
 // askedFrom is the stopping of a that the worker's ask, in words, asked.
 func askedFrom(fl *crew, a plan.Agent, words string) stopping {
-	f := append(strings.Split(words, "\n"), "", "", "", "", "")
-	s := stopping{name: a.Name, dir: workDir(fl, a), session: f[1], h: fl.World.Observed[a.Name].Handle, made: a.Instance}
-	s.r.Session, s.r.Nonce, s.r.By = f[1], f[2], f[3]
-	s.r.Asked, _ = time.Parse(time.RFC3339Nano, f[4]) //nolint:errcheck // the worker wrote it; a zero time reads as asked long ago
+	f := append(strings.Split(words, "\n"), "", "", "", "")
+	s := stopping{Name: a.Name, Dir: workDir(fl, a), Session: f[1], Handle: fl.World.Observed[a.Name].Handle, Made: a.Instance}
+	s.Request.Session, s.Request.Nonce, s.Request.By = f[1], f[2], f[3]
 	return s
 }
 
@@ -142,12 +140,12 @@ func askedFrom(fl *crew, a plan.Agent, words string) stopping {
 // the worker's close: today's bound and words, reading only here.
 func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held bool, words string) int {
 	s := askedFrom(fl, a, words)
-	con.Change("ask %s to stand down  session %s", s.name, s.session)
+	con.Change("ask %s to stand down  session %s", s.Name, s.Session)
 	wait := waitOr(o.Wait)
 	asked := fleetNow()
 	deadline, unheard := asked.Add(wait), asked.Add(min(deliverWait, wait))
 	for {
-		if why, ok := settled(fl, a.Name, s.r); ok {
+		if why, ok := fl.Settled(a.Name, s.Request); ok {
 			con.Info("%s", con.Note(why))
 			break
 		}
@@ -209,7 +207,7 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 		return code
 	case stopAsk:
 	}
-	if code := askStop(fl, &s); code != 0 { //nolint:contextcheck // the ask writes one file and takes no context, as stop's own
+	if code := askStop(fl, &s); code != 0 {
 		return code
 	}
 	tell(spec.EngineActionDone, "asked "+a.Name+" to stand down", askedWords(s))
@@ -226,7 +224,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 	switch step {
 	case stopGone, stopPane:
 		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
-		tell(spec.EngineActionDone, a.Name+" is closed: "+endedWords, "")
+		tell(spec.EngineActionDone, a.Name+" is closed: "+stopOutcome{}.Said(), "")
 		return 0
 	case stopOutside:
 		tell(spec.EngineActionRefused, outsideWhy(fl, a.Name), "")
@@ -235,29 +233,29 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		return code
 	case stopAsk:
 	}
-	if s.session != asked.session {
-		tell(spec.EngineActionRefused, fmt.Sprintf("%s now runs session %s, not %s, which was asked to stand down: nothing is closed", a.Name, short8(s.session), short8(asked.session)), "")
+	if s.Session != asked.Session {
+		tell(spec.EngineActionRefused, fmt.Sprintf("%s now runs session %s, not %s, which was asked to stand down: nothing is closed", a.Name, short8(s.Session), short8(asked.Session)), "")
 		return ending.Code(ending.Refused)
 	}
-	s.r = asked.r
-	if _, ok := settled(fl, a.Name, s.r); !ok {
+	s.Request = asked.Request
+	if _, ok := fl.Settled(a.Name, s.Request); !ok {
 		tell(spec.EngineActionRefused, a.Name+" has not settled since it was asked: nothing is closed", "")
 		return ending.Code(ending.NotReady)
 	}
-	out := closeStopped(ctx, fl, s)
+	out := fl.CloseStopped(ctx, s)
 	switch {
-	case out.closed:
+	case out.Closed:
 		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
-		said := a.Name + " is closed: " + endedWords
-		if out.stood {
+		said := a.Name + " is closed: " + stopOutcome{}.Said()
+		if out.Stood {
 			said = a.Name + " stood down clean, pushed, and is closed"
 		}
 		tell(spec.EngineActionDone, said, "")
 		return 0
-	case out.code == ending.Code(ending.Refused):
-		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.why), "")
+	case out.Code == ending.Code(ending.Refused):
+		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), "")
 	default:
-		tell(spec.EngineActionFailed, out.why, "")
+		tell(spec.EngineActionFailed, out.Why, "")
 	}
-	return out.code
+	return out.Code
 }

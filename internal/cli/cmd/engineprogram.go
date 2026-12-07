@@ -53,11 +53,11 @@ func sayHand(d paths.Dirs) {
 	}
 }
 
-// installedEngine is the Engine's program beside the installed skein, and
-// what named that skein, for doctor.
-func installedEngine(d paths.Dirs) (path, from string) {
+// installedEngine is the Engine's program beside the installed skein, that
+// skein, and what named it, for doctor.
+func installedEngine(d paths.Dirs) (path, skein, from string) {
 	p, from := installedSkein(d)
-	return resolved(EngineBeside(p)), from
+	return resolved(EngineBeside(p)), resolved(p), from
 }
 
 // moveUnits is setup's moves of the login units: each project's own from

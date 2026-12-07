@@ -4,7 +4,6 @@ import (
 	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -44,7 +43,7 @@ func stopDoor(asked string, closed func() (spec.EngineApplied, bool)) *fakeDoor 
 func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
 	p := newProject(t, stopRoster)
 	dryRun(t, false)
-	asked := strings.Join([]string{askedIt, "11111111-1111-4111-8111-111111111110", "n1", "operator", time.Now().UTC().Format(time.RFC3339Nano)}, "\n")
+	asked := strings.Join([]string{askedIt, "11111111-1111-4111-8111-111111111110", "n1", "operator"}, "\n")
 	closes := func() int {
 		n := 0
 		for _, c := range p.fake.Calls {

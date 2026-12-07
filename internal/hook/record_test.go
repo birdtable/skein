@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -208,7 +209,7 @@ func TestTheRateGuardSaysBatchIt(t *testing.T) {
 	_ = os.MkdirAll(dir, 0o700)
 	_ = os.Mkdir(filepath.Join(dir, "sent.json"), 0o700)
 	e2e := newFixture(t, "e2e", "building")
-	e2e.d.Dirs = hub.d.Dirs
+	e2e.d.Dirs, e2e.d.Sends = hub.d.Dirs, hooks.SendsUnder(hub.d.Dirs)
 	if e2e.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_input":{"to":"hub","message":"x"}}`); denied(t, e2e) != "" {
 		t.Error("a count it could not keep refused the message")
 	}

@@ -8,10 +8,10 @@
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again.
-// Its databases are DuckDB's, so a build without cgo refuses to start. A
-// release carries it beside skein, built with cgo on each system's own
-// runner (task release-engine); nothing stamps it with the release's version.
+// again. Its databases are DuckDB's, so a build without cgo refuses to
+// start. A release carries it beside skein, built with cgo on each system's
+// own runner (task release-engine); nothing stamps it with the release's
+// version.
 package main
 
 import (
@@ -31,10 +31,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // name is the program's name, as a person types it.
-const name = "skein-engine"
+const name = spec.EngineProgram
 
 // busy is the code of a start refused because another skein-engine runs
 // for this user: skein's busy, another run holds what this one needs.
@@ -91,6 +93,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
+		Schedule:  backupSchedule(d),
 	}
 	switch err := process.Run(ctx, c); {
 	case errors.Is(err, process.ErrRunning):
