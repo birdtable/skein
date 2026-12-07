@@ -14,7 +14,7 @@ import (
 // runs, the org's public-text check, the module's first fetch a person starts (#3575), and the
 // canary's install a person starts (#3576).
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml", "weekly-hunt.yml", "flake-hunt.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -28,6 +28,9 @@ func ciRunners() []string {
 // the repo's own visibility, and for a night's run, whose event carries no repository, the NIGHTLY
 // variable docs/repo-settings.md sets.
 func ciGuards(name string) []string {
+	if name == "weekly-hunt.yml" {
+		return weeklyGuards()
+	}
 	if name == "long-runs.yml" {
 		return []string{
 			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}",

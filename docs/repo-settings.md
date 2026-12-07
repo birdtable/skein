@@ -16,6 +16,8 @@ Each test runs at the stage where it can find something:
 | A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
+| Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
+| By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
 | On a pull request's label, and on a change to darwin code | `ci:os` macOS, whole in four shards (`os-shard`) under the one check `os` (it also runs on every drain and when the change touches darwin code), `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
 
 ## Merges
@@ -51,7 +53,7 @@ release sets `contents: write` for its own run alone.
 | `sha_pinning_required` | true |
 | `default_workflow_permissions` | `read` |
 | `can_approve_pull_request_reviews` | false |
-| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` runs only by hand |
+| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` and `weekly-hunt.yml` run only by hand |
 | Labels | `ci:os`, `ci:race-all`, `ci:full`; `nightly-long-runs` is made by the first night's report |
 
 Read back: `gh api repos/birdtable/skein/actions/permissions`,

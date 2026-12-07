@@ -211,7 +211,9 @@ linked-TMPDIR run, the page's tests in Chromium), and `proved` records its tree;
 or of a `v*` tag runs no test and `verdict` finds that tree's green proof. Windows, macOS and race
 on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full`) and in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
+secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
+and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
