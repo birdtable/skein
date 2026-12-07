@@ -79,8 +79,12 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 		t.Errorf("an R3 refusal: exit %d\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{})
-	if code != 0 || !strings.Contains(out, "so this command stops builder itself") || !strings.Contains(out, "builder is not running") {
-		t.Errorf("no worker: exit %d\n%s", code, out)
+	if code != 4 || !strings.Contains(out, "the Engine took nothing, so nothing was done") || strings.Contains(out, "builder is not running") {
+		t.Errorf("no worker: exit %d, want a refusal\n%s", code, out)
+	}
+	out, code = stop(&fakeDoor{applyErr: spec.ErrEngineDown})
+	if code != 4 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine, none that can be started: exit %d, want a refusal\n%s", code, out)
 	}
 	if closes() != 0 {
 		t.Errorf("the command closed %d sessions, want none", closes())

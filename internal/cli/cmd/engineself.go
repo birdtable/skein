@@ -80,27 +80,22 @@ func startIt(ctx context.Context, d paths.Dirs) error {
 
 // handUp is hand, where the Engine is down started first (bringUp) and c
 // handed again; one that can't be started is NoWorker with bringUp's
-// error, which alone refuses.
-func handUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
-	done, handed, err := hand(ctx, door, c, actions)
-	if !errors.Is(err, spec.ErrEngineDown) {
+// error, which engineDown refuses.
+func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
+	done, handed, err := hand(ctx, door, fl, c, actions)
+	if handed != enginecmd.NoWorker {
 		return done, handed, err
 	}
-	if err := bringUp(ctx, d, door); err != nil {
+	if err := bringUp(ctx, fl.Dirs, door); err != nil {
 		return done, handed, err
 	}
-	return hand(ctx, door, c, actions)
+	return hand(ctx, door, fl, c, actions)
 }
 
-// alone is a Command nothing took: where an Engine answered with no worker
-// for it, the command's own round, apply, said in note; where the Engine is
-// down, a refusal, not ready.
-func alone(err error, note string, apply func() int) int {
-	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
-	}
-	con.Info("%s", con.Note(note))
-	return apply()
+// engineDown is a person's command refused, not ready, where the Engine is
+// down and could not be started: err says what failed and how to start it.
+func engineDown(err error) int {
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
 }
 
 // looseEngine is doctor's line while the Engine answers and no unit is
