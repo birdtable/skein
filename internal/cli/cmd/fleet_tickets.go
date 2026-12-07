@@ -4,23 +4,18 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/plan"
 )
 
-// markTickets puts the open ticket of each held, idle agent the idle rule
-// could stand down on its observation.
-func (fl *crew) markTickets(w *plan.World, lines []ledger.Line, readErr error) {
-	var idle []string
-	for _, a := range fl.Agents {
-		o := w.Observed[a.Name]
-		if o.Held && !o.Dead && a.Effective.IdleTimeout != "" {
-			idle = append(idle, a.Name)
+// heldTickets reads agents' tickets from lines, the ledger as read, or from
+// readErr where it could not be, and the forge.
+func heldTickets(lines []ledger.Line, readErr error) loop.Tickets {
+	return func(ctx context.Context, agents []string) map[string]loop.Ticket {
+		out := map[string]loop.Ticket{}
+		for name, h := range observe.HeldTickets(ctx, agents, lines, readErr, ticketState) {
+			out[name] = loop.Ticket(h)
 		}
-	}
-	for name, h := range observe.HeldTickets(context.Background(), idle, lines, readErr, ticketState) {
-		o := w.Observed[name]
-		o.Ticket, o.TicketUnread = h.Open, h.Unread
-		w.Observed[name] = o
+		return out
 	}
 }

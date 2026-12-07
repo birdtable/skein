@@ -47,20 +47,21 @@ const (
 	machineScope scope = true
 )
 
-// scopeOf is whose t is: a fleet's when its key holds the fleet's name,
-// project; the machine's when it does not, as machine_room's, a holding of
-// the machine's memory, a job slot or a login, whichever fleet the holder
-// is of.
+// scopeOf is whose t is: the machine's when the record says so (sends, of
+// every fleet the machine hosts) or its key holds no fleet's name, project,
+// as machine_room's, a holding of the machine's memory, a job slot or a
+// login, whichever fleet the holder is of; a fleet's otherwise.
 func scopeOf(t record.Table) scope {
-	if slices.Contains(t.PrimaryKey, "project") {
+	if !t.Machine && slices.Contains(t.PrimaryKey, "project") {
 		return fleetScope
 	}
 	return machineScope
 }
 
-// written are the record's fact tables a fleet's database holds beside its
-// live tables: those the Writer has a write for.
-func written() []string { return []string{"decisions", "events"} }
+// written are the record's tables, other than live ones, a fleet's
+// database holds beside its live tables: those the Writer has a write for.
+// content is written with the event that names it.
+func written() []string { return []string{"decisions", "events", "content"} }
 
 // liveTables are the CREATE TABLE statements of the record's live tables
 // (schema/record, kind live) of sc, and for a fleet of written's too, as schema/ddl renders them for DuckDB,

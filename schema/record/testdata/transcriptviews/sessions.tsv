@@ -1,0 +1,4 @@
+id	machine	kind	project	agent	runtime	started_at	transcript_path	transcript_digest	source_id
+m1	box	main	acme	builder-2	claude	1795132800000	/home/acme/t1.jsonl	abc123	1
+h1	box	main	acme	hub	claude	1795132800000	NULL	NULL	2
+p1	box	main	NULL	NULL	NULL	1795132800000	/home/acme/t3.jsonl	NULL	3

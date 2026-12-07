@@ -1,0 +1,5 @@
+source_id	at_offset	project	by	job	command	started_at	ended_at	waited_s
+1	1	acme	hub	heavy-test	verify	1795132800000	1795133401500	10
+1	2	acme	builder-2	heavy-test	verify	1795219199999	1795219200999	3
+1	3	acme	builder-2	heavy-test	verify	1795219200000	1795219260000	0
+1	4	NULL	NULL	check	lint	1795140000000	1795140000700	5

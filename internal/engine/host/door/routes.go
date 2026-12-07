@@ -10,16 +10,18 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The calls' paths.
 const (
-	UpPath     = "/up"
-	FleetsPath = "/fleets"
-	OwnPath    = "/own"
-	LetGoPath  = "/let-go"
+	UpPath     = spec.EngineUpPath
+	FleetsPath = spec.EngineFleetsPath
+	OwnPath    = spec.EngineOwnPath
+	LetGoPath  = spec.EngineLetGoPath
 )
 
 // maxBody is the most bytes a request's body may hold: a name and a path.
@@ -70,6 +72,8 @@ func Handler(k Keeper) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	ledgerRoutes(mux, k)
+	backupRoute(mux, k)
 	return mux
 }
 
@@ -88,7 +92,7 @@ func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
 		return false
 	}
 	if *contract != spec.ContractVersion {
-		refuse(w, http.StatusConflict, fmt.Errorf("this engine speaks contract %d, and the request is contract %d", spec.ContractVersion, *contract))
+		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.ContractVersion))))
 		return false
 	}
 	return true

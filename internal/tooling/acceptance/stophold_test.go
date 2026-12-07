@@ -61,7 +61,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "stopped.json")); err == nil {
 		t.Fatal("a dry run held agents down")
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "--all", "--apply", "--wait", "20s")
 	done()
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down until skein up --apply") {
@@ -149,7 +149,7 @@ func TestAStopWaitsForTheWatchsRound(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	p := clitest.Start(t, dir, env, "stop", "--all", "--apply", "--wait", "20s")
 	time.Sleep(1500 * time.Millisecond)

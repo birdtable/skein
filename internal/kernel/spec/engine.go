@@ -1,6 +1,25 @@
 package spec
 
-import "time"
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// Where skein-engine's socket is, in the folder EngineSocketFolder of
+// skein's state folder, and the paths of the calls it answers: the last
+// three are the writes of an owned fleet's rows.
+const (
+	EngineSocketFolder     = "engine"
+	EngineSocketName       = "engine.sock"
+	EngineUpPath           = "/up"
+	EngineFleetsPath       = "/fleets"
+	EngineOwnPath          = "/own"
+	EngineLetGoPath        = "/let-go"
+	EngineAgentStatePath   = "/agent-state"
+	EngineSeenPath         = "/seen"
+	EngineOrchestratorPath = "/orchestrator"
+)
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, ContractVersion, the one number they carry: the engine refuses
@@ -44,6 +63,40 @@ type EngineFleets struct {
 type EngineRefusal struct {
 	Contract int    `json:"contract"`
 	Error    string `json:"error"`
+}
+
+// ErrEngineDown is skein-engine's socket that is not there or takes no
+// call: no engine is up to answer.
+var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
+
+// ErrEngineNotOwned is a let-go of a fleet the engine does not own.
+var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
+
+// An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
+// it. Each call is one request: Up asks "are you up" and holds the answer
+// to ContractVersion, Own asks the engine to own a fleet and LetGo to let
+// one go, each answering every fleet it owns after the call. Await waits,
+// until by, for the socket to take a call, then asks Up. A socket that
+// does not answer is ErrEngineDown, a let-go of a fleet not owned is
+// ErrEngineNotOwned, and any other refusal is the engine's words.
+type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
+	Up(ctx context.Context) error
+	Own(ctx context.Context, name, file string) (EngineFleets, error)
+	LetGo(ctx context.Context, name string) (EngineFleets, error)
+	Await(ctx context.Context, by time.Time) error
+}
+
+// EngineRows are the writes of a fleet's rows, as a worker sends them to
+// skein-engine's socket: each returns once the engine's one writer has
+// committed it. PutOrchestrator records the one place that orchestrates
+// the fleet, ErrRefusedRow where the record refuses it; PutAgentState
+// writes an agent_state row whole; SeeAgent moves an agent's last seen time
+// forward, and is ErrNoAgentState when the agent has no row on machine. A
+// socket that does not answer is ErrEngineDown.
+type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
+	PutOrchestrator(ctx context.Context, o Orchestrator) error
+	PutAgentState(ctx context.Context, a AgentState) error
+	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
 }
 
 // EngineAgentState puts an agent's agent_state row whole into the fleet of

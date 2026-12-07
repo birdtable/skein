@@ -48,7 +48,7 @@ func TestTheStoreKeepsTheContract(t *testing.T) {
 		return s
 	}
 	spec.Suite(t, fresh)
-	spec.NotYet(t, fresh, "Append", "Subscribe", "Replicate", "Tombstone")
+	spec.NotYet(t, fresh, "Subscribe", "Replicate")
 }
 
 // A file-backed store keeps its rows and each source's cursor across a
@@ -154,8 +154,10 @@ func configLocked(t *testing.T, other, c *sql.Conn, out string) {
 			}
 		}
 	}
-	if _, err := c.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
-		t.Error("SET allowed_directories was taken: the configuration is not locked")
+	for _, conn := range []*sql.Conn{other, c} {
+		if _, err := conn.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
+			t.Error("SET allowed_directories was taken: the configuration is not locked")
+		}
 	}
 }
 
