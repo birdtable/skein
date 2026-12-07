@@ -52,9 +52,3 @@ func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusRe
 	}
 	return got.Said(held)
 }
-
-// guardRows is where status and report read the guard decisions that only
-// skein-engine's rows hold of the fleet project.
-func guardRows(state, project string) statusread.GuardRows {
-	return statusread.GuardRows{State: state, Project: project, List: Engine.List, Reads: EngineReads}
-}
