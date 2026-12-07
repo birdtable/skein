@@ -130,7 +130,7 @@ func TestTheMorningReportCommand(t *testing.T) {
 // and acme's routes nothing, so the notifier, a fake, is sent nothing,
 // though the wait is past wait_after. The wait is a permission, by its hook
 // event (#249).
-func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) {
+func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	now := time.Now()
 	fleetAt(t, now)

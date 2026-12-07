@@ -77,7 +77,7 @@ func (noEngine) OpenNotices(context.Context, string) ([]spec.Notice, error) {
 // files are the files under dir.
 func files(dir string) []string {
 	var out []string
-	_ = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error { //nolint:errcheck // an unread folder holds nothing the round wrote
+	_ = filepath.WalkDir(dir, func(p string, e fs.DirEntry, err error) error {
 		if err == nil && !e.IsDir() {
 			out = append(out, p)
 		}

@@ -40,10 +40,16 @@ func (w noticesEdge) PutNotice(ctx context.Context, n spec.Notice) error {
 
 // OpenNotices is spec.Notices' OpenNotices, recorded.
 func (w noticesEdge) OpenNotices(ctx context.Context, project string) ([]spec.Notice, error) {
-	var out []spec.Notice
-	err := w.r.CallContext(ctx, w.adapter, "notices", project, func() (Sent, error) {
+	return recorded(ctx, w.r, w.adapter, "notices", project, func() ([]spec.Notice, error) { return w.notices.OpenNotices(ctx, project) })
+}
+
+// recorded makes call through r, one edge event named op of adapter for
+// the fleet project, and is what call returned.
+func recorded[T any](ctx context.Context, r *Recorder, adapter, op, project string, call func() (T, error)) (T, error) {
+	var out T
+	err := r.CallContext(ctx, adapter, op, project, func() (Sent, error) {
 		var err error
-		out, err = w.notices.OpenNotices(ctx, project)
+		out, err = call()
 		return Sent{}, err
 	})
 	return out, err

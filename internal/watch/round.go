@@ -88,7 +88,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices,
 		Keep: func(n spec.Notice) bool { return kept(n.Ask, findings, now) },
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
-			err := send(ctx, project, rows, text, byKey, d, now)
+			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
 			if err != nil {
 				failed = append(failed, err)
 			}
@@ -163,12 +163,11 @@ func kept(key string, findings []Finding, now time.Time) bool {
 	return true
 }
 
-// send sends text, the lines of rows, through their channel: an agent's
-// inbox, with what skein does about it after a message's line, the
+// send sends text, the lines of rows, of f, through their channel: an
+// agent's inbox, with what skein does about it after a message's line, the
 // operator's push, or, for a record, nowhere.
-func send(ctx context.Context, project string, rows []spec.Notice, text string, byKey map[string]Finding, d Deps, now time.Time) error {
+func send(ctx context.Context, project string, rows []spec.Notice, text string, f Finding, d Deps) error {
 	n := rows[0]
-	f := findingOf(n, byKey)
 	switch n.Channel {
 	case notice.ChannelRecord:
 		return nil
@@ -176,7 +175,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		if n.Step == 0 {
 			text += then(f)
 		}
-		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: now, From: n.Agent, Text: text})
+		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: n.Agent, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
 			return errors.New("no push channel: machine.toml's [notify] names none")

@@ -17,6 +17,7 @@ import (
 // field as it was put, an unset time unset.
 func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	t.Helper()
+	const shopLead = "shop-lead"
 	s, ctx := factory(t), t.Context()
 	at := time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC)
 	row := func(ask string, step int, channel string) spec.Notice {
@@ -33,13 +34,13 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	open("acme")
 	b2, a1push, a1inbox := row("b", 1, "push"), row("a", 1, "push"), row("a", 1, "inbox")
 	a2 := row("a", 2, "push")
-	a2.Kind, a2.To = "approval", "shop-lead"
+	a2.Kind, a2.To = "approval", shopLead
 	other := row("a", 1, "push")
 	other.Project = "tidy"
 	lead := row("a", 1, "push")
-	lead.To = "shop-lead"
+	lead.To = shopLead
 	msg := row("a", 0, "inbox") // a message to an agent, at step 0
-	msg.To = "shop-lead"
+	msg.To = shopLead
 	for _, n := range []spec.Notice{b2, a2, a1push, lead, a1inbox, other, msg} {
 		if err := s.AddNotice(ctx, n); err != nil {
 			t.Fatalf("add %+v: %v", n, err)
