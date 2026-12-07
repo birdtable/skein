@@ -59,6 +59,13 @@ func Refused(why string) Ending { return Ending{word: wordRefused, what: why} }
 // Failed means it tried and could not.
 func Failed(what string) Ending { return Ending{word: wordFailed, what: what} }
 
+// Worded is the ending another process of this program closed on, from
+// its Word, What and Next.
+func Worded(word, what, next string) Ending { return Ending{word: word, what: what, next: next} }
+
+// Next is the line to type, where the ending has one.
+func (e Ending) Next() string { return e.next }
+
 // Word is the closing word, for the run log.
 func (e Ending) Word() string { return e.word }
 
