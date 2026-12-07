@@ -49,3 +49,5 @@ func (a *Accounts) Movable(label string) ([]spec.Quota, bool, error) {
 	}
 	return nil, false, fmt.Errorf("%w: no account reader is declared for %s", spec.ErrUnmanaged, label)
 }
+
+// probe: a comment only, for the path-scoped test run.
