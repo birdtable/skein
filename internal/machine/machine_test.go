@@ -578,6 +578,8 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		"[jobs]\nheavy = { slots = 1, commands = [\"Bash(x)\"], slotz = 1 }\n": "2: jobs.heavy.slotz is not a key skein knows. Did you mean slots?",
 		"[disk]\nfree = \"9G\"\n":         "2: disk.free is not a key skein knows",
 		"[notify]\nstal_after = \"1m\"\n": "2: notify.stal_after is not a key skein knows. Did you mean stall_after?",
+		// a misspelt table: the nearest is for the table, not the key under it
+		"[jbos.t]\nslots = 1\n": "1: jbos.t is not a key skein knows. Did you mean jobs?",
 	} {
 		c, err := ParseConfig("machine.toml", []byte(body))
 		if err != nil {
