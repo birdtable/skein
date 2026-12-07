@@ -7,17 +7,20 @@ import (
 )
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers: the last
-// two are the writes of an owned fleet's rows.
+// skein's state folder, and the paths of the calls it answers: the
+// agent-state, seen and orchestrator paths are the writes of an owned
+// fleet's rows, and the agents path their read.
 const (
-	EngineSocketFolder   = "engine"
-	EngineSocketName     = "engine.sock"
-	EngineUpPath         = "/up"
-	EngineFleetsPath     = "/fleets"
-	EngineOwnPath        = "/own"
-	EngineLetGoPath      = "/let-go"
-	EngineAgentStatePath = "/agent-state"
-	EngineSeenPath       = "/seen"
+	EngineSocketFolder     = "engine"
+	EngineSocketName       = "engine.sock"
+	EngineUpPath           = "/up"
+	EngineFleetsPath       = "/fleets"
+	EngineOwnPath          = "/own"
+	EngineLetGoPath        = "/let-go"
+	EngineAgentStatePath   = "/agent-state"
+	EngineSeenPath         = "/seen"
+	EngineAgentsPath       = "/agents"
+	EngineOrchestratorPath = "/orchestrator"
 )
 
 // EngineStartWait is how long skein engine start waits, after it has the
@@ -98,11 +101,13 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 
 // EngineRows are the writes of a fleet's rows, as a worker sends them to
 // skein-engine's socket: each returns once the engine's one writer has
-// committed it. PutAgentState writes an agent_state row whole; SeeAgent
-// moves an agent's last seen time forward, and is ErrNoAgentState when the
-// agent has no row on machine. A socket that does not answer is
-// ErrEngineDown.
+// committed it. PutOrchestrator records the one place that orchestrates
+// the fleet, ErrRefusedRow where the record refuses it; PutAgentState
+// writes an agent_state row whole; SeeAgent moves an agent's last seen time
+// forward, and is ErrNoAgentState when the agent has no row on machine. A
+// socket that does not answer is ErrEngineDown.
 type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
+	PutOrchestrator(ctx context.Context, o Orchestrator) error
 	PutAgentState(ctx context.Context, a AgentState) error
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
 }
@@ -142,4 +147,36 @@ type EngineSeen struct {
 // EngineDone answers a write the engine has committed.
 type EngineDone struct {
 	Contract int `json:"contract"`
+}
+
+// EngineAgentsAsk asks for the agent_state rows of the fleet Project, one
+// the engine owns.
+type EngineAgentsAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineAgents answers it: the fleet's agent_state rows as they have
+// committed, by agent, empty where it has none.
+type EngineAgents struct {
+	Contract int                `json:"contract"`
+	Rows     []EngineAgentState `json:"rows"`
+}
+
+// AgentStates is a's rows as the read answers them.
+func AgentStates(a []AgentState) EngineAgents {
+	out := EngineAgents{Contract: ContractVersion, Rows: make([]EngineAgentState, 0, len(a))}
+	for _, r := range a {
+		out.Rows = append(out.Rows, EngineAgentState{Contract: ContractVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
+			State: r.State, Session: r.Session, Launcher: r.Launcher, Since: r.Since, Seen: r.Seen, Wake: r.Wake})
+	}
+	return out
+}
+
+// EngineReads are the reads of a fleet's rows from skein-engine's socket.
+// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// that does not answer is ErrEngineDown, a fleet it does not own
+// ErrEngineNotOwned.
+type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
+	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 }

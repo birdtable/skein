@@ -164,9 +164,6 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		!strings.HasPrefix(got[0].Env["PATH"], filepath.Dir(bin)+":"+tools+":/opt/node/bin:/usr/bin:/bin:") || got[0].Env["HOME"] != home {
 		t.Errorf("the Engine's list: %v", got)
 	}
-	if got := strings.Join(engineArgs(envDirs(t), spec.Fleet{Name: "acme", File: p.file}), " "); got != "engine worker --apply --fleet "+p.file+" --log "+filepath.Join(st, "acme", "watch.log") {
-		t.Errorf("the worker runs %s", got)
-	}
 
 	// Loaded, unchanged, its watch running on this binary: nothing.
 	lockFile, _ := projectFile(envDirs(t), "acme", "watch.lock")
@@ -265,12 +262,16 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 
 // setup hands its roster's fleet, whose own watch unit from before the
 // Engine it finds, to the Engine, removes the unit and loads the Engine;
-// its dry run says each and does none. Another project's unit is left,
-// and said with the line that moves it from that fleet's own shell.
+// its dry run says each and does none. The unit is as an older skein wrote
+// it, running up --apply --watch --foreground, which this skein refuses.
+// Another project's unit is left, and said with the line that moves it
+// from that fleet's own shell.
 //
 // What it costs when this fails: an upgraded machine runs a fleet's watch
-// twice, once in its old unit and once in the Engine, or moves another
-// fleet onto this shell's config home and tmux.
+// twice, once in its old unit and once in the Engine; or keeps the old
+// unit, which ends at every start on the flag skein no longer takes, so
+// launchd starts it again and again; or moves another fleet onto this
+// shell's config home and tmux.
 func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
@@ -289,6 +290,18 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 <dict>
 	<key>Label</key>
 	<string>` + label + `</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>` + bin + `</string>
+		<string>up</string>
+		<string>--apply</string>
+		<string>--watch</string>
+		<string>--foreground</string>
+		<string>--file</string>
+		<string>` + p.file + `</string>
+	</array>
+	<key>KeepAlive</key>
+	<true/>
 </dict>
 </plist>
 `
@@ -329,15 +342,17 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 }
 
 // setup moves an Engine unit that runs skein's engine run to the Engine's
-// program beside skein, written again and loaded again; its dry run says
-// so and changes nothing, and a unit that runs it already is left alone.
+// program beside skein, written again and loaded again; doctor names such a
+// unit with setup's line until it is moved; setup's dry run says the move
+// and changes nothing, and a unit that runs it already is left alone.
 // Where skein-engine is not beside skein, as after go install, setup says
 // so by name and leaves the unit as it is, and up --apply --watch is
 // refused by name before it hands anything over.
 //
 // What it costs when this fails: an upgraded machine's login unit runs
-// the Engine inside skein while skein-engine sits unused beside it, or a
-// unit is pointed at a program that is not there and dies at every login.
+// skein engine run, which skein no longer has, and ends at every start, so
+// no fleet's watch runs and nothing says why; or a unit is pointed at a
+// program that is not there and dies at every login.
 func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
@@ -353,6 +368,13 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	}
 	plist, _ := launchd().UnitFile("dev.skein.engine")
 	program := engine.Beside(bin)
+	if _, err := worker.At(st).Hand(t.Context(), spec.Fleet{Name: "acme", File: p.file}); err != nil {
+		t.Fatal(err)
+	}
+	unmoved := "dev.skein.engine runs " + resolved(bin) + ", the installed skein, as engine run did, which skein no longer has"
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, unmoved) || !strings.Contains(w, "skein setup --apply moves it to "+resolved(program)) {
+		t.Errorf("doctor does not name the unit that runs engine run with setup's line:\n%s", w)
+	}
 
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
@@ -369,6 +391,12 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	}
 	if j, _ := launchd().State(t.Context(), "dev.skein.engine"); !j.Installed {
 		t.Error("setup did not load the Engine's unit again")
+	}
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); strings.Contains(w, "as engine run did") {
+		t.Errorf("doctor still names the moved unit:\n%s", w)
+	}
+	if _, err := worker.At(st).Take(t.Context(), "acme"); err != nil {
+		t.Fatal(err)
 	}
 	calls := len(launchctlCalls(t))
 	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.engine") && strings.Contains(out, "write") {
@@ -450,9 +478,9 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>\n\t<integer>60</integer>")
 }
 
-// up --apply --watch starts no watch in its own process: --foreground is
-// refused, naming the Engine's worker's line, and so is a flag the
-// worker's rounds can't carry; where no login service runs the Engine, the
+// up --apply --watch starts no watch in its own process: a flag the
+// worker's rounds can't carry is refused with --watch; where no login
+// service runs the Engine, the
 // fleet is handed to its list, a dry run and --apply name skein-engine, no
 // watch lock is taken, and down takes the fleet back.
 //
@@ -467,11 +495,7 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	bin := filepath.Join(isolate.TempDir(t), "skein")
 	runsAs(t, bin)
 	dryRun(t, false)
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true, Foreground: true}) })
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "up starts none") || !strings.Contains(out, "engine worker --apply --fleet") {
-		t.Errorf("up --apply --watch --foreground, exit %d:\n%s", code, out)
-	}
-	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}, {Log: "/tmp/watch.log"}} {
+	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}} {
 		o.File, o.Watch = p.file, true
 		out, code := capture(t, func() int { return Up(envDirs(t), o) })
 		if code != ending.Code(ending.Usage) || !strings.Contains(out, "the Engine's worker takes no flags") {
@@ -480,12 +504,12 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	}
 
 	dryRun(t, true)
-	out, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if !strings.Contains(out, "no login service runs here") || !strings.Contains(out, engine.Beside(bin)+" in a terminal") || len(handed(t)) != 0 {
 		t.Errorf("the dry run where no login service runs: listed %v\n%s", handed(t), out)
 	}
 	dryRun(t, false)
-	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(strings.Join(strings.Fields(out), " "), engine.Beside(bin)+" in a terminal runs every fleet handed to it") {
 		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
 	}

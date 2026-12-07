@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"cmp"
 	"io"
 	"os"
 	"path/filepath"
@@ -191,6 +192,7 @@ func TestAReleaseWithNoEntryStopsBeforeItsTiers(t *testing.T) {
 	for _, c := range []struct{ name, version, says string }{
 		{"no entry and no change file", "v9.9.9", "no change file under .changes/unreleased for v9.9.9"},
 		{"a version that is not vX.Y.Z", "v9.9", "v9.9 is not vX.Y.Z"},
+		{"a pre-release that is not a release candidate", "v9.9.9-beta.1", "v9.9.9-beta.1 is not vX.Y.Z or vX.Y.Z-rc.N"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
@@ -223,7 +225,7 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 		p := newPlant(t, spec{
 			files: map[string]string{"CHANGELOG.md": entry, ".changes/unreleased/a.yaml": "body: Words.\n"},
 			edit: func(s string) string {
-				s = strings.ReplaceAll(s, `{{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge`, `echo "## $v (batched)" >> CHANGELOG.md`)
+				s = strings.ReplaceAll(s, `{{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge`, `echo "## $v (batched $keep)" >> CHANGELOG.md`)
 				s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
 				s = strings.Replace(s, releaseParity, `echo "parity ran"`, 1)
 				return strings.Replace(s, "{{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}", `echo "release-mac ran"`, 1)
@@ -243,15 +245,23 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 	}
 	onDrain := func(p plant) { gitIn(t, p.dir, "switch", "-q", "-c", drain) }
 	for _, c := range []struct {
-		name   string
-		entry  string
-		before func(p plant)
-		ok     bool
-		says   string
-		batch  bool
+		name    string
+		version string
+		entry   string
+		before  func(p plant)
+		ok      bool
+		says    string
+		batch   string
 	}{
 		{name: "a drain without the entry batches and stops", entry: "# Changelog\n", before: onDrain,
-			says: "commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree", batch: true},
+			says: "commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree", batch: "## v9.9.9 (batched --remove-prereleases)"},
+		// a release candidate's batch keeps the change files for the release's own batch, and
+		// its entry with them waiting is its entry, not a batch to merge them into
+		{name: "a release candidate's batch keeps the change files", version: "v9.9.9-rc.1", entry: "# Changelog\n", before: onDrain,
+			says: "commit it as the drain's last commit", batch: "## v9.9.9-rc.1 (batched --keep)"},
+		{name: "a release candidate's entry with change files waiting says to tag on main", version: "v9.9.9-rc.1", ok: true,
+			entry: "# Changelog\n\n## v9.9.9-rc.1 (4 December 2026)\n", before: func(p plant) { onDrain(p); commitAll(t, p.dir, "the batch") },
+			says: drain + " carries v9.9.9-rc.1's entry"},
 		{name: "a drain with the entry says to tag on main", entry: "# Changelog\n\n## v9.9.9 (4 December 2026)\n", ok: true,
 			before: func(p plant) {
 				onDrain(p)
@@ -263,20 +273,21 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 			before: func(p plant) { onDrain(p); write(t, p.dir, "loose.txt", "x\n") },
 			says:   drain + " has changes not committed"},
 		{name: "the control: a batch on main says no drain proved it", entry: "# Changelog\n",
-			says: "a tree no drain proved", batch: true},
+			says: "a tree no drain proved", batch: "## v9.9.9 (batched --remove-prereleases)"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			p := batched(t, c.entry, c.before)
-			out, code := p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
+			v := cmp.Or(c.version, "v9.9.9")
+			out, code := p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION="+v)
 			if (code == 0) != c.ok || !strings.Contains(out, c.says) {
 				t.Errorf("exit %d, want ok %v saying %q\n%s", code, c.ok, c.says, out)
 			}
 			if strings.Contains(out, "release-mac ran") || strings.TrimSpace(gitIn(t, p.dir, "tag", "--list")) != "" {
 				t.Errorf("a release that stops ran its tiers or made a tag\n%s", out)
 			}
-			if got := strings.Contains(textOf(t, filepath.Join(p.dir, "CHANGELOG.md")), "## v9.9.9 (batched)"); got != c.batch {
-				t.Errorf("CHANGELOG.md batched %v, want %v\n%s", got, c.batch, out)
+			if log := textOf(t, filepath.Join(p.dir, "CHANGELOG.md")); strings.Contains(log, "(batched") != (c.batch != "") || !strings.Contains(log, c.batch) {
+				t.Errorf("CHANGELOG.md is\n%s\nwant it batched as %q\n%s", log, c.batch, out)
 			}
 		})
 	}

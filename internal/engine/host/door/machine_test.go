@@ -47,14 +47,14 @@ func TestTheStopCommand(t *testing.T) {
 			t.Cleanup(s.Close)
 			var q spec.EngineQueued
 			m := spec.EngineCommand{Contract: spec.ContractVersion, Command: spec.EngineCommandStop, Plan: tc.plan, Caller: tc.caller}
-			if code := ask(t, s, http.MethodPost, ApplyPath, m, &q); code != http.StatusOK {
+			if code := served(t, s, http.MethodPost, ApplyPath, m, &q); code != http.StatusOK {
 				t.Fatalf("the stop: %d", code)
 			}
 			if len(ended) != 0 {
 				t.Fatal("the engine ended before the answer was taken")
 			}
 			var a spec.EngineApplied
-			if code := ask(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, &a); code != http.StatusOK {
+			if code := served(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, &a); code != http.StatusOK {
 				t.Fatalf("the answer: %d", code)
 			}
 			if len(a.Actions) != 1 || a.Actions[0].Outcome != tc.outcome || a.Code != tc.code || !slices.Equal(a.Replan, tc.replan) {

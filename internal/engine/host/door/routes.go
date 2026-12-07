@@ -10,8 +10,10 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -37,17 +39,21 @@ var (
 
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
-// its one writer commits them. A refusal wraps one of the errors above.
+// its one writer commits them; Sends is the machine's count of the messages
+// its agents send, whichever fleet they are of. A refusal wraps one of the
+// errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
+	Sends() (spec.SendLog, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
-// FleetsPath, POST OwnPath and LetGoPath, the writes of a fleet's rows
-// (rows.go) and the Command call (commands.go). Any other call is refused.
+// FleetsPath, POST OwnPath and LetGoPath, the writes and the read of a
+// fleet's rows (rows.go, kept.go), the count of a send (kept.go) and the
+// Command call (commands.go). Any other call is refused.
 func Handler(k Keeper) http.Handler { return handler(k, nil) }
 
 // handler is Handler with stop, which ends the engine on a person's machine
@@ -75,6 +81,9 @@ func handler(k Keeper, stop func()) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	ledgerRoutes(mux, k)
+	exportRoute(mux, k)
+	backupRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	commandRoutes(mux, k, c)
@@ -96,7 +105,7 @@ func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
 		return false
 	}
 	if *contract != spec.ContractVersion {
-		refuse(w, http.StatusConflict, fmt.Errorf("this engine speaks contract %d, and the request is contract %d", spec.ContractVersion, *contract))
+		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.ContractVersion))))
 		return false
 	}
 	return true
