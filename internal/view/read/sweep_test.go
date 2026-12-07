@@ -66,10 +66,6 @@ func TestAnUnopenableTranscriptSweepsNothing(t *testing.T) { //nolint:parallelte
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(locked, 0o600) })
-	if f, err := os.Open(locked); err == nil {
-		_ = f.Close()
-		t.Skip("this system opens a file with no permission bits")
-	}
 	var mu sync.Mutex
 	var under [][]string
 	cfg.Sweep = func(_ []fact.FileID, dirs []string) {
