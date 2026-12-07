@@ -1259,3 +1259,14 @@ tasks:
     desc: Time skein hook claude PreToolUse cold (BIN=./skein RUNS=31); hook-p99 is the member that holds its p99
     deps: [build]
     cmds: ['go run ./internal/tooling/hookbench -bin {{default "./skein" .BIN}} -runs {{default "31" .RUNS}}']
+  quickstart:
+    desc: The README's quick start, line by line, from skein, skein-engine and the claude stand-in built here (internal/tooling/quickstart); on a CI runner alone, whose home it takes, as quickstart.yml runs it
+    dir: '{{.ROOT}}'
+    preconditions:
+      - sh: '[ "$CI" = true ] && [ "$GITHUB_ACTIONS" = true ]'
+        msg: "quickstart runs only on a CI runner: setup and up --apply of a built skein rewrite the machine's hooks and register a login service"
+    cmds:
+      - go build -o .tools/quickstart/skein ./cmd/skein
+      - CGO_ENABLED=1 go build -o .tools/quickstart/skein-engine ./cmd/skein-engine
+      - go build -o .tools/quickstart/claude ./internal/tooling/standin/claude
+      - go run ./internal/tooling/quickstart {{.ROOT}}/.tools/quickstart README.md
