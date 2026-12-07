@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // [backup] is a folder from / or ~/ and 1 or more kept, 7 where unset.
@@ -14,7 +16,7 @@ import (
 func TestBackupNamesAFolderAndKeepsOneOrMore(t *testing.T) {
 	t.Parallel()
 	read := func(body string) (Config, error) {
-		p := filepath.Join(t.TempDir(), "machine.toml")
+		p := filepath.Join(isolate.TempDir(t), "machine.toml")
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
