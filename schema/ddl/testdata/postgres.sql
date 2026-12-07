@@ -186,6 +186,8 @@ CREATE TABLE cost_lines (
   method TEXT NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis TEXT,
   vendor_units TEXT,
+  price_version TEXT,
+  cost_usd DOUBLE PRECISION,
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
@@ -436,6 +438,7 @@ CREATE TABLE prices (
   per_mtok_in_long DOUBLE PRECISION,
   per_mtok_out_long DOUBLE PRECISION,
   per_search DOUBLE PRECISION,
+  version TEXT,
   PRIMARY KEY (model, from_day)
 );
 
