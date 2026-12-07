@@ -16,6 +16,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// Alone says note, that the command acts itself, where an Engine answered
+// and took nothing; with none running there is nothing to say.
+func Alone(err error, say func(string, ...any), note any) {
+	if !errors.Is(err, spec.ErrEngineDown) {
+		say("%s", note)
+	}
+}
+
 // Handed is what came of a Command handed on.
 type Handed int
 

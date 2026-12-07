@@ -69,7 +69,7 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 	done, handed, err := handStop(ctx, fl, door, strings.Join(all, ","), map[string]string{argStep: stepAsk, argAgents: strings.Join(all, ","), "by": t.by})
 	switch {
 	case handed == enginecmd.NoWorker || handed == enginecmd.Done && done.Declined != "":
-		noWorker(err, "the Engine's worker took nothing of it, so this command stops them itself")
+		enginecmd.Alone(err, con.Info, con.Note("the Engine's worker took nothing of it, so this command stops them itself"))
 		return 0, false
 	case handed == enginecmd.NotAnswered:
 		if err != nil {

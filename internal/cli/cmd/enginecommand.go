@@ -10,7 +10,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"os"
 	"strconv"
@@ -112,7 +111,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	done, handed, err := hand(ctx, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
-		noWorker(err, "the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round")
+		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
 		return apply()
 	case enginecmd.NotAnswered:
 		if err != nil {
@@ -127,14 +126,6 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return apply()
 	}
 	return applied(done)
-}
-
-// noWorker says note, that the command acts itself, where an Engine
-// answered and took nothing; with none running there is nothing to say.
-func noWorker(err error, note string) {
-	if !errors.Is(err, spec.ErrEngineDown) {
-		con.Info("%s", con.Note(note))
-	}
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
