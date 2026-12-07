@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"text/template"
 )
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
@@ -494,17 +495,17 @@ func TestEachShardRowNamesAPackage(t *testing.T) {
 	}
 }
 
-// The hook gate lists cmd/skein's C files with cgo on, whatever the host's default, builds with it
-// off, and reads back from the binary that it was off. A failed step ends the command: a bare `;`
-// would drop the C-file check's exit status and let the build go on.
+// The hook gate lists the C files of what cmd/skein links outside the standard library, with cgo
+// on whatever the host's default, builds with it off, and reads back from the binary that it was
+// off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
+// list's format is templated twice, in the call to member and in member, so it is escaped twice:
+// escaped once it comes out empty, and go list then names every package.
 //
-// What it costs when this fails: on a host with cgo off the listing names no C file and the gate
-// passes having checked nothing.
+// What it costs when this fails: the gate passes having checked nothing, or is red on every tree.
 func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 	t.Parallel()
 	tasks := readRepoFile(t, "Taskfile.yml")
 	for _, want := range []string{
-		"c=$(CGO_ENABLED=1 go list -deps -f '{{`{{if .CgoFiles}}",
 		"CGO_ENABLED=0 go build -trimpath $o",
 		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}})",
 		`case "$v" in *CGO_ENABLED=0*)`,
@@ -513,5 +514,24 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		if !strings.Contains(tasks, want) {
 			t.Errorf("Taskfile.yml's hook-gate lacks %q", want)
 		}
+	}
+	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein)")
+	if !found || !closed {
+		t.Fatal("Taskfile.yml's hook-gate does not list cmd/skein's dependencies with cgo on")
+	}
+	for pass := range 2 {
+		tmpl, err := template.New("format").Parse(format)
+		if err != nil {
+			t.Fatalf("pass %d of %q: %v", pass+1, format, err)
+		}
+		var out strings.Builder
+		if err := tmpl.Execute(&out, map[string]any{}); err != nil {
+			t.Fatalf("pass %d of %q: %v", pass+1, format, err)
+		}
+		format = out.String()
+	}
+	if want := "{{if and .CgoFiles (not .Standard)}}{{.ImportPath}} {{end}}"; format != want {
+		t.Errorf("after go-task's two passes the list's format is %q, want %q", format, want)
 	}
 }

@@ -779,7 +779,7 @@ tasks:
         vars:
           ID: hook-gate
           CMD: >-
-            c=$(CGO_ENABLED=1 go list -deps -f '{{`{{if .CgoFiles}}{{.ImportPath}} {{end}}`}}' ./cmd/skein) &&
+            c=$(CGO_ENABLED=1 go list -deps -f '{{"{{`{{if and .CgoFiles (not .Standard)}}{{.ImportPath}} {{end}}`}}"}}' ./cmd/skein) &&
             { [ -z "$c" ] || { echo "hook-gate: cmd/skein links packages with C files: $c" >&2; false; }; } &&
             { o=; [ ! -s {{shellQuote .PAGE}} ] || o=-overlay={{shellQuote .PAGE}}; } &&
             CGO_ENABLED=0 go build -trimpath $o -ldflags "-s -w" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&
