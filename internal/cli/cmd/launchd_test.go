@@ -246,17 +246,17 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		t.Error("down booted the Engine out while another fleet is handed to it")
 	}
 
-	// down of the last fleet: the Engine and its plist go too.
+	// down of the last fleet: the Engine and its plist stay.
 	up("hand acme to the Engine")
 	if _, err := worker.Take(t.Context(), worker.ListFile(st), "tidy"); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || exists(plist) ||
-		!strings.Contains(strings.Join(strings.Fields(out), " "), "unload dev.skein.engine no fleet is left for it") {
+	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !exists(plist) ||
+		strings.Contains(out, "unload") || len(handed(t)) != 0 {
 		t.Fatalf("down, the last fleet: exit %d\n%s", code, out)
 	}
-	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); j.Installed {
-		t.Error("down left the Engine loaded with no fleet")
+	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); !j.Installed {
+		t.Error("down booted the Engine out with no fleet left")
 	}
 	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "acme is not handed to the Engine") {
 		t.Errorf("down again: exit %d\n%s", code, out)

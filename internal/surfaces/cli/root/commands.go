@@ -432,9 +432,9 @@ func downCmd() *cobra.Command {
 		Use:   names.Down,
 		Short: "Stop the project's watch in the Engine, and keep it from coming back at login",
 		Long: names.Expand(`Takes the project off the Engine's list, which ends its watch, and removes the
-project's own watch unit from before the Engine where there is one. With no
-fleet left, it boots the Engine's unit out and removes it, so a login does
-not load it again. It stops no agent: {stop} --all stands them down. {up}
+project's own watch unit from before the Engine where there is one. The Engine
+runs on, with a fleet left or none, and its unit stays.
+It stops no agent: {stop} --all stands them down. {up}
 --apply --watch brings the watch back.
 
   skein {down}
