@@ -23,6 +23,10 @@ const (
 	EngineOrchestratorPath = "/orchestrator"
 )
 
+// EngineFleetQuery is the query key of a GET that names its fleet, as the
+// pending commands, the given copies and the ledger do.
+const EngineFleetQuery = "fleet"
+
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".
 const EngineStartWait = 30 * time.Second

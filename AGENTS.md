@@ -218,7 +218,9 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
 and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
+secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
+and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
 is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
 or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
