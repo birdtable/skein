@@ -3,6 +3,7 @@ package process
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -27,6 +28,12 @@ type Fleets struct {
 	dbs   map[string]FleetDatabase
 	keep  func(spec.Fleet) error
 	drop  func(name string) error
+
+	// The machine's database and what backs a database up; copying holds
+	// every database open while a backup runs.
+	machine io.Closer
+	copier  Copier
+	copying sync.RWMutex
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
@@ -145,6 +152,8 @@ func (f *Fleets) closeOne(name string) error {
 // list. A fleet not owned is refused. A database that fails to close, or a
 // list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
+	f.copying.Lock()
+	defer f.copying.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.owned[name]; !ok {
@@ -188,6 +197,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 
 // closeAll closes every owned fleet's database, as the engine stops.
 func (f *Fleets) closeAll() error {
+	f.copying.Lock()
+	defer f.copying.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var errs []error

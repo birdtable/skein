@@ -1,0 +1,112 @@
+package edges
+
+import (
+	"context"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// EngineDoorLink is how the edges' table lists skein-engine's socket, as
+// a person's up, start and stop ask it.
+func EngineDoorLink() Link {
+	return Link{
+		Adapter:   "engineclient",
+		Direction: "out, local socket",
+		Protocol:  "HTTP over skein-engine's Unix socket in skein's state folder",
+		R9:        "open: an engine that does not answer is said, and the command runs its own round",
+	}
+}
+
+// WrapEngineDoor returns a spec.EngineDoor that calls d through r, one
+// edge event per request, its target the fleet where the request names
+// one, and l, its row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineDoor(d spec.EngineDoor, r *Recorder, l Link) (spec.EngineDoor, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineDoorEdge{d: d, r: r, adapter: l.Adapter}, nil
+}
+
+type engineDoorEdge struct {
+	d       spec.EngineDoor
+	r       *Recorder
+	adapter string
+}
+
+// Up is spec.EngineDoor's Up, recorded.
+func (w engineDoorEdge) Up(ctx context.Context) error {
+	return w.r.CallContext(ctx, w.adapter, "up", "", func() (Sent, error) {
+		return Sent{}, w.d.Up(ctx)
+	})
+}
+
+// Await is spec.EngineDoor's Await, recorded.
+func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
+		return Sent{}, w.d.Await(ctx, by)
+	})
+}
+
+// Own is spec.EngineDoor's Own, recorded.
+func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := w.r.CallContext(ctx, w.adapter, "own", name, func() (Sent, error) {
+		var err error
+		out, err = w.d.Own(ctx, name, file)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// LetGo is spec.EngineDoor's LetGo, recorded.
+func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := w.r.CallContext(ctx, w.adapter, "let-go", name, func() (Sent, error) {
+		var err error
+		out, err = w.d.LetGo(ctx, name)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// WrapEngineRows returns a spec.EngineRows that calls rows through r, one
+// edge event per request, its target the fleet the row names, and l, the
+// engine door's row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineRows(rows spec.EngineRows, r *Recorder, l Link) (spec.EngineRows, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineRowsEdge{rows: rows, r: r, adapter: l.Adapter}, nil
+}
+
+type engineRowsEdge struct {
+	rows    spec.EngineRows
+	r       *Recorder
+	adapter string
+}
+
+// PutOrchestrator is spec.EngineRows' PutOrchestrator, recorded.
+func (w engineRowsEdge) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
+	return w.r.CallContext(ctx, w.adapter, "orchestrator", o.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutOrchestrator(ctx, o)
+	})
+}
+
+// PutAgentState is spec.EngineRows' PutAgentState, recorded.
+func (w engineRowsEdge) PutAgentState(ctx context.Context, a spec.AgentState) error {
+	return w.r.CallContext(ctx, w.adapter, "agent-state", a.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutAgentState(ctx, a)
+	})
+}
+
+// SeeAgent is spec.EngineRows' SeeAgent, recorded.
+func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "seen", project, func() (Sent, error) {
+		return Sent{}, w.rows.SeeAgent(ctx, project, machine, agent, at)
+	})
+}

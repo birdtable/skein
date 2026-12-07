@@ -450,15 +450,26 @@ linters:
             - github.com/birdtable/skein/schema
         adapter-engine:
           list-mode: lax
-          files: ["**/internal/engine/host/agentstate/*.go", "**/internal/engine/host/door/*.go", "**/internal/engine/host/process/*.go", "**/internal/engine/host/worker/*.go", "!$test"]
+          files: ["**/internal/engine/host/agentstate/*.go", "**/internal/engine/host/deliver/*.go", "**/internal/engine/host/door/*.go", "**/internal/engine/host/process/*.go", "**/internal/engine/host/worker/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
           allow:
             - github.com/birdtable/skein/internal/engine/host/agentstate$
+            - github.com/birdtable/skein/internal/engine/host/deliver$
             - github.com/birdtable/skein/internal/engine/host/door$
             - github.com/birdtable/skein/internal/engine/host/process$
             - github.com/birdtable/skein/internal/engine/host/worker$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
+        adapter-engineclient:
+          list-mode: lax
+          files: ["**/internal/adapters/engineclient/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/engineclient
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
         adapter-export:

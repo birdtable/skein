@@ -144,7 +144,7 @@ var diagramKeys = map[string][]string{
 	"proofs":          {"id"},
 	"decisions":       {"id"},
 	"cost_lines":      {"step_id", "cause_kind", "cause_ref"},
-	"events":          {"source_id", "at_offset"},
+	"events":          {"id"},
 	"ledger":          {"machine", "seq"},
 	"claims":          {"entity_kind", "entity_id", "field", "source_id", "at_offset"},
 }

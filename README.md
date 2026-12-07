@@ -138,6 +138,25 @@ account's usage, in that order. A start that doesn't fit is queued, never forced
 plan says why. An agent idle at its prompt can be parked to make room: closed with its
 worktree and conversation kept, and resumed by its next start.
 
+**A floor per fleet.** The cap's places are shared by every project on the machine.
+`machine.toml` can give a project's fleet a floor, a count of those places it keeps:
+
+```
+# ~/.config/skein/machine.toml
+cap = 12
+[fleets.acme]   # the project's name, as its skein.toml gives it
+floor = 3
+```
+
+The sharing rule is first come, first served: a fleet below its floor takes any free place,
+and a fleet at or above it takes one only while more places are free than the other fleets'
+floors still hold. A start the rule turns away is held as one at the machine cap is, and
+nothing running is stopped to give a place back. `skein check` refuses a floor under 0, and
+floors that add up to more than the cap. With floors and no `cap`, the cap is derived from
+the machine's cores and memory, by `[memory]`'s numbers: starts are held to it, and `check`
+holds the floors to it. In a Linux container the memory that is derived from,
+`/proc/meminfo`, is the host's, not the container's cgroup limit.
+
 **A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has
 `[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
 that sends keystrokes or clicks) is held while the screen is locked or a person used the
@@ -344,6 +363,23 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step.
 
+## What the record keeps
+
+`skein.toml` says how much of each kind of content is kept, and for how long:
+
+```
+# skein.toml
+[record]
+classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
+retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
+```
+
+The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
+`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
+required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
+written, and both keys are part of each agent's configuration version. Nothing deletes or
+rewrites content by them yet.
+
 ## Permissions
 
 Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
@@ -443,6 +479,12 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
   session, the session starts anyway and its start event says the machine may sleep.
+- **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
+  holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
+  file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
+  newest `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a
+  duration of 1m or more; `never` when unset) the Engine copies each database again once its
+  newest copy is that old. Restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).
