@@ -5,10 +5,11 @@ package main
 
 import (
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/engine/host/hosting"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
-	cmd.Engine = spec.Engine{List: worker.At}
+	cmd.Engine = spec.Engine{List: worker.At, Host: hosting.One}
 }

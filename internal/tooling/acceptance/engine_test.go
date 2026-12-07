@@ -24,12 +24,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// engineProgram is skein-engine as it is built, once for the package, and
-// skeinProgram the skein clitest runs, the same build.
-var (
-	engineProgram = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
-	skeinProgram  = testkit.Build("cmd/skein")        //nolint:gochecknoglobals // clitest's build, by the same key
-)
+// skeinProgram is the skein clitest runs, the same build; engineProgram,
+// skein-engine's, is beside_test.go's.
+var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clitest's build, by the same key
 
 // installedEngine is skein-engine copied into a folder of t's own, as a
 // release lays it out, with worker beside it as skein: the program the
@@ -64,12 +61,13 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 }
 
 // The whole way an agent's state takes, with nothing faked on it but tmux
-// and claude: a person's up --apply has the running skein-engine own the
-// fleet, the Engine runs the fleet's worker, the skein beside it, whose
-// round reads builder running and sends its row over the socket, with the
-// fleet's Orchestrator row, this machine, before it, and the Engine's one
-// writer commits both into the fleet's database, where they are read once
-// the Engine has stopped.
+// and claude: a person's up --apply starts builder in its one round, the
+// running skein-engine is told to own the fleet, as up --apply --watch's
+// hand-over has it, the Engine runs the fleet's worker, the skein beside
+// it, whose round reads builder running and sends its row over the socket,
+// with the fleet's Orchestrator row, this machine, before it, and the
+// Engine's one writer commits both into the fleet's database, where they
+// are read once the Engine has stopped.
 //
 // What it costs when this fails: every piece passes its own test, and the
 // fleet's database still holds no agent, or no Orchestrator, because one
@@ -94,6 +92,9 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	machine := spool.LocalMachine()
 	for {
