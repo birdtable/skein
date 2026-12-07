@@ -1,11 +1,13 @@
 package hook
 
-// The events of a question another process answers are rows too: skein-engine
-// records each one in the spool, as the hook does, and in the asked fleet's
-// database.
+// A recorded event is a row too: it goes to the spool and to the fleet's
+// database. skein-engine writes the rows of a question it answers itself, and
+// a hook sends the engine the rows of what it records.
 
 import (
 	"context"
+	"errors"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -15,6 +17,43 @@ import (
 
 // rowWait is how long one event's row may take to be written.
 const rowWait = 2 * time.Second
+
+// rowsAllowance is all the time one run of a hook gives to sending rows. A
+// var so a test can move it.
+var rowsAllowance = 250 * time.Millisecond //nolint:gochecknoglobals // a test moves it
+
+// sendsRows is d with the events it records sent to its engine as well,
+// where that takes events and skein started the session. The sends share
+// rowsAllowance, and one that fails, but for a row the engine refuses, ends
+// them: the lines are in the spool either way.
+func (d Deps) sendsRows() Deps {
+	events, ok := d.Engine.(spec.EngineEvents)
+	if !ok || !d.Env.Skein() {
+		return d
+	}
+	var mu sync.Mutex
+	left := rowsAllowance
+	d = d.RecordsInto(d.ctx(), func(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+		mu.Lock()
+		defer mu.Unlock()
+		if left <= 0 {
+			return nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, left)
+		defer cancel()
+		began := time.Now()
+		err := events.PutEvent(ctx, e, payload)
+		left -= time.Since(began)
+		if err != nil && !errors.Is(err, spec.ErrRefusedRow) {
+			left = 0
+		}
+		return err
+	})
+	if d.Says != nil {
+		d = d.Told(d.Says)
+	}
+	return d
+}
 
 // RecordsInto is d with each event it records given to put as well, the
 // same event as the spool's line, id and all. put runs under ctx's values

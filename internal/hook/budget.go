@@ -60,7 +60,7 @@ func Run(runtime, event, guard string, d Deps) int {
 	d.Ctx = ctx
 	done := make(chan int, 1)
 	go func() {
-		own := d
+		own := d.sendsRows() // before askEngine, whose ids a row takes
 		if code, answered := askEngine(runtime, event, guard, &own); answered {
 			done <- code
 			return
