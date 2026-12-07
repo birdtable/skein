@@ -1,5 +1,5 @@
 // Package clock holds the two ways skein prints a time, HM and Stamp, both
-// in UTC with a Z. Reading and waiting on time is the standard library's,
+// in UTC with a Z, so a log read on any machine shows the same hour. Reading and waiting on time is the standard library's,
 // with testing/synctest in a test (#3534).
 package clock
 
