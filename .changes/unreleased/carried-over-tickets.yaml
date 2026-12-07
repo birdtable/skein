@@ -1,0 +1,3 @@
+body: |-
+  - Agents running from before the upgrade aren't stood down for being idle until they get a ticket or start fresh.
+time: 2026-12-07T13:05:00.000000+01:00

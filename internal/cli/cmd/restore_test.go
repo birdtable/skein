@@ -34,6 +34,10 @@ func (f *fakeRestores) Ledger(_ context.Context, _, _ string, w io.Writer) error
 	return err
 }
 
+func (f *fakeRestores) LedgerAfter(ctx context.Context, project, machine string, _ uint64, w io.Writer) error {
+	return f.Ledger(ctx, project, machine, w)
+}
+
 // restore names the backup, its age and the lines written since in a dry run
 // and asks the Engine for nothing (R1); --apply asks once for the backup the
 // plan named; an agent's --apply, and a backup that is no longer the newest,

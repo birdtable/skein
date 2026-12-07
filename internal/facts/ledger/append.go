@@ -35,7 +35,8 @@ const MaxLine = 8 << 10
 // budget is a few seconds (R9).
 const appendWait = 2 * time.Second
 
-// Append chains l onto the log's last line and writes it at the end, in one
+// Append records l in the wired Book. File, the Book that is the log,
+// chains l onto the log's last line and writes it at the end, in one
 // write, through go-files' write.AppendAfter: under Append's own hold
 // across processes it reads the log's last whole line back from its end,
 // so two skeins never take the same head, and a torn last line is ended
@@ -51,19 +52,15 @@ func Append(d paths.Dirs, l Line) error {
 	return AppendContext(context.Background(), d, l) //nolint:forbidigo // go.concurrency.1: bounded by appendWait; the callers of Append hand in no context
 }
 
-// AppendContext is Append bounded by ctx as well as appendWait: a ctx done
-// before the line is written writes nothing and returns its error.
-// go-files' AppendAfter reads ctx only while it waits for the hold, so it
-// is read here at the start, and again under the hold before the line is
-// sealed.
+// AppendContext is Append bounded by ctx: a ctx done before the line is
+// written writes nothing and returns its error. It checks the line's kind,
+// gives it its schema and its time, and adds it to the wired Book.
 func AppendContext(ctx context.Context, d paths.Dirs, l Line) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	if _, err := Path(d); err != nil {
-		return err
-	}
-	if err := os.MkdirAll(d.State, 0o700); err != nil {
+	b, err := book()
+	if err != nil {
 		return err
 	}
 	if err := CheckKind(l.Action); err != nil {
@@ -74,6 +71,23 @@ func AppendContext(ctx context.Context, d paths.Dirs, l Line) error {
 		l.At = time.Now()
 	}
 	l.At = l.At.UTC()
+	return b.Add(ctx, d, l)
+}
+
+// File is the Book that is runs.jsonl in the state folder.
+type File struct{}
+
+// Add chains l onto the file's last line and writes it, waiting up to
+// appendWait for another process's append. go-files' AppendAfter reads ctx
+// only while it waits for the hold, so it is read again under the hold
+// before the line is sealed.
+func (File) Add(ctx context.Context, d paths.Dirs, l Line) error {
+	if _, err := Path(d); err != nil {
+		return err
+	}
+	if err := os.MkdirAll(d.State, 0o700); err != nil {
+		return err
+	}
 	root, err := os.OpenRoot(d.State)
 	if err != nil {
 		return err

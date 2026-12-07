@@ -74,6 +74,11 @@ func (o *opened) Machine(context.Context) (MachineDatabase, error) {
 	return &machineDB{o: o, name: "machine"}, nil
 }
 
+// Has is whether name was ever opened here.
+func (o *opened) Has(name string) (bool, error) {
+	return slices.Contains(o.said(), "open "+name), nil
+}
+
 func (o *opened) Fleet(_ context.Context, name string) (FleetDatabase, error) {
 	if err := o.refuse[name]; err != nil {
 		return nil, err
@@ -245,5 +250,46 @@ func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
 	}
 	if _, err := bare.Rows("acme"); err == nil || !strings.Contains(err.Error(), "no database open") {
 		t.Errorf("rows of a fleet owned with no database: %v", err)
+	}
+}
+
+// A fleet the engine does not own has its ledger all the same: a write opens
+// its database by name, once, and puts the fleet on no list and no worker;
+// a read of a fleet with no database opens and makes none. Owning it later
+// takes the database already open.
+//
+// What it costs when this fails: a command's line is refused for a fleet no
+// watch runs, a read leaves a database behind, or two writers open one file.
+func TestALedgerNeedsNoOwnedFleet(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	f := NewFleets(time.Now)
+	f.open = func(name string) (FleetDatabase, error) { return dbs.Fleet(t.Context(), name) }
+	f.has = dbs.Has
+	if rows, err := f.Ledger("tidy", false); rows != nil || err != nil {
+		t.Errorf("a read of a fleet with no database: %+v, %v; want none and no error", rows, err)
+	}
+	if _, err := f.Ledger("../tidy", true); !errors.Is(err, door.ErrInvalid) {
+		t.Errorf("a name skein.toml does not allow: %v", err)
+	}
+	for _, write := range []bool{true, false, true} {
+		if rows, err := f.Ledger("acme", write); err != nil || rows.(fleetDB).name != "acme" {
+			t.Fatalf("acme's ledger: %+v, %v", rows, err)
+		}
+	}
+	if workers, err := f.Workers(); err != nil || len(workers) != 0 || len(f.Owned()) != 0 {
+		t.Errorf("owned %+v, workers %+v, %v; want neither", f.Owned(), workers, err)
+	}
+	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+		t.Errorf("rows of a fleet only its ledger opened: %v", err)
+	}
+	if _, err := f.Own("acme", roster(t, "skein.toml")); err != nil {
+		t.Fatal(err)
+	}
+	if err := f.closeAll(); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := dbs.said(), []string{"open acme", "close acme"}; !slices.Equal(got, want) {
+		t.Errorf("the databases %q, want %q", got, want)
 	}
 }

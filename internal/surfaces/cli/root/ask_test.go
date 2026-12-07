@@ -219,6 +219,8 @@ type noRestore struct{ spec.EngineRestores }
 
 func (noRestore) Ledger(context.Context, string, string, io.Writer) error { return nil }
 
+func (noRestore) LedgerAfter(context.Context, string, string, uint64, io.Writer) error { return nil }
+
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
 // offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
