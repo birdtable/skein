@@ -1,0 +1,8 @@
+# The slow packages of a whole-tree go test, each pinned to a shard of test.yml's `shard` job:
+# "<shard> <path under the module>" a line. A package not named here goes by a checksum of its
+# path (.github/scripts/shard.sh). The shards are 1 to 4. A row for a path that is no package
+# fails TestEachShardRowNamesAPackage.
+1 internal/tooling/gate
+2 internal/tooling/repo
+3 internal/cli/cmd
+4 internal/tooling/acceptance
