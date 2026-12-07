@@ -2,8 +2,10 @@ package hook
 
 import (
 	"context"
+	"slices"
 	"testing"
 
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -72,6 +74,44 @@ func TestWithNoAnswerTheHookAnswersItself(t *testing.T) { //nolint:paralleltest 
 			t.Errorf("%s: recorded %v, with no engine %v", name, x.kinds(), own.kinds())
 		}
 	}
+}
+
+// A lost is an engine that answers the question, recording as it does, and
+// whose answer never arrives.
+type lost struct{ engine Deps }
+
+func (l lost) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
+	if _, err := Answer(ctx, ask, l.engine, nil); err != nil {
+		return spec.HookAnswer{}, err
+	}
+	return spec.HookAnswer{}, spec.ErrEngineDown
+}
+
+// An event both the engine and the hook recorded carries one id a line, so a
+// record that keeps one row an id keeps it once.
+//
+// What it costs when this fails: a lost answer counts a prompt or a refusal
+// twice.
+func TestARepeatedEventKeepsItsIDs(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for name, c := range map[string]struct{ event, guard, payload string }{
+		"a prompt":          {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`},
+		"a guard's refusal": {event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD")},
+	} {
+		engine, x := newFixture(t, "builder-2", "paused"), newFixture(t, "builder-2", "paused")
+		x.d.Engine = lost{engine.d}
+		x.run(c.event, c.guard, c.payload)
+		theirs, own := ids(engine.events), ids(x.events)
+		if len(own) == 0 || !slices.Equal(theirs, own) || len(slices.Compact(slices.Sorted(slices.Values(own)))) != len(own) {
+			t.Errorf("%s: the engine wrote %q and the hook %q; want the same ids, each once a side", name, theirs, own)
+		}
+	}
+}
+
+func ids(events []spool.Event) (out []string) {
+	for _, e := range events {
+		out = append(out, e.ID)
+	}
+	return out
 }
 
 // A session skein did not start, and an event of the hook's own process, are

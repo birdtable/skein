@@ -9,8 +9,11 @@ import (
 	"context"
 	"io"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -54,19 +57,44 @@ func askEngine(runtime, event, guard string, d *Deps) (code int, done bool) {
 		ctx, cancel = context.WithTimeout(ctx, time.Until(by)/2)
 		defer cancel()
 	}
-	e := d.Env
+	e, id := d.Env, spool.NewID(d.Now())
 	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
-		Contract: spec.ContractVersion, Runtime: runtime, Event: event, Guard: guard, Payload: payload, Started: d.Now(),
+		Contract: spec.ContractVersion, ID: id, Runtime: runtime, Event: event, Guard: guard, Payload: payload, Started: d.Now(),
 		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
 			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,
 			PID: e.PID, Carried: e.Carried},
 	})
 	if err != nil {
+		d.answers(id) // the engine may have recorded it, or may yet
 		return 0, false
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
 	return a.Exit, true
+}
+
+// answers has every line d records from here take its id from the question's,
+// the watchers' too: the lines of a kind are numbered in the order written, so
+// the same question answered again writes the same ids.
+func (d *Deps) answers(question string) {
+	record := d.Record
+	if question == "" || record == nil {
+		return
+	}
+	var mu sync.Mutex
+	written := map[string]int{}
+	d.Record = func(dirs paths.Dirs, e spool.Event) error {
+		if e.ID == "" {
+			mu.Lock()
+			written[e.Kind]++
+			e.ID = question + "." + e.Kind + "." + strconv.Itoa(written[e.Kind])
+			mu.Unlock()
+		}
+		return record(dirs, e)
+	}
+	if d.Says != nil {
+		*d = d.Told(d.Says)
+	}
 }
 
 // A failedRead is the error a payload's read ended with, given again.
