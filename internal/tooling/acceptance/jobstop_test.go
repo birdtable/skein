@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // asCaller is env with the caller named: an agent's session, or with no agent a
@@ -52,7 +53,31 @@ func holdRun(t *testing.T, env map[string]string, agent string) *clitest.Process
 	if !fileHas(ready) {
 		t.Fatalf("%s's run did not start:\n%s", agent, p.Out())
 	}
+	// The command writes ready as it starts, and skein job records the run's tree in the slot
+	// a moment after: a stop or a listing before that finds no tree. Wait for the tree itself.
+	deadline := time.Now().Add(time.Minute)
+	for time.Now().Before(deadline) {
+		if heldTree(t, env) != "" {
+			return p
+		}
+		time.Sleep(20 * time.Millisecond) //nolint:forbidigo // sleep-polls: the slot file of a real child run, which signals nothing
+	}
+	t.Fatalf("%s's run holds the slot with no tree recorded after a minute:\n%s", agent, p.Out())
 	return p
+}
+
+// heldTree is the tree id skein job --json lists for heavy-test's first holder, "" while the
+// slot is free or the tree is not recorded yet.
+func heldTree(t *testing.T, env map[string]string) string {
+	t.Helper()
+	r := clitest.RunIn(t, isolate.TempDir(t), asCaller(env, ""), "job", "--json")
+	var got struct {
+		Jobs map[string]struct{ Holders []struct{ Tree string } }
+	}
+	if r.Code != 0 || json.Unmarshal([]byte(r.Stdout), &got) != nil || len(got.Jobs["heavy-test"].Holders) != 1 {
+		return ""
+	}
+	return got.Jobs["heavy-test"].Holders[0].Tree
 }
 
 // Through the binary: skein job stop from an agent's session
