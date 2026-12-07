@@ -26,21 +26,34 @@ const EngineWaitMost = 50 * time.Second
 // go, never applied, so the command's "not ready" stays true.
 const EngineCommandBound = 60 * time.Second
 
-// ErrEngineNoWorker is a Command the engine has no worker to hand to: a
-// fleet it does not own, one whose worker is not asking, or an engine that
-// does not serve the call. The command runs its own round.
+// EngineApplyEach is how long a command waits, once its Command is taken,
+// for each action of its plan: a start with a clone, or up starting many,
+// takes longer than the bound, and a Command not taken is answered by then.
+const EngineApplyEach = 5 * time.Minute
+
+// EngineCommandHeld is how long the engine holds a Command and its answer
+// from its arrival, for a caller that does not come back for it.
+const EngineCommandHeld = 15 * time.Minute
+
+// ErrEngineNoWorker is a Command the engine did not take: a fleet it does
+// not own, one whose worker is not asking, another contract, a Command it
+// could not read, or an engine that does not serve the call. Nothing was
+// handed on, so the command runs its own round.
 var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 
 // EngineCommand is one acting command of a person or an agent, for the
 // worker of Fleet to plan again and apply. Plan is the digest of the
 // actions the caller was shown, so the worker applies only those (R1);
 // Caller is the agent that ran it, as SKEIN_AGENT named it, "" for a
-// person, so the worker applies it as that caller and not as itself. ID
-// is the engine's, set as it takes the Command.
+// person, so the worker applies it as that caller and not as itself. File
+// is the roster the caller planned from, by its full path: the engine
+// takes the Command only where it owns Fleet with that file. ID is the
+// engine's, set as it takes the Command.
 type EngineCommand struct {
 	Contract int               `json:"contract"`
 	ID       string            `json:"id,omitempty"`
 	Fleet    string            `json:"fleet"`
+	File     string            `json:"file,omitempty"`
 	Command  string            `json:"command"`
 	Args     map[string]string `json:"args,omitempty"`
 	Plan     string            `json:"plan"`
@@ -74,12 +87,16 @@ const (
 // EngineApplied is what a worker did with Command ID: each action and its
 // outcome, and Code, the exit code the command ends on. Replan is the new
 // plan, its lines, where the fleet moved since the caller's plan, and
-// then nothing was applied.
+// then nothing was applied. Declined is why the worker took nothing on,
+// where the caller's command reads what the worker's would not (its config
+// folder, its Claude home): nothing was applied, so the command applies
+// its own round.
 type EngineApplied struct {
 	Contract int            `json:"contract"`
 	ID       string         `json:"id"`
 	Actions  []EngineAction `json:"actions"`
 	Replan   []string       `json:"replan,omitempty"`
+	Declined string         `json:"declined,omitempty"`
 	Code     int            `json:"code"`
 }
 

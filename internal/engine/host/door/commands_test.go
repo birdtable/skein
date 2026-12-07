@@ -52,11 +52,12 @@ func served(t *testing.T, s *httptest.Server, method, path string, v, out any) i
 
 // startCmd is a person's start of hub in acme, its plan's digest d.
 func startCmd(d string) spec.EngineCommand {
-	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "acme", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: d}
+	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "acme", File: "/box/acme/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: d}
 }
 
 // A Command is held only for a fleet the engine owns whose worker asks:
-// the machine, a fleet not owned and a fleet no worker asked for within
+// the machine, a fleet not owned, one owned from another roster file, and
+// a fleet no worker asked for within
 // workerGone are refused as no worker, and a Command with no plan is not
 // one.
 //
@@ -81,6 +82,11 @@ func TestACommandNeedsAWorkerThatAsks(t *testing.T) {
 	}
 	if got := served(t, s, http.MethodPost, ApplyPath, startCmd(""), nil); got != http.StatusBadRequest {
 		t.Errorf("a Command with no plan: %d, want 400", got)
+	}
+	other := startCmd("d")
+	other.File = "/box/other/skein.toml"
+	if got := served(t, s, http.MethodPost, ApplyPath, other, nil); got != http.StatusConflict {
+		t.Errorf("a Command planned from another roster: %d, want 409", got)
 	}
 	var q spec.EngineQueued
 	if got := served(t, s, http.MethodPost, ApplyPath, startCmd("d"), &q); got != http.StatusOK || q.ID == "" {
