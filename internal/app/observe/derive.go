@@ -3,7 +3,6 @@ package observe
 import (
 	"fmt"
 
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -14,7 +13,7 @@ import (
 type Agent struct {
 	// Binding is its binding, nil for none, and BindingErr why it could
 	// not be read.
-	Binding    *bound.Binding
+	Binding    *spec.Binding
 	BindingErr error
 	// Records are the session readings matched to it, and Alive the
 	// liveness of the one when there is one.
@@ -119,7 +118,7 @@ func Derive(a Agent, p Project, alive spec.Liveness, d Drift) Answer {
 	default:
 		ans.Derived, ans.Unended = noRecord(a, d)
 	}
-	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == bound.SourceAdopt {
+	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
 		ans.Derived = state.Derived{State: contract.Exited}

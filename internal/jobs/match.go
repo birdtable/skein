@@ -104,9 +104,10 @@ func Matched(jobs map[string]machine.Job, command string) (name, part string, ok
 	return best.Job, best.Part, true
 }
 
-// A Need is one part of a command and the job it needs.
+// A Need is one part of a command and the job it needs. Unread is why the
+// command could not be read, for a Part matched as text.
 type Need struct {
-	Job, Part string
+	Job, Part, Unread string
 }
 
 // Needs is every job a Bash command needs, a part at a time, in the order
@@ -118,7 +119,8 @@ type Need struct {
 // command named only inside a quoted argument is not. A part that is itself a skein job
 // wrapper needs nothing more here: Outside holds what it carries. A part
 // two jobs match needs the one with fewer slots, then the first by name. A
-// command that can't be read is matched as one string.
+// command that can't be read is matched as one string, without the bodies
+// of its heredocs (withoutHeredocs).
 func Needs(jobs map[string]machine.Job, command string) []Need {
 	cmd := strings.TrimSpace(command)
 	names := make([]string, 0, len(jobs))
@@ -132,8 +134,9 @@ func Needs(jobs map[string]machine.Job, command string) []Need {
 		if wrapped(cmd) || ownsSlot(strings.Fields(cmd)) {
 			return nil
 		}
-		if n, ok := find([]string{cmd}); ok {
-			return []Need{{Job: n, Part: cmd}}
+		text := withoutHeredocs(cmd)
+		if n, ok := find([]string{text}); ok {
+			return []Need{{Job: n, Part: matchedLine(text, find), Unread: err.Error()}}
 		}
 		return nil
 	}
@@ -495,6 +498,10 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 		return nil, false
 	}
 	why := fmt.Sprintf("skein: %s needs %s. Run it as: %s", part, slotOf(jobs, name), Wrapper(jobs, skein, in.ToolInput.Command, needs))
+	if n := needs[0]; n.Unread != "" {
+		why = fmt.Sprintf("skein: this line can't be read as a shell line (%s), so its text is matched, and this in it is held for %s: %s. If the line runs that, run it under %s job %s, as a command of its own; if it only names it, rewrite what can't be read",
+			n.Unread, slotOf(jobs, n.Job), n.Part, skein, n.Job)
+	}
 	if held != nil {
 		if hs := held(name); len(hs) > 0 {
 			who := make([]string, len(hs))

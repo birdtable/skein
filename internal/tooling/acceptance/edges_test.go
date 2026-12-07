@@ -77,7 +77,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 		time.Sleep(100 * time.Millisecond)
 	}
 	w.Stop()
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "builder", "--apply", "--wait", "20s")
 	done()
 	if r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {

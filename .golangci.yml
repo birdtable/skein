@@ -462,6 +462,16 @@ linters:
             - github.com/birdtable/skein/internal/engine/host/worker$
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-engineclient:
+          list-mode: lax
+          files: ["**/internal/adapters/engineclient/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/engineclient
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-export:
           list-mode: lax
           files: ["**/internal/adapters/export/**", "!$test"]

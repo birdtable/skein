@@ -18,9 +18,9 @@ import (
 // made, with its owner, what file claims (#2505) and what was not read.
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
 	r.Disk = prune.DoctorDisk(diskLines(d, project), project, os.Getenv, d.Home, os.UserCacheDir) //nolint:forbidigo // cli.config.3 and .5: other tools' variables and cache folders, which no skein helper holds
-	got, missed := prune.Folders(d)
+	got, missed := prune.Folders(doctor.Registry{}, d)
 	r.Dirs = make([]doctor.Folder, 0, len(got))
-	for _, f := range slices.Concat(got, prune.Claims(d, file, project)) {
+	for _, f := range slices.Concat(got, prune.Claims(doctor.Registry{}, d, file, project)) {
 		r.Dirs = append(r.Dirs, doctor.Folder(f))
 	}
 	r.Dirs, r.Warnings, r.Unread = doctor.Listed(r.Dirs), append(r.Warnings, doctor.DirWarnings(r.Dirs)...), append(r.Unread, prefixed("the folders: ", missed)...)

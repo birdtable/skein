@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -108,17 +107,6 @@ func markPane(a *AgentStatus, hold spec.Holding, err error) {
 	case hold.Is == spec.HoldHeld && !trust:
 		a.State, a.Note = string(contract.WaitingOnYou), AtDialog
 	}
-}
-
-// lastStart is when the ledger last started, resumed or adopted agent.
-func lastStart(lines []ledger.Line, agent string) time.Time {
-	var at time.Time
-	for _, l := range lines {
-		if l.Agent == agent && (l.Action == ledger.Started || l.Action == ledger.Resumed || l.Action == ledger.Adopted) {
-			at = l.At
-		}
-	}
-	return at
 }
 
 // markDrift sets each running agent's Config from its binding's hash and
