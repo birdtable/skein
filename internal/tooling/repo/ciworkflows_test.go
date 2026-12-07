@@ -172,7 +172,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [opened, synchronize, reopened, labeled]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [opened, synchronize, reopened, labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
@@ -423,6 +423,54 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 			t.Errorf("docs/repo-settings.md does not set %s", want)
 		}
 	}
+}
+
+// A draft pull request takes no runner from test.yml and marking it ready starts it, public-text
+// runs on a draft all the same, and a newer run on a ref cancels the public-text or long run it
+// supersedes, but never a drain's.
+//
+// What it costs when this fails: drafts and superseded runs hold the organisation's runners while
+// the heads to be proved wait, a ready pull request is never tested, a draft publishes text nothing
+// read, or a drain's check is cancelled.
+func TestADraftSkipsTheTestsAloneAndASupersededRunIsCancelled(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	if !regexp.MustCompile(`(?m)^    types: \[.*\bready_for_review\b.*\]$`).MatchString(wf) {
+		t.Error("test.yml does not start when a draft is marked ready")
+	}
+	jobs := ciJobs(wf)
+	for job := range jobs {
+		if !ciSkipsADraft(jobs, job) {
+			t.Errorf("test.yml: job %s runs on a draft: %s", job, ciKey(jobs[job], "if"))
+		}
+	}
+	text := readRepoFile(t, ".github/workflows/public-text.yml")
+	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
+		t.Error("public-text.yml skips a draft, whose text is public once pushed")
+	}
+	for _, name := range []string{"public-text", "long-runs"} {
+		want := "\nconcurrency:\n  group: " + name + "-${{ github.ref }}\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"
+		if !strings.Contains(readRepoFile(t, ".github/workflows/"+name+".yml"), want) {
+			t.Errorf("%s.yml lacks %q", name, want)
+		}
+	}
+}
+
+// ciSkipsADraft is whether job cannot run on a draft pull request: its if ends by saying so, it
+// runs on a push alone, or it waits on a job that is skipped. A status function such as
+// !cancelled() runs a job past a skipped one, so such a job holds only while its if also asks for
+// an output of changes, which a skipped changes leaves empty.
+func ciSkipsADraft(jobs map[string][]string, job string) bool {
+	cond := ciKey(jobs[job], "if")
+	switch {
+	case strings.HasSuffix(cond, "&& github.event.pull_request.draft != true }}"),
+		strings.Contains(cond, "&& github.event_name == 'push'"):
+		return true
+	case strings.Contains(cond, "!cancelled()") || strings.Contains(cond, "always()"):
+		return strings.HasSuffix(cond, "&& needs.changes.outputs.test == 'true' }}") && ciSkipsADraft(jobs, "changes")
+	}
+	needs := strings.Trim(ciKey(jobs[job], "needs"), "[]")
+	return needs != "" && slices.ContainsFunc(strings.Split(needs, ", "), func(n string) bool { return ciSkipsADraft(jobs, n) })
 }
 
 // concurrentCode is what marks a package's own code as concurrent for the race list.
