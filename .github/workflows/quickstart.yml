@@ -1,0 +1,68 @@
+# The README's quick start, run for real on a fresh ubuntu runner: skein, skein-engine and the
+# claude stand-in built from the tree, real tmux, the Engine under the user's systemd, and each
+# repo the roster names a file:// bare repository its clone is sent to. Each `$ skein` line of
+# the README's console block runs as it is written and is red when it ends other than 0, or
+# prints none of a line the README shows it printing, the home read as ~; after up --apply --watch the Engine has
+# 90 s to answer. A stop is left to the acceptance harness: the stand-in claude plays no session
+# that could stand down (internal/tooling/quickstart).
+#
+# It reports. It is not a required check and holds no drain: test.yml's proof does that.
+#
+# It runs on a drain's pull request (a drain-* branch of this repo) that is not a draft, and on a
+# pull request labelled ci:full, a draft or not, as test.yml does, and only once the repository
+# is public: in a private one the job is skipped before it takes a runner. It holds no secret:
+# its token reads the repository's contents, the checkout keeps no credential, and every module
+# comes through the public Go module proxy. Every action is pinned to a full commit sha; the
+# comment names the version.
+name: quickstart
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
+
+# A newer push to a pull request cancels the run it supersedes; a drain's run is not cancelled.
+concurrency:
+  group: quickstart-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+
+permissions:
+  contents: read
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: https://proxy.golang.org
+
+jobs:
+  quickstart:
+    if: ${{ !github.event.repository.private && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      # The runner's part, which the task never does: tmux, and the user's systemd kept running
+      # with its bus, where up --apply --watch installs the Engine's unit.
+      - name: tmux and the user's systemd
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q tmux
+          sudo loginctl enable-linger "$(id -un)"
+          echo "XDG_RUNTIME_DIR=/run/user/$(id -u)" >> "$GITHUB_ENV"
+          echo "DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/$(id -u)/bus" >> "$GITHUB_ENV"
+          for _ in $(seq 30); do [ -S "/run/user/$(id -u)/bus" ] && break; sleep 1; done
+          XDG_RUNTIME_DIR="/run/user/$(id -u)" systemctl --user is-system-running --wait || true
+
+      - name: the README's quick start
+        run: go tool -modfile=tools/task.mod task quickstart

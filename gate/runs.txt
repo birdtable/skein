@@ -7,7 +7,7 @@
 
 claude internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
-git internal/adapters/git internal/adapters/gitread
+git internal/adapters/git internal/adapters/gitread internal/tooling/quickstart
 go internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
@@ -33,6 +33,7 @@ tmux internal/adapters/launcher/tmux
 #   machine            install.go: a lookup only, of the name or path its caller passes (A-15)
 #   tooling/clitest    clitest.go: the skein binary it built; shard.go: this test binary, run again per shard, both through go-proc (A-14)
 #   tooling/hookbench  bench.go: the skein binary it is handed
+#   tooling/quickstart main.go: the skein binary it built, in the folder it is handed, on a CI runner alone
 #   tooling/isolate    script.go: the repo's own script, named by the test; tool.go: a pinned tool go install built, or git, named by the test (#3535)
 #   tooling/standin    session.go: this stand-in itself (os.Executable), started detached through go-proc as a host's session process (#3561)
-unseen internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/standin
+unseen internal/adapters/forge/github internal/adapters/forge/github/shim internal/adapters/hookrun internal/adapters/launcher/superset internal/adapters/launcher/tmux internal/adapters/proc internal/adapters/service internal/engine/host/worker internal/machine internal/tooling/clitest internal/tooling/hookbench internal/tooling/isolate internal/tooling/quickstart internal/tooling/standin
