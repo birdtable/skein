@@ -1,0 +1,64 @@
+package spec
+
+import "time"
+
+// The Host's inbox on skein-engine's socket, a fleet's InboxRows: POST
+// EngineInboxHoldPath holds one note, POST EngineInboxHeldPath reads an
+// agent's held notes, and POST EngineInboxHandPath and EngineInboxDropPath
+// mark notes handed out or let them go, each through the fleet's one
+// writer, a note the record refuses a 400.
+const (
+	EngineInboxHoldPath = "/inbox/hold"
+	EngineInboxHeldPath = "/inbox/held"
+	EngineInboxHandPath = "/inbox/hand"
+	EngineInboxDropPath = "/inbox/drop"
+)
+
+// EngineNote is a HeldNote on the socket, its fleet Project.
+type EngineNote struct {
+	Contract int       `json:"contract,omitempty"`
+	Project  string    `json:"project"`
+	Machine  string    `json:"machine"`
+	Agent    string    `json:"agent"`
+	ID       string    `json:"id"`
+	At       time.Time `json:"at"`
+	From     string    `json:"from"`
+	Text     string    `json:"text"`
+	Ticket   string    `json:"ticket,omitempty"`
+	Quiet    bool      `json:"quiet,omitempty"`
+	Seen     string    `json:"seen,omitempty"`
+	Hold     string    `json:"hold,omitempty"`
+	Handed   time.Time `json:"handed,omitzero"`
+}
+
+// NoteOf is n on the socket, carrying the contract.
+func NoteOf(n HeldNote) EngineNote {
+	return EngineNote{Contract: ContractVersion, Project: n.Project, Machine: n.Machine, Agent: n.Agent, ID: n.ID, At: n.At,
+		From: n.From, Text: n.Text, Ticket: n.Ticket, Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold, Handed: n.Handed}
+}
+
+// Note is the HeldNote m carries.
+func (m EngineNote) Note() HeldNote {
+	return HeldNote{Project: m.Project, Machine: m.Machine, Agent: m.Agent, ID: m.ID, At: m.At, From: m.From, Text: m.Text, Ticket: m.Ticket,
+		Quiet: m.Quiet, Seen: m.Seen, Hold: m.Hold, Handed: m.Handed}
+}
+
+// EngineInboxAsk names one agent's inbox: of Agent of the fleet Project,
+// held by the Host of Machine. POST EngineInboxHeldPath takes it as it is;
+// EngineInboxHandPath and EngineInboxDropPath take IDs as well, and the
+// hand At.
+type EngineInboxAsk struct {
+	Contract int       `json:"contract"`
+	Project  string    `json:"project"`
+	Machine  string    `json:"machine"`
+	Agent    string    `json:"agent"`
+	IDs      []string  `json:"ids,omitempty"`
+	At       time.Time `json:"at,omitzero"`
+}
+
+// EngineInbox answers POST EngineInboxHeldPath: the agent's held notes,
+// oldest first.
+type EngineInbox struct {
+	Contract int          `json:"contract"`
+	Notes    []EngineNote `json:"notes"`
+}

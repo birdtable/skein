@@ -374,6 +374,22 @@ CREATE TABLE host_timers (
   PRIMARY KEY (project, machine, agent, kind, ref)
 );
 
+CREATE TABLE inbox (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  id TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  quiet BIGINT NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  ticket TEXT,
+  seen TEXT,
+  hold TEXT,
+  at BIGINT NOT NULL,
+  handed_at BIGINT,
+  PRIMARY KEY (project, machine, agent, id)
+);
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -493,6 +509,25 @@ CREATE TABLE meta (
   key TEXT NOT NULL,
   value TEXT NOT NULL,
   PRIMARY KEY (key)
+);
+
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step BIGINT NOT NULL CHECK (step >= 1),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at BIGINT NOT NULL,
+  sent_at BIGINT,
+  closed_at BIGINT,
+  created_at BIGINT NOT NULL,
+  attempts BIGINT NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
 );
 
 CREATE TABLE now_lines (
