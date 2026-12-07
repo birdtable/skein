@@ -153,6 +153,16 @@ jobs:
       # branch push leaves out.
       - name: the journeys, WebKit and Chromium
         run: go tool -modfile=tools/task.mod task e2e BASE=HEAD FULL=1
+      # A red journey's trace and screenshot, to read why. The journeys read only made-up data
+      # (e2e/lib/stand-in.mjs), so a public repository may keep them.
+      - name: keep a red journey's traces
+        if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: journey-traces-${{ github.run_attempt }}
+          path: e2e/test-results
+          retention-days: 5
+          if-no-files-found: ignore
 
   # The known vulnerabilities, as the Go vulnerability database has them tonight, for each system.
   vuln:
