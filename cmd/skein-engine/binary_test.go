@@ -168,6 +168,8 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 // its next matching of its workers to the fleets, with 4 and the line that
 // names the file, not 0: its login unit starts it again only after a
 // failure, and so starts the new one, whose workers run the new skein.
+// While the file is not there, as between an install's remove and its
+// write, it goes on answering.
 //
 // What it costs when this fails: after an upgrade the Engine and every
 // fleet's worker run the old build until the machine restarts.
@@ -177,10 +179,17 @@ func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltes
 	})
 	for _, path := range []string{program.Path(), beside(program.Path())} {
 		b, _ := built(t)
-		p, _ := listening(t, b)
+		p, addr := listening(t, b)
 		body, err := os.ReadFile(path)
 		if err != nil {
 			t.Fatal(err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		time.Sleep(3 * workersEvery)
+		if code, _ := up(t, addr); code != http.StatusOK {
+			t.Errorf("%s not there for a moment: the engine answers %d, want it up", path, code)
 		}
 		next := path + ".new"
 		if err := os.WriteFile(next, body, 0o700); err != nil {
