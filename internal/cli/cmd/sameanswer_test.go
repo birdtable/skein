@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -26,9 +27,9 @@ import (
 // read the same machine through observe and say the same state of every
 // agent, from the same source, save where a ticket says they still decide
 // apart (observe.Drift). Each of those is pinned here by its ticket, both
-// answers as they are, so settling one is one line. The view reads as
-// rows the events status reads in the index, so an agent the hook events decide is decided by them
-// on both sides, and the rest by the same list or records.
+// answers as they are, so settling one is one line. Both read skein-engine's
+// rows of the same events, so an agent the hook events decide is decided by
+// them on both sides, and the rest by the same list or records.
 //
 // What it costs when this fails: status says an agent works while the
 // page says it stopped, or the two name different readers for one state,
@@ -48,20 +49,9 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
-	hx := sharedHooks(t, cfg.Dirs.State)
+	hx, rows := sharedHooks(t, cfg.Dirs.State)
 	cfg.LastHooks = rowsOf(hx)
-	since := readtest.Now.Add(-hookDays)
-	swap(t, &readHooks, func(d paths.Dirs, project string, found map[string][]spec.SessionRead) map[string]*state.HookReading {
-		dir, err := spool.Dir(d, project)
-		if err != nil {
-			t.Fatal(err)
-		}
-		hooks, err := observe.Hooks(ctx, hx, []string{dir}, since, observe.SessionsOf(found))
-		if err != nil {
-			t.Fatalf("status's hook events: %v", err)
-		}
-		return hooks
-	})
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: rows} })
 	type answer struct{ status, view string }
 	pinned := map[string]answer{
 		// #449: no record and no binding, and transcripts in its folder. The
@@ -125,10 +115,10 @@ func viewSays(t *testing.T, cfg read.Config, project string) map[string]said {
 	return out
 }
 
-// sharedHooks is one index both status and the view read the hook events
-// from, fed acme's spool under stateDir to its end: hub asked for a
-// permission, and shop-lead's turn ended.
-func sharedHooks(t *testing.T, stateDir string) observe.HookIndex {
+// sharedHooks is one set of hook events as each side's rows: an index fed
+// acme's spool under stateDir, which rowsOf turns into the view's, and the
+// rows status reads. hub asked for a permission, and shop-lead's turn ended.
+func sharedHooks(t *testing.T, stateDir string) (observe.HookIndex, []spec.LastHook) {
 	t.Helper()
 	ctx := context.Background()
 	dir, err := spool.Dir(paths.Dirs{State: stateDir}, "acme")
@@ -139,6 +129,7 @@ func sharedHooks(t *testing.T, stateDir string) observe.HookIndex {
 		t.Fatal(err)
 	}
 	var lines []byte
+	last := map[string]spec.LastHook{}
 	for i, e := range []struct{ agent, session, kind, why string }{
 		{"hub", "11111111-1111-4111-8111-111111111111", spool.TurnStart, ""},
 		{"hub", "11111111-1111-4111-8111-111111111111", spool.Attention, "permission"},
@@ -149,6 +140,7 @@ func sharedHooks(t *testing.T, stateDir string) observe.HookIndex {
 		if e.why != "" {
 			ev.Data = map[string]any{"why": e.why}
 		}
+		last[e.session] = spec.LastHook{Session: e.session, Agent: e.agent, Kind: e.kind, Why: e.why, At: ev.TS}
 		b, err := spool.Encode(ev)
 		if err != nil {
 			t.Fatal(err)
@@ -169,7 +161,7 @@ func sharedHooks(t *testing.T, stateDir string) observe.HookIndex {
 	if _, err := x.Feeder().Flush(ctx, index.Budget{}); err != nil {
 		t.Fatal(err)
 	}
-	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read())}
+	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read())}, slices.Collect(maps.Values(last))
 }
 
 // rowsOf is hx's events as skein-engine's rows would hold them.
