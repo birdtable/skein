@@ -1,42 +1,37 @@
-# GoReleaser builds a release from its tag: the release workflow (.github/workflows/release.yml)
-# runs it twice with --skip=publish, holds what it built to checksums.txt, runs the Linux archive's
-# binary (hatch release check --run), and only when the two builds are the same publishes the
-# release with the version's change notes (#3457, #3574). The workflow names the tag in GORELEASER_CURRENT_TAG, as a second tag on
-# one commit would otherwise be read as the release's (B-673). The four archives and
-# checksums.txt are the release's assets. GoReleaser builds skein alone: skein-engine is built
-# with cgo, for DuckDB's library, so the release's engine jobs build it on each system's own runner (task
-# release-engine) into .tools/engine/<os>_<arch>, and the archives and packages carry it from
-# there. `goreleaser release --snapshot --skip=publish,nfpm`, as the release tier's smoke-install
-# member runs it, builds the archives into dist/ and publishes nothing; it makes no package, as a
-# Mac builds no Linux engine.
+# GoReleaser builds the release's two programs and nothing else: the release workflow
+# (.github/workflows/release.yml) runs `goreleaser build --single-target` on each target's own
+# runner, twice, because skein-engine is built with cgo for DuckDB's library and GoReleaser does not
+# cross-build cgo. The packaging job then makes the archives, the Linux packages and checksums.txt
+# from what the four runners built (task release-package), and the release compares the two builds
+# target by target before it publishes. The workflow names the tag in GORELEASER_CURRENT_TAG, as a
+# second tag on one commit would otherwise be read as the release's (B-673).
 version: 2
 
 project_name: skein
 
-# The licences of every module the binary links, against the list, and THIRD_PARTY_NOTICES,
-# which each archive carries: a licence off the list stops the build (the Taskfile's licences
-# member, run alone and judged, #3450).
-# The page every archive's skein carries is built here too (B-719): task release-page installs
-# it from its lock, builds it and writes go build's -overlay, which the build below reads, so
-# nothing is written where the binary embeds it. Without it, v0.2.3's archives served no page.
-# The licences run keeps its results in a folder of its own (SKEIN_GATE_DIR): inside smoke-install,
-# its reset emptied the release tier's .tools/gate, and smoke-install came out red, noting no start.
+# Each runner builds into .tools/release/build/<os>_<arch>, both programs side by side, which the
+# release uploads whole for its packaging job.
+dist: .tools/release/build
+
+# The page every skein carries is built here (B-719): task release-page installs it from its lock,
+# builds it and writes go build's -overlay, which the build below reads, so nothing is written where
+# the binary embeds it. Without it, v0.2.3's archives served no page.
 before:
   hooks:
-    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences
     - go tool -modfile=tools/task.mod task release-page
-    - go tool -modfile=tools/task.mod task release-times
 
+# A build of the same tag makes the same bytes on the same runner: no path of the runner in the
+# binary, and its time the commit's, not the build's (#3574: the release builds twice and compares).
 builds:
-  - main: ./cmd/skein
-    binary: skein
+  - id: skein
+    main: ./cmd/skein
+    binary: '{{ .Os }}_{{ .Arch }}/skein'
+    no_unique_dist_dir: true
     env:
       - CGO_ENABLED=0
     # The first user is on a Mac; Linux is the other system a person runs it on.
     goos: [darwin, linux]
     goarch: [amd64, arm64]
-    # A build of the same tag makes the same bytes (#3574: the release builds twice and compares):
-    # no path of the runner in the binary, and its time the commit's, not the build's.
     flags:
       - -trimpath
       - -overlay=.tools/page.overlay.json
@@ -44,41 +39,26 @@ builds:
     ldflags:
       - -s -w -X main.version={{ .Tag }} -X main.commit={{ .ShortCommit }}
 
-# Every file in an archive takes the commit's time, so the archive's bytes are the same on each
-# build of the tag.
-archives:
-  - formats: [tar.gz]
-    builds_info:
-      mtime: '{{ .CommitDate }}'
-    files:
-      - {src: README.md, info: {mtime: '{{ .CommitDate }}'}}
-      - {src: CHANGELOG.md, info: {mtime: '{{ .CommitDate }}'}}
-      - {src: LICENSE, info: {mtime: '{{ .CommitDate }}'}}
-      - {src: NOTICE, info: {mtime: '{{ .CommitDate }}'}}
-      - {src: THIRD_PARTY_NOTICES, info: {mtime: '{{ .CommitDate }}'}}
-      # skein-engine, as the engine job for this target built it. A snapshot built where no engine
-      # job ran, as the release tier's on a Mac, finds none and carries none; release.yml's build
-      # holds every archive to carrying it (task release-carries).
-      - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*', strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
-
-# The Linux packages: a .deb and an .rpm of skein, skein-hook and skein-engine, for amd64 and arm64,
-# from one stanza (#2746). skein-hook is skein's own hook command, which `skein setup` copies into the
-# state folder; the package ships the same binary under that name. skein-engine is fully static, so
-# the packages depend on no glibc or libstdc++. No unit file and nothing under
-# /etc: `skein setup` writes the user's unit, not root (R6). TestDebContents holds this as data.
-nfpms:
-  - id: skein
-    package_name: skein
-    formats: [deb, rpm]
-    maintainer: skein
-    description: Keeps a project's fleet of AI coding agents to the roster it wrote down.
-    license: Apache-2.0
-    bindir: /usr/bin
-    mtime: '{{ .CommitDate }}'
-    contents:
-      - {src: 'dist/skein_linux_{{ .Arch }}*/skein', dst: /usr/bin/skein-hook, file_info: {mode: 0755}}
-      - {src: '.tools/engine/linux_{{ .Arch }}/skein-engine', dst: /usr/bin/skein-engine, file_info: {mode: 0755}}
-      - {src: LICENSE, dst: /usr/share/doc/skein/LICENSE}
-
-checksum:
-  name_template: checksums.txt
+  # skein-engine links DuckDB's ready-built C++ library through cgo. On Linux it is linked fully
+  # static, so the packages depend on no glibc or libstdc++; on macOS it asks for 15.0 or later,
+  # set here and not by the runner's own version, in CGO_CFLAGS and CGO_LDFLAGS too, which go's
+  # build cache keys on, so no C object built for another version is reused. Nothing stamps it with
+  # the release's version.
+  - id: skein-engine
+    main: ./cmd/skein-engine
+    binary: '{{ .Os }}_{{ .Arch }}/skein-engine'
+    no_unique_dist_dir: true
+    env:
+      - CGO_ENABLED=1
+    goos: [darwin, linux]
+    goarch: [amd64, arm64]
+    flags:
+      - -trimpath
+    mod_timestamp: '{{ .CommitTimestamp }}'
+    ldflags:
+      - -s -w
+    overrides:
+      - {goos: linux, goarch: amd64, goamd64: v1, ldflags: [-s -w -linkmode external -extldflags -static]}
+      - {goos: linux, goarch: arm64, goarm64: v8.0, ldflags: [-s -w -linkmode external -extldflags -static]}
+      - {goos: darwin, goarch: amd64, goamd64: v1, env: [CGO_ENABLED=1, MACOSX_DEPLOYMENT_TARGET=15.0, 'CGO_CFLAGS=-O2 -g -mmacosx-version-min=15.0', CGO_LDFLAGS=-mmacosx-version-min=15.0]}
+      - {goos: darwin, goarch: arm64, goarm64: v8.0, env: [CGO_ENABLED=1, MACOSX_DEPLOYMENT_TARGET=15.0, 'CGO_CFLAGS=-O2 -g -mmacosx-version-min=15.0', CGO_LDFLAGS=-mmacosx-version-min=15.0]}

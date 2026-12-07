@@ -1,0 +1,30 @@
+# The Linux packages: a .deb and an .rpm of skein, skein-hook and skein-engine, for amd64 and arm64,
+# from this one file (#2746). task release-package runs nfpm from .tools/release/bin/linux_<arch>,
+# where the release's build put that arch's two programs, with ARCH and VERSION set, and with
+# SOURCE_DATE_EPOCH the commit's time, which nfpm gives every file and the package itself, so the
+# same programs make the same bytes. skein-hook is skein's own hook command, which `skein setup`
+# copies into the state folder; the package ships the same binary under that name. skein-engine is
+# fully static, so the packages depend on no glibc or libstdc++. No unit file and nothing under
+# /etc: `skein setup` writes the user's unit, not root (R6). TestDebContents holds this as data.
+name: skein
+arch: ${ARCH}
+platform: linux
+version: ${VERSION}
+maintainer: skein
+description: Keeps a project's fleet of AI coding agents to the roster it wrote down.
+license: Apache-2.0
+contents:
+  - src: skein
+    dst: /usr/bin/skein
+    file_info:
+      mode: 0755
+  - src: skein
+    dst: /usr/bin/skein-hook
+    file_info:
+      mode: 0755
+  - src: skein-engine
+    dst: /usr/bin/skein-engine
+    file_info:
+      mode: 0755
+  - src: ../../../../LICENSE
+    dst: /usr/share/doc/skein/LICENSE

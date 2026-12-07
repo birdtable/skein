@@ -5,8 +5,8 @@
 // cleanly on Ctrl+C or SIGTERM, the socket removed and every database
 // closed. The fleets it owns are held in memory, so a new process owns none.
 // Its databases are DuckDB's, so a build without cgo refuses to start. A
-// release carries it beside skein, built with cgo on each system's own
-// runner (task release-engine); nothing stamps it with the release's version.
+// release carries it beside skein, built with cgo on each target's own
+// runner (task release-build); nothing stamps it with the release's version.
 package main
 
 import (

@@ -152,9 +152,8 @@ func TestTheReleaseDocsNameNoSigningStep(t *testing.T) {
 }
 
 var (
-	goosList   = regexp.MustCompile(`(?m)^\s*goos:\s*\[([^\]]*)\]`)
-	goarchList = regexp.MustCompile(`(?m)^\s*goarch:\s*\[([^\]]*)\]`)
-	checksum   = regexp.MustCompile(`(?m)^\s*name_template:\s*(\S+)`)
+	targetList = regexp.MustCompile(`(?s)func releaseTargets\(\) \[\]string \{\s*return \[\]string\{([^}]*)\}`)
+	checksum   = regexp.MustCompile(`filepath\.Join\(out, "([^"]+\.txt)"\)`)
 	osArch     = regexp.MustCompile(`(?:^|[^A-Za-z0-9])((?:darwin|linux|windows|freebsd)_[a-z0-9]+)`)
 )
 
@@ -168,19 +167,17 @@ func list(s string) []string {
 	return out
 }
 
-// releaseAssets is what .goreleaser.yaml builds: each goos_goarch an archive
-// is named for, and the checksum file's name.
-func releaseAssets(t *testing.T, cfg string) (map[string]bool, string) {
+// releaseAssets is what the release's packaging (gate package, in src) makes: each os_arch an
+// archive is named for, and the checksum file's name.
+func releaseAssets(t *testing.T, src string) (map[string]bool, string) {
 	t.Helper()
-	oses, arches, sum := goosList.FindStringSubmatch(cfg), goarchList.FindStringSubmatch(cfg), checksum.FindStringSubmatch(cfg)
-	if oses == nil || arches == nil || sum == nil {
-		t.Fatalf(".goreleaser.yaml: goos, goarch or the checksum name_template is not read")
+	targets, sum := targetList.FindStringSubmatch(src), checksum.FindStringSubmatch(src)
+	if targets == nil || sum == nil {
+		t.Fatalf("%s: releaseTargets or the checksum file's name is not read", packageSource)
 	}
 	out := map[string]bool{}
-	for _, o := range list(oses[1]) {
-		for _, a := range list(arches[1]) {
-			out[o+"_"+a] = true
-		}
+	for _, q := range regexp.MustCompile(`"([^"]+)"`).FindAllStringSubmatch(targets[1], -1) {
+		out[q[1]] = true
 	}
 	return out, sum[1]
 }
@@ -215,7 +212,7 @@ func assetFaults(doc string, built map[string]bool, sum string) []string {
 // another name.
 func TestTheInstallSectionDownloadsWhatTheReleaseBuilds(t *testing.T) {
 	t.Parallel()
-	built, sum := releaseAssets(t, readRepoFile(t, ".goreleaser.yaml"))
+	built, sum := releaseAssets(t, readRepoFile(t, packageSource))
 	install := section(readRepoFile(t, "README.md"), "## Installation")
 	holds := section(readRepoFile(t, "docs/releasing.md"), "## What a release holds")
 	for _, c := range []struct{ name, doc string }{{"README.md Installation", install}, {"docs/releasing.md What a release holds", holds}} {

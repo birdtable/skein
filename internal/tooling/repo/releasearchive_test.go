@@ -1,7 +1,6 @@
 package repo
 
 import (
-	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -51,94 +50,84 @@ func releaseBuilds(cfg string) []releaseBuild {
 	return out
 }
 
-// archiveContentsFaults is what a release built from cfg would leave out of an archive: the
-// skein binary of ./cmd/skein for darwin and linux on amd64 and arm64, skein-engine as the
-// release's engine jobs built it for the archive's own target, and README.md and CHANGELOG.md
-// beside them. LICENSE and NOTICE are TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice's.
-func archiveContentsFaults(cfg string) []string {
+// archiveContentsFaults is what a release built from cfg, .goreleaser.yaml, and packaged by pkg, the
+// gate helper's package.go, would leave out of an archive: skein from ./cmd/skein and skein-engine
+// from ./cmd/skein-engine, each built for darwin and linux on amd64 and arm64 into
+// <os>_<arch>/<name>, where gate package takes it, and the archive carrying both with README.md and
+// CHANGELOG.md beside them. LICENSE and NOTICE are TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice's.
+func archiveContentsFaults(cfg, pkg string) []string {
 	var out []string
-	var skein *releaseBuild
 	builds := releaseBuilds(cfg)
-	for i := range builds {
-		if builds[i].main == "./cmd/skein" {
-			skein = &builds[i]
+	targets := []string{"darwin/amd64", "darwin/arm64", "linux/amd64", "linux/arm64"}
+	for _, prog := range []string{"skein", "skein-engine"} {
+		i := slices.IndexFunc(builds, func(b releaseBuild) bool { return b.main == "./cmd/"+prog })
+		if i < 0 {
+			out = append(out, ".goreleaser.yaml builds no ./cmd/"+prog+", so no archive carries "+prog)
+			continue
 		}
-	}
-	targets := map[string]bool{"darwin/amd64": true, "darwin/arm64": true, "linux/amd64": true, "linux/arm64": true}
-	switch {
-	case skein == nil:
-		out = append(out, ".goreleaser.yaml builds no ./cmd/skein, so no archive carries skein")
-	case skein.binary != "skein":
-		out = append(out, ".goreleaser.yaml names ./cmd/skein's binary "+skein.binary+", not skein")
-	default:
+		if want := "'{{ .Os }}_{{ .Arch }}/" + prog + "'"; builds[i].binary != want {
+			out = append(out, ".goreleaser.yaml names ./cmd/"+prog+"'s binary "+builds[i].binary+", not "+want+", where gate package takes it")
+		}
 		built := map[string]bool{}
-		for _, o := range skein.goos {
-			for _, a := range skein.goarch {
+		for _, o := range builds[i].goos {
+			for _, a := range builds[i].goarch {
 				built[o+"/"+a] = true
 			}
 		}
-		for _, tgt := range slices.Sorted(maps.Keys(targets)) {
+		for _, tgt := range targets {
 			if !built[tgt] {
-				out = append(out, "skein is not built for "+tgt+", so that archive does not carry it")
+				out = append(out, prog+" is not built for "+tgt+", so that archive does not carry it")
 			}
 		}
 	}
-	files := archiveFiles([]byte(cfg))
+	files := archiveFiles([]byte(pkg))
 	if len(files) == 0 {
-		return append(out, ".goreleaser.yaml's archive lists no files")
+		return append(out, packageSource+" lists no files for the archives")
 	}
-	for _, want := range []string{"README.md", "CHANGELOG.md"} {
+	for _, want := range []string{"README.md", "CHANGELOG.md", "skein", "skein-engine"} {
 		if !slices.Contains(files, want) {
-			out = append(out, ".goreleaser.yaml's archive does not carry "+want)
+			out = append(out, "the release's archives (gate package) do not carry "+want)
 		}
-	}
-	if !slices.Contains(files, ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*") {
-		out = append(out, ".goreleaser.yaml's archive does not carry skein-engine, from .tools/engine/<os>_<arch>, where task release-engine builds it")
 	}
 	return out
 }
 
-// #2744: every release archive carries skein, built from ./cmd/skein for each of the four
-// targets, skein-engine for the archive's own target, and README.md and CHANGELOG.md beside them;
-// the licence and the notice are held by TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice.
-// The hook is skein's own hook command, so it is no binary of its own. The plants: the skein build
-// entry taken out, a target taken out, the changelog taken out of the archive, and skein-engine.
+// #2744: every release archive carries skein and skein-engine, each built from its command for
+// each of the four targets, and README.md and CHANGELOG.md beside them; the licence and the notice
+// are held by TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice. The hook is skein's
+// own hook command, so it is no binary of its own. The plants: the skein build entry taken out, a
+// target taken out, the changelog taken out of the archive, and skein-engine.
 //
-// What it costs when this fails: a release ships an archive with no skein in it, or none for
-// one of the systems it says it serves, or without the notes that say what changed.
+// What it costs when this fails: a release ships an archive with no skein or skein-engine in it,
+// or none for one of the systems it says it serves, or without the notes that say what changed.
 func TestArchiveContents(t *testing.T) {
 	t.Parallel()
-	cfg := readRepoFile(t, ".goreleaser.yaml")
-	for _, f := range archiveContentsFaults(cfg) {
+	cfg, pkg := readRepoFile(t, ".goreleaser.yaml"), readRepoFile(t, packageSource)
+	for _, f := range archiveContentsFaults(cfg, pkg) {
 		t.Error(f)
 	}
 
-	noBuild := regexp.MustCompile(`(?m)^  - main: \./cmd/skein\n(?:    .*\n)*`).ReplaceAllString(cfg, "")
+	noBuild := regexp.MustCompile(`(?m)^  - id: skein\n(?:    .*\n)*`).ReplaceAllString(cfg, "")
 	if noBuild == cfg {
 		t.Fatal("the plant took nothing out: the skein build entry is not written as this test expects")
 	}
-	if f := archiveContentsFaults(noBuild); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "builds no ./cmd/skein") }) {
+	if f := archiveContentsFaults(noBuild, pkg); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, "builds no ./cmd/skein,") }) {
 		t.Errorf("a release with no skein build passed: %v", f)
 	}
 	noArm := strings.Replace(cfg, "goarch: [amd64, arm64]", "goarch: [amd64]", 1)
 	if noArm == cfg {
 		t.Fatal("the plant took nothing out: goarch is not written as this test expects")
 	}
-	if f := archiveContentsFaults(noArm); len(f) != 2 || !strings.Contains(f[0], "darwin/arm64") || !strings.Contains(f[1], "linux/arm64") {
+	if f := archiveContentsFaults(noArm, pkg); len(f) != 2 || !strings.Contains(f[0], "darwin/arm64") || !strings.Contains(f[1], "linux/arm64") {
 		t.Errorf("a release with no arm64 build: %v", f)
 	}
-	noChangelog := regexp.MustCompile(`(?m)^[ \t]+- \{src: CHANGELOG\.md[^\n]*\n`).ReplaceAllString(cfg, "")
-	if noChangelog == cfg {
-		t.Fatal("the plant took nothing out: the archive's files are not written as this test expects")
-	}
-	if f := archiveContentsFaults(noChangelog); len(f) != 1 || !strings.Contains(f[0], "CHANGELOG.md") {
-		t.Errorf("an archive without CHANGELOG.md: %v", f)
-	}
-	noEngine := regexp.MustCompile(`(?m)^[ \t]+- \{src: '\.tools/engine/[^\n]*\n`).ReplaceAllString(cfg, "")
-	if noEngine == cfg {
-		t.Fatal("the plant took nothing out: the archive's skein-engine is not written as this test expects")
-	}
-	if f := archiveContentsFaults(noEngine); len(f) != 1 || !strings.Contains(f[0], "skein-engine") {
-		t.Errorf("an archive without skein-engine: %v", f)
+	for _, name := range []string{"CHANGELOG.md", "skein-engine"} {
+		without := strings.Replace(pkg, `"`+name+`"`, "", 1)
+		if without == pkg {
+			t.Fatalf("the plant took nothing out: %s is not written in %s as this test expects", name, packageSource)
+		}
+		if f := archiveContentsFaults(cfg, without); len(f) != 1 || !strings.Contains(f[0], name) {
+			t.Errorf("an archive without %s: %v", name, f)
+		}
 	}
 }

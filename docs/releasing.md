@@ -85,22 +85,24 @@ script it names must exist, and every asset it lists must be one the release bui
      the `proved-tree-<tree>` artifact a green drain run of
      `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
-   - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
-     runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
-     targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
-     build and once for rebuild, on runners of their own;
-   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
-     joins the engine job's four `skein-engine`s, and makes the archives,
-     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
-     v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
-     IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
-     holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
-     carrying `skein-engine` and each Linux one to being static;
-   - **rebuild:** the same build again, on a runner of its own, with the engine's second pass. Each
-     build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
-     every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
-     takes LICENSE's and skein-engine's time from disk), so two builds of a tag are the same byte
-     for byte;
+   - **build:** both programs for each target, on that target's own runner, since `skein-engine`
+     links DuckDB's C++ library through cgo and GoReleaser does not cross-build cgo: Linux on
+     ubuntu 24.04 (Intel and arm), fully static, so it needs no glibc, and macOS on macOS 15
+     (Intel and arm), asking for macOS 15.0 or later. Each runner builds the view's page with
+     Node 24 (`task release-page`), then `task release-build`, GoReleaser's `build
+     --single-target`, which hands the page to `skein` through go build's `-overlay` (B-719;
+     v0.2.3's archives carried no page). Each target is built twice, a build pass and a rebuild
+     pass, on the same runner label, with the commit's time and no path of the runner
+     (`-trimpath`, `mod_timestamp`);
+   - **compare:** each program of each target, `skein` and `skein-engine`, held byte for byte to
+     its second build; a difference fails, naming the target and the program;
+   - **package:** for each pass, on one ubuntu runner, `task run IDS=licences` stops on a module
+     whose licence is off the list and writes `THIRD_PARTY_NOTICES`, then `task
+     release-package` makes the four archives (`gate package`, which refuses a target without
+     both programs and a Linux `skein-engine` that is not static), the four Linux packages
+     (nfpm, from `nfpm.yaml`) and `checksums.txt`, every file at the commit's time, and `hatch
+     release check` holds each archive and package to `checksums.txt` and runs the Linux
+     archive's `skein version`;
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
@@ -111,7 +113,7 @@ script it names must exist, and every asset it lists must be one the release bui
      archives, the four packages and `checksums.txt`).
 
    The workflow's seven jobs, each with a time limit, do this step: the tree must have its
-   drain's proof, the two builds must be the same, the Linux archive's `skein version` must
+   drain's proof, each program and the two packagings must be the same, the Linux archive's `skein version` must
    print the tag, and each system's archive must run in a home of its own, before `gh release
    create` publishes.
 6. **Two more workflows are started by hand, each naming the published tag**, once the
@@ -124,10 +126,11 @@ script it names must exist, and every asset it lists must be one the release bui
      empty home, `go install` fetches the tag through the proxy and the binary it builds
      reports that tag.
 
-A **test tag**, `vX.Y.Z-ci-test`, goes through all six jobs and is published only as a
+A **test tag**, `vX.Y.Z-ci-test`, goes through all seven jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow.
-`task release-snapshot` builds every release binary into `dist/` without a tag, and
-publishes nothing.
+`task release-snapshot` builds both programs for this machine's own target into
+`.tools/release/build` without a tag, and publishes nothing; the release dry run in
+`long-runs.yml` builds, packages and compares every target, as the release does.
 
 ## Long-run checks, by hand
 
