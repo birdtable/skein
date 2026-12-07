@@ -43,7 +43,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if starts() != 3 {
 		t.Fatalf("the team did not start:\n%s", calls(t, env))
 	}
-	w := clitest.Start(t, dir, env, "up", "--apply", "--watch", "--foreground")
+	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
 	until := func(what string, ok func() bool) {
 		t.Helper()
 		for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {

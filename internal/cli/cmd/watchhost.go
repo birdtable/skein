@@ -6,8 +6,6 @@ package cmd
 import (
 	"os"
 	goruntime "runtime"
-
-	"github.com/birdtable/skein/internal/kernel/names"
 )
 
 // systemdHere is whether the watch's host here is systemd's user manager.
@@ -58,8 +56,8 @@ func noSession() string {
 	if !systemdHere {
 		return ""
 	}
-	return "; with no systemd user session (a container, a bare login) the watch can't be a login service: log in to a session that runs systemd, or keep the watch in a terminal with " +
-		names.Expand(names.Tool+" {up} --apply --watch --foreground")
+	return "; with no systemd user session (a container, a bare login) the Engine can't be a login service: log in to a session that runs systemd, or run it in a terminal with " +
+		engineLine()
 }
 
 // lingerLine is a person's step so a systemd user unit starts at boot:
