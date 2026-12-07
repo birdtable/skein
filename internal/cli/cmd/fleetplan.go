@@ -172,7 +172,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 // person reads goes through it: start and run printed "home  (account
 // unread)" while plan named both.
 func place(ctx context.Context, fl *crew, p *plan.Plan) {
-	fl.refuseNoAccount(p)
+	fl.RefuseNoAccount(p)
 	for i, a := range p.Actions {
 		if a.Do == plan.Leave || a.Do == plan.Sleep || a.Do == plan.Park {
 			continue
