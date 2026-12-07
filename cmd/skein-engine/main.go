@@ -35,10 +35,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // name is the program's name, as a person types it.
-const name = "skein-engine"
+const name = spec.EngineProgram
 
 // busy is the code of a start refused because another skein-engine runs
 // for this user: skein's busy, another run holds what this one needs.
@@ -114,6 +116,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
+		Schedule:  backupSchedule(d),
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, errReplaced) {

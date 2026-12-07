@@ -45,8 +45,8 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// its CI runs' reads (#4209)
-	ci := newCIWatch()
+	// its CI runs' reads (#4209), and the held notes each agent was nudged for
+	ci, nudged := newCIWatch(), map[string]int{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
@@ -86,7 +86,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(round, fl)
+			endRound(round, fl, nudged)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.

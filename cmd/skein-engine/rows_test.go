@@ -82,7 +82,7 @@ func TestTheEngineCommitsAnAgentsRowsIntoItsFleetsDatabase(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := own(t, addr, "acme", file); code != http.StatusOK {
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
 

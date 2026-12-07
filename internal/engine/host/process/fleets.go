@@ -3,6 +3,7 @@ package process
 import (
 	"errors"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	"slices"
@@ -31,6 +32,15 @@ type Fleets struct {
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool
 	refused map[string]string
+
+	// The machine's database, what backs a database up and what exports a
+	// fleet's; copying is held, for reading, while a backup or an export
+	// reads a database whole, and a let-go or the stop takes it, so no
+	// database closes under either.
+	machine io.Closer
+	copier  Copier
+	exports Exports
+	copying sync.RWMutex
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
@@ -127,7 +137,9 @@ func (f *Fleets) restore(listed []spec.Fleet, say func(format string, a ...any))
 // Own and LetGo take, which write the list: a fleet listed and not owned is
 // owned, with the environment it was listed with; one owned and off the
 // list, or listed with another roster, is let go, its database closed; an
-// owned one's environment is the list's. A list that can't be read changes
+// owned one's environment is the list's. While a backup runs, which holds
+// the databases open, a let-go is left to a later reading, never waited
+// for: the workers' reading is this one. A list that can't be read changes
 // nothing, and a listed fleet that can't be owned stays listed; each is
 // told to say once, until it changes.
 func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format string, a ...any)) {
@@ -146,9 +158,22 @@ func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format strin
 	for _, l := range listed {
 		byName[l.Name] = l
 	}
+	f.letGoUnlisted(byName, say)
+	f.ownListed(listed, say)
+}
+
+// letGoUnlisted is follow's let-gos; f.mu is held.
+func (f *Fleets) letGoUnlisted(byName map[string]spec.Fleet, say func(format string, a ...any)) {
+	idle := f.copying.TryLock()
+	if idle {
+		defer f.copying.Unlock()
+	}
 	for name, o := range f.owned {
 		if l, ok := byName[name]; ok && l.File == o.File {
 			f.env[name] = l.Env
+			continue
+		}
+		if !idle {
 			continue
 		}
 		delete(f.owned, name)
@@ -158,6 +183,10 @@ func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format strin
 			say("%s is let go, and its database did not close: %v", name, err)
 		}
 	}
+}
+
+// ownListed is follow's owning of what is listed and not owned; f.mu is held.
+func (f *Fleets) ownListed(listed []spec.Fleet, say func(format string, a ...any)) {
 	for _, l := range listed {
 		if _, ok := f.owned[l.Name]; ok {
 			continue
@@ -204,6 +233,8 @@ func (f *Fleets) closeOne(name string) error {
 // list. A fleet not owned is refused. A database that fails to close, or a
 // list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
+	f.copying.Lock()
+	defer f.copying.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.owned[name]; !ok {
@@ -247,6 +278,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 
 // closeAll closes every owned fleet's database, as the engine stops.
 func (f *Fleets) closeAll() error {
+	f.copying.Lock()
+	defer f.copying.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var errs []error

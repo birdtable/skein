@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -21,6 +22,23 @@ type rowsKeeper struct {
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator
+	// ledger is the chain's lines; cut, where set, is LedgerLines' error
+	// once they are sent.
+	ledger []string
+	cut    error
+}
+
+// LedgerLines sends the lines of machine's chain, or every line.
+func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+	for _, l := range k.ledger {
+		if machine != "" && !strings.HasPrefix(l, machine+" ") {
+			continue
+		}
+		if _, err := io.WriteString(w, l+"\n"); err != nil {
+			return err
+		}
+	}
+	return k.cut
 }
 
 func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
@@ -106,6 +124,17 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	err = c.SeeAgent(t.Context(), "other", "box", "hub", later)
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
+	}
+	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
+	if err := c.PutOrchestrator(t.Context(), o); err != nil {
+		t.Fatalf("PutOrchestrator: %v", err)
+	}
+	if len(k.orch) != 1 || k.orch[0].Project != o.Project || k.orch[0].Place != o.Place || k.orch[0].Machine != o.Machine || !k.orch[0].Since.Equal(o.Since) || k.orch[0].Protocol != o.Protocol {
+		t.Errorf("the engine holds the Orchestrator %+v, want %+v", k.orch, o)
+	}
+	o.Place = "moon"
+	if err := c.PutOrchestrator(t.Context(), o); !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), "moon") {
+		t.Errorf("PutOrchestrator of a place the record refuses: %v, want ErrRefusedRow in the engine's words", err)
 	}
 }
 

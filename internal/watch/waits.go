@@ -12,7 +12,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/waits"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -34,7 +33,7 @@ func isCI(kind string) bool { return kind == CIEnded || kind == CIWaited || kind
 // wait was asked is still told. unread names each repo whose runs could not
 // be read, and why: its waits are told nothing and stay until their Until
 // (R9: it fails open).
-func Waits(ctx context.Context, forge spec.Forge, ws []waits.Wait, now time.Time) (found []Finding, unread []string) {
+func Waits(ctx context.Context, forge spec.Forge, ws []spec.Wait, now time.Time) (found []Finding, unread []string) {
 	var repos []string
 	for _, w := range ws {
 		if !slices.Contains(repos, w.Repo) {
@@ -42,7 +41,7 @@ func Waits(ctx context.Context, forge spec.Forge, ws []waits.Wait, now time.Time
 		}
 	}
 	for _, repo := range repos {
-		var mine []waits.Wait
+		var mine []spec.Wait
 		from := now
 		for _, w := range ws {
 			if w.Repo == repo {
@@ -75,7 +74,7 @@ func minTime(a, b time.Time) time.Time {
 
 // endedRun is the run among runs that w waits on, once it has ended: its run
 // by id, else the first run made on its ref since the wait was asked.
-func endedRun(w waits.Wait, runs []spec.CIRun) (spec.CIRun, bool) {
+func endedRun(w spec.Wait, runs []spec.CIRun) (spec.CIRun, bool) {
 	var got spec.CIRun
 	for _, r := range runs {
 		hit := w.Run != "" && r.ID == w.Run || w.Run == "" && r.Branch == w.Ref && !r.Created.Before(w.Since)
@@ -89,7 +88,7 @@ func endedRun(w waits.Wait, runs []spec.CIRun) (spec.CIRun, bool) {
 // waitFinding is run r's finding for w, which Round removes w for once it is told. Since is when the wait was told, near
 // enough: the later of the run's end and the ask, so a run that ended long
 // before it was asked for is told once and its mark is kept as a new one's.
-func waitFinding(w waits.Wait, r spec.CIRun) Finding {
+func waitFinding(w spec.Wait, r spec.CIRun) Finding {
 	url := ""
 	if r.URL != "" {
 		url = " · " + r.URL
@@ -99,7 +98,7 @@ func waitFinding(w waits.Wait, r spec.CIRun) Finding {
 }
 
 // unseenFinding is w given up at its Until with no run seen to end.
-func unseenFinding(w waits.Wait) Finding {
+func unseenFinding(w spec.Wait) Finding {
 	what := "run " + w.Run
 	if w.Run == "" {
 		what = "the runs on " + w.Ref
