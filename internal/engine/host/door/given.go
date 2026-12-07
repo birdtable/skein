@@ -21,7 +21,7 @@ const GivenPath = spec.EngineGivenPath
 func givenRoutes(mux *http.ServeMux, k Keeper) {
 	write(mux, k, GivenPath, givenHead, putGiven)
 	mux.HandleFunc("GET "+GivenPath, func(w http.ResponseWriter, r *http.Request) {
-		fleet := r.URL.Query().Get("fleet")
+		fleet := r.URL.Query().Get(spec.EngineFleetQuery)
 		rows, err := k.Rows(fleet)
 		if err != nil {
 			refused(w, err)

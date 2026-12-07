@@ -25,7 +25,7 @@ func (c Client) PutGiven(ctx context.Context, project string, g spec.Given) erro
 // nil, unread.
 func (c Client) LastGiven(ctx context.Context, project string) (spec.Given, error) {
 	var m spec.EngineGiven
-	if err := c.call(ctx, http.MethodGet, spec.EngineGivenPath+"?"+url.Values{"fleet": {project}}.Encode(), nil, &m); err != nil {
+	if err := c.call(ctx, http.MethodGet, spec.EngineGivenPath+"?"+url.Values{spec.EngineFleetQuery: {project}}.Encode(), nil, &m); err != nil {
 		return spec.Given{}, err
 	}
 	if err := contract(m.Contract); err != nil {
