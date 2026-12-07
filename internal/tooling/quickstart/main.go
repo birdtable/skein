@@ -3,7 +3,7 @@
 // roster from its toml block, each repo a file:// bare repository its
 // clone is sent to, and the claude stand-in as claude on PATH. A line that
 // ends other than 0, or that prints none of a line the README shows it
-// printing, is red. After up --apply --watch it waits for the Engine to
+// printing, is red; the home it prints reads as ~, as a README writes it. After up --apply --watch it waits for the Engine to
 // answer under the user's systemd.
 //
 //	go run ./internal/tooling/quickstart <folder> [README.md]
@@ -82,7 +82,7 @@ func run(ctx context.Context, bin, readme string) int {
 			say("RED: skein %s ended %d", s.text, code)
 			red++
 		}
-		for _, l := range unshown(s, out) {
+		for _, l := range unshown(s, strings.ReplaceAll(out, m.home, "~")) { // a README writes the home as ~
 			say("RED: skein %s printed no line that begins %q", s.text, l)
 			red++
 		}
@@ -106,9 +106,9 @@ func run(ctx context.Context, bin, readme string) int {
 
 // A machine is the runner's home with the roster's fleet in it.
 type machine struct {
-	bin, fleet, project string
-	env                 []string
-	ctx                 context.Context
+	bin, fleet, project, home string
+	env                       []string
+	ctx                       context.Context
 }
 
 // newMachine writes the roster into a git repository of its own, makes a
@@ -124,7 +124,7 @@ func newMachine(ctx context.Context, bin, roster string) (*machine, error) {
 		return nil, err
 	}
 	root := filepath.Join(home, "quickstart")
-	m := &machine{ctx: ctx, bin: bin, fleet: filepath.Join(root, "fleet"), project: project(roster), env: []string{
+	m := &machine{ctx: ctx, home: home, bin: bin, fleet: filepath.Join(root, "fleet"), project: project(roster), env: []string{
 		"HOME=" + home,
 		"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH"),                    //nolint:forbidigo // the runner's tmux and git
 		"XDG_RUNTIME_DIR=" + os.Getenv("XDG_RUNTIME_DIR"),                                   //nolint:forbidigo // the user's systemd

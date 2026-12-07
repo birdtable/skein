@@ -2,7 +2,7 @@
 # claude stand-in built from the tree, real tmux, the Engine under the user's systemd, and each
 # repo the roster names a file:// bare repository its clone is sent to. Each `$ skein` line of
 # the README's console block runs as it is written and is red when it ends other than 0, or
-# prints none of a line the README shows it printing; after up --apply --watch the Engine has
+# prints none of a line the README shows it printing, the home read as ~; after up --apply --watch the Engine has
 # 90 s to answer. A stop is left to the acceptance harness: the stand-in claude plays no session
 # that could stand down (internal/tooling/quickstart).
 #
