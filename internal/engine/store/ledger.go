@@ -238,14 +238,20 @@ func unhex(s string) []byte {
 // A row changed after it was written, in a column or in its payload, gives
 // a line whose hashes no longer hold, so the chain check that reads the
 // file (the ledger's Verify) names that row.
-func (s *Store) LedgerLines(ctx context.Context, machine string, w io.Writer) (err error) {
+func (s *Store) LedgerLines(ctx context.Context, machine string, w io.Writer) error {
+	return s.LedgerAfter(ctx, machine, 0, w)
+}
+
+// LedgerAfter is LedgerLines from past seq after of each chain it writes,
+// so a reader of one machine's chain asks only for the links it has not.
+func (s *Store) LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) (err error) {
 	text := make([]string, 0, textColumns)
 	for _, c := range ledgerText() {
 		text = append(text, `l."`+c.column+`"`)
 	}
 	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(text, ", ") + //nolint:gosec // column names from this file; the machine bound
-		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE ? = '' OR l.machine = ? ORDER BY l.machine, l.seq`
-	rs, err := s.db.QueryContext(ctx, q, machine, machine)
+		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE (? = '' OR l.machine = ?) AND l.seq > ? ORDER BY l.machine, l.seq`
+	rs, err := s.db.QueryContext(ctx, q, machine, machine, after)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
 	}
