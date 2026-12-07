@@ -25,9 +25,9 @@
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
 # - ci:os runs go test on macOS in one job, on a drain's pull request or beside ci:full, and
-#   ci:race-all every package under the race detector on a drain's. ci:full is the Linux whole tree:
-#   race on every package too, and never macOS. Neither job is a required check. Windows, macOS,
-#   race on every package and the long runs are long-runs.yml's, every night.
+#   ci:race-all every package under the race detector on a drain's, a job a domain. ci:full is the
+#   Linux whole tree, never macOS. Neither is a required check. Windows, macOS, race on every package
+#   and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
 # and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
@@ -406,6 +406,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # golangci-lint reports only the lines changed since .golangci.yml's new-from-rev, and
+          # without that commit it reports every line
+          fetch-depth: 0
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -741,14 +744,19 @@ jobs:
           echo "go test macOS: $RESULTS"
           [ "$RESULTS" = success ] || exit 1
 
-  # Every package under the race detector, on a drain labelled ci:race-all, or a pull request
-  # labelled ci:full.
+  # Every package under the race detector, a job a domain of gate/domains.txt, on a drain labelled
+  # ci:race-all. ci:full does not run it: the race jobs hold the race list, and long-runs.yml runs
+  # every package each night.
   race-all:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
-    name: race every package
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all') }}
+    name: race every package, ${{ matrix.part }}
     needs: [changes]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [gate, cli fleet, cli other, acceptance, repo, adapters, engine, facts, app, surfaces, view, domain, kernel, tooling]
     defaults:
       run:
         shell: bash
@@ -769,8 +777,20 @@ jobs:
       - name: fill the module cache
         run: go mod tidy -diff
 
-      - name: go test -race, every package
-        run: go test -race -count=1 -timeout 25m ./...
+      - name: go test -race, every package of the part
+        env:
+          PART: ${{ matrix.part }}
+          CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
+        run: |
+          list=$(DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $PART"; exit 1; }
+          args=()
+          case "$PART" in
+          "cli fleet") args=(-run "$CLI_FLEET") ;;
+          "cli other") args=(-skip "$CLI_FLEET") ;;
+          esac
+          go test -race -count=1 -timeout 25m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
   # A tag's run tests nothing again: this finds the proof of its tree. The artifact
   # counts only when GitHub's record of the run that uploaded it says this repository's test.yml,
