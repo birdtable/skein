@@ -109,6 +109,18 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id)
 );
 
+CREATE TABLE ci_waits (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  run TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  since BIGINT NOT NULL,
+  until BIGINT NOT NULL,
+  created_at BIGINT,
+  PRIMARY KEY (project, agent, repo, run, ref)
+);
+
 CREATE TABLE claims (
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
@@ -517,6 +529,14 @@ CREATE TABLE runs (
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
   legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  sent_at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

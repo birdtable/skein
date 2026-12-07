@@ -109,6 +109,18 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id)
 );
 
+CREATE TABLE ci_waits (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  repo VARCHAR NOT NULL,
+  run VARCHAR NOT NULL,
+  ref VARCHAR NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  until TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ,
+  PRIMARY KEY (project, agent, repo, run, ref)
+);
+
 CREATE TABLE claims (
   entity_kind VARCHAR NOT NULL,
   entity_id VARCHAR NOT NULL,
@@ -517,6 +529,14 @@ CREATE TABLE runs (
   disputed BOOLEAN DEFAULT false NOT NULL,
   legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  receiver VARCHAR NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

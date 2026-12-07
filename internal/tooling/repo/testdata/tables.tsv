@@ -36,6 +36,8 @@ schema/record	fleet_orchestrator	Orchestrator
 schema/record	queue	Orchestrator
 schema/record	timers	Orchestrator
 schema/record	agent_state	Host
+schema/record	sends	Host
+schema/record	ci_waits	Host
 schema/record	machine_room	Host
 schema/record	artifacts	Host
 schema/record	proofs	Host
