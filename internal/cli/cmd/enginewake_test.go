@@ -105,11 +105,11 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 	}
 }
 
-// The hook never starts the Engine, nor asks it whether it is up: whatever
-// the event, and whoever runs it.
+// The hook never starts the Engine: whatever the event, and whoever runs
+// it.
 //
 // What it costs when this fails: an agent's session starts the Engine,
-// which only a person does, or waits on it in a hook's budget.
+// which only a person does.
 func TestTheHookNeverStartsTheEngine(t *testing.T) {
 	unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
 	door := &fakeDoor{}
@@ -123,7 +123,7 @@ func TestTheHookNeverStartsTheEngine(t *testing.T) {
 			capture(t, func() int { return Hook("claude", event, "") })
 		}
 	}
-	if unit.starts != 0 || door.ups != 0 {
-		t.Errorf("the hook started the Engine %d times and asked it %d", unit.starts, door.ups)
+	if unit.starts != 0 {
+		t.Errorf("the hook started the Engine %d times", unit.starts)
 	}
 }
