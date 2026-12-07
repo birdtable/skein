@@ -227,6 +227,7 @@ terminal and it offers them.
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein version` | this build |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
+| `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](docs/ledger-chain.md)) |
 
 **Exit codes** follow `sysexits`, so a script can tell a refusal from a blind spot:
 
@@ -331,6 +332,37 @@ manager's install. `up` plans the arm ahead of a repo's first start; `check` and
 `hatch hook armed` and are red, naming the agents, for a clone whose pushes run none of its
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
 and a red line in `doctor`, never a refused start (R9).
+
+## Notices
+
+Who is told what, through which channel and when is the roster's to say, in `skein.toml`.
+`check` reads it and refuses a mistake at its line. Nothing sends by route yet: today the
+watch still pushes to the address in machine.toml's `[notify]`.
+
+```
+# skein.toml
+[notify]
+digest = "30m"            # info notices held this long, then sent as one
+quiet  = "22:00-07:00"    # local time; inside it only the urgent kinds go at once
+urgent = ["ask", "approval"]   # the default
+
+[[notify.route]]          # the routes for a kind are its steps, in this order
+kinds    = ["ask", "approval"]   # of info, ask and approval
+to       = "lead"         # operator, lead (the agent's own) or an agent of the roster
+channels = ["inbox"]      # inbox for an agent, push for operator
+escalate = "20m"          # still open after this, the next route for the kind takes it
+
+[[notify.route]]
+kinds    = ["ask", "approval"]
+to       = "operator"
+channels = ["push"]
+
+[notify.channel.push]
+content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
+```
+
+With no route for a kind, no one is told of it. An ask is told once on each channel at each
+step, and an answered ask takes no later step.
 
 ## What the record keeps
 
