@@ -84,7 +84,7 @@ func holdOwn(ctx context.Context, fl *crew, name string, held bool) int {
 func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, args map[string]string) (spec.EngineApplied, enginecmd.Handed, error) {
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
-		Plan: enginecmd.Digest(stopPlan(fl.Roster.Project, name, args[argStep]))}
+		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
 	return hand(ctx, door, c, 1)
 }
 

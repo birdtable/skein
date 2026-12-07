@@ -19,7 +19,9 @@ import (
 )
 
 // standIn is the skein the built program runs as a fleet's worker: a
-// stand-in that runs until it is ended, put beside the build once.
+// stand-in that runs until it is ended, put beside the build once; for a
+// roster in a folder called ends-at-once, it ends at once with 0, as a
+// worker whose skein was replaced does.
 var standIn sync.Once //nolint:gochecknoglobals // the build is one per process, and so is what is beside it
 
 // lines is what a running program says on its error stream, a line at a
@@ -51,19 +53,25 @@ func (l *lines) String() string {
 // until waits, up to 20 s, for the program to have said part.
 func (l *lines) until(t *testing.T, what, part string) {
 	t.Helper()
+	l.untilCount(t, what, part, 1)
+}
+
+// untilCount waits, up to 20 s, for the program to have said part n times.
+func (l *lines) untilCount(t *testing.T, what, part string, n int) {
+	t.Helper()
 	limit := time.NewTimer(20 * time.Second)
 	defer limit.Stop()
 	for {
 		l.mu.Lock()
 		out, changed := strings.Join(l.said, "\n"), l.changed
 		l.mu.Unlock()
-		if strings.Contains(out, part) {
+		if strings.Count(out, part) >= n {
 			return
 		}
 		select {
 		case <-changed:
 		case <-limit.C:
-			t.Fatalf("%s: it never said %q:\n%s", what, part, out)
+			t.Fatalf("%s: it never said %q %d times:\n%s", what, part, n, out)
 		}
 	}
 }
@@ -80,27 +88,7 @@ func (l *lines) until(t *testing.T, what, part string) {
 // rounds go on.
 func TestARunningEngineFollowsItsList(t *testing.T) {
 	t.Parallel()
-	standIn.Do(func() { fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.Sleep(10*time.Minute)) })
-	b, home := built(t)
-	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
-	defer cancel()
-	p, err := b.Start(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer func() { _ = p.Interrupt(); p.Wait() }()
-	s := bufio.NewScanner(p.Stderr())
-	if !s.Scan() || !strings.Contains(s.Text(), "skein-engine: listening at ") {
-		r := p.Wait()
-		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
-			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
-		}
-		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
-	}
-	said := newLines()
-	go said.read(s)
-
-	list := worker.At(filepath.Join(home, "s", "skein"))
+	said, list, home, ctx := following(t)
 	hand := func(name string) {
 		t.Helper()
 		roster := filepath.Join(testkit.ShortDir(t), "skein.toml")
@@ -126,6 +114,58 @@ func TestARunningEngineFollowsItsList(t *testing.T) {
 	if !strings.Contains(out, "acme is off the list of fleets this engine owns, or listed anew, so it is let go") || strings.Count(out, "acme's worker starts") != 1 {
 		t.Errorf("a fleet taken off the list is not let go, or its worker runs again:\n%s", out)
 	}
+}
+
+// A fleet's worker that ends with 0, as one whose skein was replaced does,
+// is run again by the running skein-engine, after its pause, while its
+// fleet is listed: the new skein's worker takes the fleet's rounds.
+//
+// What it costs when this fails: after an upgrade each worker ends for
+// its new skein and none runs again, so no fleet has its rounds until the
+// Engine restarts.
+func TestAWorkerThatEndsIsRunAgain(t *testing.T) {
+	t.Parallel()
+	said, list, home, ctx := following(t)
+	roster := filepath.Join(testkit.ShortDir(t), "ends-at-once", "skein.toml")
+	if err := os.MkdirAll(filepath.Dir(roster), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(roster, []byte("[project]\nname = \"acme\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := list.Hand(ctx, spec.Fleet{Name: "acme", File: roster, Env: map[string]string{"HOME": home}}); err != nil {
+		t.Fatal(err)
+	}
+	said.until(t, "a worker that ended", "acme's worker ended: ")
+	said.untilCount(t, "a worker that ended, after its pause", "acme's worker starts", 2)
+}
+
+// following is a running skein-engine, its stand-in skein beside it, that
+// t ends: what it says, its list of fleets, its home, and t's deadline.
+func following(t *testing.T) (*lines, spec.FleetList, string, context.Context) {
+	t.Helper()
+	standIn.Do(func() {
+		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
+	})
+	b, home := built(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	t.Cleanup(cancel)
+	p, err := b.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = p.Interrupt(); p.Wait() })
+	s := bufio.NewScanner(p.Stderr())
+	if !s.Scan() || !strings.Contains(s.Text(), "skein-engine: listening at ") {
+		r := p.Wait()
+		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
+			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
+		}
+		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
+	}
+	said := newLines()
+	go said.read(s)
+	return said, worker.At(filepath.Join(home, "s", "skein")), home, ctx
 }
 
 // standInName is the stand-in's name: skein, as beside names it, with no

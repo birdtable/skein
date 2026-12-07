@@ -96,7 +96,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
 	if a := act.Load(); a != nil {
-		if enginecmd.Digest(keep) == a.digest {
+		if keep.Digest() == a.digest {
 			return apply()
 		}
 		a.moved = true
@@ -107,7 +107,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return apply()
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
-	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
+	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := hand(ctx, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
@@ -170,15 +170,15 @@ func applied(a spec.EngineApplied) int {
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
 	names.Release: func(_ context.Context, file string, args map[string]string) int {
-		return Release(ReleaseOptions{File: file, Name: args["agent"]})
+		return Release(ReleaseOptions{File: file, Name: args[argAgent]})
 	},
 	names.Up: func(_ context.Context, file string, args map[string]string) int {
 		d, code := ReadFolders()
 		if code != 0 {
 			return code
 		}
-		past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
-		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args["account"]})
+		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
+		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
 	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
 }
@@ -189,13 +189,13 @@ func startArgs(o StartOptions) map[string]string {
 	if o.JSON {
 		return nil
 	}
-	return map[string]string{"agent": o.Name, "branch": o.Branch, "fresh": strconv.FormatBool(o.Fresh), "past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account}
+	return map[string]string{argAgent: o.Name, "branch": o.Branch, "fresh": strconv.FormatBool(o.Fresh), argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
 // upArgs is one up round's Command args; its --json is a dry run's, which
 // hands nothing on.
 func upArgs(o PlanOptions) map[string]string {
-	return map[string]string{"past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account}
+	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
 // withCommands starts the worker's Commands for fl beside its rounds, with the

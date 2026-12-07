@@ -296,7 +296,7 @@ func handRelease(ctx context.Context, fl *crew, name string, hand bool, keep pla
 	if !hand {
 		return apply()
 	}
-	return handOrApply(ctx, fl, names.Release, map[string]string{"agent": name}, keep, apply)
+	return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 }
 
 // wake is release's work for name, with more notes taken to be held than

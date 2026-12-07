@@ -1,5 +1,5 @@
 // Package enginecmd is the Command call's application half, below the
-// commands: a plan's digest, a command's hand-off of its plan to the
+// commands: a command's hand-off of its plan to the
 // fleet's worker through the Engine and its wait for what was done, the
 // worker's loop that takes each Command and says what it did, and a plan's
 // results in the words the call carries. Its ports, the Engine's door and
@@ -8,28 +8,13 @@ package enginecmd
 
 import (
 	"context"
-	"crypto/sha256"
-	"encoding/hex"
 	"errors"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
-
-// Digest is p's actions, each its agent and what it does, in order, as a
-// hash: what a caller was shown, which the worker's plan must match to be
-// applied. A reason is left out, since it carries times and queue places
-// that move while the plan is the same.
-func Digest(p plan.Plan) string {
-	h := sha256.New()
-	for _, a := range p.Actions {
-		_, _ = h.Write([]byte(a.Agent + "\x00" + a.Do + "\n"))
-	}
-	return hex.EncodeToString(h.Sum(nil))
-}
 
 // Handed is what came of a Command handed on.
 type Handed int

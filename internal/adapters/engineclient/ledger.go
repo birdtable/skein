@@ -20,7 +20,7 @@ const LedgerTimeout = 2 * time.Minute
 // database (spec.EngineLedger). An answer whose trailer does not say it
 // ended whole is cut short, an error, whatever w was given.
 func (c Client) Ledger(ctx context.Context, project, machine string, w io.Writer) error {
-	q := url.Values{"fleet": {project}}
+	q := url.Values{spec.EngineFleetQuery: {project}}
 	if machine != "" {
 		q.Set("machine", machine)
 	}

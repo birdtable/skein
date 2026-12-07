@@ -30,7 +30,7 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	}
 	keep := parkPlan(fl.Roster.Project, name)
 	if a := act.Load(); a != nil {
-		if enginecmd.Digest(keep) == a.digest {
+		if keep.Digest() == a.digest {
 			return 0, false
 		}
 		a.moved = true
@@ -40,7 +40,7 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	if door == nil {
 		return 0, false
 	}
-	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: enginecmd.Digest(keep), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
+	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
 	done, handed, err := hand(ctx, door, c, 1)
 	switch handed {

@@ -38,7 +38,7 @@ func runName(kind string) string {
 // apply needs is in place, or err says why not.
 func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.Plan) (bool, string, bool, error) {
 	if a := act.Load(); a != nil {
-		if enginecmd.Digest(one) != a.digest {
+		if one.Digest() != a.digest {
 			a.moved = true
 			return false, "the fleet moved since this plan, so nothing was applied", true, nil
 		}
@@ -49,10 +49,10 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		return false, "", false, ensurePlugin(fl.Dirs)
 	}
 	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
-		"kind": o.Kind, "task": o.Task, "name": name, "past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account,
+		"kind": o.Kind, "task": o.Task, "name": name, argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account,
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
-	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(one)
+	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
 	done, handed, err := hand(ctx, door, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
@@ -152,13 +152,13 @@ func letRoundGo() {
 
 // startFromArgs is start's options from a Command's args.
 func startFromArgs(_ context.Context, file string, args map[string]string) int {
-	fresh, _ := strconv.ParseBool(args["fresh"])                                                                                                 //nolint:errcheck // absent is false
-	past, _ := strconv.ParseBool(args["past-limit"])                                                                                             //nolint:errcheck // absent is false
-	return Start(StartOptions{File: file, Name: args["agent"], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args["account"]}) //nolint:contextcheck // start takes no context: it makes its own, as its command does
+	fresh, _ := strconv.ParseBool(args["fresh"])                                                                                                   //nolint:errcheck // absent is false
+	past, _ := strconv.ParseBool(args[argPastLimit])                                                                                               //nolint:errcheck // absent is false
+	return Start(StartOptions{File: file, Name: args[argAgent], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args[accountKey]}) //nolint:contextcheck // start takes no context: it makes its own, as its command does
 }
 
 // runFromArgs is run's options from a Command's args: one try, no wait.
 func runFromArgs(_ context.Context, file string, args map[string]string) int {
-	past, _ := strconv.ParseBool(args["past-limit"])                                                                      //nolint:errcheck // absent is false
-	return Run(RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args["account"]}) //nolint:contextcheck // run takes no context: it makes its own, as its command does
+	past, _ := strconv.ParseBool(args[argPastLimit])                                                                       //nolint:errcheck // absent is false
+	return Run(RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args[accountKey]}) //nolint:contextcheck // run takes no context: it makes its own, as its command does
 }

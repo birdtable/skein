@@ -29,6 +29,8 @@ func hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, actio
 // The args every Command carries beside its command's own: what the
 // caller reads that the worker reads from its own environment.
 const (
+	argAgent       = "agent"
+	argPastLimit   = "past-limit"
 	argConfig      = "config"
 	argRuntimeHome = "runtime-home"
 )
