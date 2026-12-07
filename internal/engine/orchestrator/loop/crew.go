@@ -3,10 +3,14 @@ package loop
 import (
 	"time"
 
+	"github.com/birdtable/skein/internal/app/doctor"
+	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/logins"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -53,4 +57,13 @@ type Crew struct {
 	Now func() time.Time
 	// WatchLog is --log: the day log the watch takes under its lock.
 	WatchLog string
+	// FolderReads is what deciding an agent's folder reads, and GitWrite
+	// what clones, adds a worktree and copies ignored files: nil does none,
+	// and a step that needs one fails saying so.
+	FolderReads lifecycle.Reads
+	GitWrite    workspace.GitWrite
+	// ReadRepo reads whether git reaches a repo, and ReadLogin whether a
+	// config home is signed in, nil reading none.
+	ReadRepo  doctor.Repo
+	ReadLogin logins.Login
 }

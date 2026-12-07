@@ -182,8 +182,8 @@ func place(ctx context.Context, fl *crew, p *plan.Plan) {
 			p.Actions[i].HomeUnread = accounts.Pathless(a.AcctErr)
 		}
 	}
-	signedIn(fl, p)
-	folders(ctx, fl, p)
+	fl.SignedIn(p)
+	fl.Folders(ctx, p)
 }
 
 // blindEnd is the ending of a plan that refused a start because what runs
