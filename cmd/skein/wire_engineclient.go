@@ -17,10 +17,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// machineSums is the read of the sums of the machine's events. Not
-// recorded: a read of the record of the outside calls would be another
-// call in it.
-func machineSums(state string) spec.MachineEventSums { return engineclient.AtSocket(state) }
+// machineSums is the read of the sums of the machine's events, recorded as
+// every request is: the read is one more call in a later read's sums.
+func machineSums(state string) spec.MachineEventSums {
+	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
 
 // machineEvents is where the recorder's own events go. Not recorded: the
 // record of this send would be another event to send.
