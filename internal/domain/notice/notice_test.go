@@ -311,7 +311,7 @@ func TestAnAsksAgentsAreToldOnceWhateverTheRoutes(t *testing.T) {
 	res := f.round(t, nil, noon().Add(2*time.Minute))
 	f.keep = nil
 	again := f.round(t, nil, noon().Add(3*time.Minute), held())
-	want := []sent{{"shop-lead", formation.ChannelInbox, waiting().Text}, {"builder-3", formation.ChannelInbox, waiting().Text}, {"", ChannelRecord, waiting().Text}}
+	want := []sent{{"shop-lead", formation.ChannelInbox, waiting().Text}, {"builder-3", formation.ChannelInbox, waiting().Text}, {ChannelRecord, ChannelRecord, waiting().Text}}
 	if !slices.Equal(f.sends, want) {
 		t.Errorf("sent %+v, want %+v", f.sends, want)
 	}

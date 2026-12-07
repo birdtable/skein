@@ -127,7 +127,7 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 		tos = append(tos, to{ag, formation.ChannelInbox})
 	}
 	if a.Record {
-		tos = append(tos, to{"", ChannelRecord})
+		tos = append(tos, to{ChannelRecord, ChannelRecord})
 	}
 	var added []spec.Notice
 	var errs []error
