@@ -169,7 +169,7 @@ func TestRowsPutAtOnceAllLand(t *testing.T) {
 	errs := make(chan error, 2*n)
 	for i := range n {
 		wg.Go(func() {
-			errs <- w.PutQueued(ctx, spec.Queued{Project: "acme", Seq: int64(i), Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
+			errs <- w.PutQueued(ctx, spec.Queued{Project: "acme", Seq: int64(i + 1), Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
 		})
 		wg.Go(func() { // the same row each time: one survives, none fails
 			errs <- w.PutTimer(ctx, spec.Timer{Project: "acme", Name: "report", FiresAt: t0.Add(time.Duration(i) * time.Minute), Action: "report"})

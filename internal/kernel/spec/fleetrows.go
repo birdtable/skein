@@ -40,7 +40,7 @@ type Queued struct {
 	WorkItem  string
 	Machine   string
 	NotBefore time.Time
-	State     string // waiting, sent or done
+	State     string // waiting, held (by the Host of Machine), sent or done
 	Attempts  int
 	CreatedAt time.Time
 }

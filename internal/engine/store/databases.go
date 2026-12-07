@@ -61,7 +61,7 @@ func scopeOf(t record.Table) scope {
 // written are the record's tables, other than live ones, a fleet's
 // database holds beside its live tables: those the Writer has a write for.
 // content is written with the event that names it.
-func written() []string { return []string{"events", "content"} }
+func written() []string { return []string{"decisions", "events", "content", "messages"} }
 
 // liveTables are the CREATE TABLE statements of the record's live tables
 // (schema/record, kind live) of sc, and for a fleet of written's too, as schema/ddl renders them for DuckDB,
@@ -95,6 +95,13 @@ func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
 	stmts, err := liveTables(sc)
 	if err != nil {
 		return err
+	}
+	if sc == fleetScope {
+		sources, serr := sourcesTable()
+		if serr != nil {
+			return serr
+		}
+		stmts = append(stmts, sources)
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {

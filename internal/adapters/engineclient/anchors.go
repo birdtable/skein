@@ -55,16 +55,18 @@ func (c Client) PutAnchor(ctx context.Context, project string, row spec.AnchorRo
 // anchorGet reads path's answer for machine of the fleet project into out.
 // It reads a fleet's database, so it has the ledger read's time.
 func (c Client) anchorGet(ctx context.Context, path, project, machine string, out any) error {
-	q := url.Values{fleetQuery: {project}, "machine": {machine}}
+	q := url.Values{spec.EngineFleetQuery: {project}, "machine": {machine}}
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+path+"?"+q.Encode(), http.NoBody)
 	if err != nil {
 		return err
 	}
-	hc := *c.http
-	hc.Timeout = LedgerTimeout
+	hc, addr, err := c.client(LedgerTimeout)
+	if err != nil {
+		return err
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return c.dialErr(err)
+		return dialErr(addr, err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
 	if resp.StatusCode != http.StatusOK {

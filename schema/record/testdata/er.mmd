@@ -50,3 +50,7 @@ erDiagram
     MACHINE ||--o{ AGENT_STATE : "hosts now"
     SESSION |o--o| AGENT_STATE : "is the session of"
     MACHINE ||--o{ MACHINE_ROOM : shares
+    MACHINE ||--o{ FLEET_HOST : "holds a fleet's agents"
+    MESSAGE ||--o{ DELIVERY : "is routed by"
+    MACHINE |o--o{ DELIVERY : receives
+    MACHINE ||--o{ OUTBOX : "is held for"

@@ -94,7 +94,7 @@ func TestTheWatchIsInstalledRestartedAndRemoved(t *testing.T) {
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
 	h := New()
-	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", File: "/w/skein.toml",
+	u := spec.ServiceUnit{Label: h.Label("acme"), Skein: "/usr/local/bin/skein", Dir: "/w", Args: []string{},
 		Log: filepath.Join(t.TempDir(), "skein", "acme", "watch.log")}
 	before := logFolderAtLoad(t, &h, u.Log, "bootstrap")
 	if err := h.Install(ctx, u); err != nil {

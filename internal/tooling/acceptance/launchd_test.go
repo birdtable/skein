@@ -37,6 +37,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Skip("launchd is macOS's")
 	}
 	dir, env, run := fleetMachine(t)
+	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -152,8 +153,11 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 		t.Skip("launchd is macOS's")
 	}
 	dir, env, run := fleetMachine(t)
+	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	root := filepath.Dir(env["SKEIN_FAKE_LAUNCHCTL_DIR"]) // every folder of this test's
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t)           // the Engine records its socket there
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)          // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -192,9 +196,10 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	for _, a := range args {
 		argv = append(argv, a[1])
 	}
-	// launchd's own: the plist's environment, and its label; the fakes'
-	// folders, which are the test's, not skein's
-	c := exec.Command(clitest.Binary(t), argv[1:]...) //nolint:gosec,noctx // the plist's own line, stopped below
+	// launchd's own: the plist's line, skein-engine beside skein, its
+	// environment, and its label; the fakes' folders, which are the test's,
+	// not skein's
+	c := exec.Command(argv[0], argv[1:]...) //nolint:gosec,noctx // the plist's own line, stopped below
 	c.Dir = plistString(plist, "WorkingDirectory")
 	c.Env = append(plistEnv(plist), "XPC_SERVICE_NAME=dev.skein.engine", "NO_COLOR=1",
 		"SKEIN_FAKE_TMUX_DIR="+env["SKEIN_FAKE_TMUX_DIR"], "SKEIN_CSWAP_DIR="+filepath.Join(t.TempDir(), "no-switcher"))
@@ -263,6 +268,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 		t.Skip("launchd is macOS's")
 	}
 	_, env, run := fleetMachine(t)
+	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())

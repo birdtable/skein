@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/ledgercheck"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -63,13 +64,13 @@ func anchorsOf(rows ...spec.AnchorRow) func(string) spec.EngineAnchors {
 //
 // What it costs when this fails: a chain rewritten since it was anchored
 // passes.
-func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // serial: it sets EngineLedger and EngineAnchors and takes the process's streams
+func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // serial: it sets EngineLedger and anchoring.Door and takes the process's streams
 	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	was, wasAnchors := EngineLedger, EngineAnchors
-	t.Cleanup(func() { EngineLedger, EngineAnchors = was, wasAnchors })
+	was, wasAnchors := EngineLedger, anchoring.Door
+	t.Cleanup(func() { EngineLedger, anchoring.Door = was, wasAnchors })
 	whole := box3(t)
 	EngineLedger = func(string) spec.EngineLedger { return engineLedger{lines: whole} }
 	var last ledger.Line
@@ -92,7 +93,7 @@ func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // seri
 		{"held", []spec.AnchorRow{held, gap}, 0, []string{"anchored line 3 (tsa), receipt 3-first.json", "gap at line 3 (tsa): the service answered 503"}},
 		{"lost", []spec.AnchorRow{lost}, ending.Code(ending.Failed), []string{"anchored line 3 at ", "and the chain no longer holds it"}},
 	} {
-		EngineAnchors = anchorsOf(c.rows...)
+		anchoring.Door = anchorsOf(c.rows...)
 		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })
 		for _, say := range c.say {
 			if code != c.code || !strings.Contains(out, say) {

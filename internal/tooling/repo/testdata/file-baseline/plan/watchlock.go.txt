@@ -1,1 +1,1 @@
-internal/plan/watchlock.go 2
+internal/plan/watchlock.go 1

@@ -60,4 +60,6 @@ type Workers struct {
 // fleets in a state folder, which up and down hand fleets on and off.
 type Engine struct {
 	List func(state string) FleetList
+	// Host is the Host's loop, which a fleet's worker hands its actions to.
+	Host HostLoop
 }
