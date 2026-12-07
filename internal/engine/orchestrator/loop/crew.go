@@ -79,4 +79,6 @@ type Crew struct {
 	Mail Mail
 	// Start is what a start takes from the machine.
 	Start Starter
+	// Stand is what a stop and a park do on the machine.
+	Stand Stand
 }

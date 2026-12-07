@@ -7,7 +7,7 @@ import (
 )
 
 // OrchestratorPath is the write of the one place that orchestrates a fleet.
-const OrchestratorPath = "/orchestrator"
+const OrchestratorPath = spec.EngineOrchestratorPath
 
 // orchestratorHead is where an EngineOrchestrator holds its contract, and
 // the fleet it names.

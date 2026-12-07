@@ -1,0 +1,53 @@
+package spec
+
+import (
+	"context"
+	"time"
+)
+
+// EngineBackupPath is the socket's call that backs the Engine's databases
+// up into a folder.
+const EngineBackupPath = "/backup"
+
+// EngineBackup asks the engine to back up the machine's database and each
+// owned fleet's into Folder, an absolute path, keeping the newest Keep of
+// each, 1 or more.
+type EngineBackup struct {
+	Contract int    `json:"contract"`
+	Folder   string `json:"folder"`
+	Keep     int    `json:"keep"`
+}
+
+// A DatabaseBackup is one database's backup: the database, "machine" or
+// "fleet-<name>", and the file it was written to, or why there is none.
+type DatabaseBackup struct {
+	Database string `json:"database"`
+	Path     string `json:"path,omitempty"`
+	Error    string `json:"error,omitempty"`
+}
+
+// EngineBackedUp answers a backup: one entry for each database the engine
+// holds, the machine's first and then the fleets' by name.
+type EngineBackedUp struct {
+	Contract int              `json:"contract"`
+	Backups  []DatabaseBackup `json:"backups"`
+}
+
+// EngineBackups is the backup of the engine's databases, as a client of its
+// socket asks for it: Held is the fleets it owns, whose databases a backup
+// holds beside the machine's, and Backup makes one of each. A database that
+// could not be backed up is its entry's Error, and the others are made all
+// the same. A socket that does not answer is ErrEngineDown.
+type EngineBackups interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
+	Held(ctx context.Context) (EngineFleets, error)
+	Backup(ctx context.Context, folder string, keep int) ([]DatabaseBackup, error)
+}
+
+// BackupSchedule is the machine's standing backup: into To, each database
+// again once its newest is Every old, the newest Keep of each kept. An Every
+// of 0 is no schedule.
+type BackupSchedule struct {
+	To    string
+	Every time.Duration
+	Keep  int
+}
