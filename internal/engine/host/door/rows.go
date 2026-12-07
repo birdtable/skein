@@ -41,10 +41,9 @@ type Rows interface {
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
-	// PutQueued writes one row of the fleet's queue (queue.go), Queued
-	// reads its rows not done, and PutTimer sets one of its timers.
-	PutQueued(ctx context.Context, q spec.Queued) error
-	Queued(ctx context.Context, project string) ([]spec.Queued, error)
+	// QueueRows writes and reads the fleet's queue (queue.go), and
+	// PutTimer sets one of its timers.
+	spec.QueueRows
 	PutTimer(ctx context.Context, t spec.Timer) error
 	// GivenCopies keeps what the fleet's Host was last given (given.go).
 	spec.GivenCopies
