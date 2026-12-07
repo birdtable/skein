@@ -25,7 +25,7 @@ var ErrHooksOwn = errors.New("only the hook's own process answers this")
 // makes them; its streams and its Env are replaced by the question's, and
 // says is the asking runtime's words for a stand-down.
 func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSayer) (spec.HookAnswer, error) {
-	if ask.Event == EvSessionStart || (ask.Event == EvStop && ask.Guard == WaitAtStop) {
+	if hooksOwn(ask.Event, ask.Guard) {
 		return spec.HookAnswer{}, ErrHooksOwn
 	}
 	out, errw := &answerStream{}, &answerStream{}
@@ -34,6 +34,7 @@ func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSa
 	d.Env = Env{Project: c.Project, Agent: c.Agent, StartID: c.StartID, InstanceOf: c.InstanceOf, Config: c.Config,
 		Home: c.Home, Account: c.Account, AccountBy: c.AccountBy, Contract: c.LaunchContract, Run: c.Run, PID: c.PID, Carried: c.Carried}
 	d.Ctx, d.In, d.Out, d.Err = ctx, bytes.NewReader(ask.Payload), out, errw
+	d.Engine = nil // the answering process is the one asked
 	if encode := d.Encode; encode != nil {
 		d.Encode = func(event string, r spec.Reply, w io.Writer) error {
 			why.say(r.StopBlock)
