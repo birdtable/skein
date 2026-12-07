@@ -25,8 +25,7 @@ func roundLock(ctx context.Context, dirs paths.Dirs, project string, d time.Dura
 
 // roundBusy is send's and release's queued ending, refused (#3597, #3587).
 func roundBusy(d paths.Dirs, project, name string, by plan.Rounding) int {
-	w, runs := watching(d, project)
-	ui.End(ui.NeedsYou(lifecycle.QueuedUnderRound(project, name, by.Words(fleetNow()), names.Expand(names.Tool+" {send}"), runs, w.PID), names.Expand(names.Tool+" {release} "+name+" --apply")))
+	ui.End(ui.NeedsYou(lifecycle.QueuedUnderRound(project, name, by.Words(fleetNow()), names.Expand(names.Tool+" {send}"), onTheEngine(d, project)), names.Expand(names.Tool+" {release} "+name+" --apply")))
 	return ending.Code(ending.Refused) // the ending's own 0 would read as delivered
 }
 
