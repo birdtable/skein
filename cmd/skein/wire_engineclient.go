@@ -2,8 +2,8 @@ package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
 // Engine's worker sends its fleet's rows, as status reads them, as a
-// person's backup and export ask it, each request recorded, and as a hook
-// asks it.
+// person's backup and export ask it, and as a hook asks it, each request
+// recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
