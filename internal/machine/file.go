@@ -90,6 +90,8 @@ type Config struct {
 	// Launcher is [launcher]: the ssh launcher and the host it reaches,
 	// which only the machine's owner chooses, never a roster (#4422).
 	Launcher Launcher `toml:"launcher"`
+	// Engine is [engine]: the Engine's start again after it dies.
+	Engine Engine `toml:"engine"`
 }
 
 // Forge is [forge] (#3586). Share is how many calls of the forge's program
@@ -610,6 +612,7 @@ func (c Config) check() error {
 	}
 	errs = append(errs, c.Disk.check()...)
 	errs = append(errs, c.Forge.check()...)
+	errs = append(errs, c.Engine.check()...)
 	if n := c.Notify; n != nil {
 		errs = append(errs, n.check()...)
 	}

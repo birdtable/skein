@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -398,6 +399,55 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); !strings.Contains(strings.Join(strings.Fields(out), " "), "--apply would refuse: the Engine's program is not beside skein: skein-engine is not at "+program) {
 		t.Errorf("up --watch's dry run with no skein-engine:\n%s", out)
 	}
+}
+
+// setup writes machine.toml's [engine] into the Engine's unit: the pause,
+// and with restart off no start again, said in the plan; a machine.toml
+// that goes back moves the unit back.
+//
+// What it costs when this fails: the owner's say never reaches the unit the
+// service manager reads.
+func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	swap(t, &launchdHere, true)
+	onlyTheFake(t)
+	bin := aBinary(t)
+	runsAs(t, bin)
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
+	file, err := machine.ConfigPath(envDirs(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	st := envDirs(t).State
+	old := spec.ServiceUnit{Label: "dev.skein.engine", Skein: engine.Beside(bin), Dir: filepath.Join(st, "engine"),
+		Log: filepath.Join(st, "engine", "engine.log"), Args: []string{}}
+	if err := launchd().Install(t.Context(), old); err != nil {
+		t.Fatal(err)
+	}
+	plist, _ := launchd().UnitFile("dev.skein.engine")
+	setup := func(toml string) string {
+		t.Helper()
+		if err := os.WriteFile(file, []byte(toml), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+		return strings.Join(strings.Fields(out), " ")
+	}
+
+	dryRun(t, false)
+	setup("[engine]\nrestart_pause = \"5m\"\n")
+	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>\n\t<integer>300</integer>")
+	if out := setup("[engine]\nrestart = \"off\"\n"); !strings.Contains(out, "not again if it dies: engine.restart is off") {
+		t.Errorf("setup does not say the restart is off:\n%s", out)
+	}
+	if b, _ := os.ReadFile(plist); strings.Contains(string(b), "KeepAlive") || !strings.Contains(string(b), "RunAtLoad") {
+		t.Errorf("engine.restart off:\n%s", b)
+	}
+	setup("")
+	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>\n\t<integer>60</integer>")
 }
 
 // up --apply --watch starts no watch in its own process: --foreground is
