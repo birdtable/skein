@@ -21,8 +21,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -62,15 +60,15 @@ func (c *Crew) SweepFor(name string) (gone, waking int, err error) {
 // wake it: those an agent or a person sent. Under a dry run it says which it
 // would drop, writes nothing, and counts them gone.
 func (c *Crew) sweep(agent string) (gone, waking int, err error) {
-	notes, _, err := inbox.Held(c.Dirs, c.Roster.Project, agent)
+	held, err := c.Mail.Held(c.Roster.Project, agent)
 	if err != nil {
 		return 0, 0, err
 	}
 	ttl, limited := c.Roster.HeldNoteLimit()
 	now := c.Now()
-	states, serr := heldStates(notes, c.TicketState)
-	for _, n := range notes {
-		if n.Quiet || !n.FromSender() {
+	states, serr := heldStates(held.Notes, c.TicketState)
+	for _, n := range held.Notes {
+		if n.Quiet || !n.Sent {
 			continue
 		}
 		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why, c.By) {
@@ -83,7 +81,7 @@ func (c *Crew) sweep(agent string) (gone, waking int, err error) {
 }
 
 // stale is why n no longer applies, "" while it does.
-func (c *Crew) stale(n inbox.Note, now time.Time, ttl time.Duration, limited bool, states map[string]string, serr error) string {
+func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, states map[string]string, serr error) string {
 	if limited && now.Sub(n.At) > ttl {
 		return fmt.Sprintf("held %s, past held_note_ttl (%s)", now.Sub(n.At).Round(time.Minute), ttl)
 	}
@@ -106,17 +104,17 @@ func (c *Crew) stale(n inbox.Note, now time.Time, ttl time.Duration, limited boo
 
 // dropHeld takes n out of agent's inbox unread, logs it and tells its
 // sender, and says whether n is gone (or would be, under a dry run).
-func (c *Crew) dropHeld(agent string, n inbox.Note, why, by string) bool {
+func (c *Crew) dropHeld(agent string, n Note, why, by string) bool {
 	if c.Dry() {
 		c.Say("would drop the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 		return true
 	}
 	at := c.Now()
-	if err := inbox.Drop(c.Dirs, c.Roster.Project, agent, n.ID, why, at); err != nil {
+	if err := c.Mail.Drop(c.Roster.Project, agent, n.ID, why, at); err != nil {
 		c.Say("could not drop the note %s held for %s: %v", n.ID, agent, err)
 		return false
 	}
-	_ = ledger.Append(c.Dirs, ledger.DropLine(at, c.Roster.Project, agent, n.ID, n.From, n.Ticket, why, by)) //nolint:errcheck // the note is out; the ledger line is its record
+	c.Mail.Dropped(c.Roster.Project, agent, n, why, by, at)
 	c.Say("dropped the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 	c.tellSender(agent, n, why)
 	return true
@@ -125,7 +123,7 @@ func (c *Crew) dropHeld(agent string, n inbox.Note, why, by string) bool {
 // tellSender posts a note, quiet so it wakes nothing, to the agent that
 // sent n, saying it was dropped. A sender who is no agent of the roster, the
 // operator, reads the ledger and the command's own output.
-func (c *Crew) tellSender(agent string, n inbox.Note, why string) {
+func (c *Crew) tellSender(agent string, n Note, why string) {
 	if n.From == agent {
 		return
 	}
@@ -133,6 +131,6 @@ func (c *Crew) tellSender(agent string, n inbox.Note, why string) {
 		return
 	}
 	at := c.Now()
-	_ = inbox.Post(c.Dirs, c.Roster.Project, n.From, inbox.Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
+	_ = c.Mail.Post(c.Roster.Project, n.From, Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
 		Text: fmt.Sprintf("your note %s to %s was dropped unread: %s", n.ID, agent, why)})
 }

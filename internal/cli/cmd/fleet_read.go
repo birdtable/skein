@@ -102,7 +102,7 @@ func (fl *crew) read(ctx context.Context) {
 		markFresh(fl.Agents, lines)
 		markQueuedAccount(fl.Agents, lines)
 	}
-	fl.MarkWithYou() //nolint:contextcheck // a kick makes its own context, as it always has
+	fl.MarkWithYou()
 	fl.markPastLimit()
 	fl.markAccount()
 	w.Agents = fl.Agents

@@ -3,10 +3,6 @@ package loop
 import (
 	"slices"
 	"strings"
-
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/talk"
 )
 
 // MarkWithYou sets each roster agent's WithYou from the operator's
@@ -21,10 +17,10 @@ func (c *Crew) MarkWithYou() {
 	for _, a := range c.Agents {
 		all = append(all, a.Name)
 	}
-	states := talk.ReadAll(c.Dirs, c.Roster.Project, all, c.Now(), win)
+	with := c.Mail.Focus(c.Roster.Project, all, c.Now(), win)
 	for i := range c.Agents {
 		a := &c.Agents[i]
-		a.WithYou = states[a.Name].Reason()
+		a.WithYou = with[a.Name]
 		if a.WithYou == "" {
 			c.kick(a.Name)
 			continue
@@ -33,7 +29,7 @@ func (c *Crew) MarkWithYou() {
 			continue
 		}
 		// notes sent under a focus do not wake an on-demand agent the operator is focused on
-		if notes, _, err := inbox.Held(c.Dirs, c.Roster.Project, a.Name); err == nil && talk.Withholds(c.Dirs, c.Roster.Project, a.Name, notes, c.Now()) {
+		if held, err := c.Mail.Held(c.Roster.Project, a.Name); err == nil && held.Withheld(c.Now()) {
 			a.Held = 0
 		}
 	}
@@ -46,8 +42,8 @@ func (c *Crew) kick(name string) {
 	if c.Dry() {
 		return
 	}
-	if notes, _, err := inbox.Held(c.Dirs, c.Roster.Project, name); err == nil && slices.ContainsFunc(notes, func(n inbox.Note) bool { return n.Hold != "" }) {
-		_ = inbox.Kick(c.Dirs, c.Roster.Project, name, c.Now()) //nolint:errcheck // the next round writes it again
+	if held, err := c.Mail.Held(c.Roster.Project, name); err == nil && slices.ContainsFunc(held.Notes, func(n Note) bool { return n.Focused }) {
+		_ = c.Mail.Kick(c.Roster.Project, name, c.Now()) //nolint:errcheck // the next round writes it again
 	}
 }
 
@@ -56,18 +52,18 @@ func (c *Crew) kick(name string) {
 // They are marked taken once its launch is recorded, and mark is the
 // inbox line they run to, which its bind delivers only what came after.
 func (c *Crew) Wake(project, agent string) (wake string, mark int) {
-	notes, mark, err := inbox.Held(c.Dirs, project, agent)
-	if err != nil || len(notes) == 0 || talk.Withholds(c.Dirs, project, agent, notes, c.Now()) {
+	held, err := c.Mail.Held(project, agent)
+	if err != nil || len(held.Notes) == 0 || held.Withheld(c.Now()) {
 		return "", 0
 	}
-	for _, n := range notes {
-		if n.Hold != "" && !c.Dry() {
-			_ = ledger.Append(c.Dirs, ledger.ReleasedLine(c.Now(), project, agent, n.ID, c.Now().Sub(n.At))) //nolint:errcheck // the note is delivered either way
+	for _, n := range held.Notes {
+		if n.Focused && !c.Dry() {
+			c.Mail.Released(project, agent, n.ID, c.Now().Sub(n.At), c.Now())
 		}
 	}
 	if c.Taken == nil {
 		c.Taken = map[string]int{}
 	}
-	c.Taken[agent] = mark
-	return strings.TrimSpace(inbox.Wake(notes)), mark
+	c.Taken[agent] = held.Mark
+	return strings.TrimSpace(held.Prompt()), held.Mark
 }

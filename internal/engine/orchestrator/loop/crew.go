@@ -62,4 +62,6 @@ type Crew struct {
 	By string
 	// TicketState is a ticket's state as one comparable word.
 	TicketState func(context.Context, string) (string, error)
+	// Mail is the notes held for the agents.
+	Mail Mail
 }
