@@ -50,13 +50,54 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
+	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
 		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
 	}
-	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" {
-		t.Errorf("sent %+v", c)
+	for i, command := range []string{lifeLift, names.Up} {
+		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
+			t.Errorf("sent %+v, want %s's", c, command)
+		}
 	}
-	says(t, "up", out, "the Engine's worker applied it")
+	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it")
+}
+
+// start --apply's release of a stop's hold is the worker's: with an Engine
+// that takes nothing the command is refused and the hold stands, and a
+// worker's own start releases none.
+//
+// What it costs when this fails: a command writes the holds beside the
+// worker that owns them, with no lock between the two.
+func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold := func() {
+		if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	still := func() bool {
+		holds, err := plan.ReadStopped(held)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, ok := holds["builder"]
+		return ok
+	}
+	hold()
+	take := door.applied
+	door.applied = nil
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || !still() || len(p.starts()) != 0 {
+		t.Errorf("no worker: exit %d, held %v, starts %v, want 4, held and none\n%s", code, still(), p.starts(), out)
+	}
+	door.applied, door.sent = take, nil
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || len(p.starts()) != 1 {
+		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
+	}
 }
 
 // A stop made after up handed its plan on stands: the worker lifts no
@@ -171,8 +212,8 @@ func TestLifesStartGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest //
 	}
 }
 
-// remove's stand-down writes its hold in the caller, goes to the worker, and
-// the worker's refusal is the error remove reports.
+// remove's stand-down goes to the worker, which writes its hold, so the
+// caller writes none, and the worker's refusal is the error remove reports.
 //
 // What it costs when this fails: remove writes an agent out of the roster
 // while its unsaved work keeps it running.
@@ -192,21 +233,31 @@ func TestLifesStandDownCarriesTheWorkersRefusal(t *testing.T) { //nolint:paralle
 		return spec.EngineApplied{Code: 3, Actions: []spec.EngineAction{{Action: "refused", Outcome: spec.EngineActionRefused, Reason: "two commits are not pushed"}}}, true
 	}
 	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
-	if err == nil || !heldFirst || len(door.sent) != 1 || door.sent[0].Command != lifeStandDown {
+	if err == nil || heldFirst || len(door.sent) != 1 || door.sent[0].Command != lifeStandDown {
 		t.Fatalf("stand-down: err %v, held first %v, sent %+v\n%s", err, heldFirst, door.sent, out)
 	}
 	says(t, "stand-down", out, "two commits are not pushed")
 }
 
-// The worker's stand-down of an agent that does not run ends clean.
+// The worker's stand-down of an agent that does not run ends clean, and
+// holds it down where remove asks.
 //
 // What it costs when this fails: remove through the Engine never finishes.
 func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
 	p, door := engined(t, nil)
 	tg := acmeBuilder(t, p)
+	tg.Hold = true
 	var err error
 	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
 	if err != nil || len(door.sent) != 1 {
 		t.Fatalf("stand-down: %v, %d sent\n%s", err, len(door.sent), out)
+	}
+	path, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds, err := plan.ReadStopped(path)
+	if _, held := holds["builder"]; err != nil || !held {
+		t.Errorf("the worker held nothing: %v %v", holds, err)
 	}
 }

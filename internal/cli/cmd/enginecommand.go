@@ -179,7 +179,7 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
-	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
+	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
 		return lifeRun(ctx, lifeStandDown, file, args)
 	},

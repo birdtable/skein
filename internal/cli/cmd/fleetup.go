@@ -52,12 +52,10 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
-		if act.Load() == nil {        // the Engine's worker lifts no hold: its caller did
-			if code := releaseStopped(fl, nil); code != 0 {
-				return code
-			}
+		if code := liftHolds(ctx, fl, nil); code != 0 {
+			return code
 		}
+		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	p, code := planFor(ctx, fl)
 	if code != 0 {
