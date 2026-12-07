@@ -7,7 +7,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/adapters/notice/fake"
+	noticefake "github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	suite "github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -25,7 +25,7 @@ func TestTheNoticesKeepTheirContractAcrossTheSocket(t *testing.T) {
 	suite.Notices(t, func(t *testing.T) spec.Notices {
 		t.Helper()
 		state := testkit.ShortDir(t)
-		d, err := door.Open(t.Context(), door.Dir(state), everyFleet{&rowsKeeper{Notices: fake.New()}})
+		d, err := door.Open(t.Context(), door.Dir(state), everyFleet{&rowsKeeper{Notices: noticefake.New()}})
 		if errors.Is(err, door.ErrNotHere) {
 			t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
 		}

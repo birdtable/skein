@@ -2,8 +2,9 @@
 // owner may enter, which answers "are you up" with the contract the engine
 // speaks, spec.ContractVersion, and takes "own this fleet", "let it go" and
 // the read of what the engine owns, which a Keeper answers. go-files' trust
-// makes the folder private, or refuses one that is not, and go-socket's
-// listen makes the socket in it. This package holds where the socket is,
+// makes the folder private, or refuses one that is not, go-socket's listen
+// makes the socket in it, and go-socket's peer closes a connection from
+// another account before a byte of it is read. This package holds where the socket is,
 // its modes and its messages; routes.go holds the calls.
 package door
 
@@ -17,14 +18,16 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust"
+	filewrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-socket/listen"
+	"github.com/birdtable/go-socket/peer"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The socket's place and modes. A socket's path is held to about 104 bytes
-// on macOS and 108 on Linux, so the folder is short: Dir of the state
-// folder.
+// on macOS and 108 on Linux, so the folder is short: Dir of skein's sockets
+// folder, never of the state folder.
 const (
 	Folder     = spec.EngineSocketFolder
 	Name       = spec.EngineSocketName
@@ -35,8 +38,33 @@ const (
 // ErrNotHere is the socket asked of a system with no Unix socket, Windows.
 var ErrNotHere = fmt.Errorf("skein-engine's socket is a Unix socket, which this system does not have: %w", errors.ErrUnsupported)
 
-// Dir is the socket's folder under the state folder state.
-func Dir(state string) string { return filepath.Join(state, Folder) }
+// Dir is the socket's folder under skein's sockets folder sockets.
+func Dir(sockets string) string { return filepath.Join(sockets, Folder) }
+
+// RecordFile is the file in skein's state folder state that holds the
+// socket's path, where every client reads it: the Engine alone chose the
+// folder, from its own environment, which a client's need not share.
+func RecordFile(state string) string {
+	return filepath.Join(state, Folder, spec.EngineSocketRecord)
+}
+
+// Record writes the socket's path addr to RecordFile(state), 0600, in a
+// folder made private where it is not there and refused where another
+// account may enter it, so no other account can point a client elsewhere.
+func Record(state, addr string) error {
+	file := RecordFile(state)
+	root, err := trust.MkdirPrivate(filepath.Dir(file), trust.Who{})
+	if err != nil {
+		return fmt.Errorf("the folder of skein-engine's socket record %s: %w", filepath.Dir(file), err)
+	}
+	if err := root.Close(); err != nil {
+		return err
+	}
+	if err := filewrite.File(file, []byte(addr+"\n"), filewrite.Mode(Mode)); err != nil {
+		return fmt.Errorf("skein-engine's socket record %s: %w", file, err)
+	}
+	return nil
+}
 
 // A Door is the listening socket and the Keeper its calls reach.
 type Door struct {
@@ -48,8 +76,19 @@ type Door struct {
 // k: the folder made private (0700) where it is not there, and refused
 // where it is there and another account may enter it; the socket 0600. A
 // live socket there, or a file that is not one, is refused and left as it
-// is.
+// is. A connection from any account but this one is closed as it is
+// accepted, before a byte of it is read: the modes are not the only guard.
 func Open(ctx context.Context, folder string, k Keeper) (*Door, error) {
+	me, err := trust.Account()
+	if err != nil {
+		return nil, fmt.Errorf("skein-engine's socket: the account it runs as can't be read: %w", err)
+	}
+	return open(ctx, folder, k, me)
+}
+
+// open is Open, trusting the connections of the account me alone, as
+// go-files' trust and go-socket's peer write one (uid:<n>).
+func open(ctx context.Context, folder string, k Keeper, me string) (*Door, error) {
 	if k == nil {
 		return nil, errors.New("skein-engine's socket needs a keeper of the fleets it owns")
 	}
@@ -81,6 +120,7 @@ func Open(ctx context.Context, folder string, k Keeper) (*Door, error) {
 	if err != nil {
 		return nil, fmt.Errorf("skein-engine's socket in %s: %w", dir, err)
 	}
+	l.Listener = peer.Listener(l.Listener, peer.Principals(me), nil)
 	return &Door{l: l, k: k}, nil
 }
 
@@ -91,11 +131,14 @@ func isPipe(addr string) bool { return strings.HasPrefix(addr, `\\.\pipe\`) }
 // Addr is the socket's path.
 func (d *Door) Addr() string { return d.l.Addr().String() }
 
-// Serve answers calls until ctx ends, then closes the socket, which removes
-// it. A call open 5 seconds past ctx's end is cut.
+// Serve answers calls until ctx ends or a person's stop is taken, then
+// closes the socket, which removes it. A call open 5 seconds past that is
+// cut.
 func (d *Door) Serve(ctx context.Context) error {
 	o := listen.Options{Grace: 5 * time.Second, ReadHeaderTimeout: 10 * time.Second, KeepAlive: time.Minute}
-	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(Handler(d.k)), o)
+	ctx, stop := context.WithCancel(ctx)
+	defer stop()
+	err := listen.Serve(ctx, []*listen.Listener{d.l}, listen.Same(handler(d.k, stop)), o)
 	return errors.Join(err, d.l.Close())
 }
 

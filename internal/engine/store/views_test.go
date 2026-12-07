@@ -24,12 +24,13 @@ import (
 
 // The made-up data sets of the record's views, and their goldens: what the
 // same views returned over the same rows in SQLite, which holds a time as
-// its milliseconds.
+// its milliseconds; minutes' golden is counted by hand from its rows.
 const (
 	callViews       = "../../../schema/record/testdata/callviews"
 	workViews       = "../../../schema/record/testdata/workviews"
 	jobViews        = "../../../schema/record/testdata/jobviews"
 	transcriptViews = "../../../schema/record/testdata/transcriptviews"
+	minuteViews     = "../../../schema/record/testdata/minuteviews"
 )
 
 // workViewNames are the views over the ticket data set, each after what it
@@ -328,6 +329,11 @@ func TestEveryViewInDuckDBAnswersAsInSQLite(t *testing.T) {
 		t.Parallel()
 		db := viewDB(t, transcriptViews, "transcript_register_v")
 		golden(t, db, transcriptViews, "transcript_register_v", "SELECT * FROM transcript_register_v ORDER BY session")
+	})
+	t.Run("minutes", func(t *testing.T) {
+		t.Parallel()
+		db := viewDB(t, minuteViews, "minutes")
+		golden(t, db, minuteViews, "minutes", "SELECT * FROM minutes ORDER BY session_id, minute_at, model")
 	})
 }
 

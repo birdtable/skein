@@ -9,8 +9,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/notice"
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -27,14 +25,31 @@ type Deps struct {
 	Dirs paths.Dirs
 	// Waits is the record a told wait is removed from.
 	Waits  spec.WaitRecord
-	Post   func(d paths.Dirs, project, agent string, n inbox.Note) error
-	Record func(d paths.Dirs, e spool.Event) error
+	Post   func(d paths.Dirs, project, agent string, n spec.InboxNote) error
+	Record func(d paths.Dirs, e spec.SpoolEvent) error
 	// Notices are the fleet's notice rows, which skein-engine keeps: the
 	// memory of who was told what.
 	Notices spec.Notices
 	// Notify is the roster's [notify]: its routes are the only way a
 	// finding reaches a person, and nil routes none.
 	Notify *formation.Notify
+}
+
+// Delivering is d with the fleet's own delivery, as the build wired it: a
+// finding's note posted to its lead's inbox (spec.WiredInbox), and its line
+// appended to the spool and given to events as well (spec.SpoolAppend), nil
+// events giving it none; each is refused by name where nothing is wired.
+// This package imports neither store.
+func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
+	d.Post = func(dirs paths.Dirs, project, agent string, n spec.InboxNote) error {
+		in, err := spec.WiredInbox()
+		if err != nil {
+			return err
+		}
+		return in.Post(dirs.State, project, agent, n)
+	}
+	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error { return spec.SpoolAppend(ctx, dirs.State, events, e) }
+	return d
 }
 
 // A Sent is one notice a round delivered, or failed to.
@@ -95,7 +110,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	}
 	for _, s := range out {
 		if d.Record != nil {
-			_ = d.Record(d.Dirs, spool.Event{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spool.Notified, Src: "reconcile", //nolint:errcheck // a record of a notice; the notices are the truth
+			_ = d.Record(d.Dirs, spec.SpoolEvent{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spec.SpoolNotified, Src: "reconcile", //nolint:errcheck // a record of a notice; the notices are the truth
 				Data: map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}})
 		}
 	}
@@ -161,7 +176,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		if n.Step == 0 {
 			text += then(f)
 		}
-		return d.Post(d.Dirs, project, n.To, inbox.Note{ID: spool.NewID(now), At: now, From: n.Agent, Text: text})
+		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: now, From: n.Agent, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
 			return errors.New("no push channel: machine.toml's [notify] names none")

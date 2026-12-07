@@ -1,14 +1,18 @@
 package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
-// Engine's worker sends its fleet's rows and its watch its notices, as
-// status reads them, and as a person's backup and export ask it, each
-// request recorded.
+// Engine's worker sends its fleet's rows and takes its Commands, as its
+// watch keeps its notices, as status reads them, as a person's backup and
+// export ask it, and as a hook asks it, each request but the hook's
+// recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -16,53 +20,55 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err := edges.Register(edges.EngineDoorLink()); err != nil {
 		panic(err)
 	}
+	// Not recorded: an edge event is a file the hook would write for a
+	// question whose answer the engine records.
+	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
+	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
-		w, err := edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineCommands = func(state string) spec.EngineCommands {
+		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
 	cmd.EngineReads = func(state string) spec.EngineReads {
-		w, err := edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineLedger = func(state string) spec.EngineLedger {
-		w, err := edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	anchoring.Door = func(state string) spec.EngineAnchors {
+		return linked(edges.WrapEngineAnchors(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineBackups = func(state string) spec.EngineBackups {
-		w, err := edges.WrapEngineBackups(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineBackups(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineRestores = func(state string) spec.EngineRestores {
+		return linked(edges.WrapEngineRestores(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineExports = func(state string) spec.EngineExports {
-		w, err := edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineGiven = func(state string) spec.GivenCopies {
+		return linked(edges.WrapGivenCopies(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineRows = func(state string) spec.EngineRows {
-		w, err := edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
+		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineNotices = func(state string) spec.Notices {
-		w, err := edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
-		if err != nil {
-			panic(err) // registered above, the same row: Register takes it again
-		}
-		return w
+		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+}
+
+// linked is a wrapper of a client of the engine's socket, as its edges.Wrap
+// returned it: init registered the engine door's row, which Register takes
+// again, so err is nil.
+func linked[P any](w P, err error) P {
+	if err != nil {
+		panic(err)
+	}
+	return w
 }

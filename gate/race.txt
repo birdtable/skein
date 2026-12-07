@@ -5,6 +5,7 @@
 # such code is added here, and one that no longer holds any leaves.
 internal/adapters/anchor/fake
 internal/adapters/daylog
+internal/adapters/engineclient
 internal/adapters/forge/github
 internal/adapters/gitread
 internal/adapters/launcher/fake
@@ -18,6 +19,7 @@ internal/app/doctor
 internal/app/edges
 internal/app/observe
 internal/app/runrecord
+internal/cli/cmd
 internal/engine/host/door
 internal/app/statusread
 internal/engine/host/process

@@ -12,9 +12,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -89,7 +86,7 @@ type Nudges map[string]int
 // is with a person now, "" when it is not; each nudge is said through say.
 func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
 	_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
-	for _, line := range lifecycle.NudgeIdle(d, project, running, n, withYou) {
+	for _, line := range nudgeIdle(d, project, running, n, withYou) {
 		say("%s", line)
 	}
 }
@@ -101,14 +98,20 @@ func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project st
 type Outside struct {
 	Notifier spec.Notifier
 	Waits    spec.WaitRecord
-	Notices  spec.Notices
-	Notify   *formation.Notify
+	// Events is given each line a round's notices record, as well as the spool;
+	// nil gives it none.
+	Events spec.EngineEvents
+	// Notices are the fleet's notice rows, which skein-engine keeps: who
+	// was told what. Notify is the roster's [notify], which routes a
+	// finding to a person.
+	Notices spec.Notices
+	Notify  *formation.Notify
 }
 
 // Watch is a round's watch step: each finding told to its lead and its
 // senders and, where to.Notify routes it, to a person, once per episode as
 // to.Notices remember, so a long wait is not told again each round.
 func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
-	return watch.Round(ctx, project, findings, watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits,
-		Post: inbox.Post, Record: spool.Append, Notices: to.Notices, Notify: to.Notify})
+	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify}
+	return watch.Round(ctx, project, findings, watch.Delivering(ctx, to.Events, deps))
 }

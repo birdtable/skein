@@ -10,7 +10,6 @@ import (
 
 	notices "github.com/birdtable/skein/internal/adapters/notice/fake"
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -40,9 +39,9 @@ func TestAFindingReachesAPersonOnlyByARoute(t *testing.T) {
 	state := isolate.TempDir(t)
 	now := t0.Add(20 * time.Minute)
 	push := &nfake.Fake{}
-	var posted []inbox.Note
+	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Dirs: paths.Dirs{State: state}, Now: func() time.Time { return now }, Notifier: push,
-		Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil }}
+		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Lead: "shop-lead", Operator: true, Detail: "x"}}
 	for range 2 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {

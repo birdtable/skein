@@ -10,6 +10,7 @@ package door
 // caller was told was not done.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ const (
 	workerGone = spec.EngineWaitMost + 25*time.Second
 	// holdFor is how long a Command, and what was done with it, is held for a
 	// caller that does not come back for it.
-	holdFor = 15 * time.Minute
+	holdFor = spec.EngineCommandHeld
 )
 
 // The Command call's refusals: an answer for a Command the engine never
@@ -51,6 +52,7 @@ type held struct {
 	at      time.Time
 	done    chan struct{}
 	applied spec.EngineApplied
+	ends    bool // the engine ends once this Command's answer is taken
 }
 
 // commands is the Commands the engine holds, by id and by fleet in the
@@ -63,11 +65,15 @@ type commands struct {
 	asked  map[string]time.Time
 	asking map[string]int
 	wake   map[string]chan struct{}
+	// stop ends the engine, nil where it takes no machine Command, and
+	// exitIn is how long after one it waits for the answer to be taken.
+	stop   func()
+	exitIn time.Duration
 }
 
 func newCommands(now func() time.Time) *commands {
 	return &commands{now: now, byID: map[string]*held{}, queue: map[string][]*held{},
-		asked: map[string]time.Time{}, asking: map[string]int{}, wake: map[string]chan struct{}{}}
+		asked: map[string]time.Time{}, asking: map[string]int{}, wake: map[string]chan struct{}{}, exitIn: machineExit}
 }
 
 // commandRoutes adds the Command call's four routes to mux, its Commands
@@ -82,7 +88,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			refuse(w, http.StatusBadRequest, errors.New("a Command names its command and the digest of its plan"))
 			return
 		}
-		id, err := c.take(m, owns(k, m.Fleet))
+		id, err := c.hold(m, k)
 		if err != nil {
 			refuse(w, http.StatusConflict, err)
 			return
@@ -100,9 +106,12 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			return
 		}
 		answer(w, http.StatusOK, h.applied)
+		if h.ends {
+			c.stop()
+		}
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
-		cmd, ok := c.next(r, r.URL.Query().Get("fleet"))
+		cmd, ok := c.next(r, r.URL.Query().Get(spec.EngineFleetQuery))
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return
@@ -125,10 +134,19 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 	})
 }
 
-// owns is whether k owns fleet.
-func owns(k Keeper, fleet string) bool {
+// hold takes m: the machine's Command, fleet "", as the engine's own
+// (machine.go), any other for its fleet's worker.
+func (c *commands) hold(m spec.EngineCommand, k Keeper) (string, error) {
+	if m.Fleet == "" {
+		return c.takeMachine(m, k.Owned())
+	}
+	return c.take(m, owns(k, m.Fleet, m.File))
+}
+
+// owns is whether k owns fleet, with the roster file, where one is named.
+func owns(k Keeper, fleet, file string) bool {
 	for _, f := range k.Owned() {
-		if f.Name == fleet {
+		if f.Name == fleet && (file == "" || f.File == file) {
 			return true
 		}
 	}
@@ -145,10 +163,8 @@ func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
 	c.expire(now)
 	c.forget(now)
 	switch {
-	case m.Fleet == "":
-		return "", fmt.Errorf("%w: this engine applies no machine Command", spec.ErrEngineNoWorker)
 	case !owned:
-		return "", fmt.Errorf("%w: it does not own %s", spec.ErrEngineNoWorker, m.Fleet)
+		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
 	case c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
