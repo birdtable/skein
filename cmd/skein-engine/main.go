@@ -36,6 +36,8 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
@@ -136,6 +138,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
+		Machine:   spool.LocalMachine(),
+		State:     d.State,
+		Inbox:     inbox.Port{},
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, errReplaced) {

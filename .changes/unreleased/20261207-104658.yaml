@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine fires the timers it keeps for agents on this machine every 2 seconds, including those that came due while it was down, which it says fired late and by how much. A note an agent's hook has not taken nudges the hook again until the session takes it. A kind of timer nothing on the machine fires yet is said once and kept.
+time: 2026-12-07T10:46:58.000000+01:00
