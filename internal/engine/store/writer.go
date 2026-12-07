@@ -60,8 +60,9 @@ func OpenWriter(ctx context.Context, path string) (*Writer, error) {
 	return start(ctx, s), nil
 }
 
-// OpenFleetWriter opens fleet's own database as OpenFleet does and starts
-// its one writer.
+// OpenFleetWriter opens fleet's own database as OpenFleet does, its live
+// tables made where missing, and starts its one writer: the way a role
+// writes a fleet's rows, every write made by the writer's goroutine.
 func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, error) {
 	s, err := OpenFleet(ctx, d, fleet)
 	if err != nil {

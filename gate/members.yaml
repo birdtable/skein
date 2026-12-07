@@ -57,6 +57,7 @@ members:
   - {id: smoke, tier: verify, kind: tests, run: smoke, cost: 90, weight: 2, os: [darwin, linux], net: false, page: true, after: [build], hold: [home, graph, agent, chat, replay, list, phone-home, phone-graph, phone-agent, phone-chat, phone-replay, phone-list], engines: [chromium]}
   - {id: journeys-chromium, tier: verify, kind: tests, run: journeys-chromium, cost: 120, weight: 2, os: [darwin, linux], net: false, page: true, after: [build], hold: [fonts, hostile, loading, matrix], engines: [chromium]}
   - {id: hook-p99, tier: verify, kind: tests, run: hook-p99, cost: 20, os: [darwin, linux], net: false}
+  - {id: hook-gate, tier: verify, kind: tests, run: hook-gate, cost: 20, os: [darwin, linux], net: false}
   # release: the fuzz targets briefly, the whole history's secrets, the archive, the full parity, the licences.
   - {id: fuzz, tier: release, kind: fuzz, run: fuzz, cost: 120, weight: 2, os: [darwin, linux, windows], net: false, proof: go}
   - {id: secrets-history, tier: release, kind: scan, run: secrets-history, cost: 30, os: [darwin, linux, windows], net: false}

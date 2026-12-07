@@ -52,6 +52,28 @@ func Judge(r Result, limit time.Duration, load string, cpus int) (string, int) {
 	return fmt.Sprintf("hook p99     %.2f ms, within the %.0f ms budget", r.P99MS, lim), 0
 }
 
+// JudgeBest holds r's best start to limit, whatever the load: the fastest of the runs is the one
+// a busy machine disturbs least, so a start over the limit in every run is the binary's own.
+func JudgeBest(r Result, limit time.Duration) (string, int) {
+	lim := float64(limit) / float64(time.Millisecond)
+	if r.MinMS > lim {
+		return fmt.Sprintf("hook best    %.2f ms of %d runs, over the %.1f ms budget", r.MinMS, r.Runs, lim), 1
+	}
+	return fmt.Sprintf("hook best    %.2f ms of %d runs, within the %.1f ms budget", r.MinMS, r.Runs, lim), 0
+}
+
+// JudgeSize holds the size of the file at bin to limit bytes, naming both.
+func JudgeSize(bin string, limit int64) (string, int) {
+	fi, err := os.Stat(bin)
+	if err != nil {
+		return fmt.Sprintf("hook size    unread: %v", err), 1
+	}
+	if fi.Size() > limit {
+		return fmt.Sprintf("hook size    %d bytes, over the %d byte budget (%s)", fi.Size(), limit, bin), 1
+	}
+	return fmt.Sprintf("hook size    %d bytes, within the %d byte budget", fi.Size(), limit), 0
+}
+
 // Peak is the largest of xs; 0 for none.
 func Peak(xs []int64) int64 {
 	var p int64
@@ -67,6 +89,7 @@ type Result struct {
 	Inits      int
 	InitMS     float64
 	MedianMS   float64
+	MinMS      float64 // the best of the runs: a loaded runner slows a start, never speeds one
 	P99MS      float64
 	PeakRSSKiB int64 // -1 where the system does not report it (Windows)
 }
@@ -77,6 +100,7 @@ func (r Result) String() string {
 	fmt.Fprintf(&b, "inits        %d\n", r.Inits)
 	fmt.Fprintf(&b, "init ms      %.2f\n", r.InitMS)
 	fmt.Fprintf(&b, "median ms    %.2f (of %d runs)\n", r.MedianMS, r.Runs)
+	fmt.Fprintf(&b, "best ms      %.2f\n", r.MinMS)
 	if r.PeakRSSKiB < 0 {
 		fmt.Fprintf(&b, "peak rss     unread on this system\n")
 	} else {
@@ -117,6 +141,7 @@ func Run(bin string, runs int, goos string, env ...string) (Result, error) {
 	}
 	res.MedianMS, res.PeakRSSKiB = Median(walls), Peak(rss)
 	res.P99MS = P99(walls)
+	res.MinMS = slices.Min(walls)
 	if len(rss) == 0 {
 		res.PeakRSSKiB = -1
 	}

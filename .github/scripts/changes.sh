@@ -90,16 +90,49 @@ elif [ "$docs" = false ]; then
   static=true
 fi
 
+# hookgate: the hook binary's size, C code and start (task run IDS=hook-gate). It runs when the
+# whole tree does (a drain, ci:full, a tree-wide change: go.mod and tools/ are in it) and when a
+# change touches cmd/, internal/hook/ (the hook's own code) or the page the binary embeds (site/
+# and its embed in internal/surfaces/view/web/).
+# A change to some other package the binary links moves its size too, and is caught on the drain.
+hookgate=$full
+if [ "$hookgate" = false ] && printf '%s\n' "$files" | grep -Eq '^(cmd/|internal/hook/|internal/surfaces/view/web/|site/)'; then
+  hookgate=true
+fi
+
+# The shards that have packages: all four on a whole-tree run, those that hold a share of the
+# selection otherwise (shard.sh), so a change that reaches one package runs one job and one that
+# reaches the repo's tests as well runs two.
+shards="[]"
+if [ "$full" = true ]; then
+  shards="[1,2,3,4]"
+elif [ "$test" = true ]; then
+  # a split that cannot be read runs all four, never none
+  shards=""
+  here=$(dirname "$0")
+  for n in 1 2 3 4; do
+    if ! got=$(SHARD=$n PKGS=$pkgs bash "$here/shard.sh"); then
+      echo "the shards could not be split: all run" >&2
+      shards=",1,2,3,4"
+      break
+    fi
+    if [ -n "$got" ]; then shards="$shards,$n"; fi
+  done
+  shards="[${shards#,}]"
+fi
+
 {
   echo "full=$full"
   echo "docs=$docs"
   echo "test=$test"
   echo "static=$static"
   echo "os=$os"
+  echo "hookgate=$hookgate"
   echo "pkgs=$pkgs"
   echo "race=$race"
+  echo "shards=$shards"
 } >>"$out"
 {
-  echo "changes: full=$full docs=$docs test=$test static=$static os=$os"
+  echo "changes: full=$full docs=$docs test=$test static=$static os=$os hookgate=$hookgate"
   echo "packages: ${pkgs:-none}"
 } >&2

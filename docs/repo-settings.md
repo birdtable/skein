@@ -11,7 +11,7 @@ Each test runs at the stage where it can find something:
 | Stage | What runs | Where |
 |---|---|---|
 | Commit and push | static checks of seconds, never a test | the hooks, on the machine that pushes |
-| A builder's pull request | `changes` reads the diff against the base; then `test`, one check over `shard` (go test of the packages the change reaches in one job, or on a tree-wide change in four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and `public-text` and skips the rest | `test.yml`, ubuntu |
+| A builder's pull request | `changes` reads the diff against the base; then `test`, one check over `shard` (go test in up to four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path: a tree-wide change runs all four, any other the shards that hold some of the packages it reaches (one package is one job; a change file adds the repo's own tests, which are another)) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and `public-text` and skips the rest | `test.yml`, ubuntu |
 | A drain's pull request | the same, and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when all three pass, `proved` records the tree | `test.yml`, ubuntu |
 | A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
@@ -68,7 +68,7 @@ Named `main`, on the default branch, active, with no one to bypass it.
 - **Required checks** (`required_status_checks`). The branch must be up to date
   with main before it merges (`strict_required_status_checks_policy`), so the tree the checks
   proved is the tree main gets, and `verdict` finds its proof:
-  - `test`
+  - `test` (it waits on `shard`, `race` and, where the change can move the hook binary, `hook-gate`)
   - `static`
   - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed)
   - `public-text / public-text`

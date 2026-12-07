@@ -300,7 +300,7 @@ tasks:
     desc: The verify tier's members, then their summary
     deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
-           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99]
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
   tier-release:
     desc: The release tier, every member of every tier; it needs FULL=1
@@ -309,7 +309,7 @@ tasks:
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
     deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
-           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, fuzz, secrets-history,
+           register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
     cmds: [{task: summary, vars: {TIER: release}}]
 
@@ -770,6 +770,20 @@ tasks:
             go build -o {{.OUT}}/hook-p99{{exeExt}} ./cmd/skein &&
             go run ./internal/tooling/hookbench -bin {{.OUT}}/hook-p99{{exeExt}} -runs 101 -p99-max 300ms
             -load "$({{.HATCH}} budget --load --window 1 || echo unread)" -cpus {{.LOAD}}
+
+  hook-gate:
+    desc: The hook binary, built as the release builds it with the page when task release-page made it, holds no C code, its size and its best start within their limits (hookbench)
+    vars: *tools
+    cmds:
+      - task: member
+        vars:
+          ID: hook-gate
+          CMD: >-
+            c=$(go list -deps -f '{{`{{if .CgoFiles}}{{.ImportPath}} {{end}}`}}' ./cmd/skein) &&
+            { [ -z "$c" ] || { echo "hook-gate: cmd/skein links packages with C files: $c" >&2; false; }; } &&
+            o=; [ ! -s {{shellQuote .PAGE}} ] || o=-overlay={{shellQuote .PAGE}};
+            CGO_ENABLED=0 go build -trimpath $o -ldflags "-s -w" -o {{.OUT}}/hook-gate{{exeExt}} ./cmd/skein &&
+            go run ./internal/tooling/hookbench -bin {{.OUT}}/hook-gate{{exeExt}} -runs 21 -best-max 50ms -size-max 34000000
 
   # release
   race:

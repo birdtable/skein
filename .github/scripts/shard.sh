@@ -1,22 +1,19 @@
 #!/usr/bin/env bash
-# The packages of one go test shard, as ./path, one a line (test.yml's shard job). Run from the
-# checkout with SHARD set to the shard's number. A pull request that is not tree-wide has the one
-# shard 0, which takes the packages the change reaches (PKGS). A whole-tree run splits the module's
-# packages: gate/shards.txt pins the slow ones, "<shard> <path>" a line, and the rest go by a
-# checksum of their path, so a new package lands in some shard without a list to edit.
+# The packages of one shard of the tests, as ./path, one a line (test.yml's shard jobs). Run from the
+# checkout with SHARD set to the shard's number. The packages are the module's, or when PKGS is set
+# (a pull request that is not tree-wide) the ones the change reaches, as ./path words. They split
+# the same way in both: gate/shards.txt pins the slow ones, "<shard> <path>" a line, and the rest go
+# by a checksum of their path, so a new package lands in some shard without a list to edit.
 # SHARDS is the count (4 when unset). SHARD_ALL, when set, is the package list in place of
-# `go list ./...`, one path under the module a line (the test's).
+# the module's own, one path under the module a line (the test's).
 set -euo pipefail
 
 shard=${SHARD:?SHARD is not set}
 shards=${SHARDS:-4}
 
-if [ "$shard" = 0 ]; then
-	printf '%s\n' ${PKGS:-} | grep . || true
-	exit 0
-fi
-
-if [ -n "${SHARD_ALL+x}" ]; then
+if [ -n "${PKGS:-}" ]; then
+	all=$(printf '%s\n' $PKGS | sed -e 's|^\./||')
+elif [ -n "${SHARD_ALL+x}" ]; then
 	all=$SHARD_ALL
 else
 	module=$(go list -m)

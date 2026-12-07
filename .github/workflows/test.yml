@@ -78,8 +78,10 @@ jobs:
       test: ${{ steps.what.outputs.test }}
       static: ${{ steps.what.outputs.static }}
       os: ${{ steps.what.outputs.os }}
+      hookgate: ${{ steps.what.outputs.hookgate }}
       pkgs: ${{ steps.what.outputs.pkgs }}
       race: ${{ steps.what.outputs.race }}
+      shards: ${{ steps.what.outputs.shards }}
     defaults:
       run:
         shell: bash
@@ -95,6 +97,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: ./.github/actions/go-cache
+
       # The base's own commit is the one the change is read against: the pull request's base, or
       # the merge queue's. The selection reads files that, changed, run the whole tree.
       - name: what the change needs
@@ -108,7 +112,8 @@ jobs:
 
   # go test, in shards on a whole-tree run (.github/scripts/shard.sh: gate/shards.txt pins the slow
   # packages, the rest go by a checksum of the path), side by side with the race list. A pull request
-  # that is not tree-wide runs the packages it reaches in the one shard 0.
+  # that is not tree-wide splits the packages it reaches the same way and runs the shards that hold
+  # some (changes.sh's `shards`): a change that reaches one package is one job.
   shard:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
     needs: [changes]
@@ -118,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1,2,3,4]' || '[0]') }}
+        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
     defaults:
       run:
         shell: bash
@@ -193,18 +198,56 @@ jobs:
 
   # The one check that stands for the tests: red when a shard or the race run is, skipped when the
   # change needs no test. proved and the branch rules name it, not the shards.
+  # The hook binary, built as the release builds it with its page, held to no C code, a size and a
+  # best start (the Taskfile's hook-gate, so the numbers live in one place). It is a need of `test`,
+  # the one check, so there is no second name for the branch rules.
+  hook-gate:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.hookgate == 'true' }}
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+
+      # the page the release's binary embeds, so the size is the release's
+      - name: Build the page
+        run: go tool -modfile=tools/task.mod task release-page
+
+      - name: the hook gate
+        run: go tool -modfile=tools/task.mod task run IDS=hook-gate
+
   test:
     if: ${{ !github.event.repository.private && !cancelled() && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
-    needs: [changes, shard, race]
+    needs: [changes, shard, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
       - name: every shard and the race run
         env:
           RESULTS: ${{ needs.shard.result }} ${{ needs.race.result }}
+          HOOK: ${{ needs.hook-gate.result }}
         run: |
-          echo "shard and race: $RESULTS"
+          echo "shard and race: $RESULTS; hook gate: $HOOK"
           case " $RESULTS " in *failure*|*cancelled*|*skipped*) exit 1;; esac
+          # the hook gate is skipped where the change cannot move the hook binary
+          case "$HOOK" in failure|cancelled) exit 1;; esac
 
   # A change to documents alone: the tests that read them, and public-text's check, which is its own
   # workflow. test, static and proof are skipped.
@@ -562,13 +605,17 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # Fill both caches: every module, then every package and test binary built once.
+      # Fill both caches: every module, then every package and test binary built once, and the
+      # programs the changes job runs.
       - name: fill the caches
         run: |
           go mod download
           go build ./...
           go vet ./...
           go test -count=1 -run '^$' ./...
+          # the selection's own programs (changes job): built here so a pull request restores them
+          go tool -n -modfile=tools/task.mod task
+          go tool -n -modfile=tools/gta.mod gta
 
       - uses: ./.github/actions/go-cache
         with:

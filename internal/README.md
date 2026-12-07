@@ -49,7 +49,8 @@ If you're looking for something, start here.
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
-                 waiting at once in one transaction, a failed write failing alone
+                 waiting at once in one transaction, a failed write failing alone. fleet.go
+                 puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
