@@ -103,8 +103,9 @@ func walk(t *testing.T, folders, ignores []string) (string, int) {
 // vars' go list and gta walk it too. deps: [web-install] cannot order the walks a
 // task's sh: vars make, which go-task runs before its deps, so go.mod ignores the
 // folders: go never opens an ignored one. Every folder with a package-lock.json,
-// every folder the Taskfile runs npm or node in, and goreleaser's dist, which
-// smoke-install's --clean rewrites in the release tier, is ignored; go list ./... in
+// every folder the Taskfile runs npm or node in, goreleaser's dist, which
+// smoke-install's --clean rewrites in the release tier, and dist, where release-package
+// writes, is ignored, by go.mod or by a name go never walks (a leading dot); go list ./... in
 // a module whose go.mod ignores them, each holding a node_modules go cannot open,
 // passes. The control drops each ignore of such a folder in turn, and go list fails on
 // its folder; a folder go.mod ignores for another reason has no node_modules to show.
@@ -125,11 +126,15 @@ func TestNoGoWalkOverTheModuleReadsAFolderNpmWrites(t *testing.T) {
 	if m := regexp.MustCompile(`(?m)^dist: *(\S+)`).FindStringSubmatch(read(t, ".goreleaser.yaml")); m != nil {
 		dist = strings.TrimPrefix(m[1], "./")
 	}
-	folders = append(folders, dist)
+	folders = append(folders, dist, "dist")
 	if !slices.Contains(folders, "site") || !slices.Contains(folders, "e2e") {
 		t.Fatalf("the folders npm writes are %q, without site and e2e: update nodeFolders", folders)
 	}
 	ignored := func(f string) bool {
+		// go skips a folder whose name starts with a dot or an underscore, whatever go.mod says
+		if slices.ContainsFunc(strings.Split(f, "/"), func(e string) bool { return strings.HasPrefix(e, ".") || strings.HasPrefix(e, "_") }) {
+			return true
+		}
 		return slices.ContainsFunc(ignores, func(i string) bool { return f == i || strings.HasPrefix(f, i+"/") })
 	}
 	for _, f := range folders {

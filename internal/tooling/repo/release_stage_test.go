@@ -9,12 +9,14 @@ import (
 // The release runs no test again and publishes only a tree a drain proved, built twice to the
 // same bytes and installed on Linux and macOS (#3574).
 // verdict asks for the tree's proved-tree artifact from a green drain run of this repo's test.yml
-// before anything is built; engine builds skein-engine on each system's runner twice, one pass for
-// build and one for rebuild; build and rebuild each build the tag, rebuild with no token minted;
-// install runs each system's own archive into a fresh home and asks for the smoke's PASS by name;
-// publish, the one job whose token writes, builds nothing and publishes only when the two
-// checksums.txt are the same. .goreleaser.yaml builds with no path of the runner and the commit's
-// time, in the binary and in every file of the archive, so two builds can be the same.
+// before anything is built; build builds both programs for each target on that target's own
+// runner, twice, on the same runner label, with no token minted; compare holds each program to
+// its second build, byte for byte; package makes each pass's archives and packages, the rebuild
+// pass handing its checksums.txt on; install runs each system's own archive into a fresh home and
+// asks for the smoke's PASS by name; publish, the one job whose token writes, builds nothing and
+// publishes only when the two checksums.txt are the same. .goreleaser.yaml builds with no path of
+// the runner and the commit's time, and the packaging gives every file the commit's time, so two
+// builds can be the same.
 //
 // What it costs when this fails: a tag whose tree nothing proved is published, what is published
 // is not what the tag builds, or an archive that does not run on a Mac goes out.
@@ -28,8 +30,8 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	for job, want := range map[string]string{
-		"verdict": "guard", "engine": "[guard, verdict]", "build": "[guard, verdict, engine]", "rebuild": "[guard, verdict, engine]",
-		"install": "[guard, build]", "publish": "[guard, build, rebuild, install]",
+		"verdict": "guard", "build": "[guard, verdict]", "package": "[guard, build]", "compare": "[guard, build]",
+		"install": "[guard, package]", "publish": "[guard, package, compare, install]",
 	} {
 		if got := ciKey(jobs[job], "needs"); got != want {
 			t.Errorf("release.yml's %s needs %q, want %q", job, got, want)
@@ -40,6 +42,9 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		if job != "publish" && !strings.Contains(block, "      contents: read") {
 			t.Errorf("release.yml's %s does not read contents alone: only publish writes", job)
 		}
+		if job != "publish" && strings.Contains(block, "secrets.") {
+			t.Errorf("release.yml's %s holds a secret: only publish writes", job)
+		}
 	}
 	verdict := strings.Join(jobs["verdict"], "\n")
 	for _, want := range []string{"actions: read", "name=proved-tree-$tree", `.path == ".github/workflows/test.yml"`, `.head_repository.full_name == $repo`, `.conclusion == "success"`, `startswith("drain-")`, "exit 1"} {
@@ -47,12 +52,25 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 			t.Errorf("release.yml's verdict lacks %q", want)
 		}
 	}
-	rebuild := strings.Join(jobs["rebuild"], "\n")
-	if strings.Contains(rebuild, "secrets.") {
-		t.Error("release.yml's rebuild holds a secret: it builds with a token that only reads")
+	// each target's two builds on one runner label, so the C toolchain is the same for both
+	build := strings.Join(jobs["build"], "\n")
+	for _, want := range []string{"pass: [build, rebuild]", "{target: linux_amd64, os: ubuntu-24.04}", "{target: linux_arm64, os: ubuntu-24.04-arm}",
+		"{target: darwin_amd64, os: macos-15-intel}", "{target: darwin_arm64, os: macos-15}", "SKEIN_PAGE_BUILT: '1'", "task release-build", "name: bin-${{ matrix.pass }}-${{ matrix.target }}"} {
+		if !strings.Contains(build, want) {
+			t.Errorf("release.yml's build lacks %q", want)
+		}
 	}
-	if !strings.Contains(rebuild, "SKEIN_PAGE_BUILT: '1'") || !strings.Contains(rebuild, "name: release-rebuild") {
-		t.Error("release.yml's rebuild does not build with the page it built, or does not hand its checksums.txt on")
+	compare := strings.Join(jobs["compare"], "\n")
+	for _, want := range []string{"for t in linux_amd64 linux_arm64 darwin_amd64 darwin_arm64; do", "for p in skein skein-engine; do", `cmp "bins/bin-build-$t/$t/$p" "bins/bin-rebuild-$t/$t/$p"`, `exit "$bad"`} {
+		if !strings.Contains(compare, want) {
+			t.Errorf("release.yml's compare lacks %q: a program built twice may differ unseen", want)
+		}
+	}
+	pkg := strings.Join(jobs["package"], "\n")
+	for _, want := range []string{"pattern: bin-${{ matrix.pass }}-*", "task run IDS=licences", "task release-package", "name: release-dist", "name: release-rebuild"} {
+		if !strings.Contains(pkg, want) {
+			t.Errorf("release.yml's package lacks %q", want)
+		}
 	}
 	install := strings.Join(jobs["install"], "\n")
 	for _, want := range []string{"- os: ubuntu-latest\n            archive: linux_amd64", "- os: macos-latest\n            archive: darwin_arm64", "^--- PASS: TestTheReleaseArchiveRunsInAFreshHome "} {
@@ -71,24 +89,21 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	g := readRepoFile(t, ".goreleaser.yaml")
-	for _, want := range []string{"      - -trimpath\n", "    mod_timestamp: '{{ .CommitTimestamp }}'\n", "    builds_info:\n      mtime: '{{ .CommitDate }}'\n"} {
-		if !strings.Contains(g, want) {
-			t.Errorf(".goreleaser.yaml lacks %q: two builds of a tag would differ", strings.TrimSpace(want))
+	for want, n := range map[string]int{"      - -trimpath\n": 2, "    mod_timestamp: '{{ .CommitTimestamp }}'\n": 2} {
+		if got := strings.Count(g, want); got != n {
+			t.Errorf(".goreleaser.yaml has %q %d times, want once in each of its %d builds: two builds of a tag would differ", strings.TrimSpace(want), got, n)
 		}
 	}
-	files := archiveFiles([]byte(g))
-	if n := len(regexp.MustCompile(`(?m)^[ \t]+- \{src: .*\binfo: \{[^}]*\bmtime: '\{\{ \.CommitDate \}\}'`).FindAllString(g, -1)); len(files) == 0 || n != len(files) {
-		t.Errorf("%d of the archive's %d files take the commit's time: two builds of a tag would differ", n, len(files))
+	for _, key := range []string{"archives", "nfpms", "release", "checksum"} {
+		if regexp.MustCompile(`(?m)^` + key + `:`).MatchString(g) {
+			t.Errorf(".goreleaser.yaml has %s: GoReleaser builds the programs alone, and the packaging job makes the rest", key)
+		}
 	}
-	// skein-engine is built outside GoReleaser, on each system's runner, twice: with no path of the
-	// runner in it, no symbols, and only the commit's own stamp, so the two passes are the same bytes
-	tf := readRepoFile(t, "Taskfile.yml")
-	if want := `go build -trimpath -ldflags "-s -w`; !strings.Contains(tf[strings.Index(tf, "\n  release-engine:\n"):], want) {
-		t.Errorf("the Taskfile's release-engine lacks %q: the engine's two builds would differ", want)
-	}
-	for _, pass := range []string{"pattern: engine-build-*", "pattern: engine-rebuild-*"} {
-		if !strings.Contains(wf, pass) {
-			t.Errorf("release.yml does not join %s: build and rebuild would carry the same pass's engines", pass)
+	// the packaging gives every file of the archives and packages the commit's time
+	task := releasePackageTask(readRepoFile(t, "Taskfile.yml"))
+	for _, want := range []string{"AT: {sh: git log -1 --format=%ct}", "package .tools/release/bin dist {{.VERSION}} {{.AT}}", "SOURCE_DATE_EPOCH={{.AT}}"} {
+		if !strings.Contains(task, want) {
+			t.Errorf("release-package lacks %q: two packagings of a tag would differ", want)
 		}
 	}
 }

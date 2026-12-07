@@ -63,7 +63,6 @@ docs/register/G-481.md	the watch	1
 docs/register/G-601.md	the watch	2
 docs/register/G-616.md	runner	4
 docs/register/G-626.md	runner	1
-docs/releasing.md	runner	2
 docs/testing.md	runner	2
 docs/wsl.md	the watch	2
 internal/README.md	runner	1

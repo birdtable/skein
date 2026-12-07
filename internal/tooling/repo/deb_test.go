@@ -1,103 +1,103 @@
 package repo
 
 import (
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
 	"testing"
 )
 
-// nfpmsStanza is the text of .goreleaser.yaml's nfpms: section, up to the next top-level key.
-func nfpmsStanza(cfg string) string {
-	var out []string
-	in := false
-	for line := range strings.Lines(cfg) {
-		if line != "" && line[0] != ' ' && line[0] != '#' && line[0] != '\n' {
-			in = strings.HasPrefix(line, "nfpms:")
-			continue
-		}
-		if in {
-			out = append(out, line)
-		}
+// releasePackageTask is the text of the Taskfile's release-package task, up to the next task.
+func releasePackageTask(taskfile string) string {
+	_, rest, ok := strings.Cut(taskfile, "\n  release-package:\n")
+	if !ok {
+		return ""
 	}
-	return strings.Join(out, "")
+	if end := regexp.MustCompile(`(?m)^  [\w-]+:\n`).FindStringIndex(rest); end != nil {
+		rest = rest[:end[0]]
+	}
+	return rest
 }
 
-// debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
-// for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
-// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine and the licence, or anything under
-// /etc or /lib/systemd.
-func debContentsFaults(cfg string) []string {
-	st := nfpmsStanza(cfg)
-	if st == "" {
-		return []string{".goreleaser.yaml has no nfpms, so no deb or rpm is built"}
-	}
+// debContentsFaults is what a package built from nfpm, nfpm.yaml, by task, the Taskfile's
+// release-package, would get wrong: not a deb and an rpm, not for both Linux arches, a file other
+// than /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine and the licence, or anything
+// under /etc or /lib/systemd.
+func debContentsFaults(nfpm, task string) []string {
 	var out []string
-	formats := regexp.MustCompile(`(?m)^    formats:\s*\[(.*)\]`).FindStringSubmatch(st)
-	if formats == nil {
-		out = append(out, "nfpms names no formats")
-	} else if f := list(formats[1]); !slices.Contains(f, "deb") || !slices.Contains(f, "rpm") {
-		out = append(out, "nfpms formats are "+formats[1]+", not deb and rpm")
+	if task == "" {
+		return []string{"the Taskfile has no release-package, so no deb or rpm is built"}
 	}
-	for _, b := range releaseBuilds(cfg) {
-		if b.main == "./cmd/skein" && (!slices.Contains(b.goos, "linux") || !slices.Contains(b.goarch, "amd64") || !slices.Contains(b.goarch, "arm64")) {
-			out = append(out, "the skein build is not for linux on amd64 and arm64, so the packages are not")
+	if !strings.Contains(task, "for p in deb rpm; do") {
+		out = append(out, "release-package does not make both a deb and an rpm")
+	}
+	if !strings.Contains(task, "- for: [amd64, arm64]") {
+		out = append(out, "release-package does not package both Linux arches")
+	}
+	for _, want := range []string{"arch: ${ARCH}", "platform: linux"} {
+		if !regexp.MustCompile(`(?m)^` + regexp.QuoteMeta(want) + `$`).MatchString(nfpm) {
+			out = append(out, "nfpm.yaml lacks "+want)
 		}
 	}
-	dsts := map[string]bool{"/usr/bin/skein-hook": false, "/usr/bin/skein-engine": false}
-	for _, m := range regexp.MustCompile(`dst:\s*([^,}\s]+)`).FindAllStringSubmatch(st, -1) {
-		d := m[1]
+	srcs := map[string]string{"/usr/bin/skein": "skein", "/usr/bin/skein-hook": "skein", "/usr/bin/skein-engine": "skein-engine", "/usr/share/doc/skein/LICENSE": "../../../../LICENSE"}
+	seen := map[string]bool{}
+	for _, m := range regexp.MustCompile(`(?m)^  - src: (\S+)\n    dst: (\S+)$`).FindAllStringSubmatch(nfpm, -1) {
+		src, d := m[1], m[2]
+		want, known := srcs[d]
 		switch {
 		case strings.HasPrefix(d, "/etc") || strings.HasPrefix(d, "/lib/systemd") || strings.HasPrefix(d, "/usr/lib/systemd"):
-			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein setup writes the user's (R6)")
-		case d == "/usr/bin/skein-hook" || d == "/usr/bin/skein-engine":
-			dsts[d] = true
-		case d == "/usr/share/doc/skein/LICENSE":
-			dsts[d] = true
+			out = append(out, "nfpm.yaml puts "+d+" in the package: no unit or config, skein setup writes the user's (R6)")
+		case !known:
+			out = append(out, "nfpm.yaml puts "+d+" in the package, which holds only skein, skein-hook, skein-engine and the licence")
+		case src != want:
+			out = append(out, "nfpm.yaml puts "+src+" at "+d+", want "+want)
 		default:
-			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine and the licence")
+			seen[d] = true
 		}
 	}
-	for _, want := range []string{"/usr/bin/skein-hook", "/usr/bin/skein-engine", "/usr/share/doc/skein/LICENSE"} {
-		if !dsts[want] {
-			out = append(out, "nfpms does not put "+want+" in the package")
+	for _, d := range slices.Sorted(maps.Keys(srcs)) {
+		if !seen[d] {
+			out = append(out, "nfpm.yaml does not put "+d+" in the package")
 		}
-	}
-	if !regexp.MustCompile(`(?m)^    bindir:\s*/usr/bin\s*$`).MatchString(st) {
-		out = append(out, "nfpms bindir is not /usr/bin, so skein is not /usr/bin/skein")
 	}
 	return out
 }
 
 // #2746: the release's Linux packages hold skein, skein-hook, skein-engine and the licence, for
-// amd64 and arm64 in both formats, and no unit file or anything under /etc (R6). This holds the
-// config as data; that the built packages carry skein-engine is what task release-carries holds in
-// the release and its dry run. The plants: a systemd unit added to the contents, the rpm taken out,
-// a config file under /etc, the licence taken out, and skein-engine taken out.
+// amd64 and arm64 in both formats, and no unit file or anything under /etc (R6). This holds
+// nfpm.yaml and release-package as data; that each package is made from both programs is gate
+// package's refusal of a target without them, before nfpm runs. The plants: a systemd unit added
+// to the contents, the rpm taken out, a config file under /etc, the licence taken out, and
+// skein-engine taken out.
 //
 // What it costs when this fails: a package installs a unit or a config as root, or leaves out the
-// hook binary or the licence a download must carry.
+// hook binary, skein-engine or the licence a download must carry.
 func TestDebContents(t *testing.T) {
 	t.Parallel()
-	cfg := readRepoFile(t, ".goreleaser.yaml")
-	for _, f := range debContentsFaults(cfg) {
+	nfpm, task := readRepoFile(t, "nfpm.yaml"), releasePackageTask(readRepoFile(t, "Taskfile.yml"))
+	for _, f := range debContentsFaults(nfpm, task) {
 		t.Error(f)
 	}
-	plant := func(name, from, to, want string) {
+	plant := func(name string, inTask bool, from, to, want string) {
 		t.Helper()
-		bad := strings.Replace(cfg, from, to, 1)
-		if bad == cfg {
-			t.Fatalf("%s: the plant took nothing out: nfpms is not written as this test expects", name)
+		n, k := nfpm, task
+		if inTask {
+			k = strings.Replace(task, from, to, 1)
+		} else {
+			n = strings.Replace(nfpm, from, to, 1)
 		}
-		if f := debContentsFaults(bad); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, want) }) {
+		if n == nfpm && k == task {
+			t.Fatalf("%s: the plant took nothing out: nfpm.yaml or release-package is not written as this test expects", name)
+		}
+		if f := debContentsFaults(n, k); !slices.ContainsFunc(f, func(s string) bool { return strings.Contains(s, want) }) {
 			t.Errorf("%s passed: %v", name, f)
 		}
 	}
-	unit := "      - {src: LICENSE, dst: /usr/share/doc/skein/LICENSE}\n"
-	plant("a systemd unit", unit, unit+"      - {src: skein.service, dst: /lib/systemd/system/skein.service}\n", "/lib/systemd")
-	plant("a config under /etc", unit, unit+"      - {src: skein.toml, dst: /etc/skein/skein.toml}\n", "/etc/skein")
-	plant("no rpm", "formats: [deb, rpm]", "formats: [deb]", "not deb and rpm")
-	plant("no licence", unit, "", "LICENSE")
-	engine := "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-engine', dst: /usr/bin/skein-engine, file_info: {mode: 0755}}\n"
-	plant("no skein-engine", engine, "", "/usr/bin/skein-engine")
+	licence := "  - src: ../../../../LICENSE\n    dst: /usr/share/doc/skein/LICENSE\n"
+	plant("a systemd unit", false, licence, licence+"  - src: skein.service\n    dst: /lib/systemd/system/skein.service\n", "/lib/systemd")
+	plant("a config under /etc", false, licence, licence+"  - src: skein.toml\n    dst: /etc/skein/skein.toml\n", "/etc/skein")
+	plant("no rpm", true, "for p in deb rpm; do", "for p in deb; do", "a deb and an rpm")
+	plant("no licence", false, licence, "", "LICENSE")
+	plant("no skein-engine", false, "  - src: skein-engine\n    dst: /usr/bin/skein-engine\n", "", "/usr/bin/skein-engine")
 }

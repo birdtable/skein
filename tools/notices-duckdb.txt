@@ -1,4 +1,4 @@
-DuckDB's library, for skein-engine, from github.com/duckdb/duckdb-go-bindings v0.20001.0 (DuckDB v2.0.1, built from
+DuckDB's library, for skein-engine, from go.duckdb.org/libduckdb v0.20001.0 for each target (DuckDB v2.0.1, built from
 duckdb/duckdb at 8d78114e90a53823803660bf821f6073ac87da8c), carries DuckDB and code of other projects. Below is each licence
 file DuckDB's source holds at that commit for what the library is built from, as written there, with each email
 address left out.

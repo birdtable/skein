@@ -189,6 +189,8 @@ func workflowRun(t *testing.T, name string) string {
 				return strings.Join(run, "\n")
 			case trim == "run: |":
 				in = true
+			case !in && strings.HasPrefix(trim, "run: "):
+				return strings.TrimPrefix(trim, "run: ")
 			case in && (l == "" || strings.HasPrefix(l, "          ")):
 				run = append(run, strings.TrimPrefix(l, "          "))
 			case in:
@@ -396,36 +398,41 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 			t.Errorf("release.yml:%d: %s: with no credential kept, the job fetches nothing", i+1, strings.TrimSpace(l))
 		}
 	}
-	if checkouts != 7 || gos != 5 {
-		t.Errorf("%d checkouts and %d setup-go steps, want a checkout in each of the seven jobs and setup-go in the guard, engine, build, rebuild and install", checkouts, gos)
+	if checkouts != 6 || gos != 4 {
+		t.Errorf("%d checkouts and %d setup-go steps, want a checkout in each job but compare, which reads only the builds, and setup-go in the guard, build, package and install", checkouts, gos)
 	}
 
 }
 
-// #3457: GoReleaser builds and publishes nothing itself (--skip=publish): the workflow holds the
-// archives to checksums.txt and runs one before it publishes them. Every archive carries LICENSE,
-// NOTICE and THIRD_PARTY_NOTICES, which the licences member writes before the build, and every job has
-// a time limit.
+// #3457: GoReleaser builds the programs and publishes nothing (goreleaser build, never release): the
+// workflow packages them, holds the archives to checksums.txt and runs one before it publishes
+// them. Every archive carries LICENSE, NOTICE and THIRD_PARTY_NOTICES, which the licences member
+// writes before the packaging, and every job has a time limit.
 //
 // What it costs when this fails: a release is published before its archives are checked, or an
 // archive ships without the licences of what it links, or a stuck job runs for six hours.
 func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 	t.Parallel()
 	root := filepath.Join("..", "..", "..")
-	g, err := os.ReadFile(filepath.Join(root, ".goreleaser.yaml"))
+	pkg, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(packageSource)))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "    - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences\n"; !strings.Contains(string(g), want) {
-		t.Errorf(".goreleaser.yaml lacks %q", want)
+	if files, want := archiveFiles(pkg), []string{"skein", "skein-engine", "CHANGELOG.md", "LICENSE", "NOTICE", "README.md", "THIRD_PARTY_NOTICES"}; !slices.Equal(files, want) {
+		t.Errorf("the release's archives (gate package) carry %v, want %v", files, want)
 	}
-	if files, want := archiveFiles(g), []string{"README.md", "CHANGELOG.md", "LICENSE", "NOTICE", "THIRD_PARTY_NOTICES", ".tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*"}; !slices.Equal(files, want) {
-		t.Errorf(".goreleaser.yaml's archives carry %v, want %v", files, want)
+	tf, err := os.ReadFile(filepath.Join(root, "Taskfile.yml"))
+	if err != nil {
+		t.Fatal(err)
 	}
-	for _, step := range []string{"Build", "Build again"} {
-		if build := workflowRun(t, step); !strings.Contains(build, "release --clean --skip=publish") {
-			t.Errorf("GoReleaser may publish in %s, before the archives are checked:\n%s", step, build)
-		}
+	if !strings.Contains(string(tf), "goreleaser{{exeExt}} build --single-target --clean") {
+		t.Error("the Taskfile's release-build does not run goreleaser build --single-target: GoReleaser may publish, or cross-build the cgo engine")
+	}
+	if build := workflowRun(t, "Build"); !strings.Contains(build, "task release-build") || strings.Contains(build, "goreleaser release") {
+		t.Errorf("the release's Build does not build with task release-build alone, before the archives are checked:\n%s", build)
+	}
+	if pack := workflowRun(t, "Package"); !strings.Contains(pack, "task run IDS=licences\n") || strings.Index(pack, "IDS=licences") > strings.Index(pack, "task release-package") {
+		t.Errorf("the release's Package does not write THIRD_PARTY_NOTICES before it packages:\n%s", pack)
 	}
 	check := workflowRun(t, "The archives hold and one runs")
 	for _, want := range []string{"hatch release check --dist dist", `--run "skein_${v}_linux_amd64.tar.gz=skein"`, "-- version"} {
@@ -433,7 +440,7 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("the archive check lacks %q:\n%s", want, check)
 		}
 	}
-	// GoReleaser's nfpm block makes a .deb and an .rpm for each Linux arch and lists them in
+	// release-package's nfpm makes a .deb and an .rpm for each Linux arch and lists them in
 	// checksums.txt, so the check names each one (a line it does not name is red), holds any
 	// package in dist to a line, and the upload and the publish carry them
 	for _, ext := range []string{"deb", "rpm"} {
@@ -455,14 +462,9 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 			t.Errorf("release.yml does not upload and publish %s once each", want)
 		}
 	}
-	// GoReleaser joins the engine jobs' skein-engine into the archives and packages, and build
-	// holds each one to carrying it before anything is uploaded
-	if !strings.Contains(string(wf), "      - name: Every archive and package carries skein-engine\n        run: go tool -modfile=tools/task.mod task release-carries\n") {
-		t.Error("release.yml's build does not hold every archive and package to carrying skein-engine (task release-carries)")
-	}
 	jobs := regexp.MustCompile(`(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)`).FindAllStringSubmatch(string(wf[strings.Index(string(wf), "\njobs:\n"):]), -1)
 	if len(jobs) != 7 {
-		t.Errorf("%d jobs, want the guard, verdict, engine, build, rebuild, install and publish", len(jobs))
+		t.Errorf("%d jobs, want the guard, verdict, build, package, compare, install and publish", len(jobs))
 	}
 	for _, j := range jobs {
 		if !regexp.MustCompile(`(?m)^    timeout-minutes: \d+$`).MatchString(j[2]) {
@@ -543,7 +545,7 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 	noticed := func(mod string) bool {
 		return slices.ContainsFunc(heads, func(h []string) bool { return h[1] == mod || strings.HasPrefix(h[1], mod+"/") })
 	}
-	// skein is built without cgo and skein-engine with it (task release-engine), so each is read
+	// skein is built without cgo and skein-engine with it (task release-build), so each is read
 	// as it is built: with cgo, the files that link DuckDB's library are read once the engine reaches them
 	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=1"}
 	for _, target := range want {

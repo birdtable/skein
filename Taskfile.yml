@@ -25,9 +25,9 @@ vars:
   # members with ROOT the clone (the tools and the helper) and the rest in its own folder.
   ROOT: '{{.TASKFILE_DIR}}'
   # A run inside another's names its own folder in its environment (SKEIN_GATE_DIR; a command
-  # line's var is not seen here): goreleaser's before hook runs task run IDS=licences inside
-  # smoke-install, and its reset emptied .tools/gate under the run that started it, taking
-  # smoke-install's start note and every result written so far.
+  # line's var is not seen here): smoke-install runs task run IDS=licences inside itself, and a
+  # reset of .tools/gate under the run that started it would take smoke-install's start note and
+  # every result written so far, as goreleaser's before hook once did.
   OUT: '{{.ROOT}}/.tools/{{default "gate" .SKEIN_GATE_DIR}}'
   BUDGETS: '{{.ROOT}}/gate/budgets.yaml'
   MEMBERS: '{{.ROOT}}/gate/members.yaml'
@@ -836,10 +836,10 @@ tasks:
           c=$(git rev-parse --short=7 HEAD) && { git diff --quiet -- site internal/surfaces/view/web 2>/dev/null && echo "$c" || echo "$c+changes"; }
     cmds: ['{{.GATE}} parity-stamp write {{.COMPARISONS}} {{shellQuote .COMMIT}}']
   # Each of the two programs a release carries, on each target: skein as it is built, without cgo,
-  # and skein-engine with cgo, as task release-engine builds it, so go-licenses reads the files that
-  # link DuckDB's library once the engine reaches them. What that library holds of other projects
-  # no module shows, so tools/notices-duckdb.txt, DuckDB's own licence files at the version go.mod
-  # links, is appended.
+  # and skein-engine with cgo, as the release builds it, so go-licenses reads the files that link
+  # DuckDB's library for that target. What that library holds of other projects no module shows, so
+  # tools/notices-duckdb.txt, DuckDB's own licence files at the libduckdb version go.mod links, is
+  # appended.
   licences:
     desc: The licences of every module skein and skein-engine link, on each target, against the list, and THIRD_PARTY_NOTICES
     vars:
@@ -868,8 +868,8 @@ tasks:
     status: ['{{.HATCH}} tools check --platform {{OS}}/{{ARCH}} goreleaser']
     cmds: ['{{.HATCH}} tools fetch --platform {{OS}}/{{ARCH}} goreleaser']
   smoke-install:
-    desc: The release archive, built as a snapshot, unpacked and run in a home of its own, its page served (Part of #3464, B-719)
-    deps: [goreleaser-bin, build]
+    desc: This system's release archive, built as a snapshot, unpacked and run in a home of its own, its page served (Part of #3464, B-719)
+    deps: [goreleaser-bin, gate-bin, build]
     vars: *tools
     cmds:
       - task: member
@@ -877,8 +877,10 @@ tasks:
           ID: smoke-install
           JSON: '1'
           CMD: >-
-            SKEIN_PAGE_BUILT=1 {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} release --snapshot --skip=publish,nfpm --clean &&
-            a=$(echo {{.ROOT}}/dist/skein_*_{{OS}}_{{ARCH}}.tar.gz) && [ -f "$a" ] &&
+            SKEIN_PAGE_BUILT=1 {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} build --single-target --snapshot --clean &&
+            env SKEIN_GATE_DIR=gate-smoke go tool -modfile=tools/task.mod task run IDS=licences &&
+            {{.GATE}} package .tools/release/build {{.OUT}}/smoke 0.0.0-snapshot "$(git log -1 --format=%ct)" {{OS}}_{{ARCH}} &&
+            a={{.OUT}}/smoke/skein_0.0.0-snapshot_{{OS}}_{{ARCH}}.tar.gz &&
             SKEIN_SMOKE_ARCHIVE=$a {{.HATCH}} tests --timeout 120s --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL
             --json {{.OUT}}/smoke-install.json -count=1 -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance
 
@@ -966,46 +968,37 @@ tasks:
         before a token is in the git config, never beside one" >&2; exit 1{{else}}{{.G}} node "$({{.NODE}} --version 2>/dev/null || true)" &&
         {{.NPM}} ci --prefix site --no-audit --no-fund && {{.NPM}} --prefix site run build && {{.GATE}} overlay {{shellQuote .PAGE}}{{end}}
 
-  # skein-engine is built with cgo, for DuckDB's ready-built library, so each target is built on a runner
-  # of its own system: Linux on ubuntu for its arch, and both darwin targets on macOS, amd64 by clang's
-  # -arch. GoReleaser builds skein alone and carries what this writes, .tools/engine/<os>_<arch>,
-  # into each archive and package. Linux's is fully static, so the packages depend on no glibc or
-  # libstdc++; darwin's asks for macOS 15.0 or later, set here and not by the runner's own version.
-  # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
-  # the release's rebuild holds it to.
-  release-engine:
-    desc: skein-engine for one release target (TARGET=linux_amd64), with cgo, on that system's runner, into .tools/engine
-    requires: {vars: [TARGET]}
+  # One runner's half of a release: GoReleaser builds skein and skein-engine for this runner's own
+  # target, into .tools/release/build/<os>_<arch>, as skein-engine is built with cgo for DuckDB's
+  # library and so never across systems (.goreleaser.yaml). The release runs it on four runners,
+  # twice on each label, and compares the two builds program by program.
+  release-build:
+    desc: skein and skein-engine for this runner's own target, into .tools/release/build/<os>_<arch>
+    deps: [goreleaser-bin]
     dir: '{{.ROOT}}'
-    vars:
-      OS_: '{{index (splitList "_" .TARGET) 0}}'
-      ARCH_: '{{index (splitList "_" .TARGET) 1}}'
-    cmds:
-      - >-
-        CGO_ENABLED=1 GOOS={{.OS_}} GOARCH={{.ARCH_}}{{if eq .OS_ "darwin"}} MACOSX_DEPLOYMENT_TARGET=15.0
-        CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
-        go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
-        -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
+    cmds: ['{{.ROOT}}/.tools/bin/goreleaser{{exeExt}} build --single-target --clean{{if .SNAPSHOT}} --snapshot{{end}}']
 
-  # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
-  # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are
-  # set to the commit's time, and the build's and the rebuild's .rpm are the same bytes.
-  release-times:
-    desc: LICENSE and every file under .tools/engine at the commit's time, for the .rpm GoReleaser packs
+  # The release's packaging, from the programs the four runners built, in .tools/release/bin/<os>_<arch>:
+  # the four archives (gate package, which refuses a target without both programs and a Linux
+  # skein-engine that is not static), a .deb and an .rpm for each Linux arch (nfpm, run from that
+  # arch's folder, with the commit's time for every file), and checksums.txt over the eight.
+  # THIRD_PARTY_NOTICES is written first, by the licences member.
+  release-package:
+    desc: The archives, the Linux packages and checksums.txt in dist, from .tools/release/bin (VERSION=1.2.3)
+    requires: {vars: [VERSION]}
     deps: [gate-bin]
     dir: '{{.ROOT}}'
     vars:
       AT: {sh: git log -1 --format=%ct}
-    cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine']
-
-  # What GoReleaser joined is what the engine jobs built: every archive in dist carries skein-engine
-  # beside skein, every .deb and .rpm puts it at /usr/bin/skein-engine, and each Linux engine is
-  # statically linked (gate carries, which reads the files and starts nothing).
-  release-carries:
-    desc: Every archive and Linux package in dist carries skein-engine, and Linux's is statically linked
-    deps: [gate-bin]
-    dir: '{{.ROOT}}'
-    cmds: ['{{.G}} carries dist']
+      NFPM: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/nfpm.mod nfpm'}
+    cmds:
+      - '{{.G}} package .tools/release/bin dist {{.VERSION}} {{.AT}}'
+      - for: [amd64, arm64]
+        cmd: >-
+          cd .tools/release/bin/linux_{{.ITEM}} && for p in deb rpm; do
+          ARCH={{.ITEM}} VERSION={{.VERSION}} SOURCE_DATE_EPOCH={{.AT}} {{.NFPM}} package -f {{.ROOT}}/nfpm.yaml -p $p
+          -t {{.ROOT}}/dist/skein_{{.VERSION}}_linux_{{.ITEM}}.$p || exit 1; done
+      - '{{.G}} checksums dist'
 
   # A release (#3457): the tag, never pushed, its steps in order.
   release:
@@ -1251,9 +1244,8 @@ tasks:
           echo "lint ({{.ITEM}}):" && GOOS={{.ITEM}} GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}}
           {{.GOLANGCI}} run --allow-parallel-runners --new-from-rev= ./... || true
   release-snapshot:
-    desc: Every release binary built into dist/, without a tag; publishes nothing
-    deps: [goreleaser-bin]
-    cmds: ['{{.ROOT}}/.tools/bin/goreleaser{{exeExt}} build --snapshot --clean']
+    desc: This system's two release programs built into .tools/release/build, without a tag; publishes nothing
+    cmds: [{task: release-build, vars: {SNAPSHOT: '1'}}]
   hookbench:
     desc: Time skein hook claude PreToolUse cold (BIN=./skein RUNS=31); hook-p99 is the member that holds its p99
     deps: [build]

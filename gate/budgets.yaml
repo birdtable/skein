@@ -39,7 +39,7 @@ budgets:
   - {id: race, limit: 120, reason: "the race suite (#3450: under 120 s)"}
   - {id: fuzz, limit: 150, reason: "25 targets 10 s each, a quarter of the CPUs at once, their builds included (R5)"}
   - {id: secrets-history, limit: 30, reason: "gitleaks over the whole history, at a release"}
-  - {id: smoke-install, limit: 240, reason: "goreleaser's snapshot of every archive, then the install smoke on this system's (#3464)"}
+  - {id: smoke-install, limit: 240, reason: "goreleaser's build of this system's own target, packaged, then the install smoke on its archive (#3464)"}
   - {id: go-proof, limit: 900, reason: "the Linux proof's go tier, and main's first where its results are not stored (#3839)"}
   - {id: go-all, limit: 600, reason: "go test over every package, a proof's go tier: about 210 s on the Mac at a drain (#3838)"}
   - {id: race3, limit: 300, reason: "the race on three packages for the Mac's proof, about 120 s (#3838)"}

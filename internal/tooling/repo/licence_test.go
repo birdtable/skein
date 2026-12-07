@@ -9,28 +9,34 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // apacheText is the SHA-256 of the Apache License 2.0's text as apache.org
 // gives it, its appendix's copyright line unfilled (#3438).
 const apacheText = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
 
-// archiveFile is one entry of .goreleaser.yaml's archive files, each `{src: NAME, info: ...}`
-// on a line of its own, so that its time is the commit's (#3574).
-var archiveFile = regexp.MustCompile(`(?m)^[ \t]+- \{src: ('[^']*'|"[^"]*"|[^,}]+)`)
+// packageSource is the gate helper's file that writes the release's archives (gate package): the
+// files each archive carries are what its releaseDocs and releasePrograms return.
+const packageSource = "internal/tooling/gate/package.go"
 
-// archiveFiles is the files .goreleaser.yaml's archives carry, in order, from its archives block.
-func archiveFiles(goreleaser []byte) []string {
-	_, block, ok := strings.Cut(string(goreleaser), "\narchives:\n")
-	if !ok {
-		return nil
-	}
-	if end := regexp.MustCompile(`(?m)^\S`).FindStringIndex(block); end != nil {
-		block = block[:end[0]]
-	}
+// archiveList is releaseDocs' or releasePrograms' list in packageSource's text.
+var archiveList = regexp.MustCompile(`(?s)func (?:releaseDocs|releasePrograms)\(\) \[\]string \{\s*return \[\]string\{([^}]*)\}`)
+
+// archiveFiles is the files every release archive carries, the docs and then the programs, from
+// the text of packageSource.
+func archiveFiles(src []byte) []string {
 	var files []string
-	for _, m := range archiveFile.FindAllStringSubmatch(block, -1) {
-		files = append(files, strings.Trim(strings.TrimSpace(m[1]), `"'`))
+	for _, m := range archiveList.FindAllSubmatch(src, -1) {
+		// a name is written out, or it is the engine's, which package.go takes from spec
+		for _, q := range regexp.MustCompile(`"([^"]+)"|\bkernelspec\.EngineProgram\b`).FindAllSubmatch(m[1], -1) {
+			if q[1] == nil {
+				files = append(files, spec.EngineProgram)
+				continue
+			}
+			files = append(files, string(q[1]))
+		}
 	}
 	return files
 }
@@ -48,20 +54,20 @@ func holderFaults(licence, notice []byte) []string {
 	return nil
 }
 
-// licenceFaults is what is wrong with a LICENSE and a .goreleaser.yaml.
-func licenceFaults(licence, goreleaser []byte) []string {
+// licenceFaults is what is wrong with a LICENSE and the archives gate package writes.
+func licenceFaults(licence, pkg []byte) []string {
 	var out []string
 	unfilled := holderLine.ReplaceAll(licence, []byte("${1}Copyright [yyyy] [name of copyright owner]"))
 	if sum := sha256.Sum256(unfilled); hex.EncodeToString(sum[:]) != apacheText {
 		out = append(out, "LICENSE is not the Apache-2.0 text, unchanged")
 	}
-	files := archiveFiles(goreleaser)
+	files := archiveFiles(pkg)
 	if len(files) == 0 {
-		return append(out, ".goreleaser.yaml's archive lists no files")
+		return append(out, packageSource+" lists no files for the archives")
 	}
 	for _, want := range []string{"LICENSE", "NOTICE"} {
 		if !slices.Contains(files, want) {
-			out = append(out, ".goreleaser.yaml's archive does not carry "+want)
+			out = append(out, "the release's archives (gate package) do not carry "+want)
 		}
 	}
 	return out
@@ -82,8 +88,8 @@ func TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice(t *testing.T)
 		}
 		return b
 	}
-	licence, goreleaser := read("LICENSE"), read(".goreleaser.yaml")
-	if faults := licenceFaults(licence, goreleaser); len(faults) > 0 {
+	licence, pkg := read("LICENSE"), read(packageSource)
+	if faults := licenceFaults(licence, pkg); len(faults) > 0 {
 		t.Errorf("%s", strings.Join(faults, "\n"))
 	}
 	notice := read("NOTICE")
@@ -94,11 +100,11 @@ func TestSkeinIsApacheAndEveryArchiveCarriesTheLicenceAndTheNotice(t *testing.T)
 		t.Errorf("a NOTICE naming another holder passed: %v", f)
 	}
 	mit := []byte("MIT License\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\n")
-	if f := licenceFaults(mit, goreleaser); len(f) != 1 || !strings.Contains(f[0], "Apache-2.0") {
+	if f := licenceFaults(mit, pkg); len(f) != 1 || !strings.Contains(f[0], "Apache-2.0") {
 		t.Errorf("the MIT text passed: %v", f)
 	}
-	noNotice := regexp.MustCompile(`(?m)^[ \t]+- \{src: NOTICE,.*\n`).ReplaceAllString(string(goreleaser), "")
-	if noNotice == string(goreleaser) {
+	noNotice := strings.Replace(string(pkg), `"NOTICE", `, "", 1)
+	if noNotice == string(pkg) {
 		t.Fatal("the plant took nothing out: the archive's files are not written as this test expects")
 	}
 	if f := licenceFaults(licence, []byte(noNotice)); len(f) != 1 || !strings.Contains(f[0], "NOTICE") {

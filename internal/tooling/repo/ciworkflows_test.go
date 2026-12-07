@@ -21,19 +21,22 @@ func ciWorkflows() []string {
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
-// is built with cgo, for DuckDB's library, so its dry run builds on each system's own: ubuntu's arm runner, and
-// macOS 15, the release's own.
+// is built with cgo, for DuckDB's library, so the release and its dry run build each target on its
+// own runner, named by its version so a new image never changes a release between its two builds:
+// ubuntu 24.04 on Intel and arm, and macOS 15 on Intel and arm.
 func ciRunners() []string {
-	return []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel", "ubuntu-24.04-arm", "macos-15"}
+	return []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel", "ubuntu-24.04", "ubuntu-24.04-arm", "macos-15", "macos-15-intel"}
 }
 
 // ciGuards are the openings a job's if may take in each workflow, so a private repo starts none:
 // the repo's own visibility, and for a night's run, whose event carries no repository, the NIGHTLY
-// variable docs/repo-settings.md sets.
+// variable docs/repo-settings.md sets. A long run by hand may be the release dry run alone
+// (dry_run_only), which every other job of it then skips.
 func ciGuards(name string) []string {
 	if name == "long-runs.yml" {
 		return []string{
 			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}",
+			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}",
 			"if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}",
 		}
 	}
@@ -308,8 +311,9 @@ func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
 // Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
 // the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets
-// and the release dry run, skein-engine built on each system's runner and joined, twice, and the
-// two passes compared, reported on the standing issue.
+// and the release dry run, both programs built on each target's own runner, twice, each pass
+// packaged, and each program and the two passes' checksums.txt compared, reported on the standing
+// issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a Windows or macOS break waits for a user to find it.
@@ -325,9 +329,10 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		// a red journey leaves its trace behind
 		"path: e2e/test-results",
 		"govulncheck", "IDS=licences", "IDS=secrets-history",
-		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
-		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
-		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
+		"task release-build SNAPSHOT=1", "task release-package VERSION=0.0.0-snapshot", "hatch release check --dist dist",
+		`cmp "dry/dry-bin-build-$t/$t/$p" "dry/dry-bin-rebuild-$t/$t/$p"`,
+		"cmp dry/dry-checksums-build/checksums.txt dry/dry-checksums-rebuild/checksums.txt",
+		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, build-dry-run, release-dry-run, release-dry-run-compare]",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)

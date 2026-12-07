@@ -217,28 +217,30 @@ secrets and the release dry run, which reports and never holds. `public-text.yml
 check of what a pull request publishes. It runs on drafts too, since a draft's text is public once
 pushed; `test.yml` skips a draft, so open a pull request as one while its head is still moving and
 mark it ready when that head is the one to prove. A drain is never a draft. A newer run on a ref
-cancels the `public-text.yml` or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
+cancels the `public-text.yml` or `long-runs.yml` run before it, never a drain's. The release workflow is seven jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
-whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
-`skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu for
-each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
-rebuild. Then build has
-GoReleaser, at the pinned version, build skein, join the engine's four, and make the four archives, the four Linux packages and
-`checksums.txt` and publish nothing (`task release-carries` holds each to carrying `skein-engine`): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
-list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
-`hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
-version`. rebuild builds the tag again (`-trimpath` and the commit's time
-make the bytes the same), install runs the Linux and macOS archives each on its own system in a
+whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). build builds
+skein and `skein-engine`, with cgo, on each target's own hosted runner (`task release-build`, GoReleaser's
+`build --single-target` at the pinned version: Linux on ubuntu 24.04 for each arch, fully static;
+both darwin targets on macOS 15), twice on the same hosted runner label, and compare holds each program
+to its second build. package then runs `task run IDS=licences`, which stops on a module whose
+licence is off the list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside
+LICENSE and NOTICE, and `task release-package`: the four archives (`gate package`, which refuses
+a target without both programs or with a Linux `skein-engine` that is not static), the four Linux
+packages (nfpm, `nfpm.yaml`) and `checksums.txt`, for each pass, and `hatch release check` holds
+each archive and package to `checksums.txt` and runs the Linux archive's `skein
+version`. `-trimpath` and the commit's time
+make the bytes the same; install runs the Linux and macOS archives each on its own system in a
 fresh home, and only when the two builds' `checksums.txt` are the same does publish's `gh release
 create` publish build's archives and packages, its notes `.changes/<version>.md` word for word without
 its heading. Its only credential is the workflow's own `GITHUB_TOKEN`, with `contents: write`:
 every module and tool it fetches is public, hatch among them, and the run fails by name when
 hatch can't be fetched. The token is CI's, and the binary holds none (R6). Every action in
 it is pinned to a full commit sha. The Mac keeps what a runner cannot do: `task verify` and `task parity`
-(the pictures). `task release-snapshot` is a dry build into
-`dist/`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
+(the pictures). `task release-snapshot` is a dry build of this machine's own target into
+`.tools/release/build`. A real tag's release is public and a test tag's, `vX.Y.Z-ci-test`, which goes through every
 step, is only a draft, which a person deletes: that is the control for a change to the workflow.
 Publish then asks GitHub for the release it made, with nine assets.
 

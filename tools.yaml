@@ -4,35 +4,36 @@
 # below, and refuses the program in it unless its sha256 is the program's. The Go tools are pinned
 # in tools/<tool>.mod instead. The rows are gragas's (tools.yaml), for darwin and linux.
 tools:
-  # v2.20.0, pinned while a release-age hold stood; none stands now.
+  # The open-source GoReleaser builds skein and skein-engine on each target's own runner
+  # (goreleaser build --single-target); it makes no archive and no package.
   # The archive's licence is MIT.
   # The archive is checked against the publisher's checksums.txt of the release.
   - id: goreleaser
-    why: the release archives and their checksum file, .goreleaser.yaml (make release-snapshot, the release workflow)
-    version: 2.20.0
-    released: "2026-11-04"
+    why: the release's programs, each built on its target's own runner, .goreleaser.yaml (the release workflow)
+    version: 2.20.5
+    released: "2026-12-06"
     from: release
     platforms:
       darwin/amd64:
-        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Darwin_x86_64.tar.gz
-        archive: a1dfe9492c67b860129bc08fa5952955f0666abe4741e1846f93a6c6b47360e6
+        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Darwin_x86_64.tar.gz
+        archive: d2d2e8431681a97f9ea4fa6d260c090f24e3ffb7b332ab06460b49ee69cf9dd0
         member: goreleaser
-        sha256: 45ec7e6e817ec81b70d5d8f161714c665a6d9be6f7fbf977a97de0f90242bc91
+        sha256: 87729e5ddf82c8e954447caac172b100a57fd9bb961c65a0949011cc9e10696d
       darwin/arm64:
-        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Darwin_arm64.tar.gz
-        archive: 50bd83a6fcbf1dac272cfc4c46f9116052a9b0b463404a044af71a832fd92ad6
+        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Darwin_arm64.tar.gz
+        archive: 9e7f980b6d09e98d257570f2404232c4dfbec734d3812eabff6bf0d99277a3cf
         member: goreleaser
-        sha256: 9988202381824b763c95422cbcff82b86060dfde891436242f5184974c8cfd04
+        sha256: fe36350a9f5c0db3078ae6005bfc06699a99f44be4553ee69b02a10755b61fd1
       linux/amd64:
-        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Linux_x86_64.tar.gz
-        archive: d2483159e6007f814132cb56635ad30a70013dbeb813d6033a7e01adf6ae108c
+        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_x86_64.tar.gz
+        archive: ec0820f23721d75a7ab89286ef21d5bcc4693c499c8a4e2872de34bc7289fa7f
         member: goreleaser
-        sha256: d7ea8864f20f2cb1625ca64eb07e5d71fcb75475cb18d0045631098974bd0796
+        sha256: d81585ec429cf46968295c6a7a2182f38f7eed85da06a4b0cae783b6814af0b9
       linux/arm64:
-        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.0/goreleaser_Linux_arm64.tar.gz
-        archive: 2dada0a6bbcd10f3a05228d98e77d25fb362efb9e5bab6362cf37e64c8a26cb9
+        url: https://github.com/goreleaser/goreleaser/releases/download/v2.20.5/goreleaser_Linux_arm64.tar.gz
+        archive: c2abfb9d843cf9883274678ad169633c3c27889c531d72c814241b1032026eb3
         member: goreleaser
-        sha256: fbb2d4282826697bda31aacebddd6e6c3de5c939df16c06d9c7ce08d0d5bb525
+        sha256: 4191bc74e25f22a242646b2c6010179dec63ccb4a4f9f983a714b42816110124
   # syft makes the release's SBOM; the archive's licence is Apache-2.0. Each archive is
   # checked against the publisher's syft_1.57.2_checksums.txt (internal/tooling/repo/testdata/
   # release-checksums).
