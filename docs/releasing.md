@@ -40,7 +40,8 @@ script it names must exist, and every asset it lists must be one the release bui
    (`--remove-prereleases`), so vX.Y.Z's notes hold every change since the last release, and
    no candidate stays in `CHANGELOG.md`. The release workflow publishes a candidate as a
    GitHub pre-release, which GitHub never marks latest; its Linux packages are versioned
-   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`.
+   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module.yml` and `go-live.yml` take its
+   tag as they take a release's.
 
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
    origin/main, once the drain has landed, is the local way to the tag. It does three things:
