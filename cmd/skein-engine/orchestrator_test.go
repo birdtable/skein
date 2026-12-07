@@ -32,7 +32,7 @@ import (
 func TestTheEngineRecordsAFleetsOrchestratorInItsDatabase(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -57,7 +57,7 @@ func TestTheEngineRecordsAFleetsOrchestratorInItsDatabase(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := own(t, addr, "acme", file); code != http.StatusOK {
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
 

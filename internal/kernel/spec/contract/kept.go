@@ -29,7 +29,7 @@ func SendLog(t *testing.T, factory func(*testing.T) spec.SendLog) {
 	count("acme", "hub", "lead", 0, 0)
 	count("acme", "hub", "lead", time.Minute, 1)
 	count("acme", "hub", "lead", 2*time.Minute, 2) // at the limit, so not recorded
-	count("acme", "hub", "builder-2", 2*time.Minute, 0)
+	count("acme", "hub", builder, 2*time.Minute, 0)
 	count("acme", "lead", "hub", 2*time.Minute, 0)
 	count("tidy", "hub", "lead", 2*time.Minute, 0)
 	count("acme", "hub", "lead", 10*time.Minute, 1) // the first has left the window
@@ -41,7 +41,7 @@ func SendLog(t *testing.T, factory func(*testing.T) spec.SendLog) {
 func WaitRecord(t *testing.T, factory func(*testing.T) spec.WaitRecord) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
-	at, who := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), "builder-2"
+	at, who := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), builder
 	run := spec.Wait{Agent: who, Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(4 * time.Hour), Created: at.Add(-time.Hour)}
 	ref := spec.Wait{Agent: who, Repo: "acme/shop", Ref: "v0.3.0", Since: at.Add(-time.Minute), Until: at.Add(time.Hour)}
 	held := func(project string, want ...spec.Wait) {
@@ -79,13 +79,14 @@ func sameWait(a, b spec.Wait) bool {
 	return a.Same(b) && a.Since.Equal(b.Since) && a.Until.Equal(b.Until) && a.Created.Equal(b.Created)
 }
 
-// Kept is a SendLog and a WaitRecord in memory, for the tests of what uses
-// them, one call at a time. Down, when set, is the error every call ends on.
+// Kept is a SendLog, a WaitRecord and a MachineRoom (room.go) in memory,
+// for the tests of what uses them, one call at a time. Down, when set, is the error every call ends on.
 type Kept struct {
 	Down error
 
 	sends map[[3]string][]time.Time
 	waits map[string][]spec.Wait
+	room  []spec.RoomHolding
 }
 
 // CountSend is spec.SendLog's.

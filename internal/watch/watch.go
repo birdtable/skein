@@ -21,10 +21,7 @@ import (
 
 	"github.com/birdtable/go-files/write"
 
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -190,7 +187,7 @@ func Minutes(d time.Duration) string {
 
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
-func Assess(a Agent, events []spool.Event, now time.Time, th Thresholds) []Finding {
+func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
 	return append(append(heldFinding(a, now, th), diskFinding(a)...), assessState(a, events, now, th)...)
 }
 
@@ -236,32 +233,26 @@ func diskFinding(a Agent) []Finding {
 }
 
 // assessState is a's findings from its state and its session's events.
-func assessState(a Agent, events []spool.Event, now time.Time, th Thresholds) []Finding {
+func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
 	lead := a.Parent
 	if lead == formation.Operator {
 		lead = ""
 	}
-	mine := events[:0:0]
-	for _, e := range events {
-		if e.Agent == a.Name && (a.Session == "" || e.Session == "" || e.Session == a.Session) &&
-			(a.Session != "" || a.Started.IsZero() || !e.TS.Before(a.Started)) {
-			mine = append(mine, e)
-		}
-	}
+	mine := eventsOf(a, events)
 	var out []Finding
-	if a.State == contract.WaitingOnYou && strings.HasPrefix(a.Note, state.NeedTrust) {
+	if a.State == contract.WaitingOnYou && strings.HasPrefix(a.Note, contract.NeedTrust) {
 		return []Finding{{Agent: a.Name, Kind: WaitingTrust, Lead: lead, Operator: true,
 			Detail: a.Note + ": start claude there once, accept the folder, then /exit"}}
 	}
 	if a.State == contract.WaitingOnYou {
 		kind := WaitingInput
 		switch {
-		case slices.Contains(state.PermissionWaits, a.Note):
+		case slices.Contains(contract.PermissionWaits, a.Note):
 			kind = WaitingPermission
 		case a.Note == "":
 			kind = Waiting
 		}
-		since := lastOf(mine, spool.Attention)
+		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
 		if a.Note == dialogOpen {
 			f.Detail = dialogDetail(since)
@@ -293,6 +284,19 @@ func assessState(a Agent, events []spool.Event, now time.Time, th Thresholds) []
 	return out
 }
 
+// eventsOf is a's own of events: its session's where both name one, and
+// those since its start where it has none.
+func eventsOf(a Agent, events []spec.SpoolEvent) []spec.SpoolEvent {
+	mine := events[:0:0]
+	for _, e := range events {
+		if e.Agent == a.Name && (a.Session == "" || e.Session == "" || e.Session == a.Session) &&
+			(a.Session != "" || a.Started.IsZero() || !e.TS.Before(a.Started)) {
+			mine = append(mine, e)
+		}
+	}
+	return mine
+}
+
 // waitingIdle is an agent the runtime says is not busy, with no note of
 // skein's waiting for it: a hub or a lead at its prompt for the next
 // message is doing its job, and an instruction it answered without a tool
@@ -305,10 +309,10 @@ func waitingIdle(a Agent) bool {
 // stalled is an instruction from another session, then no tool step, no
 // message sent and no turn end for StallAfter, while not waiting.
 // Assess holds it to an agent that is busy, or idle with a note waiting.
-func stalled(a Agent, ev []spool.Event, now time.Time, th Thresholds) (Finding, bool) {
+func stalled(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Finding, bool) {
 	at := -1
 	for i, e := range ev {
-		if e.Kind == spool.TurnStart && e.Str("from") != "" {
+		if e.Kind == spec.SpoolTurnStart && e.Str("from") != "" {
 			at = i
 		}
 	}
@@ -320,9 +324,9 @@ func stalled(a Agent, ev []spool.Event, now time.Time, th Thresholds) (Finding, 
 		switch e.Kind {
 		// A turn that ended answered it, in text alone or by handing off
 		// to background tasks.
-		case spool.ToolBefore, spool.ToolAfter, spool.ToolFailed, spool.MessageSent, spool.SubagentStart, spool.TurnEnd:
+		case spec.SpoolToolBefore, spec.SpoolToolAfter, spec.SpoolToolFailed, spec.SpoolMessageSent, spec.SpoolSubagentStart, spec.SpoolTurnEnd:
 			return Finding{}, false
-		case spool.Attention:
+		case spec.SpoolAttention:
 			if e.Str("why") != "idle" {
 				return Finding{}, false
 			}
@@ -337,7 +341,7 @@ func stalled(a Agent, ev []spool.Event, now time.Time, th Thresholds) (Finding, 
 
 // silent is a working agent with no event for StallAfter and no background
 // task listed at its last turn end: it names the step it is on.
-func silent(a Agent, ev []spool.Event, now time.Time, th Thresholds) (Finding, bool) {
+func silent(a Agent, ev []spec.SpoolEvent, now time.Time, th Thresholds) (Finding, bool) {
 	if a.State != contract.Working {
 		return Finding{}, false
 	}
@@ -345,19 +349,19 @@ func silent(a Agent, ev []spool.Event, now time.Time, th Thresholds) (Finding, b
 	if now.Sub(last.TS) < th.StallAfter {
 		return Finding{}, false
 	}
-	if end := lastOf(ev, spool.TurnEnd); end != nil {
+	if end := lastOf(ev, spec.SpoolTurnEnd); end != nil {
 		if n, ok := end.Data["background_tasks"].(float64); ok && n > 0 {
 			return Finding{}, false
 		}
 	}
 	step := "no step"
-	if last.Kind == spool.ToolBefore {
+	if last.Kind == spec.SpoolToolBefore {
 		step = strings.TrimSpace(last.Str("tool") + " " + last.Str("target"))
 	}
 	return Finding{Agent: a.Name, Kind: Silent, Since: last.TS, Operator: true, Detail: "working, and nothing since: " + step}, true
 }
 
-func lastOf(ev []spool.Event, kind string) *spool.Event {
+func lastOf(ev []spec.SpoolEvent, kind string) *spec.SpoolEvent {
 	for i := len(ev) - 1; i >= 0; i-- {
 		if ev[i].Kind == kind {
 			return &ev[i]
@@ -375,7 +379,7 @@ const dialogOpen = "dialog open"
 // and, for a permission, the tool. "dialog open" stands only when no event
 // says otherwise, and an event of no known reason says its type is unread,
 // never a dialog.
-func dialogDetail(attn *spool.Event) string {
+func dialogDetail(attn *spec.SpoolEvent) string {
 	if attn == nil {
 		return "the runtime says a dialog is open; no hook event says which (type unread)"
 	}
@@ -419,8 +423,25 @@ type Deps struct {
 	Dirs paths.Dirs
 	// Waits is the record a told wait is removed from.
 	Waits  spec.WaitRecord
-	Post   func(d paths.Dirs, project, agent string, n inbox.Note) error
-	Record func(d paths.Dirs, e spool.Event) error
+	Post   func(d paths.Dirs, project, agent string, n spec.InboxNote) error
+	Record func(d paths.Dirs, e spec.SpoolEvent) error
+}
+
+// Delivering is d with the fleet's own delivery, as the build wired it: a
+// finding's note posted to its lead's inbox (spec.WiredInbox), and its line
+// appended to the spool and given to events as well (spec.SpoolAppend), nil
+// events giving it none; each is refused by name where nothing is wired.
+// This package imports neither store.
+func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
+	d.Post = func(dirs paths.Dirs, project, agent string, n spec.InboxNote) error {
+		in, err := spec.WiredInbox()
+		if err != nil {
+			return err
+		}
+		return in.Post(dirs.State, project, agent, n)
+	}
+	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error { return spec.SpoolAppend(ctx, dirs.State, events, e) }
+	return d
 }
 
 // A Sent is one notice a round delivered, or failed to.
@@ -458,7 +479,7 @@ func tellAgents(project string, f Finding, done map[string]bool, again retries, 
 		if isCI(f.Kind) {
 			then = ". skein tells you and acts on nothing: read the run and carry on."
 		}
-		n := inbox.Note{ID: spool.NewID(now), At: now, From: f.Agent, Text: f.Line(now) + then}
+		n := spec.InboxNote{ID: spec.NewEventID(now), At: now, From: f.Agent, Text: f.Line(now) + then}
 		if err := d.Post(d.Dirs, project, to, n); err != nil {
 			s.Err = err.Error()
 			again.fail(mark, now)
@@ -520,7 +541,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	}
 	for _, s := range out {
 		if d.Record != nil {
-			_ = d.Record(d.Dirs, spool.Event{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spool.Notified, Src: "reconcile", //nolint:errcheck // a record of a notice; the ledger is the truth
+			_ = d.Record(d.Dirs, spec.SpoolEvent{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spec.SpoolNotified, Src: "reconcile", //nolint:errcheck // a record of a notice; the ledger is the truth
 				Data: map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}})
 		}
 	}

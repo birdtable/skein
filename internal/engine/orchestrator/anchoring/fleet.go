@@ -1,0 +1,66 @@
+package anchoring
+
+import (
+	"context"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// fleetLimit bounds one round's anchoring, which the fleet's next round
+// waits for.
+const fleetLimit = 30 * time.Second
+
+// Door is the client of the anchors on skein-engine's socket in a state
+// folder, nil where none is wired.
+var Door func(state string) spec.EngineAnchors //nolint:gochecknoglobals // the binary's wiring
+
+// Anchors makes the anchor [record] anchor's to names, by its kind. name is
+// this machine and fleet, for an anchor that names its files.
+var Anchors = map[string]func(to, name string) (spec.Anchor, error){} //nolint:gochecknoglobals // the binary's wiring, a kind a file
+
+// Keep keeps each receipt in folder and answers the pointer its row holds,
+// nil where none is wired.
+var Keep func(folder string) func(context.Context, spec.Receipt) (string, error) //nolint:gochecknoglobals // the binary's wiring
+
+// A Fleet is one fleet's chain on this machine, as its roster says to
+// anchor it: nil Record is a roster that names no anchor. State is skein's
+// state folder.
+type Fleet struct {
+	Record                  *formation.Anchoring
+	Project, Machine, State string
+	Now                     func() time.Time
+}
+
+// Run is one round over the wiring: nothing where the roster names no anchor
+// or none of its kind is wired.
+func (f Fleet) Run(ctx context.Context) error {
+	a := f.Record
+	if a == nil || Door == nil || Keep == nil || Anchors[a.Kind()] == nil {
+		return nil
+	}
+	anchor, err := Anchors[a.Kind()](a.To, f.Machine+"-"+f.Project)
+	if err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(ctx, fleetLimit)
+	defer cancel()
+	return Round{Machine: f.Machine, Anchor: anchor, Kind: a.Kind(), Every: a.Interval(), Keep: Keep(filepath.Join(f.State, "anchors", f.Project)),
+		Record: socketRecord{Door(f.State), f.Project}, Now: f.Now}.Run(ctx)
+}
+
+// socketRecord is one fleet's anchors on the socket, as a round reads them.
+type socketRecord struct {
+	door    spec.EngineAnchors
+	project string
+}
+
+func (s socketRecord) AnchorState(ctx context.Context, machine string) (spec.AnchorState, error) {
+	return s.door.AnchorState(ctx, s.project, machine)
+}
+
+func (s socketRecord) PutAnchor(ctx context.Context, row spec.AnchorRow) error {
+	return s.door.PutAnchor(ctx, s.project, row)
+}

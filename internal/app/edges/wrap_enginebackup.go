@@ -25,13 +25,7 @@ type engineBackupsEdge struct {
 
 // Held is spec.EngineBackups' Held, recorded.
 func (w engineBackupsEdge) Held(ctx context.Context) (spec.EngineFleets, error) {
-	var out spec.EngineFleets
-	err := w.r.CallContext(ctx, w.adapter, "fleets", "", func() (Sent, error) {
-		var err error
-		out, err = w.b.Held(ctx)
-		return Sent{}, err
-	})
-	return out, err
+	return fleetsCall(ctx, w.r, w.adapter, w.b.Held)
 }
 
 // Backup is spec.EngineBackups' Backup, recorded.
@@ -40,6 +34,17 @@ func (w engineBackupsEdge) Backup(ctx context.Context, folder string, keep int) 
 	err := w.r.CallContext(ctx, w.adapter, "backup", "", func() (Sent, error) {
 		var err error
 		out, err = w.b.Backup(ctx, folder, keep)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// Last is spec.EngineBackups' Last, recorded.
+func (w engineBackupsEdge) Last(ctx context.Context, folder string) ([]spec.DatabaseBackup, error) {
+	var out []spec.DatabaseBackup
+	err := w.r.CallContext(ctx, w.adapter, "backups", "", func() (Sent, error) {
+		var err error
+		out, err = w.b.Last(ctx, folder)
 		return Sent{}, err
 	})
 	return out, err

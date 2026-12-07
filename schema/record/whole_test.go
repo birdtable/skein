@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// twelveTwo are 12.2's tables: twenty-seven fact tables, the rollup
-// minutes and the reference prices. Large content is content, listed apart.
+// twelveTwo are 12.2's tables: twenty-seven fact tables and the reference
+// prices; 12.2's rollup minutes is a view. Large content is content, listed apart.
 // sources and checkpoints are among the twenty-seven, registered as
 // reference: what the facts point at.
 var twelveTwo = []string{
@@ -16,7 +16,7 @@ var twelveTwo = []string{
 	"config_parts", "config_versions", "cost_lines", "decisions", "events", "failures", "incidents",
 	"leases", "ledger", "links", "machines", "messages", "proofs", "runs", "sessions", "sources",
 	"steps", "tombstones", "tool_calls", "work_items",
-	"minutes", "prices",
+	"prices",
 }
 
 // auxiliary are the tables the store keeps for itself, apart from 12.2:
@@ -29,10 +29,14 @@ var auxiliary = []string{
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
 // a fleet, its queue and timers, each agent's state, its sends and waits on
-// CI, and the machine's room.
+// CI, the Host's timers and held starts, the machine's room, what a Host
+// was last given, and the link: the fleet's hosts, its deliveries and a
+// Host's outbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "machine_room"}
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "host_queue", "machine_room",
+	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes",
+	"fleet_hosts", "deliveries", "outbox"}
 
 // stored are the tables of large content, apart from 12.2, which kept it
 // as files: a payload kept once by its hash.
@@ -104,8 +108,8 @@ func wholeFaults(tables []Table) []string {
 	out = append(out, sameNames("the auxiliary tables", aux, auxiliary)...)
 	out = append(out, sameNames("the live tables", now, live)...)
 	out = append(out, sameNames("the tables of large content", kept, stored)...)
-	if t, ok := by["minutes"]; ok && t.Kind != Rollup {
-		out = append(out, "minutes is "+string(t.Kind)+", not the rollup")
+	if _, ok := by["minutes"]; ok {
+		out = append(out, "minutes is a table; it is a view, summed when read")
 	}
 	if t, ok := by["prices"]; ok && t.Kind != Reference {
 		out = append(out, "prices is "+string(t.Kind)+", not reference")

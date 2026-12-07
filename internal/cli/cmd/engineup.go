@@ -2,8 +2,8 @@ package cmd
 
 // up --apply --watch and down where no login service runs the Engine, as
 // on Windows and FreeBSD: the fleet is handed to the Engine's list and
-// taken back, and the Engine runs where a person starts it, engine run in
-// a terminal. Nothing starts it unasked (R1).
+// taken back, and the Engine runs where a person starts it, skein-engine,
+// beside skein, in a terminal. Nothing starts it unasked (R1).
 
 import (
 	"context"
@@ -17,13 +17,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// engineLine is the line that runs the Engine in a terminal.
-func engineLine() string { return names.Expand(names.Tool + " {engine} " + names.Serve) }
-
-// workerLine is the line that runs file's fleet's rounds in a terminal.
-func workerLine(file string) string {
-	return names.Expand(names.Tool+" {engine} "+names.Worker+" --apply --fleet ") + file
-}
+// engineLine runs the Engine in a terminal: skein-engine beside this skein.
+func engineLine() string { return EngineBeside(skeinPath()) }
 
 // handNote is what up --watch's dry run says --apply would do with the
 // fleet: hand it to the Engine, and write its unit where a login service

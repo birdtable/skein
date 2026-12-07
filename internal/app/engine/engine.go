@@ -8,6 +8,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -16,10 +17,62 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Unit is the Engine's unit, and the file svc holds it in: skein's engine
-// run from the program skein, in the Engine's folder of skein's state
-// folder state, logging there, with env.
-func Unit(svc spec.Service, state, skein string, env map[string]string) (string, spec.ServiceUnit, error) {
+// Program is the Engine's program, which a release carries beside skein.
+const Program = names.Tool + "-engine"
+
+// Beside is the Engine's program in the folder of skein, the running
+// skein's full path, with .exe where skein has it: where a release puts
+// it, and the only place the Engine's unit looks, never PATH.
+func Beside(skein string) string {
+	ext := ""
+	if e := filepath.Ext(skein); strings.EqualFold(e, ".exe") {
+		ext = e
+	}
+	return filepath.Join(filepath.Dir(skein), Program+ext)
+}
+
+// ErrNoProgram is the Engine's program missing beside skein.
+var ErrNoProgram = errors.New("the Engine's program is not beside skein")
+
+// ProgramAt is program, the Engine's program beside skein, when runnable
+// says it runs, and ErrNoProgram naming where it looked when it does not;
+// with no runnable, whether it is there is unread, and said so.
+func ProgramAt(program string, runnable func(string) bool) (string, error) {
+	switch {
+	case runnable == nil:
+		return program, fmt.Errorf("whether %s is at %s could not be read", Program, program)
+	case !runnable(program):
+		return program, fmt.Errorf("%w: %s is not at %s, beside this skein, where the Engine's unit runs it from; a release carries both, and go install gives skein alone",
+			ErrNoProgram, Program, program)
+	}
+	return program, nil
+}
+
+// Moving is whether setup writes the Engine's unit again: svc has it
+// installed, and its file at path is not unit. unread is what telling the
+// unit failed on: with ErrNoProgram an installed unit is left as it is,
+// said in the error, and with no unit installed nothing is moved.
+func Moving(ctx context.Context, svc spec.Service, path string, unit spec.ServiceUnit, unread error) (bool, error) {
+	label := svc.EngineLabel()
+	job, err := svc.State(ctx, label)
+	switch {
+	case err != nil:
+		return false, fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
+	case !job.Installed:
+		return false, nil
+	case errors.Is(unread, ErrNoProgram):
+		return false, fmt.Errorf("%s is left as it is, running what it ran", label)
+	case unread != nil:
+		return false, fmt.Errorf("where the Engine's unit goes could not be told: %w", unread)
+	}
+	return !svc.UnitHolds(path, svc.Unit(unit)), nil
+}
+
+// Unit is the Engine's unit, and the file svc holds it in: program, the
+// Engine's program by its full path, with no argument, in the Engine's
+// folder of skein's state folder state, logging there, with env and a PATH
+// that starts at the folder of skein, started again as restart says.
+func Unit(svc spec.Service, state, skein, program string, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
 	if err != nil {
@@ -29,15 +82,23 @@ func Unit(svc spec.Service, state, skein string, env map[string]string) (string,
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
-	return path, spec.ServiceUnit{Label: label, Skein: skein, Dir: dir, Log: filepath.Join(dir, "engine.log"), Env: env,
-		Args: []string{names.Engine, names.Serve}}, nil
+	env["PATH"] = svc.UnitPath(skein, "")
+	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
+		Args: []string{}, Restart: restart}, nil
+}
+
+// When is when the host runs unit, as a line says it.
+func When(unit spec.ServiceUnit) string {
+	if unit.Restart.Off {
+		return "at login, and not again if it dies: engine.restart is off"
+	}
+	return "at login, and again if it dies"
 }
 
 // Found is what the host and the Engine's list hold for one project.
 type Found struct {
-	// Handed is whether the project is on the list, and Last whether it is
-	// the only fleet there.
-	Handed, Last bool
+	// Handed is whether the project is on the list.
+	Handed bool
 	// Old is the project's own unit from before the Engine as the host
 	// holds it, and OldThere whether its file is in the host's folder,
 	// loaded or not. OldErr is the host's, when it could not say.
@@ -57,7 +118,6 @@ func Find(ctx context.Context, svc spec.Service, list spec.FleetList, project st
 			return f, err
 		}
 		f.Handed = slices.ContainsFunc(listed, func(g spec.Fleet) bool { return g.Name == project })
-		f.Last = f.Handed && len(listed) == 1
 	}
 	units, err := svc.Units()
 	if err != nil {

@@ -1,7 +1,9 @@
 package root
 
 import (
+	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -16,6 +18,7 @@ import (
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
@@ -70,6 +73,11 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		if err := tree.Execute(); err != nil {
 			t.Fatalf("%v: %v%s", line, err, timedOut())
 		}
+	}
+	if r.door != nil {
+		was := cmd.EngineDoor
+		defer func() { cmd.EngineDoor = was }()
+		cmd.EngineDoor = func(string) spec.EngineDoor { return r.door }
 	}
 	p := &ask.Person{Yes: func(string) bool { return yes }}
 	atTerminal(t, p)
@@ -129,15 +137,21 @@ var reach = map[string]reachLine{
 	"park":            {before: [][]string{{"up", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"release":         {before: [][]string{{"up", "--apply"}, {"send", "hub", "rebase on main", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"run":             {args: []string{"lead", "a task"}},
+	"backup":          {args: []string{"--to", "backups"}},
+	"export":          {args: []string{"acme", "--name", "before-move"}},
 	"doctor":          {args: []string{"--rebuild-index"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
 	"projects forget": {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"acme"}},
+	"restore":         {args: []string{"--from", "backups"}},
 	"init":            {why: "refuses a folder with a roster: TestADryRunAsksToApplyOnlyAPerson, TestInitAsksWhatNoFlagGave"},
 	"adopt":           {why: "needs a Claude session skein did not start"},
 	"assign":          {why: "not built"},
 	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
+	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"engine stop":     {door: fakeEngine{}},
+	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
 	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
 	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
@@ -151,20 +165,75 @@ type reachLine struct {
 	// a dry run that reads them, or an up --apply first. A line without it
 	// gets none, as each is two trees copied, most of what a case costs.
 	pushed bool
+	// door is the Engine's socket as the command finds it, after before's
+	// lines: none is wired where it is nil.
+	door spec.EngineDoor
 }
 
-// offMacOS is down's line where launchd runs no watch: there up --apply
-// --watch is the watch itself, run until interrupted, as it hung a Linux
-// run, and down says launchd runs none and asks nothing.
+// fakeEngine is the socket of an Engine that owns no fleet, or with down one
+// that takes no call. It has nothing but Up and Fleets: a dry run that asks
+// it more panics.
+type fakeEngine struct {
+	spec.EngineDoor
+	down bool
+}
+
+func (f fakeEngine) Up(context.Context) error {
+	if f.down {
+		return spec.ErrEngineDown
+	}
+	return nil
+}
+
+func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, f.Up(ctx)
+}
+
+// besideEngine puts a stand-in for skein-engine in dir and makes it the
+// Engine's program of every skein this process runs as, there to run.
+func besideEngine(t *testing.T, dir string) {
+	t.Helper()
+	p := filepath.Join(dir, "skein-engine")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	was, ran := cmd.EngineBeside, cmd.Runnable
+	t.Cleanup(func() { cmd.EngineBeside, cmd.Runnable = was, ran })
+	cmd.EngineBeside = func(string) string { return p }
+	cmd.Runnable = func(q string) bool { return q == p }
+}
+
+// heldNothing is an Engine that owns no fleet, so backup's dry run has the
+// machine's database to name. It has no Backup: a dry run that makes one
+// panics.
+type heldNothing struct{ spec.EngineBackups }
+
+// Last answers one backup of acme's database, for restore's dry run to name.
+func (heldNothing) Last(context.Context, string) ([]spec.DatabaseBackup, error) {
+	return []spec.DatabaseBackup{{Database: "fleet-acme", Path: "/backups/fleet-acme", Taken: time.Unix(1, 0)}}, nil
+}
+
+// noRestore has no Restore, so a dry run that restores panics, and a ledger
+// of no line.
+type noRestore struct{ spec.EngineRestores }
+
+func (noRestore) Ledger(context.Context, string, string, io.Writer) error { return nil }
+
+func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
+
+// offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
+// there up --apply --watch is the watch itself, run until interrupted, as it
+// hung a Linux run, and with no unit none of them asks anything.
 var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply --watch would be the watch, run until stopped"}
 
 // reachFor is c's line in reach, by its path or else its name, and
-// offMacOS for down where launchd runs no watch.
+// offMacOS for those three where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
-	if c.Name() == "down" && goruntime.GOOS != "darwin" {
+	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
+	if (path == "down" || path == "engine start" || path == "engine restart") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
 		return offMacOS, true
 	}
-	r, ok := reach[strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")]
+	r, ok := reach[path]
 	if !ok {
 		r, ok = reach[c.Name()]
 	}
@@ -187,6 +256,14 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
+	besideEngine(t, dir) // down's up --apply --watch needs the Engine's program
+	was := cmd.EngineBackups
+	t.Cleanup(func() { cmd.EngineBackups = was })
+	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
+	restores, ledgers := cmd.EngineRestores, cmd.EngineLedger
+	t.Cleanup(func() { cmd.EngineRestores, cmd.EngineLedger = restores, ledgers })
+	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
+	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {

@@ -9,6 +9,8 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // MaxManifest is the most of a manifest read: skein's is a few hundred bytes.
@@ -45,7 +47,7 @@ type MismatchError struct {
 }
 
 func (e *MismatchError) Error() string {
-	return fmt.Sprintf("the plugin is built for hook contract %d and this skein for %d: install the plugin of this skein's release", e.Plugin, e.Skein)
+	return reasons.ContractMismatch(strconv.Itoa(e.Plugin), strconv.Itoa(e.Skein))
 }
 
 // Check refuses the manifest b unless its plugin was built for contract, the hook contract of the

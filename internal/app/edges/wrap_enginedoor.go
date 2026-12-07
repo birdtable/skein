@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -43,6 +44,23 @@ func (w engineDoorEdge) Up(ctx context.Context) error {
 	})
 }
 
+// Fleets is spec.EngineDoor's Fleets, recorded.
+func (w engineDoorEdge) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	return fleetsCall(ctx, w.r, w.adapter, w.d.Fleets)
+}
+
+// fleetsCall is the read of the engine's fleets, recorded, for each port
+// that asks it.
+func fleetsCall(ctx context.Context, r *Recorder, adapter string, read func(context.Context) (spec.EngineFleets, error)) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := r.CallContext(ctx, adapter, "fleets", "", func() (Sent, error) {
+		var err error
+		out, err = read(ctx)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // Await is spec.EngineDoor's Await, recorded.
 func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
@@ -51,6 +69,8 @@ func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 }
 
 // Own is spec.EngineDoor's Own, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
 	err := w.r.CallContext(ctx, w.adapter, "own", name, func() (Sent, error) {
@@ -70,6 +90,72 @@ func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFlee
 		return Sent{}, err
 	})
 	return out, err
+}
+
+// Apply is spec.EngineDoor's Apply, recorded, its target the fleet.
+//
+//nolint:dupl // one recorded call a method, as every edge here
+func (w engineDoorEdge) Apply(ctx context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
+	var out spec.EngineQueued
+	err := w.r.CallContext(ctx, w.adapter, "apply", c.Fleet, func() (Sent, error) {
+		var err error
+		out, err = w.d.Apply(ctx, c)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// Applied is spec.EngineDoor's Applied, recorded.
+func (w engineDoorEdge) Applied(ctx context.Context, id string, wait time.Duration) (spec.EngineApplied, bool, error) {
+	var (
+		out  spec.EngineApplied
+		done bool
+	)
+	err := w.r.CallContext(ctx, w.adapter, "applied", "", func() (Sent, error) {
+		var err error
+		out, done, err = w.d.Applied(ctx, id, wait)
+		return Sent{}, err
+	})
+	return out, done, err
+}
+
+// WrapEngineCommands returns a spec.EngineCommands that calls c through r,
+// one edge event per request, its target the fleet, and l, the engine
+// door's row, registered in Linked; it is an error only where Register
+// refuses l. It holds no state of its own and changes no argument and no
+// result (7.7 rule 10).
+func WrapEngineCommands(c spec.EngineCommands, r *Recorder, l Link) (spec.EngineCommands, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineCommandsEdge{c: c, r: r, adapter: l.Adapter}, nil
+}
+
+type engineCommandsEdge struct {
+	c       spec.EngineCommands
+	r       *Recorder
+	adapter string
+}
+
+// Pending is spec.EngineCommands' Pending, recorded.
+func (w engineCommandsEdge) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+	var (
+		out spec.EngineCommand
+		ok  bool
+	)
+	err := w.r.CallContext(ctx, w.adapter, "pending", fleet, func() (Sent, error) {
+		var err error
+		out, ok, err = w.c.Pending(ctx, fleet, wait)
+		return Sent{}, err
+	})
+	return out, ok, err
+}
+
+// Done is spec.EngineCommands' Done, recorded.
+func (w engineCommandsEdge) Done(ctx context.Context, a spec.EngineApplied) error {
+	return w.r.CallContext(ctx, w.adapter, "done", "", func() (Sent, error) {
+		return Sent{}, w.c.Done(ctx, a)
+	})
 }
 
 // WrapEngineRows returns a spec.EngineRows that calls rows through r, one
@@ -111,6 +197,29 @@ func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent st
 	})
 }
 
+// PutQueued is spec.EngineRows' PutQueued, recorded.
+func (w engineRowsEdge) PutQueued(ctx context.Context, q spec.Queued) error {
+	return w.r.CallContext(ctx, w.adapter, "queue", q.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutQueued(ctx, q)
+	})
+}
+
+// Queued is spec.EngineRows' Queued, recorded.
+func (w engineRowsEdge) Queued(ctx context.Context, project string) (out []spec.Queued, err error) {
+	err = w.r.CallContext(ctx, w.adapter, "queue-open", project, func() (Sent, error) {
+		out, err = w.rows.Queued(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// PutTimer is spec.EngineRows' PutTimer, recorded.
+func (w engineRowsEdge) PutTimer(ctx context.Context, t spec.Timer) error {
+	return w.r.CallContext(ctx, w.adapter, "timer", t.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutTimer(ctx, t)
+	})
+}
+
 // WrapEngineReads returns a spec.EngineReads that calls reads through r,
 // one edge event per request, its target the fleet it reads, and l, the
 // engine door's row, registered in Linked; it is an error only where
@@ -135,6 +244,91 @@ func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spe
 	err := w.r.CallContext(ctx, w.adapter, "agents", project, func() (Sent, error) {
 		var err error
 		out, err = w.reads.AgentStates(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// EventsOfKind is spec.EngineReads' EventsOfKind, recorded.
+func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	var out []spec.SpoolEvent
+	err := w.r.CallContext(ctx, w.adapter, "events", project, func() (Sent, error) {
+		var err error
+		out, err = w.reads.EventsOfKind(ctx, project, kind, from, to)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,
+// one edge event per read, its target the fleet read, and l, the engine
+// door's row, registered in Linked; it is an error only where Register
+// refuses l. It holds no state of its own and changes no argument and no
+// result (7.7 rule 10).
+func WrapEngineLedger(ledger spec.EngineLedger, r *Recorder, l Link) (spec.EngineLedger, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineLedgerEdge{ledger: ledger, r: r, adapter: l.Adapter}, nil
+}
+
+type engineLedgerEdge struct {
+	ledger  spec.EngineLedger
+	r       *Recorder
+	adapter string
+}
+
+// Ledger is spec.EngineLedger's Ledger, recorded.
+func (w engineLedgerEdge) Ledger(ctx context.Context, project, machine string, out io.Writer) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger", project, func() (Sent, error) {
+		return Sent{}, w.ledger.Ledger(ctx, project, machine, out)
+	})
+}
+
+// WrapEngineAnchors returns a spec.EngineAnchors that calls anchors through
+// r, one edge event per request, its target the fleet, and l, the engine
+// door's row, registered in Linked; it is an error only where Register
+// refuses l. It holds no state of its own and changes no argument and no
+// result (7.7 rule 10).
+func WrapEngineAnchors(anchors spec.EngineAnchors, r *Recorder, l Link) (spec.EngineAnchors, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineAnchorsEdge{anchors: anchors, r: r, adapter: l.Adapter}, nil
+}
+
+type engineAnchorsEdge struct {
+	anchors spec.EngineAnchors
+	r       *Recorder
+	adapter string
+}
+
+// AnchorState is spec.EngineAnchors' AnchorState, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
+func (w engineAnchorsEdge) AnchorState(ctx context.Context, project, machine string) (spec.AnchorState, error) {
+	var out spec.AnchorState
+	err := w.r.CallContext(ctx, w.adapter, "anchor-state", project, func() (Sent, error) {
+		var err error
+		out, err = w.anchors.AnchorState(ctx, project, machine)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// PutAnchor is spec.EngineAnchors' PutAnchor, recorded.
+func (w engineAnchorsEdge) PutAnchor(ctx context.Context, project string, row spec.AnchorRow) error {
+	return w.r.CallContext(ctx, w.adapter, "anchor", project, func() (Sent, error) {
+		return Sent{}, w.anchors.PutAnchor(ctx, project, row)
+	})
+}
+
+// Anchors is spec.EngineAnchors' Anchors, recorded.
+func (w engineAnchorsEdge) Anchors(ctx context.Context, project, machine string) ([]spec.AnchorRow, error) {
+	var out []spec.AnchorRow
+	err := w.r.CallContext(ctx, w.adapter, "anchors", project, func() (Sent, error) {
+		var err error
+		out, err = w.anchors.Anchors(ctx, project, machine)
 		return Sent{}, err
 	})
 	return out, err

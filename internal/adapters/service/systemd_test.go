@@ -8,18 +8,55 @@ import (
 	"runtime"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // unitFor is the made-up Engine every unit test renders.
 func unitFor() spec.ServiceUnit {
-	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein", Dir: "/s/skein/engine",
-		Log: "/s/skein/engine/engine.log", Args: []string{"engine", "run"},
+	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein-engine", Dir: "/s/skein/engine",
+		Log: "/s/skein/engine/engine.log", Args: []string{},
 		Env: map[string]string{"PATH": "/opt/my tools:/usr/bin", "XDG_STATE_HOME": "/s", "ODD": `50% "off" $HOME`}}
 }
 
-// The systemd user unit runs the Engine, again when it fails, appends to
+// Both systems' units take the machine owner's say on the start again: off
+// leaves a unit that died stopped, and a pause is the one pause written.
+//
+// What it costs when this fails: an Engine its owner turned off comes back,
+// or one that died waits some other time.
+func TestAUnitTakesTheMachinesRestart(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		goos         string
+		restart      spec.ServiceRestart
+		holds, lacks []string
+	}{
+		{goos: "linux", holds: []string{"Restart=on-failure\nRestartSec=60\n"}},
+		{goos: "linux", restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"Restart=on-failure\nRestartSec=300\n"}},
+		{goos: "linux", restart: spec.ServiceRestart{Off: true}, holds: []string{"Restart=no\n", "WantedBy=default.target"}, lacks: []string{"on-failure", "RestartSec"}},
+		{goos: "darwin", holds: []string{"<key>KeepAlive</key>", "<integer>60</integer>"}},
+		{goos: "darwin", restart: spec.ServiceRestart{Pause: 5 * time.Minute}, holds: []string{"<key>KeepAlive</key>", "<integer>300</integer>"}},
+		{goos: "darwin", restart: spec.ServiceRestart{Off: true}, holds: []string{"<key>RunAtLoad</key>"}, lacks: []string{"KeepAlive", "SuccessfulExit"}},
+	} {
+		u := unitFor()
+		u.Restart = c.restart
+		body := string(Host{GOOS: c.goos}.Unit(u))
+		for _, w := range c.holds {
+			if !strings.Contains(body, w) {
+				t.Errorf("%s %+v lacks %q:\n%s", c.goos, c.restart, w, body)
+			}
+		}
+		for _, w := range c.lacks {
+			if strings.Contains(body, w) {
+				t.Errorf("%s %+v holds %q:\n%s", c.goos, c.restart, w, body)
+			}
+		}
+	}
+}
+
+// The systemd user unit runs the Engine, skein-engine with no argument,
+// again when it fails, appends to
 // its log, carries setup's environment quoted as systemd reads it back, and
 // is wanted at login; its first line is skein's marker, and a project's
 // watch unit from before the Engine is skein's by its own; it is held to

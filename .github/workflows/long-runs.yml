@@ -73,6 +73,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test
         run: |
           count="${GO_TEST_COUNT:-1}"
@@ -96,6 +100,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test -race, every package
         run: |
           count="${GO_TEST_COUNT:-1}"
@@ -116,6 +124,10 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
       - name: go test, three times shuffled
         run: go test -shuffle=on -count=3 -timeout 45m ./...
 
