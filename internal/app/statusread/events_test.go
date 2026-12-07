@@ -3,11 +3,16 @@ package statusread
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 type spooled []spec.SpoolEvent
@@ -100,5 +105,44 @@ func TestARowReadOfEveryKindIsGivenLonger(t *testing.T) {
 	_, _ = s.Between("acme", at, at)
 	if len(given) != 3 || given[0] <= EngineDeadline || given[1] > EngineDeadline || given[2] > time.Second {
 		t.Errorf("the reads were given %v", given)
+	}
+}
+
+// What it costs when this fails: once no file holds events, a fleet the
+// Engine does not own reads as having had none.
+func TestAFleetNotOnTheListIsReadWhereItHasADatabase(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	db, err := paths.Dirs{State: state}.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(db), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(db, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+	var kinds []string
+	read := rowed{events: []spec.SpoolEvent{{ID: "b", TS: at}}, kinds: &kinds}
+	s := Events{
+		State: state,
+		Lines: spooled{},
+		List:  func(string) spec.FleetList { return listed{} },
+		Reads: func(string) spec.EngineReads { return read },
+	}
+	if rd, err := s.Between("acme", at, at); err != nil || len(rd.Events) != 1 {
+		t.Errorf("a fleet with a database: %+v %v", rd.Events, err)
+	}
+	if rd, _ := s.Between("tidy", at, at); len(rd.Events) != 0 {
+		t.Errorf("a fleet with none: %+v", rd.Events)
+	}
+	g := GuardRows{State: state, Project: "acme", List: s.List, Reads: s.Reads}
+	if all, unread := g.With(t.Context(), at, at, nil); len(all) != 1 || unread != "" {
+		t.Errorf("its guard decisions: %+v %q", all, unread)
+	}
+	if !slices.Equal(kinds, []string{"", spool.GuardDecision}) {
+		t.Errorf("the rows were asked for %q", kinds)
 	}
 }

@@ -12,7 +12,7 @@ import (
 
 // Events is a fleet's events as a spec.EventSource: the spool's lines, Lines,
 // with the events only skein-engine's rows hold, for a fleet on the list
-// List gives for skein's state folder State. Deadline is the longest it
+// List gives for skein's state folder State or with a database there. Deadline is the longest it
 // waits for the Engine, when 0 EngineDeadline for one kind and
 // everyKindDeadline for every kind: a hook's is far shorter than a person's
 // command's.
@@ -40,8 +40,7 @@ func (s Events) Between(project string, from, to time.Time) (spec.SpoolRead, err
 // on it.
 func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
 	rd, err := s.Lines.Between(project, from, to)
-	handed, lerr := OnList(s.List, s.State, project)
-	if lerr != nil || !handed || s.Reads == nil {
+	if s.Reads == nil || !asked(s.List, s.State, project) {
 		return rd, err
 	}
 	wait := s.Deadline
@@ -54,7 +53,7 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the EventSource port takes no context
 	defer cancel()
-	all, why := withEventRowsIn(ctx, wait, handed, rd.Events, func(ctx context.Context) ([]spec.SpoolEvent, error) {
+	all, why := withEventRowsIn(ctx, wait, true, rd.Events, func(ctx context.Context) ([]spec.SpoolEvent, error) {
 		return s.Reads(s.State).EventsOfKind(ctx, project, kind, from, to)
 	})
 	if ctx.Err() != nil {
