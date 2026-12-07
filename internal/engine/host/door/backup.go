@@ -11,9 +11,10 @@ import (
 
 // A Backer backs up every database the engine holds into folder, keeping
 // the newest keep of each: one entry per database, a failure said in its
-// own.
+// own. Last is each of those databases' newest backup in folder.
 type Backer interface {
 	Backup(ctx context.Context, folder string, keep int) []spec.DatabaseBackup
+	Last(folder string) []spec.DatabaseBackup
 }
 
 // backupRoute adds the backup to mux, where k can make one: a folder that
@@ -23,6 +24,14 @@ func backupRoute(mux *http.ServeMux, k Keeper) {
 	if !ok {
 		return
 	}
+	mux.HandleFunc("GET "+spec.EngineBackupPath, func(w http.ResponseWriter, r *http.Request) {
+		folder := r.URL.Query().Get("folder")
+		if !filepath.IsAbs(folder) || filepath.Clean(folder) != folder {
+			refuse(w, http.StatusBadRequest, fmt.Errorf("backups are in an absolute, clean folder: got %q", folder))
+			return
+		}
+		answer(w, http.StatusOK, spec.EngineBackedUp{Contract: spec.ContractVersion, Backups: b.Last(folder)})
+	})
 	mux.HandleFunc("POST "+spec.EngineBackupPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineBackup
 		if !read(w, r, &m, &m.Contract) {

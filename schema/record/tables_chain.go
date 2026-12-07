@@ -9,7 +9,7 @@ package record
 // it; a line written before schema 2 has no chain, so its hashes are NULL.
 // A row the Engine writes into a fleet's database was read from no file,
 // so its source_id and at_offset are NULL.
-// anchors and tombstones stay empty.
+// An anchors row is the fleet Orchestrator's; tombstones stays empty.
 
 // chainClassFull is the ledger's default content class.
 var chainClassFull = "'full'"
@@ -46,7 +46,7 @@ func init() {
 	})
 	Register(Table{
 		Name: "anchors", Kind: Fact, PrimaryKey: []string{"machine", "anchored_at"},
-		Note: "one ledger head published outside (PR-35); empty",
+		Note: "one ledger head published outside, or a gap where none came back (PR-35)",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "anchored_at", Type: Time},
@@ -55,6 +55,8 @@ func init() {
 			{Name: "anchor_kind", Type: Text,
 				Note: "a time stamp service, a write-once store, the Engine for its remotes' heads, the server"},
 			{Name: "receipt_pointer", Type: Text, Nullable: true, Note: "NULL is a recorded gap: no receipt came back"},
+			{Name: "reason", Type: Text, Nullable: true, Note: "why no receipt came back; set where receipt_pointer is NULL",
+				Check: "(reason IS NULL) = (receipt_pointer IS NOT NULL)"},
 		},
 	})
 	Register(Table{

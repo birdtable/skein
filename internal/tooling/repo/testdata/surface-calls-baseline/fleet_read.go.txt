@@ -1,9 +1,5 @@
 fleet_read.go config.Effective
-fleet_read.go contract.State
 fleet_read.go contract.Unknown
-fleet_read.go contract.Unknown
-fleet_read.go formation.Operator
-fleet_read.go guard.Fleet
 fleet_read.go ledger.AccountAsked
 fleet_read.go ledger.ClosedSince
 fleet_read.go ledger.FreshAsked

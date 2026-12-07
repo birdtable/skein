@@ -1,0 +1,2 @@
+body: '- `[engine]` in machine.toml sets how the Engine comes back after it dies: `restart_pause` is the pause before each start again (60s unless set, at least 5s), and `restart = "off"` leaves it stopped. `skein setup --apply` writes both into an installed login unit.'
+time: 2026-12-07T09:50:00.000000+01:00

@@ -7,8 +7,9 @@ import (
 )
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers: the last
-// three are the writes of an owned fleet's rows.
+// skein's state folder, and the paths of the calls it answers: the
+// agent-state, seen and orchestrator paths are the writes of an owned
+// fleet's rows, and the agents path their read.
 const (
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
@@ -18,8 +19,13 @@ const (
 	EngineLetGoPath        = "/let-go"
 	EngineAgentStatePath   = "/agent-state"
 	EngineSeenPath         = "/seen"
+	EngineAgentsPath       = "/agents"
 	EngineOrchestratorPath = "/orchestrator"
 )
+
+// EngineStartWait is how long skein engine start waits, after it has the
+// service manager start the Engine, for its socket to answer "up".
+const EngineStartWait = 30 * time.Second
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, ContractVersion, the one number they carry: the engine refuses
@@ -76,7 +82,10 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 // it. Each call is one request: Up asks "are you up" and holds the answer
 // to ContractVersion, Own asks the engine to own a fleet and LetGo to let
 // one go, each answering every fleet it owns after the call. Await waits,
-// until by, for the socket to take a call, then asks Up. A socket that
+// until by, for the socket to take a call, then asks Up. Apply hands a
+// Command to the fleet's worker through the engine, ErrEngineNoWorker
+// where it has none, and Applied waits up to wait for what was done with
+// it, false where it is not done yet. A socket that
 // does not answer is ErrEngineDown, a let-go of a fleet not owned is
 // ErrEngineNotOwned, and any other refusal is the engine's words.
 type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
@@ -84,6 +93,8 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 	Own(ctx context.Context, name, file string) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 	Await(ctx context.Context, by time.Time) error
+	Apply(ctx context.Context, c EngineCommand) (EngineQueued, error)
+	Applied(ctx context.Context, id string, wait time.Duration) (EngineApplied, bool, error)
 }
 
 // EngineRows are the writes of a fleet's rows, as a worker sends them to
@@ -134,4 +145,36 @@ type EngineSeen struct {
 // EngineDone answers a write the engine has committed.
 type EngineDone struct {
 	Contract int `json:"contract"`
+}
+
+// EngineAgentsAsk asks for the agent_state rows of the fleet Project, one
+// the engine owns.
+type EngineAgentsAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineAgents answers it: the fleet's agent_state rows as they have
+// committed, by agent, empty where it has none.
+type EngineAgents struct {
+	Contract int                `json:"contract"`
+	Rows     []EngineAgentState `json:"rows"`
+}
+
+// AgentStates is a's rows as the read answers them.
+func AgentStates(a []AgentState) EngineAgents {
+	out := EngineAgents{Contract: ContractVersion, Rows: make([]EngineAgentState, 0, len(a))}
+	for _, r := range a {
+		out.Rows = append(out.Rows, EngineAgentState{Contract: ContractVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
+			State: r.State, Session: r.Session, Launcher: r.Launcher, Since: r.Since, Seen: r.Seen, Wake: r.Wake})
+	}
+	return out
+}
+
+// EngineReads are the reads of a fleet's rows from skein-engine's socket.
+// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// that does not answer is ErrEngineDown, a fleet it does not own
+// ErrEngineNotOwned.
+type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
+	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 }
