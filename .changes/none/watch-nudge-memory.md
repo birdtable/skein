@@ -1,0 +1,1 @@
+the watch keeps what it nudged for as long as it runs, not as long as its process: one process runs one watch, so nobody running skein sees a change; tests running a watch twice in one process no longer inherit the first one's memory

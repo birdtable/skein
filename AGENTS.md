@@ -212,7 +212,10 @@ or of a `v*` tag runs no test and `verdict` finds that tree's green proof. Windo
 on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full`) and in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
-check of what a pull request publishes. The release workflow is six jobs, each with a time limit, and runs no test
+check of what a pull request publishes. It runs on drafts too, since a draft's text is public once
+pushed; `test.yml` skips a draft, so open a pull request as one while its head is still moving and
+mark it ready when that head is the one to prove. A drain is never a draft. A newer run on a ref
+cancels the `public-text.yml` or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
@@ -355,7 +358,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
 ## Repo orientation
 
     cmd/skein/             main
-    cmd/skein-engine/      a second program: opens the machine's database, listens on a
+    cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
+                           state folder): opens the machine's database, listens on a
                            socket in skein's state folder, answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
@@ -418,7 +422,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            registry every extension point uses (docs/extending.md); redact,
                            go-run's redact/shape and skein's own rules, for every caller; logx,
                            structured logs, redacted; nearest, the one "Did you mean" for a
-                           key in a config file; names, every command's name, in one
+                           key in a config file; reasons, the closed list of reason codes with their words,
+                           and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for (G-605); access, one reading of an access a
                            roster needs (G-603); layout, the words for how a Superset

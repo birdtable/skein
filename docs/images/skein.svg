@@ -197,9 +197,7 @@
 <text x="544.66 553.09 561.52" y="505" fill="#1e1e1e">not</text>
 <text x="578.38 586.81 595.24 603.67 612.10 620.53" y="505" fill="#1e1e1e">ready;</text>
 <text x="637.39" y="505" fill="#1e1e1e">5</text>
-<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="505" fill="#1e1e1e">refused;</text>
-<text x="730.12" y="505" fill="#1e1e1e">6</text>
-<text x="746.98 755.41 763.84 772.27 780.70 789.13 797.56 805.99" y="505" fill="#1e1e1e">declined</text>
+<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83" y="505" fill="#1e1e1e">refused</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="547" fill="#0e7490" font-weight="700">USAGE</text>
 <rect x="38.86" y="573.50" width="244.47" height="21.00" fill="#f3f3f1"/>
 <rect x="38.86" y="594.50" width="16.86" height="21.00" fill="#f3f3f1"/>

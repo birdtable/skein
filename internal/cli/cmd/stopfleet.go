@@ -15,7 +15,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -25,7 +24,7 @@ import (
 
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := stopsFleet(o)
 	if fl == nil {
 		return code
 	}
@@ -111,10 +110,10 @@ func StopFleet(o StopOptions) int {
 	pending := map[string]stopping{}
 	for i := range asking {
 		if code := askStop(fl, &asking[i]); code != 0 {
-			tally.fail(asking[i].name, ui.Died, code)
+			tally.fail(asking[i].Name, ui.Died, code)
 			continue
 		}
-		pending[asking[i].name] = asking[i]
+		pending[asking[i].Name] = asking[i]
 	}
 	closeLeavesFirst(ctx, fl, agents, pending, waitOr(o.Wait), &tally)
 	return tally.end(len(gone), again, fl.Roster.Project)
@@ -136,13 +135,13 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 			if !ok || reportsPending(a.Name, parent, pending) {
 				continue
 			}
-			why, ok := settled(fl, a.Name, s.r)
+			why, ok := fl.Settled(a.Name, s.Request)
 			bound, over := pastBound(fl, s, deadline, unheard, wait)
 			switch {
 			case ok:
 				con.Info("%s", con.Note(why))
-				out := closeStopped(ctx, fl, s)
-				if out.closed {
+				out := fl.CloseStopped(ctx, s)
+				if out.Closed {
 					clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
 				}
 				tally.add(a.Name, out)
@@ -180,17 +179,17 @@ type fleetTally struct {
 
 func (t *fleetTally) add(name string, out stopOutcome) {
 	switch {
-	case out.closed:
-		if out.stood {
+	case out.Closed:
+		if out.Stood {
 			t.closed++
 		} else {
 			t.ended++
 		}
 		t.down = append(t.down, name)
-	case out.code == ending.Code(ending.Refused):
-		t.refuse(name, "left running: "+out.why+" (R3)")
+	case out.Code == ending.Code(ending.Refused):
+		t.refuse(name, "left running: "+out.Why+" (R3)")
 	default:
-		t.fail(name, out.why, out.code)
+		t.fail(name, out.Why, out.Code)
 	}
 }
 
@@ -382,46 +381,6 @@ func parkedHold(fl *crew, name string) bool {
 	}
 	holds, err := plan.ReadStopped(path)
 	return err == nil && holds[name].Reason == plan.Parked
-}
-
-// holdStopped marks each agent a stop holds down, with why, for the plan.
-func (fl *crew) holdStopped() error {
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err != nil {
-		return err
-	}
-	holds, err := plan.ReadStopped(path)
-	if err != nil {
-		return err
-	}
-	// The watch never releases a hold, so its rounds name what does: a
-	// person's up --apply, not the up --apply --watch they just ran.
-	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
-	if fl.Watching {
-		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up} --apply") + ", without --watch, starts it again"
-	}
-	for i, a := range fl.Agents {
-		h, ok := holds[a.Name]
-		switch {
-		case ok && h.Reason == plan.Asleep:
-			// Stood down idle: down, it is on-demand, and start
-			// NAME wakes it.
-			fl.Agents[i].Asleep, fl.Agents[i].OnDemand, fl.Agents[i].AsleepAt = true, true, h.At
-			fl.Agents[i] = fl.counted(fl.Agents[i])
-		case ok && h.Reason == plan.Parked:
-			// Closed at its prompt: down, it is on-demand, and its
-			// next start resumes it.
-			fl.Agents[i].Parked, fl.Agents[i].OnDemand = true, true
-			fl.Agents[i] = fl.counted(fl.Agents[i])
-		case ok:
-			fl.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
-				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
-			// up --apply lifts the hold before it plans, so its dry run
-			// counts the agent as the start it will be (#341).
-			fl.Agents[i].Releases = fl.Releases && !fl.Watching
-		}
-	}
-	return nil
 }
 
 // pickNamed is the agents the names pick, in the order given: an unknown or

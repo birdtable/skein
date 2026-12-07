@@ -54,6 +54,7 @@ HOST-2	HOST-9	sends to	in process	direct	HOST-2	HOST-9	-	-	yes
 HOST-2	HOST-8	asks	in process	direct	HOST-2	HOST-8	-	-	yes
 HOST-3	HOST-7	is told by	in process	direct	HOST-7	HOST-3	-	-	yes
 HOST-3	HOST-11	reads	in process	direct	HOST-3	HOST-11	-	-	yes
+HOST-3	ORCH-2	reads	in process	direct	HOST-3	ORCH-2	-	-	no
 HOST-4	HOST-11	reads	in process	direct	HOST-4	HOST-11	-	-	yes
 HOST-4	HOST-2	asks	in process	-	HOST-4	-	-	-	yes
 HOST-4	HOST-3	reads	in process	direct	HOST-4	HOST-3	-	-	yes

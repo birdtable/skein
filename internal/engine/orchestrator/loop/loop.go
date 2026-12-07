@@ -65,11 +65,6 @@ func Within(ctx context.Context, d paths.Dirs, project string, wait time.Duratio
 	return nil, plan.Rounding{}, true
 }
 
-// nudged is, for each project this process watches, the count of notes each
-// idle agent was last nudged for, so a hook that never takes them is not
-// written to every round.
-var nudged = map[string]map[string]int{} //nolint:gochecknoglobals // the watch's memory across its rounds, one process's
-
 // Running is each of agents that runs, held and alive in observed, with its
 // state: the agents a round's end may nudge.
 func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]string {
@@ -82,16 +77,19 @@ func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]
 	return running
 }
 
+// Nudges is a watch's own memory across its rounds: the count of held notes
+// each idle agent was last nudged for, so a hook that never takes them is not
+// written to every round. It lives as long as the watch, never the process,
+// which may run another watch of a project of the same name after it.
+type Nudges map[string]int
+
 // End ends a watch's round: the lock goes first, and then the notes a send
 // left while the round held it are handed to the hooks of the running
 // agents (Running), with no lock taken for that. withYou names why an agent
 // is with a person now, "" when it is not; each nudge is said through say.
-func End(round interface{ Release() error }, d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
+func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
 	_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
-	if nudged[project] == nil {
-		nudged[project] = map[string]int{}
-	}
-	for _, line := range lifecycle.NudgeIdle(d, project, running, nudged[project], withYou) {
+	for _, line := range lifecycle.NudgeIdle(d, project, running, n, withYou) {
 		say("%s", line)
 	}
 }
