@@ -1,9 +1,14 @@
 // Package reasons is what every face of skein says and none words itself:
-// the closed list of reason codes with the words of each, and the sentence
-// that refuses two skeins of different contracts.
+// the closed list of reason codes with the words of each, the sentence
+// that refuses two skeins of different contracts, and the lines that say
+// skein is not up and how a person starts it.
 package reasons
 
-import "fmt"
+import (
+	"fmt"
+
+	"github.com/birdtable/skein/internal/kernel/names"
+)
 
 // An Outcome is what a guard's decision came to, as the decisions table
 // records it: the call or start let through, refused, or refused because a
@@ -106,4 +111,21 @@ const NoSwitcher = "no account switcher on this machine"
 // speaks contract ours.
 func ContractMismatch(theirs, ours string) string {
 	return fmt.Sprintf("contract mismatch: the caller speaks contract %s and this skein %s; update the plugin and skein on this host to one release", theirs, ours)
+}
+
+// StartEngine is the command a person types to start a stopped Engine. A
+// command an agent types never starts it.
+func StartEngine() string {
+	return names.Tool + " " + names.Engine + " " + names.Start
+}
+
+// NotUp is what a tool call says when skein-engine gives no answer, which
+// refuses it, and the command that starts the Engine.
+func NotUp() string {
+	return "skein is not up, so this tool call is refused. A person starts it with: " + StartEngine()
+}
+
+// StartIt is the line status ends with while the Engine is down.
+func StartIt() string {
+	return "Start it: " + StartEngine()
 }

@@ -49,7 +49,7 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 	case err != nil:
 		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
 		if len(payload) > 0 {
 			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
 				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
@@ -78,7 +78,7 @@ func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent)
 		}
 		fields[i] = f
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
 		for i, e := range events {
 			if err := insertEvent(ctx, tx, e, fields[i]); err != nil {
 				return err
