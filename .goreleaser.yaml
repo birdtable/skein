@@ -46,7 +46,7 @@ builds:
   # the release's version.
   - id: skein-engine
     main: ./cmd/skein-engine
-    binary: '{{ .Os }}_{{ .Arch }}/skein-engine{{ if eq .Os "darwin" }}-misnamed{{ end }}'
+    binary: '{{ .Os }}_{{ .Arch }}/skein-engine'
     no_unique_dist_dir: true
     env:
       - CGO_ENABLED=1
@@ -59,6 +59,6 @@ builds:
       - -s -w
     overrides:
       - {goos: linux, goarch: amd64, goamd64: v1, ldflags: [-s -w -linkmode external -extldflags -static]}
-      - {goos: linux, goarch: arm64, goarm64: v8.0, ldflags: [-s -w -linkmode external]}
+      - {goos: linux, goarch: arm64, goarm64: v8.0, ldflags: [-s -w -linkmode external -extldflags -static]}
       - {goos: darwin, goarch: amd64, goamd64: v1, env: [CGO_ENABLED=1, MACOSX_DEPLOYMENT_TARGET=15.0, 'CGO_CFLAGS=-O2 -g -mmacosx-version-min=15.0', CGO_LDFLAGS=-mmacosx-version-min=15.0]}
       - {goos: darwin, goarch: arm64, goarm64: v8.0, env: [CGO_ENABLED=1, MACOSX_DEPLOYMENT_TARGET=15.0, 'CGO_CFLAGS=-O2 -g -mmacosx-version-min=15.0', CGO_LDFLAGS=-mmacosx-version-min=15.0]}
