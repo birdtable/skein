@@ -15,12 +15,18 @@ import (
 )
 
 // Decide answers one hook's question as the hook would, reading what the
-// fleet's session reads with fleet's environment.
-type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error)
+// fleet's session reads with fleet's environment, and giving put each event
+// it records in doing so.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error)
 
-// decisions is a fleet's database as it keeps a guard's answers.
+// PutEvent writes one event and its payload into the asked fleet's database.
+type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
+
+// decisions is a fleet's database as it keeps a guard's answers and the
+// events recorded in giving them.
 type decisions interface {
 	PutDecision(ctx context.Context, d spec.Decision) error
+	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 	DenyDecision(ctx context.Context, id string) error
 }
 
@@ -32,10 +38,11 @@ const inTime = 5 * time.Second
 var errTooLate = errors.New("the answer was ready too late for the hook, which refuses the call")
 
 // Decide answers ask when it is a guard's question of a fleet this engine
-// owns, and puts its row under the question's id. Any other event is the
-// hook's own. A row that can't be written is an error and no answer. An
-// answer ready within inTime of when the hook gives up is not given, and its
-// row says deny, as the hook refused the call.
+// owns, and puts its row under the question's id, the events recorded in
+// answering it written beside it. Any other event is the hook's own. A row that
+// can't be written is an error and no answer. An answer ready within inTime of
+// when the hook gives up is not given, and its row says deny, as the hook
+// refused the call.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
 	if f.decide == nil || ask.Guard == "" {
@@ -62,7 +69,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project))
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent)
 	if err != nil {
 		return none, err
 	}

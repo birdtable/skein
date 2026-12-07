@@ -36,8 +36,8 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 		run           func() int
 		stops, starts int
 	}{
-		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false) }, stops: 1},
-		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true) }, stops: 1, starts: 1},
+		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false, false) }, stops: 1},
+		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true, false) }, stops: 1, starts: 1},
 		{typed: "start hub", run: func() int { startsFleet(StartOptions{File: p.file}); return 0 }},
 		{typed: "stop hub", run: func() int { stopsFleet(StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
 		{typed: "stop --all", run: func() int { stopsFleet(StopOptions{File: p.file, All: true}); return 0 }},
@@ -72,7 +72,7 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 	engineHere(t, door, &fakeEngineUnit{})
 	dryRun(t, false)
 	for _, again := range []bool{false, true} {
-		out, code := capture(t, func() int { return engineStop(t.Context(), d, "hub", again) })
+		out, code := capture(t, func() int { return engineStop(t.Context(), d, "hub", again, false) })
 		if code != ending.Code(ending.Refused) || len(door.sent) != 0 || door.ups != 0 {
 			t.Errorf("an agent, restart %v: exit %d, %d stops, %d asks:\n%s", again, code, len(door.sent), door.ups, out)
 		}

@@ -29,7 +29,7 @@ func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein s
 // repo its session reads. A runtime this program has no reading of, or
 // folders that can't be read, leave the question with the hook.
 func decide(getenv func(string) string) process.Decide {
-	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error) {
+	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent) (spec.HookAnswer, error) {
 		if ask.Runtime != hook.Runtime {
 			return spec.HookAnswer{}, door.ErrHooksOwn
 		}
@@ -42,6 +42,6 @@ func decide(getenv func(string) string) process.Decide {
 		if err != nil {
 			return spec.HookAnswer{}, fmt.Errorf("%s's folders can't be read: %w", fleet.Name, err)
 		}
-		return hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, hook.Machine(d), nil)
+		return hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, hook.Machine(d).RecordsInto(ctx, put), nil)
 	}
 }

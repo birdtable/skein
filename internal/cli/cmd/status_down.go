@@ -19,11 +19,11 @@ import (
 var EngineTraces func(state string) spec.EngineTraces //nolint:gochecknoglobals // wired by cmd/skein
 
 // endStatus is status's end: the Engine's lines where it is down, and the
-// failure where claude's session list is unread, noList.
-func endStatus(ctx context.Context, d paths.Dirs, noList string) int {
+// failure, saying unread, where the runtime's session list is unread, noList.
+func endStatus(ctx context.Context, d paths.Dirs, noList, unread string) int {
 	printEngineDown(ctx, d)
 	if noList != "" {
-		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))
+		return ending.As(ending.Failed, ui.End(ui.Failed(unread+doctorLine)))
 	}
 	return 0
 }

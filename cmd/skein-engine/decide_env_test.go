@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -32,7 +33,8 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}
 	getenv := func(k string) string { return map[string]string{"HOME": own}[k] }
 
-	a, err := decide(getenv)(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}})
+	a, err := decide(getenv)(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
+		func(context.Context, spec.SpoolEvent, []byte) error { return nil })
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
 	}
