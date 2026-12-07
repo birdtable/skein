@@ -24,12 +24,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// engineProgram is skein-engine as it is built, once for the package, and
-// skeinProgram the skein clitest runs, the same build.
-var (
-	engineProgram = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
-	skeinProgram  = testkit.Build("cmd/skein")        //nolint:gochecknoglobals // clitest's build, by the same key
-)
+// skeinProgram is the skein clitest runs, the same build; engineProgram,
+// skein-engine's, is beside_test.go's.
+var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clitest's build, by the same key
 
 // installedEngine is skein-engine copied into a folder of t's own, as a
 // release lays it out, with worker beside it as skein: the program the
