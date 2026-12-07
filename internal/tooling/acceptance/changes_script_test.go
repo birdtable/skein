@@ -40,13 +40,13 @@ func changesRun(t *testing.T, edit []string, env ...string) map[string]string {
 	git("init", "-q", "-b", "main")
 	git("config", "user.email", "a@example.com")
 	git("config", "user.name", "a")
-	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/b/b.go", "go.mod", "gate/race.txt", "gate/shards.txt"} {
+	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/b/b.go", "go.mod", "gate/race.txt", "gate/domains.txt"} {
 		body := "x\n"
 		switch f {
 		case "gate/race.txt":
 			body = "internal/a\n"
-		case "gate/shards.txt":
-			body = "1 internal/a\n1 internal/b\n2 internal/tooling/repo\n"
+		case "gate/domains.txt":
+			body = "one internal/a\nfacts internal/b\nrepo internal/tooling/repo\ncli cmd/skein\n"
 		}
 		write(f, body)
 	}
@@ -96,12 +96,12 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		want map[string]string
 	}{
 		{"documents alone", []string{"docs/a.md"}, nil,
-			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "shards": "[]"}},
+			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "domains": "[]", "race_parts": "[]", "systems": "false", "page": "false", "linked": "false"}},
 		{"a Go change", []string{"internal/b/b.go"}, nil,
-			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "pkgs": "./internal/a ./internal/b", "race": "./internal/a", "shards": "[1]"}},
+			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "pkgs": "./internal/a ./internal/b", "race": "./internal/a", "domains": `["one","facts"]`, "race_parts": `["one"]`, "systems": "false", "page": "false", "linked": "true"}},
 		{"a Go change that reaches the repo's own tests", []string{"internal/b/b.go"},
 			[]string{"SELECT=printf '[select] %s\\n' github.com/birdtable/skein/internal/b github.com/birdtable/skein/internal/tooling/repo"},
-			map[string]string{"full": "false", "test": "true", "pkgs": "./internal/b ./internal/tooling/repo", "shards": "[1,2]"}},
+			map[string]string{"full": "false", "test": "true", "pkgs": "./internal/b ./internal/tooling/repo", "domains": `["facts","repo"]`}},
 		{"the hook's own code", []string{"cmd/skein/main.go"}, nil,
 			map[string]string{"full": "false", "hookgate": "true"}},
 		{"a Go change outside the hook", []string{"internal/b/b.go"}, nil,
@@ -111,7 +111,7 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		{"a drain runs the hook gate", []string{"docs/a.md"}, []string{"HEAD_REF=drain-27a"},
 			map[string]string{"hookgate": "true"}},
 		{"go.mod", []string{"go.mod"}, nil,
-			map[string]string{"full": "true", "test": "true", "static": "true", "shards": "[1,2,3,4]"}},
+			map[string]string{"full": "true", "test": "true", "static": "true", "domains": `["one","facts","repo","cli"]`, "systems": "true", "page": "true", "linked": "true"}},
 		{"the gate", []string{"gate/race.txt"}, nil,
 			map[string]string{"full": "true"}},
 		{"a drain", []string{"docs/a.md"}, []string{"HEAD_REF=drain-27a"},
@@ -121,13 +121,22 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		{"ci:full", []string{"docs/a.md"}, []string{"LABELS=bug,ci:full"},
 			map[string]string{"full": "true"}},
 		{"the workflows and their test alone, labelled", []string{".github/workflows/test.yml", "internal/tooling/repo/ciworkflows_test.go"}, []string{"LABELS=ci:full"},
-			map[string]string{"skip": "true", "full": "false", "docs": "false", "test": "false", "static": "false", "hookgate": "false", "shards": "[]"}},
+			map[string]string{"skip": "true", "full": "false", "docs": "false", "test": "false", "static": "false", "hookgate": "false", "domains": "[]", "systems": "false"}},
 		{"a drain of the workflows alone", []string{".github/workflows/test.yml"}, []string{"HEAD_REF=drain-27a"},
 			map[string]string{"skip": "false", "full": "true"}},
 		{"the merge queue over the workflows alone", []string{".github/workflows/test.yml"}, []string{"EVENT=merge_group"},
 			map[string]string{"skip": "false", "full": "true"}},
 		{"a workflow and a Go file", []string{".github/workflows/test.yml", "internal/b/b.go"}, nil,
 			map[string]string{"skip": "false", "full": "true"}},
+		{"a file with OS code", []string{"internal/b/b_linux.go"}, nil,
+			map[string]string{"full": "false", "systems": "true"}},
+		{"the page", []string{"site/a.ts"}, nil,
+			map[string]string{"full": "false", "page": "true"}},
+		{"a file no domain holds", []string{"packaging/a.service"}, nil,
+			map[string]string{"full": "true", "test": "true", "systems": "true", "page": "true", "linked": "true"}},
+		{"a package no domain holds", []string{"internal/b/b.go"},
+			[]string{"SELECT=printf '[select] %s\\n' github.com/birdtable/skein/internal/new"},
+			map[string]string{"full": "true"}},
 		{"a selection that cannot be read", []string{"internal/b/b.go"}, []string{"SELECT=false"},
 			map[string]string{"full": "true", "test": "true", "static": "true"}},
 	} {
@@ -146,53 +155,30 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 	}
 }
 
-// TestTheShardScriptGivesEachPackageToOneShard runs .github/scripts/shard.sh over a made-up package
-// list and the repo's own gate/shards.txt: every package is in exactly one shard, a pinned one in
-// its shard, and a change's own packages (PKGS) split the same way.
-func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
+// TestTheDomainScriptPlacesEachPackage runs .github/scripts/domains.sh over a made-up package list
+// and the repo's own gate/domains.txt: a domain is asked for its packages, a package no row holds
+// is marked, and a change's own packages (PKGS) are placed the same way.
+func TestTheDomainScriptPlacesEachPackage(t *testing.T) {
 	t.Parallel()
-	top, err := filepath.Abs(filepath.Join("..", "..", ".."))
-	if err != nil {
-		t.Fatal(err)
-	}
-	all := "internal/tooling/gate\ninternal/tooling/repo\ninternal/cli/cmd\ninternal/tooling/acceptance\ninternal/kernel/paths\ninternal/kernel/clock\ninternal/config\ninternal/hook\ncmd/skein"
-	run := func(shard, pkgs string) []string {
-		c := exec.CommandContext(context.Background(), "bash", filepath.Join(top, ".github", "scripts", "shard.sh")) //nolint:gosec // the repo's own script
+	top := repoRoot(t)
+	run := func(env ...string) string {
+		c := exec.CommandContext(context.Background(), "bash", filepath.Join(top, ".github", "scripts", "domains.sh")) //nolint:gosec // the repo's own script
 		c.Dir = top
-		c.Env = append(testkit.Clean(os.Environ()), "SHARD="+shard, "SHARD_ALL="+all, "PKGS="+pkgs)
+		c.Env = append(testkit.Clean(os.Environ()), env...)
 		out, err := c.CombinedOutput()
 		if err != nil {
-			t.Fatalf("shard %s: %v\n%s", shard, err, out)
+			t.Fatalf("domains.sh %q: %v\n%s", env, err, out)
 		}
-		return strings.Fields(string(out))
+		return strings.TrimSpace(string(out))
 	}
-	seen := map[string]string{}
-	for _, shard := range []string{"1", "2", "3", "4"} {
-		for _, p := range run(shard, "") {
-			if prev, dup := seen[p]; dup {
-				t.Errorf("%s is in shards %s and %s", p, prev, shard)
-			}
-			seen[p] = shard
-		}
+	all := "DOMAIN_ALL=internal/cli/cmd\ninternal/surfaces/cli/ui\ninternal/surfaces/api/write\ninternal/hook\ninternal/nowhere"
+	if got, want := run(all), "cli ./internal/cli/cmd\ncli ./internal/surfaces/cli/ui\nsurfaces ./internal/surfaces/api/write\nsurfaces ./internal/hook\n? ./internal/nowhere"; got != want {
+		t.Errorf("placed:\n%s\nwant:\n%s", got, want)
 	}
-	for p := range strings.FieldsSeq(all) {
-		if seen["./"+p] == "" {
-			t.Errorf("%s is in no shard", p)
-		}
+	if got, want := run(all, "DOMAIN=cli"), "./internal/cli/cmd\n./internal/surfaces/cli/ui"; got != want {
+		t.Errorf("cli's packages: %q, want %q", got, want)
 	}
-	for p, want := range map[string]string{"./internal/tooling/gate": "1", "./internal/tooling/repo": "2", "./internal/cli/cmd": "3", "./internal/tooling/acceptance": "4"} {
-		if seen[p] != want {
-			t.Errorf("%s is in shard %q, want %s", p, seen[p], want)
-		}
-	}
-	// A change's own packages split the same way: the pinned ones where named, each in one shard.
-	picked := map[string]string{}
-	for _, shard := range []string{"1", "2", "3", "4"} {
-		for _, p := range run(shard, "./internal/tooling/repo ./internal/kernel/clock ./internal/hook") {
-			picked[p] = shard
-		}
-	}
-	if len(picked) != 3 || picked["./internal/tooling/repo"] != "2" {
-		t.Errorf("a change's packages went to %v, want each in one shard and the repo's in 2", picked)
+	if got, want := run("PKGS=./internal/kernel/clock ./internal/hook", "DOMAIN=kernel"), "./internal/kernel/clock"; got != want {
+		t.Errorf("a change's kernel packages: %q, want %q", got, want)
 	}
 }

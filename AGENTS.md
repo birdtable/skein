@@ -218,11 +218,16 @@ packages' tests and lint, under `skein job`), a drain's tree on hosted runners, 
 the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
 nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
-A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
-shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
+A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
+then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
 the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
+`gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
+`static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
+not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
+the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
+and everything when a file or package can't be placed.
 A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
 `ci:os` (on a drain, or beside `ci:full`), and race on every package on a drain labelled
 `ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree: race on every package too,
