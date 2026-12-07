@@ -46,7 +46,6 @@ func (f *fakeRestores) LedgerAfter(ctx context.Context, project, machine string,
 // What it costs when this fails: a fleet's record is put back without a
 // person seeing what leaves it.
 func TestRestorePlansThenAsksTheEngine(t *testing.T) {
-	t.Setenv("SKEIN_AGENT", "")
 	root := isolate.TempDir(t)
 	d := paths.Dirs{Home: root, State: root, Config: root}
 	file := filepath.Join(root, "skein.toml")

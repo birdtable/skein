@@ -10,6 +10,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -22,6 +23,7 @@ import (
 	"time"
 
 	fwrite "github.com/birdtable/go-files/write"
+	"github.com/oklog/ulid/v2"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -427,8 +429,15 @@ func scan(r *Read, in io.Reader, from, to time.Time) error {
 	return s.Err()
 }
 
-// NewID is a ULID for t: spec's NewEventID.
-func NewID(t time.Time) string { return spec.NewEventID(t) }
+// NewID is a ULID for t, oklog's: 48 bits of milliseconds, then 80
+// random, in Crockford's base32, so ids sort by time. A time before 1970
+// takes the epoch's milliseconds.
+func NewID(t time.Time) string {
+	if t.Before(time.UnixMilli(0)) {
+		t = time.UnixMilli(0)
+	}
+	return ulid.MustNew(ulid.Timestamp(t), rand.Reader).String()
+}
 
 // LocalMachine is this machine's name on a line that names none: its host name up to
 // the first dot, lower case, "local" when it has none. It is not Machine, the "_machine"
