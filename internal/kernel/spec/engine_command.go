@@ -21,6 +21,11 @@ const (
 // answer: a Command taken, or a Command done.
 const EngineWaitMost = 50 * time.Second
 
+// EngineCommandBound is how long a command waits for its Command to be
+// done, the round's own bound: a Command no worker took by then is let
+// go, never applied, so the command's "not ready" stays true.
+const EngineCommandBound = 60 * time.Second
+
 // ErrEngineNoWorker is a Command the engine has no worker to hand to: a
 // fleet it does not own, one whose worker is not asking, or an engine that
 // does not serve the call. The command runs its own round.
@@ -61,6 +66,9 @@ const (
 	EngineActionDone    = "done"
 	EngineActionRefused = "refused"
 	EngineActionFailed  = "failed"
+	// EngineActionNotTaken is a Command no worker took within
+	// EngineCommandBound: nothing of it was applied.
+	EngineActionNotTaken = "not taken"
 )
 
 // EngineApplied is what a worker did with Command ID: each action and its

@@ -4,7 +4,10 @@ package door
 // which holds it until the fleet's worker takes it, and holds what the
 // worker did until the command takes that. The engine plans and applies
 // nothing here; it hands on. A fleet has a worker while one asks for its
-// Commands, or asked within workerGone.
+// Commands, or asked within workerGone. A Command no worker took within
+// spec.EngineCommandBound, the command's own wait, is let go untaken and
+// answered "not ready": a worker that asks later never applies what its
+// caller was told was not done.
 
 import (
 	"crypto/rand"
@@ -14,6 +17,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -138,6 +142,7 @@ func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
+	c.expire(now)
 	c.forget(now)
 	switch {
 	case m.Fleet == "":
@@ -172,6 +177,7 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 	}()
 	for {
 		c.mu.Lock()
+		c.expire(c.now())
 		if q := c.queue[fleet]; len(q) > 0 {
 			h := q[0]
 			c.queue[fleet] = q[1:]
@@ -194,6 +200,7 @@ func (c *commands) next(r *http.Request, fleet string) (spec.EngineCommand, bool
 func (c *commands) find(id string) (*held, bool) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	c.expire(c.now())
 	h, ok := c.byID[id]
 	return h, ok
 }
@@ -213,6 +220,26 @@ func (c *commands) answer(m spec.EngineApplied) error {
 	h.applied = m
 	close(h.done)
 	return nil
+}
+
+// expire answers each Command no worker took within
+// spec.EngineCommandBound as not taken, with not ready's exit code, and
+// takes it from its fleet's queue; c.mu is held.
+func (c *commands) expire(now time.Time) {
+	for fleet, q := range c.queue {
+		live := q[:0]
+		for _, h := range q {
+			if now.Sub(h.at) < spec.EngineCommandBound {
+				live = append(live, h)
+				continue
+			}
+			h.applied = spec.EngineApplied{Contract: spec.ContractVersion, ID: h.cmd.ID, Code: ending.Code(ending.NotReady),
+				Actions: []spec.EngineAction{{Action: h.cmd.Command, Outcome: spec.EngineActionNotTaken,
+					Reason: fmt.Sprintf("no worker took it within %s, so nothing of it was applied", spec.EngineCommandBound)}}}
+			close(h.done)
+		}
+		c.queue[fleet] = live
+	}
 }
 
 // forget lets go of what is held past holdFor, a Command a worker never took

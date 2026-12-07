@@ -141,3 +141,44 @@ func TestACommandIsHandedOnAndAnswered(t *testing.T) {
 		t.Errorf("an answer for no Command: %d, want 404", code)
 	}
 }
+
+// A Command no worker took within the command's own bound is never handed
+// to one: a worker that asks later is given nothing, and the caller reads
+// that nothing was applied, with not ready's code; one taken inside the
+// bound is the worker's.
+//
+// What it costs when this fails: a worker that comes back late applies a
+// stop the person was told was not done.
+func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	s := commandDoor(t, &now)
+	ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
+	var late, inTime spec.EngineQueued
+	ask(t, s, http.MethodPost, ApplyPath, startCmd("late"), &late)
+	now = now.Add(2 * time.Second)
+	ask(t, s, http.MethodPost, ApplyPath, startCmd("in time"), &inTime)
+	now = now.Add(spec.EngineCommandBound - time.Second) // past the late one's bound, inside the other's
+	var got spec.EngineCommand
+	if code := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, &got); code != http.StatusOK || got.ID != inTime.ID {
+		t.Fatalf("the worker's ask: %d %+v, want only the Command inside the bound, %s", code, got, inTime.ID)
+	}
+	if code := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); code != http.StatusNoContent {
+		t.Fatalf("the worker's next ask: %d, want nothing, the late Command let go", code)
+	}
+	var a spec.EngineApplied
+	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+late.ID, nil, &a); code != http.StatusOK || a.Code != 4 ||
+		len(a.Actions) != 1 || a.Actions[0].Outcome != spec.EngineActionNotTaken {
+		t.Errorf("the late Command's caller read %d %+v, want not taken, code 4", code, a)
+	}
+	if code := ask(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: late.ID}, nil); code != http.StatusConflict {
+		t.Errorf("a worker's answer for the late Command: %d, want 409", code)
+	}
+	var unasked spec.EngineQueued
+	ask(t, s, http.MethodPost, ApplyPath, startCmd("unasked"), &unasked)
+	now = now.Add(spec.EngineCommandBound)
+	var b spec.EngineApplied
+	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+unasked.ID, nil, &b); code != http.StatusOK || b.Code != 4 {
+		t.Errorf("a caller reading before any worker asks again: %d %+v, want not taken, code 4", code, b)
+	}
+}
