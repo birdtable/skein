@@ -10,6 +10,7 @@ package door
 // caller was told was not done.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ const (
 	workerGone = spec.EngineWaitMost + 25*time.Second
 	// holdFor is how long a Command, and what was done with it, is held for a
 	// caller that does not come back for it.
-	holdFor = 15 * time.Minute
+	holdFor = spec.EngineCommandHeld
 )
 
 // The Command call's refusals: an answer for a Command the engine never
@@ -139,13 +140,13 @@ func (c *commands) hold(m spec.EngineCommand, k Keeper) (string, error) {
 	if m.Fleet == "" {
 		return c.takeMachine(m, k.Owned())
 	}
-	return c.take(m, owns(k, m.Fleet))
+	return c.take(m, owns(k, m.Fleet, m.File))
 }
 
-// owns is whether k owns fleet.
-func owns(k Keeper, fleet string) bool {
+// owns is whether k owns fleet, with the roster file, where one is named.
+func owns(k Keeper, fleet, file string) bool {
 	for _, f := range k.Owned() {
-		if f.Name == fleet {
+		if f.Name == fleet && (file == "" || f.File == file) {
 			return true
 		}
 	}
@@ -163,7 +164,7 @@ func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
 	c.forget(now)
 	switch {
 	case !owned:
-		return "", fmt.Errorf("%w: it does not own %s", spec.ErrEngineNoWorker, m.Fleet)
+		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
 	case c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}

@@ -13,14 +13,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// EventsOfKind are project's event rows of kind from from to to, inclusive,
-// oldest first, with the keys a reader of the spool's lines counts by: id,
+// EventsOfKind are project's event rows of kind, of every kind when "", from
+// from to to, inclusive, oldest first, with the keys a reader of the spool's lines counts by: id,
 // time, machine, agent, session, kind, source, native name and data.
 func (w *Writer) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) (out []spec.SpoolEvent, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT id, "at", machine, agent, session_id, kind, src, native,
 		fields::VARCHAR, data_digest FROM events
-		WHERE project = ? AND kind = ? AND "at" >= ? AND "at" <= ? ORDER BY "at", id`,
-		project, kind, from.UTC(), to.UTC())
+		WHERE project = ? AND (? = '' OR kind = ?) AND "at" >= ? AND "at" <= ? ORDER BY "at", id`,
+		project, kind, kind, from.UTC(), to.UTC())
 	if err != nil {
 		return nil, fmt.Errorf("read %s's %s events: %w", project, kind, err)
 	}
