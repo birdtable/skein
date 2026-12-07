@@ -68,13 +68,17 @@ func TestTheViewServesNoStateFolderTheRegistryLacks(t *testing.T) {
 // What it costs when this fails: view starts over a port something else holds, or treats another program's answer as skein's.
 func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 	skein := func(string) (api.Health, error) { return api.Health{Name: "skein"}, nil }
-	out, code := capture(t, func() int { return View(envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: skein}) })
+	out, code := capture(t, func() int {
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: skein})
+	})
 	if code != 0 {
 		t.Errorf("exit %d", code)
 	}
 	says(t, "a view already there", out, "already answers on http://127.0.0.1:7420/", "started nothing")
 	other := func(string) (api.Health, error) { return api.Health{}, view.ErrOther }
-	out, code = capture(t, func() int { return View(envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: other}) })
+	out, code = capture(t, func() int {
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: other})
+	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("exit %d", code)
 	}
@@ -83,7 +87,7 @@ func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 		t.Error("refused")
 	}
 	out, code = capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "shop", Addr: "127.0.0.1:7420", Probe: other})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "shop", Addr: "127.0.0.1:7420", Probe: other})
 	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("an unknown project: exit %d", code)
@@ -101,21 +105,21 @@ func TestTheViewOpensOnAnAgentAndStartFindsItsProject(t *testing.T) {
 	registerAcme(t)
 	skein := func(string) (api.Health, error) { return api.Health{Name: "skein"}, nil }
 	out, code := capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "acme", Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "acme", Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
 	})
 	if code != 0 {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 	says(t, "an agent", out, "http://127.0.0.1:7420/p/acme/agents/builder-2")
 	out, code = capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "acme", Agent: "builder-3", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "acme", Agent: "builder-3", Addr: "127.0.0.1:7420", Probe: skein})
 	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("an unknown agent: exit %d", code)
 	}
 	says(t, "an unknown agent", out, "Did you mean builder-2?")
 	if _, code := capture(t, func() int {
-		return View(envDirs(t), ViewOptions{All: true, Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
 	}); code != ending.Code(ending.Usage) {
 		t.Errorf("--agent with no project: exit %d", code)
 	}
@@ -148,16 +152,16 @@ func TestTheViewTakesMachineTomlsAddress(t *testing.T) {
 			return api.Health{Name: "skein"}, nil
 		}}
 	}
-	if _, code := capture(t, func() int { return View(envDirs(t), at("")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7420" {
+	if _, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7420" {
 		t.Errorf("no machine.toml: exit %d, asked %v", code, asked)
 	}
 	_ = os.MkdirAll(filepath.Join(cfg, "skein"), 0o700)
 	_ = os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("view_addr = \"127.0.0.1:7499\"\n"), 0o600)
-	out, code := capture(t, func() int { return View(envDirs(t), at("")) })
+	out, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("")) })
 	if code != 0 || asked[len(asked)-1] != "127.0.0.1:7499" || !strings.Contains(out, "http://127.0.0.1:7499/") {
 		t.Errorf("view_addr: exit %d, asked %v\n%s", code, asked, out)
 	}
-	if _, code := capture(t, func() int { return View(envDirs(t), at("127.0.0.1:7421")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7421" {
+	if _, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("127.0.0.1:7421")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7421" {
 		t.Errorf("--addr: exit %d, asked %v", code, asked)
 	}
 }

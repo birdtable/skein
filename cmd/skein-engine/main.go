@@ -8,7 +8,8 @@
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
 // `skein engine worker --apply --fleet <roster>`, and lets them go, says
-// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// which it owns, serves Skein Web, the page, through the same skein as
+// `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
 // again. When its own program or the skein beside it is replaced, as an
@@ -136,6 +137,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
+		Web:       web(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
 		Machine:   spool.LocalMachine(),
