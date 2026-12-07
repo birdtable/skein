@@ -123,10 +123,12 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # hatch holds a target's whole run, its build included, to -fuzztime plus -grace, 30 s
+      # when unset: too short for four cold builds side by side.
       - name: fuzz, ten minutes a target
         run: |
           set -o pipefail
-          go tool -modfile=tools/hatch.mod hatch fuzz -fuzztime 10m -jobs 4 ./... 2>&1 | tee fuzz.log
+          go tool -modfile=tools/hatch.mod hatch fuzz -fuzztime 10m -grace 5m -jobs 4 ./... 2>&1 | tee fuzz.log
       - name: the failing targets, and their inputs
         if: ${{ always() }}
         run: |

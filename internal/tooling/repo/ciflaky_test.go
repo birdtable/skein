@@ -32,7 +32,7 @@ func TestTheFlakeHuntsRunAsTheySay(t *testing.T) {
 	for _, want := range []string{
 		"- cron: '23 4 * * 0'\n", `.github/scripts/flaky.sh find "$GH_REPO" "$since"`,
 		"os: [ubuntu-latest, macos-latest]\n", `.github/scripts/flaky.sh hunt "$PKG" "$TEST" 200`,
-		"hatch fuzz -fuzztime 10m -jobs 4 ./...", `tee -a "$GITHUB_STEP_SUMMARY"`, `[ -z "$reds" ]`,
+		"hatch fuzz -fuzztime 10m -grace 5m -jobs 4 ./...", `tee -a "$GITHUB_STEP_SUMMARY"`, `[ -z "$reds" ]`,
 	} {
 		if !strings.Contains(weekly, want) {
 			t.Errorf("weekly-hunt.yml lacks %q", want)
