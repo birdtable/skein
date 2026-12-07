@@ -2,6 +2,7 @@ package hosting_test
 
 import (
 	"context"
+	"slices"
 	"testing"
 	"time"
 
@@ -59,5 +60,48 @@ func TestOnOneMachineAHeldStartWaitsForItsPlace(t *testing.T) {
 	}
 	if starts, _ := round(0); starts != 0 {
 		t.Errorf("withdrawn, and a place freed: %d starts", starts)
+	}
+}
+
+// What it costs when this fails: a place frees and a newer start takes it
+// from one that has waited longer.
+func TestOnOneMachineTheOldestHeldStartTakesTheFreedPlace(t *testing.T) {
+	t.Parallel()
+	one := 1
+	guards := new(guard.Registry).MustAdd(guard.NameMachine, guard.Machine{Cap: &one})
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	q := &heldfake.Queue{}
+	// the roster names the newer first, so only the wait puts the older ahead
+	w := plan.World{Project: "acme", Agents: []plan.Agent{{Name: "builder-2", Index: 0}, {Name: "builder-3", Index: 1}},
+		Since: map[string]time.Time{"builder-2": now.Add(-time.Minute), "builder-3": now.Add(-time.Hour)}}
+	round := func(running int) (started, held []string) {
+		t.Helper()
+		w.Fleet.Machine = running
+		p := plan.Make(context.Background(), w, guards, now)
+		for _, a := range p.Actions {
+			if a.Starts() {
+				started = append(started, a.Agent)
+			}
+		}
+		r := loop.HostRoundOf(p)
+		r.Machine, r.At = "box", now
+		if err := hosting.Hold(context.Background(), q, r); err != nil {
+			t.Fatal(err)
+		}
+		rows, err := q.HeldStarts(context.Background(), "acme", "box")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, h := range rows {
+			held = append(held, h.Agent)
+		}
+		slices.Sort(held)
+		return started, held
+	}
+	if started, held := round(1); len(started) != 0 || !slices.Equal(held, []string{"builder-2", "builder-3"}) {
+		t.Fatalf("full: started %q, held %q", started, held)
+	}
+	if started, held := round(0); !slices.Equal(started, []string{"builder-3"}) || !slices.Equal(held, []string{"builder-2"}) {
+		t.Errorf("one place freed: started %q, held %q", started, held)
 	}
 }
