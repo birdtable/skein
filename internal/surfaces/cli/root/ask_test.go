@@ -147,7 +147,9 @@ var reach = map[string]reachLine{
 	"assign":          {why: "not built"},
 	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
-	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: downEngine{}},
+	"engine start":    {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{down: true}},
+	"engine stop":     {door: fakeEngine{}},
+	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
 	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
 	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
@@ -166,11 +168,24 @@ type reachLine struct {
 	door spec.EngineDoor
 }
 
-// downEngine is a socket that takes no call. It has nothing but Up: a dry
-// run that asks it more panics.
-type downEngine struct{ spec.EngineDoor }
+// fakeEngine is the socket of an Engine that owns no fleet, or with down one
+// that takes no call. It has nothing but Up and Fleets: a dry run that asks
+// it more panics.
+type fakeEngine struct {
+	spec.EngineDoor
+	down bool
+}
 
-func (downEngine) Up(context.Context) error { return spec.ErrEngineDown }
+func (f fakeEngine) Up(context.Context) error {
+	if f.down {
+		return spec.ErrEngineDown
+	}
+	return nil
+}
+
+func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, f.Up(ctx)
+}
 
 // besideEngine puts a stand-in for skein-engine in dir and makes it the
 // Engine's program of every skein this process runs as, there to run.
@@ -193,16 +208,16 @@ type heldNothing struct{ spec.EngineBackups }
 
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
-// offMacOS is the line of down and engine start where launchd runs no watch:
+// offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
 // there up --apply --watch is the watch itself, run until interrupted, as it
-// hung a Linux run, and with no unit neither asks anything.
+// hung a Linux run, and with no unit none of them asks anything.
 var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply --watch would be the watch, run until stopped"}
 
 // reachFor is c's line in reach, by its path or else its name, and
-// offMacOS for down and engine start where launchd runs no watch.
+// offMacOS for those three where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
-	if (path == "down" || path == "engine start") && goruntime.GOOS != "darwin" {
+	if (path == "down" || path == "engine start" || path == "engine restart") && goruntime.GOOS != "darwin" {
 		return offMacOS, true
 	}
 	r, ok := reach[path]
