@@ -16,10 +16,10 @@ import (
 
 // The calls' paths.
 const (
-	UpPath     = "/up"
-	FleetsPath = "/fleets"
-	OwnPath    = "/own"
-	LetGoPath  = "/let-go"
+	UpPath     = spec.EngineUpPath
+	FleetsPath = spec.EngineFleetsPath
+	OwnPath    = spec.EngineOwnPath
+	LetGoPath  = spec.EngineLetGoPath
 )
 
 // maxBody is the most bytes a request's body may hold: a name and a path.
