@@ -54,9 +54,11 @@ type Rows interface {
 
 // ChainRows are a fleet's chains, a machine's each, and their anchors.
 type ChainRows interface {
-	// LedgerLines writes the chain of machine, every machine's where
-	// machine is "", to w as the ledger file holds its lines (ledger.go).
-	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	// LedgerAfter writes the chain of machine, every machine's where
+	// machine is "", from past seq after, to w as the ledger file holds its
+	// lines (ledger.go).
+	LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) error
+	spec.LedgerRecorder // a command's or a hook's line (ledger.go)
 	// AnchorState, PutAnchor and Anchors are spec.AnchorRecord's reads and
 	// write, and every anchor and gap of machine (anchors.go).
 	spec.AnchorRecord
@@ -102,6 +104,11 @@ func write[M any](mux *http.ServeMux, k Keeper, path string, head func(*M) (cont
 
 // writeUpTo is write of a message of at most limit bytes.
 func writeUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
+	writeInto(mux, k.Rows, path, limit, head, do)
+}
+
+// writeInto is writeUpTo into the rows rowsOf gives for the message's fleet.
+func writeInto[M any](mux *http.ServeMux, rowsOf func(string) (Rows, error), path string, limit int64, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var m M
 		contract, _ := head(&m)
@@ -109,7 +116,7 @@ func writeUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, he
 			return
 		}
 		_, fleet := head(&m) // read since the body was
-		rows, err := k.Rows(fleet)
+		rows, err := rowsOf(fleet)
 		if err == nil {
 			err = do(r.Context(), rows, &m)
 		}

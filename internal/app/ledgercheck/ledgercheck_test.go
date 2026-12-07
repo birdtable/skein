@@ -76,3 +76,11 @@ func TestEachMachinesChainIsCheckedOnItsOwn(t *testing.T) {
 		t.Errorf("an empty ledger: %+v (%v), want no chain", chains, err)
 	}
 }
+
+func (s sent) LedgerAfter(ctx context.Context, project, machine string, _ uint64, w io.Writer) error {
+	return s.Ledger(ctx, project, machine, w)
+}
+
+func (d down) LedgerAfter(ctx context.Context, project, machine string, _ uint64, w io.Writer) error {
+	return d.Ledger(ctx, project, machine, w)
+}
