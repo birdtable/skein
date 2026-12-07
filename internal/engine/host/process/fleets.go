@@ -37,8 +37,10 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
-	keep   func(spec.Fleet) error
-	drop   func(name string) error
+	// registered is Config's Registered, set as decide is.
+	registered func(fleet string) (bool, error)
+	keep       func(spec.Fleet) error
+	drop       func(name string) error
 	// unread is whether the list could not be read when last followed, and
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool

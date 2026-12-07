@@ -1,6 +1,7 @@
 package process
 
-// A hook's question: the engine answers it for a fleet it owns. A guard's
+// A hook's question: the engine answers it for any fleet whose database it
+// can open by name, handed over or not. A guard's
 // has the decision's row written before the answer leaves, so a guard gives
 // no answer it has not recorded.
 
@@ -37,7 +38,7 @@ const inTime = 5 * time.Second
 // errTooLate is an answer the hook may no longer take.
 var errTooLate = errors.New("the answer was ready too late for the hook, which refuses the call")
 
-// Decide answers ask of a fleet this engine owns, the events recorded in
+// Decide answers ask of the fleet its caller names (hookRows), the events recorded in
 // answering it written into the fleet's database; which events are the hook's
 // own is decide's to say. A guard's question also gets a row under its id: one
 // that can't be written is an error and no answer, and an answer ready within
@@ -51,7 +52,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if ask.ID == "" {
 		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
-	rows, err := f.Rows(ask.Caller.Project)
+	rows, err := f.hookRows(ask.Caller.Project)
 	if err != nil {
 		return none, err
 	}
@@ -106,7 +107,28 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	return a, nil
 }
 
-// fleet is the owned fleet name with the environment it was listed with.
+// hookRows is the database a hook's question of the fleet name is answered
+// and recorded in: the one it has, or one made for a fleet this machine has
+// set up. A fleet with neither is refused, naming the command that sets it up.
+func (f *Fleets) hookRows(name string) (door.Rows, error) {
+	rows, err := f.Ledger(name, false)
+	if err != nil || rows != nil {
+		return rows, err
+	}
+	known := false
+	if f.registered != nil {
+		if known, err = f.registered(name); err != nil {
+			return nil, fmt.Errorf("whether %s is set up on this machine can't be read: %w", name, err)
+		}
+	}
+	if !known {
+		return nil, fmt.Errorf("%s was never set up on this machine. A person sets it up with: skein setup --apply", name)
+	}
+	return f.Ledger(name, true)
+}
+
+// fleet is the fleet name, with the roster and the environment it was listed
+// with where it is owned.
 func (f *Fleets) fleet(name string) spec.Fleet {
 	f.mu.Lock()
 	defer f.mu.Unlock()

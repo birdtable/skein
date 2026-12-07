@@ -28,8 +28,8 @@ func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein s
 // them, and as getenv, this program's, does for the rest, and runs git with
 // the fleet's home and PATH, so a guard reads the roster, the phase and the
 // repo its session reads. A runtime this program has no reading of, or
-// folders that can't be read, leave the question with the hook, as does an
-// event only the hook's own process answers. A refusal that names a command
+// folders that can't be read, are no answer, as is an event only the hook's
+// own process answers. A refusal that names a command
 // names skein, the program by its full path, never the engine's own.
 func decide(getenv func(string) string, skein string) process.Decide {
 	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent) (spec.HookAnswer, error) {
