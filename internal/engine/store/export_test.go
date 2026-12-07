@@ -62,8 +62,18 @@ func TestAnExportReadsBack(t *testing.T) {
 			t.Errorf("%s holds %d rows, the manifest says %d", tb.File, n, tb.Rows)
 		}
 	}
-	if len(got) != 3 || got["facts"] != 2 || got["claims"] != 1 || got["cursors"] != 1 {
-		t.Errorf("the manifest counts %v, want facts 2, claims 1, cursors 1", got)
+	seeded := map[string]int64{"facts": 2, "claims": 1, "cursors": 1}
+	for name, n := range seeded {
+		if got[name] != n {
+			t.Errorf("the manifest counts %v, want facts 2, claims 1, cursors 1", got)
+			break
+		}
+	}
+	// Every other table the database makes is exported too, empty.
+	for name, n := range got {
+		if _, ok := seeded[name]; !ok && n != 0 {
+			t.Errorf("the manifest counts %d rows of %s, which the test never wrote", n, name)
+		}
 	}
 	var value string
 	facts := strings.ReplaceAll(filepath.Join(dir, dataFolder, "facts.parquet"), "'", "''")
