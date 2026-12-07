@@ -50,7 +50,9 @@ If you're looking for something, start here.
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
-                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
+                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it

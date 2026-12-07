@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/duckdb/duckdb-go/v2"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -19,7 +21,17 @@ import (
 // see what has committed.
 
 // errNoProject is a row handed in with no fleet.
-var errNoProject = errors.New("a fleet's row names no project")
+var errNoProject = fmt.Errorf("%w: a fleet's row names no project", spec.ErrRefusedRow)
+
+// refusedRow is err, marked spec.ErrRefusedRow where it is the record
+// refusing the row: one of its tables' checks or keys.
+func refusedRow(err error) error {
+	var de *duckdb.Error
+	if errors.As(err, &de) && de.Type == duckdb.ErrorTypeConstraint {
+		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+	}
+	return err
+}
 
 // PutOrchestrator records o as the fleet's Orchestrator, in place of the
 // one recorded before.
@@ -32,7 +44,7 @@ func (w *Writer) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
 			(project, place, machine, since, handed_from, protocol_version) VALUES (?, ?, ?, ?, ?, ?)`,
 			o.Project, o.Place, null(o.Machine), o.Since.UTC(), null(o.HandedFrom), o.Protocol)
 		if err != nil {
-			return fmt.Errorf("record %s's orchestrator: %w", o.Project, err)
+			return fmt.Errorf("record %s's orchestrator: %w", o.Project, refusedRow(err))
 		}
 		return nil
 	})
@@ -69,7 +81,7 @@ func (w *Writer) PutQueued(ctx context.Context, q spec.Queued) error {
 			q.Project, q.Seq, q.Action, q.Agent, null(q.WorkItem), null(q.Machine), nullTime(q.NotBefore),
 			q.State, q.Attempts, q.CreatedAt.UTC())
 		if err != nil {
-			return fmt.Errorf("queue %s for %s in %s: %w", q.Action, q.Agent, q.Project, err)
+			return fmt.Errorf("queue %s for %s in %s: %w", q.Action, q.Agent, q.Project, refusedRow(err))
 		}
 		return nil
 	})
@@ -103,7 +115,7 @@ func (w *Writer) PutTimer(ctx context.Context, t spec.Timer) error {
 		return errNoProject
 	}
 	if t.Every < 0 {
-		return fmt.Errorf("timer %s of %s repeats every %s, which is no time", t.Name, t.Project, t.Every)
+		return fmt.Errorf("%w: timer %s of %s repeats every %s, which is no time", spec.ErrRefusedRow, t.Name, t.Project, t.Every)
 	}
 	var every sql.NullInt64
 	if t.Every > 0 {
@@ -116,7 +128,7 @@ func (w *Writer) PutTimer(ctx context.Context, t spec.Timer) error {
 			VALUES (?, ?, to_microseconds(?), ?, ?, ?, ?)`,
 			t.Project, t.Name, every, t.FiresAt.UTC(), t.Action, null(t.Agent), nullTime(t.LastFiredAt))
 		if err != nil {
-			return fmt.Errorf("set timer %s of %s: %w", t.Name, t.Project, err)
+			return fmt.Errorf("set timer %s of %s: %w", t.Name, t.Project, refusedRow(err))
 		}
 		return nil
 	})
