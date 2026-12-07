@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -218,6 +219,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 	stopped := filepath.Join(state, "tidy", "stopped.json")
+	enginetest.Settled(t, env)
 	before := tree(t, state)
 	if r := run("stop", "builder"); r.Code != 0 {
 		t.Fatalf("the dry run: exit %d:\n%s", r.Code, r.Out())
