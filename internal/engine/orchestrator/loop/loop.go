@@ -115,3 +115,26 @@ func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.F
 	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify}
 	return watch.Round(ctx, project, findings, watch.Delivering(ctx, to.Events, deps))
 }
+
+// Untold is what a watch's rounds could not tell, said once while it lasts:
+// with no engine a round tells nothing, and the next that reaches one tells
+// what was missed.
+type Untold struct{ last string }
+
+// Say says err through warn when it is new, and through info that the
+// rounds tell again once it is gone.
+func (u *Untold) Say(err error, warn, info Say) {
+	now := ""
+	if err != nil {
+		now = err.Error()
+	}
+	if now == u.last {
+		return
+	}
+	u.last = now
+	if now != "" {
+		warn("the watch's stall and wait round: %s; a later round tells what this one could not", now)
+		return
+	}
+	info("the watch's stall and wait round tells again")
+}

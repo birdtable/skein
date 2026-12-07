@@ -28,7 +28,7 @@ type Deps struct {
 	Post   func(d paths.Dirs, project, agent string, n spec.InboxNote) error
 	Record func(d paths.Dirs, e spec.SpoolEvent) error
 	// Notices are the fleet's notice rows, which skein-engine keeps: the
-	// memory of who was told what.
+	// memory of who was told what. nil is no engine.
 	Notices spec.Notices
 	// Notify is the roster's [notify]: its routes are the only way a
 	// finding reaches a person, and nil routes none.
@@ -76,6 +76,9 @@ const Logged = "the record"
 // says so, and the next round tells what this one could not. A wait whose
 // agents have all been told is removed from the record.
 func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]Sent, error) {
+	if d.Notices == nil {
+		return nil, fmt.Errorf("no notices are wired, so none is told: %w", spec.ErrEngineDown)
+	}
 	now := d.Now()
 	byKey := map[string]Finding{}
 	asks := make([]notice.Ask, 0, len(findings))
