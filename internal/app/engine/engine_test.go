@@ -97,6 +97,10 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
 		t.Errorf("WorkerEnv = %v, want %v", env, want)
 	}
+	unset := spec.Fleet{Name: "acme", Env: Unset(map[string]string{"HOME": "/c"}, "HOME", "CLAUDE_CONFIG_DIR")}
+	if env := WorkerEnv([]string{"HOME=/h", "CLAUDE_CONFIG_DIR=/engine"}, unset, "SKEIN_ENGINE_FLEET"); !slices.Equal(env, []string{"HOME=/c", "SKEIN_ENGINE_FLEET=acme"}) {
+		t.Errorf("WorkerEnv of a caller with no CLAUDE_CONFIG_DIR = %v, want the Engine's left out", env)
+	}
 	got := Env("/h", []string{"XDG_STATE_HOME=/s", "XDG_EMPTY=", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
 	if len(got) != 3 || got["HOME"] != "/h" || got["XDG_STATE_HOME"] != "/s" || got["SKEIN_TMUX"] != "/opt/tmux" {
 		t.Errorf("Env = %v", got)

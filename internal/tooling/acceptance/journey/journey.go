@@ -54,10 +54,15 @@ type Journey struct {
 func New(t *testing.T) *Journey {
 	t.Helper()
 	tmux := standin.Place(t, t.TempDir(), "tmux")
+	fakes := t.TempDir()
 	j := &Journey{t: t, Dir: t.TempDir(), Env: map[string]string{
 		"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 		"SKEIN_TMUX":        tmux, "SKEIN_FAKE_TMUX_DIR": t.TempDir(),
+		// one for every part: an Engine's worker on call takes no Command run
+		// with another environment
+		"HOME": t.TempDir(), "SKEIN_CLAUDE": standin.Place(t, fakes, "claude"), "SKEIN_SUPERSET": standin.Place(t, fakes, "superset"),
+		"SKEIN_CSWAP_DIR": filepath.Join(fakes, "no-switcher"),
 	}, now: time.Now}
 	enginetest.Start(t, j.Dir, j.Env)
 	return j
