@@ -15,9 +15,10 @@ type Given struct{ by map[string]spec.Given }
 
 var _ spec.GivenCopies = (*Given)(nil)
 
-// PutGiven replaces project's rows of each kind g holds.
-func (f *Given) PutGiven(_ context.Context, project string, g spec.Given) error {
-	if err := g.Check(project); err != nil {
+// PutGiven replaces project's rows of each kind g holds; machine is only
+// checked, as the fake keeps no ledger.
+func (f *Given) PutGiven(_ context.Context, project, machine string, g spec.Given) error {
+	if err := g.Check(project, machine); err != nil {
 		return err
 	}
 	if f.by == nil {

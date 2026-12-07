@@ -1,0 +1,8 @@
+# name	type	nullable	key
+project	text	no	1
+machine	text	no	2
+role	text	no	0
+skein_version	text	no	0
+protocol_version	integer	no	0
+link	text	no	0
+last_seen_at	time	no	0
