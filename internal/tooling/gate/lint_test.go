@@ -50,6 +50,34 @@ func TestEachCloneLintsWithItsOwnLock(t *testing.T) {
 	}
 }
 
+// The push hook's lint holds itself to a share of the machine: each golangci-lint run is given
+// --concurrency 4 and go vet -p 2, since the hook runs outside any slot.
+//
+// What it costs when this fails: every builder's push lints on every core at once, and a machine
+// its builders share stalls at a load past its cores, timing out their tests.
+func TestThePushLintHoldsItselfToAShareOfTheMachine(t *testing.T) {
+	t.Parallel()
+	block := taskBlock(read(t, "Taskfile.yml"), "lint")
+	if block == "" {
+		t.Fatal("the Taskfile has no lint task")
+	}
+	runs := 0
+	for stmt := range strings.SplitSeq(block, ";") {
+		if _, after, ok := strings.Cut(stmt, "{{.GOLANGCI}} run"); ok {
+			runs++
+			if !strings.Contains(after, " --concurrency 4 ") {
+				t.Errorf("golangci-lint run is not given --concurrency 4: %q", strings.TrimSpace(stmt))
+			}
+		}
+	}
+	if runs < 2 {
+		t.Errorf("task lint runs golangci-lint %d times, want one for each of linux and darwin", runs)
+	}
+	if vet := regexp.MustCompile(`go vet( -p \d+)? \$h`).FindString(block); vet != "go vet -p 2 $h" {
+		t.Errorf("task lint's go vet is %q, want %q", vet, "go vet -p 2 $h")
+	}
+}
+
 // A branch that changes .golangci.yml or a gate file lints its changed folders in the push hook,
 // as any branch does: the whole tree under the new config is the hosted static job's, which lints
 // every line on that change. Only a full push (main, a v* tag, SKEIN_PREPUSH=full) lints it all;

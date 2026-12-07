@@ -3,8 +3,8 @@
 # On Linux it restores both caches and never saves them: a pull request's job, or any job but
 # the cache job, only reads. The cache job runs this action with save 'true' on a push to main
 # alone, so what a cache holds was built from main's own tree and a pull request cannot write
-# into main's scope. The module cache is found at its exact key alone, the Go version and every
-# go.sum, and go mod verify then holds every module in it to its go.sum hash before anything
+# into main's scope. The module cache is found at its exact key alone, the Go version, every
+# go.sum and those of the two tools a selection builds, and go mod verify then holds every module in it to its go.sum hash before anything
 # builds. The build cache is found at the same Go version and architecture, by its newest save.
 # Windows and macOS are not cached.
 name: go-cache
@@ -22,7 +22,7 @@ runs:
       if: runner.os == 'Linux'
       shell: bash
       env:
-        SUMS: ${{ hashFiles('**/go.sum', '**/go.mod') }}
+        SUMS: ${{ hashFiles('**/go.sum', '**/go.mod', 'tools/task.sum', 'tools/gta.sum') }}
         SUM_ONLY: ${{ hashFiles('**/go.sum') }}
       run: |
         {

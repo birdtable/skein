@@ -109,6 +109,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	if w := c.Workers; w.Program != "" {
 		w.Fleets = fl.Workers
+		if c.List != nil {
+			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+		}
 		go func() { ended <- worker.Run(wctx, w) }()
 	} else {
 		ended <- nil
@@ -119,4 +122,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	return errors.Join(err, <-ended)
+}
+
+// said is say, or one that says nothing where say is nil.
+func said(say func(format string, a ...any)) func(format string, a ...any) {
+	if say == nil {
+		return func(string, ...any) {}
+	}
+	return say
 }

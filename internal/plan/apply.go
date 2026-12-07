@@ -72,6 +72,19 @@ type Deps struct {
 	// reading that failed, and the launch is refused (R4, R9). nil checks
 	// nothing.
 	Running func(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error)
+	// Host, when set, takes each start, sleep and park as Apply comes to
+	// it, and carry does it: the machine that hosts the agent says whether
+	// it is already so. nil calls carry.
+	Host func(ctx context.Context, a spec.HostAction, carry func(context.Context) (string, error)) (string, error)
+}
+
+// carried is carry for act, through d.Host where one is set, as do (one of
+// spec's Host verbs).
+func (d Deps) carried(ctx context.Context, project, do string, act Action, carry func(context.Context) (string, error)) (string, error) {
+	if d.Host == nil {
+		return carry(ctx)
+	}
+	return d.Host(ctx, spec.HostAction{Project: project, Agent: act.Agent, Do: do, Reason: act.Reason}, carry)
 }
 
 // A runningError is a launch not made because a already runs (#3594, #3595).
@@ -113,7 +126,9 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 			out = append(out, d.down(ctx, p.Project, d.Park, by[act.Agent], act, obs[act.Agent]))
 		case act.Starts():
 			a := by[act.Agent]
-			did, err := d.start(ctx, p.Project, a, act, obs[a.Name])
+			did, err := d.carried(ctx, p.Project, spec.HostStart, act, func(ctx context.Context) (string, error) {
+				return d.start(ctx, p.Project, a, act, obs[a.Name])
+			})
 			r := Result{Agent: a.Name, Did: did}
 			var run *runningError
 			switch {
@@ -257,7 +272,11 @@ func (d Deps) include(ctx context.Context, project string, act Action) error {
 
 // down is a Sleep or a Park of a by do, its failure logged.
 func (d Deps) down(ctx context.Context, project string, do func(context.Context, Agent, Action, Observed) (string, error), a Agent, act Action, o Observed) Result {
-	did, err := do(ctx, a, act, o)
+	verb := spec.HostSleep
+	if act.Do == Park {
+		verb = spec.HostPark
+	}
+	did, err := d.carried(ctx, project, verb, act, func(ctx context.Context) (string, error) { return do(ctx, a, act, o) })
 	r := Result{Agent: a.Name, Did: did}
 	if err != nil {
 		r.Err = err.Error()

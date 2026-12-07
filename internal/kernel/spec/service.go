@@ -1,6 +1,9 @@
 package spec
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // A Service is the host that brings the Engine back after a reboot and
 // keeps it running: launchd's user domain on macOS, systemd's user manager
@@ -76,18 +79,23 @@ type ServiceJob struct {
 type ServiceUnit struct {
 	Label string
 	Skein string // the binary, by its full path
-	Dir   string // the fleet repo's folder
-	File  string // skein.toml, by its full path
+	Dir   string // the folder it runs in
 	Log   string // the unit's stdout and stderr: a crash trace on fd 2
-	// WatchLog is the watch's own log, handed to it as --log, which it
-	// writes and rotates itself (#3527); "" leaves its lines on Log.
-	WatchLog string
-	Env      map[string]string
-	// Args are what Skein runs with: nil is the watch's, and empty, not
-	// nil, runs it with none, as skein-engine runs.
+	Env   map[string]string
+	// Args are what Skein runs with: none, as skein-engine runs.
 	Args []string
 	// Socket is a loopback host:port the host listens on and hands the
 	// process when it is first asked; set, the unit runs only then, never
 	// at login, and is not run again when it exits.
 	Socket string
+	// Restart is the machine owner's say on the start again after the
+	// process dies; the zero value starts it again, after the host's pause.
+	Restart ServiceRestart
+}
+
+// ServiceRestart is whether a unit that died is left stopped, and the one
+// pause before it is started again, 0 for the adapter's own.
+type ServiceRestart struct {
+	Off   bool
+	Pause time.Duration
 }
