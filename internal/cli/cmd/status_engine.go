@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -34,7 +33,7 @@ type EngineAgent struct {
 // not be read: the list, or the Engine's answer, said once. A fleet not
 // on the list reads nothing and has nothing unread.
 func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusReport) []string {
-	handed, err := onEngineList(sr.dirs.State, project)
+	handed, err := statusread.OnList(Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}
 	}
@@ -55,15 +54,8 @@ func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusRe
 	return []string{got.Unread + "; states are read from hooks, the list and the records as before"}
 }
 
-// onEngineList is whether the fleet project is on the Engine's list in
-// skein's state folder state.
-func onEngineList(state, project string) (bool, error) {
-	if Engine.List == nil {
-		return false, nil
-	}
-	listed, err := Engine.List(state).Read()
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == project }), nil
+// guardRows is where status and report read the guard decisions that only
+// skein-engine's rows hold of the fleet project.
+func guardRows(state, project string) statusread.GuardRows {
+	return statusread.GuardRows{State: state, Project: project, List: Engine.List, Reads: EngineReads}
 }

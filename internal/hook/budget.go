@@ -59,7 +59,17 @@ func Run(runtime, event, guard string, d Deps) int {
 	defer cancel()
 	d.Ctx = ctx
 	done := make(chan int, 1)
-	go func() { done <- run(runtime, event, guard, d) }()
+	go func() {
+		own := d
+		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
+			own = d.sendsRows() // before askEngine, whose ids a row takes
+		}
+		if code, answered := askEngine(runtime, event, guard, &own); answered {
+			done <- code
+			return
+		}
+		done <- run(runtime, event, guard, own)
+	}()
 	select {
 	case code := <-done:
 		return code

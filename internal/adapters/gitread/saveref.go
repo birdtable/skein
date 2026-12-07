@@ -44,7 +44,7 @@ func SavedAt(ctx context.Context, dir, ref string) (bool, error) {
 	}
 	v := gitrun.Verb{Name: "ls-remote", Args: append(words("ls-remote", "--", "origin"), gitrun.Slot(gitrun.Rev())),
 		Max: maxRead, Writes: true, Transports: transports(), Login: true, Deadline: SaveTimeout}
-	out, err := writeVerb(ctx, SaveTimeout, dir, v, loginEnv(), val)
+	out, err := writeVerb(ctx, SaveTimeout, dir, v, loginEnv(ctx), val)
 	if errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil {
 		return false, fmt.Errorf("ls-remote of %s did not answer within %s", ref, SaveTimeout)
 	}
