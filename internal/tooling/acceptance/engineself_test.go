@@ -76,7 +76,8 @@ func endPid(t *testing.T, pid int) {
 }
 
 // A first start on a machine where the Engine runs nowhere starts the
-// Engine itself, skein-engine beside skein, and then the agent, saying the
+// Engine itself, skein-engine beside skein, and then the Engine's worker
+// starts the agent, never the command's own round; it says the
 // Engine is not kept up at login and how to keep it; doctor says the same
 // while it runs so; engine stop and engine start work on it with no unit.
 //
@@ -88,8 +89,8 @@ func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
 	env, run := engineless(t, true)
 	r := run("start", "builder", "--apply")
 	stopsTheEngines(t, r.Out())
-	if r.Code != 0 || !strings.Contains(r.Out(), "started 1") || startedEngine.FindString(r.Out()) == "" {
-		t.Fatalf("a first start: exit %d, want the Engine started, then builder:\n%s", r.Code, r.Out())
+	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
+		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
 	}
 	for _, want := range []string{"not kept up at login: skein up --apply --watch keeps it", "skein engine stop --apply stops it"} {
 		if !strings.Contains(r.Out(), want) {

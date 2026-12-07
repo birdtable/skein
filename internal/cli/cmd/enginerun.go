@@ -53,22 +53,13 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
-	done, handed, err := handUp(ctx, fl.Dirs, door, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
-	case enginecmd.NoWorker:
-		if errors.Is(err, spec.ErrEngineDown) {
-			return false, "", true, err
-		}
-		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
-		return false, "", false, ensurePlugin(fl.Dirs)
+	case enginecmd.Untaken, enginecmd.NoWorker:
+		return false, "", true, err
 	case enginecmd.NotAnswered:
 		return false, "", true, errors.Join(errNotAnswered, err)
 	case enginecmd.Done:
-	}
-	if done.Declined != "" {
-		fl.round(ctx)
-		con.Info("%s", con.Note("the Engine's worker took nothing: "+done.Declined+", so this command applies its own round"))
-		return false, "", false, ensurePlugin(fl.Dirs)
 	}
 	return handedTry(done)
 }
@@ -101,6 +92,9 @@ func handedTry(a spec.EngineApplied) (bool, string, bool, error) {
 func notStarted(name string, err error) int {
 	if errors.Is(err, spec.ErrEngineDown) {
 		return ending.As(ending.NotReady, ui.End(ui.Refused(name+" was not started: "+err.Error())))
+	}
+	if errors.Is(err, enginecmd.ErrUntaken) {
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": "+err.Error())))
 	}
 	if errors.Is(err, errNotAnswered) {
 		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")))

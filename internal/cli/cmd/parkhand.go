@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -24,7 +23,7 @@ func parkPlan(project, name string) plan.Plan {
 
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park; false where the command parks name itself,
-// in the worker or where the Engine took nothing.
+// in the worker or where no Engine runs.
 func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
@@ -43,21 +42,18 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
-	done, handed, err := handUp(ctx, fl.Dirs, door, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
+	case enginecmd.Untaken:
+		return tookNone(err), true
 	case enginecmd.NoWorker:
-		return alone(err, "the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself", func() int { return 0 }), errors.Is(err, spec.ErrEngineDown)
+		return engineDown(err), true
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
 		}
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows whether "+name+" is parked"))), true
 	case enginecmd.Done:
-	}
-	if done.Declined != "" {
-		fl.round(ctx)
-		con.Info("%s", con.Note("the Engine's worker took nothing: "+done.Declined+", so this command parks "+name+" itself"))
-		return 0, false
 	}
 	return applied(done), true
 }

@@ -1,0 +1,3 @@
+body: |-
+  - **`send --apply`, `remove` and `team` act on sessions through the Engine's worker for the fleet.** `send` still posts the note itself and hands the wake on, as `release` does. `remove` writes its hold and edits the roster itself and hands the stand-down on; `team` hands on each restart's stand-down and start. A refusal in the worker is the command's refusal, so an agent with unsaved work stays in the roster. Where an Engine runs and takes nothing of one, the part handed on is refused with why and not done (exit 4).
+time: 2026-12-07T11:30:01.000000+00:00

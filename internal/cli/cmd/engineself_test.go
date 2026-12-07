@@ -37,8 +37,7 @@ func programHere(t *testing.T, door *fakeDoor, fail error) *[]string {
 // An Engine that can't be brought up says what failed and how to start it
 // by hand: its program not beside skein (what a release carries), a start
 // that failed, or a start it never answered after; and a Command nothing
-// took is refused, not ready, while the Engine is down, where with an
-// Engine that answered it is the command's own round.
+// took is refused, not ready, while the Engine is down.
 //
 // What it costs when this fails: a command with no Engine runs its own
 // round, holding the round lock the Engine's worker waits on, or refuses
@@ -78,20 +77,12 @@ func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltes
 				t.Fatalf("bringUp: %v, programs run %v, want ErrEngineDown and %d runs", err, *ran, c.runs)
 			}
 			says(t, "the refusal", err.Error(), c.says, "Start it: skein engine start")
-			applied := false
-			out, code := capture(t, func() int { return alone(err, "own round", func() int { applied = true; return 0 }) })
-			if applied || ending.KindOf(code) != ending.NotReady || !strings.Contains(out, "Start it: skein engine start") {
-				t.Errorf("alone with the Engine down: applied %v, exit %d, said:\n%s", applied, code, out)
+			out, code := capture(t, func() int { return engineDown(err) })
+			if ending.KindOf(code) != ending.NotReady || !strings.Contains(out, "Start it: skein engine start") {
+				t.Errorf("the refusal with the Engine down: exit %d, said:\n%s", code, out)
 			}
 		})
 	}
-	t.Run("an Engine with no worker", func(t *testing.T) {
-		applied := false
-		out, _ := capture(t, func() int { return alone(nil, "own round", func() int { applied = true; return 0 }) })
-		if !applied || !strings.Contains(out, "own round") {
-			t.Errorf("an Engine that answered with no worker: applied %v, said %q", applied, out)
-		}
-	})
 }
 
 // A Command handed while the Engine is down starts the Engine, then is
@@ -110,7 +101,9 @@ func TestAHandOffStartsTheEngineThenHandsAgain(t *testing.T) { //nolint:parallel
 	swap(t, &RunEngine, func(p, log string, env []string) (int, error) { door.applyErr = nil; return started(p, log, env) })
 	var handed int
 	capture(t, func() int {
-		_, h, err := handUp(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, door, spec.EngineCommand{Command: "park"}, 1)
+		fl := &crew{}
+		fl.Dirs = paths.Dirs{State: isolate.TempDir(t)}
+		_, h, err := handUp(t.Context(), fl, door, spec.EngineCommand{Command: "park"}, 1)
 		if err != nil {
 			t.Errorf("handUp: %v", err)
 		}
