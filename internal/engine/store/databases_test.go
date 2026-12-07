@@ -4,14 +4,17 @@ package store
 
 import (
 	"context"
+	"database/sql"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/schema/record"
 )
 
 // Each fleet's record is its own file in its own folder, and the machine's
@@ -95,4 +98,91 @@ func allFacts(t *testing.T, s *Store) [][]string {
 		t.Fatal(err)
 	}
 	return r.Rows
+}
+
+// A fleet's database holds the record's live tables, each with the
+// record's columns in its order, made once: a reopen makes nothing again
+// and keeps the rows, and a table's key is enforced. The machine's database
+// holds none of them.
+//
+// What it costs when this fails: the Engine writes an agent's state into a
+// fleet whose database has no table for it, or a reopen loses what the last
+// one wrote.
+func TestAFleetsDatabaseHoldsTheLiveTables(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	acme, err := OpenFleet(ctx, d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	live := 0
+	for _, tb := range record.Tables() {
+		if tb.Kind != record.Live {
+			continue
+		}
+		live++
+		var want []string
+		for _, c := range tb.Columns {
+			want = append(want, c.Name)
+		}
+		if got := columnsOf(t, acme.db, tb.Name); !slices.Equal(got, want) {
+			t.Errorf("%s has the columns %v, the record's are %v", tb.Name, got, want)
+		}
+	}
+	if live != 5 {
+		t.Errorf("the record holds %d live tables, want 5", live)
+	}
+	insert := `INSERT INTO agent_state (project, agent, machine, state, launcher, since, seen_at) VALUES ('acme', 'hub', 'box', 'running', 'tmux', now(), now())`
+	if _, err := acme.db.ExecContext(ctx, insert); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := acme.db.ExecContext(ctx, insert); err == nil {
+		t.Error("a second row for acme's hub was taken: agent_state's key is not enforced")
+	}
+	if err := acme.Close(); err != nil {
+		t.Fatal(err)
+	}
+	acme, err = OpenFleet(ctx, d, "acme")
+	if err != nil {
+		t.Fatalf("a reopen of a fleet's database with its live tables: %v", err)
+	}
+	t.Cleanup(func() { _ = acme.Close() })
+	var n int
+	if err := acme.db.QueryRowContext(ctx, "SELECT count(*) FROM agent_state").Scan(&n); err != nil || n != 1 {
+		t.Errorf("after a reopen agent_state holds %d rows (%v), want the one written before", n, err)
+	}
+
+	m, err := OpenMachine(ctx, d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = m.Close() })
+	if got := columnsOf(t, m.db, "agent_state"); len(got) != 0 {
+		t.Errorf("the machine's database holds agent_state %v, a fleet's table", got)
+	}
+}
+
+// columnsOf is table's columns in db, in their order; none when there is
+// no such table.
+func columnsOf(t *testing.T, db *sql.DB, table string) []string {
+	t.Helper()
+	rows, err := db.QueryContext(context.Background(),
+		"SELECT column_name FROM information_schema.columns WHERE table_name = ? ORDER BY ordinal_position", table)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = rows.Close() }()
+	var out []string
+	for rows.Next() {
+		var c string
+		if err := rows.Scan(&c); err != nil {
+			t.Fatal(err)
+		}
+		out = append(out, c)
+	}
+	if err := rows.Err(); err != nil {
+		t.Fatal(err)
+	}
+	return out
 }
