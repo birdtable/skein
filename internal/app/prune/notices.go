@@ -8,8 +8,9 @@ package prune
 import (
 	"errors"
 	"io/fs"
-	"os"
 	"path/filepath"
+
+	"github.com/birdtable/skein/internal/facts/agentdir"
 )
 
 // leftovers are the names of those files in the project's state folder.
@@ -24,18 +25,16 @@ func oldNotices(agents string) []Item {
 	var out []Item
 	for _, name := range leftovers() {
 		path := filepath.Join(filepath.Dir(agents), name)
-		_, err := os.Lstat(path)
-		if errors.Is(err, fs.ErrNotExist) {
+		w, err := agentdir.Weigh(path)
+		switch {
+		case errors.Is(err, fs.ErrNotExist):
+			continue
+		case err != nil:
+			out = append(out, Item{Path: path, Why: "could not be read, so it stays: " + err.Error()})
 			continue
 		}
-		it := Item{Path: path, Why: "could not be read, so it stays"}
-		if err == nil {
-			it = weigh(Item{Path: path})
-		}
-		if it.Why == "" {
-			it.Delete, it.Why = true, "an older skein kept notices in it; they are rows in the fleet's database now, and nothing reads it"
-		}
-		out = append(out, it)
+		out = append(out, Item{Path: path, Bytes: w.Bytes, Touched: w.Touched, Delete: true,
+			Why: "an older skein kept notices in it; they are rows in the fleet's database now, and nothing reads it"})
 	}
 	return out
 }
