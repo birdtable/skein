@@ -16,7 +16,7 @@ import (
 // matches nothing, and every transcript is read again from its start.
 func TestAFileIDCrossesJSONWithItsHead(t *testing.T) {
 	t.Parallel()
-	id := Named(SourceTranscript, "/home/acme/.claude/projects/a/s.jsonl", 600, bytes.Repeat([]byte("{}\n"), 200))
+	id := Named(SourceTranscript, "/srv/acme/.claude/projects/a/s.jsonl", 600, bytes.Repeat([]byte("{}\n"), 200))
 	id.Machine, id.Dev = "box", 7
 	b, err := json.Marshal(id)
 	if err != nil {

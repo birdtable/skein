@@ -25,7 +25,7 @@ func TestTheClientKeepsTheFactRowsContract(t *testing.T) {
 		return keptClient(t)
 	})
 	down := AtSocket(testkit.ShortDir(t))
-	id := transcriptfact.Named("", "/home/acme/.claude/projects/a/s.jsonl", 3, []byte("{}\n"))
+	id := transcriptfact.Named("", "/srv/acme/.claude/projects/a/s.jsonl", 3, []byte("{}\n"))
 	id.Machine = "box"
 	_, _, held := down.FactsHeld(t.Context(), "acme", id, spec.FactRead{})
 	_, put := down.PutFacts(t.Context(), "acme", nil, nil)
