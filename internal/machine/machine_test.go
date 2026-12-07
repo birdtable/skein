@@ -390,7 +390,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",
 		"Launcher", "LauncherSSH", "Launcher.SSH", "Launcher.check",
-		"FleetRoom", "Config.checkFleets",
+		"FleetRoom", "Config.checkFleets", "Config.Floors", "Config.Sharing", "Config.places", "Config.FloorsFit", "Config.floorsFit",
 	} {
 		want[n] = "file.go"
 	}
