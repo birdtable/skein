@@ -21,6 +21,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -123,6 +124,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 		t.Errorf("it listens at %s, not in the run folder's %s", addr, want)
 	}
 	ownsItsDatabases(t, getenv, addr, home)
+	takesInUnsent(t, getenv)
 	backsUp(ctx, t, addr)
 	standsBy(t, standing, said)
 	cancel()
@@ -215,6 +217,31 @@ func ownsItsDatabases(t *testing.T, getenv func(string) string, addr, home strin
 	}
 	if _, err := os.Stat(fleet); err != nil {
 		t.Errorf("acme's database is not open in the state folder: %v", err)
+	}
+}
+
+// takesInUnsent keeps an event of acme's with no row, and waits for the
+// engine to write its row, which empties the folder of it.
+func takesInUnsent(t *testing.T, getenv func(string) string) {
+	t.Helper()
+	d, err := dirs.ReadHere(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	event := spec.SpoolEvent{ID: "u1", TS: time.Now(), Project: "acme", Session: "s1", Kind: "turn.start", Src: "claude"}
+	if _, err := unsent.Hold(d.State, event); err != nil {
+		t.Fatal(err)
+	}
+	for limit, poll := time.After(10*time.Second), time.Tick(20*time.Millisecond); ; {
+		left, err := unsent.Sessions(d.State, "acme")
+		if err == nil && len(left) == 0 {
+			return
+		}
+		select {
+		case <-poll:
+		case <-limit:
+			t.Fatalf("the unsent event was not taken in within 10 s: %v, %v", left, err)
+		}
 	}
 }
 
