@@ -583,7 +583,7 @@ CREATE TABLE queue (
   work_item VARCHAR,
   machine VARCHAR,
   not_before TIMESTAMPTZ,
-  state VARCHAR NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state VARCHAR NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts BIGINT DEFAULT 0 NOT NULL CHECK (attempts >= 0),
   created_at TIMESTAMPTZ NOT NULL,
   PRIMARY KEY (project, seq)

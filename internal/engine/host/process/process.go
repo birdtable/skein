@@ -9,6 +9,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,9 @@ type Config struct {
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
 	Folder string
+	// Beat is the folder the engine writes when it was last up in, absolute,
+	// where a command reads it once the engine is down; Folder when "".
+	Beat string
 	// Record, when not nil, writes the socket's path where clients read it
 	// (door.Record); one that fails closes the door, and the engine does
 	// not start, since no client could find it.
@@ -50,13 +54,17 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Decide answers a hook's question; nil answers none, so each hook
+	// answers itself.
+	Decide Decide
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
 	// clock fires.
 	Say func(format string, a ...any)
-	// Machine, State and Inbox are the Host's: this machine's name, skein's
-	// state folder and the agents' inboxes in it. With all three and
+	// Machine, State and Inbox are the Host's: this machine's name, which a
+	// decision's record gives too, skein's state folder and the agents'
+	// inboxes in it. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
@@ -90,6 +98,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
+	fl.decide, fl.host = c.Decide, c.Machine
 	if c.Databases != nil {
 		m, merr := c.Databases.Machine(ctx)
 		if merr != nil {
@@ -125,6 +134,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}

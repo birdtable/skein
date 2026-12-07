@@ -116,3 +116,96 @@ func TestTheOneWriterCheckFindsAPlantedOpen(t *testing.T) {
 		t.Errorf("found %q, want alias.go's and direct.go's Open and fleet.go's OpenFleet alone", got)
 	}
 }
+
+// A roleTable is a table of the record that one role's code alone writes:
+// the methods that write it, and the folder that role's code is in.
+type roleTable struct {
+	table  string
+	writes []string
+	within string
+}
+
+// roleTables are the tables held to their writer's code. The store, which
+// keeps each method, is outside the check.
+func roleTables() []roleTable {
+	return []roleTable{
+		{table: "host_queue", writes: []string{"HoldStart", "DropStart"}, within: "internal/engine/host/"},
+	}
+}
+
+// writesOutside is each use in files, the package at rel, of a method that
+// writes a table whose role's folder rel is not in. It goes by the method's
+// name, whatever it is called on.
+func writesOutside(fset *token.FileSet, files []*ast.File, rel string, rows []roleTable) []string {
+	var out []string
+	for _, f := range files {
+		ast.Inspect(f, func(n ast.Node) bool {
+			sel, ok := n.(*ast.SelectorExpr)
+			if !ok {
+				return true
+			}
+			for _, row := range rows {
+				if slices.Contains(row.writes, sel.Sel.Name) && !strings.HasPrefix(rel+"/", row.within) {
+					out = append(out, fmt.Sprintf("%s writes %s with %s: only code under %s writes it", fset.Position(sel.Pos()), row.table, sel.Sel.Name, row.within))
+				}
+			}
+			return true
+		})
+	}
+	return out
+}
+
+// What it costs when this fails: code of another role writes the starts a
+// Host holds, and the Host releases or forgets a start it did not decide on.
+func TestATablesWritesStayWithItsRole(t *testing.T) {
+	t.Parallel()
+	module, imports := goImports(t)
+	r := root(t)
+	rows := roleTables()
+	for pkg := range imports {
+		rel := strings.TrimPrefix(strings.TrimPrefix(pkg, module), "/")
+		if rel == storePkg {
+			continue
+		}
+		fset, files, _ := goFiles(t, r, rel)
+		for _, f := range writesOutside(fset, files, rel, rows) {
+			t.Error(f)
+		}
+	}
+	// A row naming a method the store no longer has would hold nothing.
+	_, files, _ := goFiles(t, r, storePkg)
+	var kept []string
+	for _, f := range files {
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Recv != nil {
+				kept = append(kept, fn.Name.Name)
+			}
+		}
+	}
+	for _, row := range rows {
+		for _, w := range row.writes {
+			if !slices.Contains(kept, w) {
+				t.Errorf("%s's row names %s, which %s does not have", row.table, w, storePkg)
+			}
+		}
+	}
+}
+
+// The check above, against a planted write: found outside the role's folder,
+// not inside it, and a read of the same table is not a write.
+func TestTheRoleWriteCheckFindsAPlantedWrite(t *testing.T) {
+	t.Parallel()
+	const src = "package a\nfunc f(q Q) {\n\tq.HeldStarts(nil, \"\", \"\")\n\tq.DropStart(nil, \"\", \"\", \"\")\n}\n"
+	fset := token.NewFileSet()
+	f, err := parser.ParseFile(fset, "a.go", src, parser.SkipObjectResolution)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := writesOutside(fset, []*ast.File{f}, "internal/engine/orchestrator/loop", roleTables())
+	if len(got) != 1 || !strings.HasPrefix(got[0], "a.go:4:") || !strings.Contains(got[0], "host_queue") {
+		t.Errorf("found %q, want the DropStart on line 4 alone", got)
+	}
+	if got := writesOutside(fset, []*ast.File{f}, "internal/engine/host/door", roleTables()); len(got) != 0 {
+		t.Errorf("inside the Host's folder: found %q", got)
+	}
+}

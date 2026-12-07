@@ -48,6 +48,7 @@ func installedEngine(t *testing.T, worker func(folder string)) string {
 // skips the test.
 func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[string]string) (*clitest.Process, engineclient.Client) {
 	t.Helper()
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil {

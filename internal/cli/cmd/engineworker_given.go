@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // EngineGiven is the client of the given copies of skein-engine's socket
@@ -20,10 +21,11 @@ var EngineGiven func(state string) spec.GivenCopies //nolint:gochecknoglobals //
 // givenAfter sends the round's configurations of c's agents, each with the
 // version versions gives it, kept across rounds so a runtime is probed once.
 func givenAfter(ctx context.Context, versions *lifecycle.Recorder) func(c *crew) {
-	say := sayOnChange("the Engine was not sent the round's configurations, which the next round sends again: %s", "the Engine is sent the configurations again")
+	var told ui.Told
 	return func(c *crew) {
 		if EngineGiven != nil {
-			say(sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State)))
+			told.Tell(con.Info, sendGiven(ctx, c, versions, EngineGiven(c.Dirs.State)),
+				"the Engine was not sent the round's configurations, which the next round sends again: %s", "the Engine is sent the configurations again")
 		}
 	}
 }

@@ -13,7 +13,9 @@ import (
 // agents path their read. Only the Engine chooses that folder: it writes
 // its socket's path to EngineSocketRecord, in the Engine's own folder of
 // skein's state folder (EngineSocketFolder), which every client reads.
+// EngineLockName is the engine's lock, in skein's state folder itself.
 const (
+	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
 	EngineSocketRecord     = "socket"

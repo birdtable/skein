@@ -124,6 +124,9 @@ func (s *Sender) send(ctx context.Context, now time.Time, g spec.AgentSight) err
 	return nil
 }
 
+// SentAs is the machine s sends its rows as.
+func (s *Sender) SentAs() string { return s.Machine }
+
 // New is the Sender of project's rows on this machine through rows: the
 // fleet's Orchestrator speaking the socket's contract, and a running
 // agent's sign of life sent once a minute.

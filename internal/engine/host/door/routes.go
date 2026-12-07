@@ -56,8 +56,8 @@ type Keeper interface {
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
 // FleetsPath, POST OwnPath and LetGoPath, the writes and the read of a
 // fleet's rows (rows.go, kept.go), the write of its events (events.go),
-// the count of a send (kept.go) and the
-// Command call (commands.go). Any other call is refused.
+// the count of a send (kept.go), the Command call (commands.go) and a hook's
+// question (hookask.go). Any other call is refused.
 func Handler(k Keeper) http.Handler { return handler(k, nil) }
 
 // handler is Handler with stop, which ends the engine on a person's machine
@@ -85,6 +85,7 @@ func handler(k Keeper, stop func()) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	anchorRoutes(mux, k)
 	queueRoutes(mux, k)
 	givenRoutes(mux, k)
 	ledgerRoutes(mux, k)
@@ -95,6 +96,8 @@ func handler(k Keeper, stop func()) http.Handler {
 	c.stop = stop
 	roomRoutes(mux, k)
 	commandRoutes(mux, k, c)
+	hookRoute(mux, k)
+	hostQueueRoutes(mux, k)
 	return mux
 }
 
