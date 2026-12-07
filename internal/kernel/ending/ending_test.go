@@ -67,7 +67,7 @@ func TestACodeReadsBackAsItsKind(t *testing.T) {
 			t.Errorf("%s has no meaning", k.Name)
 		}
 	}
-	if got, want := Summary(), "0 done, needs you, stopped at; 1 failed; 2 usage; 3 busy; 4 not ready; 5 refused; 6 declined"; got != want {
+	if got, want := Summary(), "0 done, needs you, stopped at; 1 failed; 2 usage; 3 busy; 4 not ready; 5 refused"; got != want {
 		t.Errorf("Summary() = %q, want %q", got, want)
 	}
 }
