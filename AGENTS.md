@@ -355,7 +355,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
 ## Repo orientation
 
     cmd/skein/             main
-    cmd/skein-engine/      a second program: opens the machine's database, listens on a
+    cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
+                           state folder): opens the machine's database, listens on a
                            socket in skein's sockets folder (the run folder, else its own
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every

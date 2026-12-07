@@ -195,7 +195,8 @@ same session.
                  only the Engine chooses the folder;
                  routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
-                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the
+                 POST /let-go, the fleets kept by a Keeper; process/, its life: take the
+                 user's one engine lock (lock.go, go-files' lock), open the
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and
