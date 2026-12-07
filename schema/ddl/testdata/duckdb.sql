@@ -167,6 +167,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE content (
+  digest VARCHAR NOT NULL CHECK (digest GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+  bytes BLOB NOT NULL CHECK (octet_length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+);
+
 CREATE TABLE cost_lines (
   step_id VARCHAR NOT NULL,
   cause_kind VARCHAR NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
@@ -180,6 +186,8 @@ CREATE TABLE cost_lines (
   method VARCHAR NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis VARCHAR,
   vendor_units JSON,
+  price_version VARCHAR,
+  cost_usd DECIMAL(18, 9),
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
@@ -430,6 +438,7 @@ CREATE TABLE prices (
   per_mtok_in_long DECIMAL(18, 9),
   per_mtok_out_long DECIMAL(18, 9),
   per_search DECIMAL(18, 9),
+  version VARCHAR,
   PRIMARY KEY (model, from_day)
 );
 
