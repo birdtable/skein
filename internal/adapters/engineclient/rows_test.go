@@ -40,6 +40,8 @@ func (k *rowsKeeper) PutAgentState(_ context.Context, a spec.AgentState) error {
 	return nil
 }
 
+func (k *rowsKeeper) PutOrchestrator(context.Context, spec.Orchestrator) error { return nil }
+
 func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at time.Time) error {
 	k.mu.Lock()
 	defer k.mu.Unlock()

@@ -79,6 +79,15 @@ func (c Client) Up(ctx context.Context) error {
 	return contract(up.Contract)
 }
 
+// Fleets is every fleet the engine owns.
+func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
+		return spec.EngineFleets{}, err
+	}
+	return out, contract(out.Contract)
+}
+
 // Own asks the engine to own the fleet name, its roster file, an absolute
 // path.
 func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {

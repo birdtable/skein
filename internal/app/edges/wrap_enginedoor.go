@@ -43,6 +43,17 @@ func (w engineDoorEdge) Up(ctx context.Context) error {
 	})
 }
 
+// Fleets is spec.EngineDoor's Fleets, recorded.
+func (w engineDoorEdge) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := w.r.CallContext(ctx, w.adapter, "fleets", "", func() (Sent, error) {
+		var err error
+		out, err = w.d.Fleets(ctx)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // Await is spec.EngineDoor's Await, recorded.
 func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {

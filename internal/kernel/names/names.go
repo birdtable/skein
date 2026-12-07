@@ -55,6 +55,7 @@ var (
 	Engine   = "engine"   //nolint:gochecknoglobals // hidden for now: the Engine, one per user; the login unit runs skein-engine
 	Serve    = "run"      //nolint:gochecknoglobals // engine run: the Engine inside skein, in the foreground, by hand
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
+	Restart  = "restart"  //nolint:gochecknoglobals // engine restart: the Engine, stopped and started again
 )
 
 // byKey is what Expand reads. A key is the command's own default name, so it
@@ -62,7 +63,7 @@ var (
 func byKey() map[string]string {
 	return map[string]string{
 		"init": Init, "setup": Setup, "up": Up, "down": Down, "plan": Plan, "start": Start,
-		"run": Run, "stop": Stop, "park": Park, "open": Open, "release": Release, "send": Send, "wait": Wait, "assign": Assign,
+		"run": Run, "stop": Stop, "restart": Restart, "park": Park, "open": Open, "release": Release, "send": Send, "wait": Wait, "assign": Assign,
 		"status": Status, "ps": PS, "usage": Usage, "view": View, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
 		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "forge": Forge,

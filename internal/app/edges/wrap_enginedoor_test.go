@@ -16,6 +16,9 @@ type stubEngineDoor struct{ err error }
 
 func (s stubEngineDoor) Up(context.Context) error               { return s.err }
 func (s stubEngineDoor) Await(context.Context, time.Time) error { return s.err }
+func (s stubEngineDoor) Fleets(context.Context) (spec.EngineFleets, error) {
+	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, s.err
+}
 func (s stubEngineDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
 	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: name, File: file}}}, s.err
 }
@@ -72,14 +75,19 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 			if !reflect.DeepEqual(wo, io) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wl, il) || !errors.Is(werr2, ierr2) {
 				t.Fatalf("a request returned another result than the client's")
 			}
-			ops := []string{"up", "await", "own", "let-go"}
+			wf, werr3 := w.Fleets(ctx)
+			inf, ierr3 := inner.Fleets(ctx)
+			if !reflect.DeepEqual(wf, inf) || !errors.Is(werr3, ierr3) {
+				t.Errorf("fleets: %+v %v, want %+v %v", wf, werr3, inf, ierr3)
+			}
+			ops := []string{"up", "await", "own", "let-go", "fleets"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}
 			for i, op := range ops {
 				e := edgeOf(t, got[i])
 				target := "acme"
-				if op == "up" || op == "await" {
+				if op == "up" || op == "await" || op == "fleets" {
 					target = ""
 				}
 				if got[i].Kind != "skein.edge.engineclient."+op || e.Outcome != c.want || e.Reason != c.reason || e.Target != target {
