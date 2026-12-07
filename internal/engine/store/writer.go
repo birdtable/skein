@@ -5,6 +5,7 @@ package store
 import (
 	"context"
 	"errors"
+	"io"
 	"sync"
 	"sync/atomic"
 
@@ -40,6 +41,9 @@ type Writer struct {
 	closed bool
 	// commits counts the transactions, for the tests.
 	commits atomic.Int64
+	// reading, where set, wraps what Backup writes its file from: the tests
+	// stop the process inside it.
+	reading func(io.Reader) io.Reader
 }
 
 var _ spec.Store = (*Writer)(nil)

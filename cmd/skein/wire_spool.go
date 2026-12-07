@@ -18,7 +18,6 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// The folders are read once here, where the recorder is wired, as
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
-	recorder.Dirs = d
 	recorder.Append = onApply(func(e spool.Event) error { return spool.AppendMachine(d, e) })
 }
 
