@@ -31,7 +31,7 @@ require (
 	github.com/DeRuina/timberjack v1.4.10
 	github.com/birdtable/go-console v0.20.0
 	github.com/birdtable/go-files v0.24.0
-	github.com/birdtable/go-gitrun v0.3.4
+	github.com/birdtable/go-gitrun v0.3.6
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-shell v0.2.0

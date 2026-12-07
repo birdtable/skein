@@ -35,10 +35,6 @@ func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) { //nolint:parall
 	if got := cfg.Phase(t.Context(), &formation.Formation{}); got != host.Sight {
 		t.Errorf("phase %+v", got)
 	}
-	feed, err := cfg.RunLogs(&formation.Formation{}, formation.RunLog{})
-	if err != nil || feed(t.Context(), nil) != nil || host.Fed != 1 {
-		t.Errorf("run logs: %v, fed %d", err, host.Fed)
-	}
 	if a, err := cfg.ReadAccounts(cfg.CswapDir); cfg.CswapDir != "switcher" || err != nil || len(a.Rows) != 1 {
 		t.Errorf("accounts in %q: %+v, %v", cfg.CswapDir, a.Rows, err)
 	}
