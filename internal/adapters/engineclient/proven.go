@@ -46,8 +46,9 @@ var _ LocalDialer = Proven{}
 // HookAt is the Client a hook asks, of the engine whose state folder is
 // state: AtSocket's, over a Proven dial.
 func HookAt(state string) Client {
-	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName),
-		Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName)})
+	c := AtSocket(state)
+	c.dial = Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName)}
+	return c
 }
 
 // Local dials addr once through p.Over, and closes a connection it can't
