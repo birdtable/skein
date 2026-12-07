@@ -74,3 +74,15 @@ SELECT count(*) FROM "checkpoints" AS c WHERE c."source_id" IS NOT NULL AND NOT 
 SELECT count(*) FROM "decisions" AS c WHERE c."ledger_machine" IS NOT NULL AND c."ledger_seq" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "ledger" AS p WHERE p."machine" = c."ledger_machine" AND p."seq" = c."ledger_seq");
 -- tombstones(ledger_machine, ledger_seq) -> ledger(machine, seq)
 SELECT count(*) FROM "tombstones" AS c WHERE c."ledger_machine" IS NOT NULL AND c."ledger_seq" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "ledger" AS p WHERE p."machine" = c."ledger_machine" AND p."seq" = c."ledger_seq");
+-- fleet_orchestrator(machine) -> machines(machine)
+SELECT count(*) FROM "fleet_orchestrator" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
+-- fleet_orchestrator(handed_from) -> machines(machine)
+SELECT count(*) FROM "fleet_orchestrator" AS c WHERE c."handed_from" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."handed_from");
+-- queue(machine) -> machines(machine)
+SELECT count(*) FROM "queue" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
+-- agent_state(machine) -> machines(machine)
+SELECT count(*) FROM "agent_state" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
+-- agent_state(session_id) -> sessions(id)
+SELECT count(*) FROM "agent_state" AS c WHERE c."session_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "sessions" AS p WHERE p."id" = c."session_id");
+-- machine_room(machine) -> machines(machine)
+SELECT count(*) FROM "machine_room" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");

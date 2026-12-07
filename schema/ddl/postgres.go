@@ -12,8 +12,9 @@ import (
 // what a shared store creates from the definitions SQLite's tables come
 // from. Integers are BIGINT, reals DOUBLE PRECISION, blobs BYTEA, and text,
 // JSON and a list are TEXT in both dialects, never JSONB: extraction goes
-// through the helper views. A time, a bool and an amount are as SQLite
-// keeps them: BIGINT milliseconds, BIGINT 0 or 1 and DOUBLE PRECISION. A table's single integer key named id is a surrogate,
+// through the helper views. A time, a length of time, a bool and an amount
+// are as SQLite keeps them: BIGINT milliseconds, BIGINT 0 or 1 and DOUBLE
+// PRECISION. A table's single integer key named id is a surrogate,
 // BIGINT GENERATED ALWAYS AS IDENTITY. No SQLite word is written: no
 // STRICT, no WITHOUT ROWID, and a CHECK's GLOB becomes the anchored
 // regular expression it means. A column whose name PostgreSQL reserves is
@@ -33,6 +34,7 @@ var postgresTypes = map[record.Type]string{
 	record.Real:     "DOUBLE PRECISION",
 	record.Blob:     "BYTEA",
 	record.Time:     sqlBigint,
+	record.Duration: sqlBigint,
 	record.Bool:     sqlBigint,
 	record.Decimal:  "DOUBLE PRECISION",
 	record.TextList: sqlText,
