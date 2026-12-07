@@ -17,6 +17,7 @@ internal/app/doctor
 internal/app/edges
 internal/app/observe
 internal/app/runrecord
+internal/engine/host/door
 internal/engine/host/process
 internal/engine/host/worker
 internal/engine/orchestrator/loop
