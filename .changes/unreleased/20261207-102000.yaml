@@ -1,3 +1,3 @@
 body: |-
-  - A contract mismatch is said in one sentence, by the hook and by `skein-engine` alike.
+  - When a session's hook and the skein that started the session, or a command and skein-engine, speak different contract versions, both now say it in the same words: `contract mismatch`, the two versions, and that the fix is to update the plugin and skein on that host to one release.
 time: 2026-12-07T10:20:00+01:00
