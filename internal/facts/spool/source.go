@@ -21,3 +21,9 @@ func (s Source) Between(project string, from, to time.Time) (spec.SpoolRead, err
 
 // The spool is an event source.
 var _ spec.EventSource = Source{}
+
+// Register wires the spool as the build's spec.EventSource under each state
+// folder: the Orchestrator's round reads it there.
+func Register() func() {
+	return spec.RegisterEvents(func(state string) spec.EventSource { return Source{Dirs: paths.Dirs{State: state}} })
+}

@@ -18,7 +18,7 @@ func (c Client) Restore(ctx context.Context, name, backup string) (string, error
 		return "", err
 	}
 	slow := c
-	slow.http = &http.Client{Transport: c.http.Transport, Timeout: BackupTimeout}
+	slow.timeout = BackupTimeout
 	var out spec.EngineRestored
 	if err := slow.call(ctx, http.MethodPost, spec.EngineRestorePath, body, &out); err != nil {
 		return "", err

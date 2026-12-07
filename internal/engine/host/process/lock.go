@@ -12,10 +12,12 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/lock"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // LockName is the engine's lock in skein's state folder.
-const LockName = "engine.lock"
+const LockName = spec.EngineLockName
 
 // ErrRunning is a start refused because another skein-engine of this user
 // holds the engine's lock.

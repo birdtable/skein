@@ -8,10 +8,11 @@ package cmd
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/birdtable/skein/internal/app/ledgercheck"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -42,21 +43,21 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	if EngineLedger == nil || d.State == "" {
 		return ending.As(ending.NotReady, ui.Die("this skein has no client of skein-engine, so %s's ledger can't be read", f.Project))
 	}
-	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), f.Project, o.Machine)
+	chains, err := ledgercheck.Check(ctx, woke(ctx, d, f.Project, f.Project+"'s ledger is not read", EngineLedger(d.State)), f.Project, o.Machine)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: skein up starts it", f.Project))
+		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, names.Expand(names.Tool+" engine {start} --apply")))
 	}
 	if err != nil {
 		return ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err))
 	}
 	rep := ledgercheck.Summary(f.Project, chains)
-	if EngineAnchors != nil {
-		if err := ledgercheck.Anchored(ctx, EngineAnchors(d.State), rep, chains); err != nil {
+	if anchoring.Door != nil {
+		if err := ledgercheck.Anchored(ctx, anchoring.Door(d.State), rep, chains); err != nil {
 			return ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err))
 		}
 	}
 	if !o.JSON {
-		sayChains(rep)
+		rep.Say(con.Info, con.Good, con.Bad, con.Attn)
 	} else if c := printJSON(rep); c != 0 {
 		return c
 	}
@@ -64,35 +65,4 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		return ending.Code(ending.Failed)
 	}
 	return 0
-}
-
-// sayChains says each chain in rep: whole with its lines and head, or the
-// line that breaks it.
-func sayChains(rep ledgercheck.Report) {
-	if len(rep.Chains) == 0 {
-		con.Info("%s's ledger in skein-engine holds no line", rep.Project)
-	}
-	for _, c := range rep.Chains {
-		if b := c.Breaks; b != nil {
-			con.Info("%s", con.Bad(fmt.Sprintf("%s on %s: the chain breaks at line %d, seq %d: its %s does not hold", rep.Project, c.Machine, b.Line, b.Seq, b.Kind)))
-		} else {
-			con.Info("%s", con.Good(fmt.Sprintf("%s on %s: %s, the chain whole, head %s", rep.Project, c.Machine, plural(c.Lines, "line", "lines"), shortHash(c.Head))))
-		}
-		sayAnchors(c.Anchors)
-	}
-}
-
-// sayAnchors says each anchor of a chain, and each gap with its reason.
-func sayAnchors(anchors []ledgercheck.Anchor) {
-	for _, a := range anchors {
-		at := a.At.UTC().Format("2006-01-02 15:04 UTC")
-		switch {
-		case !a.Holds:
-			con.Info("%s", con.Bad(fmt.Sprintf("  %s anchored line %d at %s, and the chain no longer holds it", at, a.Seq, shortHash(a.Hash))))
-		case a.Reason != "":
-			con.Info("%s", con.Attn(fmt.Sprintf("  %s gap at line %d (%s): %s", at, a.Seq, a.Kind, a.Reason)))
-		default:
-			con.Info("  %s anchored line %d (%s), receipt %s", at, a.Seq, a.Kind, a.Receipt)
-		}
-	}
 }

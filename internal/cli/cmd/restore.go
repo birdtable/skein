@@ -113,7 +113,7 @@ func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string)
 		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its ledger's chain could not be checked: %v", project, err))
 	}
 	rep := ledgercheck.Summary(project, chains)
-	sayChains(rep)
+	rep.Say(con.Info, con.Good, con.Bad, con.Attn)
 	if rep.Broken() {
 		return ending.As(ending.Failed, ui.Die("%s's database is restored, and its ledger's chain breaks", project))
 	}

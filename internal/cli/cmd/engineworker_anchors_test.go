@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -55,7 +56,7 @@ func (*madeUpService) Verify(context.Context, spec.Head, spec.Receipt) error { r
 //
 // What it costs when this fails: a fleet set to anchor its chain holds
 // none, or one that never asked sends its head outside.
-func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest // serial: it sets EngineAnchors, Anchors and KeepReceipts
+func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest // serial: it sets anchoring's wiring
 	dir := isolate.TempDir(t)
 	load := func(record string) *formation.Formation {
 		f, err := formation.Parse(filepath.Join(dir, "skein.toml"), []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n"+record+"[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"))
@@ -65,24 +66,25 @@ func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest //
 		return f
 	}
 	door, service := &anchorDoor{head: spec.Head{Seq: 1, Hash: "aa"}}, &madeUpService{}
-	wasDoor, wasTo, wasKeep := EngineAnchors, Anchors, KeepReceipts
-	t.Cleanup(func() { EngineAnchors, Anchors, KeepReceipts = wasDoor, wasTo, wasKeep })
-	EngineAnchors = func(string) spec.EngineAnchors { return door }
+	wasDoor, wasTo, wasKeep := anchoring.Door, anchoring.Anchors, anchoring.Keep
+	t.Cleanup(func() { anchoring.Door, anchoring.Anchors, anchoring.Keep = wasDoor, wasTo, wasKeep })
+	anchoring.Door = func(string) spec.EngineAnchors { return door }
 	asked := 0
-	Anchors = map[string]func(string, string) (spec.Anchor, error){formation.AnchorService: func(string, string) (spec.Anchor, error) {
+	anchoring.Anchors = map[string]func(string, string) (spec.Anchor, error){formation.AnchorService: func(string, string) (spec.Anchor, error) {
 		asked++
 		return service, nil
 	}}
-	KeepReceipts = func(string) func(context.Context, spec.Receipt) (string, error) {
+	anchoring.Keep = func(string) func(context.Context, spec.Receipt) (string, error) {
 		return func(context.Context, spec.Receipt) (string, error) { return "kept", nil }
 	}
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	c := &crew{Roster: load("")}
 	c.Dirs.State = dir
 	c.Now = func() time.Time { return now }
-	c.Rows = &agentrows.Sender{} // only the Engine's worker sends rows
-	after := anchorAfter(t.Context(), &c, func(string, plan.Plan, error) {})
-	after("timer", plan.Plan{}, nil)
+	c.Rows = &agentrows.Sender{Machine: "box"} // only the Engine's worker sends rows
+	after := rowsAfter(t.Context(), &c)
+	unapplied := errors.New("not applied") // anchored all the same, and no rows sent
+	after("timer", plan.Plan{}, unapplied)
 	if asked != 0 || len(door.rows) != 0 {
 		t.Fatalf("no anchor named: asked %d, rows %+v", asked, door.rows)
 	}
@@ -90,7 +92,7 @@ func TestTheWorkersRoundAnchorsTheChain(t *testing.T) { //nolint:paralleltest //
 	for i, down := range []bool{false, true, false} {
 		service.down = down
 		door.head = spec.Head{Seq: uint64(i + 1), Hash: "aa"}
-		after("timer", plan.Plan{}, nil)
+		after("timer", plan.Plan{}, unapplied)
 		now = now.Add(25 * time.Hour)
 	}
 	if len(door.rows) != 3 || door.rows[0].Receipt != "kept" || door.rows[1].Reason == "" || door.rows[1].Receipt != "" || door.rows[2].Receipt != "kept" {
