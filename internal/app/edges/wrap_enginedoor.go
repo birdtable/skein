@@ -205,6 +205,17 @@ func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spe
 	return out, err
 }
 
+// EventsOfKind is spec.EngineReads' EventsOfKind, recorded.
+func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	var out []spec.SpoolEvent
+	err := w.r.CallContext(ctx, w.adapter, "events", project, func() (Sent, error) {
+		var err error
+		out, err = w.reads.EventsOfKind(ctx, project, kind, from, to)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,
 // one edge event per read, its target the fleet read, and l, the engine
 // door's row, registered in Linked; it is an error only where Register

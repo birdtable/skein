@@ -4,8 +4,8 @@ package door
 // kernel/spec's that names its fleet, committed through that fleet's one
 // writer before it is answered with spec.EngineDone. A route is one call of
 // write in rowRoutes, and its write one method of Rows. The read of its
-// agent_state rows is a POST of spec.EngineAgentsAsk, held as the writes
-// are, answered with what has committed.
+// agent_state rows is a POST of spec.EngineAgentsAsk, and of its event
+// rows one of spec.EngineEventsAsk, held as the writes are, answered with what has committed.
 
 import (
 	"context"
@@ -34,6 +34,9 @@ type Rows interface {
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
+	// EventsOfKind are the fleet project's event rows of kind from from to
+	// to, inclusive, oldest first, as they have committed.
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error)
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
@@ -69,6 +72,24 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		answer(w, http.StatusOK, spec.AgentStates(got))
+	})
+	mux.HandleFunc("POST "+spec.EngineEventsOfKindPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineEventsAsk
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		rows, err := k.Rows(m.Project)
+		got := []spec.SpoolEvent{}
+		if err == nil {
+			var found []spec.SpoolEvent
+			found, err = rows.EventsOfKind(r.Context(), m.Project, m.Kind, m.From, m.To)
+			got = append(got, found...)
+		}
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, spec.EngineEventRows{Contract: spec.ContractVersion, Events: got})
 	})
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 	keptRoutes(mux, k)

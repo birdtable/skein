@@ -120,6 +120,10 @@ func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.Agent
 	return out, nil
 }
 
+func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
+}
+
 // call is h's answer to method on path with body: its status and its body.
 func call(t *testing.T, h http.Handler, method, path, body string) (int, string) {
 	t.Helper()
