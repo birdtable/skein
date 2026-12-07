@@ -43,7 +43,7 @@ func tell(outcome, action, reason string) {
 
 // stopHanded is stop's end where the Engine's worker applied it, true; or
 // the hold of a, where held, as stop takes it before its own stand-down,
-// false, where the Engine took nothing and the command stops a itself.
+// false, where no Engine runs and the command stops a itself.
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
 	door := commandDoor(fl)
@@ -52,16 +52,13 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	}
 	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepAsk})
 	switch handed {
+	case enginecmd.Untaken:
+		return tookNone(err), true
 	case enginecmd.NoWorker:
-		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself"))
 		return holdOwn(ctx, fl, a.Name, held), false
 	case enginecmd.NotAnswered:
 		return stopNotAnswered(a.Name, err), true
 	case enginecmd.Done:
-	}
-	if done.Declined != "" {
-		con.Info("%s", con.Note("the Engine's worker took nothing: "+done.Declined+", so this command stops "+a.Name+" itself"))
-		return holdOwn(ctx, fl, a.Name, held), false
 	}
 	last := lastAction(done)
 	if done.Code != 0 || !strings.HasPrefix(last.Reason, askedIt+"\n") {
@@ -85,7 +82,7 @@ func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, 
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
-	return hand(ctx, door, c, 1)
+	return hand(ctx, door, fl, c, 1)
 }
 
 // stopNotAnswered is stop's end where the Engine took a step and did not
@@ -154,7 +151,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 		return stopNotAnswered(a.Name, nil)
 	}
 	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepClose, "asked": words})
-	if handed != enginecmd.Done || done.Declined != "" {
+	if handed != enginecmd.Done {
 		heldSay(fl, a.Name, held, false)
 		return stopNotAnswered(a.Name, err)
 	}

@@ -16,11 +16,15 @@ import (
 // waits for the Engine, EngineDeadline when 0: a hook's is far shorter than
 // a person's command's.
 type Events struct {
-	State    string
-	Lines    spec.EventSource
-	List     func(state string) spec.FleetList
-	Reads    func(state string) spec.EngineReads
-	Deadline time.Duration
+	State string
+	Lines spec.EventSource
+	// KindLines, where set, is the spool's lines of one kind alone, each
+	// other line passed over before it is decoded: OfKind reads them in
+	// place of Lines.
+	KindLines func(kind string) spec.EventSource
+	List      func(state string) spec.FleetList
+	Reads     func(state string) spec.EngineReads
+	Deadline  time.Duration
 }
 
 // Between is project's events from from to to, of every kind.
@@ -29,12 +33,17 @@ func (s Events) Between(project string, from, to time.Time) (spec.SpoolRead, err
 }
 
 // OfKind is the lines of project from from to to, with the rows of kind
-// beside them, of every kind when "". The lines are of every kind either
-// way. An Engine that does not answer is in Behind, never Unread: the lines
+// beside them, of every kind when "". The lines are of every kind, or of
+// kind alone where KindLines is set; a reader checks each event's kind
+// either way. An Engine that does not answer is in Behind, never Unread: the lines
 // are still read, and a reader that holds on what is unread does not hold
 // on it.
 func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
-	rd, err := s.Lines.Between(project, from, to)
+	lines := s.Lines
+	if kind != "" && s.KindLines != nil {
+		lines = s.KindLines(kind)
+	}
+	rd, err := lines.Between(project, from, to)
 	handed, lerr := OnList(s.List, s.State, project)
 	if lerr != nil || !handed || s.Reads == nil {
 		return rd, err
@@ -52,6 +61,7 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 		why = fmt.Sprintf("skein-engine's event rows: no answer within %s", wait)
 	}
 	if why != "" {
+		why += "; the events are the spool's alone"
 		rd.Behind = append(rd.Behind, why)
 	}
 	rd.Events = all

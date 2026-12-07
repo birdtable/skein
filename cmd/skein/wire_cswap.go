@@ -5,6 +5,7 @@ package main
 // doctor's account line (#2063).
 
 import (
+	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/account/cswap"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
@@ -19,6 +20,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err := edges.Register(cswapLink); err != nil {
 		panic(err)
 	}
+	accounts.Wire() // and the switcher as the view reads it
 	cmd.AccountsAt = func(dir string, homes func() []spec.ConfigHome) spec.Accounts {
 		a, err := edges.WrapAccount(&cswap.Port{Src: cswap.Cswap{Dir: dir}, Homes: homes}, recorder, cswapLink)
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -60,8 +61,15 @@ func TestRunHandsEachTryToTheWorker(t *testing.T) { //nolint:paralleltest // ser
 			t.Errorf("%s: run ends %d, want not ready, 4", name, code)
 		}
 	}
-	if _, _, handed, _ := tryRun(t, &fakeDoor{}); handed {
-		t.Error("no worker: the try was handed, want the command's own")
+	_, _, handed, err := tryRun(t, &fakeDoor{})
+	if !handed || !errors.Is(err, enginecmd.ErrUntaken) {
+		t.Errorf("no worker: handed %v, %v, want a refusal and no try of the command's own", handed, err)
+	}
+	if _, code := capture(t, func() int { return notStarted("builder-2", err) }); code != 4 {
+		t.Errorf("no worker: run ends %d, want not ready, 4", code)
+	}
+	if _, _, handed, _ := tryRun(t, &fakeDoor{applyErr: spec.ErrEngineDown}); handed {
+		t.Error("no Engine: the try was handed, want the command's own")
 	}
 }
 

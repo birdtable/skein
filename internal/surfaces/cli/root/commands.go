@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view"
 )
 
@@ -1069,6 +1071,18 @@ func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) in
 	}, ask)
 }
 
+// personsOnly refuses a process of the Engine's own to an agent, saying
+// what was not done: the other engine commands refuse in their own words.
+func personsOnly(not string) func(*cobra.Command, []string) error {
+	return func(*cobra.Command, []string) error {
+		who := os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+		if who == "" {
+			return nil
+		}
+		return exitErr(ending.As(ending.Refused, ui.End(ui.Refused(not+": "+who+" is an agent, and the engine commands are a person's"))))
+	}
+}
+
 // engineCmd is the Engine, one per user on the machine: hidden from help,
 // since a person needs it only where the Engine is down.
 func engineCmd(version, commit string) *cobra.Command {
@@ -1084,23 +1098,37 @@ func engineCmd(version, commit string) *cobra.Command {
 	stop.Flags().BoolVar(&parkFirst, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
 	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
+	c.AddCommand(&cobra.Command{
+		Use:   names.Log,
+		Short: "Print the last lines of the Engine's log",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d) })
+		},
+	})
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,
 		Short: "Run one fleet's rounds, as the Engine runs them in a process of their own",
 		Args:  cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
+			if w.OnCall {
+				return withDirs(func(d paths.Dirs) int { return cmd.EngineOnCall(run.Context(), d, w) })
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineWorker(run.Context(), d, w) })
 		},
 	}, "Apply each round's plan: the Engine starts its workers with it")
+	worker.PreRunE = personsOnly("the fleet's worker was not run")
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
+	worker.Flags().BoolVar(&w.OnCall, "on-call", false, "Answer the fleet's Commands alone, with no round, and end once none waits: the Engine's worker for a fleet it does not own")
 	c.AddCommand(worker)
 	var web cmd.ViewOptions // engine web reads --file, --all and --addr as view does
 	page := &cobra.Command{
-		Use:   names.Web,
-		Short: "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
-		Args:  cobra.NoArgs,
+		PreRunE: personsOnly("Skein Web was not served"),
+		Use:     names.Web,
+		Short:   "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
+		Args:    cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			web.Version = cmd.Build(version, commit).Version
 			if run.Flags().Changed("file") { // the root's --file: that project beside the registered ones, registered or not

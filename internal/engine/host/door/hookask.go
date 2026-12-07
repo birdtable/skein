@@ -15,8 +15,8 @@ import (
 // payload as base64, and the caller.
 const maxAsk = 8 << 20
 
-// ErrHooksOwn is a question the engine does not answer, which the hook then
-// answers itself (404).
+// ErrHooksOwn is a question the engine does not answer (404): a hook that
+// asked it refuses a tool call.
 var ErrHooksOwn = errors.New("the engine does not answer this question")
 
 // A Decider answers a hook's question for the fleet its caller names, with

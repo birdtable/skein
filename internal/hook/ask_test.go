@@ -62,6 +62,7 @@ func TestAQuestionOfTheHooksOwnIsNotAnswered(t *testing.T) { //nolint:parallelte
 		{Runtime: Runtime, Event: EvSessionStart},
 		{Runtime: Runtime, Event: EvSessionStart, Guard: WakeAtBind},
 		{Runtime: Runtime, Event: EvStop, Guard: WaitAtStop},
+		{Runtime: Runtime, Event: EvFileChanged},
 	} {
 		if _, err := Answer(context.Background(), ask, x.d, x.d.Says); !errors.Is(err, ErrHooksOwn) {
 			t.Errorf("%s %s: %v, want ErrHooksOwn", ask.Event, ask.Guard, err)

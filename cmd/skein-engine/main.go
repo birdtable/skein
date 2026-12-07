@@ -12,8 +12,9 @@
 // `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. A hook of an owned fleet may put a guard's question to it, which it
-// answers and records. When its own program or the skein beside it is
+// again. A hook puts its events to it, all but those only the hook's own
+// process answers, and it answers them for a fleet that has a database or is
+// set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
 // replaced, as an upgrade does, it ends so, not 0, and its login unit starts
 // the new one, whose workers run the new skein. Its databases are DuckDB's,
 // so a build without cgo refuses to start. A release carries it beside skein,
@@ -34,6 +35,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -47,6 +49,7 @@ import (
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 )
 
 // name is the program's name, as a person types it.
@@ -139,14 +142,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
+		Traces:    engineclient.TracesAt(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Web:       web(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
-		Decide:    decide(getenv),
-		Machine:   spool.LocalMachine(),
-		State:     d.State,
-		Inbox:     inbox.Port{},
+		Decide:    decide(getenv, skein),
+		Registered: func(fleet string) (bool, error) {
+			_, ok, err := registry.Lookup(d, fleet)
+			return ok, err
+		},
+		Machine: spool.LocalMachine(),
+		State:   d.State,
+		Inbox:   inbox.Port{},
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, errReplaced) {

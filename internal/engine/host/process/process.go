@@ -46,6 +46,9 @@ type Config struct {
 	// List keeps the fleets owned, so a new process owns them again: Own
 	// puts a fleet on it and LetGo takes it off. nil keeps none.
 	List spec.FleetList
+	// Traces reads what the engine leaves in Folder, for the read of its log;
+	// nil reads none.
+	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
 	// fleets it owns. An empty Program runs no worker.
@@ -59,8 +62,11 @@ type Config struct {
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
-	// answers itself.
+	// refuses its tool call.
 	Decide Decide
+	// Registered is whether this machine has set the fleet up, which has a
+	// database made for it on its first question; nil has none registered.
+	Registered func(fleet string) (bool, error)
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
@@ -103,7 +109,8 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
-	fl.decide, fl.host = c.Decide, c.Machine
+	fl.traces = c.Traces
+	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
@@ -190,6 +197,7 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+	fl.has = c.Databases.Has
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 

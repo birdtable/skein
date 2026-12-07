@@ -57,7 +57,7 @@ func asked(t *testing.T, state string) *atomic.Int32 {
 // any hook, waits on the Engine, and an agent starts with no brief.
 func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	t.Parallel()
-	_, env, run := fleetMachine(t)
+	_, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's path is held to its length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())

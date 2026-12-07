@@ -32,11 +32,6 @@ func (standing) ListUnread(agent, why string) string {
 	return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", agent, why)
 }
 
-// ParkOptions are park's argument.
-type ParkOptions struct {
-	File, Name string
-}
-
 // Park closes o.Name at its prompt, and holds it parked.
 func Park(ctx context.Context, o ParkOptions) int {
 	fl, code := startFleet(o.File)
@@ -74,8 +69,8 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := fl.talkRefuses(ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
-	con.Change("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
-	if code, ended := parkHanded(ctx, fl, a.Name); ended {
+	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
+	if code, ended := parkHanded(ctx, fl, a.Name, o.Quiet); ended {
 		return code
 	}
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
@@ -108,7 +103,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	logStop(fl, a.Name, parkedAction, why)          //nolint:contextcheck // the record is written whatever the context says
 	stop, stopped := plan.PersonsStop(path, a.Name) // the park closed it, and a stop's hold stands
-	return ui.End(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
+	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 
 // goneWithin is how long a park waits for the closed session's process to
