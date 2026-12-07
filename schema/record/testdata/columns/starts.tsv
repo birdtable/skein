@@ -2,4 +2,4 @@
 # as today: internal/index/testdata/schema.sql (auxiliary)
 source_id	integer	no	1
 at_offset	integer	no	2
-at	integer	no	0
+at	time	no	0

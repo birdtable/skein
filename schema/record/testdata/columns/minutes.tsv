@@ -1,6 +1,6 @@
 # name	type	nullable	key
 session_id	text	no	1
-minute_at	integer	no	2
+minute_at	time	no	2
 model	text	no	3
 tokens_in	integer	no	0
 tokens_out	integer	no	0

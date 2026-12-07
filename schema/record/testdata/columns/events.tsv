@@ -1,7 +1,7 @@
 # name	type	nullable	key
 source_id	integer	no	1
 at_offset	integer	no	2
-at	integer	no	0
+at	time	no	0
 session_id	text	yes	0
 step_id	text	yes	0
 run_id	text	yes	0

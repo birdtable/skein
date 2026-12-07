@@ -1,0 +1,624 @@
+CREATE TABLE agent_versions (
+  machine VARCHAR NOT NULL,
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  from_at TIMESTAMPTZ NOT NULL,
+  to_at TIMESTAMPTZ,
+  kind VARCHAR,
+  team VARCHAR,
+  reports_to VARCHAR,
+  runtime VARCHAR,
+  model VARCHAR,
+  effort VARCHAR,
+  account VARCHAR,
+  config_version_id VARCHAR,
+  native JSON,
+  PRIMARY KEY (machine, project, agent, from_at)
+);
+
+CREATE TABLE anchors (
+  machine VARCHAR NOT NULL,
+  anchored_at TIMESTAMPTZ NOT NULL,
+  seq BIGINT NOT NULL,
+  hash BLOB NOT NULL,
+  anchor_kind VARCHAR NOT NULL,
+  receipt_pointer VARCHAR,
+  PRIMARY KEY (machine, anchored_at)
+);
+
+CREATE TABLE api_calls (
+  id VARCHAR NOT NULL,
+  step_id VARCHAR,
+  session_id VARCHAR NOT NULL,
+  seq BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  model VARCHAR,
+  requested_model VARCHAR,
+  effort VARCHAR,
+  stop_reason VARCHAR,
+  duration_ms BIGINT,
+  tokens_in BIGINT,
+  tokens_out BIGINT,
+  reasoning_out BIGINT,
+  cache_read BIGINT,
+  cache_write BIGINT,
+  native JSON,
+  vendor_units JSON,
+  billing_basis VARCHAR,
+  machine VARCHAR NOT NULL,
+  endpoint VARCHAR,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE artifacts (
+  id VARCHAR NOT NULL,
+  run_id VARCHAR,
+  session_id VARCHAR,
+  kind VARCHAR NOT NULL,
+  external_system VARCHAR,
+  external_id VARCHAR,
+  external_version VARCHAR,
+  digest VARCHAR,
+  pointer VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL,
+  class VARCHAR DEFAULT 'full' NOT NULL CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  native JSON,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE backgrounds (
+  action_id VARCHAR NOT NULL,
+  session_id VARCHAR,
+  kind VARCHAR NOT NULL CHECK (kind IN ('shell', 'monitor', 'workflow', 'subagent')),
+  what VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),
+  ended_at TIMESTAMPTZ CHECK (ended_at IS NULL OR ended_at >= "at"),
+  status VARCHAR NOT NULL,
+  tokens BIGINT CHECK (tokens IS NULL OR tokens >= 0),
+  async BOOLEAN DEFAULT false NOT NULL,
+  task_id VARCHAR,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (action_id)
+);
+
+CREATE TABLE checkpoints (
+  source_id BIGINT NOT NULL,
+  format BIGINT NOT NULL,
+  state BLOB NOT NULL CHECK (octet_length(state) <= 262144),
+  state_sum BLOB NOT NULL,
+  PRIMARY KEY (source_id)
+);
+
+CREATE TABLE claims (
+  entity_kind VARCHAR NOT NULL,
+  entity_id VARCHAR NOT NULL,
+  field VARCHAR NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  value VARCHAR NOT NULL,
+  confidence VARCHAR NOT NULL CHECK (confidence IN ('exact', 'derived', 'apportioned', 'declared', 'guessed')),
+  "at" TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (entity_kind, entity_id, field, source_id, at_offset)
+);
+
+CREATE TABLE compactions (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  session_id VARCHAR NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  trigger VARCHAR,
+  pre_tokens BIGINT,
+  post_tokens BIGINT,
+  dropped BIGINT,
+  step_id VARCHAR,
+  run_id VARCHAR,
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE config_parts (
+  config_version_id VARCHAR NOT NULL,
+  part_kind VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  digest VARCHAR,
+  level VARCHAR,
+  mode VARCHAR,
+  value_digest VARCHAR,
+  PRIMARY KEY (config_version_id, part_kind, name)
+);
+
+CREATE TABLE config_versions (
+  id VARCHAR NOT NULL,
+  project VARCHAR,
+  agent VARCHAR,
+  roster_version_id VARCHAR,
+  template_name VARCHAR,
+  template_version VARCHAR,
+  template_digest VARCHAR,
+  runtime VARCHAR,
+  runtime_version VARCHAR,
+  model VARCHAR,
+  effort VARCHAR,
+  skein_version VARCHAR,
+  machine_profile VARCHAR,
+  first_seen_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  stored_at VARCHAR,
+  legacy BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE cost_lines (
+  step_id VARCHAR NOT NULL,
+  cause_kind VARCHAR NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
+  cause_ref VARCHAR DEFAULT '' NOT NULL,
+  tokens_in BIGINT DEFAULT 0 NOT NULL,
+  tokens_out BIGINT DEFAULT 0 NOT NULL,
+  cache_read BIGINT DEFAULT 0 NOT NULL,
+  cache_write BIGINT DEFAULT 0 NOT NULL,
+  turns BIGINT DEFAULT 0 NOT NULL,
+  ms BIGINT DEFAULT 0 NOT NULL,
+  method VARCHAR NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
+  basis VARCHAR,
+  vendor_units JSON,
+  PRIMARY KEY (step_id, cause_kind, cause_ref)
+);
+
+CREATE TABLE decisions (
+  id VARCHAR NOT NULL,
+  run_id VARCHAR,
+  step_id VARCHAR,
+  tool_call_id VARCHAR,
+  kind VARCHAR NOT NULL CHECK (kind IN ('guard', 'approval', 'answer', 'oversight', 'park', 'stop', 'release')),
+  "by" VARCHAR NOT NULL,
+  rule_key VARCHAR,
+  hook_name VARCHAR,
+  outcome VARCHAR NOT NULL CHECK (outcome IN ('allow', 'deny', 'approve', 'reject', 'answered', 'unread')),
+  reason_code VARCHAR,
+  bound_to VARCHAR,
+  asked_at TIMESTAMPTZ,
+  decided_at TIMESTAMPTZ,
+  source_id BIGINT NOT NULL,
+  ledger_machine VARCHAR,
+  ledger_seq BIGINT,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE events (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  session_id VARCHAR,
+  step_id VARCHAR,
+  run_id VARCHAR,
+  project VARCHAR,
+  agent VARCHAR,
+  kind VARCHAR NOT NULL,
+  native VARCHAR,
+  src VARCHAR NOT NULL,
+  hook_name VARCHAR,
+  fields JSON CHECK (length(fields) <= 8192),
+  config_version_id VARCHAR,
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE failures (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  session_id VARCHAR NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('api_error', 'rate_limit', 'overloaded', 'refused')),
+  detail VARCHAR,
+  step_id VARCHAR,
+  run_id VARCHAR,
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE incidents (
+  id VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL,
+  severity VARCHAR NOT NULL,
+  status VARCHAR NOT NULL CHECK (status IN ('candidate', 'confirmed', 'dismissed')),
+  run_id VARCHAR,
+  decision_ids VARCHAR[],
+  event_ids JSON,
+  detected_at TIMESTAMPTZ NOT NULL,
+  confirmed_by VARCHAR,
+  confirmed_at TIMESTAMPTZ,
+  reason VARCHAR,
+  classified_major_at TIMESTAMPTZ,
+  initial_due_at TIMESTAMPTZ,
+  initial_sent_at TIMESTAMPTZ,
+  intermediate_due_at TIMESTAMPTZ,
+  intermediate_sent_at TIMESTAMPTZ,
+  final_due_at TIMESTAMPTZ,
+  final_sent_at TIMESTAMPTZ,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE job_takes (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  project VARCHAR,
+  "by" VARCHAR,
+  job VARCHAR NOT NULL,
+  command VARCHAR NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(started_at) BETWEEN 1000000000000 AND 100000000000000),
+  ended_at TIMESTAMPTZ NOT NULL CHECK (ended_at >= started_at),
+  waited_s BIGINT NOT NULL CHECK (waited_s >= 0),
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE leases (
+  project VARCHAR NOT NULL,
+  scope_kind VARCHAR NOT NULL,
+  scope VARCHAR NOT NULL,
+  from_at TIMESTAMPTZ NOT NULL,
+  agent VARCHAR NOT NULL,
+  run_id VARCHAR,
+  to_at TIMESTAMPTZ,
+  released_by VARCHAR,
+  PRIMARY KEY (project, scope_kind, scope, from_at)
+);
+
+CREATE TABLE ledger (
+  machine VARCHAR NOT NULL,
+  seq BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  project VARCHAR,
+  agent VARCHAR,
+  run_id VARCHAR,
+  action VARCHAR NOT NULL,
+  reason VARCHAR,
+  "by" VARCHAR,
+  config_version_id VARCHAR,
+  payload_digest BLOB,
+  prev_hash BLOB,
+  hash BLOB,
+  class VARCHAR DEFAULT 'full' NOT NULL CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
+  region VARCHAR,
+  tenant VARCHAR,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (machine, seq)
+);
+
+CREATE TABLE links (
+  entity_kind VARCHAR NOT NULL,
+  entity_id VARCHAR NOT NULL,
+  system VARCHAR NOT NULL,
+  external_id VARCHAR NOT NULL,
+  relation VARCHAR NOT NULL CHECK (relation IN ('worked_on', 'opened', 'merged', 'ran', 'deployed', 'reviewed', 'commented')),
+  "at" TIMESTAMPTZ NOT NULL,
+  external_version VARCHAR,
+  source_id BIGINT NOT NULL,
+  PRIMARY KEY (entity_kind, entity_id, system, external_id)
+);
+
+CREATE TABLE machines (
+  machine VARCHAR NOT NULL,
+  region VARCHAR,
+  tenant VARCHAR,
+  first_seen_at TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  declared JSON,
+  PRIMARY KEY (machine)
+);
+
+CREATE TABLE messages (
+  action_id VARCHAR NOT NULL,
+  from_session_id VARCHAR,
+  to_session_id VARCHAR,
+  to_channel VARCHAR,
+  delivered_at TIMESTAMPTZ,
+  answered_at TIMESTAMPTZ,
+  bytes BIGINT NOT NULL CHECK (bytes >= 0),
+  held BOOLEAN DEFAULT false NOT NULL,
+  thread VARCHAR,
+  native JSON,
+  PRIMARY KEY (action_id)
+);
+
+CREATE TABLE meta (
+  key VARCHAR NOT NULL,
+  value VARCHAR NOT NULL,
+  PRIMARY KEY (key)
+);
+
+CREATE TABLE minutes (
+  session_id VARCHAR NOT NULL,
+  minute_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(minute_at) % 60000 = 0),
+  model VARCHAR DEFAULT '' NOT NULL,
+  tokens_in BIGINT DEFAULT 0 NOT NULL,
+  tokens_out BIGINT DEFAULT 0 NOT NULL,
+  thinking BIGINT DEFAULT 0 NOT NULL,
+  cache_read BIGINT DEFAULT 0 NOT NULL,
+  cache_write BIGINT DEFAULT 0 NOT NULL,
+  prompts BIGINT DEFAULT 0 NOT NULL,
+  calls BIGINT DEFAULT 0 NOT NULL,
+  actions BIGINT DEFAULT 0 NOT NULL,
+  errors BIGINT DEFAULT 0 NOT NULL,
+  compactions BIGINT DEFAULT 0 NOT NULL,
+  context_max BIGINT DEFAULT 0 NOT NULL,
+  engine_tokens BIGINT DEFAULT 0 NOT NULL,
+  team_tokens BIGINT DEFAULT 0 NOT NULL,
+  PRIMARY KEY (session_id, minute_at, model)
+);
+
+CREATE TABLE now_lines (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  ticket VARCHAR,
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE now_work (
+  session_id VARCHAR NOT NULL,
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  from_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(from_at) BETWEEN 1000000000000 AND 100000000000000),
+  to_at TIMESTAMPTZ CHECK (to_at IS NULL OR to_at >= from_at),
+  ticket VARCHAR NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (session_id, source_id, at_offset)
+);
+
+CREATE TABLE outcomes (
+  ticket VARCHAR NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),
+  kind VARCHAR NOT NULL CHECK (kind IN ('pr_opened', 'refused', 'proven', 'failed_gate', 'merged', 'reverted', 'closed_unmerged')),
+  ref VARCHAR DEFAULT '' NOT NULL,
+  machine VARCHAR NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (ticket, "at", kind, ref)
+);
+
+CREATE TABLE prices (
+  model VARCHAR NOT NULL,
+  from_day VARCHAR NOT NULL CHECK (from_day GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]'),
+  currency VARCHAR DEFAULT 'USD' NOT NULL,
+  per_mtok_in DECIMAL(18, 9),
+  per_mtok_out DECIMAL(18, 9),
+  per_mtok_cache_read DECIMAL(18, 9),
+  per_mtok_cache_5m DECIMAL(18, 9),
+  per_mtok_cache_1h DECIMAL(18, 9),
+  per_mtok_in_long DECIMAL(18, 9),
+  per_mtok_out_long DECIMAL(18, 9),
+  per_search DECIMAL(18, 9),
+  PRIMARY KEY (model, from_day)
+);
+
+CREATE TABLE proofs (
+  id VARCHAR NOT NULL,
+  run_id VARCHAR,
+  artifact_id VARCHAR,
+  tree_digest VARCHAR,
+  claim VARCHAR NOT NULL,
+  verdict VARCHAR NOT NULL,
+  checker_kind VARCHAR NOT NULL CHECK (checker_kind IN ('agent', 'ci', 'rule', 'person', 'holdout')),
+  checker_id VARCHAR,
+  checker_config_version_id VARCHAR,
+  independent BOOLEAN DEFAULT false NOT NULL,
+  evidence_pointer VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL,
+  source_id BIGINT NOT NULL,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE received (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  seq BIGINT NOT NULL CHECK (seq >= 0),
+  session_id VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),
+  from_name VARCHAR,
+  text_sum VARCHAR,
+  msg_id VARCHAR,
+  line_bytes BIGINT NOT NULL CHECK (line_bytes > 0),
+  PRIMARY KEY (source_id, at_offset, seq)
+);
+
+CREATE TABLE runs (
+  id VARCHAR NOT NULL,
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  work_item VARCHAR,
+  config_version_id VARCHAR NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  ended_at TIMESTAMPTZ,
+  outcome_kind VARCHAR,
+  outcome_ref VARCHAR,
+  interventions BIGINT DEFAULT 0 NOT NULL,
+  level VARCHAR,
+  scope JSON,
+  start_reason VARCHAR,
+  tenant VARCHAR,
+  region VARCHAR,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  legacy BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE session_totals (
+  session_id VARCHAR NOT NULL,
+  model VARCHAR NOT NULL,
+  tokens_in BIGINT NOT NULL,
+  tokens_out BIGINT NOT NULL,
+  thinking BIGINT NOT NULL,
+  cache_read BIGINT NOT NULL,
+  cache_write BIGINT NOT NULL,
+  web_searches BIGINT NOT NULL,
+  cost_usd DECIMAL(18, 9),
+  lines_added BIGINT,
+  lines_removed BIGINT,
+  api_ms BIGINT,
+  api_ms_no_retry BIGINT,
+  tool_ms BIGINT,
+  "at" TIMESTAMPTZ NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (session_id, model)
+);
+
+CREATE TABLE sessions (
+  id VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('main', 'subagent')),
+  parent_session_id VARCHAR,
+  project VARCHAR,
+  agent VARCHAR,
+  runtime VARCHAR,
+  runtime_version VARCHAR,
+  started_at TIMESTAMPTZ NOT NULL,
+  ended_at TIMESTAMPTZ,
+  "end" VARCHAR,
+  exit BIGINT,
+  transcript_path VARCHAR,
+  transcript_digest VARCHAR,
+  source_id BIGINT NOT NULL,
+  native JSON,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE source_precedence (
+  field VARCHAR NOT NULL,
+  source_kind VARCHAR NOT NULL,
+  rank BIGINT NOT NULL,
+  PRIMARY KEY (field, source_kind)
+);
+
+CREATE SEQUENCE sources_id_seq;
+CREATE TABLE sources (
+  id BIGINT DEFAULT nextval('sources_id_seq') NOT NULL,
+  machine VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL,
+  plugin VARCHAR,
+  dev BIGINT,
+  ino BIGINT,
+  cursor VARCHAR,
+  head_len BIGINT CHECK (head_len BETWEEN 0 AND 1024),
+  head_sum BLOB,
+  path VARCHAR,
+  url_hash VARCHAR,
+  "offset" BIGINT DEFAULT 0 NOT NULL CHECK ("offset" >= 0),
+  size BIGINT DEFAULT 0 NOT NULL,
+  first_read_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(first_read_at) BETWEEN 1000000000000 AND 100000000000000),
+  last_read_at TIMESTAMPTZ NOT NULL,
+  gone_at TIMESTAMPTZ,
+  trust VARCHAR DEFAULT 'primary' NOT NULL CHECK (trust IN ('primary', 'check')),
+  refused_offset BIGINT,
+  refused_kind VARCHAR,
+  refused_at TIMESTAMPTZ,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE starts (
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),
+  PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE steps (
+  id VARCHAR NOT NULL,
+  session_id VARCHAR NOT NULL,
+  run_id VARCHAR,
+  seq BIGINT NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  ended_at TIMESTAMPTZ,
+  origin VARCHAR,
+  from_action_id VARCHAR,
+  permission_mode VARCHAR,
+  config_version_id VARCHAR,
+  compacted BOOLEAN DEFAULT false NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  native JSON,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE tombstones (
+  id VARCHAR NOT NULL,
+  entity_kind VARCHAR NOT NULL,
+  entity_id VARCHAR NOT NULL,
+  field VARCHAR,
+  why VARCHAR NOT NULL,
+  "by" VARCHAR NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  kept VARCHAR NOT NULL CHECK (kept IN ('digest', 'pointer', 'nothing')),
+  ledger_machine VARCHAR NOT NULL,
+  ledger_seq BIGINT NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE tool_calls (
+  id VARCHAR NOT NULL,
+  api_call_id VARCHAR,
+  step_id VARCHAR,
+  session_id VARCHAR NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  tool VARCHAR NOT NULL,
+  mcp_server VARCHAR,
+  target VARCHAR,
+  target_sum VARCHAR,
+  tagged VARCHAR,
+  ok BOOLEAN,
+  ended_at TIMESTAMPTZ,
+  result_bytes BIGINT,
+  spawned_session_id VARCHAR,
+  decision_id VARCHAR,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  native JSON,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE tool_kinds (
+  tool VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('read', 'write', 'run', 'search', 'web', 'spawn', 'message', 'mcp', 'other')),
+  PRIMARY KEY (tool)
+);
+
+CREATE TABLE work (
+  session_id VARCHAR NOT NULL,
+  how VARCHAR NOT NULL CHECK (how IN ('dispatch', 'pr-link', 'branch', 'now-line')),
+  from_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(from_at) BETWEEN 1000000000000 AND 100000000000000),
+  to_at TIMESTAMPTZ CHECK (to_at IS NULL OR to_at >= from_at),
+  ticket VARCHAR NOT NULL,
+  source_id BIGINT NOT NULL,
+  at_offset BIGINT NOT NULL,
+  PRIMARY KEY (session_id, how, from_at)
+);
+
+CREATE TABLE work_items (
+  pattern VARCHAR NOT NULL,
+  external_id VARCHAR NOT NULL,
+  source_id BIGINT NOT NULL,
+  title_hash VARCHAR,
+  state VARCHAR,
+  scope JSON,
+  questions_open BIGINT,
+  acceptance_ids VARCHAR[],
+  read_at TIMESTAMPTZ NOT NULL,
+  external_version VARCHAR,
+  disputed BOOLEAN DEFAULT false NOT NULL,
+  PRIMARY KEY (pattern, external_id)
+);
+

@@ -13,11 +13,11 @@ path	text	yes	0
 url_hash	text	yes	0
 offset	integer	no	0
 size	integer	no	0
-first_read_at	integer	no	0
-last_read_at	integer	no	0
-gone_at	integer	yes	0
+first_read_at	time	no	0
+last_read_at	time	no	0
+gone_at	time	yes	0
 trust	text	no	0
 # not in 12.2: the record adds them
 refused_offset	integer	yes	0
 refused_kind	text	yes	0
-refused_at	integer	yes	0
+refused_at	time	yes	0

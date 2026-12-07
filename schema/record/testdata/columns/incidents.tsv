@@ -4,18 +4,18 @@ kind	text	no	0
 severity	text	no	0
 status	text	no	0
 run_id	text	yes	0
-decision_ids	json	yes	0
+decision_ids	text[]	yes	0
 event_ids	json	yes	0
-detected_at	integer	no	0
+detected_at	time	no	0
 confirmed_by	text	yes	0
-confirmed_at	integer	yes	0
+confirmed_at	time	yes	0
 reason	text	yes	0
 # reserved: these seven are DORA's (Delegated Regulation 2025/301
 # Art 5(1)); nothing writes them
-classified_major_at	integer	yes	0
-initial_due_at	integer	yes	0
-initial_sent_at	integer	yes	0
-intermediate_due_at	integer	yes	0
-intermediate_sent_at	integer	yes	0
-final_due_at	integer	yes	0
-final_sent_at	integer	yes	0
+classified_major_at	time	yes	0
+initial_due_at	time	yes	0
+initial_sent_at	time	yes	0
+intermediate_due_at	time	yes	0
+intermediate_sent_at	time	yes	0
+final_due_at	time	yes	0
+final_sent_at	time	yes	0
