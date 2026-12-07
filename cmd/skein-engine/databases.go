@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"io"
 
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
@@ -15,11 +14,11 @@ import (
 const hasDatabase = true
 
 // databases opens the engine's databases in skein's state folder: the
-// machine's, and each fleet's through its one writer.
+// machine's and each fleet's, each through its one writer.
 type databases struct{ dirs paths.Dirs }
 
-func (b databases) Machine(ctx context.Context) (io.Closer, error) {
-	return store.OpenMachine(ctx, b.dirs)
+func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error) {
+	return store.OpenMachineWriter(ctx, b.dirs)
 }
 
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {

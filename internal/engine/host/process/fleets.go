@@ -25,6 +25,7 @@ type Fleets struct {
 	now   func() time.Time
 	open  func(name string) (FleetDatabase, error)
 	dbs   map[string]FleetDatabase
+	sends spec.SendLog // the machine's database; set before the door opens
 	keep  func(spec.Fleet) error
 	drop  func(name string) error
 }
@@ -184,6 +185,15 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 		return nil, fmt.Errorf("%s is owned with no database open, so its rows can't be kept", name)
 	}
 	return db, nil
+}
+
+// Sends is the machine's count of sends, refused where the engine opened no
+// database.
+func (f *Fleets) Sends() (spec.SendLog, error) {
+	if f.sends == nil {
+		return nil, errors.New("this engine has no machine's database open, so no send is counted")
+	}
+	return f.sends, nil
 }
 
 // closeAll closes every owned fleet's database, as the engine stops.

@@ -36,17 +36,21 @@ var (
 
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
-// its one writer commits them. A refusal wraps one of the errors above.
+// its one writer commits them; Sends is the machine's count of the messages
+// its agents send, whichever fleet they are of. A refusal wraps one of the
+// errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
+	Sends() (spec.SendLog, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
 // FleetsPath, POST OwnPath and LetGoPath, and the writes and the read of a
-// fleet's rows (rows.go). Any other call is refused.
+// fleet's rows (rows.go, kept.go), and the count of a send (kept.go). Any
+// other call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
