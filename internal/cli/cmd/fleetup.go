@@ -52,12 +52,10 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
-		if act.Load() == nil {        // the Engine's worker lifts no hold: its caller did
-			if code := releaseStopped(fl, nil); code != 0 {
-				return code
-			}
+		if code := liftHolds(ctx, fl, nil); code != 0 {
+			return code
 		}
+		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	p, code := planFor(ctx, fl)
 	if code != 0 {
@@ -180,15 +178,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
+		return closed(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, ui.End(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return ui.End(heldEnding(started, held))
+		return closed(heldEnding(started, held))
 	}
-	return ui.End(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

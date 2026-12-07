@@ -109,17 +109,8 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
-	switch handed {
-	case enginecmd.Untaken:
-		return tookNone(err)
-	case enginecmd.NoWorker:
-		return engineDown(err)
-	case enginecmd.NotAnswered:
-		if err != nil {
-			ui.Warn("the Engine: %v", err)
-		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")))
-	case enginecmd.Done:
+	if handed != enginecmd.Done {
+		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
 	}
 	return applied(done)
 }
@@ -139,31 +130,6 @@ func commandDoor(fl *crew) spec.EngineDoor {
 	return EngineDoor(fl.Dirs.State)
 }
 
-// applied says what the worker did, each action on a line, and ends on
-// the worker's code.
-func applied(a spec.EngineApplied) int {
-	last := ""
-	for _, x := range a.Actions {
-		line := x.Action
-		if x.Reason != "" {
-			line += ": " + x.Reason
-		}
-		if x.Outcome == spec.EngineActionDone {
-			con.Info("%s", con.Note(line))
-			continue
-		}
-		ui.Warn("%s", line)
-		last = line
-	}
-	if a.Code == 0 {
-		return ui.End(ui.Done("the Engine's worker applied it"))
-	}
-	if last == "" {
-		last = fmt.Sprintf("the Engine's worker ended on %d", a.Code)
-	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last)))
-}
-
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
@@ -179,7 +145,7 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
-	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
+	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
 	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
 		return lifeRun(ctx, lifeStandDown, file, args)
 	},

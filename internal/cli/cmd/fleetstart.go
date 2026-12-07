@@ -56,10 +56,10 @@ func Start(o StartOptions) int {
 	ctx := context.Background()
 	parked := parkedHold(fl, o.Name)
 	if !con.DryRun() {
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
-		if code := releaseStopped(fl, []string{o.Name}); code != 0 {
+		if code := liftHolds(ctx, fl, []string{o.Name}); code != 0 {
 			return code
 		}
+		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	p, a, code := startPlan(ctx, fl, o, parked)
 	if code != 0 {

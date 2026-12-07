@@ -364,10 +364,10 @@ func releaseStopped(fl *crew, agents []string) int {
 		}
 	}
 	if len(stopped) > 0 {
-		con.Change("release %s, held down by a stop", strings.Join(stopped, ", "))
+		lifted("release " + strings.Join(stopped, ", ") + ", held down by a stop")
 	}
 	if len(parked) > 0 {
-		con.Change("release %s, parked", strings.Join(parked, ", "))
+		lifted("release " + strings.Join(parked, ", ") + ", parked")
 	}
 	return 0
 }
