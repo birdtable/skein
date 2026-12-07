@@ -174,14 +174,15 @@ same session.
     adapters/daylog/   the watch's day log (#3527): --log's file through timberjack, its one
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
-    adapters/engineclient/   spec.EngineDoor and spec.EngineRows: a client of skein-engine's socket,
-                 one request a call (Up, Own, LetGo, Await, the wait after a start,
-                 PutOrchestrator, PutAgentState and SeeAgent), each carrying the contract
-                 version, dialed through its LocalDialer port (dial.go): a socket nothing
-                 listens on is spec.ErrEngineDown, a permission refused or the context's end is not.
-                 cmd/skein wires it in, through edges' WrapEngineDoor and WrapEngineRows, as
-                 cmd.EngineDoor, which a person's up, start and stop --all ask, and
-                 cmd.EngineRows, which the Engine's worker sends its rows through
+    adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
+                 skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
+                 after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each
+                 carrying the contract version, dialed through its LocalDialer port (dial.go): a
+                 socket nothing listens on is spec.ErrEngineDown, a permission refused or the
+                 context's end is not. cmd/skein wires it in, through edges' WrapEngineDoor,
+                 WrapEngineRows and WrapEngineReads, as cmd.EngineDoor, which a person's up,
+                 start and stop --all ask, cmd.EngineRows, which the Engine's worker sends its
+                 rows through, and cmd.EngineReads, which status reads a fleet's rows through
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets

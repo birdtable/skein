@@ -14,11 +14,13 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
 // fleet's writer would commit them.
 type rowsKeeper struct {
+	kepttest.Kept
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator
@@ -77,6 +79,8 @@ func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer)
 	return k.cut
 }
 
+func (k *rowsKeeper) Sends() (spec.SendLog, error) { return k, nil }
+
 func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
 func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
 func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
@@ -119,9 +123,22 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 	return nil
 }
 
+func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	var out []spec.AgentState
+	for _, a := range k.rows {
+		if a.Project == project {
+			out = append(out, a)
+		}
+	}
+	return out, nil
+}
+
 // An agent's state goes to the engine whole and its sign of life moves its
-// seen time; a sign of life of an agent with no row is ErrNoAgentState,
-// and a fleet the engine does not own is its refusal, in its words.
+// seen time, and both read back from it; a sign of life of an agent with
+// no row is ErrNoAgentState, a read of a fleet the engine does not own is
+// ErrEngineNotOwned, and a write to one is its refusal, in its words.
 func TestTheClientSendsAFleetsRows(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
@@ -157,6 +174,13 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	if err := c.SeeAgent(t.Context(), "acme", "box", "builder-2", later); !errors.Is(err, spec.ErrNoAgentState) {
 		t.Errorf("SeeAgent of an agent with no row: %v, want ErrNoAgentState", err)
 	}
+	if got, err := c.AgentStates(t.Context(), "acme"); err != nil || len(got) != 1 || got[0].Agent != "hub" || !got[0].Seen.Equal(later) ||
+		got[0].Session != "s1" || got[0].State != spec.AgentRunning {
+		t.Errorf("AgentStates: %+v %v, want hub's row as put and seen", got, err)
+	}
+	if _, err := c.AgentStates(t.Context(), "other"); !errors.Is(err, spec.ErrEngineNotOwned) {
+		t.Errorf("AgentStates of a fleet not owned: %v, want ErrEngineNotOwned", err)
+	}
 	err = c.SeeAgent(t.Context(), "other", "box", "hub", later)
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
@@ -184,5 +208,8 @@ func TestNoEngineTakesNoRows(t *testing.T) {
 	}
 	if err := c.SeeAgent(t.Context(), "acme", "box", "hub", at); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("SeeAgent with no engine: %v, want ErrEngineDown", err)
+	}
+	if _, err := c.AgentStates(t.Context(), "acme"); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("AgentStates with no engine: %v, want ErrEngineDown", err)
 	}
 }
