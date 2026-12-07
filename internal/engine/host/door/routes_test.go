@@ -315,6 +315,12 @@ func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHo
 
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
 
+func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }
+
+func (*fleetRows) MachineEventSums(context.Context, string, time.Time, time.Time) ([]spec.EventSum, error) {
+	return nil, nil
+}
+
 func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
 	for _, e := range events {
 		if e.Project != "" {
