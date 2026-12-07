@@ -10,7 +10,7 @@
 # - A drain's pull request (a drain-* branch of this repo), the merge queue and a pull request
 #   labelled ci:full: a changes job reads the diff against the base (.github/scripts/changes.sh,
 #   over the gate's own selection, task select) and the rest run what it names, which for a drain
-#   is the whole tree: go test in Linux shards and the race list, static (gofmt, go vet and
+#   is the whole tree: go test and the race list, a job a domain (gate/domains.txt), static (gofmt, go vet and
 #   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
 #   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences), the
 #   docs job, and proof, the one full proof of the merged tree, on ubuntu: vet and build for every
@@ -106,7 +106,11 @@ jobs:
       hookgate: ${{ steps.what.outputs.hookgate }}
       pkgs: ${{ steps.what.outputs.pkgs }}
       race: ${{ steps.what.outputs.race }}
-      shards: ${{ steps.what.outputs.shards }}
+      domains: ${{ steps.what.outputs.domains }}
+      race_parts: ${{ steps.what.outputs.race_parts }}
+      systems: ${{ steps.what.outputs.systems }}
+      page: ${{ steps.what.outputs.page }}
+      linked: ${{ steps.what.outputs.linked }}
     defaults:
       run:
         shell: bash
@@ -135,20 +139,47 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: bash .github/scripts/changes.sh
 
-  # go test, in shards on a whole-tree run (.github/scripts/shard.sh: gate/shards.txt pins the slow
-  # packages, the rest go by a checksum of the path), side by side with the race list. A pull request
-  # that is not tree-wide splits the packages it reaches the same way and runs the shards that hold
-  # some (changes.sh's `shards`): a change that reaches one package is one job.
-  shard:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+  # The linked-TMPDIR run (B-670), a member of the gate, judged by task run. A part of proof, and
+  # first here as the longest job: more jobs than the account runs at once wait their turn, roughly
+  # in the order they stand.
+  proof-linked:
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    name: linked TMPDIR
     needs: [changes]
-    name: go test ${{ matrix.shard }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the gate reads the change against origin/main
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - name: linked TMPDIR
+        run: go tool -modfile=tools/task.mod task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all
+
+  # go test, a job a domain of gate/domains.txt, named for it: every domain on a whole-tree run,
+  # and otherwise those that hold a package the change reaches (changes.sh's `domains`).
+  go-test:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.domains != '[]' }}
+    needs: [changes]
+    name: go test ${{ matrix.domain }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: ${{ fromJSON(needs.changes.outputs.shards) }}
+        domain: ${{ fromJSON(needs.changes.outputs.domains) }}
     defaults:
       run:
         shell: bash
@@ -171,27 +202,28 @@ jobs:
 
       - name: go test
         env:
-          SHARD: ${{ matrix.shard }}
+          DOMAIN: ${{ matrix.domain }}
           PKGS: ${{ needs.changes.outputs.pkgs }}
         run: |
-          pkgs=(); while IFS= read -r p; do pkgs+=("$p"); done < <(bash .github/scripts/shard.sh)
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package in this shard"; exit 0; }
+          list=$(bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN to test"; exit 1; }
           go test -count=1 -timeout 20m "${pkgs[@]}"
 
   # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
   # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
-  # them runs those under it. Two jobs share them: the slowest package alone in the first, every
-  # other in the second.
-  race-shard:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+  # them runs those under it, a job a domain. cli's tests are two jobs by name: those CLI_FLEET
+  # matches, and every other (-run and -skip of the one pattern, so none is in both or neither).
+  race-part:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
     needs: [changes]
-    name: go test race ${{ matrix.shard }}
+    name: race ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2]
+        part: ${{ fromJSON(needs.changes.outputs.race_parts) }}
     defaults:
       run:
         shell: bash
@@ -214,7 +246,8 @@ jobs:
         env:
           FULL: ${{ needs.changes.outputs.full }}
           RACE: ${{ needs.changes.outputs.race }}
-          SHARD: ${{ matrix.shard }}
+          PART: ${{ matrix.part }}
+          CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
         run: |
           all=()
           if [ "$FULL" = true ]; then
@@ -225,35 +258,39 @@ jobs:
           else
             read -r -a all <<<"$RACE"
           fi
-          pkgs=()
-          for p in ${all[@]+"${all[@]}"}; do
-            case "$p" in ./internal/cli/cmd) in=1;; *) in=2;; esac
-            [ "$in" != "$SHARD" ] || pkgs+=("$p")
-          done
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is reached in this shard"; exit 0; }
-          go test -race -count=1 -timeout 20m "${pkgs[@]}"
+          [ "${#all[@]}" -gt 0 ] || { echo "no package of the race list is reached"; exit 1; }
+          list=$(PKGS="${all[*]}" DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is in $PART"; exit 1; }
+          args=()
+          case "$PART" in
+          "cli fleet") args=(-run "$CLI_FLEET") ;;
+          "cli other") args=(-skip "$CLI_FLEET") ;;
+          esac
+          go test -race -count=1 -timeout 20m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
-  # The one check that stands for the race shards: red unless every one succeeded.
+  # The one check that stands for the race jobs: red unless every one succeeded.
   race:
-    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result == 'success' && needs.changes.outputs.test == 'true' }}
-    needs: [changes, race-shard]
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result == 'success' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
+    needs: [changes, race-part]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every race shard
+      - name: every race job
         env:
-          RESULTS: ${{ needs.race-shard.result }}
+          RESULTS: ${{ needs.race-part.result }}
         run: |
-          echo "race shards: $RESULTS"
+          echo "race jobs: $RESULTS"
           [ "$RESULTS" = success ] || exit 1
 
-  # The one check that stands for the tests: red when a shard or the race run is, skipped when the
-  # change needs no test. proved and the branch rules name it, not the shards.
+  # The one check that stands for the tests: red when a domain or the race run is, skipped when the
+  # change needs no test. proved and the branch rules name it, not the jobs under it.
   # The hook binary, built as the release builds it with its page, held to no C code, a size and a
   # best start (the Taskfile's hook-gate, so the numbers live in one place). It is a need of `test`,
   # the one check, so there is no second name for the branch rules.
   hook-gate:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.hookgate == 'true' }}
+    name: hook gate
     needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -288,20 +325,28 @@ jobs:
   # counts as passed.
   test:
     if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') }}
-    needs: [changes, shard, race, hook-gate]
+    needs: [changes, go-test, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every shard and the race run
+      # A job may be skipped only where the change gave it nothing to run: never go test, never
+      # race or the hook gate on a whole tree.
+      - name: every domain, the race jobs and the hook gate
         env:
-          RESULTS: ${{ needs.shard.result }} ${{ needs.race.result }}
+          GOTEST: ${{ needs.go-test.result }}
+          RACE: ${{ needs.race.result }}
+          RACE_PARTS: ${{ needs.changes.outputs.race_parts }}
           HOOK: ${{ needs.hook-gate.result }}
+          HOOKGATE: ${{ needs.changes.outputs.hookgate }}
+          FULL: ${{ needs.changes.outputs.full }}
           CHANGES: ${{ needs.changes.result }}
         run: |
           [ "$CHANGES" = success ] || { echo "changes: $CHANGES"; exit 1; }
-          echo "shard and race: $RESULTS; hook gate: $HOOK"
-          case " $RESULTS " in *failure*|*cancelled*|*skipped*) exit 1;; esac
-          # the hook gate is skipped where the change cannot move the hook binary
+          echo "go test: $GOTEST; race: $RACE; hook gate: $HOOK"
+          [ "$GOTEST" = success ] || exit 1
+          if [ "$FULL" = true ] || [ "$RACE_PARTS" != '[]' ]; then [ "$RACE" = success ] || exit 1; fi
+          case "$RACE" in failure|cancelled) exit 1;; esac
+          if [ "$HOOKGATE" = true ]; then [ "$HOOK" = success ] || exit 1; fi
           case "$HOOK" in failure|cancelled) exit 1;; esac
 
   # A change to documents alone: the tests that read them, and public-text's check, which is its own
@@ -337,10 +382,82 @@ jobs:
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no test reads these documents"; exit 0; }
           go test -count=1 -timeout 20m "${pkgs[@]}"
 
-  # The static checks, each run whatever the one before it ended.
-  static:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.static == 'true' }}
+  # The static checks of the code, a job a domain, each check run whatever the one before it ended.
+  # A folder whose every file is //go:build cgo holds no Go file for a build without cgo, and vet
+  # and golangci-lint stop on it when a scoped selection names it: gate lintdirs keeps the folders
+  # that hold a file for the system each run builds for, and a run with none left runs nothing.
+  static-domain:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.static == 'true' && needs.changes.outputs.domains != '[]' }}
     needs: [changes]
+    name: static ${{ matrix.domain }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    strategy:
+      fail-fast: false
+      matrix:
+        domain: ${{ fromJSON(needs.changes.outputs.domains) }}
+    env:
+      DOMAIN: ${{ matrix.domain }}
+      PKGS: ${{ needs.changes.outputs.pkgs }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - name: gofmt
+        run: |
+          list=$(bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN"; exit 1; }
+          out=$(gofmt -l "${pkgs[@]}")
+          [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
+
+      - name: go vet
+        if: ${{ !cancelled() }}
+        run: |
+          list=$(bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN"; exit 1; }
+          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+          list=$("$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}")
+          read -r -a keep <<<"$(echo $list)"
+          [ "${#keep[@]}" -gt 0 ] || { echo "no package builds here"; exit 0; }
+          go vet "${keep[@]}"
+
+      - name: golangci-lint, linux and darwin
+        if: ${{ !cancelled() }}
+        run: |
+          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+          lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
+          status=0
+          for goos in linux darwin; do
+            # listed for each system, so a package only one of them builds is linted for it
+            list=$(GOOS=$goos bash .github/scripts/domains.sh) || { status=1; continue; }
+            pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+            [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN for $goos"; continue; }
+            list=$(GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}") || { status=1; continue; }
+            read -r -a keep <<<"$(echo $list)"
+            [ "${#keep[@]}" -gt 0 ] || { echo "no package builds for $goos"; continue; }
+            GOOS=$goos "$lint" run "${keep[@]}" || status=1
+          done
+          [ "$status" = 0 ]
+
+  # The static checks no domain holds, on a whole tree: gofmt over every tracked Go file, the
+  # workflows and the modules.
+  static-modules:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.full == 'true' }}
+    needs: [changes]
+    name: static modules and workflows
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -360,54 +477,17 @@ jobs:
 
       - uses: ./.github/actions/go-cache
 
-      - name: gofmt
+      - name: gofmt, every tracked file
         run: |
           out=$(gofmt -l $(git ls-files '*.go'))
           [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
 
-      # Vet and lint the selection, the packages the change reaches, or the whole tree.
-      # A folder whose every file is //go:build cgo holds no Go file for a build without cgo, and vet
-      # and golangci-lint stop on it when a scoped selection names it: gate lintdirs keeps the folders
-      # that hold a file for the system each run builds for, and a run with none left runs nothing.
-      - name: go vet
-        if: ${{ !cancelled() }}
-        env:
-          FULL: ${{ needs.changes.outputs.full }}
-          PKGS: ${{ needs.changes.outputs.pkgs }}
-        run: |
-          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
-          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
-          list=$("$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}")
-          read -r -a keep <<<"$(echo $list)"
-          [ "${#keep[@]}" -gt 0 ] || { echo "no package builds here"; exit 0; }
-          go vet "${keep[@]}"
-
-      - name: golangci-lint, linux and darwin
-        if: ${{ !cancelled() }}
-        env:
-          FULL: ${{ needs.changes.outputs.full }}
-          PKGS: ${{ needs.changes.outputs.pkgs }}
-        run: |
-          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
-          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
-          lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
-          status=0
-          for goos in linux darwin; do
-            list=$(GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}") || { status=1; continue; }
-            read -r -a keep <<<"$(echo $list)"
-            [ "${#keep[@]}" -gt 0 ] || { echo "no package builds for $goos"; continue; }
-            GOOS=$goos "$lint" run "${keep[@]}" || status=1
-          done
-          [ "$status" = 0 ]
-
       - name: actionlint
-        if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
+        if: ${{ !cancelled() }}
         run: go tool -modfile=tools/actionlint.mod actionlint -shellcheck= -pyflakes=
 
       - name: go mod tidy and verify
-        if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
+        if: ${{ !cancelled() }}
         run: |
           status=0
           go mod tidy -diff || status=1
@@ -451,10 +531,33 @@ jobs:
         if: ${{ !cancelled() && steps.deps.outputs.deps == 'true' }}
         run: go tool -modfile=tools/task.mod task run IDS=licences
 
+  # The one check that stands for the static checks: proved and the branch rules name it. It runs,
+  # and is red, when changes failed or the run was cancelled.
+  static:
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.static == 'true') }}
+    needs: [changes, static-domain, static-modules]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every domain, the modules and the workflows
+        env:
+          CHANGES: ${{ needs.changes.result }}
+          FULL: ${{ needs.changes.outputs.full }}
+          DOMAINS: ${{ needs.changes.outputs.domains }}
+          DOMAIN: ${{ needs.static-domain.result }}
+          MODULES: ${{ needs.static-modules.result }}
+        run: |
+          [ "$CHANGES" = success ] || { echo "changes: $CHANGES"; exit 1; }
+          echo "domains: $DOMAIN; modules and workflows: $MODULES"
+          if [ "$FULL" = true ] || [ "$DOMAINS" != '[]' ]; then [ "$DOMAIN" = success ] || exit 1; fi
+          if [ "$FULL" = true ]; then [ "$MODULES" = success ] || exit 1; fi
+          case "$DOMAIN $MODULES" in *failure*|*cancelled*) exit 1;; esac
+
   # The one full proof of the merged tree, on a drain's pull request and in the merge queue (and on
-  # ci:full): what test and static leave out. Its parts run side by side, and proof stands for them.
+  # ci:full): what test and static leave out. Its parts run side by side, each when the change
+  # reaches it (changes.sh: systems, page, linked; all on a whole tree), and proof stands for them.
   proof-build:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.systems == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
     needs: [changes]
     name: vet and build ${{ matrix.target }}
     runs-on: ubuntu-latest
@@ -491,7 +594,8 @@ jobs:
   # browser is restored from the cache job's save, and the install is then nothing to do; the
   # system libraries it loads are the runner image's own.
   proof-page:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.page == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    name: page tests
     needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -531,34 +635,8 @@ jobs:
       - name: the page's tests
         run: go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
 
-  # The linked-TMPDIR run (B-670), a member of the gate, judged by task run.
-  proof-linked:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
-    needs: [changes]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    defaults:
-      run:
-        shell: bash
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # the gate reads the change against origin/main
-          fetch-depth: 0
-
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
-        with:
-          go-version-file: go.mod
-          cache: false
-
-      - uses: ./.github/actions/go-cache
-
-      - name: linked TMPDIR
-        run: go tool -modfile=tools/task.mod task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all
-
-  # The one check that stands for the proof: red unless every part succeeded, so a part that was
-  # skipped or cancelled is not green.
+  # The one check that stands for the proof: red when changes was not read, when a part that was to
+  # run did not succeed, and when any part failed or was cancelled.
   proof:
     if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
     needs: [changes, proof-build, proof-page, proof-linked]
@@ -567,17 +645,35 @@ jobs:
     steps:
       - name: every part of the proof
         env:
-          RESULTS: ${{ needs.proof-build.result }} ${{ needs.proof-page.result }} ${{ needs.proof-linked.result }}
+          CHANGES: ${{ needs.changes.result }}
+          FULL: ${{ needs.changes.outputs.full }}
+          SYSTEMS: ${{ needs.changes.outputs.systems }}
+          PAGE: ${{ needs.changes.outputs.page }}
+          LINKED: ${{ needs.changes.outputs.linked }}
+          BUILD_RESULT: ${{ needs.proof-build.result }}
+          PAGE_RESULT: ${{ needs.proof-page.result }}
+          LINKED_RESULT: ${{ needs.proof-linked.result }}
         run: |
-          echo "vet and build, page, linked TMPDIR: $RESULTS"
-          [ "$RESULTS" = "success success success" ] || exit 1
+          [ "$CHANGES" = success ] || { echo "changes: $CHANGES"; exit 1; }
+          echo "vet and build: $BUILD_RESULT; page: $PAGE_RESULT; linked TMPDIR: $LINKED_RESULT"
+          status=0
+          part() { # part <was it to run> <its result>
+            if [ "$FULL" = true ] || [ "$1" = true ]; then [ "$2" = success ] || status=1; fi
+            case "$2" in success|skipped) ;; *) status=1;; esac
+          }
+          part "$SYSTEMS" "$BUILD_RESULT"
+          part "$PAGE" "$PAGE_RESULT"
+          part "$LINKED" "$LINKED_RESULT"
+          exit "$status"
 
   # The record that this tree was proved: an artifact named for the tree, uploaded only from a
   # drain's pull request or the merge queue whose test, static and proof all passed. verdict reads
   # it on main's push and the tag's.
+  # It reads its needs' results itself: without always(), a job skipped anywhere above them would
+  # skip this one, and a green run would record nothing.
   proved:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
-    needs: [test, static, proof]
+    if: ${{ !github.event.repository.private && always() && needs.changes.result == 'success' && needs.test.result == 'success' && needs.static.result == 'success' && needs.proof.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
+    needs: [changes, test, static, proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -625,7 +721,7 @@ jobs:
         run: go mod tidy -diff
 
       # Every package in one job: four macOS runners for one drain held the org's queue for an
-      # hour, where the Linux shards took five minutes each. -timeout is each package's, so a
+      # hour, where Linux jobs side by side took five minutes each. -timeout is each package's, so a
       # hung one ends in 20 minutes; the job's 60 bounds the whole.
       - name: go test
         run: go test -count=1 -timeout 20m ./...
@@ -638,7 +734,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: every shard
+      - name: the macOS job
         env:
           RESULTS: ${{ needs.os-shard.result }}
         run: |
@@ -649,6 +745,7 @@ jobs:
   # labelled ci:full.
   race-all:
     if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
+    name: race every package
     needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 40
