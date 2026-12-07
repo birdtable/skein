@@ -193,6 +193,8 @@ CREATE TABLE cost_lines (
   method TEXT NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis TEXT,
   vendor_units TEXT,
+  price_version TEXT,
+  cost_usd REAL,
   PRIMARY KEY (step_id, cause_kind, cause_ref),
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
@@ -459,6 +461,7 @@ CREATE TABLE prices (
   per_mtok_in_long REAL,
   per_mtok_out_long REAL,
   per_search REAL,
+  version TEXT,
   PRIMARY KEY (model, from_day)
 ) STRICT, WITHOUT ROWID;
 

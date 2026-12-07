@@ -11,3 +11,5 @@ ms	integer	no	0
 method	text	no	0
 basis	text	yes	0
 vendor_units	json	yes	0
+price_version	text	yes	0
+cost_usd	decimal	yes	0
