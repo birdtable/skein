@@ -86,8 +86,8 @@ func unknownCommand(c *cobra.Command, args []string) error {
 // The ground is asked of the terminal by skein's look (ui.DarkGround), which
 // go-console's Detect leaves to its caller since asking writes to it.
 var terminal = func() look.Terminal { //nolint:gochecknoglobals // a test's seam
-	t := look.Detect(os.Stdin, os.Stdout, os.Stderr, os.Environ(), look.StandardEnv()) //nolint:forbidigo // the entry point hands the process's streams and environment to go-console, once a run
-	t.Dark = ui.DarkGround(t.Interactive, os.Stdin, os.Stdout)                         //nolint:forbidigo // as above: the ground of the process's own terminal
+	t := look.Detect(os.Stdin, os.Stdout, os.Stderr, os.Environ(), colourEnv()) //nolint:forbidigo // the entry point hands the process's streams and environment to go-console, once a run
+	t.Dark = ui.DarkGround(t.Interactive, os.Stdin, os.Stdout)                  //nolint:forbidigo // as above: the ground of the process's own terminal
 	return t
 }
 
