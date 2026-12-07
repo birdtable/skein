@@ -15,8 +15,7 @@ import (
 // What it costs when this fails: a refused tool call, or status with the
 // Engine down, sends a person to a command that does not exist, and skein
 // stays down.
-func TestTheNotUpLinesNameARealCommand(t *testing.T) {
-	t.Parallel()
+func TestTheNotUpLinesNameARealCommand(t *testing.T) { //nolint:paralleltest // newRoot sets the package's rerun, which other tests read
 	words := strings.Fields(reasons.StartEngine())
 	if len(words) < 2 || words[0] != names.Tool {
 		t.Fatalf("%q is not a %s command", reasons.StartEngine(), names.Tool)
