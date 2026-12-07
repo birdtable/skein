@@ -298,7 +298,9 @@ list, then the records, then runs.jsonl's ledger for an agent no live record spe
 (B-115), and name the source; the view's past snapshot takes each state from the hook
 events alone, the last one by then (G-636). For `status`, a session's last hook event in
 the Engine's rows, whether or not the Engine owns the fleet, stands where it is later than
-the index's, and a tie keeps the index's. An Engine that does not answer adds nothing.
+the index's, and a tie keeps the index's. An Engine that does not answer adds nothing to
+`status`, and the view says the hook events were not read. An agent is read from no row
+older than an event of its that has none.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name

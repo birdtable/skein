@@ -47,8 +47,10 @@ type project struct {
 	// matched is the records as matched to the agents, with how many could
 	// not be read and matched nobody: any of them could be an agent's.
 	matched observe.Project
-	// hooks are each matched session's last hook event.
+	// hooks are each matched session's last hook event, and hooksErr why
+	// none could be read: then the list and the records decide.
 	hooks     map[string]*state.HookReading
+	hooksErr  error
 	past      pastHooks // a past moment's, read once for every agent
 	msgs      []message // joined, oldest first
 	since     time.Time // transcripts last written before this are not read
@@ -128,7 +130,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.unread = append(p.unread, unread("Claude's session records", api.FromRecord, w.recordsErr.Error()))
 	}
 	p.matched = observe.Match(w.records, cands).Living(w.alive)
-	p.hooks = w.hooks(f.Project, p.matched.Found)
+	p.hooks, p.hooksErr = w.hooks(f.Project, p.matched.Found)
 	for _, ag := range p.agents {
 		ag.records = p.matched.Found[ag.a.Name]
 		for _, rd := range ag.records {

@@ -21,6 +21,7 @@ type pastHooks struct {
 	at    time.Time
 	read  bool
 	hooks map[string]*state.HookReading
+	err   error
 }
 
 // hooksAt are each of the project's agents' last hook events at at, from
@@ -33,8 +34,8 @@ func (p *project) hooksAt(at time.Time) map[string]*state.HookReading {
 	for _, ag := range p.agents {
 		agents = append(agents, ag.a.Name)
 	}
-	hooks := observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observe.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-index.EventsKeep), At: at})
-	p.past = pastHooks{at: at, read: true, hooks: hooks}
+	hooks, err := observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observe.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-index.EventsKeep), At: at})
+	p.past = pastHooks{at: at, read: true, hooks: hooks, err: err}
 	return hooks
 }
 

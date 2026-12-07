@@ -187,6 +187,12 @@ func (p *project) common(live bool) []api.Unread {
 	if !p.spool {
 		out = append(out, unread("the spool", api.FromHook, "no data: this project has no spool yet"))
 	}
+	switch {
+	case live && p.hooksErr != nil:
+		out = append(out, unread("the hook events", api.FromHook, p.hooksErr.Error()+": the list and the records say each state"))
+	case !live && p.past.read && p.past.err != nil:
+		out = append(out, unread("the hook events", api.FromHook, p.past.err.Error()+": each state at that moment is unknown"))
+	}
 	out = append(out, unread("assignments", api.FromRunLog, "skein assign is not built (G-011)"))
 	if !live {
 		return out

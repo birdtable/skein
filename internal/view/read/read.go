@@ -678,8 +678,8 @@ func HookLatest(r index.Reader) func(ctx context.Context, sessions, kinds, after
 const hookDays = 24 * time.Hour
 
 // hooks are the last hook events of project's matched sessions, from
-// skein-engine's rows.
-func (w *world) hooks(project string, found map[string][]spec.SessionRead) map[string]*state.HookReading {
+// skein-engine's rows, with why they could not be read.
+func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
 	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
 }
 
