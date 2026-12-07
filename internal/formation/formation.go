@@ -588,7 +588,7 @@ func Parse(path string, b []byte) (*Formation, error) {
 		for _, e := range missing.Errors {
 			k := f.lines.keyAt(&e)
 			msg := strings.Join(k, ".") + " is not a key skein knows"
-			near := nearest.Name(k[len(k)-1], nearest.Keys(Formation{}, k[:len(k)-1]))
+			near := nearest.Key(Formation{}, k)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}

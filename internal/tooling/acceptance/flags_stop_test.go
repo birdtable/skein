@@ -131,7 +131,7 @@ func TestStopsBehavioursAreRows(t *testing.T) {
 // stopOneClean is the row "a name stands one down clean".
 func stopOneClean(t *testing.T) {
 	env, run, _ := stopTeam(t, false)
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r := run("stop", "builder", "--apply", "--wait", "20s")
 	if r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
@@ -148,7 +148,7 @@ func stopTwoNames(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(agents, "builder", "wip.txt"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r := run("stop", "builder", "e2e", "--apply", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "1 stood down clean, 1 refused") || !strings.Contains(r.Out(), "builder  left running: 1 changed path not committed (R3)") {
@@ -170,7 +170,7 @@ func stopAllLeavesFirst(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(agents, "builder", "wip.txt"), []byte("x"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r := run("stop", "--all", "--apply", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || strings.Count(r.Out(), "stood down clean,") != 1 || !strings.Contains(r.Out(), "2 stood down clean, 1 refused, 0 not running") {
@@ -184,7 +184,7 @@ func stopAllLeavesFirst(t *testing.T) {
 // stopTeamOnly is the row "--team stops only that team".
 func stopTeamOnly(t *testing.T) {
 	env, run, _ := stopTeam(t, true)
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r := run("stop", "--team", "ops", "--apply", "--wait", "20s")
 	if r.Code != 0 || !strings.Contains(r.Out(), "1 stood down clean, 0 refused") {
@@ -234,7 +234,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	if _, err := os.Stat(stopped); !os.IsNotExist(err) {
 		t.Fatalf("stopped.json after the dry run: %v", err)
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())

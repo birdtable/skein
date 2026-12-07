@@ -185,3 +185,13 @@ type Slots interface {
 	// takes no slot.
 	Read(dir string, slots int) (SlotStatus, error)
 }
+
+// A Sharing is what a machine's places are shared by.
+type Sharing struct {
+	// Cap is the count of agents' places, nil for none.
+	Cap *int
+	// Floors is each fleet's floor of them, by project.
+	Floors map[string]int
+	// Unread is why a cap the floors need could not be derived.
+	Unread string
+}
