@@ -173,3 +173,29 @@ func TestAHeavyNoteIsCutIntoPutsAndASweepReachesEveryFleet(t *testing.T) {
 		t.Errorf("a file the sweep saw no longer resumes (%v, %v)", ok, err)
 	}
 }
+
+// A sweep with no note to go with it is put to every fleet, by a flush or
+// by Close, and a file it did not see is held there no more.
+//
+// What it costs when this fails: a walk that found nothing new never tells
+// the record a file is gone, and the view resumes a file deleted hours ago.
+func TestASweepAloneReachesEveryFleet(t *testing.T) {
+	t.Parallel()
+	rows := &factfake.FactRows{}
+	f := feeder(t, rows, PutCap, sessions())
+	acme, tidy := file("/h/.claude/projects/a/s1.jsonl"), file("/h/.claude/projects/b/s2.jsonl")
+	f.Note(acme, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("a"), said("s1", 0))
+	f.Note(tidy, "/h/.claude/projects/b/s2.jsonl", 0, 100, []byte("t"), said("s2", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.Sweep(nil, []string{"/h/.claude/projects"})
+	if err := f.Close(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []transcriptfact.FileID{acme, tidy} {
+		if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
+			t.Errorf("a file the sweep did not see still resumes (%v, %v)", ok, err)
+		}
+	}
+}

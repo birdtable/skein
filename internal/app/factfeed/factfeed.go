@@ -166,12 +166,13 @@ func (f *Feeder) Sweep(seen []transcriptfact.FileID, under []string) {
 	defer f.mu.Unlock()
 	f.sweeps = slices.DeleteFunc(f.sweeps, func(s spec.FactSweep) bool { return slices.Equal(s.Under, under) })
 	f.sweeps = append(f.sweeps, spec.FactSweep{Machine: f.o.Machine, Seen: seen, Under: under, At: time.Now()})
+	f.arm()
 }
 
-// arm starts the timer that flushes a note no owner flushed. The caller
-// holds f.mu.
+// arm starts the timer that flushes a note or a sweep no owner flushed.
+// The caller holds f.mu.
 func (f *Feeder) arm() {
-	if f.timer == nil && !f.closed && len(f.notes) > 0 {
+	if f.timer == nil && !f.closed && (len(f.notes) > 0 || len(f.sweeps) > 0) {
 		f.timer = time.AfterFunc(f.o.After, f.flushLater)
 	}
 }
@@ -212,7 +213,7 @@ func (f *Feeder) Flush(ctx context.Context) error {
 			byFleet[fleet] = append(byFleet[fleet], n)
 		}
 	}
-	if len(byFleet) > 0 && len(sweeps) > 0 {
+	if len(sweeps) > 0 {
 		for _, fleet := range f.o.Fleets() { // a sweep is every fleet's: its files may be any's
 			if _, ok := byFleet[fleet]; !ok {
 				byFleet[fleet] = nil
@@ -226,10 +227,8 @@ func (f *Feeder) Flush(ctx context.Context) error {
 			f.requeue(byFleet[fleet], nil)
 		}
 	}
-	if len(byFleet) == 0 && len(sweeps) > 0 {
-		f.requeue(nil, sweeps) // a sweep waits for a put
-	} else if failed != nil {
-		f.requeue(nil, sweeps)
+	if failed != nil {
+		f.requeue(nil, sweeps) // a fleet that took none sweeps again; another, again, changes nothing
 	}
 	f.mu.Lock()
 	f.arm()
