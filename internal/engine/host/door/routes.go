@@ -40,7 +40,8 @@ var (
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
 // its one writer commits them; Sends is the machine's count of the messages
-// its agents send, whichever fleet they are of. A refusal wraps one of the
+// its agents send, whichever fleet they are of, and Room what its agents and
+// jobs hold of the things it shares (room.go). A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
@@ -48,6 +49,7 @@ type Keeper interface {
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
 	Sends() (spec.SendLog, error)
+	Room() (spec.MachineRoom, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -80,6 +82,7 @@ func Handler(k Keeper) http.Handler {
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
+	roomRoutes(mux, k)
 	commandRoutes(mux, k, newCommands(time.Now))
 	return mux
 }
