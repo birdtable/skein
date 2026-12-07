@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -49,5 +50,52 @@ func TestMachineEventsAreSentInBatches(t *testing.T) {
 	lines, _, err := ReadFrom(Day(dir, sent[0][0].TS), 0)
 	if err != nil || len(lines) != batchMost+2 {
 		t.Errorf("the spool holds %d lines (%v), want %d", len(lines), err, batchMost+2)
+	}
+}
+
+// gated says on started that a send is under way, and holds it until release.
+type gated struct {
+	batches
+	started, release chan struct{}
+}
+
+func (g *gated) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
+	g.started <- struct{}{}
+	<-g.release
+	return g.batches.PutMachineEvents(ctx, events)
+}
+
+// An event with no other after it is sent by the timer, and a Flush that
+// comes while that send runs returns once it has ended.
+//
+// What it costs when this fails: a long-running command keeps its record to
+// itself until it ends, or one that ends as the timer sends loses it.
+func TestAHeldEventIsSentByTheTimer(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	sent := &gated{started: make(chan struct{}, 1), release: make(chan struct{})}
+	b := &Batch{To: sent, every: time.Millisecond}
+	if err := b.AppendMachine(t.Context(), d, Event{Kind: "skein.edge", Src: "edges"}); err != nil {
+		t.Fatal(err)
+	}
+	select {
+	case <-sent.started:
+	case <-time.After(10 * time.Second):
+		t.Fatal("the timer sent nothing")
+	}
+	flushed := make(chan struct{})
+	go func() {
+		b.Flush(t.Context())
+		close(flushed)
+	}()
+	select {
+	case <-flushed:
+		t.Error("the flush returned while the timer's send ran")
+	case <-time.After(50 * time.Millisecond):
+	}
+	close(sent.release)
+	<-flushed
+	if len(sent.batches) != 1 {
+		t.Errorf("%d requests were sent, want 1", len(sent.batches))
 	}
 }
