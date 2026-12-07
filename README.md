@@ -81,8 +81,8 @@ $ skein setup --apply            # skein's Claude Code plugin, and the project r
 $ skein up
   the Engine is not installed, so it was not started: skein up --apply --watch installs it
 plan acme: 1 to start, 1 queued, 0 left as they are
-  would arm    hub                 acme/hq's hooks into ~/.local/share/skein/acme/repos/acme/hq once it is cloned, from origin's default branch
-  would start  hub                 declared, not running; fresh: it has no session yet
+  would arm        hub  acme/hq's hooks into ~/.local/share/skein/acme/repos/acme/hq once it is cloned, from origin's default branch
+  would start      hub  declared, not running; fresh: it has no session yet
   queued 1st   builder-2           waits for its parent hub to be at its prompt
 
 $ skein up --apply --watch       # hand the fleet to the Engine, whose worker starts them
