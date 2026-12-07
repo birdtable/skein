@@ -210,7 +210,7 @@ ubuntu alone; a drain's pull request adds `proof` (vet and build for every syste
 linked-TMPDIR run, the page's tests in Chromium), and `proved` records its tree; a push to main
 or of a `v*` tag runs no test and `verdict` finds that tree's green proof. Windows, macOS and race
 on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full`) and in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
 check of what a pull request publishes. The release workflow is seven jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is

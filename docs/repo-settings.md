@@ -15,7 +15,7 @@ Each test runs at the stage where it can find something:
 | A drain's pull request | the same, and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when all three pass, `proved` records the tree | `test.yml`, ubuntu |
 | A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
-| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
+| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
 | On a pull request's label, and on a change to darwin code | `ci:os` macOS, whole in four shards (`os-shard`) under the one check `os` (it also runs on every drain and when the change touches darwin code), `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
 
 ## Merges

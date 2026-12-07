@@ -142,6 +142,8 @@ Each long check has a place:
   of targets, a few at a time), runs every night in `long-runs.yml`, and by hand on a Linux box
   with `task proof-go RELEASE=1`, whose proof line ends with its seconds, `fuzz-long=<s>`.
 - **govulncheck and gitleaks over the whole history** are in every proof and every release.
+- **The store's writer for five minutes**, one database over session after session, runs every
+  night in `long-runs.yml`.
 - **The race detector on every package** runs every night in `long-runs.yml` and in a Linux
   box's proof.
 
