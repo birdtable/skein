@@ -49,7 +49,7 @@ func (c Client) Applied(ctx context.Context, id string, wait time.Duration) (spe
 // none came.
 func (c Client) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
 	var m spec.EngineCommand
-	path := spec.EnginePendingPath + "?" + url.Values{"fleet": {fleet}, "wait": {wait.String()}}.Encode()
+	path := spec.EnginePendingPath + "?" + url.Values{fleetQuery: {fleet}, "wait": {wait.String()}}.Encode()
 	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &m, http.StatusNoContent: nil})
 	if err != nil || status != http.StatusOK {
 		return spec.EngineCommand{}, false, err
