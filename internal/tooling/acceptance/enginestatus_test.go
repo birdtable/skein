@@ -45,7 +45,7 @@ type statusEngine struct {
 // down with it.
 func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())

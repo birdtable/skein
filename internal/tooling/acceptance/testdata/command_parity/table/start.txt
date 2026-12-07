@@ -2,7 +2,6 @@ action start
 run    skein start builder --apply
 exit   5
 --- stdout
-  the Engine is not installed, so it was not started: skein up --apply --watch installs it
   machine cap 0 reached (none counted)
 
   refused    builder is queued 1st: machine cap 0 reached (none counted); nobody is idle past its park_after yet

@@ -21,11 +21,12 @@ import (
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // skeinProgram is the skein clitest runs, the same build; engineProgram,
-// skein-engine's, is beside_test.go's.
+// skein-engine's, is enginetest's.
 var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clitest's build, by the same key
 
 // installedEngine is skein-engine copied into a folder of t's own, as a
@@ -34,7 +35,7 @@ var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clite
 func installedEngine(t *testing.T, worker func(folder string)) string {
 	t.Helper()
 	folder := isolate.TempDir(t)
-	engine := engineProgram.Install(t, folder, "skein-engine")
+	engine := enginetest.Program.Install(t, folder, "skein-engine")
 	if worker == nil {
 		skeinProgram.Install(t, folder, "skein")
 	} else {
@@ -76,7 +77,7 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 // not made.
 func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
