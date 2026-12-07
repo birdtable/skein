@@ -374,6 +374,22 @@ CREATE TABLE host_timers (
   PRIMARY KEY (project, machine, agent, kind, ref)
 );
 
+CREATE TABLE inbox (
+  project VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  id VARCHAR NOT NULL,
+  from_agent VARCHAR NOT NULL,
+  text VARCHAR NOT NULL,
+  quiet BOOLEAN DEFAULT false NOT NULL,
+  ticket VARCHAR,
+  seen VARCHAR,
+  hold VARCHAR,
+  "at" TIMESTAMPTZ NOT NULL,
+  handed_at TIMESTAMPTZ,
+  PRIMARY KEY (project, machine, agent, id)
+);
+
 CREATE TABLE incidents (
   id VARCHAR NOT NULL,
   kind VARCHAR NOT NULL,

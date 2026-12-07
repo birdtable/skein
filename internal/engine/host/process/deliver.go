@@ -40,6 +40,7 @@ func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage)
 	}
 	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox, Messages: rows, Timers: rows, Now: h.now,
 		Agents: func(ctx context.Context) ([]spec.AgentState, error) { return rows.AgentStates(ctx, project) }}
+	d.Held, _ = db.(spec.InboxRows) //nolint:errcheck // a database with no inbox keeps the note in the inbox file alone
 	return d.Deliver(ctx, m)
 }
 
