@@ -14,16 +14,23 @@ import (
 )
 
 // Decide answers one hook's question as the hook would, reading what the
-// fleet's session reads with fleet's environment.
-type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error)
+// fleet's session reads with fleet's environment, and giving put each event
+// it records in doing so.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error)
 
-// decisions is a fleet's database as it keeps a guard's answers.
+// PutEvent writes one event and its payload into the asked fleet's database.
+type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
+
+// decisions is a fleet's database as it keeps a guard's answers and the
+// events recorded in giving them.
 type decisions interface {
 	PutDecision(ctx context.Context, d spec.Decision) error
+	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 }
 
 // Decide answers ask when it is a guard's question of a fleet this engine
-// owns, and puts its row under the question's id. Any other event is the
+// owns, and puts its row under the question's id, the events recorded in answering
+// it written beside it. Any other event is the
 // hook's own. A row that can't be written is an error and no answer, which
 // leaves the question with the hook.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
@@ -46,7 +53,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if asked.IsZero() {
 		asked = f.now()
 	}
-	a, err := f.decide(ctx, ask, f.fleet(ask.Caller.Project))
+	a, err := f.decide(ctx, ask, f.fleet(ask.Caller.Project), record.PutEvent)
 	if err != nil {
 		return none, err
 	}
