@@ -56,7 +56,7 @@ internal/app	contract
 internal/app/bound	HOST-2
 internal/app/changecontrol	ORCH-1
 internal/app/doctor	HOST-1
-internal/app/doctor/holds	HOST-6
+internal/app/doctor/holds	HOST-1
 internal/app/doctor/hostfacts	HOST-1
 internal/app/doctor/location	HOST-1
 internal/app/doctor/scratch	HOST-1
@@ -84,7 +84,7 @@ internal/app/waitfor	HOST-15
 internal/cli/cmd	CLI-6
 internal/config	ORCH-1
 internal/domain	contract
-internal/domain/attribution/contract	ORCH-2
+internal/domain/attribution/contract	contract
 internal/domain/attribution/internal/apportion	ORCH-8
 internal/domain/attribution/internal/cause	ORCH-8
 internal/domain/attribution/internal/outcome	ORCH-2
@@ -93,7 +93,7 @@ internal/domain/attribution/internal/tokens	HOST-9
 internal/domain/authority	ORCH-1
 internal/domain/brief	HOST-6
 internal/domain/budget	ORCH-8
-internal/domain/budget/contract	ORCH-8
+internal/domain/budget/contract	contract
 internal/domain/gate	HOST-7
 internal/domain/gate/dir	HOST-7
 internal/domain/gate/tags	HOST-7
@@ -102,18 +102,18 @@ internal/domain/governance/internal/apply	HOST-9
 internal/domain/governance/internal/persons	ORCH-7
 internal/domain/governance/internal/retention	ORCH-7
 internal/domain/guard	HOST-7
-internal/domain/guard/contract	HOST-7
+internal/domain/guard/contract	contract
 internal/domain/guard/internal/expr	HOST-7
 internal/domain/guard/internal/expr/fuzz	HOST-7
 internal/domain/guard/internal/order	HOST-7
 internal/domain/guard/internal/teamhook	HOST-7
 internal/domain/hourshare	HOST-4
 internal/domain/identity	HOST-9
-internal/domain/identity/contract	HOST-9
+internal/domain/identity/contract	contract
 internal/domain/phase	HOST-6
 internal/domain/redact	HOST-9
 internal/domain/roster	ORCH-1
-internal/domain/roster/contract	ORCH-1
+internal/domain/roster/contract	contract
 internal/domain/roster/internal/check/denyglob	ORCH-1
 internal/domain/roster/internal/check/levels	ORCH-1
 internal/domain/roster/internal/check/location	ORCH-1
@@ -130,7 +130,7 @@ internal/domain/roster/internal/version	ORCH-1
 internal/domain/roster/internal/version/ids	ORCH-1
 internal/domain/roster/internal/version/instr	ORCH-1
 internal/domain/state	HOST-3
-internal/domain/state/contract	HOST-3
+internal/domain/state/contract	contract
 internal/domain/words	contract
 internal/domain/words/contract	contract
 internal/engine/host/agentstate	HOST-2
@@ -174,7 +174,7 @@ internal/kernel/redact	HOST-9
 internal/kernel/redact/fixtures	HOST-9
 internal/kernel/seam	HOST-11
 internal/kernel/spec	HOST-11
-internal/kernel/spec/contract	HOST-11
+internal/kernel/spec/contract	contract
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/hookrunner	HOST-11
