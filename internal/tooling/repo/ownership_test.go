@@ -21,10 +21,12 @@ const ownershipOwner = "Skein Engine"
 
 // ownershipApps are the matrix's columns, each with the folder that holds
 // its code: an app has a column once that code is in the tree.
-var ownershipApps = map[string]string{
-	"Skein CLI":    "cmd/skein",
-	"Skein Engine": "cmd/skein-engine",
-	"Skein Web":    "site",
+func ownershipApps() map[string]string {
+	return map[string]string{
+		"Skein CLI":    "cmd/skein",
+		"Skein Engine": "cmd/skein-engine",
+		"Skein Web":    "site",
+	}
 }
 
 // uiPackages are the Go side of the UI column: the page the binary carries.
@@ -42,7 +44,7 @@ func ownershipFaults(m ownershipMatrix) []string {
 			if c == "O" {
 				owners = append(owners, col)
 			}
-			if ownershipUIColumns[col] && c != "" && c != "C" {
+			if ownershipUIColumns()[col] && c != "" && c != "C" {
 				out = append(out, fmt.Sprintf("%s, column %q, holds %s: a UI column is only a client", name, col, c))
 			}
 		}
@@ -107,6 +109,7 @@ func uiImportFaults(module string, imports map[string][]string, places map[strin
 // program that does not exist, or the page holds code of its own, and the
 // two copies drift.
 func TestOwnershipMatrixAgreesWithTheTree(t *testing.T) {
+	t.Parallel()
 	b, err := os.ReadFile(filepath.Join("testdata", "ownership.tsv"))
 	if err != nil {
 		t.Fatal(err)
@@ -116,7 +119,7 @@ func TestOwnershipMatrixAgreesWithTheTree(t *testing.T) {
 		t.Fatal("the matrix has no rows, so this checked nothing")
 	}
 	module, imports := goImports(t)
-	for _, f := range slices.Concat(ownershipFaults(m), ownershipColumnFaults(m, filepath.Join("..", "..", ".."), ownershipApps), uiImportFaults(module, imports, legacy, uiPackages())) {
+	for _, f := range slices.Concat(ownershipFaults(m), ownershipColumnFaults(m, filepath.Join("..", "..", ".."), ownershipApps()), uiImportFaults(module, imports, legacy, uiPackages())) {
 		t.Error(f)
 	}
 }
@@ -124,6 +127,7 @@ func TestOwnershipMatrixAgreesWithTheTree(t *testing.T) {
 // The check, against planted matrices, trees and imports: each fault reds,
 // naming its row or column, and a matrix that keeps the rules passes.
 func TestTheOwnershipCheckFindsEachFault(t *testing.T) {
+	t.Parallel()
 	const head = "domain\tSkein CLI\tSkein Engine\tSkein Web\n"
 	for _, c := range []struct{ name, rows, want string }{
 		{"the rules kept", "D1 roster\tC\tO\tC\nD7 floor\t\tO\t\n", ""},

@@ -9,7 +9,7 @@ import (
 )
 
 // ownershipUIColumns are the apps that hold only C.
-var ownershipUIColumns = map[string]bool{"Skein Web": true}
+func ownershipUIColumns() map[string]bool { return map[string]bool{"Skein Web": true} }
 
 var ownershipDomain = regexp.MustCompile(`^D([1-9]|[12][0-9]|30) \S`)
 
@@ -60,7 +60,7 @@ func ownershipRowFaults(m *ownershipMatrix, n int, cells []string) []string {
 		switch {
 		case c != "" && c != "O" && c != "E" && c != "C":
 			bad = append(bad, fmt.Sprintf("line %d: %q, column %q: %q is not O, E, C or empty", n, name, col, c))
-		case ownershipUIColumns[col] && c != "" && c != "C":
+		case ownershipUIColumns()[col] && c != "" && c != "C":
 			bad = append(bad, fmt.Sprintf("line %d: %q, column %q: a UI column holds only C, not %q", n, name, col, c))
 		}
 	}
