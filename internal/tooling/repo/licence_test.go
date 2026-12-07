@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strings"
 	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // apacheText is the SHA-256 of the Apache License 2.0's text as apache.org
@@ -27,7 +29,12 @@ var archiveList = regexp.MustCompile(`(?s)func (?:releaseDocs|releasePrograms)\(
 func archiveFiles(src []byte) []string {
 	var files []string
 	for _, m := range archiveList.FindAllSubmatch(src, -1) {
-		for _, q := range regexp.MustCompile(`"([^"]+)"`).FindAllSubmatch(m[1], -1) {
+		// a name is written out, or it is the engine's, which package.go takes from spec
+		for _, q := range regexp.MustCompile(`"([^"]+)"|\bkernelspec\.EngineProgram\b`).FindAllSubmatch(m[1], -1) {
+			if q[1] == nil {
+				files = append(files, spec.EngineProgram)
+				continue
+			}
 			files = append(files, string(q[1]))
 		}
 	}

@@ -121,8 +121,11 @@ func TestArchiveContents(t *testing.T) {
 	if f := archiveContentsFaults(noArm, pkg); len(f) != 2 || !strings.Contains(f[0], "darwin/arm64") || !strings.Contains(f[1], "linux/arm64") {
 		t.Errorf("a release with no arm64 build: %v", f)
 	}
-	for _, name := range []string{"CHANGELOG.md", "skein-engine"} {
-		without := strings.Replace(pkg, `"`+name+`"`, "", 1)
+	for name, written := range map[string]string{"CHANGELOG.md": `"CHANGELOG.md"`, "skein-engine": "kernelspec.EngineProgram"} {
+		without := strings.Replace(pkg, written+", ", "", 1)
+		if without == pkg {
+			without = strings.Replace(pkg, ", "+written, "", 1)
+		}
 		if without == pkg {
 			t.Fatalf("the plant took nothing out: %s is not written in %s as this test expects", name, packageSource)
 		}
