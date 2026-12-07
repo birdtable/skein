@@ -3,7 +3,9 @@
 package store
 
 import (
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"strings"
 	"testing"
 	"time"
@@ -25,13 +27,19 @@ func TestAnEventPutTwiceIsOneRow(t *testing.T) {
 		ID: "e1", TS: at0(t), Project: "acme", Machine: "box", Agent: "hub", StartID: "st1", InstanceOf: "builder",
 		Runtime: &spec.SpoolRuntime{Name: "claude", Version: "2.1"}, Session: "s1", Step: "p1", RunID: "r1",
 		ConfigVer: "c1", Proc: &spec.SpoolProc{PID: 41, Start: "then"}, Cwd: "/work", Kind: "stop", Src: "hook",
-		Native: "Stop", Data: map[string]any{"tool": "Bash"}, DataBlob: "abc", DataBytes: 9000,
+		Native: "Stop", Data: map[string]any{"tool": "Bash"},
 	}
+	payload := []byte(`{"out":"` + strings.Repeat("x", 9000) + `"}`)
+	full.DataBlob, full.DataBytes = digestOf(payload), len(payload)
 	again := full
 	again.Kind = "other"
 	bare := spec.SpoolEvent{ID: "e2", TS: at0(t), Project: "acme", Kind: "stop", Src: "hook"}
 	for _, e := range []spec.SpoolEvent{full, again, bare} {
-		if err := w.PutEvent(ctx, e); err != nil {
+		var p []byte
+		if e.DataBlob != "" {
+			p = payload
+		}
+		if err := w.PutEvent(ctx, e, p); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -39,7 +47,7 @@ func TestAnEventPutTwiceIsOneRow(t *testing.T) {
 		session_id, step_id, run_id, config_version_id, pid, pid_start, cwd, src, native, fields::VARCHAR,
 		data_digest, data_bytes, project) FROM events WHERE id = ?`
 	for id, want := range map[string]string{
-		"e1": `stop box hub st1 builder claude 2.1 s1 p1 r1 c1 41 then /work hook Stop {"tool":"Bash"} abc 9000 acme`,
+		"e1": `stop box hub st1 builder claude 2.1 s1 p1 r1 c1 41 then /work hook Stop {"tool":"Bash"} ` + full.DataBlob + ` 9010 acme`,
 		"e2": "stop hook acme", // concat_ws leaves a NULL out
 	} {
 		var got string
@@ -73,12 +81,89 @@ func TestAnEventThatIsNotARowIsRefused(t *testing.T) {
 	} {
 		e := whole
 		spoil(&e)
-		if err := w.PutEvent(ctx, e); err == nil || !strings.Contains(err.Error(), want) {
+		if err := w.PutEvent(ctx, e, nil); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("put %+.80v: %v, want a refusal saying %q", e.ID, err, want)
 		}
 	}
 	var n int
 	if err := w.s.db.QueryRowContext(ctx, "SELECT count(*) FROM events").Scan(&n); err != nil || n != 0 {
 		t.Errorf("events holds %d rows (%v), want none", n, err)
+	}
+}
+
+// digestOf is b's sha256 in lower-case hex, as an event names its content.
+func digestOf(b []byte) string {
+	sum := sha256.Sum256(b)
+	return hex.EncodeToString(sum[:])
+}
+
+// An event's payload is one row of content, found by its sha256, written in
+// the event's transaction: two events with the same payload, each put twice,
+// are two event rows and one content row, whose bytes hash to the digest
+// both events name. A payload that is not the one its event names is
+// refused before the transaction, and an event that fails in its
+// transaction leaves no content behind.
+//
+// What it costs when this fails: a payload is kept once per event and the
+// database grows with every copy; content no event names is kept; or an
+// event names content no row holds, and its data is lost.
+func TestAnEventsPayloadIsOneRowOfContentInItsTransaction(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	payload := []byte(`{"out":"` + strings.Repeat("y", 10000) + `"}`)
+	named := func(id string) spec.SpoolEvent {
+		return spec.SpoolEvent{ID: id, TS: at0(t), Project: "acme", Kind: "stop", Src: "hook",
+			DataBlob: digestOf(payload), DataBytes: len(payload)}
+	}
+	for _, id := range []string{"e1", "e1", "e2", "e2"} {
+		if err := w.PutEvent(ctx, named(id), payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var events, rows int
+	var b []byte
+	if err := w.s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM events WHERE data_digest = ?),
+		(SELECT count(*) FROM content), (SELECT bytes FROM content WHERE digest = ?)`,
+		digestOf(payload), digestOf(payload)).Scan(&events, &rows, &b); err != nil {
+		t.Fatal(err)
+	}
+	if events != 2 || rows != 1 || digestOf(b) != digestOf(payload) {
+		t.Errorf("%d events name the content, %d content rows, bytes hashing to %s; want 2, 1 and %s",
+			events, rows, digestOf(b), digestOf(payload))
+	}
+
+	other := []byte(`{"out":"z"}`)
+	for want, put := range map[string]func() error{
+		"hashes to": func() error {
+			e := named("e3")
+			e.DataBlob = digestOf(other)
+			return w.PutEvent(ctx, e, payload)
+		},
+		"and the event says": func() error {
+			e := named("e3")
+			e.DataBytes++
+			return w.PutEvent(ctx, e, payload)
+		},
+		"brings no payload": func() error { return w.PutEvent(ctx, named("e3"), nil) },
+		"names no content": func() error {
+			return w.PutEvent(ctx, spec.SpoolEvent{ID: "e3", TS: at0(t), Project: "acme", Kind: "stop", Src: "hook"}, other)
+		},
+	} {
+		if err := put(); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%v, want a refusal saying %q", err, want)
+		}
+	}
+
+	if _, err := w.s.db.ExecContext(ctx, "DROP TABLE events"); err != nil {
+		t.Fatal(err)
+	}
+	e := named("e4")
+	e.DataBlob, e.DataBytes = digestOf(other), len(other)
+	if err := w.PutEvent(ctx, e, other); err == nil {
+		t.Fatal("an event with no events table to hold it was put")
+	}
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM content`).Scan(&rows); err != nil || rows != 1 {
+		t.Errorf("content holds %d rows (%v) after a failed event, want the 1 from before", rows, err)
 	}
 }
