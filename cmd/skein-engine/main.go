@@ -93,6 +93,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
+		Schedule:  backupSchedule(d),
 	}
 	switch err := process.Run(ctx, c); {
 	case errors.Is(err, process.ErrRunning):

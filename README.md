@@ -451,8 +451,9 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 - **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
   holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
   file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
-  newest `keep` copies of each database stay (7 when unset). Nothing runs it on a schedule,
-  and restoring from a copy is not built.
+  newest `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a
+  duration of 1m or more; `never` when unset) the Engine copies each database again once its
+  newest copy is that old. Restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).
