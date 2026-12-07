@@ -11,9 +11,6 @@ type RunRecords interface {
 	// Begin opens the record of the run argv makes: no record and the error
 	// where it cannot be kept.
 	Begin(argv []string) (RunRecord, error)
-	// Where names the place the records go, for what is said of one that
-	// was not written.
-	Where() string
 }
 
 // A RunRecord is one run's record. A write that fails does not stop the

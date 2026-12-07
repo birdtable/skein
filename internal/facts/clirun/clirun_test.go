@@ -1,0 +1,113 @@
+package clirun
+
+import (
+	"context"
+	"encoding/json"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// engine takes events while up, one row to an id.
+type engine struct {
+	up    bool
+	calls int
+	rows  []spec.SpoolEvent
+	ids   map[string]bool
+}
+
+func (e *engine) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	e.calls++
+	if !e.up {
+		return spec.ErrEngineDown
+	}
+	for _, ev := range events {
+		if !e.ids[ev.ID] {
+			e.ids[ev.ID] = true
+			e.rows = append(e.rows, ev)
+		}
+	}
+	return nil
+}
+
+func begin(t *testing.T, e *engine, argv []string) spec.RunRecord {
+	t.Helper()
+	rec, err := records{e}.Begin(argv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return rec
+}
+
+// A run's record is events of the machine, sent as they happen: the start,
+// each change and the end, each naming the run and no fleet, none with more
+// data than a row holds.
+//
+// What it costs when this fails: a change a command made is in no record, or
+// one long line has the whole record refused.
+func TestARunIsRowsSentAsTheyHappen(t *testing.T) {
+	t.Parallel()
+	e := &engine{up: true, ids: map[string]bool{}}
+	rec := begin(t, e, []string{"skein", "up", "--apply", strings.Repeat("a", 3*maxData)})
+	if len(e.rows) != 1 {
+		t.Fatalf("%d rows once begun, want the start", len(e.rows))
+	}
+	rec.Change(strings.Repeat("é\x01", maxData))
+	if len(e.rows) != 2 {
+		t.Fatalf("%d rows after a change, want 2", len(e.rows))
+	}
+	rec.Set("changes_not_kept", 3)
+	if err := rec.Finish(1, "failed", "could not start builder-2"); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	for _, ev := range e.rows {
+		kinds = append(kinds, ev.Kind)
+		b, err := json.Marshal(ev.Data)
+		if err != nil || len(b) > maxData {
+			t.Errorf("%s holds %d bytes of data (%v)", ev.Kind, len(b), err)
+		}
+		if ev.Src != Src || ev.Project != "" || ev.RunID != "" || ev.ID == "" || ev.TS.IsZero() || ev.Data["run"] != e.rows[0].Data["run"] {
+			t.Errorf("%s: %+v", ev.Kind, ev)
+		}
+	}
+	if got := strings.Join(kinds, " "); got != Started+" "+Changed+" "+Ended {
+		t.Fatalf("kinds %s", got)
+	}
+	if line, ok := e.rows[1].Data["line"].(string); !ok || len(line) < maxData/4 || e.rows[1].Data["cut"] != true {
+		t.Errorf("a long line was kept as %d bytes, cut %v", len(line), e.rows[1].Data["cut"])
+	}
+	end := e.rows[2].Data
+	if end["exit"] != 1 || end["word"] != "failed" || end["what"] != "could not start builder-2" || end["changes_not_kept"] != 3 {
+		t.Errorf("the end: %v", end)
+	}
+}
+
+// While no engine takes the rows, a run asks it once, holds them, and sends
+// them all at its end: `engine start` has an engine only by then. With none
+// at the end either, Finish says so.
+//
+// What it costs when this fails: every change of a run waits on an engine
+// that is down, or the run that starts the engine is never recorded.
+func TestRowsNotTakenAreSentAgainAtTheEnd(t *testing.T) {
+	t.Parallel()
+	e := &engine{ids: map[string]bool{}}
+	rec := begin(t, e, []string{"skein", "engine", "start", "--apply"})
+	rec.Change("start skein-engine")
+	rec.Change("own acme")
+	if e.calls != 1 {
+		t.Errorf("an engine that is down was asked %d times before the end", e.calls)
+	}
+	e.up = true
+	if err := rec.Finish(0, "done", "started"); err != nil || len(e.rows) != 4 {
+		t.Errorf("%d rows at the end (%v), want 4", len(e.rows), err)
+	}
+
+	down := &engine{ids: map[string]bool{}}
+	rec = begin(t, down, []string{"skein", "park", "builder-2", "--apply"})
+	rec.Change("park builder-2")
+	if err := rec.Finish(0, "done", "parked"); err == nil || down.calls != 2 {
+		t.Errorf("with no engine, Finish gave %v after %d calls", err, down.calls)
+	}
+}

@@ -43,9 +43,6 @@ func Open(to spec.RunRecords, argv []string) *Journal {
 	return &Journal{to: to, argv: clean}
 }
 
-// Where names the place the record goes.
-func (j *Journal) Where() string { return j.to.Where() }
-
 // Change records line, opening the record on the first.
 func (j *Journal) Change(line string) {
 	j.mu.Lock()
