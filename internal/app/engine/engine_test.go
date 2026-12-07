@@ -23,7 +23,7 @@ func (svc) Label(project string) string { return "dev.skein." + project }
 func (svc) EngineLabel() string         { return "dev.skein.engine" }
 func (s svc) Units() ([]string, error)  { return s.units, nil }
 func (svc) UnitFile(label string) (string, error) {
-	return "/home/you/Library/LaunchAgents/" + label + ".plist", nil
+	return "/h/Library/LaunchAgents/" + label + ".plist", nil
 }
 
 func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
@@ -47,8 +47,8 @@ func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
 func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
-	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein", map[string]string{"HOME": "/home/you"})
-	if err != nil || path != "/home/you/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
+	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein", map[string]string{"HOME": "/h"})
+	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
 		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || strings.Join(u.Args, " ") != "engine run" || u.Skein != "/usr/local/bin/skein" {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
@@ -76,12 +76,12 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
 		t.Errorf("WorkerArgs with no log = %v", got)
 	}
-	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/home/you", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
-	if want := []string{"HOME=/home/you", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
+	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
+	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
 		t.Errorf("WorkerEnv = %v, want %v", env, want)
 	}
-	got := Env("/home/you", []string{"XDG_STATE_HOME=/s", "XDG_EMPTY=", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
-	if len(got) != 3 || got["HOME"] != "/home/you" || got["XDG_STATE_HOME"] != "/s" || got["SKEIN_TMUX"] != "/opt/tmux" {
+	got := Env("/h", []string{"XDG_STATE_HOME=/s", "XDG_EMPTY=", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
+	if len(got) != 3 || got["HOME"] != "/h" || got["XDG_STATE_HOME"] != "/s" || got["SKEIN_TMUX"] != "/opt/tmux" {
 		t.Errorf("Env = %v", got)
 	}
 }
