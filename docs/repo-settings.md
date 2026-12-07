@@ -20,7 +20,7 @@ Each test runs at the stage where it can find something:
 | Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
 | Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
-| On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and race on every package, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
+| On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race, a job a domain; `ci:full` on any pull request runs the drain's jobs, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
 
 A newer `test.yml` run cancels a drain's running one, so any label added to a running drain starts
 its proof again. The other `ci:full` runs share the group `ci-full`, one at a time, none cancelled,

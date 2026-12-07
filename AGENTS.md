@@ -229,9 +229,9 @@ not of a whole tree runs the domains of the packages the change reaches (`task s
 the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
 A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
-`ci:os` (on a drain, or beside `ci:full`), and race on every package on a drain labelled
-`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree: race on every package too,
-and no macOS. Windows, macOS and race are also in
+`ci:os` (on a drain, or beside `ci:full`), and race on every package, a job a domain, on a drain labelled
+`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
+and no macOS. Windows, macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,

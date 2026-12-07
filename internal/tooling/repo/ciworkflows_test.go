@@ -230,10 +230,12 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
 	}
-	for _, job := range []string{"proof", "race-all"} {
-		if !strings.Contains(ciKey(jobs[job], "if"), "'ci:full'") {
-			t.Errorf("test.yml's job %s does not run on ci:full", job)
-		}
+	if !strings.Contains(ciKey(jobs["proof"], "if"), "'ci:full'") {
+		t.Error("test.yml's job proof does not run on ci:full")
+	}
+	// race over every package is too slow for ci:full, whose race jobs hold the race list
+	if cond := ciKey(jobs["race-all"], "if"); strings.Contains(cond, "'ci:full'") {
+		t.Errorf("test.yml's job race-all runs on ci:full: %s", cond)
 	}
 	// ci:full is the Linux whole tree: macOS is asked for by its own label
 	for _, job := range []string{"os", "os-shard"} {
@@ -370,6 +372,31 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 				}
 			}
 		}
+	}
+}
+
+// .golangci.yml holds the findings already in the tree by new-from-rev, which golangci-lint can
+// apply only where that commit was fetched.
+//
+// What it costs when this fails: every old finding fails the job, on a tree that changed none.
+func TestEveryJobThatLintsFetchesTheHistory(t *testing.T) {
+	t.Parallel()
+	if !strings.Contains(readRepoFile(t, ".golangci.yml"), "\n  new-from-rev: ") {
+		t.Fatal(".golangci.yml has no new-from-rev: this test reads for one")
+	}
+	linting := 0
+	for job, lines := range ciJobs(readRepoFile(t, ".github/workflows/test.yml")) {
+		body := strings.Join(lines, "\n")
+		if !strings.Contains(body, `"$lint" run`) {
+			continue
+		}
+		linting++
+		if !strings.Contains(body, "fetch-depth: 0") {
+			t.Errorf("test.yml's job %s runs golangci-lint on a shallow checkout", job)
+		}
+	}
+	if linting == 0 {
+		t.Error("test.yml has no job that runs golangci-lint")
 	}
 }
 
@@ -952,6 +979,72 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 	for part, flag := range map[string]string{"cli fleet": "-run", "cli other": "-skip"} {
 		if i := slices.Index(cli[part], flag); i < 0 || i+1 >= len(cli[part]) || cli[part][i+1] != pattern[1] {
 			t.Errorf("race %s does not give go test %s %s: %q", part, flag, pattern[1], cli[part])
+		}
+	}
+}
+
+// Race over every package, in test.yml on its label and in long-runs.yml each night, is a job a
+// domain, and between them the jobs run every package of the map, cli's two by test name.
+//
+// What it costs when this fails: a domain's packages are never raced and the night is green, or
+// race over the whole tree is one job again and takes as long as all of them.
+func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
+	t.Parallel()
+	var parts, domains, all, under []string
+	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 || strings.HasPrefix(line, "#") {
+			continue
+		}
+		// one package a row stands for the row
+		pkg := strings.TrimSuffix(f[1], "/...")
+		under, all = append(under, pkg), append(all, "./"+pkg)
+		if !slices.Contains(domains, f[0]) {
+			domains = append(domains, f[0])
+		}
+	}
+	for _, d := range domains {
+		if d == "cli" {
+			parts = append(parts, "cli fleet", "cli other")
+			continue
+		}
+		parts = append(parts, d)
+	}
+	for file, id := range map[string]string{".github/workflows/test.yml": "race-all", ".github/workflows/long-runs.yml": "race"} {
+		job := strings.Join(ciJobs(readRepoFile(t, file))[id], "\n")
+		if want := "part: [" + strings.Join(parts, ", ") + "]"; !strings.Contains(job, want) {
+			t.Errorf("%s: job %s does not run %q", file, id, want)
+		}
+		_, script, found := strings.Cut(job, "        run: |\n          list=$(DOMAIN=")
+		if !found {
+			_, script, found = strings.Cut(job, "        run: |\n          count=")
+			script = "count=" + script
+		} else {
+			script = "list=$(DOMAIN=" + script
+		}
+		pattern := regexp.MustCompile(`CLI_FLEET: '([^'/]+)'`).FindStringSubmatch(job)
+		if !found || pattern == nil {
+			t.Fatalf("%s: job %s has no script over its part, or no CLI_FLEET pattern", file, id)
+		}
+		var got []string
+		for _, part := range parts {
+			out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "DOMAIN_ALL=" + strings.Join(under, "\n"), "CLI_FLEET=" + pattern[1]}, "",
+				"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\n"+script)
+			if code != 0 {
+				t.Fatalf("%s: %s %s: exit %d:\n%s", file, id, part, code, out)
+			}
+			words := strings.Fields(out)
+			flag := map[string]string{"cli fleet": "-run", "cli other": "-skip"}[part]
+			if i := slices.Index(words, flag); flag != "" && (i < 0 || i+1 >= len(words) || words[i+1] != pattern[1]) {
+				t.Errorf("%s: %s %s does not give go test %s %s: %q", file, id, part, flag, pattern[1], words)
+			}
+			if part != "cli other" { // the same packages as cli fleet, its other tests
+				got = append(got, slices.DeleteFunc(words, func(w string) bool { return !strings.HasPrefix(w, "./") })...)
+			}
+		}
+		slices.Sort(got)
+		if want := slices.Sorted(slices.Values(all)); !slices.Equal(got, want) {
+			t.Errorf("%s: job %s runs %q, want %q", file, id, got, want)
 		}
 	}
 }
