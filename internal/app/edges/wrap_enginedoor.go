@@ -112,6 +112,35 @@ func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent st
 	})
 }
 
+// WrapEngineReads returns a spec.EngineReads that calls reads through r,
+// one edge event per request, its target the fleet it reads, and l, the
+// engine door's row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineReads(reads spec.EngineReads, r *Recorder, l Link) (spec.EngineReads, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineReadsEdge{reads: reads, r: r, adapter: l.Adapter}, nil
+}
+
+type engineReadsEdge struct {
+	reads   spec.EngineReads
+	r       *Recorder
+	adapter string
+}
+
+// AgentStates is spec.EngineReads' AgentStates, recorded.
+func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
+	var out []spec.AgentState
+	err := w.r.CallContext(ctx, w.adapter, "agents", project, func() (Sent, error) {
+		var err error
+		out, err = w.reads.AgentStates(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,
 // one edge event per read, its target the fleet read, and l, the engine
 // door's row, registered in Linked; it is an error only where Register

@@ -1,7 +1,8 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it
-// asks "are you up", asks the engine to own a fleet and to let one go, and
+// asks "are you up", asks the engine to own a fleet and to let one go,
 // sends a fleet's rows, its Orchestrator, an agent's state and its sign of
-// life, each one request of kernel/spec's messages, carrying the contract
+// life, counts its agents' sends and keeps their CI waits (kept.go), each
+// one request of kernel/spec's messages, carrying the contract
 // version, and waits for the socket after a start. It dials through a
 // LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
@@ -41,8 +42,9 @@ type Client struct {
 }
 
 var (
-	_ spec.EngineDoor = Client{}
-	_ spec.EngineRows = Client{}
+	_ spec.EngineDoor  = Client{}
+	_ spec.EngineRows  = Client{}
+	_ spec.EngineReads = Client{}
 )
 
 // At is the client of the engine whose state folder is state.
@@ -112,6 +114,28 @@ func (c Client) SeeAgent(ctx context.Context, project, machine, agent string, at
 	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent, At: at})
 }
 
+// AgentStates are the fleet project's agent_state rows, by agent, as the
+// engine has committed them: spec.ErrEngineNotOwned when it does not own
+// the fleet.
+func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
+	body, err := json.Marshal(spec.EngineAgentsAsk{Contract: spec.ContractVersion, Project: project})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineAgents
+	if err := c.call(ctx, http.MethodPost, spec.EngineAgentsPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	out := make([]spec.AgentState, 0, len(got.Rows))
+	for _, r := range got.Rows {
+		out = append(out, r.Row())
+	}
+	return out, nil
+}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
@@ -163,6 +187,16 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	return nil
 }
 
+// namesAFleet is whether a 404 at path can only mean the engine does not
+// own the fleet the request names.
+func namesAFleet(path string) bool {
+	switch path {
+	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+		return true
+	}
+	return false
+}
+
 // refusal is resp, the engine's answer to method on path that is not 200,
 // as its error: the refusal in the engine's words, ErrEngineNotOwned,
 // ErrNoAgentState or ErrRefusedRow where it is one of them.
@@ -172,7 +206,7 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 	}
 	switch {
-	case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
+	case namesAFleet(path) && resp.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
