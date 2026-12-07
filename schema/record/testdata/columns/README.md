@@ -15,7 +15,7 @@ A file is one column per line, in any order, with four fields separated by tabs:
 | field | what it holds |
 |---|---|
 | name | the column's name |
-| type | `text`, `integer`, `real`, `blob`, `json`, `time`, `bool`, `decimal` or `text[]`, the record schema's types |
+| type | `text`, `integer`, `real`, `blob`, `json`, `time`, `duration`, `bool`, `decimal` or `text[]`, the record schema's types |
 | nullable | `yes` or `no` |
 | key | its place in the primary key, from 1; `0` for a column outside it |
 

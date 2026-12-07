@@ -1,0 +1,83 @@
+package record
+
+// What is so now, for one fleet or one machine: who orchestrates the
+// fleet, what it still has to do and when, each agent's state, and who
+// holds the machine's shared room. A row is written over as it changes;
+// no source line stands behind it. project is the fleet's name, as the
+// roster gives it; no table of fleets is kept.
+
+// init registers fleet_orchestrator, queue, timers, agent_state and
+// machine_room, as registry.go asks of each table's file. Their column
+// names repeat because tables share them.
+//
+//nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
+func init() {
+	Register(Table{
+		Name: "fleet_orchestrator", Kind: Live, PrimaryKey: []string{"project"},
+		Note: "the one place that orchestrates a fleet",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "place", Type: Text, Check: "place IN ('machine', 'server')"},
+			{Name: "machine", Type: Text, Nullable: true, Note: "set when a machine orchestrates"},
+			{Name: "since", Type: Time, Note: "when it took over"},
+			{Name: "handed_from", Type: Text, Nullable: true, Note: "the machine that orchestrated before, for a hand-over"},
+			{Name: "protocol_version", Type: Integer, Check: "protocol_version > 0", Note: "the message version it speaks to its hosts"},
+		},
+	})
+	Register(Table{
+		Name: "queue", Kind: Live, PrimaryKey: []string{"project", "seq"},
+		Note: "one thing a fleet still has to do: start, wake, park or send",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "seq", Type: Integer, Check: "seq >= 0", Note: "its order within the fleet"},
+			{Name: "action", Type: Text, Check: "action IN ('start', 'wake', 'park', 'send')"},
+			{Name: "agent", Type: Text, Note: "the agent it is for"},
+			{Name: "work_item", Type: Text, Nullable: true, Note: "the item's external_id, when there is one"},
+			{Name: "machine", Type: Text, Nullable: true, Note: "the machine chosen for it"},
+			{Name: "not_before", Type: Time, Nullable: true, Note: "the earliest time to do it"},
+			{Name: "state", Type: Text, Check: "state IN ('waiting', 'sent', 'done')"},
+			{Name: "attempts", Type: Integer, Default: new("0"), Check: "attempts >= 0", Note: "tries so far"},
+			{Name: "created_at", Type: Time, Note: "when it was queued"},
+		},
+	})
+	Register(Table{
+		Name: "timers", Kind: Live, PrimaryKey: []string{"project", "name"},
+		Note: "one timer of a fleet",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "name", Type: Text, Note: "the timer"},
+			{Name: "every", Type: Duration, Nullable: true, Note: "how often, when it repeats; NULL fires once"},
+			{Name: "fires_at", Type: Time, Note: "the next time it fires"},
+			{Name: "action", Type: Text, Note: "what it does"},
+			{Name: "agent", Type: Text, Nullable: true, Note: "the agent it is for"},
+			{Name: "last_fired_at", Type: Time, Nullable: true, Note: "NULL until it first fires"},
+		},
+	})
+	Register(Table{
+		Name: "agent_state", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "one agent as it is now, on the machine that hosts it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "machine", Type: Text, Note: "the machine hosting it"},
+			{Name: "state", Type: Text, Check: "state IN ('running', 'parked', 'stopped')"},
+			{Name: "session_id", Type: Text, Nullable: true, Note: "its current session"},
+			{Name: "launcher", Type: Text, Note: "open: tmux, superset and others"},
+			{Name: "since", Type: Time, Note: "when it came to this state"},
+			{Name: "seen_at", Type: Time, Note: "the last time it was seen alive"},
+			{Name: "wake_at", Type: Time, Nullable: true, Note: "when to wake it"},
+		},
+	})
+	Register(Table{
+		Name: "machine_room", Kind: Live, PrimaryKey: []string{"machine", "resource", "holder"},
+		Note: "one holder of one shared thing on a machine: memory, a job slot, a login",
+		Columns: []Column{
+			{Name: "machine", Type: Text},
+			{Name: "resource", Type: Text, Check: "resource IN ('memory', 'job_slot', 'login')"},
+			{Name: "holder", Type: Text, Note: "the agent or the job holding it"},
+			{Name: "project", Type: Text, Nullable: true, Note: "the holder's fleet"},
+			{Name: "amount", Type: Integer, Check: "amount >= 0", Note: "how much it holds: bytes of memory, or 1"},
+			{Name: "since", Type: Time},
+		},
+	})
+}

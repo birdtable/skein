@@ -1,0 +1,11 @@
+# name	type	nullable	key
+project	text	no	1
+seq	integer	no	2
+action	text	no	0
+agent	text	no	0
+work_item	text	yes	0
+machine	text	yes	0
+not_before	time	yes	0
+state	text	no	0
+attempts	integer	no	0
+created_at	time	no	0

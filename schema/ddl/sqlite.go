@@ -12,7 +12,8 @@ import (
 // so a value of another type is refused, and WITHOUT ROWID where its key
 // is more than one column, so the key is the table's own order and no
 // hidden integer id is kept beside it. Text, JSON and a list (a JSON
-// array) are TEXT; a time is INTEGER milliseconds, a bool INTEGER 0 or 1,
+// array) are TEXT; a time and a length of time are INTEGER milliseconds, a
+// bool INTEGER 0 or 1,
 // held to it by a CHECK, and an amount REAL. A table's foreign
 // keys are lines of its CREATE TABLE, checked at commit, and checked at
 // all only where the connection turns foreign_keys on, as the index's does.
@@ -29,6 +30,7 @@ var sqliteTypes = map[record.Type]string{
 	record.Real:     "REAL",
 	record.Blob:     "BLOB",
 	record.Time:     sqlInteger,
+	record.Duration: sqlInteger,
 	record.Bool:     sqlInteger,
 	record.Decimal:  "REAL",
 	record.TextList: sqlText,

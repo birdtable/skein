@@ -1,3 +1,18 @@
+CREATE TABLE agent_state (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('running', 'parked', 'stopped')),
+  session_id TEXT,
+  launcher TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  seen_at INTEGER NOT NULL,
+  wake_at INTEGER,
+  PRIMARY KEY (project, agent),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE agent_versions (
   machine TEXT NOT NULL,
   project TEXT NOT NULL,
@@ -240,6 +255,18 @@ CREATE TABLE failures (
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE fleet_orchestrator (
+  project TEXT NOT NULL,
+  place TEXT NOT NULL CHECK (place IN ('machine', 'server')),
+  machine TEXT,
+  since INTEGER NOT NULL,
+  handed_from TEXT,
+  protocol_version INTEGER NOT NULL CHECK (protocol_version > 0),
+  PRIMARY KEY (project),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT;
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -322,6 +349,17 @@ CREATE TABLE links (
   external_version TEXT,
   source_id INTEGER NOT NULL,
   PRIMARY KEY (entity_kind, entity_id, system, external_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE machine_room (
+  machine TEXT NOT NULL,
+  resource TEXT NOT NULL CHECK (resource IN ('memory', 'job_slot', 'login')),
+  holder TEXT NOT NULL,
+  project TEXT,
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  since INTEGER NOT NULL,
+  PRIMARY KEY (machine, resource, holder),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE machines (
@@ -444,6 +482,21 @@ CREATE TABLE proofs (
   FOREIGN KEY (artifact_id) REFERENCES artifacts (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE queue (
+  project TEXT NOT NULL,
+  seq INTEGER NOT NULL CHECK (seq >= 0),
+  action TEXT NOT NULL CHECK (action IN ('start', 'wake', 'park', 'send')),
+  agent TEXT NOT NULL,
+  work_item TEXT,
+  machine TEXT,
+  not_before INTEGER,
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  created_at INTEGER NOT NULL,
+  PRIMARY KEY (project, seq),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE received (
   source_id INTEGER NOT NULL,
@@ -585,6 +638,17 @@ CREATE TABLE steps (
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE timers (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  every INTEGER,
+  fires_at INTEGER NOT NULL,
+  action TEXT NOT NULL,
+  agent TEXT,
+  last_fired_at INTEGER,
+  PRIMARY KEY (project, name)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE tombstones (
   id TEXT NOT NULL,

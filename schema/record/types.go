@@ -18,13 +18,15 @@ const (
 	Rollup    Kind = "rollup"    // a sum over facts, made again from them at will
 	Reference Kind = "reference" // names and values the facts point at
 	Auxiliary Kind = "auxiliary" // what the store keeps for itself: cursors, versions
+	Live      Kind = "live"      // what is so now, written over as it changes
 )
 
 // Type is a column's type, in words every dialect can map. A dialect with
-// no type of its own for a time, a truth, an exact amount or a list writes
-// the nearest it has: SQLite and PostgreSQL keep a time as integer Unix
-// milliseconds, a truth as 0 or 1, an amount as a real and a list as JSON
-// text; DuckDB has each.
+// no type of its own for a time, a length of time, a truth, an exact amount
+// or a list writes the nearest it has: SQLite and PostgreSQL keep a time as
+// integer Unix milliseconds, a length of time as integer milliseconds, a
+// truth as 0 or 1, an amount as a real and a list as JSON text; DuckDB has
+// each.
 type Type string
 
 // The column types.
@@ -35,7 +37,9 @@ const (
 	Blob    Type = "blob"
 	JSON    Type = "json" // free-form: a runtime's own detail, kept as it came
 	Time    Type = "time" // a moment, to the millisecond
-	Bool    Type = "bool" // true or false; its CHECK is the dialect's, never the column's
+	// Duration is a length of time, to the millisecond.
+	Duration Type = "duration"
+	Bool     Type = "bool" // true or false; its CHECK is the dialect's, never the column's
 	// Decimal is an exact amount of money, to the nanodollar.
 	Decimal Type = "decimal"
 	// TextList is a list of text values, each an id.
@@ -45,7 +49,7 @@ const (
 // Types are every column type, in the order they are declared.
 //
 //nolint:gochecknoglobals // the schema's data, read only
-var Types = []Type{Text, Integer, Real, Blob, JSON, Time, Bool, Decimal, TextList}
+var Types = []Type{Text, Integer, Real, Blob, JSON, Time, Duration, Bool, Decimal, TextList}
 
 // A Column is one column of a table.
 type Column struct {
@@ -86,8 +90,8 @@ func (t Table) Check() error {
 	if t.Name == "" {
 		errs = append(errs, errors.New("a table has no name"))
 	}
-	if !slices.Contains([]Kind{Fact, Rollup, Reference, Auxiliary}, t.Kind) {
-		errs = append(errs, fmt.Errorf("table %s: kind %q is not fact, rollup, reference or auxiliary", t.Name, t.Kind))
+	if !slices.Contains([]Kind{Fact, Rollup, Reference, Auxiliary, Live}, t.Kind) {
+		errs = append(errs, fmt.Errorf("table %s: kind %q is not fact, rollup, reference, auxiliary or live", t.Name, t.Kind))
 	}
 	if len(t.Columns) == 0 {
 		errs = append(errs, fmt.Errorf("table %s has no columns", t.Name))

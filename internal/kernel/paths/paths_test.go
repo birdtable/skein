@@ -33,3 +33,35 @@ func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 		t.Errorf("no state folder gave %q, %v", p, err)
 	}
 }
+
+// Each fleet's database sits in its own folder beside its ledger, and the
+// machine's in the machine's folder, which no project can be named.
+//
+// What it costs when this fails: two fleets write one database, or a
+// crafted name puts a fleet's database outside the state folder.
+func TestEachFleetHasItsOwnDatabaseAndTheMachineOne(t *testing.T) {
+	t.Parallel()
+	d := Dirs{Home: "/h", State: "/s"}
+	for fleet, want := range map[string]string{
+		"acme": "/s/acme/fleet.duckdb",
+		"tidy": "/s/tidy/fleet.duckdb",
+	} {
+		if p, err := d.FleetDatabase(fleet); err != nil || p != want {
+			t.Errorf("FleetDatabase(%q) = %q, %v; want %q", fleet, p, err, want)
+		}
+	}
+	if p, err := d.MachineDatabase(); err != nil || p != "/s/_machine/machine.duckdb" {
+		t.Errorf("MachineDatabase() = %q, %v", p, err)
+	}
+	for _, bad := range []string{"", "../acme", "Acme", "_machine", "acme/x"} {
+		if p, err := d.FleetDatabase(bad); err == nil {
+			t.Errorf("FleetDatabase(%q) gave %q", bad, p)
+		}
+	}
+	if _, err := (Dirs{}).FleetDatabase("acme"); !errors.Is(err, ErrNoState) {
+		t.Errorf("no state folder gave a fleet database: %v", err)
+	}
+	if _, err := (Dirs{}).MachineDatabase(); !errors.Is(err, ErrNoState) {
+		t.Errorf("no state folder gave the machine database: %v", err)
+	}
+}
