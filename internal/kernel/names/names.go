@@ -54,6 +54,7 @@ var (
 	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call (#3586)
 	Engine   = "engine"   //nolint:gochecknoglobals // hidden for now: the Engine, one per user, which the login unit runs as engine run
 	Serve    = "run"      //nolint:gochecknoglobals // engine run: the Engine in the foreground, as its login unit runs it
+	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
 )
 
 // byKey is what Expand reads. A key is the command's own default name, so it

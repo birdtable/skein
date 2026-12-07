@@ -150,7 +150,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		!strings.HasPrefix(got[0].Env["PATH"], filepath.Dir(bin)+":"+tools+":/opt/node/bin:/usr/bin:/bin:") || got[0].Env["HOME"] != home {
 		t.Errorf("the Engine's list: %v", got)
 	}
-	if got := strings.Join(engineArgs(envDirs(t), spec.Fleet{Name: "acme", File: p.file}), " "); got != "up --apply --watch --foreground --file "+p.file+" --log "+filepath.Join(st, "acme", "watch.log") {
+	if got := strings.Join(engineArgs(envDirs(t), spec.Fleet{Name: "acme", File: p.file}), " "); got != "engine worker --apply --fleet "+p.file+" --log "+filepath.Join(st, "acme", "watch.log") {
 		t.Errorf("the worker runs %s", got)
 	}
 
