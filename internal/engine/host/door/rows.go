@@ -15,8 +15,8 @@ import (
 
 // The writes' paths.
 const (
-	AgentStatePath = "/agent-state"
-	SeenPath       = "/seen"
+	AgentStatePath = spec.EngineAgentStatePath
+	SeenPath       = spec.EngineSeenPath
 )
 
 // Rows are a fleet's rows, as its one writer commits them: each call
