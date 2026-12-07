@@ -184,7 +184,9 @@ same session.
                  not. cmd/skein wires it in, through edges' WrapEngineDoor, WrapEngineRows and
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
                  ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
-                 cmd.EngineReads, which status reads a fleet's rows through
+                 cmd.EngineReads, which status reads a fleet's rows through. Follow is
+                 spec.EngineStream's: the engine's commits as JSON lines from a cursor, the
+                 stream held open for as long as its context (stream.go)
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets

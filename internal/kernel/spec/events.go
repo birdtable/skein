@@ -24,6 +24,9 @@ type SpoolRead struct {
 	Torn   int
 	Later  int // lines of a later schema, refused
 	Unread []string
+	// Behind says what beside the spool did not answer, so the events are
+	// the spool's alone.
+	Behind []string
 }
 
 // Of is r's events of agent, oldest first.

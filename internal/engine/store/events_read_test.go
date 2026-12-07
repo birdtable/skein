@@ -42,4 +42,8 @@ func TestTheEventsOfAKindAreReadBackOverTheirSpan(t *testing.T) {
 	if e := got[0]; e.Agent != "hub" || e.Str("rule") != "no-push" || !e.TS.Equal(at) || e.Project != "acme" {
 		t.Errorf("the row reads back as %+v", e)
 	}
+	all, err := w.EventsOfKind(t.Context(), "acme", "", at, at.Add(time.Hour))
+	if err != nil || len(all) != 3 {
+		t.Errorf("every kind read %+v, %v: want first, stop and later", all, err)
+	}
 }
