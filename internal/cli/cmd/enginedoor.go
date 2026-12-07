@@ -24,12 +24,8 @@ import (
 // cmd/skein wires it; nil asks no engine.
 var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
 
-// How long, and how often, the socket is asked again after the service
-// started the Engine.
-const (
-	engineAnswerWait = 2 * time.Second
-	engineAnswerPoll = 100 * time.Millisecond
-)
+// How long the socket is waited for after the service started the Engine.
+const engineAnswerWait = 2 * time.Second
 
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // that plans a round, not a watch and not the plan's JSON, finds the
@@ -121,27 +117,11 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 		con.Info("%s", con.Attn("the Engine could not be started ("+err.Error()+"), so this command runs its own round"))
 		return nil
 	}
-	if answered(ctx, door) {
+	if door.Await(ctx, time.Now().Add(engineAnswerWait)) == nil {
 		return door
 	}
 	con.Info("%s", con.Note("the Engine does not answer on its socket yet: this command runs its own round"))
 	return nil
-}
-
-// answered is whether door answers within engineAnswerWait.
-func answered(ctx context.Context, door spec.EngineDoor) bool {
-	ctx, cancel := context.WithTimeout(ctx, engineAnswerWait)
-	defer cancel()
-	for {
-		if door.Up(ctx) == nil {
-			return true
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(engineAnswerPoll):
-		}
-	}
 }
 
 // ownFleet has the Engine own project, its roster file the absolute path

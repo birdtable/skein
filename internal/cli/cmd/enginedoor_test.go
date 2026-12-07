@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -30,6 +31,9 @@ func (f *fakeDoor) Up(context.Context) error {
 	}
 	return nil
 }
+
+// Await is one Up: the fake answers from the call its unit's start set.
+func (f *fakeDoor) Await(ctx context.Context, _ time.Time) error { return f.Up(ctx) }
 
 func (f *fakeDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
 	f.own = append(f.own, name+" "+file)
