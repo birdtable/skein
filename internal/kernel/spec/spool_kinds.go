@@ -1,16 +1,9 @@
 package spec
 
-// The spool's line kinds and its line ids, so the Orchestrator's watch and
-// report read and record the spool through spec and import no facts/spool
-// (D1): its write is events_wired.go's SpoolAppend. facts/spool keeps its
-// own names for each, which stay its callers' words.
-
-import (
-	"crypto/rand"
-	"time"
-
-	"github.com/oklog/ulid/v2"
-)
+// The spool's line kinds, so the Orchestrator's watch and report read and
+// record the spool through spec and import no facts/spool (D1): its write
+// is events_wired.go's SpoolAppend, which gives a line its id. facts/spool
+// keeps its own names for each, which stay its callers' words.
 
 // The kinds the spool's lines carry, among them a message received (the
 // receiver's side of a message, kept so a notice needs no transcript), a
@@ -46,13 +39,3 @@ const (
 	// it wrote (#3586).
 	SpoolForgeCall = "forge.call"
 )
-
-// NewEventID is a ULID for t, oklog's: 48 bits of milliseconds, then 80
-// random, in Crockford's base32, so ids sort by time. A time before 1970
-// takes the epoch's milliseconds.
-func NewEventID(t time.Time) string {
-	if t.Before(time.UnixMilli(0)) {
-		t = time.UnixMilli(0)
-	}
-	return ulid.MustNew(ulid.Timestamp(t), rand.Reader).String()
-}
