@@ -22,7 +22,10 @@ func TestTheEngineKeepsAFleetsFacts(t *testing.T) {
 	t.Parallel()
 	kepttest.FactRows(t, func(t *testing.T) spec.FactRows {
 		t.Helper()
-		addr, getenv, _ := engineUp(t)
+		addr, getenv, stop := engineUp(t)
+		// stopped and waited for before the case's folder goes: a cleanup
+		// runs before the ones registered ahead of it, ShortDir's removal
+		t.Cleanup(func() { stop() })
 		if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
 			t.Fatalf("own acme: %d", code)
 		}
