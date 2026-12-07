@@ -60,7 +60,7 @@ func due(folder string, every time.Duration, at time.Time, tried map[string]time
 		if t, ok := tried[name]; ok && at.Sub(t) >= 0 && at.Sub(t) < min(every, retryAfter) {
 			return false
 		}
-		last, err := c.Last(folder, name)
+		_, last, err := c.Last(folder, name)
 		if err != nil {
 			tried[name] = at
 			say("when %s was last backed up can't be read, so it is not backed up: %v", name, err)

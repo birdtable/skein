@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"net/url"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -22,6 +23,15 @@ func (c Client) Held(ctx context.Context) (spec.EngineFleets, error) {
 		return spec.EngineFleets{}, err
 	}
 	return out, contract(out.Contract)
+}
+
+// Last is each held database's newest backup in folder.
+func (c Client) Last(ctx context.Context, folder string) ([]spec.DatabaseBackup, error) {
+	var out spec.EngineBackedUp
+	if err := c.call(ctx, http.MethodGet, spec.EngineBackupPath+"?folder="+url.QueryEscape(folder), nil, &out); err != nil {
+		return nil, err
+	}
+	return out.Backups, contract(out.Contract)
 }
 
 // Backup asks the engine to back its databases up into folder, keeping the

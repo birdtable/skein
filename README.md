@@ -453,7 +453,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
   newest `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a
   duration of 1m or more; `never` when unset) the Engine copies each database again once its
-  newest copy is that old. Restoring from a copy is not built.
+  newest copy is that old. `skein doctor` says how old each database's newest copy is and
+  which file it is, or that no backup is set. Restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).
