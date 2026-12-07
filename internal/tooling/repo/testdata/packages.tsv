@@ -10,6 +10,7 @@ internal/adapters/account/fake	HOST-11
 internal/adapters/account/none	HOST-11
 internal/adapters/anchor/fake	HOST-11
 internal/adapters/anchor/file	HOST-11
+internal/adapters/anchor/receipts	HOST-11
 internal/adapters/anchor/tsa	HOST-11
 internal/adapters/daylog	HOST-11
 internal/adapters/dirs	HOST-11
@@ -144,6 +145,7 @@ internal/engine/host/deliver	HOST-8
 internal/engine/host/door	HOST-12
 internal/engine/host/process	HOST-1
 internal/engine/host/worker	HOST-1
+internal/engine/orchestrator/anchoring	ORCH-7
 internal/engine/orchestrator/loop	ORCH-2
 internal/engine/store	HOST-10
 internal/facts/agentdir	HOST-2
