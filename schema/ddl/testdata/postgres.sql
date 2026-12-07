@@ -352,6 +352,16 @@ CREATE TABLE given_scopes (
   PRIMARY KEY (project, pattern, external_id)
 );
 
+CREATE TABLE host_queue (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  waits_for TEXT NOT NULL CHECK (waits_for IN ('place', 'memory', 'login')),
+  reason TEXT NOT NULL,
+  since BIGINT NOT NULL,
+  PRIMARY KEY (project, machine, agent)
+);
+
 CREATE TABLE host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
