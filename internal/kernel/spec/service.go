@@ -83,7 +83,8 @@ type ServiceUnit struct {
 	// writes and rotates itself (#3527); "" leaves its lines on Log.
 	WatchLog string
 	Env      map[string]string
-	// Args are what Skein runs with; empty is the watch's.
+	// Args are what Skein runs with: nil is the watch's, and empty, not
+	// nil, runs it with none, as skein-engine runs.
 	Args []string
 	// Socket is a loopback host:port the host listens on and hands the
 	// process when it is first asked; set, the unit runs only then, never

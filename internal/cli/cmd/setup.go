@@ -259,11 +259,9 @@ func Setup(o SetupOptions) int {
 		return code
 	}
 	ctx := context.Background()
-	viewFailed := viewUnit(ctx, d)                      // the view's launchd agent, the plan's first line
-	if moveOldUnits(ctx, d, f.Project, rosterPath(f)) { // the watch units from before the Engine: its own fleet's handed to it
-		viewFailed++
-	}
-	unread := 0 // reads of the launcher that failed: a move or sweep left undone
+	viewFailed := viewUnit(ctx, d)                            // the view's launchd agent, the plan's first line
+	viewFailed += moveUnits(ctx, d, f.Project, rosterPath(f)) // the watch units from before the Engine, and the Engine's own
+	unread := 0                                               // reads of the launcher that failed: a move or sweep left undone
 	moves, ml, err := movesOf(ctx, d, t)
 	if err != nil {
 		unread++

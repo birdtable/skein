@@ -21,6 +21,10 @@ func (s stubBackups) Backup(_ context.Context, folder string, _ int) ([]spec.Dat
 	return []spec.DatabaseBackup{{Database: "machine", Path: folder}}, s.err
 }
 
+func (s stubBackups) Last(_ context.Context, folder string) ([]spec.DatabaseBackup, error) {
+	return []spec.DatabaseBackup{{Database: "machine", Path: folder}}, s.err
+}
+
 // The wrapped backup returns what the bare one returns, and appends one
 // edge event per request.
 //
@@ -42,7 +46,12 @@ func TestWrapEngineBackups(t *testing.T) { //nolint:paralleltest // serial: fres
 	if !reflect.DeepEqual(wh, ih) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wb, ib) || !errors.Is(werr2, ierr2) {
 		t.Fatal("a request returned another result than the client's")
 	}
-	if len(got) != 2 || got[0].Kind != "skein.edge.engineclient.fleets" || got[1].Kind != "skein.edge.engineclient.backup" {
-		t.Errorf("events %+v, want fleets then backup", got)
+	wl, werr3 := w.Last(ctx, "/box/backups")
+	il, ierr3 := inner.Last(ctx, "/box/backups")
+	if !reflect.DeepEqual(wl, il) || !errors.Is(werr3, ierr3) {
+		t.Fatal("what a folder holds is another answer than the client's")
+	}
+	if len(got) != 3 || got[2].Kind != "skein.edge.engineclient.backups" || got[0].Kind != "skein.edge.engineclient.fleets" || got[1].Kind != "skein.edge.engineclient.backup" {
+		t.Errorf("events %+v, want fleets, backup, then backups", got)
 	}
 }

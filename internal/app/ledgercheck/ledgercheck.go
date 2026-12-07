@@ -1,0 +1,114 @@
+// Package ledgercheck is skein verify's work: a fleet's ledger, as the
+// Engine reads it from the fleet's database, checked by the ledger's own
+// check (facts/ledger's Verify), one machine's chain at a time. It reads
+// through the Engine's socket only, never the database itself, and writes
+// nothing. The chain is checked whole in memory, as the Engine sends it.
+package ledgercheck
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A Chain is one machine's chain in a fleet's ledger, and what the check
+// read of it.
+type Chain struct {
+	Machine string
+	Report  ledger.Report
+}
+
+// Check reads project's ledger from the Engine through door, machine's
+// chain or every machine's where machine is "", and checks each machine's
+// chain on its own, in the order the Engine sends them. A line that names
+// no machine it can read stays in the chain before it, whose check names it.
+func Check(ctx context.Context, door spec.EngineLedger, project, machine string) ([]Chain, error) {
+	var all bytes.Buffer
+	if err := door.Ledger(ctx, project, machine, &all); err != nil {
+		return nil, err
+	}
+	var chains []Chain
+	var one bytes.Buffer
+	name, started := "", false
+	check := func() error {
+		rep, err := ledger.Verify(&one)
+		if err != nil {
+			return err
+		}
+		chains = append(chains, Chain{Machine: name, Report: rep})
+		one.Reset()
+		return nil
+	}
+	for line := range bytes.Lines(all.Bytes()) {
+		var m struct {
+			Machine string `json:"machine"`
+		}
+		if json.Unmarshal(line, &m) != nil {
+			m.Machine = name
+		}
+		if started && m.Machine != name {
+			if err := check(); err != nil {
+				return nil, err
+			}
+		}
+		name, started = m.Machine, true
+		one.Write(line)
+	}
+	if started {
+		if err := check(); err != nil {
+			return nil, err
+		}
+	}
+	return chains, nil
+}
+
+// A Report is a fleet's chains as skein verify --json gives them: each
+// machine's, and where it breaks, nil when it holds.
+type Report struct {
+	Schema  int           `json:"schema"`
+	Project string        `json:"project"`
+	Chains  []ChainReport `json:"chains"`
+}
+
+// A ChainReport is one machine's chain as the check read it.
+type ChainReport struct {
+	Machine   string `json:"machine"`
+	Lines     int    `json:"lines"`
+	Unchained int    `json:"unchained"`
+	Head      string `json:"head"`
+	Breaks    *Break `json:"breaks"`
+}
+
+// A Break is the line that breaks a chain: its number from 1 in the
+// machine's lines, its seq, and the ledger's kind for how it breaks.
+type Break struct {
+	Line int    `json:"line"`
+	Seq  int64  `json:"seq"`
+	Kind string `json:"kind"`
+}
+
+// Summary is project's chains as a Report.
+func Summary(project string, chains []Chain) Report {
+	rep := Report{Schema: 1, Project: project, Chains: []ChainReport{}}
+	for _, c := range chains {
+		v := ChainReport{Machine: c.Machine, Lines: c.Report.Lines, Unchained: c.Report.Unchained, Head: c.Report.Head}
+		if b := c.Report.First; b != nil {
+			v.Breaks = &Break{Line: b.Line, Seq: b.Seq, Kind: string(b.Kind)}
+		}
+		rep.Chains = append(rep.Chains, v)
+	}
+	return rep
+}
+
+// Broken is whether a chain in r breaks.
+func (r Report) Broken() bool {
+	for _, c := range r.Chains {
+		if c.Breaks != nil {
+			return true
+		}
+	}
+	return false
+}

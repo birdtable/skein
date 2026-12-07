@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -29,6 +30,39 @@ func (f *fakeBackups) Held(context.Context) (spec.EngineFleets, error) {
 func (f *fakeBackups) Backup(_ context.Context, folder string, keep int) ([]spec.DatabaseBackup, error) {
 	f.asked = append(f.asked, folder+" "+strconv.Itoa(keep))
 	return f.made, nil
+}
+
+func (f *fakeBackups) Last(_ context.Context, folder string) ([]spec.DatabaseBackup, error) {
+	f.asked = append(f.asked, "last "+folder)
+	return f.made, f.held
+}
+
+// Doctor says no backup is set without asking the Engine; with [backup] to
+// it says each database's, and an Engine that does not answer is unread.
+//
+// What it costs when this fails: a machine with no backup looks like one
+// with.
+func TestDoctorReadsTheBackups(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineBackups
+	root := isolate.TempDir(t)
+	d := paths.Dirs{Home: root, State: root, Config: root}
+	engine := &fakeBackups{made: []spec.DatabaseBackup{{Database: "machine"}}}
+	swap(t, &EngineBackups, func(string) spec.EngineBackups { return engine })
+	read := func() (r DoctorReport) { r.Disk = readBackups(t.Context(), d, &r); return r }
+
+	if r := read(); !slices.Equal(r.Disk, []string{doctor.NoBackup}) || len(r.Unread) != 0 || len(engine.asked) != 0 {
+		t.Fatalf("none set: %+v %v, asked %v", r.Disk, r.Unread, engine.asked)
+	}
+	if err := os.WriteFile(filepath.Join(root, "machine.toml"), []byte("[backup]\nto = \"~/set\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	to := filepath.Join(root, "set")
+	if r := read(); !slices.Equal(r.Disk, []string{"backup of machine: none yet in " + to}) || !slices.Equal(engine.asked, []string{"last " + to}) {
+		t.Fatalf("[backup] set: %+v, asked %v", r.Disk, engine.asked)
+	}
+	engine.held = spec.ErrEngineDown
+	if r := read(); len(r.Disk) != 0 || len(r.Unread) != 1 {
+		t.Fatalf("the Engine down: %+v %v", r.Disk, r.Unread)
+	}
 }
 
 // backup names each database in a dry run and writes nothing (R1); with

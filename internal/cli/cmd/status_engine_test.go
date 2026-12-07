@@ -1,0 +1,95 @@
+package cmd
+
+import (
+	"context"
+	"fmt"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// engineReads is a skein-engine's read of the test's own: the rows it
+// holds, or why it does not answer.
+type engineReads struct {
+	rows []spec.AgentState
+	err  error
+}
+
+func (e engineReads) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
+	var out []spec.AgentState
+	for _, r := range e.rows {
+		if r.Project == project {
+			out = append(out, r)
+		}
+	}
+	return out, e.err
+}
+
+// status carries the row skein-engine holds of each agent of a fleet on
+// its list, in --json, beside the agent's state, which it leaves as the
+// runtime said; an Engine that does not answer is one line of unread,
+// naming why, with every state read as before; a fleet not on the list
+// asks nothing and has nothing unread.
+//
+// What it costs when this fails: status shows nothing of what the Engine
+// knows, or reads a down Engine as no agent running, or nags about an
+// Engine for a fleet that never used one.
+func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	reads := engineReads{rows: []spec.AgentState{{Project: "acme", Agent: "builder", Machine: "box", State: spec.AgentParked,
+		Launcher: "tmux", Since: at, Seen: at.Add(time.Minute)}}}
+	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
+	read := func(what string) StatusReport {
+		t.Helper()
+		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+		if code != 0 {
+			t.Fatalf("%s: status ended %d", what, code)
+		}
+		return r
+	}
+
+	r := read("a fleet not on the Engine's list")
+	for _, a := range r.Agents {
+		if a.Engine != nil {
+			t.Errorf("a fleet not on the list has %s's Engine row %+v", a.Name, a.Engine)
+		}
+	}
+	if u := strings.Join(r.Unread, "\n"); strings.Contains(u, "skein-engine") {
+		t.Errorf("a fleet not on the list says the Engine is unread: %s", u)
+	}
+
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	r = read("a fleet on the Engine's list")
+	for _, a := range r.Agents {
+		switch {
+		case a.Name == "builder" && (a.Engine == nil || a.Engine.State != spec.AgentParked || a.Engine.Source != "engine" ||
+			a.Engine.Machine != "box" || !a.Engine.Seen.Equal(at.Add(time.Minute))):
+			t.Errorf("builder's Engine row: %+v", a.Engine)
+		case a.Name == "builder" && a.State == spec.AgentParked:
+			t.Errorf("the Engine's row replaced builder's state: %s", a.State)
+		case a.Name == "hub" && a.Engine != nil:
+			t.Errorf("hub, which the Engine holds no row of, has %+v", a.Engine)
+		}
+	}
+	out, _ := capture(t, func() int { return printJSON(r) })
+	if flat := strings.Join(strings.Fields(out), ""); !strings.Contains(flat, `"engine":{"state":"parked","machine":"box","since":"2026-12-07T09:00:00Z","seen":"2026-12-07T09:01:00Z","source":"engine"}`) {
+		t.Errorf("--json lacks builder's Engine row:\n%s", out)
+	}
+
+	reads.err, reads.rows = spec.ErrEngineDown, nil
+	r = read("an Engine that does not answer")
+	u := strings.Join(r.Unread, "\n")
+	if !strings.Contains(u, "skein-engine did not answer: "+spec.ErrEngineDown.Error()) || !strings.Contains(u, "states are read from hooks, the list and the records as before") {
+		t.Errorf("an Engine down is not said unread: %q", r.Unread)
+	}
+	for _, a := range r.Agents {
+		if a.Engine != nil || a.State == "" {
+			t.Errorf("with the Engine down, %s: state %q, Engine %+v", a.Name, a.State, a.Engine)
+		}
+	}
+}

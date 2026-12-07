@@ -1,10 +1,11 @@
 // Package process is skein-engine's life: it takes the user's one engine
 // lock, opens the machine's database, owns again the fleets its list names,
 // opens the engine's door, says where it listens, runs a worker for each
-// fleet it owns, answers until it is told to stop, and stops cleanly, every
-// worker ended, the socket removed and every database closed. Each fleet it
-// owns has its database open and a worker of its own, so a fault in one
-// fleet's worker ends no other.
+// fleet it owns, follows the list at each of the workers' readings, owning a
+// fleet put on it and letting go one taken off, answers until it is told to
+// stop, and stops cleanly, every worker ended, the socket removed and every
+// database closed. Each fleet it owns has its database open and a worker of
+// its own, so a fault in one fleet's worker ends no other.
 package process
 
 import (
@@ -38,14 +39,17 @@ type Config struct {
 	List spec.FleetList
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns. An empty Program runs no worker.
+	// fleets it owns, matched to List at each of its readings, so a fleet
+	// put on the list is owned and one taken off is let go. An empty
+	// Program runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
 	// Say, when not nil, is told each fleet the list names that could not
-	// be owned again, and each scheduled backup that failed.
+	// be owned, each one owned or let go as the list changes, a list that
+	// can't be read, and each scheduled backup that failed.
 	Say func(format string, a ...any)
 }
 
@@ -79,6 +83,8 @@ func Run(ctx context.Context, c Config) (err error) {
 			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.sends = m
+		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
 		fl.machine = m
 		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
@@ -105,6 +111,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	if w := c.Workers; w.Program != "" {
 		w.Fleets = fl.Workers
+		if c.List != nil {
+			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+		}
 		go func() { ended <- worker.Run(wctx, w) }()
 	} else {
 		ended <- nil
@@ -115,4 +124,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	return errors.Join(err, <-ended)
+}
+
+// said is say, or one that says nothing where say is nil.
+func said(say func(format string, a ...any)) func(format string, a ...any) {
+	if say == nil {
+		return func(string, ...any) {}
+	}
+	return say
 }

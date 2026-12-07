@@ -6,9 +6,7 @@
 	<string>dev.skein.engine</string>
 	<key>ProgramArguments</key>
 	<array>
-		<string>/usr/local/bin/skein</string>
-		<string>engine</string>
-		<string>run</string>
+		<string>/usr/local/bin/skein-engine</string>
 	</array>
 	<key>WorkingDirectory</key>
 	<string>/s/a&amp;b/engine</string>
