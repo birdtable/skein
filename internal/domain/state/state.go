@@ -86,8 +86,8 @@ const (
 	// NoPrompt is the note on a session started with no prompt, which has
 	// had no turn yet; NoPromptYet is what Claude's list says of one.
 	NoPrompt = "no prompt yet"
-	// NeedTrust is the note on an agent at Claude's trust dialog.
-	NeedTrust   = "trust this folder"
+	// NeedTrust is the note on an agent at Claude's trust dialog: contract's.
+	NeedTrust   = contract.NeedTrust
 	NoPromptYet = "send a prompt to start"
 )
 
