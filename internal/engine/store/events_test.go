@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -202,5 +203,53 @@ func TestTheMachinesEventsAreRowsOfNoFleet(t *testing.T) {
 	var n, fleetless int
 	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE project IS NULL) FROM events`).Scan(&n, &fleetless); err != nil || n != 2 || fleetless != 2 {
 		t.Errorf("events holds %d rows, %d with no project (%v), want the 2 put", n, fleetless, err)
+	}
+}
+
+// The machine's events are read back by the kind asked: one kind, a family
+// of kinds by a prefix that ends in a dot, or every kind for "", in the
+// window, oldest first, with their data.
+//
+// What it costs when this fails: doctor reads no outside call the machine's
+// database holds, or another kind's events as calls.
+func TestTheMachinesEventsAreReadByTheKindAsked(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, err := OpenMachineWriter(ctx, paths.Dirs{State: isolate.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	at := at0(t)
+	ev := func(id, kind string, ts time.Time) spec.SpoolEvent {
+		return spec.SpoolEvent{ID: id, TS: ts, Kind: kind, Src: "edges", Machine: "box", Data: map[string]any{"op": id}}
+	}
+	if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{
+		ev("m2", "skein.edge.launcher/tmux.start", at.Add(time.Minute)), ev("m1", "skein.edge.git.fetch", at),
+		ev("m3", "cli.run.start", at), ev("m4", "skein.edge.git.fetch", at.Add(-2*time.Hour)),
+		ev("m5", "skein.edgeless", at),
+	}); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		kind string
+		want []string
+	}{
+		{"skein.edge.", []string{"m1", "m2"}},
+		{"cli.run.start", []string{"m3"}},
+		{"cli.run", nil},
+		{"", []string{"m1", "m3", "m5", "m2"}},
+	} {
+		got, err := w.MachineEventsOfKind(ctx, c.kind, at.Add(-time.Hour), at.Add(time.Hour))
+		var ids []string
+		for _, e := range got {
+			ids = append(ids, e.ID)
+			if e.Project != "" || e.Machine != "box" || e.Str("op") != e.ID {
+				t.Errorf("%q: the row %+v, want no project, its machine and its data", c.kind, e)
+			}
+		}
+		if err != nil || !slices.Equal(ids, c.want) {
+			t.Errorf("MachineEventsOfKind(%q) = %v, %v; want %v", c.kind, ids, err, c.want)
+		}
 	}
 }

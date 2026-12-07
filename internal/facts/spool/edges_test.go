@@ -42,14 +42,14 @@ func TestTheRecordIsTheEdgeEventsInTheWindow(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	called, unread := Called(d, edgeAt(7).Add(-7*24*time.Hour), edgeAt(7))
+	called, unread := Called(d, edgeAt(7).Add(-7*24*time.Hour), edgeAt(7), nil)
 	if len(called) != 2 || called[0].Op != "start" || called[1].Reason != "timeout" {
 		t.Errorf("the calls: %+v", called)
 	}
 	if len(unread) != 1 || !strings.Contains(unread[0], "1 lines are not an edge event") {
 		t.Errorf("what was not read: %v", unread)
 	}
-	if none, unread := Called(paths.Dirs{State: isolate.TempDir(t)}, edgeAt(0), edgeAt(7)); len(none) != 0 || len(unread) != 0 {
+	if none, unread := Called(paths.Dirs{State: isolate.TempDir(t)}, edgeAt(0), edgeAt(7), nil); len(none) != 0 || len(unread) != 0 {
 		t.Errorf("an empty record: %v, %v", none, unread)
 	}
 }

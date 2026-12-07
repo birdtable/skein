@@ -276,6 +276,12 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
 
+func (k *keeper) MachineEventReads() (spec.MachineEventReads, error) { return &k.rows, nil }
+
+func (*fleetRows) MachineEventsOfKind(context.Context, string, time.Time, time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
+}
+
 func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
 	for _, e := range events {
 		if e.Project != "" {

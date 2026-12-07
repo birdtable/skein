@@ -224,6 +224,25 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 	return got.Events, nil
 }
 
+// MachineEventsOfKind are the machine's event rows, those no fleet holds,
+// of kind as spec.KindAsked reads it, from from to to, oldest first.
+func (c Client) MachineEventsOfKind(ctx context.Context, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	body, err := json.Marshal(spec.EngineMachineEventsAsk{Contract: spec.ContractVersion, Kind: kind, From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineEventRows
+	if err := c.call(ctx, http.MethodPost, spec.EngineMachineEventsOfKindPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	return got.Events, nil
+}
+
+var _ spec.MachineEventReads = Client{}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
