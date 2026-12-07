@@ -56,5 +56,6 @@ budgets:
   - {id: head-check, limit: 900, reason: "lint over the tree, tooling/repo, a head's packages plain and under race, on a Linux seat (#3836)"}
   - {id: actionlint, limit: 60, reason: "actionlint over one workflow, its first build from the module cache included"}
   - {id: hook-p99, limit: 120, reason: "go build and 101 cold hook starts; the hook's own limit is its p99, 300 ms, in the member"}
+  - {id: hook-gate, limit: 120, reason: "go list, a release-flags build and 21 cold hook starts; the member's own limits are 30 MB and a best start of 50 ms"}
   - {id: cache-compare, limit: 1200, reason: "go test over every package twice, cached and uncached, by hand"}
   - {id: last-tag, limit: 300, reason: "go build of the last tag's tree"}
