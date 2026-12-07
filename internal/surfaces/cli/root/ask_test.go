@@ -215,7 +215,7 @@ var offMacOS = reachLine{why: "launchd runs no watch off macOS, and up --apply -
 // offMacOS for down and engine start where launchd runs no watch.
 func reachFor(c *cobra.Command) (reachLine, bool) {
 	path := strings.TrimPrefix(c.CommandPath(), c.Root().Name()+" ")
-	if (path == "down" || path == "engine start") && goruntime.GOOS != "darwin" {
+	if (path == "down" || path == "engine start") && goruntime.GOOS != "darwin" { //nolint:forbidigo // which lines a test can reach is the system's: launchd is macOS's
 		return offMacOS, true
 	}
 	r, ok := reach[path]
