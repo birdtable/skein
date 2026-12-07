@@ -45,11 +45,9 @@ If you're looking for something, start here.
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
     registry/    the projects on this machine (projects.toml), read only, and which one a
                  command means
-    index/       the derived index (the index design): what skein has read of each transcript, the
-                 spool and the ledger, in SQLite, each read once; disposable. With
-                 engine/store, the only importer of database/sql, and the only one of SQLite
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
-                 the download and autoload of extensions off; built with cgo alone. One
+                 the download and autoload of extensions off; built with cgo alone, and
+                 the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
                  tables: a fleet's those keyed by its name, the machine's machine_room,
@@ -61,7 +59,7 @@ If you're looking for something, start here.
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
-    kernel/fact/ what feeders hand the index, and the file it came from: a leaf (L0) the parser imports instead of the index; the file's dev and ino come from its
+    kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
                  caller, read through go-files' fileid (#3550)
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted (#3550), for the ledger, the spool and the watch
@@ -203,7 +201,7 @@ same session.
                  takes its records from here, and a Records source is the folder alone
     adapters/runtime/claude/transcript/   Claude's transcripts, read streaming and from where a
                  file stopped: turns, tokens, steps, messages, MCP, background work;
-                 facts.go, the facts it emits for the index;
+                 facts.go, the facts it emits;
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run

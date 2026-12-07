@@ -68,12 +68,6 @@ func TestTheRunLogsAreTheRemotesDefaultBranch(t *testing.T) {
 	if err != nil || !ok || l.Text != "NOW (hub): hq#12" || src.Where() != "acme/hq on its default branch" {
 		t.Errorf("%+v %v %v", l, ok, err)
 	}
-	// #276: the index reads the same files, each NOW line at its commit's time
-	s := &memStore{state: map[uint64][]byte{}}
-	if err := FeedLogs(context.Background(), s, g, ReadingOf(f, "acme/hq")); err != nil || len(s.f.RunNows) != 1 ||
-		s.f.RunNows[0].Ticket != "acme/hq#12" || time.Since(s.f.RunNows[0].At) > time.Hour {
-		t.Errorf("the index's read of the logs: %+v %v", s.f.RunNows, err)
-	}
 	if _, err := SourceWith(dirs, gitread.DefaultBranch{})(f, formation.Runs{Repo: "hq"}); err == nil {
 		t.Error("a repo that is not owner/name")
 	}

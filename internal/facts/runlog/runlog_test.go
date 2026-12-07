@@ -341,12 +341,6 @@ func TestAGitWithNoRemoteSaysSo(t *testing.T) {
 	if _, err := g.Read(ctx, "docs/runs/2026-10-24.md"); !errors.Is(err, ErrNoRemote) {
 		t.Errorf("Read: %v, want ErrNoRemote", err)
 	}
-	if _, err := g.Blobs(ctx); !errors.Is(err, ErrNoRemote) {
-		t.Errorf("Blobs: %v, want ErrNoRemote", err)
-	}
-	if _, err := g.Blame(ctx, "docs/runs/2026-10-24.md"); !errors.Is(err, ErrNoRemote) {
-		t.Errorf("Blame: %v, want ErrNoRemote", err)
-	}
 }
 
 // A roster with no [runs] is named by its own file, not skein.toml.

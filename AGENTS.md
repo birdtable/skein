@@ -423,18 +423,13 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of the SQLite driver; Open, Identify, Reader, Round
-                           under its version's lock, a savepoint per source, one file per schema
-                           version, an older one's copied, never written (#375); sql.go holds every statement;
-                           Feeder, the feeders' store: Resume, Note, and Flush as one round
     internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
-                           autoload off; with internal/index, the only importer of database/sql;
+                           autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
-    internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
-                           an L0 leaf, so the parser and the index never import each other
+    internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
+                           an L0 leaf the parser imports
     internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
@@ -446,7 +441,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
                            its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; unsent/,
+                           project per day; unsent/,
                            a file per event with no row yet, which skein-engine takes in
                            and which keeps its session's rows from being read until then;
                            inbox/, notes to an agent, kept by skein-engine in its fleet's

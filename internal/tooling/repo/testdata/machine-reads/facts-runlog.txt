@@ -3,4 +3,3 @@
 git_test.go exec.Command
 git_test.go exec.LookPath
 git_test.go exec.LookPath
-git_test.go time.Since
