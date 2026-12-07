@@ -25,6 +25,7 @@ before:
   hooks:
     - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences
     - go tool -modfile=tools/task.mod task release-page
+    - go tool -modfile=tools/task.mod task release-times
 
 builds:
   - main: ./cmd/skein

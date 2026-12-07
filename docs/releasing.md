@@ -98,7 +98,9 @@ script it names must exist, and every asset it lists must be one the release bui
      carrying `skein-engine` and each Linux one to being static;
    - **rebuild:** the same build again, on a runner of its own, with the engine's second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
-     every archive file's `mtime`), so two builds of a tag are the same byte for byte;
+     every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
+     takes LICENSE's and skein-engine's time from disk), so two builds of a tag are the same byte
+     for byte;
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);

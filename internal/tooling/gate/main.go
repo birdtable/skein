@@ -27,6 +27,7 @@
 //	browsers <name>...            Playwright's browsers installed, or the line that installs them
 //	notices <dir> <target>... [--after=<file>]...  THIRD_PARTY_NOTICES from go-licenses' reports in <dir>, each file after
 //	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine, Linux's static
+//	mtime <unix> <path>...        each file at path, or under it, at that time; a path not there is passed over
 //	head-check <agent> <pr> <head> <main> <tree>  the head check's line (#3836)
 //	freeze-check <heads> <run log|->...  a drain's heads without a green head check line at their commit (#3836)
 //	retry <package> <test> <output>      a known flake's one retry, alone (gate/flakes.yaml)
@@ -191,6 +192,7 @@ func commands() map[string]command {
 			return notices(r[0], targets, after, "THIRD_PARTY_NOTICES", o, e)
 		}},
 		"carries":       {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], o, e) }},
+		"mtime":         {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return mtime(r[0], r[1:], o, e) }},
 		"stages":        {atLeast(1), func(c cfg, r []string, o, e *lines) int { return stages(c.out, r, o, e) }},
 		"proof-mac":     {atLeast(3), func(c cfg, r []string, o, e *lines) int { return proofMac(c.out, r[0], r[1], r[2:], o, e) }},
 		"elapsed":       {n(1), func(c cfg, r []string, o, e *lines) int { return elapsed(c.out, r[0], o, e) }},

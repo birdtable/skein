@@ -970,6 +970,17 @@ tasks:
         go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
         -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
 
+  # GoReleaser's before hook: nfpm puts each file's own time from disk into the .rpm, whatever
+  # .goreleaser.yaml's mtime says, so LICENSE as checked out and each skein-engine as downloaded are
+  # set to the commit's time, and the build's and the rebuild's .rpm are the same bytes.
+  release-times:
+    desc: LICENSE and every file under .tools/engine at the commit's time, for the .rpm GoReleaser packs
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    vars:
+      AT: {sh: git log -1 --format=%ct}
+    cmds: ['{{.G}} mtime {{.AT}} LICENSE .tools/engine']
+
   # What GoReleaser joined is what the engine jobs built: every archive in dist carries skein-engine
   # beside skein, every .deb and .rpm puts it at /usr/bin/skein-engine, and each Linux engine is
   # statically linked (gate carries, which reads the files and starts nothing).
