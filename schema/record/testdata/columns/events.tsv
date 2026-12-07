@@ -1,6 +1,7 @@
 # name	type	nullable	key
-source_id	integer	no	1
-at_offset	integer	no	2
+id	text	no	1
+source_id	integer	yes	0
+at_offset	integer	yes	0
 at	time	no	0
 session_id	text	yes	0
 step_id	text	yes	0
@@ -13,3 +14,13 @@ src	text	no	0
 hook_name	text	yes	0
 fields	json	yes	0
 config_version_id	text	yes	0
+machine	text	yes	0
+cwd	text	yes	0
+start_id	text	yes	0
+instance_of	text	yes	0
+runtime	text	yes	0
+runtime_version	text	yes	0
+pid	integer	yes	0
+pid_start	text	yes	0
+data_digest	text	yes	0
+data_bytes	integer	yes	0

@@ -91,6 +91,13 @@ type engineRowsEdge struct {
 	adapter string
 }
 
+// PutOrchestrator is spec.EngineRows' PutOrchestrator, recorded.
+func (w engineRowsEdge) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
+	return w.r.CallContext(ctx, w.adapter, "orchestrator", o.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutOrchestrator(ctx, o)
+	})
+}
+
 // PutAgentState is spec.EngineRows' PutAgentState, recorded.
 func (w engineRowsEdge) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	return w.r.CallContext(ctx, w.adapter, "agent-state", a.Project, func() (Sent, error) {

@@ -32,7 +32,7 @@ func TestTheWriterKeepsTheContract(t *testing.T) {
 		return w
 	}
 	spec.Suite(t, fresh)
-	spec.NotYet(t, fresh, "Subscribe", "Replicate", "Tombstone")
+	spec.NotYet(t, fresh, "Subscribe", "Replicate")
 }
 
 // held is a writer whose goroutine waits until n writes are queued, so they

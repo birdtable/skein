@@ -31,6 +31,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 	}
 	root.AddCommand(forgeCmd())  // hidden, in no group of help's
 	root.AddCommand(engineCmd()) // hidden, in no group of help's
+	root.AddCommand(backupCmd()) // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -339,8 +340,9 @@ While claude's session list can't be read, nothing starts and it exits 69
 (B-106); --watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round, until ^C, and one watch runs per
-project: a second exits 75 and names the first's pid.
+changed, reading the file again each round, and one watch runs per project:
+a second, such as a second {engine} worker, exits 3 and names the first's
+pid.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine (#138): up
@@ -357,8 +359,8 @@ fleet over again when its file or settings changed, runs the Engine again
 when the binary is newer than the watch (make install, then {up} --apply
 --watch, is an upgrade), and leaves the rest alone. A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
---foreground runs the watch here instead, as the Engine does, its lines on
-this terminal, or in a day log with --log. {down} --apply stops it.
+--foreground and --log are refused: {engine} worker --apply --fleet runs one
+fleet's rounds in a terminal. {down} --apply stops the watch.
 
 An agent stop held down is left down, by the watch too. up --apply, without
 --watch, releases every hold first and starts them; the watch never releases
@@ -980,6 +982,28 @@ func forgeCmd() *cobra.Command {
 
 // engineCmd is the Engine, one per user on the machine: hidden, since its
 // login unit runs it and a person never types it yet.
+func backupCmd() *cobra.Command {
+	var o cmd.BackupOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Backup,
+		Short:  "Back up the Engine's databases into a folder",
+		Hidden: true,
+		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
+each, while agents run. The folder is --to, or [backup] to in machine.toml, and
+the newest --keep of each database stay there ([backup] keep, 7 unless set).
+
+  skein {backup} --to ~/backups
+  skein {backup} --to ~/backups --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Backup(run.Context(), d, o) })
+		},
+	}, "Write them (default: say what would be written)")
+	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
+	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
+	return c
+}
+
 func engineCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,

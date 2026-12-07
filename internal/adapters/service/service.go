@@ -47,9 +47,9 @@ func (h Host) linux() bool { return h.GOOS == "linux" }
 // user: dev.skein.engine to launchd, skein-engine.service to systemd.
 func (h Host) EngineLabel() string {
 	if h.linux() {
-		return "skein-engine.service"
+		return spec.EngineSystemdUnit
 	}
-	return "dev.skein.engine"
+	return spec.EngineLaunchAgent
 }
 
 // Label is project's own watch unit from before the Engine, as the system
