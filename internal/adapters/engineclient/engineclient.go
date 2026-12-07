@@ -144,24 +144,31 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 		return c.dialErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
-	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
 	if resp.StatusCode != http.StatusOK {
-		var r spec.EngineRefusal
-		if err := dec.Decode(&r); err != nil || r.Error == "" {
-			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
-		}
-		switch {
-		case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
-			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
-		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
-			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
-		}
-		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
+		return refusal(resp, method, path)
 	}
+	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
 	if err := dec.Decode(out); err != nil {
 		return fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
 	}
 	return nil
+}
+
+// refusal is resp, the engine's answer to method on path that is not 200,
+// as its error: the refusal in the engine's words, ErrEngineNotOwned or
+// ErrNoAgentState where it is one of them.
+func refusal(resp *http.Response, method, path string) error {
+	var r spec.EngineRefusal
+	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(&r); err != nil || r.Error == "" {
+		return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
+	}
+	switch {
+	case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
+		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
+	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+	}
+	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 }
 
 // dialErr is err from the socket: spec.ErrEngineDown where nothing
