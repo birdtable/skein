@@ -22,9 +22,10 @@ type rowsKeeper struct {
 	rows map[string]spec.AgentState
 }
 
-func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
-func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
-func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
+func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error)           { return nil, nil }
+func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)                 { return nil, nil }
+func (k *rowsKeeper) Owned() []spec.EngineFleet                                { return nil }
+func (k *rowsKeeper) PutOrchestrator(context.Context, spec.Orchestrator) error { return nil }
 
 func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" {

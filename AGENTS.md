@@ -217,7 +217,7 @@ again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
-`skein-engine`, with cgo, on each system's own runner (`task release-engine`: Linux on ubuntu for
+`skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu for
 each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
 GoReleaser, at the pinned version, build skein, join the engine's four, and make the four archives, the four Linux packages and

@@ -6,10 +6,10 @@
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. Its databases are DuckDB's, so a build without cgo refuses to
-// start. A release carries it beside skein, built with cgo on each system's
-// own runner (task release-engine); nothing stamps it with the release's
-// version.
+// again.
+// Its databases are DuckDB's, so a build without cgo refuses to start. A
+// release carries it beside skein, built with cgo on each system's own
+// runner (task release-engine); nothing stamps it with the release's version.
 package main
 
 import (
