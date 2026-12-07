@@ -436,6 +436,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   its own, in a new folder under `exports` beside the database, with a manifest of the rows
   and a sum of the files. The Engine checks the folder against its sum before it answers.
   `--name` names the folder, the time in UTC when unset.
+- **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
+  holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
+  file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
+  newest `keep` copies of each database stay (7 when unset). Nothing runs it on a schedule,
+  and restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).

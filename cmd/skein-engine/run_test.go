@@ -19,8 +19,10 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // syncBuffer is a buffer the program writes to while the test reads it;
@@ -148,6 +150,17 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 	}
 	if _, err := os.Stat(fleet); err != nil {
 		t.Errorf("acme's database is not open in the state folder: %v", err)
+	}
+	// A backup asked of the socket is one file for each database held.
+	into := filepath.Join(isolate.TempDir(t), "backups") // not there yet
+	made, err := engineclient.New(addr, engineclient.Dial{}).Backup(ctx, into, 2)
+	if err != nil || len(made) != 2 || made[0].Database != "machine" || made[1].Database != "fleet-acme" {
+		t.Fatalf("a backup: %+v, %v", made, err)
+	}
+	for _, b := range made {
+		if fi, err := os.Stat(b.Path); b.Error != "" || err != nil || fi.Size() == 0 || filepath.Dir(b.Path) != into {
+			t.Errorf("%s: %+v, %v", b.Database, b, err)
+		}
 	}
 	cancel()
 	select {

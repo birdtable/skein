@@ -71,6 +71,7 @@ func Handler(k Keeper) http.Handler {
 	})
 	rowRoutes(mux, k)
 	exportRoute(mux, k)
+	backupRoute(mux, k)
 	return mux
 }
 
