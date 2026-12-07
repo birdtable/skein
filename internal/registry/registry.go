@@ -17,10 +17,11 @@ import (
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // FileName is the registry, in skein's state folder.
-const FileName = "projects.toml"
+const FileName = spec.ProjectsFileName
 
 // An Entry is one [project.<name>].
 type Entry struct {
@@ -32,23 +33,16 @@ type Entry struct {
 // The statuses a project has in the overview. Unreadable is a file
 // that is there and fails check: shown with what is wrong, never dropped.
 const (
-	OK           = "ok"
-	Missing      = "missing"
-	Renamed      = "renamed"
-	Unreadable   = "unreadable"
-	Unregistered = "unregistered"
+	OK           = spec.ProjectOK
+	Missing      = spec.ProjectMissing
+	Renamed      = spec.ProjectRenamed
+	Unreadable   = spec.ProjectUnreadable
+	Unregistered = spec.ProjectUnregistered
 )
 
 // A Project is one project as the overview shows it: its entry, its roster
 // where the file reads, and its status.
-type Project struct {
-	Name      string
-	File      string
-	Status    string
-	Formation *formation.Formation
-	// Err is why the file could not be used, for every status but ok.
-	Err error
-}
+type Project = spec.OpenedProject[*formation.Formation]
 
 // Path is the registry's file, in d's state folder.
 func Path(d paths.Dirs) (string, error) {

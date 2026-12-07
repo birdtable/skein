@@ -295,7 +295,9 @@ could not be read is unread, never 0. Today `status` and the view read the hook 
 first, through the index while it holds the spool to its end (#249, G-002), then the
 list, then the records, then runs.jsonl's ledger for an agent no live record speaks for
 (B-115), and name the source; the view's past snapshot takes each state from the hook
-events alone, the last one by then (G-636).
+events alone, the last one by then (G-636). For a fleet on the Engine's list, a session's
+last hook event in the Engine's rows stands where it is later than the index's; a tie keeps
+the index's, and an Engine that does not answer adds nothing.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
@@ -334,7 +336,13 @@ that builds and runs skein itself and never reaches the binary. The layer test
 layer, the imports against the grain in `.golangci.yml`'s layer baseline, exclusions that only
 shrink, and depguard's rows, rendered from the same table (A-49), warning as the line is typed.
 
-**R9. Every guard says how it fails.** A hook that only records fails open: it exits 0
+**R9. Every guard says how it fails.** A session skein started puts its hook events to
+skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
+what failed (an engine that is down: skein is not up, and `skein engine start`), and any
+other event passes: nothing is started, nothing is written and nothing is sent later. An
+answer ready too near that limit is not given, and its record never says allow. In what the
+hook answers itself (a session start, the wait at a stop, and what an engine that is up says
+is not its own) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
 runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
 records what it could not read.
@@ -377,8 +385,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in its
-                           fleets.json so a restart owns them again, and says which, stops
-                           on a signal, every worker ended and every database closed
+                           fleets.json so a restart owns them again, and says which,
+                           serves Skein Web, the page, through the same skein (engine
+                           web, on view_addr), stops on a signal, every worker ended and
+                           every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is

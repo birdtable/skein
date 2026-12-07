@@ -292,6 +292,10 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 	}
 }
 
+func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}
+
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
 
 func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }

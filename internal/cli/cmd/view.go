@@ -10,6 +10,7 @@ import (
 	"os"
 	"os/signal"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -42,7 +43,7 @@ type ViewOptions struct {
 // command means, in this order: --project, --file, SKEIN_PROJECT, the folder
 // walked up, and otherwise every project. A view already answering on the
 // address is used, and nothing is started.
-func View(d paths.Dirs, o ViewOptions) int {
+func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 	if o.Addr == "" {
 		o.Addr = viewAddr(d)
 	}
@@ -88,11 +89,11 @@ func View(d paths.Dirs, o ViewOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}
-	cfg.Projects = func() ([]registry.Project, error) { return served(d, scope) }
+	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return served(d, scope) }, statusread.LastHooks{State: d.State, List: Engine.List, Reads: EngineReads}.For
 	if cfg.IndexErr != nil {
 		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	con.Log("serving the view on %s", con.Action(where))
 	con.Info("%s", con.Note("loopback only. For a phone on the tailnet: tailscale serve --bg http://"+o.Addr))

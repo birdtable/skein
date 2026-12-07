@@ -30,7 +30,7 @@ import (
 func TestTheEngineAnswersAGuardsQuestion(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	ctx, cancel := context.WithCancel(t.Context())
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
@@ -50,7 +50,7 @@ func TestTheEngineAnswersAGuardsQuestion(t *testing.T) {
 			t.Fatalf("it did not listen within 10 s: %q", said.String())
 		}
 	}
-	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
+	addr := listeningAt(said.String())
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)

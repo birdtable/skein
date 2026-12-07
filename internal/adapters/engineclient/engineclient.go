@@ -145,7 +145,7 @@ func (c Client) Up(ctx context.Context) error {
 }
 
 // Fleets is every fleet the engine owns.
-func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolint:dupl // one Read per route, each its own answer's type
 	var out spec.EngineFleets
 	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
 		return spec.EngineFleets{}, err
@@ -334,7 +334,9 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
-	case path == spec.EngineApplyPath && resp.StatusCode != http.StatusBadRequest:
+	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
+		// refused, so not taken: no worker, a fleet not owned, another
+		// contract, a Command it could not read
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
@@ -344,7 +346,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
 		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
 		return true
 	}

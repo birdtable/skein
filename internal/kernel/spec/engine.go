@@ -85,6 +85,10 @@ type EngineRefusal struct {
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 
+// ErrEngineNotAsked is a hook's question skein-engine is up for and says is
+// not its own: an event it does not answer, or a fleet it does not own.
+var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
+
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 
@@ -189,10 +193,12 @@ func AgentStates(a []AgentState) EngineAgents {
 
 // EngineReads are the reads of a fleet's rows from skein-engine's socket.
 // AgentStates are the fleet project's agent_state rows, by agent, and
-// EventsOfKind its event rows of one kind over a span, oldest first. A socket
+// EventsOfKind its event rows of one kind, or of every kind when "", over a
+// span, oldest first. A socket
 // that does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned.
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
+	EngineLastHooks // each session's last hook event (enginelasthooks.go)
 }
