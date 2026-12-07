@@ -79,7 +79,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
 	}
-	if code := stopEngine(ctx, door, owned.Fleets); code != 0 {
+	if code := stopEngine(ctx, door, owned.Fleets, d.State); code != 0 {
 		return code
 	}
 	if !again {
@@ -93,8 +93,8 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 }
 
 // stopEngine stops the running Engine and says what it refused.
-func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet) int {
-	a, err := engine.Stop(ctx, door, shown, engineStopWait)
+func stopEngine(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, state string) int {
+	a, err := engine.Stop(ctx, door, shown, state, engineStopWait)
 	for _, act := range a.Actions {
 		if act.Outcome != spec.EngineActionDone {
 			con.Info("%s", con.Attn(act.Reason))
