@@ -273,3 +273,7 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 		}
 	}
 }
+
+func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}

@@ -134,3 +134,7 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 		t.Errorf("a fleet on the list counts %q, want builder's one refusal", got)
 	}
 }
+
+func (e engineReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, e.err
+}

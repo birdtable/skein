@@ -103,6 +103,9 @@ type Config struct {
 	// feedSpools feeds behind the answers; its zero value reads
 	// none, and the list and the records decide.
 	Hooks observe.HookIndex
+	// LastHooks is a project's last hook events in skein-engine's rows,
+	// read beside Hooks; nil reads none.
+	LastHooks func(project string) observe.HookRows
 	// RunLogs opens a project's run logs for the index; nil feeds none.
 	RunLogs func(*formation.Formation, formation.Runs) (runlog.Source, error)
 	Sweep   func(seen []index.FileID, under []string)
@@ -708,7 +711,17 @@ func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[
 		return nil, nil
 	}
 	dir := filepath.Join(w.r.cfg.Dirs.State, project, "events")
-	return observe.Hooks(w.ctx, w.r.cfg.Hooks, []string{dir}, w.now.Add(-hookDays), sessions)
+	return observe.Hooks(w.ctx, w.hookIndex(project), []string{dir}, w.now.Add(-hookDays), sessions)
+}
+
+// hookIndex is the index as project's hook events are read from it, with
+// the Engine's rows beside it.
+func (w *world) hookIndex(project string) observe.HookIndex {
+	x := w.r.cfg.Hooks
+	if w.r.cfg.LastHooks != nil {
+		x.Rows = w.r.cfg.LastHooks(project)
+	}
+	return x
 }
 
 // spool is the oldest day the project's spool holds, nil with no spool.

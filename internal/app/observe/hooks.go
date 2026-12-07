@@ -33,6 +33,9 @@ type HookIndex struct {
 	// Feed hands the spool folders to the index before they are read, nil
 	// where another reader feeds them (the view, behind its answers).
 	Feed func(ctx context.Context, dirs []string, since time.Time) error
+	// Rows is the project's last hook events in skein-engine's rows, which
+	// stand where they are later than the index's; nil where none are read.
+	Rows HookRows
 }
 
 // ErrHooksBehind is the index short of the end of a spool day.
@@ -64,13 +67,13 @@ func Hooks(ctx context.Context, x HookIndex, dirs []string, since time.Time, ses
 	}
 	if days == 0 {
 		// no spool since: what the index kept of one gone says nothing now
-		return map[string]*state.HookReading{}, nil
+		return x.sessionRows(ctx, map[string]*state.HookReading{}, sessions, since), nil
 	}
 	out, err := x.Latest(ctx, sessions, state.HookKinds, state.HookAfter)
 	if err != nil {
 		return nil, fmt.Errorf("the index: %w", err)
 	}
-	return out, nil
+	return x.sessionRows(ctx, out, sessions, since), nil
 }
 
 // HookOf is the reading of rds' one session in hooks, nil where there is
@@ -127,7 +130,7 @@ func HooksAt(ctx context.Context, x HookIndex, dirs []string, q AtQuery) (map[st
 	if err != nil {
 		return nil, fmt.Errorf("the index: %w", err)
 	}
-	return out, nil
+	return x.agentRows(ctx, out, q), nil
 }
 
 // SessionsOf is every session id the records found for a roster's agents
