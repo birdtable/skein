@@ -25,7 +25,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/facts/waits"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -129,7 +128,7 @@ type Finding struct {
 	Spell time.Time `json:"-"`
 	// Wait is the wait a CI wait's finding answers: Round removes it once the
 	// finding is told, and keeps it while a post has failed (#3591).
-	Wait *waits.Wait `json:"-"`
+	Wait *spec.Wait `json:"-"`
 }
 
 // Key is the finding's episode: one push per agent, kind and start.
@@ -417,9 +416,19 @@ type Deps struct {
 	Now      func() time.Time
 	Notifier spec.Notifier
 	// Dirs is skein's folders, which hold the leads' inboxes and the spool.
-	Dirs   paths.Dirs
+	Dirs paths.Dirs
+	// Waits is the record a told wait is removed from.
+	Waits  spec.WaitRecord
 	Post   func(d paths.Dirs, project, agent string, n inbox.Note) error
 	Record func(d paths.Dirs, e spool.Event) error
+}
+
+// Delivering is d with the fleet's own delivery: a finding's note posted
+// to its lead's inbox and its line appended to the spool. The Orchestrator's
+// watch step takes it here and imports neither.
+func Delivering(d Deps) Deps {
+	d.Post, d.Record = inbox.Post, spool.Append
+	return d
 }
 
 // A Sent is one notice a round delivered, or failed to.
@@ -481,7 +490,7 @@ func endWait(ctx context.Context, project string, f Finding, done map[string]boo
 			return nil
 		}
 	}
-	if err := waits.Remove(ctx, d.Dirs, project, *f.Wait); err != nil {
+	if err := d.Waits.RemoveWait(ctx, project, *f.Wait); err != nil {
 		return []Sent{{Finding: f, To: "the record of waits", Err: err.Error()}}
 	}
 	return nil

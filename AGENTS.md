@@ -168,7 +168,9 @@ tag reaches is `v0.0.0-<commit>`.
 `task release VERSION=vX.Y.Z` refuses anything but a clean main: the branch, or a detached HEAD
 at the commit origin/main holds after a fetch; any other commit is refused, naming what main is.
 Without VERSION it takes
-[changie](https://changie.dev)'s next patch. Every change to the program skein ships carries a
+[changie](https://changie.dev)'s next patch. A release candidate, `vX.Y.Z-rc.N`, batches keeping
+the change files, so vX.Y.Z's own batch takes them all and drops the candidates' notes, and is
+published as a GitHub pre-release (docs/releasing.md). Every change to the program skein ships carries a
 change file in plain words under `.changes/unreleased` (`changie new`), or a line of reason in
 `.changes/none/<ticket>.md` where a person running skein would notice nothing; a test in
 `internal/tooling/repo` holds a branch to it (#3457). Without the version's CHANGELOG entry,
@@ -203,21 +205,25 @@ on a clean ubuntu and macOS runner. Hosted runners build and publish: no local m
 and a Linux box's proof (`task proof-go`, read by `skein proven`) is not what the workflow
 reads.
 
-**What runs where.** A builder's pull request runs
-`test.yml`'s `test` (go test without race, then `gate/race.txt`'s packages under it) and `static`
-(gofmt, vet, lint, actionlint, the modules, and vuln and licences when the modules change), on
-ubuntu alone; a drain's pull request adds `proof` (vet and build for every system, the
-linked-TMPDIR run, the page's tests in Chromium), and `proved` records its tree; a push to main
-or of a `v*` tag runs no test and `verdict` finds that tree's green proof. Windows, macOS and race
-on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full`) and in
+**What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
+packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
+the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
+A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
+shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
+modules, and vuln and licences when the modules change), go test of every package on macOS in one
+job, and `proof` (vet and build for every system, the linked-TMPDIR run, the page's tests in
+Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
+Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
+and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
-check of what a pull request publishes. It runs on drafts too, since a draft's text is public once
-pushed; `test.yml` skips a draft, so open a pull request as one while its head is still moving and
-mark it ready when that head is the one to prove. A drain is never a draft. A newer run on a ref
-cancels the `public-text.yml` or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
+check of what a pull request publishes, on every pull request, a draft too, since a draft's text
+is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
+or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
-not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
+not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
 `skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu for
@@ -422,7 +428,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            registry every extension point uses (docs/extending.md); redact,
                            go-run's redact/shape and skein's own rules, for every caller; logx,
                            structured logs, redacted; nearest, the one "Did you mean" for a
-                           key in a config file; names, every command's name, in one
+                           key in a config file; reasons, the closed list of reason codes with their words,
+                           and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for (G-605); access, one reading of an access a
                            roster needs (G-603); layout, the words for how a Superset

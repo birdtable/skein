@@ -132,8 +132,8 @@ x-select: &select
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
   SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'
   ALL: {sh: go list ./...}
-  # gta lists the packages a change reaches (#3450 amendment 2). It loads every dependency's tests,
-  # which skein's go.mod does not require, so it reads a copy of go.mod in the git folder that go
+  # gta lists the packages a change reaches (#3450 amendment 2), run by tools/gtaselect.go, which
+  # loads this module's packages alone. It reads a copy of go.mod in the git folder that go
   # may write, never go.mod itself. It is handed the change as CHANGED reads it, from the fork
   # point: its own -base reads a merge of main as the branch's, so a branch that merged a drain
   # would test all the drain landed (#3450 fix 3b). A folder go.mod's ignore block names is left out
@@ -148,7 +148,8 @@ x-select: &select
       m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
       c=$(git rev-parse --git-path skein-gta.changed) && git diff --name-only --no-renames --line-prefix="$PWD/" {{.BASE}}...HEAD
       -- . {{.UNIGNORED}} > "$c" &&
-      GOFLAGS="-modfile=$m -mod=mod" $(go -C {{.ROOT}} tool -n -modfile=tools/gta.mod gta) -base {{.BASE}} -changed-files "$c" -include {{.MODULE}}/
+      g=$(git rev-parse --path-format=absolute --git-path skein-gtaselect) && go -C {{.ROOT}} build -modfile=tools/gta.mod -o "$g" tools/gtaselect.go &&
+      GOFLAGS="-modfile=$m -mod=mod" "$g" -changed-files "$c" -module {{.MODULE}}
   # skein's policy, the paths gta cannot see (measured against testsel on 20 pushes, #3450):
   # a build input means every package (.golangci.yml is lint's alone, above); a document or a
   # change file reaches the tests that read the tree (git ls-files, and the register's); a change
@@ -462,7 +463,8 @@ tasks:
     desc: go vet and golangci-lint for linux and darwin, the changed packages' new lines (all on a full push); a finding is red (A-27)
     # golangci-lint runs with a cache and a lock of this clone's own: by default it locks a file in
     # the temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
-    # running" (B-334).
+    # running" (B-334). It holds itself to 4 cores, and go vet to 2 packages at once: the push hook
+    # runs outside any slot, and unbounded each took every core of a machine its builders share.
     vars: *select
     cmds:
       - task: member
@@ -470,8 +472,8 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}h=$({{.GATE}} lintdirs {{.DIRS}}) && l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            { [ -z "$h" ] || go vet $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $l || a=$?;
-            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $d || b=$?;
+            { [ -z "$h" ] || go vet -p 2 $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
+            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)
@@ -1024,6 +1026,13 @@ tasks:
             say "changie proposes $v, the patch after the last version batched. VERSION=vX.Y.Z says another"
           fi
           {{.G}} version "$v"
+          # A release candidate's batch keeps the change files, and its tag's notes are its batch;
+          # the release's own batch takes them all and drops the candidates' notes, so vX.Y.Z's
+          # notes hold every change since the last release (changie --keep, --remove-prereleases).
+          case $v in
+            *-rc.*) keep=--keep; clear=: ;;
+            *) keep=--remove-prereleases; clear='{{.G}} clear-none' ;;
+          esac
           # main, or a detached HEAD at the commit origin/main holds after a fetch (#453, B-619).
           # On main, hatch tag holds the clone to origin's main and the version to no tag here or
           # there; --dir is the clone's absolute path, as go-gitrun refuses a relative one (#3827).
@@ -1084,7 +1093,7 @@ tasks:
                 say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Push it: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there (git tag -a $v, or task release VERSION=$v for the Mac's tiers first)"
                 exit 0 ;;
               batch)
-                {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+                {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
                 say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
             esac
@@ -1095,7 +1104,7 @@ tasks:
               say "main carries $v's entry and change files that came after its batch, which its notes leave out: $f. Merge them into the batch on the release's last drain (task release VERSION=$v there), prove that drain and land it; nothing is tagged"
               exit 1 ;;
             batch)
-              {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+              {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
               say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead (#3841)"
               exit 1 ;;
             none) say "no change file under .changes/unreleased for $v: write one in plain words (changie new), commit it, and run task release VERSION=$v again"; exit 1 ;;

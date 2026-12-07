@@ -1,0 +1,4 @@
+id	machine	kind	first_read_at	last_read_at	size	path
+1	box	transcript	1795132800000	1795132860000	4096	/var/lib/acme/t1.jsonl
+2	box	spool	1795132800000	1795132860000	512	/var/lib/acme/spool
+3	box	transcript	1795132800000	1795132860000	128	/var/lib/acme/t3.jsonl

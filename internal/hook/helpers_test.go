@@ -68,8 +68,9 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 	}
 	x.d = Deps{Read: claude.ReadEvent, Encode: claude.Encode, EncodeDeny: claude.EncodeDeny, Says: &claude.Claude{}, Out: &x.out, Err: &x.err, Deps: hooks.Deps{
 		Now: func() time.Time { return at }, Ctx: context.Background(),
-		Env:  Env{Project: "acme", Agent: agent, StartID: "01JAB3G0C4M7N2P5Q8R1S6T9V3", Config: "3f2a9c1d0e4b", PID: 0},
-		Dirs: dirs,
+		Env:   Env{Project: "acme", Agent: agent, StartID: "01JAB3G0C4M7N2P5Q8R1S6T9V3", Config: "3f2a9c1d0e4b", PID: 0},
+		Dirs:  dirs,
+		Sends: hooks.SendsUnder(dirs),
 		Load: func(string) (*Project, error) {
 			if x.loadErr != nil {
 				return nil, x.loadErr

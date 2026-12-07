@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -142,7 +143,7 @@ func TestAWatchRoundDeliversANoteSendLeftWhileTheLockWasHeld(t *testing.T) {
 // What it costs when this fails: a lead reads "done", moves on, and a
 // release-blocking note waits in an idle agent's inbox; a caller that
 // loops on release has no exit code to loop on.
-func TestSendAndReleaseUnderAHeldRoundSayQueuedNotDone(t *testing.T) { //nolint:paralleltest // serial: it swaps con.DryRun(), and holds the project's round and watch locks
+func TestSendAndReleaseUnderAHeldRoundSayQueuedNotDone(t *testing.T) { //nolint:paralleltest // serial: it swaps con.DryRun(), and holds the project's round lock and lists it on the Engine
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
 	dryRun(t, false)
@@ -175,18 +176,16 @@ func TestSendAndReleaseUnderAHeldRoundSayQueuedNotDone(t *testing.T) { //nolint:
 			t.Errorf("%s said done while the note only waits:\n%s", name, out)
 		}
 	}
-	watchFile, err := projectFile(envDirs(t), "acme", "watch.lock")
+	list, err := fleets(envDirs(t))
 	if err != nil {
 		t.Fatal(err)
 	}
-	w, _, err := plan.LockWatch(t.Context(), watchFile, time.Now())
-	if err != nil {
+	if _, err := list.Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
 		t.Fatal(err)
 	}
-	defer w.Release()
 	out, code := capture(t, func() int { return Release(ReleaseOptions{File: p.file, Name: "builder"}) })
-	if want := fmt.Sprintf("The watch (pid %d) delivers it in its next round", os.Getpid()); code != ending.Code(ending.Refused) || !strings.Contains(strings.Join(strings.Fields(out), " "), want) {
-		t.Errorf("with a watch running: exit %d, want 75 and %q:\n%s", code, want, out)
+	if want := "The watch delivers it in its next round"; code != ending.Code(ending.Refused) || !strings.Contains(strings.Join(strings.Fields(out), " "), want) {
+		t.Errorf("with the fleet on the Engine: exit %d, want 75 and %q:\n%s", code, want, out)
 	}
 }
 

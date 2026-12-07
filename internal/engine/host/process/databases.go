@@ -16,10 +16,19 @@ type FleetDatabase interface {
 	io.Closer
 }
 
+// A MachineDatabase is the machine's open database: the count of the sends
+// its agents make and what they and its jobs hold of the things it shares,
+// through its one writer, and its Close.
+type MachineDatabase interface {
+	spec.SendLog
+	spec.MachineRoom
+	io.Closer
+}
+
 // Databases opens the engine's databases: the machine's as the engine
 // starts, before it listens, and a fleet's as the engine owns that fleet.
 // The program hands one in, so the process names no store.
 type Databases interface {
-	Machine(ctx context.Context) (io.Closer, error)
+	Machine(ctx context.Context) (MachineDatabase, error)
 	Fleet(ctx context.Context, name string) (FleetDatabase, error)
 }

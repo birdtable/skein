@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/runlog"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -47,6 +48,7 @@ func TestMain(m *testing.M) {
 		return &accounts.Port{Src: accounts.Cswap{Dir: dir}, Homes: homes}
 	}
 	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
+	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other (#3475)
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
@@ -62,8 +64,8 @@ func TestMain(m *testing.M) {
 	Service = service.New()
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
-	// the Engine's list and workers, as wire_engine.go hands them in
-	Engine = spec.Engine{List: worker.At, Run: worker.Run}
+	// the Engine's list, as wire_worker.go hands it in
+	Engine = spec.Engine{List: worker.At}
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)

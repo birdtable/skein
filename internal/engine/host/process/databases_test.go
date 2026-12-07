@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // opened is a Databases that opens nothing real: it keeps, in order, each
@@ -59,12 +59,19 @@ type fleetDB struct {
 	closer
 }
 
-func (o *opened) Machine(context.Context) (io.Closer, error) {
+// machineDB is the machine's database: the contract's count, and a Close
+// that says so.
+type machineDB struct {
+	contract.Kept
+	closer
+}
+
+func (o *opened) Machine(context.Context) (MachineDatabase, error) {
 	if err := o.refuse["machine"]; err != nil {
 		return nil, err
 	}
 	o.say("open machine")
-	return closer{o: o, name: "machine"}, nil
+	return &machineDB{o: o, name: "machine"}, nil
 }
 
 func (o *opened) Fleet(_ context.Context, name string) (FleetDatabase, error) {
@@ -75,7 +82,8 @@ func (o *opened) Fleet(_ context.Context, name string) (FleetDatabase, error) {
 	return fleetDB{o: o, name: name, err: o.closeErr}, nil
 }
 
-// The engine opens the machine's database before it listens, a fleet's as
+// The engine opens the machine's database before it listens, and counts a
+// send and keeps a holding of its room there; it opens a fleet's as
 // it owns the fleet, closes a fleet's as it lets it go, and at the stop
 // closes every fleet's database still open, then the machine's.
 //
@@ -117,6 +125,23 @@ func TestTheEngineOpensItsDatabasesAndClosesThemAtTheStop(t *testing.T) {
 	var left spec.EngineFleets
 	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"tidy"}`, c), &left); code != http.StatusOK {
 		t.Fatalf("let tidy go: %d %+v", code, left)
+	}
+	// a send is counted in the machine's database, with no fleet named
+	for want := range 2 {
+		var counted spec.EngineSentCount
+		body := fmt.Sprintf(`{"contract":%d,"project":"tidy","agent":"hub","to":"builder","at":"2026-01-02T15:04:05Z","window":60000000000,"limit":6}`, c)
+		if code := ask(t, addr, spec.EngineSentPath, body, &counted); code != http.StatusOK || counted.Before != want {
+			t.Errorf("send %d: %d %+v, want %d before it", want+1, code, counted, want)
+		}
+	}
+	// and a holding of its room, kept there too
+	hold := fmt.Sprintf(`{"contract":%d,"machine":"box","resource":"login","holder":"hub","amount":1,"since":"2026-01-02T15:04:05Z"}`, c)
+	var room spec.EngineRoom
+	if code := ask(t, addr, spec.EngineHoldRoomPath, hold, &spec.EngineDone{}); code != http.StatusOK {
+		t.Errorf("hold a login: %d", code)
+	}
+	if code := ask(t, addr, spec.EngineRoomHeldPath, fmt.Sprintf(`{"contract":%d,"machine":"box"}`, c), &room); code != http.StatusOK || len(room.Holdings) != 1 {
+		t.Errorf("box's room: %d %+v, want the login", code, room)
 	}
 	cancel()
 	select {
