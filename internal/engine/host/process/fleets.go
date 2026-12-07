@@ -155,6 +155,12 @@ func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format strin
 	for _, l := range listed {
 		byName[l.Name] = l
 	}
+	f.letGoUnlisted(byName, say)
+	f.ownListed(listed, say)
+}
+
+// letGoUnlisted is follow's let-gos; f.mu is held.
+func (f *Fleets) letGoUnlisted(byName map[string]spec.Fleet, say func(format string, a ...any)) {
 	idle := f.copying.TryLock()
 	if idle {
 		defer f.copying.Unlock()
@@ -174,6 +180,10 @@ func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format strin
 			say("%s is let go, and its database did not close: %v", name, err)
 		}
 	}
+}
+
+// ownListed is follow's owning of what is listed and not owned; f.mu is held.
+func (f *Fleets) ownListed(listed []spec.Fleet, say func(format string, a ...any)) {
 	for _, l := range listed {
 		if _, ok := f.owned[l.Name]; ok {
 			continue
