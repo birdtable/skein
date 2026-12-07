@@ -90,12 +90,22 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		// inside $( ) and matched the whole line as one string
 		"gh pr create --title x --body \"$(cat <<'EOF'\nIt doesn't run go test ./... yet.\nEOF\n)\"",
 		"gh issue comment 7 --body \"$(cat <<'EOF'\ngo test -race ./... passed; it's done\nEOF\n)\"",
+		// a draft written to a file, its delimiter quoted: its backticks are text
+		"cat > $S/review.md <<'EOF'\nRun `go test ./...` before it lands.\nEOF",
+		`echo "go test"`,
+		`gh issue comment 7 --body '... go test ./... ...'`,
 	} {
 		if held(cmd) {
 			t.Errorf("%q was held", cmd)
 		}
 	}
-	for _, cmd := range []string{"go test ./...", "cd x && npx vitest run", "make race", "FOO=1 go test -race ./... | tail -5"} {
+	for _, cmd := range []string{
+		"go test ./...", "cd x && npx vitest run", "make race", "FOO=1 go test -race ./... | tail -5",
+		// with its delimiter unquoted, the shell runs what a heredoc holds in backticks
+		"cat > review.md <<EOF\nRun `go test ./...` before it lands.\nEOF",
+		// a line that can't be read is matched as one string, its text too
+		"cat > review.md <<'EOF'\ngo test ./...\n",
+	} {
 		if !held(cmd) {
 			t.Errorf("%q went through bare", cmd)
 		}
