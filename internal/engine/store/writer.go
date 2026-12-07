@@ -8,6 +8,7 @@ import (
 	"sync"
 	"sync/atomic"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -56,9 +57,24 @@ func OpenWriter(ctx context.Context, path string) (*Writer, error) {
 	if err != nil {
 		return nil, err
 	}
+	return start(ctx, s), nil
+}
+
+// OpenFleetWriter opens fleet's own database as OpenFleet does and starts
+// its one writer.
+func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, error) {
+	s, err := OpenFleet(ctx, d, fleet)
+	if err != nil {
+		return nil, err
+	}
+	return start(ctx, s), nil
+}
+
+// start is the one writer of s, its goroutine running.
+func start(ctx context.Context, s *Store) *Writer {
 	w := newWriter(context.WithoutCancel(ctx), s)
 	go w.run()
-	return w, nil
+	return w
 }
 
 // newWriter is a Writer on s whose goroutine is not started yet.
