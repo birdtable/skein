@@ -21,18 +21,19 @@ test("the display and mono faces are the binary's own, loaded, and drawn", async
     const faces = [...document.fonts]
       .filter((f) => f.status === "loaded")
       .map((f) => `${f.family.replace(/"/g, "")} ${f.weight}`);
+    // WebKit writes a computed family's name without quotes, Chromium with them
     const first = (family: string) => {
       for (const e of document.querySelectorAll("body *")) {
         if (!e.textContent?.trim() || !e.getClientRects().length) continue;
-        if (getComputedStyle(e).fontFamily.startsWith(family))
-          return getComputedStyle(e).fontFamily;
+        const used = getComputedStyle(e).fontFamily;
+        if (used.replace(/^["']/, "").startsWith(family)) return used;
       }
       return "";
     };
     return {
       faces,
-      display: first("'IBM Plex Sans'") || first('"IBM Plex Sans"'),
-      mono: first("'JetBrains Mono'") || first('"JetBrains Mono"'),
+      display: first("IBM Plex Sans"),
+      mono: first("JetBrains Mono"),
       plex: document.fonts.check('600 16px "IBM Plex Sans"'),
       jb: document.fonts.check('500 13px "JetBrains Mono"'),
     };
