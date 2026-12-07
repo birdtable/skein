@@ -27,10 +27,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // name is the program's name, as a person types it.
-const name = "skein-engine"
+const name = spec.EngineProgram
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
