@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // The two places a project's folders are, as a Folder names them.
@@ -44,6 +43,27 @@ type Folder struct {
 	Claim bool `json:"-"`
 }
 
+// A Registry is the projects on the machine, as the folders' owners are read
+// from it.
+type Registry interface {
+	// Projects is every registered project, its roster read.
+	Projects(d paths.Dirs) ([]Registered, error)
+	// Roster is the file registered under project, false where none is.
+	Roster(d paths.Dirs, project string) (file string, ok bool, err error)
+}
+
+// A Registered is one registered project.
+type Registered struct {
+	Name, File string
+	// Status is the registry's word for the roster. Read is that it was read
+	// whole, and Unreadable that whose its agents are is not known.
+	Status           string
+	Read, Unreadable bool
+	Formation        *formation.Formation
+	// Err is why the file could not be used, where it was not read whole.
+	Err error
+}
+
 // instance is an instance's name: its kind, a dash and four hex digits.
 var instance = regexp.MustCompile(`^([a-z][a-z0-9-]*)-[0-9a-f]{4}$`)
 
@@ -52,8 +72,8 @@ var instance = regexp.MustCompile(`^([a-z][a-z0-9-]*)-[0-9a-f]{4}$`)
 // by project, and what could not be read: the registry, a roster, a
 // folder. A project whose roster could not be read is listed with no
 // verdict on its agents (R5).
-func Folders(d paths.Dirs) ([]Folder, []string) {
-	ps, err := registry.Projects(d)
+func Folders(reg Registry, d paths.Dirs) ([]Folder, []string) {
+	ps, err := reg.Projects(d)
 	if err != nil {
 		return nil, []string{"the project registry: " + err.Error()}
 	}
@@ -91,11 +111,11 @@ func Folders(d paths.Dirs) ([]Folder, []string) {
 // (#2505): the registered roster's and file's, which work in one folder.
 // They are none while file is the registered roster, none is, or the
 // registry could not be read, which Folders' unread says.
-func Claims(d paths.Dirs, file, project string) []Folder {
+func Claims(reg Registry, d paths.Dirs, file, project string) []Folder {
 	if file == "" || project == "" || d.State == "" {
 		return nil
 	}
-	owner, err := Owner(d, project, file)
+	owner, err := Owner(reg, d, project, file)
 	if err != nil || owner == "" {
 		return nil
 	}
@@ -107,15 +127,15 @@ func Claims(d paths.Dirs, file, project string) []Folder {
 }
 
 // projectFolders are p's folders in skein's state and in its home.
-func projectFolders(d paths.Dirs, p registry.Project) ([]Folder, []string) {
+func projectFolders(d paths.Dirs, p Registered) ([]Folder, []string) {
 	var unread []string
 	configured := ""
 	if p.Formation != nil {
 		configured = p.Formation.Home
 	}
 	orphan := func(string) (bool, string) { return false, "" }
-	switch p.Status {
-	case registry.OK:
+	switch {
+	case p.Read:
 		named := declared(p.Formation)
 		orphan = func(agent string) (bool, string) {
 			if named(agent) {
@@ -123,7 +143,7 @@ func projectFolders(d paths.Dirs, p registry.Project) ([]Folder, []string) {
 			}
 			return true, fmt.Sprintf("the roster at %s names no agent %s", p.File, agent)
 		}
-	case registry.Unreadable:
+	case p.Unreadable:
 		unread = append(unread, fmt.Sprintf("%s's roster, so whose its agents' folders are: %v", p.Name, p.Err))
 	default:
 		why := fmt.Sprintf("project %s is %s: %v", p.Name, p.Status, p.Err)
@@ -138,7 +158,7 @@ func projectFolders(d paths.Dirs, p registry.Project) ([]Folder, []string) {
 			continue // not made, or its parent not read, which the listing below says
 		}
 		gone, why := false, ""
-		if p.Status != registry.OK && p.Status != registry.Unreadable {
+		if !p.Read && !p.Unreadable {
 			gone, why = orphan("")
 		}
 		out = append(out, Folder{Path: at.dir, Where: at.where, Project: p.Name, Roster: p.File, Orphan: gone, Why: why, Real: Real(at.dir)})

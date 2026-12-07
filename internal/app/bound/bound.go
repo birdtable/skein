@@ -51,3 +51,10 @@ func ClearAccountBy(d paths.Dirs, project, agent string) error {
 func RenameAgent(d paths.Dirs, project, old, newName string) error {
 	return binding.RenameAgent(d, project, old, newName)
 }
+
+// Cleared is whether agent's last SessionStart was a /clear, which minted a
+// new session; a binding that cannot be read says no.
+func Cleared(d paths.Dirs, project, agent string) bool {
+	b, err := Read(d, project, agent)
+	return err == nil && b.Source == "clear"
+}

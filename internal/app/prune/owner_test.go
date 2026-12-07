@@ -38,7 +38,7 @@ func TestRemoveKeepsAFolderAnotherRosterOwns(t *testing.T) {
 	removed := func(roster string) Item {
 		t.Helper()
 		items, err := ForRemoved(context.Background(), "old-one", Deps{
-			Dirs: d, Project: "acme", Roster: roster, Now: time.Now(),
+			Registry: registered{}, Dirs: d, Project: "acme", Roster: roster, Now: time.Now(),
 			Alive: func(context.Context, string, string) (bool, string) { return false, "" },
 		})
 		if err != nil || len(items) != 1 {

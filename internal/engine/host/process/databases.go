@@ -4,13 +4,15 @@ import (
 	"context"
 	"io"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A FleetDatabase is a fleet's open database: its Store, written through
-// one writer, and its Close.
+// A FleetDatabase is a fleet's open database: its Store and the rows the
+// door writes, each through its one writer, and its Close.
 type FleetDatabase interface {
 	spec.Store
+	door.Rows
 	io.Closer
 }
 

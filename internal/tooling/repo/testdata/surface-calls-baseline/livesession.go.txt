@@ -1,4 +1,2 @@
-livesession.go contract.State
 livesession.go formation.Formation
 livesession.go formation.Formation
-livesession.go state.Within

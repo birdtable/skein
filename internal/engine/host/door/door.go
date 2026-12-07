@@ -18,14 +18,16 @@ import (
 
 	"github.com/birdtable/go-files/trust"
 	"github.com/birdtable/go-socket/listen"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The socket's place and modes. A socket's path is held to about 104 bytes
 // on macOS and 108 on Linux, so the folder is short: Dir of the state
 // folder.
 const (
-	Folder     = "engine"
-	Name       = "engine.sock"
+	Folder     = spec.EngineSocketFolder
+	Name       = spec.EngineSocketName
 	FolderMode = fs.FileMode(0o700)
 	Mode       = fs.FileMode(0o600)
 )
