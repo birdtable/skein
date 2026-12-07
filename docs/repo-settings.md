@@ -12,15 +12,21 @@ Each test runs at the stage where it can find something:
 |---|---|---|
 | Commit and push | static checks of seconds, never a test | the hooks, on the machine that pushes |
 | A builder's head | the changed packages' tests (a named test in a heavy package) and lint of the changed folders, under `skein job` | the builder's machine |
-| A builder's pull request, a draft or not | only `public-text`; `test.yml` runs nothing unless the pull request is labelled `ci:full` (a change to `.github/`, packaging or OS-only code, given once at its final head), which runs the drain's jobs below | `public-text.yml` |
-| A drain's pull request once it is not a draft (marking it ready starts the run), or one labelled `ci:full`, a draft or not | `changes` reads the diff against the base; then `test`, one check over `shard` (go test in up to four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path: a tree-wide change runs all four, any other the shards that hold some of the packages it reaches (one package is one job; a change file adds the repo's own tests, which are another)) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and skips the rest; `os-shard`, go test of every package on macOS in one job, under the one check `os`; and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when test, static and proof pass on a drain, `proved` records the tree | `test.yml`, ubuntu and one macOS job |
+| A builder's pull request, a draft or not | only `public-text`; `test.yml` runs nothing unless the pull request is labelled `ci:full` (a change to `.github/`, packaging or OS-only code, given once at its final head, and again after any later push), which runs the drain's jobs below | `public-text.yml` |
+| A drain's pull request once it is not a draft (marking it ready starts the run; a push starts none, so after one set it back to draft and ready again, or give a label again; one opened ready runs nothing until labelled), or one labelled `ci:full`, a draft or not | `changes` reads the diff against the base; then `test`, one check over `shard` (go test in up to four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path: a tree-wide change runs all four, any other the shards that hold some of the packages it reaches (one package is one job; a change file adds the repo's own tests, which are another)) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and skips the rest; and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when test, static and proof pass on a drain, `proved` records the tree | `test.yml`, ubuntu |
 | A push to main | no test again: `cache` alone writes the Go caches the next drain reads | `test.yml` |
 | A `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
-| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
+| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
 | Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
-| On a pull request's label | on a drain, `ci:os` the macOS job and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and both | `test.yml` |
+| On a pull request's label | on a drain, `ci:os` the macOS job (`os-shard`, go test of every package, under the one check `os`) and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and race on every package, all on Linux: macOS comes with `ci:os` alone, beside `ci:full` on a pull request that is not a drain's | `test.yml` |
+
+A newer `test.yml` run cancels a drain's running one, so any label added to a running drain starts
+its proof again. The other `ci:full` runs share the group `ci-full`, one at a time, none cancelled
+once running; one waits, and a newer one cancels the waiting one, whose label is then given again.
+`public-text.yml` reads an edit only when the title or body changed: a change of
+base alone keeps the last result until the next push.
 
 ## Merges
 
@@ -74,7 +80,8 @@ Named `main`, on the default branch, active, with no one to bypass it.
   proved is the tree main gets, and `verdict` finds its proof:
   - `test` (it waits on `shard`, `race` and, where the change can move the hook binary, `hook-gate`)
   - `static`
-  - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed, as `test` and `static` are without `ci:full`)
+  - `proof` (it runs on a drain's pull request; on a builder's, `test`, `static` and `proof` without
+    `ci:full` either wait, with no run at all, or are skipped by another label, which counts as passed)
   - `public-text / public-text`
 - **Not required:** the macOS job (`os`) and
   `race-all`, and the nightly. They find what the platform did not give us;

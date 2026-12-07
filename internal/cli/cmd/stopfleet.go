@@ -105,7 +105,7 @@ func StopFleet(o StopOptions) int {
 	}
 	if con.DryRun() {
 		for _, s := range asking {
-			dryStop(ctx, s)
+			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
 		}
 		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
 			plural(len(asking), "agent", "agents"), len(gone)), again))
@@ -364,10 +364,10 @@ func releaseStopped(fl *crew, agents []string) int {
 		}
 	}
 	if len(stopped) > 0 {
-		con.Change("release %s, held down by a stop", strings.Join(stopped, ", "))
+		lifted("release " + strings.Join(stopped, ", ") + ", held down by a stop")
 	}
 	if len(parked) > 0 {
-		con.Change("release %s, parked", strings.Join(parked, ", "))
+		lifted("release " + strings.Join(parked, ", ") + ", parked")
 	}
 	return 0
 }

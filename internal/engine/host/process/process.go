@@ -62,11 +62,14 @@ type Config struct {
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
-	// answers itself.
+	// refuses its tool call.
 	Decide Decide
 	// Down writes each owned fleet's line for the time the engine was down,
 	// as it starts again; nil writes none.
 	Down DownLine
+	// Registered is whether this machine has set the fleet up, which has a
+	// database made for it on its first question; nil has none registered.
+	Registered func(fleet string) (bool, error)
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
@@ -82,6 +85,13 @@ type Config struct {
 	State   string
 	Inbox   spec.Inbox
 	Timers  map[string]TimerHandler
+	// TakeIn, when not nil, gives put each event whose row was not written
+	// where it happened, and forgets the ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent) error) error
+	// StartedBy is who started this run, spec.EngineStartedByService or
+	// ByHand; by hand when "". Each run is kept in the machine's database
+	// (runs.go) under Machine.
+	StartedBy string
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -110,12 +120,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
-	fl.decide, fl.host = c.Decide, c.Machine
+	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeDatabases()) }()
+	seen, stopped := fl.recordsRun(ctx, c, now)
+	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
@@ -133,7 +145,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
@@ -142,11 +154,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	taken := make(chan struct{})
+	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
+	<-taken
 	return errors.Join(err, <-ended, <-served)
 }
 

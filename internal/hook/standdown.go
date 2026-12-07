@@ -81,20 +81,28 @@ func heldAtStop(in spec.Event, d Deps) {
 // runs the hook: nothing when there are none, or when anything could not be
 // read.
 func MachineJobs(d paths.Dirs) func(command string) ([]byte, bool) {
-	return func(command string) ([]byte, bool) { return machineJobs(d, command) }
+	return func(command string) ([]byte, bool) {
+		exe, err := os.Executable()
+		if err != nil {
+			return nil, false
+		}
+		return machineJobs(d, exe, command)
+	}
 }
 
-func machineJobs(d paths.Dirs, command string) ([]byte, bool) {
+// JobsAs is MachineJobs for a process that is not skein: a refusal names
+// skein, the program by its full path.
+func JobsAs(d paths.Dirs, skein string) func(command string) ([]byte, bool) {
+	return func(command string) ([]byte, bool) { return machineJobs(d, skein, command) }
+}
+
+func machineJobs(d paths.Dirs, exe, command string) ([]byte, bool) {
 	p, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, false
 	}
 	c, err := machine.ReadConfig(p)
 	if err != nil || len(c.Jobs) == 0 {
-		return nil, false
-	}
-	exe, err := os.Executable()
-	if err != nil {
 		return nil, false
 	}
 	var tu jobs.ToolUse

@@ -121,14 +121,13 @@
 1 internal/app/lifecycle/launch_check_test.go
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
-4 internal/app/observe/hooks_test.go
+2 internal/app/observe/hooks_test.go
 2 internal/app/observe/resume_unread_test.go
 1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go
-1 internal/app/runrecord/runrecord_test.go
 1 internal/cli/cmd/account_reserve_test.go
 1 internal/cli/cmd/accountflag_test.go
 1 internal/cli/cmd/accountresume_test.go
@@ -202,8 +201,6 @@
 3 internal/facts/ledger/runlog_test.go
 2 internal/facts/ledger/since_test.go
 5 internal/facts/runlog/git_test.go
-1 internal/facts/sentlog/process_test.go
-3 internal/facts/sentlog/sentlog_test.go
 3 internal/facts/spool/append_test.go link
 1 internal/facts/spool/blob_move_test.go
 1 internal/facts/spool/blob_test.go
@@ -215,7 +212,6 @@
 1 internal/facts/spool/salt_test.go
 1 internal/facts/spool/source_test.go
 3 internal/facts/spool/spool_test.go
-1 internal/facts/waits/waits_test.go
 1 internal/formation/formation_test.go
 4 internal/hook/brief_test.go
 1 internal/hook/deny_test.go
@@ -275,7 +271,7 @@
 2 internal/tooling/acceptance/applyline_test.go
 2 internal/tooling/acceptance/badroster_test.go
 4 internal/tooling/acceptance/check_security_keys_test.go
-12 internal/tooling/acceptance/commands_test.go
+10 internal/tooling/acceptance/commands_test.go
 1 internal/tooling/acceptance/config_test.go
 7 internal/tooling/acceptance/dryrun_test.go
 1 internal/tooling/acceptance/edges_test.go
@@ -365,9 +361,8 @@
 3 internal/view/read/homes_test.go
 1 internal/view/read/kinds_test.go
 2 internal/view/read/machinefile_test.go
-2 internal/view/read/past_test.go
+1 internal/view/read/past_test.go
 4 internal/view/read/read_test.go
-1 internal/view/read/runlogs_test.go
 1 internal/view/read/start_test.go
 3 internal/view/read/unwired_test.go
 5 internal/view/server_test.go

@@ -1,5 +1,6 @@
 // Package enginetest runs a real skein-engine for a suite that drives the
-// real skein: the ledger is the Engine's, so a case that reads what a
+// real skein: a tool call is refused with no Engine and the ledger is the
+// Engine's, so a case that makes a call, stops an agent or reads what a
 // command recorded needs one on its own state folder.
 package enginetest
 
@@ -8,15 +9,16 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net"
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -70,6 +72,14 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
 	}
 	PageOfItsOwn(t.Context(), t, env)
+	return Again(t, dir, env)
+}
+
+// Again starts skein-engine on env as Start left it, its state folder and
+// its page's address kept, for a case that stopped the one Start gave it,
+// and returns once it answers. It is stopped as Start's is.
+func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
+	t.Helper()
 	p := clitest.StartOther(t, Beside(t), dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -106,7 +116,9 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if m := viewAddrLine.FindSubmatch(was); m != nil {
 		return string(m[1])
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	bind, cancel := context.WithTimeout(ctx, 2*time.Second) // Listen refuses a context with no deadline
+	defer cancel()
+	l, err := listen.Listen(bind, "127.0.0.1:0", listen.LoopbackOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -139,4 +151,37 @@ func Ledger(t *testing.T, env map[string]string, project string) string {
 // client is the Engine's client for env's state folder.
 func client(env map[string]string) engineclient.Client {
 	return engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+}
+
+// quietFor is how long the machine's database must go unwritten before a
+// case may take it as settled: past the 10 s a skein process holds its
+// recorded events before it sends them (spool's batchAge), so the Engine's
+// worker's first round, which up --apply started, has landed.
+const quietFor = 11 * time.Second
+
+// Settled returns once the Engine on env has written nothing to the
+// machine's database for quietFor, so a case that holds a dry run to writing
+// nothing (R1) reads what the run wrote, not the worker's late events. It
+// fails t where the Engine is still writing after a minute.
+func Settled(t *testing.T, env map[string]string) {
+	t.Helper()
+	wal := filepath.Join(env["XDG_STATE_HOME"], "skein", "_machine", "machine.duckdb.wal")
+	mark := func() string {
+		info, err := os.Stat(wal)
+		if err != nil {
+			return "none"
+		}
+		return info.ModTime().String() + " " + strconv.FormatInt(info.Size(), 10)
+	}
+	end := time.Now().Add(time.Minute)
+	last, since := mark(), time.Now()
+	for time.Since(since) < quietFor {
+		if time.Now().After(end) {
+			t.Fatalf("the Engine still writes %s a minute on", wal)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if now := mark(); now != last {
+			last, since = now, time.Now()
+		}
+	}
 }

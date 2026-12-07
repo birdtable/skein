@@ -1,6 +1,7 @@
 # The long runs (#3574): what a pull request and a drain leave out, every night on main and by hand
 # at any branch. go test on Windows and on macOS, arm
-# and Intel; every package under the race detector; the suite three times, shuffled; every fuzz
+# and Intel; every package under the race detector; the store's writer for five minutes; the
+# suite three times, shuffled; every fuzz
 # target for a minute; the browser journeys in WebKit and Chromium; the known vulnerabilities for
 # each system; the licences; the secrets in every commit; and a dry run of the release build, built
 # twice and compared, skein-engine on each system's own runner. Each
@@ -110,6 +111,31 @@ jobs:
           case "$count" in ''|0*|*[!0-9]*|[0-9][0-9][0-9][0-9][0-9]*) echo "count: $count is not a whole number from 1 to 1000" >&2; exit 1;; esac
           [ "$count" -le 1000 ] || { echo "count: $count is over 1000" >&2; exit 1; }
           go test -race -count="$count" -timeout 45m ${GO_TEST_RUN:+-run "$GO_TEST_RUN"} ./...
+
+  # The store's writer for five minutes: session after session on one database file, closed and
+  # opened again between them. go test exits 0 when -run matches nothing and when the test skips,
+  # so the step holds the log to the test's own PASS line.
+  store-long-run:
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - name: the store's writer, five minutes
+        run: |
+          log="$RUNNER_TEMP/long-run.log"
+          go test ./internal/engine/store -run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m | tee "$log"
+          grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun ' "$log" || { echo "::error::the log shows no PASS of TestTheWriterHoldsOverALongRun"; exit 1; }
+          { echo "the last sessions:"; grep -e ': session [0-9]*: [0-9]* facts' "$log" | tail -n 3; } >> "$GITHUB_STEP_SUMMARY"
 
   # The whole suite three times in a shuffled order, which finds a test that passes only after another.
   shuffle:
@@ -355,7 +381,7 @@ jobs:
   # A night's verdict, green or red, as a comment on the standing issue.
   report:
     if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
-    needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]
+    needs: [os, race, store-long-run, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
