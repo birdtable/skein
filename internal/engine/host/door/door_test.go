@@ -4,14 +4,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/trust"
+	"github.com/birdtable/go-socket/peer"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -163,5 +167,58 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 	}
 	if _, err := Open(t.Context(), folder, nil); err == nil {
 		t.Error("a door with no keeper was opened")
+	}
+}
+
+// A door that trusts another account closes this one's connection as it is
+// accepted: the request gets no answer, and neither the parser nor the
+// keeper sees a byte of it. The same request to a door that trusts this
+// account is answered, and reaches the keeper.
+//
+// What it costs when this fails: another account on the machine reaches the
+// engine through a socket whose modes went wrong, or through a folder it
+// was let into, and owns or lets go a person's fleets.
+func TestAnotherAccountsConnectionIsClosedBeforeAByteIsRead(t *testing.T) {
+	t.Parallel()
+	me, err := trust.Account()
+	if err != nil {
+		t.Fatal(err)
+	}
+	uid, ok := peer.Peer{User: me}.UID()
+	if !ok {
+		t.Skip("this system has no Unix user, and so no Unix socket") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the door refuses it by name
+	}
+	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/acme/skein.toml"}`, spec.ContractVersion)
+	for _, tc := range []struct {
+		who     string
+		trusted string
+		answers bool
+	}{
+		{"another account", peer.Unix(uid + 1), false},
+		{"this account", me, true},
+	} {
+		k := &keeper{}
+		d, err := open(t.Context(), filepath.Join(testkit.ShortDir(t), Folder), k, tc.trusted)
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx, cancel := context.WithCancel(t.Context())
+		done := make(chan error, 1)
+		go func() { done <- d.Serve(ctx) }()
+		client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", d.Addr())
+		}}, Timeout: 10 * time.Second}
+		req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+OwnPath, strings.NewReader(own))
+		resp, err := client.Do(req)
+		if err == nil {
+			_ = resp.Body.Close()
+		}
+		if answered := err == nil && resp.StatusCode == http.StatusOK; answered != tc.answers || (k.calls > 0) != tc.answers {
+			t.Errorf("a door trusting %s: answered %v (%v), the keeper reached %d times; want answered %v", tc.who, answered, err, k.calls, tc.answers)
+		}
+		cancel()
+		if err := <-done; err != nil {
+			t.Errorf("a door trusting %s, its stop: %v", tc.who, err)
+		}
 	}
 }

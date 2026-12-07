@@ -133,10 +133,9 @@ type DownOptions struct{ File string }
 
 // Down takes the project off the Engine's list, whose worker ends at the
 // Engine's next reading of it, and removes the project's own unit from
-// before the Engine. With no fleet left, it boots the Engine out and takes
-// its unit away, so it does not come back at login. It stops no agent:
-// stop --all stands them down.
-func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up to three steps, each said before it is taken
+// before the Engine. It never stops the Engine or touches its unit, with a
+// fleet left or none. It stops no agent: stop --all stands them down.
+func Down(d paths.Dirs, o DownOptions) int {
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code
@@ -168,9 +167,6 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 	if oldJob.Installed || found.OldThere {
 		con.Change("remove %s  %s's own unit from before the Engine, so it does not load at login; the agents run on", old, project)
 	}
-	if found.Last {
-		con.Change("unload %s  no fleet is left for it, so it does not load at login", l.EngineLabel())
-	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing booted out", applyLine(names.Expand(names.Tool+" {down} --apply"))))
 	}
@@ -182,11 +178,6 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 	if oldJob.Installed || found.OldThere {
 		if err := l.Remove(ctx, old); err != nil {
 			return ui.Die("could not boot out %s: %v", old, err)
-		}
-	}
-	if found.Last {
-		if err := l.Remove(ctx, l.EngineLabel()); err != nil {
-			return ui.Die("could not boot out %s: %v", l.EngineLabel(), err)
 		}
 	}
 	return ui.End(ui.Done(project + "'s watch is down; " + names.Expand(names.Tool+" {up} --apply --watch") + " brings it back"))

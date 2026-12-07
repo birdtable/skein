@@ -41,17 +41,9 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	case !errors.Is(err, spec.ErrEngineDown):
 		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
 	}
-	l := launchd()
-	if !launchdHere || l == nil {
-		return ending.As(ending.NotReady, ui.Die("no login service runs the Engine here: run it in a terminal with %s", engineLine()))
-	}
-	label := l.EngineLabel()
-	job, err := l.State(ctx, label)
-	switch {
-	case err != nil:
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
-	case !job.Installed:
-		return ending.As(ending.NotReady, ui.Die("the Engine is not installed: %s installs it", upWatchLine()))
+	label, job, code := engineInstalled(ctx)
+	if code != 0 {
+		return code
 	}
 	runs := job.Phase == spec.PhaseRunning
 	if !runs {
@@ -61,8 +53,32 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		sayResumed(d, "would resume")
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine {start} --apply"))))
 	}
+	return startEngine(ctx, d, door, label, runs)
+}
+
+// engineInstalled is the Engine's unit and its job, with the end of a
+// command that finds no installed unit to start.
+func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
+	l := launchd()
+	if !launchdHere || l == nil {
+		return "", spec.ServiceJob{}, ending.As(ending.NotReady, ui.Die("no login service runs the Engine here: run it in a terminal with %s", engineLine()))
+	}
+	label := l.EngineLabel()
+	job, err := l.State(ctx, label)
+	switch {
+	case err != nil:
+		return "", job, ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
+	case !job.Installed:
+		return "", job, ending.As(ending.NotReady, ui.Die("the Engine is not installed: %s installs it", upWatchLine()))
+	}
+	return label, job, 0
+}
+
+// startEngine starts the unit label unless it runs, waits for the Engine's
+// socket and lists what it resumes.
+func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
 	if !runs {
-		if err := l.Start(ctx, label); err != nil {
+		if err := launchd().Start(ctx, label); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
 		}
 	}
@@ -89,8 +105,13 @@ func sayResumed(d paths.Dirs, verb string) {
 		con.Info("%s", con.Note("no fleet is handed to the Engine"))
 	}
 	for _, f := range have {
-		con.Info("%s", verb+" "+f.Name+"  "+agentNames(d, f.File))
+		sayFleet(d, verb, f.Name, f.File)
 	}
+}
+
+// sayFleet is one fleet's line: its name and its roster's agents.
+func sayFleet(d paths.Dirs, verb, name, file string) {
+	con.Info("%s", verb+" "+name+"  "+agentNames(d, file))
 }
 
 // agentNames is the agents the roster at file declares by name; a roster

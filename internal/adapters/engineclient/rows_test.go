@@ -22,6 +22,7 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
+	fake.Queue // the fleet's queue; the tests call it one at a time
 	mu         sync.Mutex
 	rows       map[string]spec.AgentState
 	orch       []spec.Orchestrator
@@ -115,6 +116,9 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
 	}
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

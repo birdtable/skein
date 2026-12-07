@@ -1,11 +1,11 @@
 // Package process is skein-engine's life: it takes the user's one engine
 // lock, opens the machine's database, owns again the fleets its list names,
-// opens the engine's door, says where it listens, runs a worker for each
-// fleet it owns, follows the list at each of the workers' readings, owning a
-// fleet put on it and letting go one taken off, answers until it is told to
-// stop, and stops cleanly, every worker ended, the socket removed and every
-// database closed. Each fleet it owns has its database open and a worker of
-// its own, so a fault in one fleet's worker ends no other.
+// opens the engine's door, records where it listens, runs a worker for each
+// fleet it owns, follows the list at each of the workers' readings, owning
+// a fleet put on it and letting go one taken off, answers until it is told
+// to stop, and stops cleanly, every worker ended, the socket removed and
+// every database closed. Each fleet it owns has its database open and a
+// worker of its own, so a fault in one fleet's worker ends no other.
 package process
 
 import (
@@ -25,8 +25,13 @@ type Config struct {
 	// Lock is the user's one engine lock, LockName in skein's state folder,
 	// taken before anything opens; "" takes none.
 	Lock string
-	// Folder is the socket's folder, absolute: door.Dir of the state folder.
+	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
+	// folder.
 	Folder string
+	// Record, when not nil, writes the socket's path where clients read it
+	// (door.Record); one that fails closes the door, and the engine does
+	// not start, since no client could find it.
+	Record func(addr string) error
 	// Listening, when not nil, is told the socket's path once it answers.
 	Listening func(addr string)
 	// Now is the clock a fleet is owned from; time.Now when nil.
@@ -114,6 +119,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now))
 	if err != nil {
 		return err
+	}
+	if c.Record != nil {
+		if err := c.Record(d.Addr()); err != nil {
+			return errors.Join(err, d.Close())
+		}
 	}
 	if c.Listening != nil {
 		c.Listening(d.Addr())

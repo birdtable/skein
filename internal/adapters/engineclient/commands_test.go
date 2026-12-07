@@ -34,13 +34,17 @@ func commandClient(t *testing.T) Client {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	return AtSocket(state)
 }
 
 // A command's Command reaches the worker of its fleet whole, its caller
 // with it, and the command reads what the worker did, not done until the
 // worker says; with no worker asking, or a fleet the engine does not own,
-// the Command is spec.ErrEngineNoWorker, and a Command with no plan is
+// the Command is spec.ErrEngineNoWorker, as is a machine Command that is not
+// the stop, and a Command with no plan is
 // refused in the engine's words, never as no worker.
 //
 // What it costs when this fails: a command that waits on a fleet nothing
@@ -58,11 +62,14 @@ func TestACommandReachesTheWorkerAndComesBackDone(t *testing.T) {
 	}
 	for name, bad := range map[string]spec.EngineCommand{
 		"not owned": {Fleet: "tidy", Command: "start", Plan: "d"},
-		"machine":   {Command: "stop", Plan: "d"},
+		"machine":   {Command: "start", Plan: "d"},
 	} {
 		if _, err := c.Apply(ctx, bad); !errors.Is(err, spec.ErrEngineNoWorker) {
 			t.Errorf("%s: %v, want no worker", name, err)
 		}
+	}
+	if got, err := c.Fleets(ctx); err != nil || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" {
+		t.Errorf("the fleets the engine owns: %+v %v, want acme", got, err)
 	}
 	if _, err := c.Apply(ctx, spec.EngineCommand{Fleet: "acme", Command: "start"}); err == nil || errors.Is(err, spec.ErrEngineNoWorker) {
 		t.Errorf("a Command with no plan: %v, want the engine's refusal", err)
