@@ -44,7 +44,7 @@ var holdsWithin = 10 * time.Second //nolint:gochecknoglobals // a test shortens 
 // stops at once each read the holds the other wrote, and neither writes
 // over the other's agent.
 func locked(path string, change func() error) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := folderOf(path); err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), holdsWithin) //nolint:forbidigo // go.concurrency.1: bounded by holdsWithin; the holds' writers take no context
@@ -230,8 +230,11 @@ func LetGo(path, agent string) error {
 	})
 }
 
+// folderOf makes the folder the holds at path live in.
+func folderOf(path string) error { return os.MkdirAll(filepath.Dir(path), 0o700) }
+
 func writeStopped(path string, holds map[string]Stop) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := folderOf(path); err != nil {
 		return err
 	}
 	b, err := json.MarshalIndent(stoppedFile{Agents: holds}, "", "  ")
