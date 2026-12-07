@@ -43,7 +43,8 @@ type Rows interface {
 	// LedgerLines writes the chain of machine, every machine's where
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
-	spec.WaitRecord // the CI waits kept (kept.go)
+	spec.LedgerRecorder // a command's or a hook's line (ledger.go)
+	spec.WaitRecord     // the CI waits kept (kept.go)
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.

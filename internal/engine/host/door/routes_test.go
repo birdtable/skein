@@ -79,6 +79,12 @@ type fleetRows struct {
 	ledger     []string
 	fault      error
 	faultAfter int
+	recorded   []string // each line recorded, "<project> <line>"
+}
+
+func (r *fleetRows) RecordLine(_ context.Context, project string, line []byte) error {
+	r.recorded = append(r.recorded, project+" "+string(line))
+	return nil
 }
 
 func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {

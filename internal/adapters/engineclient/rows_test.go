@@ -28,8 +28,17 @@ type rowsKeeper struct {
 	fake.Given // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
-	ledger []string
-	cut    error
+	ledger   []string
+	cut      error
+	recorded []string // each line recorded, "<project> <line>"
+}
+
+// RecordLine keeps the line it was sent.
+func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.recorded = append(k.recorded, project+" "+string(line))
+	return nil
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.

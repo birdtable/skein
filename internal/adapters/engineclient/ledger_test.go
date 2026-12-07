@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A fleet's ledger comes from the engine's socket whole, one machine's
+// A line sent to the socket reaches the fleet's rows. A fleet's ledger comes from the engine's socket whole, one machine's
 // where one is named; an answer cut short is an error, a fleet not owned is
 // the engine's refusal, and no engine is ErrEngineDown.
 //
@@ -44,6 +44,15 @@ func TestTheClientReadsAFleetsLedger(t *testing.T) {
 	}
 	if err := c.Ledger(t.Context(), "tidy", "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("Ledger of a fleet not owned: %v, want the engine's refusal", err)
+	}
+	if err := c.RecordLine(t.Context(), "acme", []byte(`{"action":"started"}`)); err != nil || len(k.recorded) != 1 || k.recorded[0] != `acme {"action":"started"}` {
+		t.Errorf("RecordLine: %v, the engine was sent %q", err, k.recorded)
+	}
+	if err := c.RecordLine(t.Context(), "tidy", []byte(`{}`)); !errors.Is(err, spec.ErrEngineNotOwned) {
+		t.Errorf("RecordLine for a fleet not owned: %v, want ErrEngineNotOwned", err)
+	}
+	if err := AtSocket(testkit.ShortDir(t)).RecordLine(t.Context(), "acme", []byte(`{}`)); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("RecordLine with no engine: %v, want ErrEngineDown", err)
 	}
 	k.cut = errors.New("the database is gone")
 	if err := c.Ledger(t.Context(), "acme", "", &bytes.Buffer{}); err == nil || !strings.Contains(err.Error(), "ended before its chain did") {

@@ -1,6 +1,8 @@
 package door
 
-// A fleet's ledger, read: GET LedgerPath?fleet=<project>[&machine=<name>]
+// A fleet's ledger, written and read. POST LedgerPath is one line to
+// record (spec.EngineLedgerLine), sealed and committed by the fleet's one
+// writer before it is answered, as every write of its rows is. GET LedgerPath?fleet=<project>[&machine=<name>]
 // answers the chain of the machine, or of every machine where none is
 // named, in the fleet's database, a line a row as the ledger file holds its
 // lines (Rows' LedgerLines). It reads only: the chain's check is the
@@ -10,16 +12,21 @@ package door
 // told from a whole one. A fault before any line is refused as every call's.
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// LedgerPath is the ledger's read.
+// LedgerPath is the ledger's write and read.
 const LedgerPath = spec.EngineLedgerPath
 
-// ledgerRoutes adds the ledger's read to mux, the fleets k owns.
+// ledgerRoutes adds the ledger's write and read to mux, the fleets k owns.
 func ledgerRoutes(mux *http.ServeMux, k Keeper) {
+	write(mux, k, LedgerPath, func(m *spec.EngineLedgerLine) (*int, string) { return &m.Contract, m.Project },
+		func(ctx context.Context, r Rows, m *spec.EngineLedgerLine) error {
+			return r.RecordLine(ctx, m.Project, m.Line)
+		})
 	mux.HandleFunc("GET "+LedgerPath, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		rows, err := k.Rows(q.Get(spec.EngineFleetQuery))

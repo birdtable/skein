@@ -2,6 +2,7 @@ package spec
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 )
 
@@ -23,4 +24,22 @@ const (
 // that does not answer is ErrEngineDown; an answer cut short is an error.
 type EngineLedger interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Ledger(ctx context.Context, project, machine string, w io.Writer) error
+}
+
+// EngineLedgerLine is POST EngineLedgerPath: Line, one line of the fleet
+// Project's ledger as a JSON object with no seq and no hashes, to be sealed
+// onto the chain of the machine it names.
+type EngineLedgerLine struct {
+	Contract int             `json:"contract"`
+	Project  string          `json:"project"`
+	Line     json.RawMessage `json:"line"`
+}
+
+// A LedgerRecorder keeps a ledger line: RecordLine seals line onto the
+// chain of the machine it names, in the fleet project's ledger, and returns
+// once it has committed. A line the ledger does not take is ErrRefusedRow,
+// a socket that does not answer ErrEngineDown, and a fleet the engine does
+// not own ErrEngineNotOwned; each leaves nothing written.
+type LedgerRecorder interface { //nolint:iface // port: the store and the engine's client implement it
+	RecordLine(ctx context.Context, project string, line []byte) error
 }

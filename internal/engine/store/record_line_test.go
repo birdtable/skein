@@ -1,0 +1,120 @@
+//go:build cgo
+
+package store
+
+import (
+	"encoding/json"
+	"errors"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// wholeLine is a line with every member a command or a hook can set. The
+// test fails on a field it leaves empty, so a new member is added here and
+// shown to come back.
+func wholeLine(t *testing.T) ledger.Line {
+	t.Helper()
+	exit := 2
+	at := time.Date(2026, 12, 7, 9, 0, 0, 123456789, time.UTC)
+	l := ledger.Line{
+		Schema: ledger.Schema, At: at, Project: "acme", Agent: "builder-2", Action: ledger.Started, Reason: "asked for", By: "hub",
+		Config: "c0ffee", Exit: &exit, Session: "s-1", Ticket: "acme/app#7", Minutes: 4, Fresh: true, PastLimit: true,
+		Account: "auto", HookNeeds: "node, task",
+		Take:    &ledger.Take{Job: "check", Command: "task check", Start: at, End: at.Add(time.Minute), WaitedS: 9},
+		Machine: "box", RunID: "r-1", Class: "full", Region: "eu", Tenant: "acme-co",
+	}
+	// the chain's own, which the store gives the line
+	chains := map[string]bool{"Seq": true, "PayloadDigest": true, "PrevHash": true, "Hash": true}
+	v := reflect.ValueOf(l)
+	for i := range v.NumField() {
+		if f := v.Type().Field(i); f.IsExported() && !chains[f.Name] && v.Field(i).IsZero() {
+			t.Fatalf("ledger.Line's %s is empty here: set it, so it is shown to come back", f.Name)
+		}
+	}
+	return l
+}
+
+func recordLine(t *testing.T, w *Writer, l ledger.Line) error {
+	t.Helper()
+	b, err := json.Marshal(l)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return w.RecordLine(t.Context(), "acme", b)
+}
+
+// A line recorded unsealed comes back with every member it had, sealed as
+// the next link of its machine's chain.
+//
+// What it costs when this fails: a command's line loses what it said on its
+// way into the table, or the chain does not check.
+func TestARecordedLineComesBackWhole(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	want := wholeLine(t)
+	for range 2 {
+		if err := recordLine(t, w, want); err != nil {
+			t.Fatal(err)
+		}
+	}
+	got := chainOf(t, w)
+	if len(got) != 2 {
+		t.Fatalf("%d lines, want 2", len(got))
+	}
+	for i, l := range got {
+		if l.Seq != int64(i+1) || l.Hash == "" || l.PayloadDigest == "" {
+			t.Errorf("line %d is not sealed in its place: seq %d, hash %q", i+1, l.Seq, l.Hash)
+		}
+		a, err := ledger.Payload(l)
+		if err != nil {
+			t.Fatal(err)
+		}
+		expect := want
+		expect.Seq = int64(i + 1)
+		b, err := ledger.Payload(expect)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if string(a) != string(b) {
+			t.Errorf("line %d came back as\n%s\nwant\n%s", i+1, a, b)
+		}
+	}
+}
+
+// The store takes the shapes of secrets out of a reason before it seals
+// the line, and takes no line that is sealed already, is another fleet's or
+// names no machine.
+//
+// What it costs when this fails: a token is kept in the ledger for good, or
+// one fleet's ledger holds another's line.
+func TestTheStoreRefusesALineItCannotSeal(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	token := "ghp_" + strings.Repeat("a1B2", 9)
+	l := wholeLine(t)
+	l.Reason = "pushed with " + token
+	if err := recordLine(t, w, l); err != nil {
+		t.Fatal(err)
+	}
+	for name, change := range map[string]func(*ledger.Line){
+		"sealed already": func(l *ledger.Line) { l.Seq = 7 },
+		"another fleet":  func(l *ledger.Line) { l.Project = "tidy" },
+		"no machine":     func(l *ledger.Line) { l.Machine = "" },
+		"no action":      func(l *ledger.Line) { l.Action = "" },
+	} {
+		bad := wholeLine(t)
+		change(&bad)
+		if err := recordLine(t, w, bad); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("%s: %v, want spec.ErrRefusedRow", name, err)
+		}
+	}
+	got := chainOf(t, w)
+	if len(got) != 1 || strings.Contains(got[0].Reason, token) {
+		t.Errorf("the chain holds %q, want the one line, its token taken out", said(got))
+	}
+}

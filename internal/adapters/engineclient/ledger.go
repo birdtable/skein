@@ -46,3 +46,9 @@ func (c Client) Ledger(ctx context.Context, project, machine string, w io.Writer
 	}
 	return nil
 }
+
+// RecordLine sends line, an unsealed line of the fleet project's ledger, and
+// returns once the engine has committed it (spec.LedgerRecorder).
+func (c Client) RecordLine(ctx context.Context, project string, line []byte) error {
+	return c.write(ctx, spec.EngineLedgerPath, spec.EngineLedgerLine{Contract: spec.ContractVersion, Project: project, Line: line})
+}
