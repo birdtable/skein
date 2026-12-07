@@ -1,6 +1,6 @@
-// Package ledger is runs.jsonl: one line for every action skein takes or
-// refuses, with its reason, so a night can be read back in the morning.
-// It is skein's own state, under the state folder, and never
+// Package ledger is skein's ledger: one line for every action skein takes
+// or refuses, with its reason, so a night can be read back in the morning.
+// It is kept in the Book the program wires, skein-engine's, and is never
 // the project's run log of NOW lines.
 //
 // The first "queued" line for an agent is when it first queued: the

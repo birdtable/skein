@@ -26,10 +26,9 @@ import (
 // read the same machine through observe and say the same state of every
 // agent, from the same source, save where a ticket says they still decide
 // apart (observe.Drift). Each of those is pinned here by its ticket, both
-// answers as they are, so settling one is one line. The view reads a spool
-// through its index and status the Engine's rows of the same events, so an
-// agent the hook events decide is decided by them on both sides, and the rest
-// by the same list or records.
+// answers as they are, so settling one is one line. Both read skein-engine's
+// rows of the same events, so an agent the hook events decide is decided by
+// them on both sides, and the rest by the same list or records.
 //
 // What it costs when this fails: status says an agent works while the
 // page says it stopped, or the two name different readers for one state,

@@ -1,6 +1,13 @@
 package transcript
 
-import "github.com/birdtable/skein/internal/kernel/spec"
+import (
+	"os"
+
+	"github.com/birdtable/go-files/fileid"
+
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
 
 // Reader is the spec.TranscriptReader the view and the report call, which
 // cmd/skein hands in.
@@ -43,3 +50,23 @@ func (Reader) MaxSteps() int { return MaxSteps }
 
 // MaxMessages is the package's MaxMessages.
 func (Reader) MaxMessages() int { return MaxMessages }
+
+// FileID is the file at path as the store keys it, as the cache reads its
+// own: the device and inode go-files reads from the open file, and its
+// size.
+func (Reader) FileID(path string) (transcriptfact.FileID, error) {
+	f, err := os.Open(path) //nolint:gosec // a transcript, by the path its folder listing gave
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	defer f.Close() //nolint:errcheck // read only
+	k, err := fileid.Of(f)
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	st, err := f.Stat()
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: st.Size()}, nil
+}

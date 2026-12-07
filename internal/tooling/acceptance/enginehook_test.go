@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -50,7 +51,7 @@ func asked(t *testing.T, state string) *atomic.Int32 {
 // A session's start never asks the Engine: the hook's SessionStart in an
 // agent's session gives the brief and makes no connection to something at
 // the Engine's socket, where a person's up --apply in the fleet's folder
-// asks it at once. That the hook never starts the Engine's unit is held on
+// asks it at once and, with no answer it can read, applies nothing (R4). That the hook never starts the Engine's unit is held on
 // macOS, where launchd has a stand-in (launchd_test.go).
 //
 // What it costs when this fails: the brief, under the tightest budget of
@@ -77,9 +78,9 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 	if got := n.Load(); got != 0 {
 		t.Errorf("the session's start asked the Engine %d times, want never", got)
 	}
-	if r := run("up", "--apply"); r.Code != 0 || n.Load() == 0 {
-		t.Errorf("a person's up --apply: exit %d, the Engine asked %d times, want at least once:\n%s", r.Code, n.Load(), r.Out())
-	} else if !strings.Contains(r.Out(), "Engine") {
-		t.Errorf("up --apply said nothing of the Engine that would not answer:\n%s", r.Out())
+	if r := run("up", "--apply"); r.Code != ending.Code(ending.NotReady) || n.Load() == 0 {
+		t.Errorf("a person's up --apply: exit %d, the Engine asked %d times, want not ready after at least one:\n%s", r.Code, n.Load(), r.Out())
+	} else if !strings.Contains(r.Out(), "nothing was done: the Engine's answer could not be read") {
+		t.Errorf("up --apply did not refuse on the Engine whose answer it could not read:\n%s", r.Out())
 	}
 }

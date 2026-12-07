@@ -1,14 +1,17 @@
 package acceptance
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // Through the binary: an ordinary prompt, skein's brief and a
@@ -36,17 +39,21 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
+	// the turns are rows in the machine's Engine, which does not own the fleet
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	client := engineclient.AtSocket(stateOf(env))
 	turn := func(ago time.Duration, head string) {
 		t.Helper()
 		e := spool.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: spool.TurnStart, Src: "hook",
 			Data: map[string]any{"head": head}}
-		if err := appendSpoolIn(stateOf(env), e); err != nil {
+		e.V, e.ID = spool.Version, spool.NewID(e.TS)
+		if err := client.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
 	held := func() string {
-		raw, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl"))
-		return string(raw)
+		return enginetest.Inbox(t, env, "tidy", "builder")
 	}
 	if r := run("add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
@@ -77,8 +84,8 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "with you since") || !strings.Contains(r.Out(), "until") {
 		t.Errorf("a park by an agent: exit %d:\n%s", r.Code, r.Out())
 	}
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(led), "held note") || !strings.Contains(string(led), `"action":"with-you"`) {
+	led := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(led, "held note") || !strings.Contains(led, `"action":"with-you"`) {
 		t.Errorf("no with-you line in the ledger:\n%s", led)
 	}
 

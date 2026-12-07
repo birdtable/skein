@@ -215,13 +215,19 @@ reads.
 
 **What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
-the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
+nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
-A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
-shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
+A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
+then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
 the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
+`gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
+`static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
+not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
+the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
+and everything when a file or package can't be placed.
 A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
 `ci:os` (on a drain, or beside `ci:full`), and race on every package on a drain labelled
 `ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree: race on every package too,
@@ -299,7 +305,7 @@ is lost, and R3's clean and pushed is a stand-down's, not a park's.
 
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes**, in that order, with `review_cap` counted under the cap where it is set. A check that can't be read refuses the start and says what it
-couldn't read, and while claude's session list can't be read nothing starts (B-106). A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume (B-576). The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the round lock or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held (#3594, #3595). A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it (#3475). Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted (G-630).
+couldn't read, and while claude's session list can't be read nothing starts (B-106). A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume (B-576). The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held (#3594, #3595). A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it (#3475). Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted (G-630).
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
@@ -307,10 +313,10 @@ session records when neither can be read, whichever launcher started the session
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the view read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
-then the records, then runs.jsonl's ledger for an agent no live record speaks for (B-115),
+then the records, then the ledger for an agent no live record speaks for (B-115),
 and name the source; the view's past snapshot takes each state from the hook events alone,
 the last one by then (G-636). A session with an event that has no row yet has none of its
-rows read, and an agent none from before such an event. With an Engine that does not answer,
+rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
 `status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
@@ -430,22 +436,24 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
     internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
                            an L0 leaf the parser imports
-    internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
+    internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
     internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it (B-061)
     internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
-                           or /skein:unfocus in the spool, [talk] window the default length, and
+                           or /skein:unfocus in the hook events, [talk] window the default length, and
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
-                           one place: ledger/, runs.jsonl, every action taken or refused, with
-                           its reason; spool/, spool, one locked JSON line per event, per
-                           project per day; unsent/,
+                           one place: ledger/, every action taken or refused, with
+                           its reason; spool/, an event's shape, redacted and capped, and
+                           its sending to skein-engine; it writes no day file, and reads
+                           the ones on disk for the readers still on them; unsent/,
                            a file per event with no row yet, which skein-engine takes in
                            and which keeps its session's rows from being read until then;
-                           inbox/, notes to an agent, delivered by its
-                           FileChanged hook; runlog/, the run logs on the default
+                           inbox/, notes to an agent, kept by skein-engine in its fleet's
+                           inbox table and delivered by its FileChanged hook, which watches
+                           the agent's wake file; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)

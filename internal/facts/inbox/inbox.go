@@ -174,7 +174,11 @@ func KeepBody(d paths.Dirs, project, agent, id, text string) (string, error) {
 // Post holds n for the agent in the wired Store, its text cut at MaxText
 // and on one line, and a note with no id given one for its time.
 func Post(d paths.Dirs, project, agent string, n Note) error {
-	s := store()
+	return postTo(store(), d, project, agent, n)
+}
+
+// postTo is Post into s.
+func postTo(s Store, d paths.Dirs, project, agent string, n Note) error {
 	if len(n.Text) > MaxText {
 		n.Text = n.Text[:MaxText] + "…"
 	}
@@ -355,7 +359,12 @@ func (File) TakeTo(d paths.Dirs, project, agent string, mark int) error {
 // read without taking them: 0 for no inbox. The watch reads it to tell an
 // agent idle with nothing to do from one with a note it never took.
 func Pending(d paths.Dirs, project, agent string) (int, error) {
-	notes, _, err := Held(d, project, agent)
+	return pendingIn(store(), d, project, agent)
+}
+
+// pendingIn is Pending in s.
+func pendingIn(s Store, d paths.Dirs, project, agent string) (int, error) {
+	notes, _, err := s.Held(d, project, agent, 0)
 	waiting := 0
 	for _, n := range notes {
 		if !n.Quiet {
@@ -417,6 +426,30 @@ func Wake(notes []Note) string {
 func HeldFrom(d paths.Dirs, project, agent, from string) ([]Note, error) {
 	notes, _, err := Held(d, project, agent)
 	return slices.DeleteFunc(notes, func(n Note) bool { return n.From != from || !n.FromSender() }), err
+}
+
+// Move holds the notes still held for agent from for agent to, in their
+// order, then takes them from from, and is how many moved: a renamed agent
+// keeps what was sent to it. A note handed out and not taken is held again
+// as not yet handed. A store that keeps the notes in the agent's folder
+// moved them with the folder, and finds none left to move.
+func Move(d paths.Dirs, project, from, to string) (int, error) {
+	return moveIn(store(), d, project, from, to)
+}
+
+// moveIn is Move in s.
+func moveIn(s Store, d paths.Dirs, project, from, to string) (int, error) {
+	notes, mark, err := s.Held(d, project, from, 0)
+	if err != nil || len(notes) == 0 {
+		return 0, err
+	}
+	for _, n := range notes {
+		n.Redelivered = false
+		if err := s.Post(d, project, to, n); err != nil {
+			return 0, err
+		}
+	}
+	return len(notes), s.TakeTo(d, project, from, mark)
 }
 
 // Replace withdraws the notes held for agent that n's sender sent about

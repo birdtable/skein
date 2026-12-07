@@ -93,6 +93,17 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 }
 
+// ledgerRecords sends the ledger's lines, each one recorded.
+func ledgerRecords(state string) spec.LedgerRecorder {
+	return linked(edges.WrapLedgerRecorder(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
+
+// ledgerReads reads the ledger, recorded where a read fails: a watch reads
+// every two seconds.
+func ledgerReads(state string) spec.EngineLedger {
+	return linked(edges.WrapEngineLedgerPolled(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
+
 // linked is a wrapper of a client of the engine's socket, as its edges.Wrap
 // returned it: init registered the engine door's row, which Register takes
 // again, so err is nil.
@@ -101,4 +112,11 @@ func linked[P any](w P, err error) P {
 		panic(err)
 	}
 	return w
+}
+
+// inboxRows is the fleets' inbox tables, through skein-engine's socket for
+// the state folder state, each note held, handed or dropped recorded, and
+// each read that fails.
+func inboxRows(state, _ string) (spec.InboxRows, error) {
+	return edges.WrapInboxRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 }

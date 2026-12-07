@@ -35,7 +35,7 @@ func agentStopDoor(asked string, closed func() (spec.EngineApplied, bool)) *fake
 // session the ask asked. The command waits and reads only: it never
 // closes a session, not where the close goes unanswered (not ready, with
 // the line that stops it again), and an R3 refusal keeps today's words
-// and exit. With no worker the command stops it itself, as today.
+// and exit. With no worker it refuses; with the Engine down the command stops it itself, starting none.
 //
 // What it costs when this fails: a close from the command racing the
 // worker's rounds, or a close that lands on a session the stop never
@@ -83,8 +83,8 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 		t.Errorf("no worker: exit %d, want a refusal\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{applyErr: spec.ErrEngineDown})
-	if code != 0 || !strings.Contains(out, "builder is not running") {
-		t.Errorf("no Engine: exit %d\n%s", code, out)
+	if code != 0 || !strings.Contains(out, "builder is not running") || !strings.Contains(out, "starts no Engine") {
+		t.Errorf("no Engine: exit %d, want the command's own stop\n%s", code, out)
 	}
 	if closes() != 0 {
 		t.Errorf("the command closed %d sessions, want none", closes())

@@ -32,9 +32,6 @@ type Deliverer struct {
 	// Inbox is where a note waits for an agent; a nudger as well, for the
 	// retry.
 	Inbox spec.Inbox
-	// Held keeps each note put into the inbox in the fleet's database as
-	// well, until the agent's session takes it; nil keeps it in Inbox alone.
-	Held spec.InboxRows
 	// Agents are the fleet's agent_state rows, by agent.
 	Agents func(ctx context.Context) ([]spec.AgentState, error)
 	// Messages and Timers are the fleet's rows, through its one writer.
@@ -75,11 +72,6 @@ func (d Deliverer) Deliver(ctx context.Context, m spec.HostMessage) (spec.HostMe
 	note := spec.InboxNote{ID: m.ID, At: m.At, From: m.From, Text: m.Text, Ticket: m.Ticket}
 	if err := d.Inbox.Post(d.State, d.Project, m.To, note); err != nil {
 		return m, fmt.Errorf("put the message into %s's inbox: %w", m.To, err)
-	}
-	if d.Held != nil {
-		if err := d.Held.HoldNote(ctx, spec.HeldNote{Project: d.Project, Machine: d.Machine, Agent: m.To, InboxNote: note}); err != nil {
-			return m, fmt.Errorf("the message is in %s's inbox, and is not held in the fleet's: %w", m.To, err)
-		}
 	}
 	switch {
 	case !found:

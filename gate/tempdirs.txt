@@ -12,7 +12,6 @@
 # (lower or remove the row in the change that removes the calls).
 1 cmd/skein/wire_claude_test.go
 2 cmd/skein/wire_dirs_test.go
-1 cmd/skein/wire_ledger_test.go
 1 internal/accounts/fixture_test.go
 3 internal/accounts/homediff_test.go
 7 internal/accounts/homes_test.go link
@@ -191,12 +190,8 @@
 4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
-1 internal/facts/ledger/process_test.go
-1 internal/facts/ledger/read_cache_test.go
-1 internal/facts/ledger/read_test.go
 1 internal/facts/ledger/runbook_test.go
 3 internal/facts/ledger/runlog_test.go
-2 internal/facts/ledger/since_test.go
 5 internal/facts/runlog/git_test.go
 3 internal/facts/spool/append_test.go link
 1 internal/facts/spool/blob_move_test.go
@@ -230,11 +225,9 @@
 1 internal/phase/phase_test.go
 1 internal/plan/asleep_test.go
 1 internal/plan/mark_test.go
-1 internal/plan/newlines_test.go
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
 2 internal/plan/stopped_test.go
-1 internal/plan/watchlock_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
 1 internal/report/report_test.go

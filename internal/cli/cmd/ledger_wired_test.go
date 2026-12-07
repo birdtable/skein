@@ -2,5 +2,7 @@ package cmd
 
 import "github.com/birdtable/skein/internal/facts/ledger"
 
-// the tests keep the ledger in the file, as the program is wired
-func init() { ledger.Use(ledger.File{}) } //nolint:gochecknoinits // the Book of this test binary, wired once
+// kept is this test binary's ledger, in memory, the Book's fake.
+var kept = &ledger.Memory{} //nolint:gochecknoglobals // the Book of this test binary, wired once
+
+func init() { ledger.Use(kept) } //nolint:gochecknoinits // the Book of this test binary, wired once

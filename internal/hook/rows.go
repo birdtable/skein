@@ -1,9 +1,10 @@
 package hook
 
-// A recorded event is a row too: it goes to the spool and to the fleet's
-// database. skein-engine writes the rows of a question it answers itself, and
-// a hook sends the engine the rows of what it records. A session's start never
-// asks it, so as not to hold its brief: the entry beside it sends its row.
+// A recorded event is a row of the fleet's database, kept as an unsent file
+// until it is one. skein-engine writes the rows of a question it answers
+// itself, and a hook sends the engine the rows of what it records. A session's
+// start never asks it, so as not to hold its brief: the engine takes its file
+// in.
 
 import (
 	"context"
@@ -60,30 +61,11 @@ func (d Deps) sendsRows() Deps {
 	return d
 }
 
-// sendsStart sends the engine the row of the session's start, where it takes
-// events. A send that fails keeps the start's unsent file.
-func (d Deps) sendsStart(in spec.Event) {
-	events, ok := d.Engine.(spec.EngineEvents)
-	if !ok {
-		return
-	}
-	e, err := spool.Held(hooks.StartEvent(in, d.Deps))
-	if err != nil {
-		return
-	}
-	sent, _ := hooks.HoldUnsent(d.Dirs.State, e) //nolint:errcheck // fails open (R9): the line is in the spool
-	ctx, cancel := context.WithTimeout(d.ctx(), rowWait)
-	defer cancel()
-	if events.PutEvent(ctx, e, nil) == nil {
-		sent()
-	}
-}
-
 // RecordsInto is d with each event it records given to put as well, the
-// same event as the spool's line, id and all. put runs under ctx's values
-// and not its end, so the event of a question given up on is still kept. An
-// event the spool refuses is not put. Each has an unsent file from before it
-// is put until put has written it.
+// same event as the one kept, id and all. put runs under ctx's values and not
+// its end, so the event of a question given up on is still sent. An event the
+// record refuses is not put. Each has an unsent file from before it is put
+// until put has written it.
 func (d Deps) RecordsInto(ctx context.Context, put func(context.Context, spec.SpoolEvent, []byte) error) Deps {
 	record := d.Record
 	if record == nil || put == nil {

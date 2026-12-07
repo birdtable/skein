@@ -1,0 +1,3 @@
+kind: Added
+body: "- As skein-engine starts again, each fleet it runs gets a ledger line saying from when to when the Engine was down."
+time: 2026-12-07T14:45:00.000000Z

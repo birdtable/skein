@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -46,11 +47,10 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if r := run("release", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
 		t.Fatalf("release with nothing held: exit %d:\n%s", r.Code, r.Out())
 	}
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")
 	if r := run("send", "builder", "ticket 41 is yours"); r.Code != 0 || !strings.Contains(r.Out(), "would post") || !strings.Contains(r.Out(), "builder") {
 		t.Fatalf("a dry send: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(inbox); err == nil || strings.Contains(calls(t, env), "new-session") {
+	if enginetest.Inbox(t, env, "tidy", "builder") != "" || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry send changed something:\n%s", calls(t, env))
 	}
 
@@ -100,12 +100,12 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 // that names its session, so the work goes on that session.
 func wokenLedger(t *testing.T, env map[string]string) {
 	t.Helper()
-	ledger, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(ledger), `"action":"sent"`) || strings.Contains(string(ledger), "ticket 41") {
+	ledger := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(ledger, `"action":"sent"`) || strings.Contains(ledger, "ticket 41") {
 		t.Errorf("the ledger holds no sent line, or the note's text:\n%s", ledger)
 	}
-	if !regexp.MustCompile(`"action":"sent".*"ticket":"me/tidy#41"`).Match(ledger) ||
-		!regexp.MustCompile(`"action":"started".*"session":"[0-9a-f-]{36}"`).Match(ledger) {
+	if !regexp.MustCompile(`"action":"sent".*"ticket":"me/tidy#41"`).MatchString(ledger) ||
+		!regexp.MustCompile(`"action":"started".*"session":"[0-9a-f-]{36}"`).MatchString(ledger) {
 		t.Errorf("the ledger names no ticket for the note, or no session for its start:\n%s", ledger)
 	}
 }

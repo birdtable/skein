@@ -64,6 +64,9 @@ type Config struct {
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
+	// Down writes each owned fleet's line for the time the engine was down,
+	// as it starts again; nil writes none.
+	Down DownLine
 	// Registered is whether this machine has set the fleet up, which has a
 	// database made for it on its first question; nil has none registered.
 	Registered func(fleet string) (bool, error)
@@ -73,14 +76,15 @@ type Config struct {
 	// clock fires.
 	Say func(format string, a ...any)
 	// Machine, State and Inbox are the Host's: this machine's name, which a
-	// decision's record gives too, skein's state folder and the agents'
-	// inboxes in it. With all three and
+	// decision's record gives too, skein's state folder, and the agents'
+	// inboxes over a fleet's inbox table, nil where its database keeps
+	// none. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
 	Machine string
 	State   string
-	Inbox   spec.Inbox
+	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
 	// TakeIn, when not nil, gives put each event whose row was not written
 	// where it happened, and forgets the ones put takes (unsent.go).
@@ -128,6 +132,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
+	fl.saysDown(ctx, c, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)

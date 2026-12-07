@@ -7,15 +7,13 @@ package read
 import (
 	"errors"
 	"fmt"
-	"os"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/birdtable/go-files/fileid"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -323,7 +321,9 @@ func (p *project) plan(ag *agent) []job {
 	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
-		sweep(fileIDs(mains, subs), dirs)
+		if ids, whole := fileIDs(mains, subs); whole {
+			sweep(ids, dirs)
+		}
 		end()
 	}
 	mains = slices.DeleteFunc(mains, func(f tfile) bool { return p.others[strings.TrimSuffix(filepath.Base(f.path), ".jsonl")] })
@@ -580,30 +580,31 @@ func refBase(name string) (string, bool) {
 }
 
 // fileIDs are the files' keys in the store, as go-files reads each one's
-// device and inode; one that will not open is left out.
-func fileIDs(lists ...[]tfile) []transcriptfact.FileID {
+// device and inode, and whether every file there was read: one gone since
+// its listing is left out, and one that will not open for any other reason
+// makes the list not whole, so nothing is swept on it, since a file not
+// read is not a file gone.
+func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
 	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, f := range l {
-			if id, err := fileID(f); err == nil {
+			id, err := fileID(f)
+			switch {
+			case err == nil:
 				out = append(out, id)
+			case !errors.Is(err, fs.ErrNotExist):
+				return nil, false
 			}
 		}
 	}
-	return out
+	return out, true
 }
 
-// fileID is f's key: its device and inode, read from the open file, and
-// its size as it was listed.
+// fileID is f's key as the wired transcript reader reads it.
 func fileID(f tfile) (transcriptfact.FileID, error) {
-	h, err := os.Open(f.path)
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
-	defer h.Close() //nolint:errcheck // read only
-	k, err := fileid.Of(h)
-	if err != nil {
-		return transcriptfact.FileID{}, err
-	}
-	return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: f.info.Size()}, nil
+	return rd.FileID(f.path)
 }

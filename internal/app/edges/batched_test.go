@@ -8,9 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 type rowsOf []spec.SpoolEvent
@@ -20,17 +18,16 @@ func (r *rowsOf) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) e
 	return nil
 }
 
-// What the machine's database is sent of a call is redacted as the spool's
-// line is: a URL's password and query never reach the row.
+// What the machine's database is sent of a call is redacted as any record
+// is: a URL's password and query never reach the row.
 //
 // What it costs when this fails: a credential in a URL is kept in the
 // database for good.
 func TestARecordedCallIsRedactedBeforeItIsSent(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: isolate.TempDir(t)}
 	var rows rowsOf
 	b := &spool.Batch{To: &rows}
-	r := &edges.Recorder{Append: func(e spec.SpoolEvent) error { return b.AppendMachine(t.Context(), d, e) }}
+	r := &edges.Recorder{Append: func(e spec.SpoolEvent) error { return b.Add(t.Context(), e) }}
 	if err := r.Call("ntfy", "send", "https://hub:hunter2@example.com/topic?auth=sesame", func() (edges.Sent, error) { return edges.Sent{}, nil }); err != nil {
 		t.Fatal(err)
 	}

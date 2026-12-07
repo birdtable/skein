@@ -15,13 +15,13 @@ import (
 )
 
 // Deps are what a round reaches: the clock, the operator's channel, the
-// agents' inboxes, the spool, the record of CI waits, and the fleet's
+// agents' inboxes, the events' record, the record of CI waits, and the fleet's
 // notices with the roster's [notify], which remember who was told and
 // route a finding to a person.
 type Deps struct {
 	Now      func() time.Time
 	Notifier spec.Notifier
-	// Dirs is skein's folders, which hold the agents' inboxes and the spool.
+	// Dirs is skein's folders, which hold the agents' inboxes and the unsent events.
 	Dirs paths.Dirs
 	// Waits is the record a told wait is removed from.
 	Waits  spec.WaitRecord
@@ -36,9 +36,9 @@ type Deps struct {
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
-// finding's note posted to its lead's inbox (spec.WiredInbox), and its line
-// appended to the spool and given to events as well (spec.SpoolAppend), nil
-// events giving it none; each is refused by name where nothing is wired.
+// finding's note posted to its lead's inbox (spec.WiredInbox), and its event
+// recorded and given to events (spec.SpoolAppend), nil events leaving it
+// unsent; each is refused by name where nothing is wired.
 // This package imports neither store.
 func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
 	d.Post = func(dirs paths.Dirs, project, agent string, n spec.InboxNote) error {
@@ -61,7 +61,7 @@ type Sent struct {
 
 // Logged is the To of a notice kept as a record and posted to no one: a
 // note held asks nothing of its lead or its sender, since skein delivers it
-// itself, so it is a line in the spool's record, which status and the
+// itself, so it is an event in the record, which status and the
 // morning report read, and never a hook message that forces a turn.
 const Logged = "the record"
 

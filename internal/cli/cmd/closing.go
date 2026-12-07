@@ -5,8 +5,10 @@ package cmd
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -26,6 +28,7 @@ func closed(e ui.Ending) int {
 func applied(a spec.EngineApplied) int {
 	last := ""
 	var words *ui.Ending
+	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
 	for _, x := range a.Actions {
 		if word, ok := strings.CutPrefix(x.Action, closingMark); ok {
 			what, next, _ := strings.Cut(x.Reason, "\n")
@@ -41,8 +44,10 @@ func applied(a spec.EngineApplied) int {
 			con.Info("%s", con.Note(line))
 			continue
 		}
-		ui.Warn("%s", line)
 		last = line
+		if !worded || !enginecmd.Queue(x) { // the closing words count a queue, as the command's own do
+			ui.Warn("%s", line)
+		}
 	}
 	if words != nil {
 		con.Info("%s", con.Note("the Engine's worker applied it"))
