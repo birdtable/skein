@@ -94,7 +94,8 @@ func TestTheClockFiresEachTimerByItsKind(t *testing.T) {
 	fl.dbs["acme"] = db
 	var lines []string
 	h := &holder{}
-	c := &clock{machine: "box", state: "/state", now: func() time.Time { return now }, said: map[string]bool{}, told: map[string]bool{}, tells: map[string]bool{},
+	c := &clock{machine: "box", state: "/state", inbox: func(spec.InboxRows) spec.Inbox { return nil }, now: func() time.Time { return now },
+		said: map[string]bool{}, told: map[string]bool{}, tells: map[string]bool{},
 		say: func(format string, a ...any) { lines = append(lines, fmt.Sprintf(format, a...)) }, fires: map[string]TimerHandler{spec.TimerWake: Hand(h)}}
 
 	c.fire(t.Context(), fl)
