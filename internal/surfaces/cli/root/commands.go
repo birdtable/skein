@@ -1032,13 +1032,14 @@ func restoreCmd() *cobra.Command {
 	var o cmd.RestoreOptions
 	c := withApply(&cobra.Command{
 		Use:    names.Restore,
-		Short:  "Restore the fleet's database from its newest backup",
+		Short:  "Restore a database from its newest backup",
 		Hidden: true,
 		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
 keeps the one it replaced beside it. The folder is --from, or [backup] to in
 machine.toml. The plan names the backup, its age and how many ledger lines were
 written since. After the restore the ledger's chain is checked. Only a person
-applies it.
+applies it. --machine restores the machine's own database instead, which holds
+no ledger.
 
   skein {restore} --from ~/backups
   skein {restore} --from ~/backups --apply`),
@@ -1050,6 +1051,7 @@ applies it.
 	}, "Restore it (default: say what would be restored)")
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
+	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
 	return c
 }
 

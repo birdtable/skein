@@ -35,6 +35,22 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 	return store.OpenFleetWriter(ctx, b.dirs, name)
 }
 
+// restoreMachine is Restore of the machine's database.
+func (b databases) restoreMachine(ctx context.Context, backup string) (string, error) {
+	found, err := store.Backups(filepath.Dir(backup), "machine")
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(found, func(f store.BackupFile) bool { return f.Path == backup }) {
+		return "", fmt.Errorf("%s is no backup of the machine's database", backup)
+	}
+	path, err := b.dirs.MachineDatabase()
+	if err != nil {
+		return "", err
+	}
+	return store.Restore(ctx, backup, path, time.Now())
+}
+
 // Copy backs db up into folder under name, keeping the newest keep.
 func (databases) Copy(ctx context.Context, db io.Closer, folder, name string, keep int) (string, error) {
 	b, ok := db.(store.Backer)
@@ -58,8 +74,12 @@ func (databases) Last(folder, name string) (string, time.Time, error) {
 }
 
 // Restore puts backup, which must be one of the fleet name's own, in the
-// place of its closed database, and writes the gap in its ledger.
+// place of its closed database, and writes the gap in its ledger. The name ""
+// is the machine's database, which holds no ledger.
 func (b databases) Restore(ctx context.Context, name, backup string) (string, error) {
+	if name == "" {
+		return b.restoreMachine(ctx, backup)
+	}
 	found, err := store.Backups(filepath.Dir(backup), "fleet-"+name)
 	if err != nil {
 		return "", err
