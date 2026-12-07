@@ -61,9 +61,10 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 }
 
 // The whole way an agent's state takes, with nothing faked on it but tmux
-// and claude: a person's up --apply has the running skein-engine own the
-// fleet, the Engine runs the fleet's worker, the skein beside it, whose
-// round reads builder running and sends its row over the socket, and the
+// and claude: a person's up --apply starts builder in its one round, the
+// running skein-engine is told to own the fleet, as up --apply --watch's
+// hand-over has it, the Engine runs the fleet's worker, the skein beside
+// it, whose round reads builder running and sends its row over the socket, and the
 // Engine's one writer commits it into the fleet's database, where it is
 // read once the Engine has stopped.
 //
@@ -89,6 +90,9 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	machine := spool.LocalMachine()
 	for {
