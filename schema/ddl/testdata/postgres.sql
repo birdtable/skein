@@ -213,8 +213,9 @@ CREATE TABLE decisions (
 );
 
 CREATE TABLE events (
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  id TEXT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   at BIGINT NOT NULL,
   session_id TEXT,
   step_id TEXT,
@@ -227,7 +228,17 @@ CREATE TABLE events (
   hook_name TEXT,
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
-  PRIMARY KEY (source_id, at_offset)
+  machine TEXT,
+  cwd TEXT,
+  start_id TEXT,
+  instance_of TEXT,
+  runtime TEXT,
+  runtime_version TEXT,
+  pid BIGINT,
+  pid_start TEXT,
+  data_digest TEXT,
+  data_bytes BIGINT CHECK (data_bytes >= 0),
+  PRIMARY KEY (id)
 );
 
 CREATE TABLE facts (
@@ -326,8 +337,8 @@ CREATE TABLE ledger (
   class TEXT NOT NULL DEFAULT 'full' CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region TEXT,
   tenant TEXT,
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
 

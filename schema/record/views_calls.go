@@ -45,7 +45,7 @@ SELECT c.id AS call_id, c.model, c.at, CASE WHEN p.from_day IS NULL THEN 0 ELSE 
         + c.cache_5m * p.per_mtok_cache_5m + c.cache_1h * p.per_mtok_cache_1h) / 1e6
         + c.web_searches * coalesce(p.per_search, 0) AS cost
   FROM tiers c LEFT JOIN pd p ON p.model = c.model
-   AND p.from_epoch_day = (SELECT max(from_epoch_day) FROM pd WHERE model = c.model AND from_epoch_day <= c.at / ` + dayMs + `)`,
+   AND p.from_epoch_day = (SELECT max(from_epoch_day) FROM pd WHERE model = c.model AND from_epoch_day <= {ms:c.at} / ` + dayMs + `)`,
 		Reads:   []string{"api_calls", "prices"},
 		Returns: []string{"call_id", "model", "at", "priced", "currency", "cost"},
 	})

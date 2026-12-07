@@ -63,7 +63,7 @@ type Log interface {
 // does changes anything on it.
 type Host interface {
 	Records
-	Sessions
+	Runs
 	// Pick is the account a start pinned to pin runs on.
 	Pick(pin string) (spec.Account, error)
 	// Boot is when the machine booted, nil where unread, and what of the
@@ -77,8 +77,6 @@ type Records interface {
 	// Instance is a running name the roster does not declare, where it is an
 	// instance of a declared kind.
 	Instance(name string) (plan.Agent, bool)
-	// HoldStopped marks each of the crew's agents a stop holds down.
-	HoldStopped() error
 	// Launched is the session id skein minted at the agent's last start.
 	Launched(agent string) (string, error)
 	StandDown(agent string) (StandDown, error)
@@ -87,8 +85,8 @@ type Records interface {
 	Log() (Log, error)
 }
 
-// Sessions are what the runtime holds of the agents' sessions.
-type Sessions interface {
+// Runs are what the runtime holds of the agents' sessions.
+type Runs interface {
 	// Listing reads the runtime's sessions and each roster agent's state,
 	// an agent with no record from its pane, as observed holds it. listErr is
 	// the launcher's, listing what it holds.
@@ -126,7 +124,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 		c.Agents = append(c.Agents, c.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
 			OnDemand: a.OnDemand(), Adopted: err == nil && b.Adopted}, b, err)))
 	}
-	if err := h.HoldStopped(); err != nil {
+	if err := c.HoldStopped(); err != nil { //nolint:contextcheck // the sweep under it bounds its own ticket reads
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
 	held, listErr := c.Held(ctx)

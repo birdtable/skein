@@ -45,8 +45,6 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 		Effective: config.Effective{Project: project, Agent: name, Kind: m[1]}}, true
 }
 
-func (r reading) HoldStopped() error { return r.fl.holdStopped() }
-
 // Listing is the status report's reading, kept on the fleet for what asks
 // it after the read.
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {

@@ -40,7 +40,7 @@ const civil = `c AS (SELECT id, session_id, seq, step_id AS prompt_id, at, model
                 {jsonint:native:cache_5m} AS cache_5m, {jsonint:native:cache_1h} AS cache_1h,
                 coalesce({jsonint:native:web_searches}, 0) AS web_searches, source_id, at_offset
            FROM api_calls),
-     days     AS (SELECT c.*, at / 86400000 + 719468 AS z, at / 1000 % 86400 AS secs FROM c),
+     days     AS (SELECT c.*, {ms:at} / 86400000 + 719468 AS z, {ms:at} / 1000 % 86400 AS secs FROM c),
      eras     AS (SELECT days.*, z / 146097 AS era, z - z / 146097 * 146097 AS doe FROM days),
      years    AS (SELECT eras.*, (doe - doe / 1460 + doe / 36524 - doe / 146096) / 365 AS yoe FROM eras),
      yeardays AS (SELECT years.*, doe - (365 * yoe + yoe / 4 - yoe / 100) AS doy FROM years),
@@ -133,13 +133,13 @@ SELECT session_id, ticket, how, depth FROM (
  WHERE NOT EXISTS (
    SELECT 1 FROM work x
     WHERE x.session_id = w.session_id AND c.at >= x.from_at AND (x.to_at IS NULL OR c.at < x.to_at)
-      AND (` + rank("x") + `, -x.from_at, x.source_id, x.at_offset)
-        < (` + rank("w") + `, -w.from_at, w.source_id, w.at_offset))
+      AND (` + rank("x") + `, -{ms:x.from_at}, x.source_id, x.at_offset)
+        < (` + rank("w") + `, -{ms:w.from_at}, w.source_id, w.at_offset))
    AND NOT EXISTS (
    SELECT 1 FROM now_work x
     WHERE x.session_id = w.session_id AND c.at >= x.from_at AND (x.to_at IS NULL OR c.at < x.to_at)
-      AND (3, -x.from_at, x.source_id, x.at_offset)
-        < (` + rank("w") + `, -w.from_at, w.source_id, w.at_offset))
+      AND (3, -{ms:x.from_at}, x.source_id, x.at_offset)
+        < (` + rank("w") + `, -{ms:w.from_at}, w.source_id, w.at_offset))
 UNION ALL
 SELECT c.id, st.ticket, st.how, st.depth
   FROM subagent_ticket_v st JOIN api_calls c ON c.session_id = st.session_id
