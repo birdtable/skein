@@ -29,8 +29,12 @@ type Fleets struct {
 	open  func(name string) (FleetDatabase, error)
 	dbs   map[string]FleetDatabase
 	sends spec.SendLog // the machine's database; set before the door opens
-	keep  func(spec.Fleet) error
-	drop  func(name string) error
+	// decide answers a hook's question and host is the machine its record
+	// names; both set before the door opens.
+	decide Decide
+	host   string
+	keep   func(spec.Fleet) error
+	drop   func(name string) error
 	// unread is whether the list could not be read when last followed, and
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool

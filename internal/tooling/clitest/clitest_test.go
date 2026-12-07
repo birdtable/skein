@@ -96,6 +96,7 @@ func TestARunsGitDoesNotFollowTheHostsInsteadOf(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	buildFirst(t)
 	t.Setenv("HOME", host)
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(host, "xdg"))
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(host, "global"))
@@ -118,12 +119,23 @@ func TestARunsGitDoesNotFollowTheHostsInsteadOf(t *testing.T) {
 	}
 }
 
+// buildFirst builds what a case's first run builds, skein and the stand-ins,
+// for a case that then changes a variable a build reads: each is built once a
+// process, so a build that failed under the case's value would fail every case
+// after it.
+func buildFirst(t *testing.T) {
+	t.Helper()
+	Binary(t)
+	Claude(t)
+}
+
 // A run is handed no variable naming a build cache, whatever the test
 // process has, and a case's own still reaches it.
 //
 // What it costs when this fails: every doctor in the suite walks the
 // machine's own Go caches, seconds each, and reads outside its case.
 func TestARunIsHandedNoCacheOfTheMachines(t *testing.T) { //nolint:paralleltest // it sets this process's variables
+	buildFirst(t)
 	for _, k := range cacheKeys() {
 		t.Setenv(k, "/machine/"+k)
 	}

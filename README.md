@@ -389,6 +389,21 @@ required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot
 written, and both keys are part of each agent's configuration version. Nothing deletes or
 rewrites content by them yet.
 
+`anchor` sends the head of this machine's [ledger chain](docs/ledger-chain.md#anchors)
+somewhere skein cannot rewrite it:
+
+```
+# skein.toml
+[record]
+anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
+```
+
+`to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
+query, or the full path of a folder each receipt is written to once. `every` is an hour when
+unset. Unset, nothing is sent. Today the chain skein-engine keeps gets a line when the machine
+that orchestrates the fleet is first recorded or changes, not for the actions in the local
+ledger file.
+
 ## Permissions
 
 Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of

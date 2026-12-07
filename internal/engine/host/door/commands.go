@@ -110,7 +110,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 		}
 	})
 	mux.HandleFunc("GET "+PendingPath, func(w http.ResponseWriter, r *http.Request) {
-		cmd, ok := c.next(r, r.URL.Query().Get("fleet"))
+		cmd, ok := c.next(r, r.URL.Query().Get(spec.EngineFleetQuery))
 		if !ok {
 			w.WriteHeader(http.StatusNoContent)
 			return

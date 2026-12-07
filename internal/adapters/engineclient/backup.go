@@ -36,7 +36,7 @@ func (c Client) Backup(ctx context.Context, folder string, keep int) ([]spec.Dat
 		return nil, err
 	}
 	slow := c
-	slow.http = &http.Client{Transport: c.http.Transport, Timeout: BackupTimeout}
+	slow.timeout = BackupTimeout
 	var out spec.EngineBackedUp
 	if err := slow.call(ctx, http.MethodPost, spec.EngineBackupPath, body, &out); err != nil {
 		return nil, err
