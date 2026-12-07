@@ -81,8 +81,8 @@ func TestASessionWithAnUnsentEventHasNoRowsRead(t *testing.T) {
 func TestAnOlderSessionDoesNotSpeakForOneWithNoRow(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
-	row := func(agent, session string, min int) spec.LastHook {
-		return spec.LastHook{Agent: agent, Session: session, At: at.Add(time.Duration(min) * time.Minute)}
+	row := func(agent, session string, minute int) spec.LastHook {
+		return spec.LastHook{Agent: agent, Session: session, At: at.Add(time.Duration(minute) * time.Minute)}
 	}
 	state := isolate.TempDir(t)
 	for _, e := range []spec.SpoolEvent{
