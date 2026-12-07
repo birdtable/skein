@@ -150,7 +150,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 func (c *Crew) markFromLog(w *plan.World, h Records) {
 	log, err := h.Log()
 	if err != nil {
-		w.NoLedger = err.Error()
+		w.NoLedger, w.LedgerLater = err.Error(), c.LedgerLater
 		return
 	}
 	w.Since = log.QueuedSince()
