@@ -28,7 +28,7 @@ const referencesFile = "../../../schema/ddl/testdata/references.sql"
 // extensions neither downloaded nor loaded.
 func recordDB(t *testing.T) *sql.DB {
 	t.Helper()
-	db, err := connect(isolate.TempDir(t) + "/record.duckdb")
+	db, err := connect(t.Context(), isolate.TempDir(t)+"/record.duckdb")
 	if err != nil {
 		t.Fatal(err)
 	}
