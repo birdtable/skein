@@ -15,19 +15,22 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
-	mu   sync.Mutex
-	rows map[string]spec.AgentState
-	orch []spec.Orchestrator
+	mu         sync.Mutex
+	rows       map[string]spec.AgentState
+	orch       []spec.Orchestrator
+	fake.Given // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
 	cut    error
+	events []spec.EngineEvent
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.

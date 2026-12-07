@@ -17,9 +17,11 @@ type FleetDatabase interface {
 }
 
 // A MachineDatabase is the machine's open database: the count of the sends
-// its agents make, through its one writer, and its Close.
+// its agents make and what they and its jobs hold of the things it shares,
+// through its one writer, and its Close.
 type MachineDatabase interface {
 	spec.SendLog
+	spec.MachineRoom
 	io.Closer
 }
 

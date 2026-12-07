@@ -57,3 +57,10 @@ func Listed(list spec.FleetList, f spec.Fleet) (bool, error) {
 	have, err := list.Read()
 	return slices.ContainsFunc(have, f.Same), err
 }
+
+// OnList is whether the fleet named project is on list, so the Engine's
+// worker runs its rounds; false where list can't be read.
+func OnList(list spec.FleetList, project string) bool {
+	have, err := list.Read()
+	return err == nil && slices.ContainsFunc(have, func(f spec.Fleet) bool { return f.Name == project })
+}
