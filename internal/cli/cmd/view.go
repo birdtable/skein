@@ -13,8 +13,6 @@ import (
 	"os/signal"
 	"path/filepath"
 
-	"github.com/birdtable/go-socket/listen"
-
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -116,7 +114,7 @@ func viewScope(d paths.Dirs, o ViewOptions) (viewAt, int) {
 
 // serveWeb serves Skein Web at at until ctx ends or an interrupt comes, on
 // ls where launchd handed one, else listening on at.listen.
-func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls []*listen.Listener) int {
+func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls view.Handed) int {
 	cfg, err := read.Default(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
