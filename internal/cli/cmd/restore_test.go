@@ -2,10 +2,12 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -19,11 +21,12 @@ import (
 type fakeRestores struct {
 	asked []string
 	lines string
+	fails error
 }
 
 func (f *fakeRestores) Restore(_ context.Context, name, backup string) (string, error) {
 	f.asked = append(f.asked, name+" "+backup)
-	return "/state/replaced", nil
+	return "/state/replaced", f.fails
 }
 
 func (f *fakeRestores) Ledger(_ context.Context, _, _ string, w io.Writer) error {
@@ -74,8 +77,14 @@ func TestRestorePlansThenAsksTheEngine(t *testing.T) {
 		t.Fatalf("--apply asked %v:\n%s", engine.asked, out)
 	}
 	says(t, "the restore", out, "/state/replaced")
+	engine.fails = errors.New("restored, but the ledger has no line for the gap")
+	out, code = run(RestoreOptions{})
+	if code == 0 || strings.Contains(out, "not restored") {
+		t.Fatalf("a restore that did not finish: code %d:\n%s", code, out)
+	}
+	says(t, "a restore that did not finish", out, "did not finish", "no line for the gap")
 	t.Setenv("SKEIN_AGENT", "builder-2")
-	if out, code = run(RestoreOptions{}); code != ending.Code(ending.Refused) || len(engine.asked) != 1 {
+	if out, code = run(RestoreOptions{}); code != ending.Code(ending.Refused) || len(engine.asked) != 2 {
 		t.Fatalf("an agent's --apply: code %d, asked %v:\n%s", code, engine.asked, out)
 	}
 }

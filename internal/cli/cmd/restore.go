@@ -108,7 +108,7 @@ func saySince(ctx context.Context, door spec.EngineLedger, project string, taken
 func restored(ctx context.Context, d paths.Dirs, project, backup string) int {
 	kept, err := EngineRestores(d.State).Restore(ctx, project, backup)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("%s's database was not restored: %v", project, err))
+		return ending.As(ending.Failed, ui.Die("the restore of %s's database did not finish: %v", project, err))
 	}
 	if kept != "" {
 		con.Info("the replaced database is kept at %s", ui.Name(kept))
