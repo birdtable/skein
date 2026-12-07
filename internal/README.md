@@ -173,7 +173,7 @@ same session.
     adapters/engineclient/   spec.EngineDoor: a client of skein-engine's socket, one request a
                  call (Up, Own, LetGo), each carrying the contract version; a socket that does
                  not answer is spec.ErrEngineDown. cmd/skein wires it in, through edges'
-                 WrapEngineDoor, as cmd.EngineDoor, which a person's up and start ask
+                 WrapEngineDoor, as cmd.EngineDoor, which a person's up, start and stop --all ask
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
