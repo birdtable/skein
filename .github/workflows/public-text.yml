@@ -5,8 +5,13 @@
 # below, so what it checks for changes only when the pin moves. A file of its own, so an edit to
 # the title or body runs this check again and nothing else. Never under pull_request_target.
 #
-# A newer event on the same pull request cancels the run it supersedes, but never a drain's. It
-# runs on a draft too: a draft's text is public once pushed.
+# A newer event on the same pull request cancels the run it supersedes, a drain's too. It runs on a
+# draft too: a draft's text is public once pushed.
+#
+# An edit is read only when it changed the title or the body. Any other edit (the base branch) skips
+# the job in a group of its own, since a run takes its group before a job's `if` and would cancel a
+# real check. The skipped job reports as `public-text`, not the required `public-text / public-text`,
+# so it never stands in for that check's red on the same head.
 #
 # Like test.yml, it runs only once the repository is public: in a private one the job is skipped.
 name: public-text
@@ -16,13 +21,13 @@ on:
     types: [opened, edited, synchronize, reopened]
 
 concurrency:
-  group: public-text-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+  group: public-text-${{ github.ref }}${{ github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id) || '' }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   public-text:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && (github.event.action != 'edited' || github.event.changes.title || github.event.changes.body) }}
     uses: birdtable/.github/.github/workflows/public-text.yml@89bc88324a84c291cbccf9b91330ac7e29ebf3f6

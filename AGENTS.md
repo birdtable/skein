@@ -228,8 +228,11 @@ is public once pushed. A pull request's `test.yml` run starts only when it is la
 and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
 After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
-labelled. A newer run on a ref cancels the `public-text.yml`
-or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
+labelled. A newer run cancels the `public-text.yml` run before it; an edit
+that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
+run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
