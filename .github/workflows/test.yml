@@ -25,7 +25,8 @@
 #   request; ci:full runs both. None of these is a required check. Windows, macOS, race on every
 #   package and the long runs are long-runs.yml's, every night.
 #
-# A draft labelled ci:full runs as any pull request labelled ci:full does. A drain is never a draft.
+# A drain still a draft takes no runner, so a drain being put together runs nothing until it is
+# marked ready, which starts its run; a pull request labelled ci:full runs, a draft or not.
 # Skipped checks count as passed on a pull request that is not a drain, so only drains land:
 # nothing else is merged, and a drain is merged at its proven head.
 #
@@ -68,15 +69,16 @@ env:
   SKEIN_ACCEPT_TIMEOUT: 12m
 
 jobs:
-  # Every other job here but cache, verdict and race-all waits on this one, so a builder's pull
-  # request without ci:full runs nothing: this job is skipped, and they with it.
+  # Every other job here but cache, verdict, proof, proved and race-all waits on this one, so a
+  # builder's pull request without ci:full, and a drain still a draft, run nothing: this job is
+  # skipped, and they with it.
   # What the change needs run, read against the pull request's base (.github/scripts/changes.sh):
   # a pull request that touches only documents runs docs and public-text; one that touches Go runs
   # the selected packages and the ones that import them, with vet and lint on those. A drain, the
   # merge queue, a label of ci:full and a change to what every package builds from (go.mod, tools/,
   # gate/, Taskfile.yml, .github/) run the whole tree. A selection that cannot be read runs it too.
   changes:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -406,7 +408,7 @@ jobs:
   # The one full proof of the merged tree, on a drain's pull request and in the merge queue (and on
   # ci:full): what test and static leave out.
   proof:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')))) }}
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -453,7 +455,7 @@ jobs:
   # drain's pull request or the merge queue whose test, static and proof all passed. verdict reads
   # it on main's push and the tag's.
   proved:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-'))) }}
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
     needs: [test, static, proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -507,9 +509,10 @@ jobs:
       - name: go test
         run: go test -count=1 -timeout 20m ./...
 
-  # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for.
+  # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for
+  # or changes did not run (a builder's pull request labelled ci:os alone).
   os:
-    if: ${{ !github.event.repository.private && !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
+    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
     needs: [changes, os-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -524,7 +527,7 @@ jobs:
   # Every package under the race detector, on a drain labelled ci:race-all, or a pull request
   # labelled ci:full.
   race-all:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && ((startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:race-all')) || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:

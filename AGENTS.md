@@ -209,7 +209,7 @@ reads.
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
 the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
-A drain's pull request (and one labelled `ci:full`) runs `test.yml`'s `test` (go test in Linux
+A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
 shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), go test of every package on macOS in one
 job, and `proof` (vet and build for every system, the linked-TMPDIR run, the page's tests in
@@ -220,7 +220,7 @@ and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A drain is never a draft. A newer run on a ref cancels the `public-text.yml`
+is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
 or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a

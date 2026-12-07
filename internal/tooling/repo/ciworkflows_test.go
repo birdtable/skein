@@ -184,7 +184,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"changes":  "startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')",
+		"changes":  "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)",
 		"test":     "needs.changes.outputs.test == 'true'",
 		"shard":    "needs.changes.outputs.test == 'true'",
 		"race":     "needs.changes.outputs.test == 'true'",
@@ -271,7 +271,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	t.Parallel()
 	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
-	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full'))))"
+	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true))))"
 	if !strings.Contains(ciKey(jobs["changes"], "if"), gate) {
 		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
 	}
@@ -292,6 +292,14 @@ func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
 	for job, lines := range jobs {
 		cond := ciKey(lines, "if")
 		switch {
+		case job != "changes" && waits(job, map[string]bool{}) && (strings.Contains(cond, "!cancelled()") || strings.Contains(cond, "always()")):
+			// a status function runs a job past a skipped changes, unless its if also asks, as one of
+			// its terms and not as one way among others, that changes ran
+			if !slices.ContainsFunc(ciTerms(cond), func(term string) bool {
+				return term == "needs.changes.result == 'success'" || strings.HasPrefix(term, "needs.changes.outputs.")
+			}) {
+				t.Errorf("test.yml's job %s runs when changes is skipped: %s", job, cond)
+			}
 		case job == "changes" || waits(job, map[string]bool{}):
 		case job == "cache":
 			if !strings.Contains(cond, "github.event_name == 'push' && github.ref == 'refs/heads/main'") {
@@ -509,23 +517,38 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 	}
 }
 
-// A draft is held to what test.yml holds any pull request to (a builder's runs nothing there
-// without ci:full, TestTheTestWorkflowRunsForADrainNotABuildersPullRequest), so a draft labelled
-// ci:full runs, and marking a labelled one ready starts it; public-text runs on a draft all the
-// same, and a newer run on a ref cancels the public-text or long run it supersedes, but never a
-// drain's.
+// A drain still a draft takes no runner from test.yml, and marking it ready starts its run; a
+// pull request labelled ci:full runs, a draft or not: in each job's if, every clause that names a
+// drain also asks that it is not a draft, and no clause that names ci:full does. public-text runs
+// on a draft all the same, and a newer run on a ref cancels the public-text or long run it
+// supersedes, but never a drain's.
 //
-// What it costs when this fails: superseded runs hold the organisation's runners while the heads
-// to be proved wait, a ci:full head is never tested while it is a draft, a draft publishes text
-// nothing read, or a drain's check is cancelled.
+// What it costs when this fails: a drain being put together holds the organisation's runners
+// while the heads to be proved wait, a ready drain is never tested, a ci:full head is never tested
+// while it is a draft, a draft publishes text nothing read, or a drain's check is cancelled.
 func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	if !regexp.MustCompile(`(?m)^    types: \[.*\bready_for_review\b.*\]$`).MatchString(wf) {
 		t.Error("test.yml does not start when a draft is marked ready")
 	}
-	if strings.Contains(wf, "pull_request.draft") {
-		t.Error("test.yml skips a draft: a draft labelled ci:full runs as any pull request so labelled")
+	drains := 0
+	for job, lines := range ciJobs(wf) {
+		cond := ciKey(lines, "if")
+		for clause := range strings.SplitSeq(cond, "||") {
+			if strings.Contains(clause, "'drain-'") {
+				drains++
+				if !strings.Contains(clause, "github.event.pull_request.draft != true") {
+					t.Errorf("test.yml: job %s runs on a drain still a draft: %s", job, cond)
+				}
+			}
+			if strings.Contains(clause, "'ci:full'") && strings.Contains(clause, "draft") {
+				t.Errorf("test.yml: job %s skips a draft labelled ci:full: %s", job, cond)
+			}
+		}
+	}
+	if drains < 4 {
+		t.Errorf("test.yml names a drain in %d clauses, want changes, proof, proved and race-all", drains)
 	}
 	text := readRepoFile(t, ".github/workflows/public-text.yml")
 	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
@@ -537,6 +560,26 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 			t.Errorf("%s.yml lacks %q", name, want)
 		}
 	}
+}
+
+// ciTerms is an if's terms joined by && outside any parentheses, each trimmed: every one must
+// hold for the job to run.
+func ciTerms(cond string) []string {
+	cond = strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(cond), "${{"), "}}")
+	var terms []string
+	depth, start := 0, 0
+	for i := 0; i < len(cond); i++ {
+		switch {
+		case cond[i] == '(':
+			depth++
+		case cond[i] == ')':
+			depth--
+		case depth == 0 && strings.HasPrefix(cond[i:], "&&"):
+			terms = append(terms, strings.TrimSpace(cond[start:i]))
+			start = i + 2
+		}
+	}
+	return append(terms, strings.TrimSpace(cond[start:]))
 }
 
 // ciSkipsADraft is whether job cannot run on a draft pull request: its if ends by saying so, or it
