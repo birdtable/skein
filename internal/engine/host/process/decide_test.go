@@ -8,6 +8,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -21,8 +22,14 @@ import (
 // refuses them with err.
 type decided struct {
 	fleetDB
-	rows []spec.Decision
-	err  error
+	rows   []spec.Decision
+	events []string
+	err    error
+}
+
+func (d *decided) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error {
+	d.events = append(d.events, e.ID)
+	return nil
 }
 
 func (d *decided) PutDecision(_ context.Context, row spec.Decision) error {
@@ -49,7 +56,10 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	var answers spec.HookDecision
 	fl.host = "box"
-	fl.decide = func(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
+	fl.decide = func(ctx context.Context, ask spec.HookAsk, put PutEvent) (spec.HookAnswer, error) {
+		if err := put(ctx, spec.SpoolEvent{ID: ask.ID + ".stop.1"}, nil); err != nil {
+			return spec.HookAnswer{}, err
+		}
 		return spec.HookAnswer{Contract: spec.ContractVersion, Decision: answers, Exit: 2}, nil
 	}
 	file := filepath.Join(isolate.TempDir(t), "skein.toml")
@@ -101,6 +111,9 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 		}
 	}
 
+	if want := []string{"q1.stop.1", "q1.stop.1", "q1.stop.1"}; !slices.Equal(db.events, want) {
+		t.Errorf("the fleet's database holds the events %q, want %q", db.events, want)
+	}
 	kept := len(db.rows)
 	for _, c := range []struct {
 		what   string

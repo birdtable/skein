@@ -24,10 +24,10 @@ func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein s
 // decide answers over d, skein's folders. A runtime this program has no
 // reading of is left to the hook.
 func decide(d paths.Dirs) process.Decide {
-	return func(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
+	return func(ctx context.Context, ask spec.HookAsk, put process.PutEvent) (spec.HookAnswer, error) {
 		if ask.Runtime != hook.Runtime {
 			return spec.HookAnswer{}, door.ErrHooksOwn
 		}
-		return hook.Answer(ctx, ask, hook.Machine(d), nil)
+		return hook.Answer(ctx, ask, hook.Machine(d).RecordsInto(ctx, put), nil)
 	}
 }
