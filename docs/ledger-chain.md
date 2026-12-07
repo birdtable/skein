@@ -61,8 +61,8 @@ no line of the ledger leaves the machine. Receipts are kept in `anchors/<project
 skein's state folder. A send that fails writes a gap with its reason, is tried again
 the next time one is due, and holds nothing back. An empty chain, or a head already
 anchored, sends nothing. Today the Engine's chain gets a line when the machine that
-orchestrates the fleet is first recorded or changes, not for the actions in the local
-ledger file.
+orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not
+for the actions in the local ledger file.
 
 `skein verify` lists each anchor and gap under its machine's chain, and exits 1 when
 the chain no longer holds a line it was anchored at. It checks the line's hash against
