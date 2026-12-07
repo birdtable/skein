@@ -56,10 +56,10 @@ on:
 
 # A newer run on a drain cancels the one before it, so a label added to a running drain, whatever
 # the label, starts its proof again from the beginning. The other pull requests labelled ci:full
-# share the one group ci-full and run one at a time, none cancelled once running. One run waits
-# behind it, and a newer one cancels the one waiting. A run takes its group before a job's `if`, so
-# a run that will skip every job has a group of its own, as have main, a tag and the merge queue,
-# which nothing cancels.
+# share the one group ci-full and run one at a time, none cancelled and up to 100 waiting
+# (`queue: max`, which GitHub refuses beside cancel-in-progress). A run takes its group before a
+# job's `if`, so a run that will skip every job has a group of its own, as have main, a tag and the
+# merge queue, which nothing cancels.
 concurrency:
   group: >-
     ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
@@ -67,6 +67,7 @@ concurrency:
     || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'
     || format('test-{0}', github.run_id) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}
 
 permissions:
   contents: read

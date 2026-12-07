@@ -121,13 +121,6 @@ func stale(job spec.ServiceJob) string {
 	return ""
 }
 
-// onTheEngine is whether project is on the Engine's list in d, so its
-// worker runs its rounds; false where the list can't be read.
-func onTheEngine(d paths.Dirs, project string) bool {
-	list, err := fleets(d)
-	return err == nil && engine.OnList(list, project)
-}
-
 // DownOptions are down's flags.
 type DownOptions struct{ File string }
 

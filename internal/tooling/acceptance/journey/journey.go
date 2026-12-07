@@ -83,8 +83,11 @@ func (j *Journey) Data() string { return filepath.Join(j.Env["XDG_DATA_HOME"], "
 // T is the journey's test, for a Do step that needs one.
 func (j *Journey) T() *testing.T { return j.t }
 
-// Ledger is the machine's runs.jsonl.
-func (j *Journey) Ledger() string { return filepath.Join(j.State(), "runs.jsonl") }
+// Ledger is what the Engine keeps of the journey's project, a JSON line each.
+func (j *Journey) Ledger() string { return enginetest.Ledger(j.t, j.Env, Project) }
+
+// Project is the project a journey's steps make, whose ledger they are held to.
+const Project = "tidy"
 
 // Play runs the steps in order, on a clock that starts at the binary's now. The first step that fails ends the journey,
 // naming its number and its command.

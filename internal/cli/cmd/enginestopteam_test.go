@@ -15,7 +15,7 @@ import (
 // NAME's is, naming the session asked: the command keeps the fleet's
 // wait, summary and exit. A close the Engine leaves unanswered ends not
 // ready with the line that asks again, and nothing is closed from the
-// command; with no worker the command stops them itself.
+// command; with the Engine down the command stops them itself.
 //
 // What it costs when this fails: stop --all closes sessions from the
 // command beside the worker's rounds, or ends done while a close is still
@@ -66,8 +66,8 @@ func TestAFleetStopAsksOnceAndClosesThroughTheWorker(t *testing.T) { //nolint:pa
 		t.Errorf("no worker: exit %d, want a refusal\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{applyErr: spec.ErrEngineDown})
-	if code != 0 || !strings.Contains(out, "0 stood down clean, 0 refused, 2 not running") {
-		t.Errorf("no Engine: exit %d\n%s", code, out)
+	if code != 0 || !strings.Contains(out, "0 stood down clean, 0 refused, 2 not running") || !strings.Contains(out, "starts no Engine") {
+		t.Errorf("no Engine: exit %d, want the command's own stop\n%s", code, out)
 	}
 	for _, c := range p.fake.Calls {
 		if strings.HasPrefix(c, "close") {

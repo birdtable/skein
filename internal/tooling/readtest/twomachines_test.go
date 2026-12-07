@@ -158,14 +158,9 @@ func TestTwoMachines(t *testing.T) {
 	t.Run("control: a line changed after it was chained does not verify", func(t *testing.T) {
 		t.Parallel()
 		a, _ := TwoMachines(t, fake.New)
-		raw, err := os.ReadFile(a.Ledger())
-		if err != nil {
-			t.Fatal(err)
-		}
-		tampered := bytes.Replace(raw, []byte("declared and not running"), []byte("declared and not runnin"), 1)
-		if err := os.WriteFile(a.Ledger(), tampered, 0o600); err != nil {
-			t.Fatal(err)
-		}
+		kept.Edit(paths.Dirs{State: a.State}, func(raw []byte) []byte {
+			return bytes.Replace(raw, []byte("declared and not running"), []byte("declared and not runnin"), 1)
+		})
 		if len(verifyLedger(a)) == 0 {
 			t.Error("a changed reason verified")
 		}

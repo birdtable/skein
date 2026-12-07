@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // netAdapters are the adapters whose calls cross the network: GitHub
@@ -78,7 +79,7 @@ func TestAdoptionStep1(t *testing.T) {
 		}
 	}
 
-	starts, faults := chained(t, filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
+	starts, faults := chained(t, enginetest.Ledger(t, env, "tidy"))
 	for _, f := range faults {
 		t.Error(f)
 	}
@@ -95,13 +96,13 @@ func TestAdoptionStep1(t *testing.T) {
 	}
 }
 
-// chained reads the ledger at p: how many lines start an agent, and each
+// chained reads a ledger: how many lines start an agent, and each
 // fault of its chain. A line not on schema 2, a first line not on Genesis, a
 // line not on its predecessor's hash, or a hash that is not its own seal
 // is a fault.
-func chained(t *testing.T, p string) (starts int, faults []string) {
+func chained(t *testing.T, ledgerText string) (starts int, faults []string) {
 	t.Helper()
-	sc := bufio.NewScanner(strings.NewReader(readFile(p)))
+	sc := bufio.NewScanner(strings.NewReader(ledgerText))
 	sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
 	prev := ledger.Genesis
 	n := 0
@@ -123,7 +124,7 @@ func chained(t *testing.T, p string) (starts int, faults []string) {
 		prev = l.Hash
 	}
 	if n == 0 {
-		faults = append(faults, "the ledger "+p+" holds no line")
+		faults = append(faults, "the ledger holds no line")
 	}
 	return starts, faults
 }

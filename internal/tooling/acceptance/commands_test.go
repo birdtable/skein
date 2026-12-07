@@ -34,7 +34,7 @@ func acme(t *testing.T) string {
 }
 
 // Each command's exit code, after sysexits (D15), and the words a script or a
-// person reads first.
+// person reads first. plan reads the ledger, so its case has an Engine.
 //
 // What it costs when this fails: a refusal exits 0 and a script carries on, a
 // typo runs something, or help fails before anything is set up.
@@ -53,7 +53,6 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"start", "builder"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"up", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"start", "builder", "--file", acme(t)}, ending.Code(ending.Usage), "acme declares no agent called builder"},
-		{[]string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued"}, // superset holds nothing it never started (B-225)
 		{[]string{"up", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
@@ -70,12 +69,19 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"view", "--addr", "0.0.0.0:7420", "--file", acme(t)}, ending.Code(ending.Usage), "loopback only"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release (B-586)
 	}
-	for _, c := range cases {
-		r := clitest.Run(t, nil, c.args...)
-		if r.Code != c.code || !strings.Contains(r.Out(), c.says) {
-			t.Errorf("skein %s: exit %d, want %d and %q:\n%s", strings.Join(c.args, " "), r.Code, c.code, c.says, r.Out())
+	check := func(env map[string]string, args []string, code int, says string) {
+		r := clitest.Run(t, env, args...)
+		if r.Code != code || !strings.Contains(r.Out(), says) {
+			t.Errorf("skein %s: exit %d, want %d and %q:\n%s", strings.Join(args, " "), r.Code, code, says, r.Out())
 		}
 	}
+	for _, c := range cases {
+		check(nil, c.args, c.code, c.says)
+	}
+	env := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), env)
+	// superset holds nothing it never started (B-225)
+	check(env, []string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued")
 }
 
 // Off a terminal nothing is painted, and what a program reads is only what it

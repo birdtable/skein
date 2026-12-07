@@ -1,11 +1,13 @@
 package cmd
 
 // skein engine start: a person's start of a stopped Engine, through the
-// service manager, which is all that can act while its socket takes no
-// call. It shows what it would start, and the fleets the Engine resumes,
+// service manager where its unit is installed, else the program beside
+// skein, started as a terminal would (startIt), which is all that can act
+// while its socket takes no call. It shows what it would start, and the fleets the Engine resumes,
 // and starts nothing without --apply (R1). An agent is refused.
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"os"
@@ -46,8 +48,8 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		return code
 	}
 	runs := job.Phase == spec.PhaseRunning
-	if !runs {
-		con.Change("start %s  the Engine", label)
+	if !runs && (label != "" || con.DryRun()) {
+		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
 	if con.DryRun() {
 		sayResumed(d, "would resume")
@@ -56,12 +58,14 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 	return startEngine(ctx, d, door, label, runs)
 }
 
-// engineInstalled is the Engine's unit and its job, with the end of a
-// command that finds no installed unit to start.
+// engineInstalled is the Engine's unit and its job: no label where no
+// login service runs it or none is installed, which starts the program
+// beside skein itself (startIt), and the end of a command that could not
+// read it.
 func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 	l := launchd()
 	if !launchdHere || l == nil {
-		return "", spec.ServiceJob{}, ending.As(ending.NotReady, ui.Die("no login service runs the Engine here: run it in a terminal with %s", engineLine()))
+		return "", spec.ServiceJob{}, 0
 	}
 	label := l.EngineLabel()
 	job, err := l.State(ctx, label)
@@ -69,14 +73,22 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 	case err != nil:
 		return "", job, ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
 	case !job.Installed:
-		return "", job, ending.As(ending.NotReady, ui.Die("the Engine is not installed: %s installs it", upWatchLine()))
+		return "", job, 0
 	}
 	return label, job, 0
 }
 
-// startEngine starts the unit label unless it runs, waits for the Engine's
-// socket and lists what it resumes.
+// startEngine starts the unit label unless it runs, or with no label the
+// program beside skein (bringUp), waits for the Engine's socket and lists
+// what it resumes.
 func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
+	if label == "" {
+		if err := bringUp(ctx, d, door); err != nil {
+			return ending.As(ending.NotReady, ui.Die("%v", err))
+		}
+		sayResumed(d, "resumed")
+		return ui.End(ui.Done("the Engine is up"))
+	}
 	if !runs {
 		if err := launchd().Start(ctx, label); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
