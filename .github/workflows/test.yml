@@ -14,21 +14,25 @@
 #   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
 #   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences), the
 #   docs job, and proof, the one full proof of the merged tree, on ubuntu: vet and build for every
-#   system skein builds, the linked-TMPDIR run and the page's tests in Chromium. macOS runs go test
-#   of every package in one job. When test, static and proof pass on a drain, proved uploads an
+#   system skein builds, the linked-TMPDIR run and the page's tests in Chromium. A drain is proven
+#   on Linux. When test, static and proof pass on a drain, proved uploads an
 #   artifact named for the tree they tested. That is the landing gate. A job a change does not need
 #   is skipped, which a required check takes as passed.
 # - A push to main runs only the cache job, which writes the caches the next drain reads: no test
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
-# - ci:os runs macOS and ci:race-all every package under the race detector, on a drain's pull
-#   request; ci:full runs both. None of these is a required check. Windows, macOS, race on every
-#   package and the long runs are long-runs.yml's, every night.
+# - ci:os runs go test on macOS in one job and ci:race-all every package under the race detector,
+#   on a drain's pull request; ci:full runs both. None of these is a required check. Windows,
+#   macOS, race on every package and the long runs are long-runs.yml's, every night.
 #
-# A drain still a draft takes no runner, so a drain being put together runs nothing until it is
-# marked ready, which starts its run; a pull request labelled ci:full runs, a draft or not.
-# Skipped checks count as passed on a pull request that is not a drain, so only drains land:
-# nothing else is merged, and a drain is merged at its proven head.
+# A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
+# and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
+# cannot filter drafts at the trigger). So a drain being put together runs nothing until it is
+# marked ready; a pull request labelled ci:full runs, a draft or not. The cost: after a push to a
+# ready drain, set it back to draft and ready again, or take a label off and give it again; on a
+# ci:full head, give the label again after the push; and a pull request opened ready runs nothing
+# until it is labelled. Until a run reports, the required checks wait and nothing can merge. Only
+# drains land, each merged at its proven head.
 #
 # It runs only once the repository is public: in a private one each job is skipped before it
 # takes a runner.
@@ -43,18 +47,26 @@ name: test
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    types: [labeled, ready_for_review]
   merge_group:
   push:
     branches: [main]
     tags: ['v*']
 
-# A newer push to a builder's pull request cancels the run it supersedes, so its runners go back to
-# the pool. A drain's run is its proof and is never cancelled, nor is a push to main or a tag: each
-# is a group of its own.
+# A newer run on a drain cancels the one before it, so a label added to a running drain, whatever
+# the label, starts its proof again from the beginning. The other pull requests labelled ci:full
+# share the one group ci-full and run one at a time, none cancelled and up to 100 waiting
+# (`queue: max`, which GitHub refuses beside cancel-in-progress). A run takes its group before a
+# job's `if`, so a run that will skip every job has a group of its own, as have main, a tag and the
+# merge queue, which nothing cancels.
 concurrency:
-  group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}
+  group: >-
+    ${{ github.event_name != 'pull_request' && format('test-{0}', github.run_id)
+    || startsWith(github.head_ref, 'drain-') && (github.event.pull_request.draft != true || contains(github.event.pull_request.labels.*.name, 'ci:full')) && format('test-{0}', github.ref)
+    || !startsWith(github.head_ref, 'drain-') && contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'
+    || format('test-{0}', github.run_id) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}
+  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}
 
 permissions:
   contents: read
@@ -86,7 +98,6 @@ jobs:
       docs: ${{ steps.what.outputs.docs }}
       test: ${{ steps.what.outputs.test }}
       static: ${{ steps.what.outputs.static }}
-      os: ${{ steps.what.outputs.os }}
       hookgate: ${{ steps.what.outputs.hookgate }}
       pkgs: ${{ steps.what.outputs.pkgs }}
       race: ${{ steps.what.outputs.race }}
@@ -242,8 +253,10 @@ jobs:
       - name: the hook gate
         run: go tool -modfile=tools/task.mod task run IDS=hook-gate
 
+  # It runs, and is red, when changes failed or the run was cancelled: a skipped required check
+  # counts as passed.
   test:
-    if: ${{ !github.event.repository.private && !cancelled() && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result != 'skipped' && (needs.changes.result != 'success' || needs.changes.outputs.test == 'true') }}
     needs: [changes, shard, race, hook-gate]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -252,7 +265,9 @@ jobs:
         env:
           RESULTS: ${{ needs.shard.result }} ${{ needs.race.result }}
           HOOK: ${{ needs.hook-gate.result }}
+          CHANGES: ${{ needs.changes.result }}
         run: |
+          [ "$CHANGES" = success ] || { echo "changes: $CHANGES"; exit 1; }
           echo "shard and race: $RESULTS; hook gate: $HOOK"
           case " $RESULTS " in *failure*|*cancelled*|*skipped*) exit 1;; esac
           # the hook gate is skipped where the change cannot move the hook binary
@@ -477,11 +492,11 @@ jobs:
           path: ${{ runner.temp }}/tree.txt
           retention-days: 90
 
-  # macOS, in one job: on a drain, and on a pull request labelled ci:os or ci:full; never required. Windows is not a system
+  # macOS, in one job: on a pull request labelled ci:os or ci:full; never required. Windows is not a system
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
   # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
   os-shard:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     needs: [changes]
     name: go test macOS
     runs-on: macos-latest
@@ -512,7 +527,7 @@ jobs:
   # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for
   # or changes did not run (a builder's pull request labelled ci:os alone).
   os:
-    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
+    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
     needs: [changes, os-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -544,6 +559,11 @@ jobs:
           cache: false
 
       - uses: ./.github/actions/go-cache
+
+      # TestRootModuleIsTidy runs go mod tidy offline: a tidy run with the network fills the
+      # cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
 
       - name: go test -race, every package
         run: go test -race -count=1 -timeout 25m ./...

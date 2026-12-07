@@ -8,7 +8,8 @@
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
 // `skein engine worker --apply --fleet <roster>`, and lets them go, says
-// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// which it owns, serves Skein Web, the page, through the same skein as
+// `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
 // again. A hook of an owned fleet may put a guard's question to it, which it
@@ -33,6 +34,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -139,7 +141,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
+		Traces:    engineclient.TracesAt(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
+		Web:       web(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
 		Decide:    decide(getenv),

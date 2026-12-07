@@ -195,6 +195,7 @@ internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/heldfake	HOST-2
 internal/kernel/spec/hookrunner	HOST-11
 internal/kernel/spec/permission	HOST-11
+internal/kernel/spec/viewfake	HOST-11
 internal/kernel/tickets	ORCH-12
 internal/kernel/workspace	HOST-11
 internal/launcher	HOST-11
@@ -219,6 +220,7 @@ internal/surfaces/tui/widgets	TUI-9
 internal/surfaces/view/web	HOST-12
 internal/talk	HOST-15
 internal/tooling/acceptance	tooling
+internal/tooling/acceptance/enginetest	tooling
 internal/tooling/acceptance/journey	tooling
 internal/tooling/acceptance/noloss	tooling
 internal/tooling/ask	tooling

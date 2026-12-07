@@ -43,19 +43,12 @@ func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusRe
 		read = func(ctx context.Context) ([]spec.AgentState, error) { return reads.AgentStates(ctx, project) }
 	}
 	got := statusread.ReadEngine(ctx, handed, read)
+	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
 	for i := range r.Agents {
+		held.Mark(r.Agents[i].Name, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
 		if row := got.Of(r.Agents[i].Name); row != nil {
 			r.Agents[i].Engine = &EngineAgent{State: row.State, Machine: row.Machine, Since: row.Since, Seen: row.Seen, Source: statusread.SourceEngine}
 		}
 	}
-	if got.Unread == "" {
-		return nil
-	}
-	return []string{got.Unread + "; states are read from hooks, the list and the records as before"}
-}
-
-// guardRows is where status and report read the guard decisions that only
-// skein-engine's rows hold of the fleet project.
-func guardRows(state, project string) statusread.GuardRows {
-	return statusread.GuardRows{State: state, Project: project, List: Engine.List, Reads: EngineReads}
+	return got.Said(held)
 }

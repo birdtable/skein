@@ -148,20 +148,15 @@ func Of(events []spool.Event, agent string, now time.Time, def time.Duration) St
 }
 
 // turns is project's events over the last MaxFocus, from the build's event
-// source, the spool alone where none is wired. A source that reads rows by
-// kind is asked for the turns' starts only, since the hook reads this.
+// source, the spool alone where none is wired. It is asked for the turns'
+// starts only, since the hook reads this.
 func turns(d paths.Dirs, project string, now time.Time) (spool.Read, error) {
 	from := now.Add(-MaxFocus)
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
 		return spool.Between(d, project, from, now)
 	}
-	if k, ok := src.(interface {
-		OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
-	}); ok {
-		return k.OfKind(project, spool.TurnStart, from, now)
-	}
-	return src.Between(project, from, now)
+	return spec.ReadKind(src, project, spool.TurnStart, from, now)
 }
 
 // Read is agent's state at now, from the spool under d's last MaxFocus: a focus

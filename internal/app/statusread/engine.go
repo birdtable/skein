@@ -12,8 +12,6 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -91,51 +89,6 @@ func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (
 		var none T
 		return none, fmt.Errorf("no answer within %s", EngineDeadline)
 	}
-}
-
-// GuardRows is where a fleet's guard decisions in skein-engine's rows are
-// read from: those of Project, where it is on the list List gives for
-// skein's state folder State, through the reader Reads gives for it. With no
-// List or no Reads, the rows add nothing.
-type GuardRows struct {
-	State, Project string
-	List           func(state string) spec.FleetList
-	Reads          func(state string) spec.EngineReads
-}
-
-// With is lines, the spool's events from from to to, with the guard
-// decisions only the Engine's rows hold, and why it did not answer, "" when
-// it did or the fleet is not on its list. A list that can't be read adds
-// nothing: the read of the Engine's agent rows says so.
-func (g GuardRows) With(ctx context.Context, from, to time.Time, lines []spec.SpoolEvent) (all []spec.SpoolEvent, unread string) {
-	handed, err := OnList(g.List, g.State, g.Project)
-	if err != nil || g.Reads == nil {
-		return lines, ""
-	}
-	return withEventRows(ctx, handed, lines, func(ctx context.Context) ([]spec.SpoolEvent, error) {
-		return g.Reads(g.State).EventsOfKind(ctx, g.Project, spool.GuardDecision, from, to)
-	})
-}
-
-// In is With for a count that says nothing of an Engine that did not
-// answer, bound to ctx.
-func (g GuardRows) In(ctx context.Context) func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent {
-	return func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent {
-		all, _ := g.With(ctx, from, to, lines)
-		return all
-	}
-}
-
-// Between is the spool's events of Project from from to to, in d, with what
-// With adds to them, and what it could not read. err is the spool's.
-func (g GuardRows) Between(ctx context.Context, d paths.Dirs, from, to time.Time) (ev spool.Read, unread []string, err error) {
-	ev, err = spool.Between(d, g.Project, from, to)
-	all, why := g.With(ctx, from, to, ev.Events)
-	if why != "" {
-		unread = []string{why + "; refusals are counted from the spool alone"}
-	}
-	ev.Events = all
-	return ev, unread, err
 }
 
 // OnList is whether the fleet project is on the Engine's list, which list
