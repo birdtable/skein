@@ -105,7 +105,9 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if m := viewAddrLine.FindSubmatch(was); m != nil {
 		return string(m[1])
 	}
-	l, err := listen.Listen(ctx, "127.0.0.1:0", listen.LoopbackOnly())
+	bind, cancel := context.WithTimeout(ctx, 2*time.Second) // Listen refuses a context with no deadline
+	defer cancel()
+	l, err := listen.Listen(bind, "127.0.0.1:0", listen.LoopbackOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
