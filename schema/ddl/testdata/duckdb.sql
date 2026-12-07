@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind VARCHAR NOT NULL,
   receipt_pointer VARCHAR,
+  reason VARCHAR CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 
@@ -107,6 +108,18 @@ CREATE TABLE checkpoints (
   state BLOB NOT NULL CHECK (octet_length(state) <= 262144),
   state_sum BLOB NOT NULL,
   PRIMARY KEY (source_id)
+);
+
+CREATE TABLE ci_waits (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  repo VARCHAR NOT NULL,
+  run VARCHAR NOT NULL,
+  ref VARCHAR NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  until TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ,
+  PRIMARY KEY (project, agent, repo, run, ref)
 );
 
 CREATE TABLE claims (
@@ -213,8 +226,9 @@ CREATE TABLE decisions (
 );
 
 CREATE TABLE events (
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  id VARCHAR NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   "at" TIMESTAMPTZ NOT NULL,
   session_id VARCHAR,
   step_id VARCHAR,
@@ -227,7 +241,17 @@ CREATE TABLE events (
   hook_name VARCHAR,
   fields JSON CHECK (length(fields) <= 8192),
   config_version_id VARCHAR,
-  PRIMARY KEY (source_id, at_offset)
+  machine VARCHAR,
+  cwd VARCHAR,
+  start_id VARCHAR,
+  instance_of VARCHAR,
+  runtime VARCHAR,
+  runtime_version VARCHAR,
+  pid BIGINT,
+  pid_start VARCHAR,
+  data_digest VARCHAR,
+  data_bytes BIGINT CHECK (data_bytes >= 0),
+  PRIMARY KEY (id)
 );
 
 CREATE TABLE facts (
@@ -370,8 +394,8 @@ CREATE TABLE ledger (
   class VARCHAR DEFAULT 'full' NOT NULL CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region VARCHAR,
   tenant VARCHAR,
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
 
@@ -561,6 +585,14 @@ CREATE TABLE runs (
   disputed BOOLEAN DEFAULT false NOT NULL,
   legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  receiver VARCHAR NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

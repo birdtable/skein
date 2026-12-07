@@ -168,6 +168,19 @@ func (a Agent) OnAccount(acct string) Agent {
 	return a
 }
 
+// QueuedOn is a on the account its queued start was asked for with, for the
+// start that runs it.
+func (a Agent) QueuedOn(acct string) Agent {
+	a.Account, a.AccountBy, a.AccountBound = acct, bound.AccountByCommand, false
+	return a
+}
+
+// HeldIdle is whether a launcher holds the session and it is idle.
+func (o Observed) HeldIdle() bool { return o.Held && o.State == statecontract.Idle }
+
+// HeldUnread is whether a launcher holds a session whose state is unknown.
+func (o Observed) HeldUnread() bool { return o.Held && o.State == statecontract.Unknown }
+
 // Pin is the account the agent's next start is pinned to: a command's, else
 // the roster's.
 func (a Agent) Pin() string {
@@ -719,10 +732,10 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.
-const AsleepNote = "asleep: stood down idle; skein start wakes it, or a note sent to it"
+const AsleepNote = statecontract.AsleepNote
 
 // ParkedNote is what plan and status say of an agent parked and down.
-const ParkedNote = "parked: closed at its prompt, its worktree kept; skein start resumes it, or a note sent to it"
+const ParkedNote = statecontract.ParkedNote
 
 // sleepy is why a held agent is stood down for being idle: idle at
 // least its idle_timeout, as Claude's own record dates it, and not asked

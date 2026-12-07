@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-gitrun/gitenv/gittest"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // No damage, part one (d001, #2778), through the binary against the fake
@@ -73,7 +74,7 @@ func TestTrustNoDamageStartStop(t *testing.T) {
 	gittest.Write(t, builder, map[string]string{"work.txt": "a day's work\n"})
 	gittest.Commit(t, builder, "work no remote has")
 	const unsaved = "1 commit on master not pushed"
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	r = run("stop", "builder", "--apply", "--wait", "20s")
 	done()
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "builder is left running: "+unsaved+" (R3)") {

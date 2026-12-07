@@ -1,21 +1,29 @@
-// Package process is skein-engine's life: it opens the machine's
-// database, opens the engine's door, says where it listens, answers until
-// it is told to stop, and stops cleanly, the socket removed and every
-// database closed. Fleets, the fleets it owns, are held in memory, so a new
-// process owns none, and each fleet it owns has its database open.
+// Package process is skein-engine's life: it takes the user's one engine
+// lock, opens the machine's database, owns again the fleets its list names,
+// opens the engine's door, says where it listens, runs a worker for each
+// fleet it owns, answers until it is told to stop, and stops cleanly, every
+// worker ended, the socket removed and every database closed. Each fleet it
+// owns has its database open and a worker of its own, so a fault in one
+// fleet's worker ends no other.
 package process
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Config is what the program hands in.
 type Config struct {
+	// Lock is the user's one engine lock, LockName in skein's state folder,
+	// taken before anything opens; "" takes none.
+	Lock string
 	// Folder is the socket's folder, absolute: door.Dir of the state folder.
 	Folder string
 	// Listening, when not nil, is told the socket's path once it answers.
@@ -25,14 +33,41 @@ type Config struct {
 	// Databases opens the machine's database and each owned fleet's; nil
 	// opens none.
 	Databases Databases
+	// List keeps the fleets owned, so a new process owns them again: Own
+	// puts a fleet on it and LetGo takes it off. nil keeps none.
+	List spec.FleetList
+	// Workers is how each owned fleet's worker runs: its program, line,
+	// environment, log and pauses. Its Fleets is the engine's own, the
+	// fleets it owns. An empty Program runs no worker.
+	Workers spec.Workers
+	// Schedule, when not nil, is the machine's standing backup, read again
+	// every Tick (a minute when 0), so a change takes no restart.
+	Schedule func() (spec.BackupSchedule, error)
+	Tick     time.Duration
+	// Say, when not nil, is told each fleet the list names that could not
+	// be owned again, and each scheduled backup that failed.
+	Say func(format string, a ...any)
 }
 
-// Run opens the machine's database, then the door in c.Folder, and answers
-// on it until ctx ends; then it closes the door, each owned fleet's
-// database and the machine's. It returns nil after a clean stop, and the
-// refusal when the machine's database or the door could not open, before
-// it listens.
+// Run takes the lock at c.Lock, opens the machine's database, owns each
+// fleet c.List names, opens the door in c.Folder, runs a worker for each
+// fleet owned, and answers on the door until ctx ends; then it ends every
+// worker, closes the door, each owned fleet's database and the machine's,
+// and lets the lock go. It returns nil after a clean stop, ErrRunning when
+// another engine holds the lock, before anything opens, and the refusal
+// when the workers can't run, the machine's database or the list can't be
+// read, or the door could not open, before it listens.
 func Run(ctx context.Context, c Config) (err error) {
+	if w := c.Workers; w.Program != "" && (!filepath.IsAbs(w.Program) || w.Every <= 0 || w.Again <= 0) {
+		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.Program, w.Every, w.Again)
+	}
+	if c.Lock != "" {
+		held, herr := hold(c.Lock)
+		if herr != nil {
+			return herr
+		}
+		defer func() { err = errors.Join(err, held.Release()) }()
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now
@@ -44,8 +79,20 @@ func Run(ctx context.Context, c Config) (err error) {
 			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
+		fl.machine = m
+		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
 		defer func() { err = errors.Join(err, fl.closeAll()) }()
+	}
+	if c.List != nil {
+		listed, lerr := c.List.Read()
+		if lerr != nil {
+			return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", lerr)
+		}
+		fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
+		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+		fl.restore(listed, c.Say)
 	}
 	d, err := door.Open(ctx, c.Folder, fl)
 	if err != nil {
@@ -54,5 +101,19 @@ func Run(ctx context.Context, c Config) (err error) {
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
-	return d.Serve(ctx)
+	wctx, endWorkers := context.WithCancel(ctx)
+	defer endWorkers()
+	ended := make(chan error, 1)
+	if w := c.Workers; w.Program != "" {
+		w.Fleets = fl.Workers
+		go func() { ended <- worker.Run(wctx, w) }()
+	} else {
+		ended <- nil
+	}
+	scheduled := make(chan struct{})
+	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
+	err = d.Serve(ctx)
+	endWorkers()
+	<-scheduled
+	return errors.Join(err, <-ended)
 }

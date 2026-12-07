@@ -154,6 +154,7 @@ func Machine(d paths.Dirs) Deps {
 		},
 		Load:   func(name string) (*Project, error) { return LoadProject(d, name) },
 		Screen: ReadScreen,
+		Sends:  hooks.SendsUnder(d),
 		PushedRoster: func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
 			return pushedRoster(ctx, d, project, dir, src, commits)
 		},

@@ -33,6 +33,16 @@ script it names must exist, and every asset it lists must be one the release bui
    change file: on the drain the release merges any it finds, and on main it refuses to tag
    while one waits, naming each, as the tag's notes would leave it out.
 
+   **A release candidate**, `vX.Y.Z-rc.N`, is made the same way, with one difference: its
+   batch keeps the change files (changie's `--keep`), so a candidate's entry with files
+   waiting is its entry, and the tag goes ahead. The release's own batch, `task release
+   VERSION=vX.Y.Z`, then takes every change file and removes the candidates' notes
+   (`--remove-prereleases`), so vX.Y.Z's notes hold every change since the last release, and
+   no candidate stays in `CHANGELOG.md`. The release workflow publishes a candidate as a
+   GitHub pre-release, which GitHub never marks latest; its Linux packages are versioned
+   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`. `module.yml` and `go-live.yml` take its
+   tag as they take a release's.
+
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
    origin/main, once the drain has landed, is the local way to the tag. It does three things:
    - it runs the release's tiers, `task release-mac`;
@@ -78,7 +88,7 @@ script it names must exist, and every asset it lists must be one the release bui
    `release.yml` by hand (`workflow_dispatch`, naming the tag). Its `verdict` job refuses a tree
    with no green hosted drain proof. Its steps
    (`.github/workflows/release.yml`) are, in order:
-   - **guard:** refuses a tag that is not `vX.Y.Z`, a lightweight tag or a commit not on main
+   - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag or a commit not on main
      (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
      changie's latest;
    - **verdict:** runs no test again: the tag's tree was proved once, by its drain. It asks for
@@ -88,7 +98,7 @@ script it names must exist, and every asset it lists must be one the release bui
    - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
      targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
-     build and once for rebuild, on runners of their own;
+     build and once for rebuild, on hosted runners of their own;
    - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
      joins the engine job's four `skein-engine`s, and makes the archives,
      the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
@@ -96,7 +106,7 @@ script it names must exist, and every asset it lists must be one the release bui
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
      carrying `skein-engine` and each Linux one to being static;
-   - **rebuild:** the same build again, on a runner of its own, with the engine's second pass. Each
+   - **rebuild:** the same build again, on a hosted runner of its own, with the engine's second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
      takes LICENSE's and skein-engine's time from disk), so two builds of a tag are the same byte

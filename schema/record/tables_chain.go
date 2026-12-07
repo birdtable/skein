@@ -7,7 +7,9 @@ package record
 // never 0. ledger is runs.jsonl's line read into the record, with the
 // file and byte it came from (source_id, at_offset), so trace_v reaches
 // it; a line written before schema 2 has no chain, so its hashes are NULL.
-// anchors and tombstones stay empty.
+// A row the Engine writes into a fleet's database was read from no file,
+// so its source_id and at_offset are NULL.
+// An anchors row is the fleet Orchestrator's; tombstones stays empty.
 
 // chainClassFull is the ledger's default content class.
 var chainClassFull = "'full'"
@@ -38,21 +40,23 @@ func init() {
 			{Name: "class", Type: Text, Default: &chainClassFull, Check: "class IN ('full', 'redacted', 'hash', 'pointer')"},
 			{Name: "region", Type: Text, Nullable: true},
 			{Name: "tenant", Type: Text, Nullable: true},
-			{Name: "source_id", Type: Integer},
-			{Name: "at_offset", Type: Integer, Note: "the line's byte in its file, for trace_v"},
+			{Name: "source_id", Type: Integer, Nullable: true, Note: "the file the line was read from; NULL for a row the Engine wrote, read from no file"},
+			{Name: "at_offset", Type: Integer, Nullable: true, Note: "the line's byte in its file, for trace_v; NULL as source_id is"},
 		},
 	})
 	Register(Table{
 		Name: "anchors", Kind: Fact, PrimaryKey: []string{"machine", "anchored_at"},
-		Note: "one ledger head published outside (PR-35); empty",
+		Note: "one ledger head published outside, or a gap where none came back (PR-35)",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "anchored_at", Type: Time},
 			{Name: "seq", Type: Integer, Note: "the head's place in the machine's ledger"},
 			{Name: "hash", Type: Blob, Note: "the head's hash"},
 			{Name: "anchor_kind", Type: Text,
-				Note: "a time stamp service, a write-once store, the controller for its remotes' heads, the server"},
+				Note: "a time stamp service, a write-once store, the Engine for its remotes' heads, the server"},
 			{Name: "receipt_pointer", Type: Text, Nullable: true, Note: "NULL is a recorded gap: no receipt came back"},
+			{Name: "reason", Type: Text, Nullable: true, Note: "why no receipt came back; set where receipt_pointer is NULL",
+				Check: "(reason IS NULL) = (receipt_pointer IS NOT NULL)"},
 		},
 	})
 	Register(Table{
