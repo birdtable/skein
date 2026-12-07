@@ -34,9 +34,9 @@ func (d *door) Applied(_ context.Context, _ string, wait time.Duration) (spec.En
 
 func notYet(int) (spec.EngineApplied, bool, error) { return spec.EngineApplied{}, false, nil }
 
-// A Command is the command's own round again only where nothing can have
-// been taken: the Engine down, or its refusal, and there the command keeps
-// its round lock; otherwise it lets the lock go once. A Command sent whose answer
+// A Command is the command's own round again only with the Engine down. Its
+// refusal and its worker's decline are untaken, never a round; at a refusal
+// the command keeps its round lock; otherwise it lets the lock go once. A Command sent whose answer
 // failed, an Engine gone while it is waited on, and one never answered by
 // the bound are not answered, never a second apply; a done one is its
 // answer.
@@ -53,8 +53,11 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		err    bool
 		polls  int
 	}{
-		"down":            {take: spec.ErrEngineDown, want: NoWorker, err: true},
-		"refused":         {take: spec.ErrEngineNoWorker, want: NoWorker},
+		"down":    {take: spec.ErrEngineDown, want: NoWorker, err: true},
+		"refused": {take: spec.ErrEngineNoWorker, want: Untaken, err: true},
+		"declined": {answer: func(int) (spec.EngineApplied, bool, error) {
+			return spec.EngineApplied{Declined: "another home"}, true, nil
+		}, want: Untaken, err: true, polls: 1},
 		"sent then error": {take: gone, want: NotAnswered, err: true},
 		"gone while waited on": {answer: func(n int) (spec.EngineApplied, bool, error) {
 			if n == 2 {
@@ -78,7 +81,10 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		if got != tc.want || (err != nil) != tc.err || d.applied != tc.polls {
 			t.Errorf("%s: %v %v after %d polls, want %v, an error %v, %d polls", name, got, err, d.applied, tc.want, tc.err, tc.polls)
 		}
-		if wantLet := map[bool]int{true: 0, false: 1}[got == NoWorker]; let != wantLet {
+		if got == Untaken && !errors.Is(err, ErrUntaken) {
+			t.Errorf("%s: %v does not say nothing was done", name, err)
+		}
+		if wantLet := map[bool]int{true: 0, false: 1}[tc.take != nil && got != NotAnswered]; let != wantLet {
 			t.Errorf("%s: the round lock was let go %d times, want %d", name, let, wantLet)
 		}
 	}

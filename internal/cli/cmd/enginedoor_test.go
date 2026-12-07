@@ -194,7 +194,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	})
 }
 
-// A plain up --apply makes one round and hands the Engine nothing: no own
+// A plain up --apply makes one round and hands the Engine no fleet: no own
 // request and no line of the Engine's list, though it finds the Engine up.
 // Only up --apply --watch hands the fleet over, onto the Engine's list.
 // stop --all tells the Engine to let the fleet go, and its dry run sends
@@ -217,7 +217,9 @@ func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:parallelte
 	}
 
 	dryRun(t, false)
+	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true } // the round's own Command, done
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	door.applied = nil
 	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
 		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
 	}
