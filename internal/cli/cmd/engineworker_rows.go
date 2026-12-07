@@ -9,9 +9,9 @@ import (
 	"errors"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // EngineRows is the client of the writes of skein-engine's socket in a
@@ -33,23 +33,14 @@ func workerRows(fl *crew) *agentrows.Sender {
 // read them. What failed is said when it changes, said as gone once every
 // send goes through, and the rounds go on.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
-	said := ""
+	say := sayOnChange("the Engine was not sent the round's agent state, which the next round sends again: %s", "the Engine is sent the agent state again")
+	give := givenAfter(ctx, lifecycle.NewRecorder(spec.Wired))
 	return func(_ string, _ plan.Plan, err error) {
 		c := *fl
 		if c.Rows == nil || err != nil {
 			return
 		}
-		now := ""
-		if failed := c.Rows.Round(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher)); failed != nil {
-			now = errors.Join(failed...).Error()
-		}
-		switch {
-		case now == said:
-		case now != "":
-			ui.Warn("the Engine was not sent the round's agent state, which the next round sends again: %s", now)
-		default:
-			con.Info("the Engine is sent the agent state again")
-		}
-		said = now
+		give(c)
+		say(errors.Join(c.Rows.Round(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher))...))
 	}
 }
