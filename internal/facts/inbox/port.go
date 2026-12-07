@@ -15,9 +15,9 @@ var (
 	_ spec.InboxNudger = Port{}
 )
 
-// Post is Post under the state folder state, with the note's four fields.
+// Post is Post under the state folder state, with the note's five fields.
 func (Port) Post(state, project, agent string, n spec.InboxNote) error {
-	return Post(paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text})
+	return Post(paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
 }
 
 // Pending is Pending under the state folder state.

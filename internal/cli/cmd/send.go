@@ -28,6 +28,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
@@ -118,7 +119,7 @@ func Send(o SendOptions) int {
 		}
 	}
 	if con.DryRun() {
-		con.Info("would post to %s's inbox, from %s: %s", o.Name, from, n.Text)
+		con.Info("%s", wouldPost(fl, with.With, o.Name, from, n.Text))
 		wouldReplace(fl.Dirs, fl.Roster.Project, o.Name, from, n.Ticket)
 		if with.With {
 			con.Info("%s", heldWords(o.Name, with))
@@ -131,7 +132,7 @@ func Send(o SendOptions) int {
 			return code
 		}
 	}
-	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
+	if err := post(fl, with.With, spec.HostMessage{ID: n.ID, Project: fl.Roster.Project, From: n.From, To: o.Name, Text: n.Text, Ticket: n.Ticket, At: n.At}, func() error { return inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n) }); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
 	outchain.Posted(fl.Dirs, fl.Roster, o.Name, n, ui.Warn)

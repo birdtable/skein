@@ -16,7 +16,7 @@ var _ spec.EngineMessages = Client{}
 // session, Held where it waits.
 func (c Client) Send(ctx context.Context, m spec.HostMessage) (spec.HostMessage, error) {
 	body, err := json.Marshal(spec.EngineMessage{Contract: spec.ContractVersion, Project: m.Project, ID: m.ID, From: m.From, To: m.To,
-		Text: m.Text, Thread: m.Thread, At: m.At})
+		Text: m.Text, Thread: m.Thread, Ticket: m.Ticket, At: m.At})
 	if err != nil {
 		return m, err
 	}

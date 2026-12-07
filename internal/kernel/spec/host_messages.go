@@ -58,7 +58,8 @@ type HostTimers interface { //nolint:iface // port: the store implements it and 
 // A HostMessage is a message HOST-8 took for To, an agent of Project, from
 // From, on Machine, the one it was taken on: its messages row. Delivered is
 // when it went into the running session Session; Held, where it was not,
-// is why it waits and where, and Delivered is zero.
+// is why it waits and where, and Delivered is zero. Ticket is the ticket
+// it is about, "" where none, which its inbox note carries.
 type HostMessage struct {
 	ID        string
 	Project   string
@@ -68,6 +69,7 @@ type HostMessage struct {
 	Text      string
 	At        time.Time
 	Thread    string
+	Ticket    string
 	Session   string
 	Delivered time.Time
 	Held      string
@@ -104,7 +106,8 @@ type HostFired interface { //nolint:iface // port: the Engine's holder implement
 const EngineMessagePath = "/message"
 
 // EngineMessage is a message for To, an agent of Project, from From: ID is
-// the sender's send, found again on a repeat, and At when it was sent.
+// the sender's send, found again on a repeat, At when it was sent, and
+// Ticket the ticket it is about, if any.
 type EngineMessage struct {
 	Contract int       `json:"contract"`
 	Project  string    `json:"project"`
@@ -113,6 +116,7 @@ type EngineMessage struct {
 	To       string    `json:"to"`
 	Text     string    `json:"text"`
 	Thread   string    `json:"thread,omitempty"`
+	Ticket   string    `json:"ticket,omitempty"`
 	At       time.Time `json:"at"`
 }
 

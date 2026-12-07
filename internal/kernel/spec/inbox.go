@@ -12,13 +12,15 @@ import (
 	"time"
 )
 
-// An InboxNote is a note skein posts to an agent: who it is from, and what.
+// An InboxNote is a note skein posts to an agent: who it is from, what, and
+// the ticket it is about, "" where none.
 // A line with no text delivers no note and still wakes the agent's hook.
 type InboxNote struct {
-	ID   string
-	At   time.Time
-	From string
-	Text string
+	ID     string
+	At     time.Time
+	From   string
+	Text   string
+	Ticket string
 }
 
 // An Inbox is where notes wait for an agent.

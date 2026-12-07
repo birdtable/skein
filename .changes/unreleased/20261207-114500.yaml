@@ -1,0 +1,3 @@
+kind: Added
+body: '- `skein send` hands its note to skein-engine for a fleet the engine runs: the engine posts it into the agent''s inbox, keeps a record of it and nudges the agent''s session again until the note is taken. When skein-engine does not answer, send posts the note itself and says why in one line. A note held while a person talks to an agent still goes straight to the inbox.'
+time: 2026-12-07T11:45:00.000000+00:00

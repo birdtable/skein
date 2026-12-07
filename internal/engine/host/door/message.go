@@ -35,7 +35,7 @@ func messageRoute(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		got, err := d.Deliver(r.Context(), m.Project, spec.HostMessage{ID: m.ID, Project: m.Project, From: m.From, To: m.To,
-			Text: m.Text, Thread: m.Thread, At: m.At})
+			Text: m.Text, Thread: m.Thread, Ticket: m.Ticket, At: m.At})
 		switch {
 		case errors.Is(err, spec.ErrNoOutbox):
 			refuse(w, http.StatusConflict, err)

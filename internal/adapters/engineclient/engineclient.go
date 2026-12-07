@@ -195,7 +195,7 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 	}
 	switch {
-	case (path == spec.EngineLetGoPath || path == spec.EngineAgentsPath) && resp.StatusCode == http.StatusNotFound:
+	case (path == spec.EngineLetGoPath || path == spec.EngineAgentsPath || path == spec.EngineMessagePath) && resp.StatusCode == http.StatusNotFound:
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
