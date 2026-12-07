@@ -5,71 +5,19 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// A live is a session that runs now, as the runtime's own list and the
-// process table read it.
-type live struct {
-	Session, ProcStart string
-	PID                int
-	State              contract.State
-	// Status is the state as the runtime wrote it, for a state skein's own
-	// reading leaves unknown.
-	Status string
-}
+// A live is a session that runs now (statusread.Live).
+type live = statusread.Live
 
-// liveOf is name's session that runs now, tied to it by its binding or its
-// start, never by its folder alone: the session recorded, the binding's or
-// the id skein minted, or a session in the binding's own process (its pid,
-// started when the binding says, as a binding matches a record), resumed
-// there by hand. n is how many run so; more than one is said, never guessed
-// between. folder are the sessions that run in name's folder dir tied to it
-// by nothing else, a person's or another's, which a stop names and never
-// asks or closes through (the folder fallback once took a
-// person's session).
-func liveOf(d paths.Dirs, f *formation.Formation, reads []spec.SessionRead, name, dir, recorded string) (l live, n int, folder []live) {
-	b, berr := bound.Read(d, f.Project, name)
-	for _, rd := range reads {
-		r := rd.Record
-		alive := observe.Alive(rd, liveness)
-		if rd.Err != nil || alive != spec.Yes || r.SessionID == "" {
-			continue
-		}
-		got := live{Session: r.SessionID, ProcStart: r.ProcStart, PID: r.PID, State: observe.Session(rd, alive).State, Status: r.Status}
-		tied := r.SessionID == recorded || (berr == nil && b.SessionID != "" && r.SessionID == b.SessionID) || (berr == nil && sameProcess(b, r))
-		switch {
-		case tied:
-			n++
-			l = got
-		case dir != "" && r.Cwd != "" && state.Within(r.Cwd, dir):
-			folder = append(folder, got)
-		}
-	}
-	if n != 1 {
-		return live{}, n, folder
-	}
-	return l, 1, folder
-}
-
-// sameProcess is whether the binding's process is r's: the same pid,
-// started at the same time, so a pid the system gave another process since
-// is not read as the agent's (as a binding matches a record).
-func sameProcess(b bound.Binding, r spec.Session) bool {
-	return b.PID != nil && *b.PID == r.PID && r.PID > 0 && b.PIDStart != "" &&
-		spec.SameProcStart(b.PIDStart, r.ProcStart)
-}
-
-// resumedOutside is the line naming a live session that is not the one
-// skein recorded for name.
-func resumedOutside(name string, l live, recorded string) string {
-	return fmt.Sprintf("%s runs session %s (pid %d), not the recorded %s: it was resumed outside skein", name, short8(l.Session), l.PID, short8(recorded))
+// liveOf is name's session that runs now (statusread.Reader.LiveOf).
+func liveOf(d paths.Dirs, f *formation.Formation, reads []spec.SessionRead, name, dir, recorded string) (live, int, []live) {
+	return reader(d, f.Project).LiveOf(reads, name, dir, recorded)
 }
 
 // notAsked is the line naming a session in name's folder that nothing ties
@@ -96,13 +44,8 @@ func rebind(d paths.Dirs, f *formation.Formation, name string, l live, now time.
 // in the agent's process, resumed outside skein.
 const SourceObserved = "observed"
 
-// short8 is a session id as the plan shows it: its first eight.
-func short8(id string) string {
-	if len(id) > 8 {
-		return id[:8]
-	}
-	return id
-}
+// short8 is a session id as the plan shows it (statusread.ShortID).
+func short8(id string) string { return statusread.ShortID(id) }
 
 // askedSession is the session a stand-down of name asks, and its process,
 // 0 where none was read: the one that runs now tied to name by its binding
@@ -119,7 +62,7 @@ func askedSession(fl *crew, name, dir, recorded string) (string, int) {
 	}
 	switch {
 	case n == 1 && recorded != "" && l.Session != recorded:
-		con.Info("%s", con.Attn(resumedOutside(name, l, recorded)+": the stand-down asks "+short8(l.Session)+", and its record names it once the stop is accepted"))
+		con.Info("%s", con.Attn(statusread.ResumedOutside(name, l, recorded)+": the stand-down asks "+short8(l.Session)+", and its record names it once the stop is accepted"))
 		return l.Session, l.PID
 	case n == 1:
 		return l.Session, l.PID
