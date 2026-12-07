@@ -2,8 +2,7 @@
 
 // Package store is the Store port (spec.Store) on DuckDB, embedded: the
 // record kept in one database file, or in memory. DuckDB is a C library, so
-// with cgo off the package is nocgo.go alone, which declares nothing, and an
-// importer's build says so.
+// with cgo off the package has no files and an importer's build says so.
 //
 // DuckDB fetches and loads an extension on first use unless told not to.
 // Open turns both off and locks the configuration, so nothing is downloaded
