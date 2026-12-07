@@ -11,8 +11,10 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -88,10 +90,11 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 // rowsEngine is skein-engine's socket as the worker's rows reach it: down
 // while down is set, each row it takes kept by agent.
 type rowsEngine struct {
-	mu   sync.Mutex
-	down bool
-	rows map[string]spec.AgentState
-	orch []spec.Orchestrator
+	fake.Queue // the fleet's queue and timers, read under mu
+	mu         sync.Mutex
+	down       bool
+	rows       map[string]spec.AgentState
+	orch       []spec.Orchestrator
 }
 
 func (e *rowsEngine) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
@@ -126,6 +129,43 @@ func (e *rowsEngine) SeeAgent(_ context.Context, _, _, agent string, _ time.Time
 	return nil
 }
 
+func (e *rowsEngine) PutQueued(ctx context.Context, q spec.Queued) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.down {
+		return fmt.Errorf("%w: engine.sock", spec.ErrEngineDown)
+	}
+	return e.Queue.PutQueued(ctx, q)
+}
+
+func (e *rowsEngine) Queued(ctx context.Context, project string) ([]spec.Queued, error) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.down {
+		return nil, fmt.Errorf("%w: engine.sock", spec.ErrEngineDown)
+	}
+	return e.Queue.Queued(ctx, project)
+}
+
+func (e *rowsEngine) PutTimer(ctx context.Context, t spec.Timer) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.down {
+		return fmt.Errorf("%w: engine.sock", spec.ErrEngineDown)
+	}
+	return e.Queue.PutTimer(ctx, t)
+}
+
+// waits is whether agent's start waits in acme's queue and the round's
+// timer is set.
+func (e *rowsEngine) waits(agent string) bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	open, _ := e.Queue.Queued(context.Background(), "acme")
+	_, timed := e.Timer("acme", agentrows.RoundTimer)
+	return timed && slices.ContainsFunc(open, func(q spec.Queued) bool { return q.Agent == agent && q.State == spec.QueueWaiting })
+}
+
 func (e *rowsEngine) row(agent string) (spec.AgentState, bool) {
 	e.mu.Lock()
 	defer e.mu.Unlock()
@@ -137,13 +177,14 @@ func (e *rowsEngine) row(agent string) (spec.AgentState, bool) {
 // Engine that does not answer is said in the worker's log and the rounds
 // go on, hub started all the same; once it answers, the fleet's
 // Orchestrator row reaches it, this machine since the worker began, once,
-// and hub's row running, in the session its start made, and the log says
-// the state is sent again.
+// and hub's row running, in the session its start made; builder, held
+// back by the cap of 1, waits in the fleet's queue, and the round's timer
+// is set; and the log says the rows are sent again.
 //
 // What it costs when this fails: the fleet's database holds no
 // Orchestrator and no agent's state, so a reader of the record sees no one
-// orchestrate the fleet and no agent run; or an Engine that is down stops
-// the fleet's rounds with it.
+// orchestrate the fleet and no agent run, nor any start wait; or an Engine
+// that is down stops the fleet's rounds with it.
 func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams, and EngineRows is the package's
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
@@ -198,6 +239,7 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 				hub, ok = engine.row("hub")
 				return ok && hub.State == spec.AgentRunning
 			})
+			until("builder's start waiting in the queue, and the round's timer", func() bool { return engine.waits("builder") })
 		}
 		cancel()
 		if ended >= 0 {
@@ -219,8 +261,8 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 	if err != nil {
 		t.Fatal(err)
 	}
-	if got := string(b); !strings.Contains(got, "the Engine was not sent the round's agent state") || !strings.Contains(got, "skein-engine does not answer") ||
-		!strings.Contains(got, "the Engine is sent the agent state again") {
+	if got := string(b); !strings.Contains(got, "the Engine was not sent the round's rows") || !strings.Contains(got, "skein-engine does not answer") ||
+		!strings.Contains(got, "the Engine is sent the round's rows again") {
 		t.Errorf("the worker's log does not say the Engine was down, then sent again:\n%s", got)
 	}
 }

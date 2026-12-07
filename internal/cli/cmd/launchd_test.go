@@ -142,6 +142,9 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	}
 	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
 	t.Setenv("AWS_PROFILE", "a-profile")
+	if os.Getenv("TMPDIR") == "" { // the test's own, as testkit.Main gives it
+		t.Fatal("the test has no TMPDIR, which this shell's unit must not carry")
+	}
 	dryRun(t, false)
 	plist, _ := launchd().UnitFile("dev.skein.engine")
 	up := func(want ...string) string {
@@ -169,6 +172,11 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
 		"<key>StandardErrorPath</key>\n\t<string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
 		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":/usr/bin:")
+	// no TMPDIR of the shell that ran up, an agent's own among them, which
+	// prune may empty: launchd's own is the Engine's
+	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
+		t.Errorf("the Engine's unit carries the caller's TMPDIR (%v):\n%s", err, b)
+	}
 	if got := strings.Join(launchctlCalls(t), " "); got != "print print print print bootstrap print" {
 		t.Errorf("launchctl calls: %s", got)
 	}

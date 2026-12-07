@@ -111,6 +111,11 @@ func (s stubEngineRows) PutAgentState(context.Context, spec.AgentState) error   
 func (s stubEngineRows) SeeAgent(context.Context, string, string, string, time.Time) error {
 	return s.err
 }
+func (s stubEngineRows) PutQueued(context.Context, spec.Queued) error { return s.err }
+func (s stubEngineRows) Queued(context.Context, string) ([]spec.Queued, error) {
+	return nil, s.err
+}
+func (s stubEngineRows) PutTimer(context.Context, spec.Timer) error { return s.err }
 
 // The wrapped rows client returns what the bare one returns for each
 // write, and appends one edge event per write, a failed one with its

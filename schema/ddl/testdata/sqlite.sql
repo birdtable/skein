@@ -242,6 +242,19 @@ CREATE TABLE decisions (
   FOREIGN KEY (ledger_machine, ledger_seq) REFERENCES ledger (machine, seq) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 
+CREATE TABLE deliveries (
+  project TEXT NOT NULL,
+  action_id TEXT NOT NULL,
+  to_agent TEXT NOT NULL,
+  to_machine TEXT,
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'delivered', 'held')),
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_try_at INTEGER,
+  PRIMARY KEY (project, action_id, to_agent),
+  FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED,
+  FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id INTEGER,
@@ -295,6 +308,18 @@ CREATE TABLE failures (
   run_id TEXT,
   PRIMARY KEY (source_id, at_offset),
   FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE fleet_hosts (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('orchestrates', 'hosts')),
+  skein_version TEXT NOT NULL,
+  protocol_version INTEGER NOT NULL CHECK (protocol_version > 0),
+  link TEXT NOT NULL CHECK (link IN ('ssh', 'tailnet', 'server')),
+  last_seen_at INTEGER NOT NULL,
+  PRIMARY KEY (project, machine),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE fleet_orchestrator (
@@ -351,6 +376,16 @@ CREATE TABLE given_scopes (
   scope TEXT NOT NULL,
   given_at INTEGER NOT NULL,
   PRIMARY KEY (project, pattern, external_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE host_queue (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  waits_for TEXT NOT NULL CHECK (waits_for IN ('place', 'memory', 'login')),
+  reason TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  PRIMARY KEY (project, machine, agent)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE host_timers (
@@ -492,26 +527,6 @@ CREATE TABLE meta (
   PRIMARY KEY (key)
 ) STRICT;
 
-CREATE TABLE minutes (
-  session_id TEXT NOT NULL,
-  minute_at INTEGER NOT NULL CHECK (minute_at % 60000 = 0),
-  model TEXT NOT NULL DEFAULT '',
-  tokens_in INTEGER NOT NULL DEFAULT 0,
-  tokens_out INTEGER NOT NULL DEFAULT 0,
-  thinking INTEGER NOT NULL DEFAULT 0,
-  cache_read INTEGER NOT NULL DEFAULT 0,
-  cache_write INTEGER NOT NULL DEFAULT 0,
-  prompts INTEGER NOT NULL DEFAULT 0,
-  calls INTEGER NOT NULL DEFAULT 0,
-  actions INTEGER NOT NULL DEFAULT 0,
-  errors INTEGER NOT NULL DEFAULT 0,
-  compactions INTEGER NOT NULL DEFAULT 0,
-  context_max INTEGER NOT NULL DEFAULT 0,
-  engine_tokens INTEGER NOT NULL DEFAULT 0,
-  team_tokens INTEGER NOT NULL DEFAULT 0,
-  PRIMARY KEY (session_id, minute_at, model)
-) STRICT, WITHOUT ROWID;
-
 CREATE TABLE now_lines (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
@@ -532,6 +547,20 @@ CREATE TABLE now_work (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
   PRIMARY KEY (session_id, source_id, at_offset)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE outbox (
+  project TEXT NOT NULL,
+  id TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  to_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  thread TEXT,
+  ticket TEXT,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (project, id),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE outcomes (
