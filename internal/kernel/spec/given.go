@@ -64,19 +64,23 @@ type GivenScope struct {
 
 // GivenCopies keeps what a Host was last given.
 type GivenCopies interface { //nolint:iface // a port: the engine's store fills it, outside spec
-	// PutGiven writes g's kinds for project, all of them or none.
-	PutGiven(ctx context.Context, project string, g Given) error
+	// PutGiven writes g's kinds for project, all of them or none, as given
+	// to the Host on machine: the machine whose ledger chain records it.
+	PutGiven(ctx context.Context, project, machine string, g Given) error
 	// LastGiven is what project holds, each kind in the order of its key.
 	LastGiven(ctx context.Context, project string) (Given, error)
 }
 
-// Check is what keeps g from being put for project, nil when nothing: no
-// project, a row with no key, no value or no time, JSON that does not
-// parse, or a limit below 0.
-func (g Given) Check(project string) error {
+// Check is what keeps g from being put for project as given on machine,
+// nil when nothing: no project, no machine, a row with no key, no value or
+// no time, JSON that does not parse, or a limit below 0.
+func (g Given) Check(project, machine string) error {
 	var errs []error
 	if project == "" {
 		errs = append(errs, errors.New("a put names no project"))
+	}
+	if machine == "" {
+		errs = append(errs, errors.New("a put names no machine"))
 	}
 	bad := func(ok bool, what string, row any) {
 		if !ok {

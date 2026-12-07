@@ -1,0 +1,3 @@
+kind: Fixed
+body: '- The slot hook reads a heredoc or here-string fed to a shell as the script it runs, and holds a shell whose script it cannot see, as one reading a pipe, since it may run anything.'
+time: 2026-12-07T13:25:00Z

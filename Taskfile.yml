@@ -141,11 +141,11 @@ x-select: &select
   DIRS: >-
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
   SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'
-  # ALL and REACHED are the tests' package lists, and take 10 s and more. go-task works out a task's
+  # ALL and REACHED are the tests' package lists, and take seconds. go-task works out a task's
   # vars whether or not its member runs, so a branch push, which runs no test, asks for neither.
   ALL: {sh: '{{if .BRANCHPUSH}}true{{else}}go list ./...{{end}}'}
-  # gta lists the packages a change reaches (#3450 amendment 2). It loads every dependency's tests,
-  # which skein's go.mod does not require, so it reads a copy of go.mod in the git folder that go
+  # gta lists the packages a change reaches (#3450 amendment 2), run by tools/gtaselect.go, which
+  # loads this module's packages alone. It reads a copy of go.mod in the git folder that go
   # may write, never go.mod itself. It is handed the change as CHANGED reads it, from the fork
   # point: its own -base reads a merge of main as the branch's, so a branch that merged a drain
   # would test all the drain landed (#3450 fix 3b). A folder go.mod's ignore block names is left out
@@ -160,7 +160,8 @@ x-select: &select
       {{if .BRANCHPUSH}}true{{else}}m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
       c=$(git rev-parse --git-path skein-gta.changed) && git diff --name-only --no-renames --line-prefix="$PWD/" {{.BASE}}...HEAD
       -- . {{.UNIGNORED}} > "$c" &&
-      GOFLAGS="-modfile=$m -mod=mod" $(go -C {{.ROOT}} tool -n -modfile=tools/gta.mod gta) -base {{.BASE}} -changed-files "$c" -include {{.MODULE}}/{{end}}
+      g=$(git rev-parse --path-format=absolute --git-path skein-gtaselect) && go -C {{.ROOT}} build -modfile=tools/gta.mod -o "$g" tools/gtaselect.go &&
+      GOFLAGS="-modfile=$m -mod=mod" "$g" -changed-files "$c" -module {{.MODULE}}{{end}}
   # skein's policy, the paths gta cannot see (measured against testsel on 20 pushes, #3450):
   # a build input means every package (.golangci.yml is lint's alone, above); a document or a
   # change file reaches the tests that read the tree (git ls-files, and the register's); a change
@@ -297,12 +298,12 @@ tasks:
     deps: [markers, fmt, secrets-staged]
     cmds: [{task: summary, vars: {TIER: pre-commit}}]
   tier-drain:
-    desc: A drain branch's push, gofmt over the module and the secrets scan alone (its proof is its own check), then their verdict
-    deps: [fmt, secrets]
-    cmds: ['{{.G}} judge fmt secrets']
+    desc: A drain branch's push, gofmt over the module, the secrets scan and the merges' subjects alone (its proof is its own check), then their verdict
+    deps: [fmt, secrets, merge-subjects]
+    cmds: ['{{.G}} judge fmt secrets merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests]
     cmds:
@@ -310,7 +311,7 @@ tasks:
       - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
@@ -319,7 +320,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
@@ -436,6 +437,12 @@ tasks:
             for c in $(git rev-list {{.BASE}}..HEAD); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
             { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
             [ "$bad" = 0 ]
+  merge-subjects:
+    desc: No merge the push carries, that no origin ref holds yet, names an agent's branch in its subject
+    # git's default merge subject names the branches ("... into skein/<seat>-<work>"), which a public
+    # history keeps for good; commits an origin ref holds are already published, so a drain's push to
+    # main is not refused for them.
+    cmds: [{task: member, vars: {ID: merge-subjects, CMD: 'git log --merges --format="%h %s" HEAD --not --remotes=origin | {{.GATE}} merge-subjects'}}]
   register-placeholder:
     desc: No register row still holds the PR_LINK placeholder on main (G-620)
     cmds:

@@ -26,5 +26,4 @@ report.go machine.ReadConfig
 report.go runlog.ReadAll
 report.go runlog.Source
 report.go runlog.SourceWith
-report.go spool.Between
 report.go spool.Read

@@ -156,7 +156,9 @@ binding writers, and the watchers. `hook.Machine()` is the binary's.
   skill. `skein` is the binary's absolute path.
 - **The heavy-job slot** answers in the recording `PreToolUse` entry for `Bash`, through
   `Deps.Jobs` (`hook.MachineJobs`): a deny naming `skein job <name> -- <command>`, failing
-  open.
+  open. It reads a shell's `-c` script, heredoc and here-string as the commands it runs, and
+  holds a shell whose script it can't see (one reading a pipe or a file), which may run
+  anything.
 
 What a launch gives the hook: the per-agent settings file carries
 `crossSessionInbound` from `config.Effective.Inbound`, and `SKEIN_CONFIG` from

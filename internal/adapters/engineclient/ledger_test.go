@@ -34,6 +34,9 @@ func TestTheClientReadsAFleetsLedger(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 
 	c := AtSocket(state)
 	for machine, want := range map[string]string{"": "box 1\nbox 2\nbox-2 1\n", "box": "box 1\nbox 2\n"} {

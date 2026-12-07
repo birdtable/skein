@@ -14,7 +14,7 @@ import (
 )
 
 // ErrRefusedAnchor is an anchors row the store does not take.
-var ErrRefusedAnchor = errors.New("the anchor row is refused")
+var ErrRefusedAnchor = fmt.Errorf("%w: the anchor row", spec.ErrRefusedRow)
 
 var _ spec.AnchorRecord = (*Writer)(nil)
 

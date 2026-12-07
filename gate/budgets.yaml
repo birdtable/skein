@@ -13,6 +13,7 @@ budgets:
   - {id: fmt, limit: 2, reason: "gofmt -l over the module, under the commit budget"}
   - {id: secrets-staged, limit: 2, reason: "gitleaks over what is staged, under the commit budget"}
   - {id: armed, limit: 2, reason: "hatch hook armed: core.hooksPath and the installed hooks against origin/main's, byte for byte"}
+  - {id: merge-subjects, limit: 2, reason: "git log of the merges no origin ref holds, and a regexp over each subject"}
   - {id: names, limit: 15, reason: "go run of the R7 list, then hatch names over each pushed commit's message"}
   - {id: register-placeholder, limit: 1, reason: "one git grep over docs/register at HEAD"}
   - {id: golden-ticket, limit: 1, reason: "reads the changed paths and the change files"}

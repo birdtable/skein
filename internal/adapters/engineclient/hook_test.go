@@ -1,0 +1,22 @@
+package engineclient
+
+import (
+	"errors"
+	"path/filepath"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// With no engine's record the hook's question is spec.ErrEngineDown.
+//
+// What it costs when this fails: a hook on a machine with no engine takes a
+// missing socket for an answer, or for something to wait on.
+func TestAHookAskWithNoEngineIsEngineDown(t *testing.T) {
+	t.Parallel()
+	c := AtSocket(filepath.Join(isolate.TempDir(t), "state"))
+	if _, err := c.AskHook(t.Context(), spec.HookAsk{Contract: spec.ContractVersion}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("%v, want the engine down", err)
+	}
+}
