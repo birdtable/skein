@@ -1,29 +1,19 @@
 package gate
 
-// The gate's two readers of what a roster gates: a command rule's pattern and
-// an allow_paths glob, beside the Bash matcher that reads the line they
-// hold. formation forwards to these until its package goes.
+// The gate's two readers of what a roster gates, a command rule's pattern
+// and an allow_paths glob, are kernel/gaterule's, which the roster reads
+// too; the gate forwards to them, beside the Bash matcher that reads the
+// line they hold.
 
 import (
-	"path"
-	"regexp"
 	"slices"
-	"strings"
-)
 
-// gateRule is a gate command in the runtime's permission-rule form: Bash(...),
-// the only tool the gate holds.
-var gateRule = regexp.MustCompile(`^Bash\(([^()]+)\)$`)
+	"github.com/birdtable/skein/internal/kernel/gaterule"
+)
 
 // RulePattern is rule's command pattern, "git push *" for Bash(git push *),
 // and false for a rule the gate cannot hold.
-func RulePattern(rule string) (string, bool) {
-	m := gateRule.FindStringSubmatch(strings.TrimSpace(rule))
-	if m == nil || strings.TrimSpace(m[1]) == "" {
-		return "", false
-	}
-	return strings.TrimSpace(m[1]), true
-}
+func RulePattern(rule string) (string, bool) { return gaterule.RulePattern(rule) }
 
 // Unread is what the gate holds when the roster can't be read, so it can't
 // say which commands are gated: every push, closed. An unread roster
@@ -52,27 +42,4 @@ func Patterns(rules []string, unread error) []string {
 
 // MatchPath is whether p, a path relative to the repo, matches pattern,
 // where ** is any number of folders and * any part of one name.
-func MatchPath(pattern, p string) bool {
-	return matchParts(strings.Split(pattern, "/"), strings.Split(p, "/"))
-}
-
-func matchParts(pat, parts []string) bool {
-	for len(pat) > 0 {
-		if pat[0] == "**" {
-			for i := 0; i <= len(parts); i++ {
-				if matchParts(pat[1:], parts[i:]) {
-					return true
-				}
-			}
-			return false
-		}
-		if len(parts) == 0 {
-			return false
-		}
-		if ok, err := path.Match(pat[0], parts[0]); err != nil || !ok {
-			return false
-		}
-		pat, parts = pat[1:], parts[1:]
-	}
-	return len(parts) == 0
-}
+func MatchPath(pattern, p string) bool { return gaterule.MatchPath(pattern, p) }
