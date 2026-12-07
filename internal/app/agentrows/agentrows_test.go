@@ -19,8 +19,18 @@ import (
 // written down, the next err given to every call while it is set.
 type engine struct {
 	rows  map[string]spec.AgentState
+	orch  []spec.Orchestrator
 	calls []string
 	err   error
+}
+
+func (e *engine) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
+	e.calls = append(e.calls, "orchestrator "+o.Machine)
+	if e.err != nil {
+		return e.err
+	}
+	e.orch = append(e.orch, o)
+	return nil
 }
 
 func (e *engine) PutAgentState(_ context.Context, a spec.AgentState) error {
@@ -73,7 +83,7 @@ func TestARoundSendsWhatMovedAndASignOfLife(t *testing.T) {
 		}
 	}
 
-	round(0, "put hub running", running)
+	round(0, "orchestrator box, put hub running", running)
 	round(1, "see hub", running)
 	if got := e.rows["hub"]; !got.Since.Equal(at(0)) || !got.Seen.Equal(at(1)) || got.Session != "s1" || got.Machine != "box" || got.Project != "acme" {
 		t.Fatalf("after a sign of life the engine holds %+v", got)
@@ -111,7 +121,7 @@ func TestSignsOfLifeAreEveryApart(t *testing.T) {
 		g     Sight
 		want  string
 	}{
-		{0, g, "put hub running"},
+		{0, g, "orchestrator box, put hub running"},
 		{30 * time.Second, g, ""},
 		{time.Minute, g, "see hub"},
 		{90 * time.Second, g, ""},
@@ -148,35 +158,49 @@ func TestASignOfLifeWithNoRowSendsTheRow(t *testing.T) {
 	}
 }
 
-// An engine that does not answer ends the round's sends at the first, said
-// by agent; a refusal is said and the round sends the rest. Neither is
-// taken as sent: the next round sends them again.
+// An engine that does not answer ends the round's sends at the first, the
+// fleet's Orchestrator row, said; a refusal is said and the round sends the
+// rest. Neither is taken as sent: the next round sends them again, and the
+// Orchestrator row is sent until the engine commits it, then not again.
 func TestAFailedSendIsSaidAndSentAgain(t *testing.T) {
 	t.Parallel()
 	e := &engine{rows: map[string]spec.AgentState{}, err: fmt.Errorf("%w: /state/engine/engine.sock", spec.ErrEngineDown)}
-	s := &Sender{Rows: e, Project: "acme", Machine: "box"}
+	s := &Sender{Rows: e, Project: "acme", Machine: "box", Protocol: 2}
 	gs := []Sight{{Agent: "hub", State: spec.AgentRunning, Launcher: "tmux"}, {Agent: "builder-2", State: spec.AgentParked, Launcher: "tmux"}}
 	now := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
 	failed := s.Round(t.Context(), now, gs)
-	if len(failed) != 1 || !errors.Is(failed[0], spec.ErrEngineDown) || !strings.HasPrefix(failed[0].Error(), "hub: ") {
-		t.Fatalf("with no engine: %v, want one ErrEngineDown naming hub", failed)
+	if len(failed) != 1 || !errors.Is(failed[0], spec.ErrEngineDown) || !strings.HasPrefix(failed[0].Error(), "the fleet's Orchestrator: ") {
+		t.Fatalf("with no engine: %v, want one ErrEngineDown naming the Orchestrator", failed)
 	}
-	if got := e.took(); got != "put hub running" {
+	if got := e.took(); got != "orchestrator box" {
 		t.Fatalf("with no engine sent %q, want the first only", got)
 	}
 	e.err = errors.New("skein-engine refused /agent-state: not owned")
-	if failed := s.Round(t.Context(), now, gs); len(failed) != 2 {
-		t.Fatalf("refused: %v, want both said", failed)
+	if failed := s.Round(t.Context(), now.Add(time.Minute), gs); len(failed) != 3 {
+		t.Fatalf("refused: %v, want the three said", failed)
 	}
-	if got := e.took(); got != "put hub running, put builder-2 parked" {
-		t.Fatalf("refused, sent %q, want both tried", got)
+	if got := e.took(); got != "orchestrator box, put hub running, put builder-2 parked" {
+		t.Fatalf("refused, sent %q, want all tried", got)
 	}
 	e.err = nil
-	if failed := s.Round(t.Context(), now, gs); failed != nil {
+	if failed := s.Round(t.Context(), now.Add(2*time.Minute), gs); failed != nil {
 		t.Fatal(failed)
 	}
-	if got := e.took(); got != "put hub running, put builder-2 parked" {
-		t.Fatalf("answered again, sent %q, want both rows whole", got)
+	if got := e.took(); got != "orchestrator box, put hub running, put builder-2 parked" {
+		t.Fatalf("answered again, sent %q, want every row whole", got)
+	}
+	want := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: now, Protocol: 2}
+	if len(e.orch) != 1 || e.orch[0] != want {
+		t.Errorf("the engine holds the Orchestrator %+v, want %+v, since the worker's first round", e.orch, want)
+	}
+	_ = s.Round(t.Context(), now.Add(3*time.Minute), gs)
+	if got := e.took(); strings.Contains(got, "orchestrator") {
+		t.Errorf("the committed Orchestrator row was sent again: %q", got)
+	}
+	s.Machine = "box-2"
+	_ = s.Round(t.Context(), now.Add(4*time.Minute), gs)
+	if got := e.took(); !strings.HasPrefix(got, "orchestrator box-2") {
+		t.Errorf("the Orchestrator row that moved was not sent: %q", got)
 	}
 }
 

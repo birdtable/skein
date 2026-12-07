@@ -168,7 +168,9 @@ tag reaches is `v0.0.0-<commit>`.
 `task release VERSION=vX.Y.Z` refuses anything but a clean main: the branch, or a detached HEAD
 at the commit origin/main holds after a fetch; any other commit is refused, naming what main is.
 Without VERSION it takes
-[changie](https://changie.dev)'s next patch. Every change to the program skein ships carries a
+[changie](https://changie.dev)'s next patch. A release candidate, `vX.Y.Z-rc.N`, batches keeping
+the change files, so vX.Y.Z's own batch takes them all and drops the candidates' notes, and is
+published as a GitHub pre-release (docs/releasing.md). Every change to the program skein ships carries a
 change file in plain words under `.changes/unreleased` (`changie new`), or a line of reason in
 `.changes/none/<ticket>.md` where a person running skein would notice nothing; a test in
 `internal/tooling/repo` holds a branch to it (#3457). Without the version's CHANGELOG entry,
@@ -217,7 +219,7 @@ pushed; `test.yml` skips a draft, so open a pull request as one while its head i
 mark it ready when that head is the one to prove. A drain is never a draft. A newer run on a ref
 cancels the `public-text.yml` or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
-not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
+not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
 `skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu for
@@ -422,7 +424,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            registry every extension point uses (docs/extending.md); redact,
                            go-run's redact/shape and skein's own rules, for every caller; logx,
                            structured logs, redacted; nearest, the one "Did you mean" for a
-                           key in a config file; names, every command's name, in one
+                           key in a config file; reasons, the closed list of reason codes with their words,
+                           and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
                            a launcher or git for (G-605); access, one reading of an access a
                            roster needs (G-603); layout, the words for how a Superset

@@ -14,6 +14,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // carries holds what GoReleaser made in dist to carrying skein-engine, which
@@ -29,11 +31,11 @@ func carries(dist string, o, e *lines) int {
 		faults = append(faults, fmt.Sprintf("%s holds %d archives, want 4", dist, len(archives)))
 	}
 	for _, a := range archives {
-		names, engine, err := tarGz(a, "skein-engine")
+		names, engine, err := tarGz(a, kernelspec.EngineProgram)
 		switch {
 		case err != nil:
 			faults = append(faults, fmt.Sprintf("%s: %v", a, err))
-		case !slices.Contains(names, "skein") || !slices.Contains(names, "skein-engine"):
+		case !slices.Contains(names, "skein") || !slices.Contains(names, kernelspec.EngineProgram):
 			faults = append(faults, a+" does not carry skein and skein-engine at its top")
 		case strings.Contains(filepath.Base(a), "_linux_"):
 			if why := notStatic(engine); why != "" {

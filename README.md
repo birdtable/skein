@@ -363,6 +363,23 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step.
 
+## What the record keeps
+
+`skein.toml` says how much of each kind of content is kept, and for how long:
+
+```
+# skein.toml
+[record]
+classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
+retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
+```
+
+The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
+`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
+required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
+written, and both keys are part of each agent's configuration version. Nothing deletes or
+rewrites content by them yet.
+
 ## Permissions
 
 Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
@@ -462,6 +479,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
   session, the session starts anyway and its start event says the machine may sleep.
+- **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
+  holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
+  file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
+  newest `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a
+  duration of 1m or more; `never` when unset) the Engine copies each database again once its
+  newest copy is that old. `skein doctor` says how old each database's newest copy is and
+  which file it is, or that no backup is set. Restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).

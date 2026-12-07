@@ -154,9 +154,13 @@ type Formation struct {
 	Teams    map[string]Team `toml:"teams"`
 	// Repos are [repos."owner/name"]: a repository's own settings, by the
 	// repo as the agents name it (#3482).
-	Repos  map[string]RepoSettings `toml:"repos"`
-	Agents []Agent                 `toml:"agent"`
-	Kinds  []Kind                  `toml:"kind"`
+	Repos map[string]RepoSettings `toml:"repos"`
+
+	// Record is [record], nil when the file has none (record.go).
+	Record *Record `toml:"record"`
+
+	Agents []Agent `toml:"agent"`
+	Kinds  []Kind  `toml:"kind"`
 	// Entries are [agents], the roster one line per agent:
 	// name, kind, team, reports_to and where it works. Parse appends
 	// each to Agents, in the file's order, so every reader sees one list.
@@ -791,6 +795,7 @@ func (f *Formation) checkTop() []error {
 	errs = append(errs, f.checkPhases()...)
 	errs = append(errs, f.checkVerdicts()...)
 	errs = append(errs, f.checkRepos()...)
+	errs = append(errs, f.checkRecord()...)
 	return errs
 }
 
