@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/ledgercheck"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -41,9 +42,9 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	if EngineLedger == nil || d.State == "" {
 		return ending.As(ending.NotReady, ui.Die("this skein has no client of skein-engine, so %s's ledger can't be read", f.Project))
 	}
-	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), f.Project, o.Machine)
+	chains, err := ledgercheck.Check(ctx, woke(ctx, d, f.Project, f.Project+"'s ledger is not read", EngineLedger(d.State)), f.Project, o.Machine)
 	if errors.Is(err, spec.ErrEngineDown) {
-		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: skein up starts it", f.Project))
+		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, names.Expand(names.Tool+" engine {start} --apply")))
 	}
 	if err != nil {
 		return ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err))

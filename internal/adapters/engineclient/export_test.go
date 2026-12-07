@@ -51,6 +51,9 @@ func TestTheClientAsksForAnExport(t *testing.T) {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	c := AtSocket(state)
 
 	got, err := c.Export(t.Context(), "acme", "first")
