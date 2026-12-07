@@ -1,9 +1,5 @@
 package cmd
 
-// DRAFT for the round lock's removal: fleetTurn is the in-process turn
-// that replaces loop.Lock's file lock in the Engine's one worker. It runs
-// against today's lock too, with fleetTurn as oneRound's Release.
-
 import (
 	"context"
 	"sync"
@@ -59,7 +55,8 @@ func TestARoundAndACommandStartAnAgentOnce(t *testing.T) { //nolint:paralleltest
 	}
 }
 
-// fleetTurn, until the turn is built: today's file lock, let go by its release.
+// fleetTurn is the fleet's turn a worker's round takes, let go by the
+// function it answers.
 func fleetTurn(ctx context.Context, d paths.Dirs, project string) func() {
 	l := oneRound(ctx, d, project)
 	return func() { _ = l.Release() }
