@@ -6,8 +6,12 @@ package main
 // run's reads write nothing (R1). The spool is also the one the
 // Orchestrator's round reads its agents' ends from, through
 // spec.EventSource (D1).
+//
+// The same events go to skein-engine's database of the machine, several to a
+// request (machineRecord).
 
 import (
+	"context"
 	"os"
 	"strings"
 
@@ -20,7 +24,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// The folders are read once here, where the recorder is wired, as
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
-	recorder.Append = onApply(func(e spool.Event) error { return spool.AppendMachine(d, e) })
+	machineRecord.To = machineEvents(d.State)
+	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.AppendMachine(context.Background(), d, e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	spool.Register()
 }
 

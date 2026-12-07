@@ -8,8 +8,8 @@ import (
 
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 var (
@@ -110,7 +110,7 @@ func TestTheFindingIsToldOncePerSpell(t *testing.T) {
 	posted := map[string][]string{}
 	now := t0.Add(48 * time.Minute)
 	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
 			posted[to] = append(posted[to], n.Text)
 			return nil
 		}}
@@ -148,7 +148,7 @@ func TestALeadIsToldOfItsTeamsWaitOnceAcrossItsOwnTurns(t *testing.T) {
 	t.Parallel()
 	posted := 0
 	now := t0.Add(48 * time.Minute)
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, _ inbox.Note) error { posted++; return nil }}
+	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, _ spec.InboxNote) error { posted++; return nil }}
 	team := []Member{{Name: "builder-2", Standing: "parked", Since: t0.Add(-time.Hour)}, {Name: "builder-3", Standing: "idle", Since: t0.Add(-30 * time.Minute)}}
 	round := func(l Agent, since time.Time) {
 		t.Helper()

@@ -1,46 +1,22 @@
 package state
 
-import (
-	"slices"
-	"strings"
+import "github.com/birdtable/skein/internal/domain/state/contract"
 
-	"github.com/birdtable/skein/internal/domain/state/contract"
-)
-
-// A Need is something a person can do now about an agent. Needs you lists
-// these and nothing else: an account at its limit, a queued start, a crash
-// or a state nobody could read is told where it is, never here, since no
-// one can act on it from the list.
-type Need string
+// Need is contract's Need: the needs are there, so the Orchestrator's report
+// and notices read them without this package, and these names stay so its
+// callers read as they did.
+type Need = contract.Need
 
 // The needs.
 const (
-	NeedPermission Need = "permission prompt"
-	NeedQuestion   Need = "question"
-	NeedLogin      Need = "trust or login"
-	// NeedStandDown is a stand-down refused for unsaved work: the
-	// person saves it or says to drop it.
-	NeedStandDown Need = "refused stand-down"
+	NeedPermission = contract.NeedPermission
+	NeedQuestion   = contract.NeedQuestion
+	NeedLogin      = contract.NeedLogin
+	NeedStandDown  = contract.NeedStandDown
 )
 
-// PermissionWaits are waitingFor's values that ask for an approval
-// (agent-view: "permission prompt for an approval ... sandbox request,
-// worker request").
-var PermissionWaits = []string{"permission prompt", "sandbox request", "worker request"}
+// PermissionWaits are contract's.
+var PermissionWaits = contract.PermissionWaits //nolint:gochecknoglobals // a table, read only, as contract's
 
-// NeedOf is what an agent in s, waiting for what waitingFor says, needs of
-// a person now, and false when it needs nothing a person can do. The view
-// and the morning report both ask this.
-func NeedOf(s contract.State, waitingFor string) (Need, bool) {
-	if s != contract.WaitingOnYou {
-		return "", false
-	}
-	w := strings.ToLower(waitingFor)
-	switch {
-	case slices.Contains(PermissionWaits, w):
-		return NeedPermission, true
-	case strings.Contains(w, "trust") || strings.Contains(w, "login") || strings.Contains(w, "log in"):
-		return NeedLogin, true
-	}
-	return NeedQuestion, true
-}
+// NeedOf is contract's NeedOf.
+func NeedOf(s contract.State, waitingFor string) (Need, bool) { return contract.NeedOf(s, waitingFor) }
