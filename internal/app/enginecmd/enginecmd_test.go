@@ -53,7 +53,7 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		err    bool
 		polls  int
 	}{
-		"down":            {take: spec.ErrEngineDown, want: NoWorker},
+		"down":            {take: spec.ErrEngineDown, want: NoWorker, err: true},
 		"refused":         {take: spec.ErrEngineNoWorker, want: NoWorker},
 		"sent then error": {take: gone, want: NotAnswered, err: true},
 		"gone while waited on": {answer: func(n int) (spec.EngineApplied, bool, error) {

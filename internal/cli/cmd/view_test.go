@@ -1,12 +1,16 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -68,13 +72,17 @@ func TestTheViewServesNoStateFolderTheRegistryLacks(t *testing.T) {
 // What it costs when this fails: view starts over a port something else holds, or treats another program's answer as skein's.
 func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 	skein := func(string) (api.Health, error) { return api.Health{Name: "skein"}, nil }
-	out, code := capture(t, func() int { return View(envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: skein}) })
+	out, code := capture(t, func() int {
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: skein})
+	})
 	if code != 0 {
 		t.Errorf("exit %d", code)
 	}
 	says(t, "a view already there", out, "already answers on http://127.0.0.1:7420/", "started nothing")
 	other := func(string) (api.Health, error) { return api.Health{}, view.ErrOther }
-	out, code = capture(t, func() int { return View(envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: other}) })
+	out, code = capture(t, func() int {
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: other})
+	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("exit %d", code)
 	}
@@ -83,7 +91,7 @@ func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 		t.Error("refused")
 	}
 	out, code = capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "shop", Addr: "127.0.0.1:7420", Probe: other})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "shop", Addr: "127.0.0.1:7420", Probe: other})
 	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("an unknown project: exit %d", code)
@@ -101,21 +109,21 @@ func TestTheViewOpensOnAnAgentAndStartFindsItsProject(t *testing.T) {
 	registerAcme(t)
 	skein := func(string) (api.Health, error) { return api.Health{Name: "skein"}, nil }
 	out, code := capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "acme", Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "acme", Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
 	})
 	if code != 0 {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 	says(t, "an agent", out, "http://127.0.0.1:7420/p/acme/agents/builder-2")
 	out, code = capture(t, func() int {
-		return View(envDirs(t), ViewOptions{Project: "acme", Agent: "builder-3", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{Project: "acme", Agent: "builder-3", Addr: "127.0.0.1:7420", Probe: skein})
 	})
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("an unknown agent: exit %d", code)
 	}
 	says(t, "an unknown agent", out, "Did you mean builder-2?")
 	if _, code := capture(t, func() int {
-		return View(envDirs(t), ViewOptions{All: true, Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Agent: "builder-2", Addr: "127.0.0.1:7420", Probe: skein})
 	}); code != ending.Code(ending.Usage) {
 		t.Errorf("--agent with no project: exit %d", code)
 	}
@@ -148,16 +156,69 @@ func TestTheViewTakesMachineTomlsAddress(t *testing.T) {
 			return api.Health{Name: "skein"}, nil
 		}}
 	}
-	if _, code := capture(t, func() int { return View(envDirs(t), at("")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7420" {
+	if _, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7420" {
 		t.Errorf("no machine.toml: exit %d, asked %v", code, asked)
 	}
 	_ = os.MkdirAll(filepath.Join(cfg, "skein"), 0o700)
 	_ = os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("view_addr = \"127.0.0.1:7499\"\n"), 0o600)
-	out, code := capture(t, func() int { return View(envDirs(t), at("")) })
+	out, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("")) })
 	if code != 0 || asked[len(asked)-1] != "127.0.0.1:7499" || !strings.Contains(out, "http://127.0.0.1:7499/") {
 		t.Errorf("view_addr: exit %d, asked %v\n%s", code, asked, out)
 	}
-	if _, code := capture(t, func() int { return View(envDirs(t), at("127.0.0.1:7421")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7421" {
+	if _, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("127.0.0.1:7421")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7421" {
 		t.Errorf("--addr: exit %d, asked %v", code, asked)
+	}
+}
+
+// asks is a prober that answers as skein for its first held asks, and
+// refuses after, closing at once its nth ask is made.
+func asks(held, n int) (view.Prober, <-chan struct{}) {
+	var count atomic.Int32
+	var once sync.Once
+	at := make(chan struct{})
+	return func(string) (api.Health, error) {
+		c := int(count.Add(1))
+		if c >= n {
+			once.Do(func() { close(at) })
+		}
+		if c <= held {
+			return api.Health{Name: "skein"}, nil
+		}
+		return api.Health{}, errors.New("connection refused") // nothing listens
+	}, at
+}
+
+// engine web, under the Engine, waits while a view answers on its address,
+// saying so once, and serves once the address is free; an Engine's stop
+// while it waits ends it 0. It never ends to be started again.
+//
+// What it costs when this fails: the Engine starts Skein Web every 10 s
+// beside a view a person runs, two log lines each time, or never takes the
+// address once that view stops.
+func TestEngineWebWaitsForTheAddressQuietly(t *testing.T) { //nolint:paralleltest // serial: capture swaps the process's stdout and stderr
+	for _, c := range []struct {
+		name       string
+		held, stop int // asks answered, and the ask at which the Engine stops
+		serves     bool
+	}{
+		{"a held address, then the Engine's stop", 1 << 20, 4, false},
+		{"a held address that frees", 2, 4, true}, // the wait's three asks, then View's own
+	} {
+		probe, at := asks(c.held, c.stop)
+		ctx, cancel := context.WithCancel(t.Context())
+		go func() { <-at; cancel() }()
+		l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := l.Addr().String()
+		_ = l.Close()
+		out, code := capture(t, func() int {
+			return EngineWeb(ctx, envDirs(t), EngineWebOptions{Addr: addr, Probe: probe, Look: time.Millisecond})
+		})
+		cancel()
+		if code != 0 || strings.Count(out, "answers already") != 1 || strings.Contains(out, "serving the view on http://"+addr) != c.serves {
+			t.Errorf("%s: exit %d, said:\n%s", c.name, code, out)
+		}
 	}
 }

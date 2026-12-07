@@ -40,7 +40,8 @@ func TestMarkTicketsReadsTheNewestTicketOfAnIdleAgent(t *testing.T) {
 	}{
 		{name: "open", lines: []ledger.Line{{Agent: "builder-2", Ticket: "acme/shop#9"}, {Agent: "builder-2", Ticket: "acme/shop#14"}}, ticket: "acme/shop#14"},
 		{name: "closed", lines: []ledger.Line{{Agent: "builder-2", Ticket: "acme/shop#9"}}},
-		{name: "none", lines: []ledger.Line{{Agent: "builder-2"}}},
+		{name: "none", lines: []ledger.Line{{Agent: "builder-2", Action: ledger.Started}}},
+		{name: "resumed only", lines: []ledger.Line{{Agent: "builder-2", Action: ledger.Resumed}}, unreadSubstr: "started before this ledger"},
 		{name: "forge unread", lines: []ledger.Line{{Agent: "builder-2", Ticket: "acme/shop#1"}}, unreadSubstr: "acme/shop#1: gh: not found"},
 		{name: "ledger unread", err: errors.New("denied"), unreadSubstr: "the ledger: denied"},
 	} {
