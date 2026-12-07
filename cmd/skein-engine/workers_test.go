@@ -3,6 +3,7 @@ package main
 import (
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -37,5 +38,25 @@ func TestAFleetsWorkerIsTheSkeinBesideIt(t *testing.T) {
 	}
 	if log, err := w.Log(f); err != nil || log != filepath.Join(state, "acme", "watch.crash.log") {
 		t.Errorf("the worker's crash log: %s %v", log, err)
+	}
+}
+
+// Neither the page nor a fleet's worker is told of an agent, whatever the
+// Engine's own shell or the up that handed the fleet over named.
+//
+// What it costs when this fails: an Engine started from an agent's shell
+// runs a worker and a page that refuse themselves, over and over.
+func TestTheEngineNamesNoAgentToWhatItStarts(t *testing.T) {
+	t.Parallel()
+	environ := []string{"HOME=/h", "SKEIN_AGENT=builder"}
+	d := paths.Dirs{State: filepath.Join(string(filepath.Separator), "s")}
+	f := spec.Fleet{Name: "acme", File: "skein.toml", Env: map[string]string{"SKEIN_AGENT": "hub"}}
+	for name, env := range map[string][]string{
+		"the worker": workers(d, "skein", environ, nil).Env(f),
+		"Skein Web":  web(d, "skein", environ, nil).Env(f),
+	} {
+		if slices.ContainsFunc(env, func(kv string) bool { return strings.HasPrefix(kv, "SKEIN_AGENT=") }) || !slices.Contains(env, "HOME=/h") {
+			t.Errorf("%s's environment: %q", name, env)
+		}
 	}
 }

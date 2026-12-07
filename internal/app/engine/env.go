@@ -39,6 +39,18 @@ func WorkerArgs(f spec.Fleet, log string) []string {
 	return args
 }
 
+// agentVar names the agent whose session a process is.
+const agentVar = "SKEIN_AGENT"
+
+// NoAgentEnv is environ with no agent named in it: what the Engine starts is
+// nobody's session, and engine worker and engine web refuse an agent.
+func NoAgentEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k == agentVar
+	})
+}
+
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under
 // f's, which the up that handed f over had, and the fleet it is, named in
 // fleetVar.
@@ -51,7 +63,7 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 	for _, k := range slices.Sorted(maps.Keys(f.Env)) {
 		env = append(env, k+"="+f.Env[k])
 	}
-	return append(env, fleetVar+"="+f.Name)
+	return NoAgentEnv(append(env, fleetVar+"="+f.Name))
 }
 
 // Listed is whether f is on the list as it is: its file and its
