@@ -134,6 +134,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	}
 	go whenReplaced(ctx, runs, end)
 	machine := spool.LocalMachine()
+	useInbox(machine)
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
