@@ -137,3 +137,14 @@ func NoChannel(agents []Agent, warning string) []string {
 	}
 	return []string{warning}
 }
+
+// NoRoute is a warning where machine.toml sets an operator channel, ntfy,
+// and the roster has agents and no [[notify.route]], not routed: a
+// person is told only by a route, so nothing is sent to the channel. With
+// no channel set, NoChannel says what there is to say.
+func NoRoute(agents []Agent, ntfy string, routed bool) []string {
+	if len(agents) == 0 || ntfy == "" || routed {
+		return nil
+	}
+	return []string{`machine.toml sets [notify] ntfy, but skein.toml has no [[notify.route]], so nothing is sent to it: add a route with to = "operator" and channels = ["push"]`}
+}
