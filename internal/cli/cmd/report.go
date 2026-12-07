@@ -83,7 +83,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs)}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs), Events: engineEvents(st.dirs.State)}, now)
 }
 
 // fleet is what the report and the watch read.
@@ -108,11 +108,11 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := spool.Between(st.dirs, f.Project, since, now)
+	ev, rowsUnread, err := guardRows(st.dirs.State, f.Project).Between(ctx, st.dirs, since, now)
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events = ev
+	g.events, g.unread = ev, append(g.unread, rowsUnread...)
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()

@@ -18,12 +18,18 @@ type Denial struct {
 
 // MarkDenied sets each agent's refusals by deny rule since the day began,
 // in UTC as the spool's days run, from the guard's own events (#3590). at
-// names an agent and where its count goes. A spool that can't be read marks
+// names an agent and where its count goes. with, where it is not nil, adds
+// the events only the Engine's rows hold; why it could not is the caller's
+// to say. A spool that can't be read marks
 // nothing: no count is shown, never a 0.
-func MarkDenied[A any](d paths.Dirs, project string, now time.Time, agents []A, at func(*A) (string, *[]Denial)) {
-	ev, err := spool.Between(d, project, now.UTC().Truncate(24*time.Hour), now)
+func MarkDenied[A any](d paths.Dirs, project string, now time.Time, agents []A, with func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent, at func(*A) (string, *[]Denial)) {
+	from := now.UTC().Truncate(24 * time.Hour)
+	ev, err := spool.Between(d, project, from, now)
 	if err != nil {
 		return
+	}
+	if with != nil {
+		ev.Events = with(from, now, ev.Events)
 	}
 	for i := range agents {
 		name, out := at(&agents[i])

@@ -26,11 +26,13 @@ run).
   `gate/budgets.yaml` their limits, and `task --list` every task:
   - `task pre-commit`, the commit tier, as `hooks/pre-commit` runs it: conflict markers, gofmt and
     gitleaks over what is staged, in about a second, with no slot.
-  - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt and
-    the secrets scan alone (`tier-drain`), since the drain's proof is its own check, and with main
+  - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
+    the secrets scan and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
-    words in each pushed commit's message (`hatch names`, #3571), no `docs/register` row still
+    words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
+    whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
+    `git merge --no-ff -m "merge main"`), no `docs/register` row still
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
@@ -218,7 +220,9 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
 and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
+secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
+and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
 is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
 or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
@@ -366,7 +370,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
     cmd/skein/             main
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
                            state folder): opens the machine's database, listens on a
-                           socket in skein's state folder, answers "are you up" with the
+                           socket in skein's sockets folder (the run folder, else its own
+                           temp folder for skein), to this account alone, records the
+                           socket's path in the state folder's engine/socket, where every
+                           client reads it, answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in its
