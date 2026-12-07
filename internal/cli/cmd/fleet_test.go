@@ -607,10 +607,10 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 
 // T-82 through up --apply --watch: a round at once, then one when
 // runs.jsonl changes, each logged as a watch line with its trigger, until
-// the context ends; --watch without --apply is refused, and so is a second
-// watch of the project (G-144).
+// the context ends; --watch without --apply is refused.
 //
-// What it costs when this fails: the watch misses a change to runs.jsonl, runs without --apply, or a second watch of the project starts.
+// What it costs when this fails: the watch misses a change to runs.jsonl, or
+// runs without --apply.
 func TestUpWatchesUntilInterrupted(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	dryRun(t, true)
