@@ -43,7 +43,7 @@ func (fl *crew) read(ctx context.Context) {
 		team[a.Name] = a.Team
 		b, err := bound.Read(fl.Dirs, f.Project, a.Name)
 		adopted := err == nil && b.Source == SourceAdopt
-		fl.Agents = append(fl.Agents, fl.counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
+		fl.Agents = append(fl.Agents, fl.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
 			OnDemand: a.OnDemand(), Adopted: adopted}, b, err)))
 	}
 	if err := fl.holdStopped(); err != nil {
@@ -102,7 +102,7 @@ func (fl *crew) read(ctx context.Context) {
 		markFresh(fl.Agents, lines)
 		markQueuedAccount(fl.Agents, lines)
 	}
-	fl.markWithYou()
+	fl.MarkWithYou() //nolint:contextcheck // a kick makes its own context, as it always has
 	fl.markPastLimit()
 	fl.markAccount()
 	w.Agents = fl.Agents
