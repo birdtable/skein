@@ -6,7 +6,7 @@
 format: 1
 budgets:
   - {id: tier-pre-commit, limit: 3, reason: "the operator's commit budget, 3 Dec"}
-  - {id: tier-pre-push, limit: 60, reason: "the operator's push budget, 3 Dec; a branch push"}
+  - {id: tier-pre-push, limit: 10, reason: "a branch push, the wall time of its members; over it the summary says so, whatever the load"}
   - {id: tier-verify, limit: 360, reason: "inside the release's budget, which runs the whole of verify; verify took 374 s at load before #3450 (#217)"}
   - {id: tier-release, limit: 360, reason: "the operator's release budget, 6 min, 3 Dec"}
   - {id: markers, limit: 1, reason: "git diff --cached --check over what is staged"}
