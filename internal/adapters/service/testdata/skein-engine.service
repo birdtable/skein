@@ -5,7 +5,7 @@ Description=skein, skein-engine.service
 [Service]
 Type=simple
 WorkingDirectory=/s/skein/engine
-ExecStart="/opt/my tools/skein" engine run
+ExecStart="/opt/my tools/skein-engine"
 Environment="ODD=50%% \"off\" $HOME"
 Environment="PATH=/opt/my tools:/usr/bin"
 Environment=XDG_STATE_HOME=/s

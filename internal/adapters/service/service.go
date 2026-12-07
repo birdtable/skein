@@ -47,9 +47,9 @@ func (h Host) linux() bool { return h.GOOS == "linux" }
 // user: dev.skein.engine to launchd, skein-engine.service to systemd.
 func (h Host) EngineLabel() string {
 	if h.linux() {
-		return "skein-engine.service"
+		return spec.EngineSystemdUnit
 	}
-	return "dev.skein.engine"
+	return spec.EngineLaunchAgent
 }
 
 // Label is project's own watch unit from before the Engine, as the system
@@ -181,11 +181,8 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 	if err != nil {
 		return err
 	}
-	for _, l := range []string{u.Log, u.WatchLog} { // the system appends to the log but makes no folder: without one the unit dies at its first start
-		if l == "" {
-			continue
-		}
-		if err := os.MkdirAll(filepath.Dir(l), 0o700); err != nil {
+	if u.Log != "" { // the system appends to the log but makes no folder: without one the unit dies at its first start
+		if err := os.MkdirAll(filepath.Dir(u.Log), 0o700); err != nil {
 			return fmt.Errorf("the unit's log folder: %w", err)
 		}
 	}

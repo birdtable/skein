@@ -47,8 +47,10 @@ func plistProgram(path string) (string, error) {
 // reboot and keeps it running: skein with a.Args at login, and again
 // whenever it exits non-zero or dies. The Engine exits 0 only when it is
 // stopped on purpose (^C, or launchctl's SIGTERM), so KeepAlive's
-// SuccessfulExit=false leaves a stopped Engine stopped. With no Args it is
-// a project's watch, as units were before the Engine.
+// SuccessfulExit=false leaves a stopped Engine stopped.
+//
+// With a.Restart.Off it has no KeepAlive, so a unit that died stays
+// stopped until the next login. ThrottleInterval is a.Restart.Pause.
 //
 // With a.Socket, launchd listens on it under the Sockets key "view" and
 // runs the unit when it is first asked, never at login, and not again when
@@ -71,11 +73,7 @@ func plist(a spec.ServiceUnit) []byte {
 	<key>ProgramArguments</key>
 	<array>
 `)
-	args := a.Args
-	if len(args) == 0 {
-		args = watchArgs(a)
-	}
-	for _, s := range append([]string{a.Skein}, args...) {
+	for _, s := range append([]string{a.Skein}, a.Args...) {
 		b.WriteString("\t\t<string>" + esc(s) + "</string>\n")
 	}
 	b.WriteString(`	</array>
@@ -118,15 +116,18 @@ func plist(a spec.ServiceUnit) []byte {
 	} else {
 		b.WriteString(`	<key>RunAtLoad</key>
 	<true/>
-	<key>KeepAlive</key>
+`)
+		if !a.Restart.Off {
+			b.WriteString(`	<key>KeepAlive</key>
 	<dict>
 		<key>SuccessfulExit</key>
 		<false/>
 	</dict>
 `)
+		}
 	}
 	b.WriteString(`	<key>ThrottleInterval</key>
-	<integer>` + launchdThrottle + `</integer>
+	<integer>` + pauseSeconds(a, launchdThrottle) + `</integer>
 </dict>
 </plist>
 `)

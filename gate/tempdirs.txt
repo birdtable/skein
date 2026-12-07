@@ -130,7 +130,6 @@
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go
 1 internal/app/runrecord/runrecord_test.go
-1 internal/app/waitfor/waitfor_test.go
 1 internal/cli/cmd/account_reserve_test.go
 1 internal/cli/cmd/accountflag_test.go
 1 internal/cli/cmd/accountresume_test.go
@@ -155,7 +154,7 @@
 2 internal/cli/cmd/job_test.go
 2 internal/cli/cmd/jobtake_test.go
 1 internal/cli/cmd/json_test.go
-8 internal/cli/cmd/launchd_test.go
+5 internal/cli/cmd/launchd_test.go
 1 internal/cli/cmd/launcherfor_test.go
 1 internal/cli/cmd/licence_test.go
 1 internal/cli/cmd/main_test.go
@@ -167,7 +166,6 @@
 1 internal/cli/cmd/runs_test.go
 1 internal/cli/cmd/sameanswer_test.go
 4 internal/cli/cmd/screens_test.go
-1 internal/cli/cmd/stalewatch_test.go
 3 internal/cli/cmd/status_held_test.go
 10 internal/cli/cmd/status_homes_test.go
 1 internal/cli/cmd/stillheld_test.go
@@ -254,13 +252,12 @@
 4 internal/machine/machine_test.go
 1 internal/phase/phase_test.go
 1 internal/plan/asleep_test.go
-1 internal/plan/endwatch_test.go
 1 internal/plan/mark_test.go
 1 internal/plan/newlines_test.go
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
 2 internal/plan/stopped_test.go
-6 internal/plan/watchlock_test.go
+1 internal/plan/watchlock_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
 1 internal/report/report_test.go

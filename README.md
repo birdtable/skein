@@ -25,7 +25,7 @@ who it is, and stands an agent down only once its work is pushed.
 
 Download an archive for macOS or Linux (amd64 and arm64) from the
 [releases page](https://github.com/birdtable/skein/releases), check it against
-`checksums.txt`, and put `skein` on your `PATH`:
+`checksums.txt`, and put `skein` and `skein-engine` on your `PATH`, side by side:
 
 ```bash
 VERSION=v0.2.2                                       # the release you picked
@@ -33,13 +33,15 @@ ARCH=darwin_arm64                                    # or darwin_amd64, linux_am
 gh release download "$VERSION" -R birdtable/skein \
   --pattern "skein_${VERSION#v}_${ARCH}.tar.gz" --pattern checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt      # sha256sum on Linux; must say OK
-tar -xzf "skein_${VERSION#v}_${ARCH}.tar.gz" skein
-mv ./skein ~/.local/bin/
+tar -xzf "skein_${VERSION#v}_${ARCH}.tar.gz" skein-engine skein
+mv ./skein ./skein-engine ~/.local/bin/
 skein version
 ```
 
 Each archive also carries `skein-engine`, built with cgo for DuckDB's library. On macOS it needs
-macOS 15.0 or later; on Linux it is statically linked. The binaries are not signed or notarised;
+macOS 15.0 or later; on Linux it is statically linked. The Engine's login unit runs the
+`skein-engine` in the folder `skein` is in, and never looks for it on `PATH`; where it is not
+there, `skein setup` and `skein up --apply --watch` say so by name. The binaries are not signed or notarised;
 [docs/releasing.md](docs/releasing.md) says what a release holds and how it is made.
 
 Or build it from source with Go 1.27 or later:
@@ -52,7 +54,9 @@ go tool -modfile=tools/task.mod task install   # into $GOBIN, or ~/go/bin
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` works too, but that build carries
-no page for `skein view`, and says so when you open it.
+no page for `skein view`, and says so when you open it. Neither gives `skein-engine`, which the
+watch needs beside `skein`: build it there with cgo, `go build -o "$(dirname "$(command -v skein)")/skein-engine" ./cmd/skein-engine`
+from the clone.
 
 On Windows, install in a WSL distro: [docs/wsl.md](docs/wsl.md) says where the files go and how
 to reach the page.
@@ -206,6 +210,7 @@ terminal and it offers them.
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
 | `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; stops no agent |
+| `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -227,6 +232,7 @@ terminal and it offers them.
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein version` | this build |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
+| `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](docs/ledger-chain.md)) |
 
 **Exit codes** follow `sysexits`, so a script can tell a refusal from a blind spot:
 
@@ -332,6 +338,54 @@ manager's install. `up` plans the arm ahead of a repo's first start; `check` and
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
 and a red line in `doctor`, never a refused start (R9).
 
+## Notices
+
+Who is told what, through which channel and when is the roster's to say, in `skein.toml`.
+`check` reads it and refuses a mistake at its line. Nothing sends by route yet: today the
+watch still pushes to the address in machine.toml's `[notify]`.
+
+```
+# skein.toml
+[notify]
+digest = "30m"            # info notices held this long, then sent as one
+quiet  = "22:00-07:00"    # local time; inside it only the urgent kinds go at once
+urgent = ["ask", "approval"]   # the default
+
+[[notify.route]]          # the routes for a kind are its steps, in this order
+kinds    = ["ask", "approval"]   # of info, ask and approval
+to       = "lead"         # operator, lead (the agent's own) or an agent of the roster
+channels = ["inbox"]      # inbox for an agent, push for operator
+escalate = "20m"          # still open after this, the next route for the kind takes it
+
+[[notify.route]]
+kinds    = ["ask", "approval"]
+to       = "operator"
+channels = ["push"]
+
+[notify.channel.push]
+content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
+```
+
+With no route for a kind, no one is told of it. An ask is told once on each channel at each
+step, and an answered ask takes no later step.
+
+## What the record keeps
+
+`skein.toml` says how much of each kind of content is kept, and for how long:
+
+```
+# skein.toml
+[record]
+classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
+retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
+```
+
+The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
+`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
+required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
+written, and both keys are part of each agent's configuration version. Nothing deletes or
+rewrites content by them yet.
+
 ## Permissions
 
 Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
@@ -427,10 +481,27 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
   names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
   and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+- **The Engine coming back.** The service manager starts the Engine again when it dies, and
+  leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
+  is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
+  `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
+  writes both into an installed unit.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
   session, the session starts anyway and its start event says the machine may sleep.
+- **Exporting a fleet's database.** `skein export <fleet>` names the export, and with
+  `--apply` has `skein-engine` write every table of the fleet's database to a Parquet file of
+  its own, in a new folder under `exports` beside the database, with a manifest of the rows
+  and a sum of the files. The Engine checks the folder against its sum before it answers.
+  `--name` names the folder, the time in UTC when unset.
+- **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
+  holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
+  file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
+  newest `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a
+  duration of 1m or more; `never` when unset) the Engine copies each database again once its
+  newest copy is that old. `skein doctor` says how old each database's newest copy is and
+  which file it is, or that no backup is set. Restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).

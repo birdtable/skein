@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -12,19 +13,16 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // engine worker is one fleet's rounds as the Engine runs them: without
 // --apply, or with a roster by a relative path, it is refused and runs no
 // round; with --apply it makes the fleet's round, its lines in its log and
-// none on its streams, under the fleet's watch lock, which it lets go when
-// it stops.
+// none on its streams, and says in its log when it stops.
 //
 // What it costs when this fails: the Engine's worker for a fleet plans
-// without applying, so no agent is started or stopped, or it keeps the
-// watch lock after it ends and the next worker for the fleet is refused.
+// without applying, so no agent is started or stopped.
 func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
@@ -85,15 +83,6 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 	if got := string(b); !strings.Contains(got, "plan acme: 1 to start") || !strings.Contains(got, "the watch stopped") {
 		t.Errorf("the worker's log lacks its round or its stop:\n%s", got)
 	}
-	lockFile, err := projectFile(envDirs(t), "acme", "watch.lock")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lock, _, err := plan.LockWatch(t.Context(), lockFile, time.Now())
-	if err != nil {
-		t.Fatalf("the worker kept acme's watch lock after it stopped: %v", err)
-	}
-	_ = lock.Release() // the test's own lock, taken to see it was free
 }
 
 // rowsEngine is skein-engine's socket as the worker's rows reach it: down
@@ -102,6 +91,17 @@ type rowsEngine struct {
 	mu   sync.Mutex
 	down bool
 	rows map[string]spec.AgentState
+	orch []spec.Orchestrator
+}
+
+func (e *rowsEngine) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if e.down {
+		return fmt.Errorf("%w: engine.sock", spec.ErrEngineDown)
+	}
+	e.orch = append(e.orch, o)
+	return nil
 }
 
 func (e *rowsEngine) PutAgentState(_ context.Context, a spec.AgentState) error {
@@ -133,15 +133,17 @@ func (e *rowsEngine) row(agent string) (spec.AgentState, bool) {
 	return a, ok
 }
 
-// The Engine's worker sends each round's agent state to the Engine: an
+// The Engine's worker sends its fleet's rows to the Engine each round: an
 // Engine that does not answer is said in the worker's log and the rounds
-// go on, hub started all the same; once it answers, hub's row reaches it
-// running, in the session its start made, and the log says the state is
-// sent again.
+// go on, hub started all the same; once it answers, the fleet's
+// Orchestrator row reaches it, this machine since the worker began, once,
+// and hub's row running, in the session its start made, and the log says
+// the state is sent again.
 //
-// What it costs when this fails: the fleet's database holds no agent's
-// state, so a reader of the record sees no agent run; or an Engine that is
-// down stops the fleet's rounds with it.
+// What it costs when this fails: the fleet's database holds no
+// Orchestrator and no agent's state, so a reader of the record sees no one
+// orchestrate the fleet and no agent run; or an Engine that is down stops
+// the fleet's rounds with it.
 func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams, and EngineRows is the package's
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
@@ -205,6 +207,13 @@ func TestTheEngineWorkerSendsItsAgentsState(t *testing.T) { //nolint:paralleltes
 	})
 	if hub.Project != "acme" || hub.Session == "" || hub.Launcher == "" || hub.Machine == "" || hub.Since.IsZero() || hub.Seen.IsZero() {
 		t.Errorf("hub's row is %+v, want acme's, its session, launcher and machine named", hub)
+	}
+	engine.mu.Lock()
+	orch := slices.Clone(engine.orch)
+	engine.mu.Unlock()
+	if len(orch) != 1 || orch[0].Project != "acme" || orch[0].Place != spec.PlaceMachine || orch[0].Machine != hub.Machine ||
+		orch[0].Since.IsZero() || orch[0].Since.After(hub.Since) || orch[0].Protocol != spec.ContractVersion {
+		t.Errorf("the Engine holds the Orchestrator rows %+v, want one: acme on this machine, since the worker's first round", orch)
 	}
 	b, err := os.ReadFile(log)
 	if err != nil {

@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BYTEA NOT NULL,
   anchor_kind TEXT NOT NULL,
   receipt_pointer TEXT,
+  reason TEXT CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 
@@ -107,6 +108,18 @@ CREATE TABLE checkpoints (
   state BYTEA NOT NULL CHECK (length(state) <= 262144),
   state_sum BYTEA NOT NULL,
   PRIMARY KEY (source_id)
+);
+
+CREATE TABLE ci_waits (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  run TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  since BIGINT NOT NULL,
+  until BIGINT NOT NULL,
+  created_at BIGINT,
+  PRIMARY KEY (project, agent, repo, run, ref)
 );
 
 CREATE TABLE claims (
@@ -213,8 +226,9 @@ CREATE TABLE decisions (
 );
 
 CREATE TABLE events (
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  id TEXT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   at BIGINT NOT NULL,
   session_id TEXT,
   step_id TEXT,
@@ -227,7 +241,17 @@ CREATE TABLE events (
   hook_name TEXT,
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
-  PRIMARY KEY (source_id, at_offset)
+  machine TEXT,
+  cwd TEXT,
+  start_id TEXT,
+  instance_of TEXT,
+  runtime TEXT,
+  runtime_version TEXT,
+  pid BIGINT,
+  pid_start TEXT,
+  data_digest TEXT,
+  data_bytes BIGINT CHECK (data_bytes >= 0),
+  PRIMARY KEY (id)
 );
 
 CREATE TABLE facts (
@@ -260,6 +284,62 @@ CREATE TABLE fleet_orchestrator (
   handed_from TEXT,
   protocol_version BIGINT NOT NULL CHECK (protocol_version > 0),
   PRIMARY KEY (project)
+);
+
+CREATE TABLE given_approvals (
+  project TEXT NOT NULL,
+  decision_id TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  bound_to TEXT,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, decision_id)
+);
+
+CREATE TABLE given_config (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  config_version_id TEXT NOT NULL,
+  effective TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent)
+);
+
+CREATE TABLE given_leases (
+  project TEXT NOT NULL,
+  scope_kind TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+);
+
+CREATE TABLE given_limits (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, name)
+);
+
+CREATE TABLE given_scopes (
+  project TEXT NOT NULL,
+  pattern TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  given_at BIGINT NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
+);
+
+CREATE TABLE host_timers (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('wake', 'park_idle', 'ttl', 'deliver_retry', 'crash_pause', 'cut_off_hold')),
+  ref TEXT NOT NULL,
+  fires_at BIGINT NOT NULL,
+  set_at BIGINT NOT NULL,
+  attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  PRIMARY KEY (project, machine, agent, kind, ref)
 );
 
 CREATE TABLE incidents (
@@ -326,8 +406,8 @@ CREATE TABLE ledger (
   class TEXT NOT NULL DEFAULT 'full' CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region TEXT,
   tenant TEXT,
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
 
@@ -517,6 +597,14 @@ CREATE TABLE runs (
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
   legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  sent_at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

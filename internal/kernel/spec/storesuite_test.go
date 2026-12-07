@@ -91,9 +91,7 @@ func (m *memStore) Subscribe(context.Context, map[string]string, string) (<-chan
 	return nil, ErrNotYet
 }
 func (m *memStore) Replicate(context.Context, string, string) (string, error) { return "", ErrNotYet }
-func (m *memStore) Tombstone(context.Context, string, string, string, string) error {
-	return ErrNotYet
-}
+func (m *memStore) Tombstone(context.Context, []byte) (Head, error)           { return Head{}, ErrNotYet }
 
 // headNotYet is a store whose Head has not landed.
 type headNotYet struct{ *memStore }
