@@ -66,8 +66,6 @@ github.com/birdtable/go-socket v0.8.0 h1:ZpvXu3+hdomA4vE8fk63MVZQGUGhPjjifFNfo6S
 github.com/birdtable/go-socket v0.8.0/go.mod h1:JbHVbtmUFDA3itE0I5N7Sb7YwU6uf9KgVDB0O45NKCA=
 github.com/birdtable/go-testkit v0.13.1 h1:KAuH5bekfFMuurmEkxkOKzFVjczqmNwpSegKdFNSRNs=
 github.com/birdtable/go-testkit v0.13.1/go.mod h1:fF778mrvjHJJEvmJH3r5vK3pfI7ceu2kVTO4a2g3kAM=
-github.com/boombuler/barcode v1.1.1 h1:L7a025eARYfC7mcb3RblJnqeyWsYBuOEMWP3CauuqkA=
-github.com/boombuler/barcode v1.1.1/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80 h1:O7c0CDkfGaIa7eNktOIBoPpuaq0zazOqB3iTghXIySw=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80/go.mod h1:fuBezjGxBjQFkJeCIN1eTo9c27q2WxjHK7tRlfBkyQk=
 github.com/catppuccin/go v0.2.0 h1:ktBeIrIP42b/8FGiScP9sgrWOss3lw0Z5SktRoithGA=

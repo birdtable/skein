@@ -642,16 +642,6 @@ linters:
             - github.com/birdtable/skein/internal/adapters/proc
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
-        adapter-qrcode:
-          list-mode: lax
-          files: ["**/internal/adapters/qrcode/**", "!$test"]
-          deny:
-            - pkg: github.com/birdtable/skein
-              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
-          allow:
-            - github.com/birdtable/skein/internal/adapters/qrcode
-            - github.com/birdtable/skein/internal/kernel
-            - github.com/birdtable/skein/schema
         adapter-runtime-claude:
           list-mode: lax
           files: ["**/internal/adapters/runtime/claude/**", "!$test"]
