@@ -16,10 +16,6 @@ status_panes.go contract.WaitingOnYou
 status_panes.go contract.WaitingOnYou
 status_panes.go formation.Formation
 status_panes.go formation.Formation
-status_panes.go ledger.Adopted
-status_panes.go ledger.Line
-status_panes.go ledger.Resumed
-status_panes.go ledger.Started
 status_panes.go machine.ConfigPath
 status_panes.go machine.ConfigPath
 status_panes.go state.NeedTrust
