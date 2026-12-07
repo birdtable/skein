@@ -313,6 +313,8 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+	case (path == spec.EngineFactsHeldPath || path == spec.EngineFactsPutPath) && strings.Contains(r.Error, spec.ErrNoFacts.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrNoFacts, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:

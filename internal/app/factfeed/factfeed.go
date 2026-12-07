@@ -130,8 +130,10 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 	for _, fleet := range fleets {
 		held, ok, err := f.o.Rows.FactsHeld(ctx, fleet, id, f.o.Read)
 		switch {
-		case errors.Is(err, spec.ErrEngineNotOwned):
-			continue // a fleet the engine does not keep holds no file
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts):
+			continue // a fleet the engine does not keep, or keeps no facts of, holds no file
+		case errors.Is(err, spec.ErrEngineDown):
+			return transcriptfact.Held{}, false, nil // nothing is held while it is down: the file is read from its start
 		case err != nil:
 			return transcriptfact.Held{}, false, err
 		}
@@ -238,7 +240,7 @@ func (f *Feeder) Flush(ctx context.Context) error {
 	var failed error
 	for _, fleet := range slices.Sorted(maps.Keys(byFleet)) {
 		switch err := f.put(ctx, fleet, byFleet[fleet], sweeps); {
-		case errors.Is(err, spec.ErrEngineNotOwned): // stored nowhere, as a file of no fleet
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts): // stored nowhere, as a file of no fleet
 		case err != nil:
 			failed = cmp.Or(failed, err)
 			f.requeue(byFleet[fleet], nil)

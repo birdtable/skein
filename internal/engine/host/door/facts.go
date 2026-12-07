@@ -7,15 +7,11 @@ package door
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// errNoFacts is a fleet whose database keeps no facts.
-var errNoFacts = errors.New("this fleet's database keeps no facts")
 
 // factRoutes adds the facts' read and write to mux, the fleets k owns.
 func factRoutes(mux *http.ServeMux, k Keeper) {
@@ -43,7 +39,7 @@ func factRoutes(mux *http.ServeMux, k Keeper) {
 func factsOf(r Rows) (spec.FactRows, error) {
 	f, ok := r.(spec.FactRows)
 	if !ok {
-		return nil, fmt.Errorf("%w: %T", errNoFacts, r)
+		return nil, fmt.Errorf("%w: %T", spec.ErrNoFacts, r)
 	}
 	return f, nil
 }
