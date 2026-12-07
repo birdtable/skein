@@ -75,7 +75,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now())
+		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s parked, so nothing was closed: %v", a.Name, err))
