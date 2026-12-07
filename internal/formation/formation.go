@@ -121,6 +121,8 @@ type Formation struct {
 	Phase           *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Notify is [notify]: who is told what, by which channel and when.
+	Notify *Notify `toml:"notify"`
 	// Lanes are [lanes]: the groups of agents that may message each other
 	// across teams (G-522). facts/roster/read checks each lane against the
 	// roster; send reads them there.
@@ -737,6 +739,7 @@ func (f *Formation) Validate() error {
 	errs = append(errs, more...)
 	errs = append(errs, f.checkKinds(byName)...)
 	errs = append(errs, f.checkTeams(byName)...)
+	errs = append(errs, f.checkNotify(byName)...)
 	errs = append(errs, f.checkTree(byName)...)
 	return errors.Join(errs...)
 }
