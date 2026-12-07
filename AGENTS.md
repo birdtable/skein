@@ -239,7 +239,8 @@ labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
 run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
+share one group, one at a time, none cancelled once running; one waits, and a newer one cancels the
+waiting one. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
@@ -307,7 +308,7 @@ session records when neither can be read, whichever launcher started the session
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the view read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
-then the records, then runs.jsonl's ledger for an agent no live record speaks for (B-115),
+then the records, then the ledger for an agent no live record speaks for (B-115),
 and name the source; the view's past snapshot takes each state from the hook events alone,
 the last one by then (G-636). A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event. With an Engine that does not answer,
@@ -444,7 +445,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            or /skein:unfocus in the spool, [talk] window the default length, and
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
-                           one place: ledger/, runs.jsonl, every action taken or refused, with
+                           one place: ledger/, every action taken or refused, with
                            its reason; spool/, spool, one locked JSON line per event, per
                            project per day, and its feeder for the index, a source per day; unsent/,
                            a file per event with no row yet, which skein-engine takes in

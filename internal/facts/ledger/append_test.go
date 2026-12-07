@@ -9,8 +9,6 @@ import (
 	"encoding/json"
 	"encoding/json/jsontext"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -30,13 +28,10 @@ func started(agent string) Line {
 	return Line{At: time.Date(2026, 11, 2, 9, 0, 0, 0, time.UTC), Project: "acme", Agent: agent, Action: Started, Reason: "declared and not running", By: "operator"}
 }
 
-// logLines is every line of the log in d, as written.
+// logLines is every line the wired book holds for d, as sealed.
 func logLines(t *testing.T, d paths.Dirs) [][]byte {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(d.State, FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
+	b := held(t, d)
 	var out [][]byte
 	sc := bufio.NewScanner(bytes.NewReader(b))
 	for sc.Scan() {
@@ -119,41 +114,7 @@ func TestAppendRefusesALongLine(t *testing.T) {
 	}
 }
 
-// A torn last line, which a crash in another writer leaves, is ended, and
-// the next line chains to the whole line before it.
-//
-// What it costs when this fails: a crash mid-write forks the chain or glues
-// the next line to the torn one.
-func TestAppendChainsPastATornLine(t *testing.T) {
-	t.Parallel()
-	d := appendDirs(t)
-	for _, a := range []string{"hub", "builder-2"} {
-		if err := Append(d, started(a)); err != nil {
-			t.Fatal(err)
-		}
-	}
-	whole := logLines(t, d)
-	f, err := os.OpenFile(filepath.Join(d.State, FileName), os.O_WRONLY|os.O_APPEND, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.WriteString(`{"schema":2,"at":"2026-11-02T09:`); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
-	if err := Append(d, started("reviewer")); err != nil {
-		t.Fatal(err)
-	}
-	lines := logLines(t, d)
-	if len(lines) != 4 || string(lines[2]) != `{"schema":2,"at":"2026-11-02T09:` {
-		t.Fatalf("the torn line was not ended and kept: %q", lines)
-	}
-	checkChain(t, [][]byte{whole[0], whole[1], lines[3]})
-}
-
-// A log whose last line carries no hash, as every line an older skein wrote,
+// A chain whose last line carries no hash, as every line an older skein wrote,
 // starts the chain again: seq 1 onto Genesis.
 //
 // What it costs when this fails: the first chained line on a machine with a
@@ -162,9 +123,7 @@ func TestAppendStartsAChainAfterAnUnchainedLine(t *testing.T) {
 	t.Parallel()
 	d := appendDirs(t)
 	old := `{"schema":1,"at":"2026-11-01T09:00:00Z","project":"acme","agent":"hub","action":"started","reason":"declared and not running"}` + "\n"
-	if err := os.WriteFile(filepath.Join(d.State, FileName), []byte(old), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	plant(t, d, []byte(old))
 	for _, a := range []string{"hub", "builder-2"} {
 		if err := Append(d, started(a)); err != nil {
 			t.Fatal(err)

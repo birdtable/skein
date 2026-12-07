@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -237,8 +238,8 @@ func sendReplaces(t *testing.T, _ string, env map[string]string, run func(args .
 	if strings.Contains(held, old) || !strings.Contains(held, newer) {
 		t.Errorf("held after the replace, want %s alone:\n%s", newer, held)
 	}
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")) //nolint:gosec // the test's own state
-	if !strings.Contains(string(led), `"action":"dropped"`) || !strings.Contains(string(led), "the note "+old+" from operator was dropped unread: replaced by "+newer) {
+	led := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(led, `"action":"dropped"`) || !strings.Contains(led, "the note "+old+" from operator was dropped unread: replaced by "+newer) {
 		t.Errorf("the ledger does not say %s was replaced:\n%s", old, led)
 	}
 }

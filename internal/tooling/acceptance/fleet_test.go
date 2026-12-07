@@ -181,10 +181,11 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	if strings.Contains(string(roster), "e2e =") {
 		t.Errorf("e2e is still in the roster:\n%s", roster)
 	}
-	runs, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	for _, want := range []string{`"action":"started","project":"tidy","agent":"builder"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
-		if !strings.Contains(strings.ReplaceAll(string(runs), `"schema":1,`, ""), strings.TrimPrefix(want, `"action":"started",`)) {
-			t.Errorf("runs.jsonl lacks %s", want)
+	runs := enginetest.Ledger(t, env, "tidy")
+	// the Engine sends a line's members in the order of their names
+	for _, want := range []string{`"action":"started","agent":"builder"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
+		if !strings.Contains(runs, want) {
+			t.Errorf("the ledger lacks %s:\n%s", want, runs)
 		}
 	}
 }
@@ -265,7 +266,7 @@ func fileHas(p string) bool {
 // tree holding a file not committed. The dry run names it and asks nothing;
 // --apply asks all three at once, closes the two that are clean, the e2e
 // before the lead it reports to, and refuses the builder with what is
-// unsaved, refused, in one summary; each step is in runs.jsonl.
+// unsaved, refused, in one summary; each step is in the ledger.
 //
 // What it costs when this fails: standing the fleet down is a loop of stop
 // NAME a person types, one stand-down of minutes after another, or a lead
@@ -315,12 +316,12 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	if e2e < 0 || lead < e2e || strings.Contains(c, "kill-session -t =tidy_builder") {
 		t.Errorf("the closes, e2e then lead, builder left:\n%s", c)
 	}
-	log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if n := strings.Count(string(log), `"standdown requested"`); n != 3 || strings.LastIndex(string(log), `"standdown requested"`) > strings.Index(string(log), `"closed"`) {
-		t.Errorf("%d requests in runs.jsonl, each before any close:\n%s", n, log)
+	log := enginetest.Ledger(t, env, "tidy")
+	if n := strings.Count(log, `"standdown requested"`); n != 3 || strings.LastIndex(log, `"standdown requested"`) > strings.Index(log, `"closed"`) {
+		t.Errorf("%d requests in the ledger, each before any close:\n%s", n, log)
 	}
-	if n := strings.Count(string(log), `"closed: stood down clean"`); n != 2 || !strings.Contains(string(log), `"refused stop: 1 changed path not committed"`) {
-		t.Errorf("the closes in runs.jsonl:\n%s", log)
+	if n := strings.Count(log, `"closed: stood down clean"`); n != 2 || !strings.Contains(log, `"refused stop: 1 changed path not committed"`) {
+		t.Errorf("the closes in the ledger:\n%s", log)
 	}
 
 	_ = os.Remove(filepath.Join(agents, "builder", "wip.txt"))

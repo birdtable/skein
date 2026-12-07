@@ -76,7 +76,7 @@ type DoctorReport struct {
 	// not hold (B-662): kept until the agent's next stop or start finds the
 	// workspace gone, or, for an agent not in the roster, a person's to clear.
 	Unseen []DoctorUnseen `json:"unseen"`
-	// Runs is what runs.jsonl gained in the last hour, read always (#417).
+	// Runs is what the ledger gained in the last hour, read always (#417).
 	Runs lifecycle.Runs `json:"runs"`
 	// Floor is the roster's policy floor for a person to install, nil
 	// with no roster (#1859).
