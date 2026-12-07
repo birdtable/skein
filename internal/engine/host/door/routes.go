@@ -95,6 +95,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	c.stop = stop
 	roomRoutes(mux, k)
 	commandRoutes(mux, k, c)
+	hostQueueRoutes(mux, k)
 	return mux
 }
 
