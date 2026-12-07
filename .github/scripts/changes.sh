@@ -47,7 +47,8 @@ pkgs=""
 race=""
 if [ "$full" = false ]; then
   if sel=$(bash -c "$select" 2>/dev/null); then
-    pkgs=$(printf '%s\n' "$sel" | sed -e 's/^\[select\] //' | grep -F "$module/" | sed -e "s|^$module/|./|" | sort -u | tr '\n' ' ')
+    # task prefixes each line with its name, in colour: keep only the import paths
+    pkgs=$(printf '%s\n' "$sel" | grep -Eo "$module/[[:alnum:]_./-]+" | sed -e "s|^$module/|./|" | sort -u | tr '\n' ' ')
     pkgs=${pkgs% }
   else
     echo "the selection could not be read: everything runs" >&2
