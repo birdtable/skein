@@ -44,9 +44,9 @@ func (d *decided) PutDecision(_ context.Context, row spec.Decision) error {
 	return nil
 }
 
-func (d *decided) DenyDecision(_ context.Context, id string) error {
+func (d *decided) DenyDecision(_ context.Context, deny spec.Decision) error {
 	for i := range d.rows {
-		if d.rows[i].ID == id && d.rows[i].Outcome == spec.DecisionAllow {
+		if d.rows[i].ID == deny.ID && d.rows[i].Outcome == spec.DecisionAllow {
 			d.rows[i].Outcome = spec.DecisionDeny
 		}
 	}

@@ -63,13 +63,54 @@ func TestALateAllowIsDenied(t *testing.T) {
 		}
 	}
 	for _, id := range []string{"q1", "q2", "q3"} {
-		if err := w.DenyDecision(ctx, id); err != nil {
+		if err := w.DenyDecision(ctx, spec.Decision{ID: id, Project: "acme", Machine: "box", Asked: at0(t)}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	var got string
 	if err := w.s.db.QueryRowContext(ctx, `SELECT string_agg(id || ' ' || outcome, ', ' ORDER BY id) FROM decisions`).Scan(&got); err != nil || got != "q1 deny, q2 unread" {
 		t.Errorf("%q (%v), want q1 deny, q2 unread", got, err)
+	}
+}
+
+// An allow denied too late is a deny line on its machine's chain after its
+// allow line, in the row's transaction, about the agent that asked; denying
+// it again, or a row that is not an allow, adds none.
+//
+// What it costs when this fails: the ledger says allow for a call its hook
+// refused, and only the row says otherwise.
+func TestALateDenyIsALineAfterItsAllow(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	allow := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Agent: "builder-2", Rule: "gate",
+		Outcome: spec.DecisionAllow, Asked: at, Decided: at.Add(time.Second)}
+	waits := spec.Decision{ID: "q2", Project: "acme", Machine: "box", Outcome: spec.DecisionUnread, Asked: at.Add(time.Minute)}
+	for _, d := range []spec.Decision{allow, waits} {
+		if err := w.PutDecision(t.Context(), d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	deny := allow
+	deny.Outcome, deny.Decided = spec.DecisionDeny, at.Add(6*time.Second)
+	notAllow := waits
+	notAllow.Decided = at.Add(2 * time.Minute)
+	for _, d := range []spec.Decision{deny, deny, notAllow} {
+		if err := w.DenyDecision(t.Context(), d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	lines := chainOf(t, w)
+	got, want := said(lines), []string{"box 1 decision: allow q1", "box 2 decision: unread q2", "box 3 decision: deny q1"}
+	if strings.Join(got, "\n") != strings.Join(want, "\n") {
+		t.Fatalf("the chain holds\n%s\nwant\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+	if lines[2].Agent != "builder-2" || !lines[2].At.Equal(deny.Decided) {
+		t.Errorf("the deny line is %+v, want builder-2's at its denial", lines[2])
+	}
+	var outcome string
+	if err := w.s.db.QueryRowContext(t.Context(), `SELECT outcome FROM decisions WHERE id = 'q1'`).Scan(&outcome); err != nil || outcome != spec.DecisionDeny {
+		t.Errorf("q1's row says %q (%v), want deny", outcome, err)
 	}
 }
 

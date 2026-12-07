@@ -99,7 +99,7 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 		t.Fatal("the test's environment names no XDG_CONFIG_HOME, where machine.toml gives Skein Web its port")
 	}
 	file := filepath.Join(conf, "skein", "machine.toml")
-	was, err := os.ReadFile(file)
+	was, err := os.ReadFile(file) //nolint:gosec // machine.toml in the test's own config folder
 	if err != nil && !errors.Is(err, os.ErrNotExist) {
 		t.Fatal(err)
 	}
@@ -117,7 +117,7 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(file, []byte(strings.Join([]string{`view_addr = "` + addr + `"`, string(was)}, "\n")), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(strings.Join([]string{`view_addr = "` + addr + `"`, string(was)}, "\n")), 0o600); err != nil { //nolint:gosec // the same file
 		t.Fatal(err)
 	}
 	return addr

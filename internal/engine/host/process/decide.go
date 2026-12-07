@@ -27,7 +27,7 @@ type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) err
 type decisions interface {
 	PutDecision(ctx context.Context, d spec.Decision) error
 	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
-	DenyDecision(ctx context.Context, id string) error
+	DenyDecision(ctx context.Context, d spec.Decision) error
 }
 
 // inTime is what an answer needs to reach its hook: it is far under a
@@ -87,15 +87,17 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	// Written whether or not the hook still waits: a write given up on may
 	// still commit, and its row must be known to be corrected.
 	write := context.WithoutCancel(ctx)
-	if err := record.PutDecision(write, spec.Decision{
+	d := spec.Decision{
 		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Agent: ask.Caller.Agent, Run: ask.Caller.Run,
 		Rule: ask.Guard, Hook: ask.Event, Outcome: outcome, Asked: asked, Decided: f.now(),
-	}); err != nil {
+	}
+	if err := record.PutDecision(write, d); err != nil {
 		return none, fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
 	}
 	if until.Err() != nil {
 		if outcome == spec.DecisionAllow {
-			if err := record.DenyDecision(write, ask.ID); err != nil {
+			d.Outcome, d.Decided = spec.DecisionDeny, f.now()
+			if err := record.DenyDecision(write, d); err != nil {
 				return none, fmt.Errorf("%w, and its row could not be corrected: %w", errTooLate, err)
 			}
 		}
