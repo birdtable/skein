@@ -38,8 +38,8 @@ func TestEachCloneLintsWithItsOwnLock(t *testing.T) {
 		t.Fatalf("task lint runs golangci-lint %d times, want one for each of linux and darwin:\n%s", len(runs), block)
 	}
 	for _, r := range runs {
-		if !strings.Contains(r[1], " GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/") {
-			t.Errorf("golangci-lint run is not given a cache of the clone's own: %q", r[0])
+		if strings.Contains(r[1], "GOLANGCI_LINT_CACHE=") {
+			t.Errorf("golangci-lint run is given a cache of its own, so every fresh tree lints cold: %q", r[0])
 		}
 		if !strings.Contains(r[1], " TMPDIR={{.OUT}} ") {
 			t.Errorf("golangci-lint run is not given TMPDIR={{.OUT}}, so it locks a file in the machine's temp folder: %q", r[0])

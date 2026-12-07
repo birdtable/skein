@@ -34,11 +34,17 @@ run).
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
-    docs/testing.md), secrets, gofmt, vet and golangci-lint's new lines on the changed packages
+    docs/testing.md), secrets, gofmt and golangci-lint's new lines on the changed packages
     (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line, A-27) and `go mod verify`, with no `skein job` slot, and
-    actionlint over the workflows (`task actionlint`). A push to main or of a
-    `v*` tag, or `SKEIN_PREPUSH=full`, lints every line and adds the members marked full, each of
+    counts every line, A-27), with no `skein job` slot, and
+    actionlint over the workflows (`task actionlint`). Such a push reads its change against the
+    nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
+    own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
+    worktree does not lint cold. Its members take 10 s together (`tier-pre-push` in
+    `gate/budgets.yaml`), and a push that takes longer says `OVER BUDGET` with the longest member,
+    whatever the load; the line refuses nothing. A push to main or of a
+    `v*` tag, or `SKEIN_PREPUSH=full`, reads against origin/main, lints every line, runs `go vet`
+    and adds the members marked full (`go mod verify` among them), each of
     them in `task verify` too: `go test` of the packages the push reaches under a 60 s timeout, no
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
     three times in one process (`task repeat`, B-621), each `tools/*.mod` tidy (`task tool-mods`, A-23), the build

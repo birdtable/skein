@@ -40,7 +40,6 @@ vars:
   TOOLS: '{{.ROOT}}/.tools/bin'
   NPM: npm
   NODE: node
-  BASE: origin/main
   # The test members' timeouts: A's numbers, or SKEIN_TEST_TIMEOUT and SKEIN_ACCEPT_TIMEOUT from a
   # loaded machine's environment, never a commit (G-460); the release workflow sets 12m.
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
@@ -86,6 +85,15 @@ vars:
   # merges was checked at its own push. A main or v* ref in the same push is full: more, never less.
   DRAINREF: ':726566732f68656164732f647261696e2d'
   DRAIN: '{{if and (contains .DRAINREF (default "" .HATCH_HOOK_REFS)) (not .FULL)}}1{{end}}'
+  # What a push's change is read against. A branch push reads it against the nearest of origin/main
+  # and the origin drain branches: a branch stacked on a drain adds a few commits to it, and read
+  # against main it linted and scanned everything the drain holds, which is public already and which
+  # the drain's own proof checks. Every other run, a drain's push too, reads against origin/main.
+  BASE:
+    sh: >-
+      {{if and .HATCH_HOOK_REFS (not .FULL) (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null); then
+      for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
+      c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check (#195, #886):
   # skein proven's line, and empty where skein is not installed or the tree is not proven.
   PROVEN:
@@ -295,7 +303,7 @@ tasks:
            register-placeholder, build, page-tests]
     cmds:
       - '{{if .PROVEN}}echo {{shellQuote (print "pre-push: " .PROVEN "; the check is skipped")}}{{end}}'
-      - {task: summary, vars: {TIER: pre-push}}
+      - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
     deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
@@ -316,7 +324,7 @@ tasks:
   # The machinery every member runs through.
   summary:
     internal: true
-    cmds: ['{{.G}} summary {{.TIER}}']
+    cmds: ['{{.G}} summary {{.TIER}}{{if .WALL}} {{shellQuote .WALL}}{{end}}']
   select:
     desc: The packages a change reaches from BASE (origin/main), one a line, by gta and the policy above
     vars: *select
@@ -459,20 +467,23 @@ tasks:
     vars: *select
     cmds: [{task: member, vars: {ID: secrets, CMD: '{{.HATCH}} secrets --range {{.FORK}}..HEAD --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'}}]
   lint:
-    desc: go vet and golangci-lint for linux and darwin, the changed packages' new lines (all on a full push); a finding is red (A-27)
-    # golangci-lint runs with a cache and a lock of this clone's own: by default it locks a file in
-    # the temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
-    # running" (B-334). It holds itself to 4 cores, and go vet to 2 packages at once: the push hook
-    # runs outside any slot, and unbounded each took every core of a machine its builders share.
+    desc: golangci-lint for linux and darwin, the changed packages' new lines (all, with go vet, on a full push); a finding is red (A-27)
+    # golangci-lint keeps the account's one cache, which every worktree and a push's throwaway tree
+    # share: it keys a file by its path in the module, so a tree no run has seen is not a cold one.
+    # Its lock is this clone's own: by default it locks a file in the temp folder, and a second
+    # checkout's run beside it exits "parallel golangci-lint is running" (B-334). It holds itself
+    # to 4 cores, and go vet to 2 packages at once: the push hook runs outside any slot, and
+    # unbounded each took every core of a machine its builders share. A branch push runs no go vet
+    # of its own: golangci-lint's govet reads the same packages, and the drain's proof runs go vet.
     vars: *select
     cmds:
       - task: member
         vars:
           ID: lint
           CMD: >-
-            {{if .DIRS}}h=$({{.GATE}} lintdirs {{.DIRS}}) && l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            { [ -z "$h" ] || go vet -p 2 $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
-            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
+            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)
