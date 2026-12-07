@@ -84,7 +84,11 @@ type Crew struct {
 
 // A RowSender sends a round's sights of its agents to skein-engine, the
 // Host's rows sender as the wiring hands it in: what failed, nil when every
-// send went through.
+// send went through. After sends the sights, then the fleet's queue as the
+// round's plan left it (QueueOf) and the round's timer, due after every.
 type RowSender interface {
 	Round(ctx context.Context, now time.Time, sights []spec.AgentSight) []error
+	// SentAs is the machine the rows are sent as.
+	SentAs() string
+	After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error
 }

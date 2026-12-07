@@ -27,9 +27,15 @@ type Fleets struct {
 	open  func(name string) (FleetDatabase, error)
 	has   func(name string) (bool, error)
 	dbs   map[string]FleetDatabase
-	sends spec.SendLog // the machine's database; set before the door opens
-	keep  func(spec.Fleet) error
-	drop  func(name string) error
+	sends spec.SendLog // the machine's database, under mu: a restore changes it
+	// openMachine opens the machine's database again after a restore.
+	openMachine func() (MachineDatabase, error)
+	// decide answers a hook's question and host is the machine its record
+	// names; both set before the door opens.
+	decide Decide
+	host   string
+	keep   func(spec.Fleet) error
+	drop   func(name string) error
 	// unread is whether the list could not be read when last followed, and
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool
@@ -315,6 +321,8 @@ func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
 // Sends is the machine's count of sends, refused where the engine opened no
 // database.
 func (f *Fleets) Sends() (spec.SendLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.sends == nil {
 		return nil, errors.New("this engine has no machine's database open, so no send is counted")
 	}
