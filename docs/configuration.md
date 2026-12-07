@@ -172,7 +172,7 @@ every Claude session on the machine, so skein writes it only on a machine whose
 `machine.toml` says so:
 
 ```
-# machine.toml
+# ~/.config/skein/machine.toml
 [floor]
 write = true    # skein setup --apply writes the managed file; missing or false writes nothing
 ```

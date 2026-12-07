@@ -38,9 +38,10 @@ Nothing is refused: doctor warns, and a start goes ahead.
 
 ## Turn systemd on
 
-The watch installs a user unit, which needs systemd, and WSL has it off until you ask.
-`skein doctor` says `systemd is off: the watch's user unit cannot be installed` until you
-add this to `/etc/wsl.conf`, a file only root may edit:
+The Engine, `skein-engine`, runs as a systemd user unit, which `skein up --apply --watch`
+installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
+watch's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
+root may edit:
 
 ```ini
 [boot]
@@ -48,6 +49,11 @@ systemd=true
 ```
 
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
+
+Without systemd there is no login service to run the Engine, so run it by hand: start
+`skein-engine` in a shell of its own, such as a tmux window, where it runs until Ctrl+C. A
+`skein up --apply` then finds it answering and hands it the fleet. Start it again each time
+the distro starts.
 
 ## Reach the page from Windows
 
