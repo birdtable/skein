@@ -30,6 +30,7 @@ internal/adapters/launcher/ssh	HOST-11
 internal/adapters/launcher/superset	HOST-11
 internal/adapters/launcher/tmux	HOST-11
 internal/adapters/machine	HOST-11
+internal/adapters/notice/fake	HOST-11
 internal/adapters/notify	HOST-11
 internal/adapters/notify/fake	HOST-11
 internal/adapters/notify/ntfy	HOST-11
@@ -114,6 +115,7 @@ internal/domain/guard/internal/teamhook	HOST-7
 internal/domain/hourshare	HOST-4
 internal/domain/identity	HOST-9
 internal/domain/identity/contract	contract
+internal/domain/notice	ORCH-6
 internal/domain/phase	HOST-6
 internal/domain/redact	HOST-9
 internal/domain/roster	ORCH-1
