@@ -23,7 +23,8 @@ If you're looking for something, start here.
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
                  failing user lookup and a launchd that does not answer (#3606);
-                 agentrows/, the Engine's worker's agent_state rows: each round, what moved
+                 agentrows/, the Engine's worker's rows: the fleet's Orchestrator row until
+                 the engine commits it as it is, then each agent's agent_state, what moved
                  sent whole and a running agent's sign of life once a minute, to the socket
                  through spec.EngineRows, keeping only what it last sent
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
@@ -175,11 +176,11 @@ same session.
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
     adapters/engineclient/   spec.EngineDoor and spec.EngineRows: a client of skein-engine's socket,
                  one request a call (Up, Own, LetGo, Await, the wait after a start,
-                 PutAgentState and SeeAgent), each carrying the contract version, at the
-                 socket skein-engine recorded in the state folder (engine/socket, this
-                 account's own, read through go-files' trust), dialed through its
-                 LocalDialer port (dial.go): no record, or a socket nothing listens on, is
-                 spec.ErrEngineDown, a permission refused or the context's end is not.
+                 PutOrchestrator, PutAgentState and SeeAgent), each carrying the contract
+                 version, at the socket skein-engine recorded in the state folder
+                 (engine/socket, this account's own, read through go-files' trust), dialed
+                 through its LocalDialer port (dial.go): no record, or a socket nothing
+                 listens on, is spec.ErrEngineDown, a permission refused or the context's end is not.
                  cmd/skein wires it in, through edges' WrapEngineDoor and WrapEngineRows, as
                  cmd.EngineDoor, which a person's up, start and stop --all ask, and
                  cmd.EngineRows, which the Engine's worker sends its rows through

@@ -1,15 +1,16 @@
-// Package engineclient is a client of skein-engine's socket, the door's: it asks
-// "are you up", asks the engine to own a fleet and to let one go, and
-// sends a fleet's rows, an agent's state and its sign of life, each one
-// request of kernel/spec's messages, carrying the contract version, and
-// waits for the socket after a start. It dials through a LocalDialer. The
-// socket is where the engine recorded it in skein's state folder, never a
-// place the client works out: the engine chose its folder from its own
-// environment. No record, or a socket nothing listens on, is
+// Package engineclient is a client of skein-engine's socket, the door's: it
+// asks "are you up", asks the engine to own a fleet and to let one go, and
+// sends a fleet's rows, its Orchestrator, an agent's state and its sign of
+// life, each one request of kernel/spec's messages, carrying the contract
+// version, and waits for the socket after a start. It dials through a
+// LocalDialer. The socket is where the engine recorded it in skein's state
+// folder, never a place the client works out: the engine chose its folder
+// from its own environment. No record, or a socket nothing listens on, is
 // spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
-// a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
-// life of an agent with no row spec.ErrNoAgentState.
+// a let-go of a fleet not owned is spec.ErrEngineNotOwned, a sign of life
+// of an agent with no row spec.ErrNoAgentState, and a row the record
+// refuses spec.ErrRefusedRow.
 package engineclient
 
 import (
@@ -44,8 +45,9 @@ const maxRecord = 4 << 10
 // A Client asks the socket that where names at each call, reached through
 // its dial.
 type Client struct {
-	where func() (string, error)
-	dial  LocalDialer
+	where   func() (string, error)
+	dial    LocalDialer
+	timeout time.Duration // Timeout where 0
 }
 
 var (
@@ -137,6 +139,14 @@ func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, erro
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
 }
 
+// PutOrchestrator sends o, the one place that orchestrates the fleet
+// o.Project, and returns once the engine has committed it:
+// spec.ErrRefusedRow where the record refuses the row.
+func (c Client) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
+	return c.write(ctx, spec.EngineOrchestratorPath, spec.EngineOrchestrator{Contract: spec.ContractVersion, Project: o.Project,
+		Place: o.Place, Machine: o.Machine, Since: o.Since, HandedFrom: o.HandedFrom, Protocol: o.Protocol})
+}
+
 // PutAgentState sends a's agent_state row whole to the fleet a.Project,
 // and returns once the engine has committed it.
 func (c Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
@@ -184,7 +194,11 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 		return err
 	}
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return c.dial.Local(ctx, addr) }
-	client := &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}
+	limit := c.timeout
+	if limit == 0 {
+		limit = Timeout
+	}
+	client := &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: limit}
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
 		return err
@@ -208,6 +222,8 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+		case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
+			return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 		}
 		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 	}

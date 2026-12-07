@@ -1,0 +1,340 @@
+//go:build cgo
+
+package store
+
+// A fleet's ledger as rows of its database: each line a row of the record's
+// ledger, one chain per machine in each database, so two fleets on one
+// machine keep two chains. A line comes sealed (payload_digest, prev_hash
+// and hash made by the ledger's Seal) and is taken only as the next link of
+// its machine's chain here: its seq one past the head's, its prev_hash the
+// head's hash, or the genesis hash for the first, and its two hashes the
+// ones its payload and prev_hash make. Its payload, the line without the
+// three hashes in canonical JSON, is kept once in content under its
+// digest, so the rows give the lines back whole, for the chain check to
+// read as it reads the file.
+
+import (
+	"bytes"
+	"context"
+	"crypto/sha256"
+	"database/sql"
+	"encoding/hex"
+	"encoding/json"
+	"encoding/json/jsontext"
+	"errors"
+	"fmt"
+	"io"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrRefusedLine is a ledger line Append does not take as given: not one
+// JSON object, hashes its payload and prev_hash do not make, or not the
+// next link of its machine's chain.
+var ErrRefusedLine = errors.New("the ledger refuses the line as given")
+
+// genesis is the prev_hash of a machine's first line: 32 zero bytes, as the
+// ledger's Genesis.
+const genesis = "0000000000000000000000000000000000000000000000000000000000000000"
+
+// The chain's keys on a line, which its payload leaves out.
+const (
+	keyDigest = "payload_digest"
+	keyPrev   = "prev_hash"
+	keyHash   = "hash"
+)
+
+// The line's members the ledger row holds in a column of the same name.
+const (
+	memberMachine = "machine"
+	memberSeq     = "seq"
+	memberAt      = "at"
+	memberAction  = "action"
+	memberClass   = "class"
+	// classFull is the class of a line that names none, the column's default.
+	classFull = "full"
+)
+
+// ledgerText are the line's text members the ledger row keeps, each with
+// its column, in the order LedgerLines reads them; "" on the line is NULL
+// in the row. config is the line's name for config_version_id.
+func ledgerText() [textColumns]struct{ member, column string } {
+	return [textColumns]struct{ member, column string }{
+		{"project", "project"}, {"agent", "agent"}, {"run_id", "run_id"}, {"reason", "reason"},
+		{"by", "by"}, {"config", "config_version_id"}, {"region", "region"}, {"tenant", "tenant"},
+	}
+}
+
+// textColumns is how many text members the ledger row keeps.
+const textColumns = 8
+
+// A sealedLine is a ledger line as Append reads it: its payload in
+// canonical form, its three hashes, and what its row's columns hold.
+type sealedLine struct {
+	payload            []byte
+	digest, prev, hash string
+	row                ledgerRow
+}
+
+// readSealed reads line, one JSON object with no name twice, into its
+// payload, its hashes and its row.
+func readSealed(line []byte) (sealedLine, error) {
+	var l sealedLine
+	members := map[string]jsontext.Value{}
+	if !jsontext.Value(line).IsValid() || json.Unmarshal(line, &members) != nil {
+		return l, fmt.Errorf("%w: a ledger line is one JSON object, no name twice", ErrRefusedLine)
+	}
+	for k, h := range map[string]*string{keyDigest: &l.digest, keyPrev: &l.prev, keyHash: &l.hash} {
+		if err := json.Unmarshal(members[k], h); err != nil {
+			return l, fmt.Errorf("%w: a ledger line's %s is no string", ErrRefusedLine, k)
+		}
+		delete(members, k)
+	}
+	p, err := json.Marshal(members)
+	if err != nil {
+		return l, fmt.Errorf("%w: a ledger line's payload: %w", ErrRefusedLine, err)
+	}
+	payload := jsontext.Value(p)
+	if err := payload.Canonicalize(); err != nil {
+		return l, fmt.Errorf("%w: a ledger line's payload: %w", ErrRefusedLine, err)
+	}
+	l.payload = payload
+	l.row, err = rowOf(members)
+	return l, err
+}
+
+// rowOf is what the ledger row's columns hold of a line's members.
+func rowOf(members map[string]jsontext.Value) (ledgerRow, error) {
+	r := ledgerRow{class: classFull}
+	if json.Unmarshal(members[memberSeq], &r.seq) != nil || r.seq == 0 {
+		return r, fmt.Errorf("%w: a ledger line's seq is no whole number from 1", ErrRefusedLine)
+	}
+	if json.Unmarshal(members[memberAt], &r.at) != nil {
+		return r, fmt.Errorf("%w: a ledger line's at is no time", ErrRefusedLine)
+	}
+	texts := map[string]*string{memberMachine: &r.machine, memberAction: &r.action, memberClass: &r.class}
+	for i, c := range ledgerText() {
+		texts[c.member] = &r.text[i].String
+	}
+	for k, to := range texts {
+		if v, ok := members[k]; ok && json.Unmarshal(v, to) != nil {
+			return r, fmt.Errorf("%w: a ledger line's %s is no string", ErrRefusedLine, k)
+		}
+	}
+	for i := range r.text {
+		r.text[i].Valid = r.text[i].String != ""
+	}
+	if r.machine == "" || r.action == "" {
+		return r, fmt.Errorf("%w: a ledger line names no machine or no action", ErrRefusedLine)
+	}
+	return r, nil
+}
+
+// links checks l's own hashes: payload_digest is sha256 of its payload, and
+// hash is sha256 of prev_hash's bytes and then the digest's.
+func (l sealedLine) links() error {
+	digest := sha256.Sum256(l.payload)
+	if l.digest != hex.EncodeToString(digest[:]) {
+		return fmt.Errorf("%w: a ledger line's payload_digest is not its payload's sha256", ErrRefusedLine)
+	}
+	prev, err := hex.DecodeString(l.prev)
+	if err != nil || len(prev) != sha256.Size || l.prev != hex.EncodeToString(prev) {
+		return fmt.Errorf("%w: a ledger line's prev_hash %q is not 32 bytes of lowercase hex", ErrRefusedLine, l.prev)
+	}
+	hash := sha256.Sum256(append(prev, digest[:]...))
+	if l.hash != hex.EncodeToString(hash[:]) {
+		return fmt.Errorf("%w: a ledger line's hash is not sha256 of its prev_hash and payload_digest", ErrRefusedLine)
+	}
+	return nil
+}
+
+// appendWrite is Append's write: line taken as the next link of its
+// machine's chain in this database, its row and its payload, and head set
+// to where it went.
+func appendWrite(line []byte, head *spec.Head) write {
+	return func(ctx context.Context, tx *sql.Tx) error {
+		l, err := readSealed(line)
+		if err != nil {
+			return err
+		}
+		if err := l.links(); err != nil {
+			return err
+		}
+		r := l.row
+		was, err := headOf(ctx, tx, r.machine)
+		if err != nil {
+			return err
+		}
+		if want := chainedOnto(was); r.seq != was.Seq+1 || l.prev != want {
+			return fmt.Errorf("%w: %s's ledger line %d onto %.12s is not the next link: the head is %d at %.12s",
+				ErrRefusedLine, r.machine, r.seq, l.prev, was.Seq, want)
+		}
+		if err := putRow(ctx, tx, l); err != nil {
+			return err
+		}
+		*head = spec.Head{Seq: r.seq, Hash: l.hash}
+		return nil
+	}
+}
+
+// putRow writes l's payload and its ledger row.
+func putRow(ctx context.Context, tx *sql.Tx, l sealedLine) error {
+	r := l.row
+	if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?) ON CONFLICT DO NOTHING`,
+		l.digest, l.payload); err != nil {
+		return fmt.Errorf("keep ledger line %d's payload: %w", r.seq, err)
+	}
+	cols := []string{memberMachine, memberSeq, memberAt, memberAction, memberClass, keyDigest, keyPrev, keyHash}
+	vals := []any{r.machine, r.seq, r.at.UTC(), r.action, r.class, unhex(l.digest), unhex(l.prev), unhex(l.hash)}
+	for i, c := range ledgerText() {
+		cols, vals = append(cols, c.column), append(vals, r.text[i])
+	}
+	q := `INSERT INTO ledger ("` + strings.Join(cols, `", "`) + `") VALUES (` + strings.Repeat("?, ", len(cols)-1) + `?)` //nolint:gosec // column names from this file, quoted since at and by are DuckDB's words; values bound
+	if _, err := tx.ExecContext(ctx, q, vals...); err != nil {
+		return fmt.Errorf("put %s's ledger line %d: %w", r.machine, r.seq, err)
+	}
+	return nil
+}
+
+// headOf is the last link of machine's chain in the database q reads, the
+// zero Head where it has none.
+func headOf(ctx context.Context, q interface {
+	QueryRowContext(context.Context, string, ...any) *sql.Row
+}, machine string,
+) (spec.Head, error) {
+	var h spec.Head
+	var hash []byte
+	err := q.QueryRowContext(ctx, `SELECT seq, hash FROM ledger WHERE machine = ? ORDER BY seq DESC LIMIT 1`, machine).Scan(&h.Seq, &hash)
+	if errors.Is(err, sql.ErrNoRows) {
+		return spec.Head{}, nil
+	}
+	if err != nil {
+		return spec.Head{}, fmt.Errorf("read %s's ledger head: %w", machine, err)
+	}
+	h.Hash = hex.EncodeToString(hash)
+	return h, nil
+}
+
+// chainedOnto is the prev_hash of the line after h: h's hash, or genesis
+// after none.
+func chainedOnto(h spec.Head) string {
+	if h.Seq == 0 {
+		return genesis
+	}
+	return h.Hash
+}
+
+// unhex is s's bytes; s is lowercase hex, as links has checked.
+func unhex(s string) []byte {
+	b, _ := hex.DecodeString(s) //nolint:errcheck // links checked s is hex
+	return b
+}
+
+// LedgerLines writes machine's chain in this database to w, a line a row in
+// seq order, as the file holds them: each row's payload as kept, with the
+// row's own columns over the members they hold, and the row's three hashes.
+// A row changed after it was written, in a column or in its payload, gives
+// a line whose hashes no longer hold, so the chain check that reads the
+// file (the ledger's Verify) names that row.
+func (s *Store) LedgerLines(ctx context.Context, machine string, w io.Writer) (err error) {
+	text := make([]string, 0, textColumns)
+	for _, c := range ledgerText() {
+		text = append(text, `l."`+c.column+`"`)
+	}
+	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(text, ", ") + //nolint:gosec // column names from this file; the machine bound
+		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE l.machine = ? ORDER BY l.seq`
+	rs, err := s.db.QueryContext(ctx, q, machine)
+	if err != nil {
+		return fmt.Errorf("read %s's ledger: %w", machine, err)
+	}
+	defer func() { err = errors.Join(err, rs.Close()) }()
+	for rs.Next() {
+		var r ledgerRow
+		to := []any{&r.seq, &r.machine, &r.at, &r.action, &r.class, &r.digest, &r.prev, &r.hash, &r.payload}
+		for i := range r.text {
+			to = append(to, &r.text[i])
+		}
+		if err := rs.Scan(to...); err != nil {
+			return fmt.Errorf("read a row of %s's ledger: %w", machine, err)
+		}
+		line, err := r.line()
+		if err != nil {
+			return err
+		}
+		if _, err := w.Write(append(line, '\n')); err != nil {
+			return err
+		}
+	}
+	return rs.Err()
+}
+
+// A ledgerRow is one row of the ledger and the payload kept for it.
+type ledgerRow struct {
+	seq                    uint64
+	machine, action, class string
+	at                     time.Time
+	text                   [textColumns]sql.NullString
+	digest, prev, hash     []byte
+	payload                []byte
+}
+
+// line is r as a line of the file: its payload's members, each the row's
+// own value where the row holds one, and its three hashes, so a column
+// changed since gives a payload its digest is not. A payload that is
+// itself no longer the one its digest names is given as kept, the row's
+// columns not laid over it, so the check names that row too. A row whose
+// payload is not kept is its columns alone, which no digest holds.
+func (r ledgerRow) line() ([]byte, error) {
+	m := map[string]jsontext.Value{}
+	if len(r.payload) > 0 && json.Unmarshal(r.payload, &m) != nil {
+		return nil, fmt.Errorf("ledger line %d's kept payload is no JSON object", r.seq)
+	}
+	if sum := sha256.Sum256(r.payload); len(r.payload) == 0 || bytes.Equal(sum[:], r.digest) {
+		if err := r.over(m); err != nil {
+			return nil, err
+		}
+	}
+	for k, h := range map[string][]byte{keyDigest: r.digest, keyPrev: r.prev, keyHash: r.hash} {
+		m[k] = jsontext.Value(`"` + hex.EncodeToString(h) + `"`)
+	}
+	return json.Marshal(m)
+}
+
+// over lays r's columns over m, a line's members: each column's value where
+// it is not the member's; a NULL text column takes its member away, unless
+// the member is "", which a NULL holds. at
+// stays the member's where it is the column's to the microsecond the column
+// keeps, and class stays unnamed where it is the default.
+func (r ledgerRow) over(m map[string]jsontext.Value) error {
+	set := map[string]any{memberSeq: r.seq, memberMachine: r.machine, memberAction: r.action}
+	for i, c := range ledgerText() {
+		var was string
+		switch {
+		case r.text[i].Valid:
+			set[c.member] = r.text[i].String
+		case json.Unmarshal(m[c.member], &was) != nil || was != "":
+			delete(m, c.member)
+		}
+	}
+	var at time.Time
+	if json.Unmarshal(m[memberAt], &at) != nil || !at.Truncate(time.Microsecond).Equal(r.at) {
+		set[memberAt] = r.at.UTC()
+	}
+	class := classFull
+	if v, ok := m[memberClass]; ok && json.Unmarshal(v, &class) != nil {
+		class = ""
+	}
+	if class != r.class {
+		set[memberClass] = r.class
+	}
+	for k, x := range set {
+		v, err := json.Marshal(x)
+		if err != nil {
+			return fmt.Errorf("ledger line %d's %s: %w", r.seq, k, err)
+		}
+		m[k] = v
+	}
+	return nil
+}

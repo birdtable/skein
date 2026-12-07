@@ -31,6 +31,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 	}
 	root.AddCommand(forgeCmd())  // hidden, in no group of help's
 	root.AddCommand(engineCmd()) // hidden, in no group of help's
+	root.AddCommand(backupCmd()) // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -982,6 +983,28 @@ func forgeCmd() *cobra.Command {
 
 // engineCmd is the Engine, one per user on the machine: hidden, since its
 // login unit runs it and a person never types it yet.
+func backupCmd() *cobra.Command {
+	var o cmd.BackupOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Backup,
+		Short:  "Back up the Engine's databases into a folder",
+		Hidden: true,
+		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
+each, while agents run. The folder is --to, or [backup] to in machine.toml, and
+the newest --keep of each database stay there ([backup] keep, 7 unless set).
+
+  skein {backup} --to ~/backups
+  skein {backup} --to ~/backups --apply`),
+		Args: cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.Backup(run.Context(), d, o) })
+		},
+	}, "Write them (default: say what would be written)")
+	c.Flags().StringVar(&o.To, "to", "", "The folder to write them into")
+	c.Flags().IntVar(&o.Keep, "keep", 0, "How many backups of each database to keep")
+	return c
+}
+
 func engineCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,
