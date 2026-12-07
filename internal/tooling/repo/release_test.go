@@ -1,12 +1,14 @@
 package repo
 
 import (
+	"cmp"
 	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -15,7 +17,8 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #462, B-625, #3457: the workflow's guard refuses, naming the reason, a tag that is not vX.Y.Z,
+// #462, B-625, #3457: the workflow's guard refuses, naming the reason, a tag that is not vX.Y.Z
+// or a release candidate of one, vX.Y.Z-rc.N, which it says is a pre-release,
 // one hatch tag --tagged refuses (lightweight, or not on main), and a version with no change
 // notes batched or not changie's latest, before anything is built; it lets through a release
 // tag and a test tag, and says which, with the version. The step's shell is run as the runner's
@@ -35,6 +38,9 @@ func TestTheGuardRefusesATagThatIsNotARelease(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, ".changes", "v0.2.0.md"), []byte("## v0.2.0 (30 October 2026)\n\nA feature.\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	if err := os.WriteFile(filepath.Join(dir, ".changes", "v0.3.0-rc.1.md"), []byte("## v0.3.0-rc.1 (30 October 2026)\n\nA feature.\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	// go tool -modfile=tools/<tool>.mod <tool> ...: hatch refuses a --dir that is not absolute, as
 	// go-gitrun does, and otherwise exits as HATCH says; changie prints LATEST
 	goStub := "#!/bin/sh\ncase \"$3\" in hatch)\n" +
@@ -47,9 +53,12 @@ func TestTheGuardRefusesATagThatIsNotARelease(t *testing.T) {
 	}
 	out := filepath.Join(dir, "output")
 	for _, c := range []struct{ tag, hatch, latest, want, workspace string }{
-		{"v0.2.0", "0", "v0.2.0", "mode=release\nversion=v0.2.0\n", dir},
-		{"v0.2.0-ci-test", "0", "v0.2.0", "mode=test\nversion=v0.2.0\n", dir},
+		{"v0.2.0", "0", "v0.2.0", "mode=release\nversion=v0.2.0\nprerelease=false\n", dir},
+		{"v0.2.0-ci-test", "0", "v0.2.0", "mode=test\nversion=v0.2.0\nprerelease=false\n", dir},
+		{"v0.3.0-rc.1", "0", "v0.3.0-rc.1", "mode=release\nversion=v0.3.0-rc.1\nprerelease=true\n", dir},
+		{"v0.3.0-rc.1-ci-test", "0", "v0.3.0-rc.1", "mode=test\nversion=v0.3.0-rc.1\nprerelease=true\n", dir},
 		{"v0.2", "0", "v0.2.0", "is not vX.Y.Z", dir},
+		{"v0.3.0-beta.1", "0", "v0.3.0-beta.1", "v0.3.0-beta.1 is not vX.Y.Z or vX.Y.Z-rc.N", dir},
 		{"v0.2.0", "1", "v0.2.0", "is not an annotated tag on main", dir},
 		{"v0.3.0", "0", "v0.3.0", "no change notes for v0.3.0", dir},
 		{"v0.2.0", "0", "v0.1.1", "changie's latest is v0.1.1, not v0.2.0", dir},
@@ -217,8 +226,8 @@ func TestAReleaseIsPublishedOnlyWithAModeAndItsChangeNotes(t *testing.T) {
 		t.Fatal(err)
 	}
 	step := workflowRun(t, "Publish")
-	run := func(mode string) (string, int) {
-		return isolate.Exec(t, dir, []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "RUNNER_TEMP=" + dir, "TAG=v0.2.0-ci-test", "VERSION=v0.2.0", "MODE=" + mode}, "", "bash", "-e", "-c", step)
+	run := func(mode string, pre ...string) (string, int) {
+		return isolate.Exec(t, dir, []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "RUNNER_TEMP=" + dir, "TAG=v0.2.0-ci-test", "VERSION=v0.2.0", "MODE=" + mode, "PRERELEASE=" + cmp.Or(strings.Join(pre, ""), "false")}, "", "bash", "-e", "-c", step)
 	}
 	for _, mode := range []string{"", "refused", "TEST"} {
 		if out, code := run(mode); code == 0 || !strings.Contains(out, "no release mode from the guard") {
@@ -232,8 +241,23 @@ func TestAReleaseIsPublishedOnlyWithAModeAndItsChangeNotes(t *testing.T) {
 		t.Fatalf("MODE=test: exit %d\n%s", code, out)
 	}
 	b, _ := os.ReadFile(calls)
-	if !strings.Contains(string(b), "release create v0.2.0-ci-test --verify-tag") || !strings.Contains(string(b), "--draft") {
-		t.Errorf("a test tag was not published as a draft of its own tag: %q", b)
+	if !strings.Contains(string(b), "release create v0.2.0-ci-test --verify-tag") || !strings.Contains(string(b), "--draft") || strings.Contains(string(b), "--prerelease") {
+		t.Errorf("a test tag was not published as a draft of its own tag, and not a pre-release: %q", b)
+	}
+	// a release candidate is published as a pre-release, which GitHub never marks latest; with no
+	// word from the guard nothing is published
+	_ = os.Remove(calls)
+	if out, code := run("test", "maybe"); code == 0 || !strings.Contains(out, "did not say whether") {
+		t.Errorf("PRERELEASE=maybe: exit %d\n%s", code, out)
+	}
+	if b, _ := os.ReadFile(calls); len(b) > 0 {
+		t.Errorf("publishing started with no pre-release answer: %q", b)
+	}
+	if out, code := run("test", "true"); code != 0 {
+		t.Fatalf("PRERELEASE=true: exit %d\n%s", code, out)
+	}
+	if b, _ := os.ReadFile(calls); !strings.Contains(string(b), "--prerelease") {
+		t.Errorf("a release candidate was not published as a pre-release: %q", b)
 	}
 	if got, _ := os.ReadFile(notes); string(got) != "A feature.\n\n- **One.** Words.\n" {
 		t.Errorf("the notes are %q, want the change notes without their heading", got)
@@ -268,17 +292,16 @@ func TestTheReleaseWorkflowNamesTheTagItBuildsAndChecksWhatItPublished(t *testin
 	}
 	step := workflowRun(t, "The release is the one asked for")
 	assets := func(n int) string { return strings.TrimSuffix(strings.Repeat(`{"name":"a"},`, n), ",") }
-	rel := func(tag string, draft bool, n int) string {
-		d := "false"
-		if draft {
-			d = "true"
-		}
-		return `{"tag_name":"` + tag + `","draft":` + d + `,"assets":[` + assets(n) + `]}`
+	rel := func(tag string, draft bool, n int, pre ...bool) string {
+		return `{"tag_name":"` + tag + `","draft":` + strconv.FormatBool(draft) + `,"prerelease":` + strconv.FormatBool(len(pre) > 0 && pre[0]) + `,"assets":[` + assets(n) + `]}`
 	}
 	for _, c := range []struct {
 		name, tag, mode, releases, want string
 	}{
 		{"a real tag, public, nine assets", "v0.2.0", "release", rel("v0.2.0", false, 9), ""},
+		{"a release candidate, a pre-release", "v0.3.0-rc.1", "release", rel("v0.3.0-rc.1", false, 9, true), ""},
+		{"a release candidate not marked a pre-release", "v0.3.0-rc.1", "release", rel("v0.3.0-rc.1", false, 9), "prerelease=false, want prerelease=true"},
+		{"a release marked a pre-release", "v0.2.0", "release", rel("v0.2.0", false, 9, true), "prerelease=true, want prerelease=false"},
 		{"a test tag, draft, nine assets", "v0.2.0-ci-test", "test", rel("v0.2.0-ci-test", true, 9), ""},
 		{"the other tag's name was published", "v0.2.0", "release", rel("v0.2.0-ci-test", false, 9), "no release named v0.2.0"},
 		{"no release", "v0.2.0", "release", "", "no release named v0.2.0"},
@@ -291,7 +314,8 @@ func TestTheReleaseWorkflowNamesTheTagItBuildsAndChecksWhatItPublished(t *testin
 		}
 		cmd := exec.Command("bash", "-e", "-c", step)
 		cmd.Dir = dir
-		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "TAG=" + c.tag, "MODE=" + c.mode, "GITHUB_REPOSITORY=acme/skein"}
+		pre := strconv.FormatBool(strings.Contains(c.tag, "-rc."))
+		cmd.Env = []string{"PATH=" + dir + ":" + os.Getenv("PATH"), "TAG=" + c.tag, "MODE=" + c.mode, "PRERELEASE=" + pre, "GITHUB_REPOSITORY=acme/skein"}
 		out, err := cmd.CombinedOutput()
 		switch {
 		case c.want == "" && err != nil:

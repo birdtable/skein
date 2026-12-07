@@ -1,1 +1,1 @@
-internal/cli/cmd/stop.go 4
+internal/cli/cmd/stop.go 3

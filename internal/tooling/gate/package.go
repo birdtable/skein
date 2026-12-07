@@ -16,6 +16,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	kernelspec "github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // releaseTargets is each system the release builds for, as <os>_<arch>.
@@ -24,7 +26,7 @@ func releaseTargets() []string {
 }
 
 // releasePrograms is the two programs every archive carries, each from bin/<os>_<arch>/.
-func releasePrograms() []string { return []string{"skein", "skein-engine"} }
+func releasePrograms() []string { return []string{"skein", kernelspec.EngineProgram} }
 
 // releaseDocs is the files from the tree every archive carries beside the programs.
 func releaseDocs() []string {
@@ -130,7 +132,7 @@ func releaseFiles(root, dir, target string) (map[string][]byte, error) {
 		files[p] = b
 	}
 	if strings.HasPrefix(target, "linux_") {
-		if why := notStatic(files["skein-engine"]); why != "" {
+		if why := notStatic(files[kernelspec.EngineProgram]); why != "" {
 			return nil, fmt.Errorf("its skein-engine is not statically linked: %s", why)
 		}
 	}

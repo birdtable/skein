@@ -1,0 +1,77 @@
+package statusread
+
+import (
+	"fmt"
+
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A Live is a session that runs now, as the runtime's own list and the
+// process table read it.
+type Live struct {
+	Session, ProcStart string
+	PID                int
+	State              contract.State
+	// Status is the state as the runtime wrote it, for a state skein's own
+	// reading leaves unknown.
+	Status string
+}
+
+// LiveOf is name's session that runs now, tied to it by its binding or its
+// start, never by its folder alone: the session recorded, the binding's or
+// the id skein minted, or a session in the binding's own process (its pid,
+// started when the binding says, as a binding matches a record), resumed
+// there by hand. n is how many run so; more than one is said, never guessed
+// between. folder are the sessions that run in name's folder dir tied to it
+// by nothing else, a person's or another's, which a stop names and never
+// asks or closes through (the folder fallback once took a
+// person's session).
+func (r Reader) LiveOf(reads []spec.SessionRead, name, dir, recorded string) (l Live, n int, folder []Live) {
+	b, berr := bound.Read(r.Dirs, r.Project, name)
+	for _, rd := range reads {
+		s := rd.Record
+		alive := observe.Alive(rd, r.Alive)
+		if rd.Err != nil || alive != spec.Yes || s.SessionID == "" {
+			continue
+		}
+		got := Live{Session: s.SessionID, ProcStart: s.ProcStart, PID: s.PID, State: observe.Session(rd, alive).State, Status: s.Status}
+		tied := s.SessionID == recorded || (berr == nil && b.SessionID != "" && s.SessionID == b.SessionID) || (berr == nil && sameProcess(b, s))
+		switch {
+		case tied:
+			n++
+			l = got
+		case dir != "" && s.Cwd != "" && state.Within(s.Cwd, dir):
+			folder = append(folder, got)
+		}
+	}
+	if n != 1 {
+		return Live{}, n, folder
+	}
+	return l, 1, folder
+}
+
+// sameProcess is whether the binding's process is r's: the same pid,
+// started at the same time, so a pid the system gave another process since
+// is not read as the agent's (as a binding matches a record).
+func sameProcess(b bound.Binding, r spec.Session) bool {
+	return b.PID != nil && *b.PID == r.PID && r.PID > 0 && b.PIDStart != "" &&
+		spec.SameProcStart(b.PIDStart, r.ProcStart)
+}
+
+// ResumedOutside is the line naming a live session that is not the one
+// skein recorded for name.
+func ResumedOutside(name string, l Live, recorded string) string {
+	return fmt.Sprintf("%s runs session %s (pid %d), not the recorded %s: it was resumed outside skein", name, ShortID(l.Session), l.PID, ShortID(recorded))
+}
+
+// ShortID is a session id as the plan shows it: its first eight.
+func ShortID(id string) string {
+	if len(id) > 8 {
+		return id[:8]
+	}
+	return id
+}

@@ -205,4 +205,15 @@ func TestRebatchKeepsTheBatchAndAddsTheLateLines(t *testing.T) {
 	if code := releaseState(dir, "v9.9.9", &lines{w: &o}, &lines{w: io.Discard}); code != 0 || o.String() != "entry\n" {
 		t.Errorf("release-state with none waiting: exit %d, %q, want entry", code, o.String())
 	}
+	// a release candidate's batch keeps the change files, so its entry with one waiting is entry
+	write(t, dir, "CHANGELOG.md", "# What changed\n\n## v9.9.9-rc.1 (4 December 2026)\n\n- One.\n")
+	write(t, dir, ".changes/unreleased/a.yaml", lateFile)
+	o.Reset()
+	if code := releaseState(dir, "v9.9.9-rc.1", &lines{w: &o}, &lines{w: io.Discard}); code != 0 || o.String() != "entry\n" {
+		t.Errorf("release-state of a release candidate with its change files kept: exit %d, %q, want entry", code, o.String())
+	}
+	o.Reset()
+	if code := releaseState(dir, "v9.9.9", &lines{w: &o}, &lines{w: io.Discard}); code != 0 || o.String() != "batch\n" {
+		t.Errorf("release-state of the release after its candidate: exit %d, %q, want batch", code, o.String())
+	}
 }

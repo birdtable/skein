@@ -7,6 +7,7 @@ import (
 	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/waitfor"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -25,7 +26,7 @@ func newCIWatch() *ciWatch { return &ciWatch{reads: &watch.CIReads{Every: ciEver
 // round is this round's CI findings, which watch.Round tells once each, and
 // prints what the reads say, once.
 func (c *ciWatch) round(ctx context.Context, fl *crew) []watch.Finding {
-	found, line, warn := c.reads.Round(ctx, ciForge(), fl.Roster, watch.FolderBranch(fl.Dirs, fl.Roster, GitRead), fl.Dirs, fl.Now())
+	found, line, warn := c.reads.Round(ctx, ciForge(), fl.Roster, watch.FolderBranch(fl.Dirs, fl.Roster, GitRead), waitfor.RecordUnder(fl.Dirs), fl.Now())
 	switch {
 	case warn:
 		ui.Warn("%s", line)
