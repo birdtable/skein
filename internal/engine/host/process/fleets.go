@@ -33,10 +33,13 @@ type Fleets struct {
 	unread  bool
 	refused map[string]string
 
-	// The machine's database and what backs a database up; copying holds
-	// every database open while a backup runs.
+	// The machine's database, what backs a database up and what exports a
+	// fleet's; copying is held, for reading, while a backup or an export
+	// reads a database whole, and a let-go or the stop takes it, so no
+	// database closes under either.
 	machine io.Closer
 	copier  Copier
+	exports Exports
 	copying sync.RWMutex
 }
 

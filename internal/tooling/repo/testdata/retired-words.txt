@@ -119,7 +119,6 @@ internal/cli/cmd/launchd_test.go	the watch	8
 internal/cli/cmd/lifecycle.go	the watch	1
 internal/cli/cmd/lifecycle_run.go	the watch	1
 internal/cli/cmd/main_test.go	the watch	1
-internal/cli/cmd/park.go	the watch	1
 internal/cli/cmd/park_test.go	the watch	2
 internal/cli/cmd/report.go	the watch	5
 internal/cli/cmd/resume_test.go	the watch	1
@@ -131,7 +130,7 @@ internal/cli/cmd/stalewatch.go	the watch	2
 internal/cli/cmd/stalewatch_test.go	the watch	7
 internal/cli/cmd/status.go	the watch	1
 internal/cli/cmd/stop.go	the watch	1
-internal/cli/cmd/stopfleet.go	the watch	4
+internal/cli/cmd/stopfleet.go	the watch	2
 internal/cli/cmd/stophold_test.go	the watch	3
 internal/cli/cmd/version.go	the watch	1
 internal/cli/cmd/wait.go	the watch	1
@@ -140,6 +139,7 @@ internal/cli/cmd/watchhost.go	the watch	5
 internal/engine/host/worker/worker.go	the watch	1
 internal/engine/orchestrator/loop/crew.go	the watch	1
 internal/engine/orchestrator/loop/loop.go	the watch	1
+internal/engine/orchestrator/loop/stop.go	the watch	1
 internal/facts/inbox/inbox.go	the watch	1
 internal/facts/ledger/words.go	the watch	1
 internal/facts/spool/spool.go	the watch	2
