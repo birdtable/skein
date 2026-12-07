@@ -51,7 +51,7 @@ type Rows interface {
 	ChainRows
 	// HostRows are what the fleet's Host keeps there.
 	HostRows
-	// Notices are the fleet's notice rows, the watch's memory of who was
+	// Notices are the fleet's notice rows, a watch's memory of who was
 	// told what (notices.go).
 	spec.Notices
 }
