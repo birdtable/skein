@@ -45,7 +45,7 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	done, handed, err := hand(ctx, door, fl, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
-		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself"))
+		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself"))
 		return 0, false
 	case enginecmd.NotAnswered:
 		if err != nil {

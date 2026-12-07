@@ -53,7 +53,7 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepAsk})
 	switch handed {
 	case enginecmd.NoWorker:
-		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself"))
+		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself"))
 		return holdOwn(ctx, fl, a.Name, held), false
 	case enginecmd.NotAnswered:
 		return stopNotAnswered(a.Name, err), true

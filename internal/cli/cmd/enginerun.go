@@ -56,7 +56,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 	done, handed, err := hand(ctx, door, fl, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
-		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
+		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
 		return false, "", false, ensurePlugin(fl.Dirs)
 	case enginecmd.NotAnswered:
 		return false, "", true, errors.Join(errNotAnswered, err)
