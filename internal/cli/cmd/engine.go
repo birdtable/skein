@@ -72,7 +72,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	changed := false
 	if !l.UnitHolds(path, l.Unit(unit)) {
 		changed = true
-		con.Change("write %s  runs the Engine at login, and again if it dies", ui.Name(path))
+		con.Change("write %s  runs the Engine %s", ui.Name(path), engine.When(unit))
 		if job.Installed {
 			con.Change("unload %s  its %s changed", label, unitWord())
 		}

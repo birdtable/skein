@@ -85,7 +85,7 @@ func TestACommandNeedsAWorkerThatAsks(t *testing.T) {
 	}
 	other := startCmd("d")
 	other.File = "/box/other/skein.toml"
-	if got := ask(t, s, http.MethodPost, ApplyPath, other, nil); got != http.StatusConflict {
+	if got := served(t, s, http.MethodPost, ApplyPath, other, nil); got != http.StatusConflict {
 		t.Errorf("a Command planned from another roster: %d, want 409", got)
 	}
 	var q spec.EngineQueued
