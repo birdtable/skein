@@ -50,7 +50,9 @@ If you're looking for something, start here.
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
-                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
+                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
@@ -193,8 +195,10 @@ same session.
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: open the
                  machine's database and the door, say where it listens, answer until stopped,
-                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
-                 its database open (Databases, which the program hands in from engine/store)
+                 close every database, and Fleets, the Keeper, a fleet owned with its
+                 database open (Databases, which the program hands in from engine/store) and
+                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
+                 new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

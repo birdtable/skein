@@ -15,62 +15,135 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Fleets are the fleets the engine owns, held in memory for the process's
-// life: door's Keeper. A new process owns none. Where open is set, each
-// fleet owned has its database open, in dbs.
+// Fleets are the fleets the engine owns: door's Keeper. Where open is set,
+// each fleet owned has its database open, in dbs. Where keep and drop are
+// set, the fleets owned are kept in a list a new process owns again (Run).
 type Fleets struct {
 	mu    sync.Mutex
 	owned map[string]spec.EngineFleet
+	env   map[string]map[string]string
 	now   func() time.Time
 	open  func(name string) (FleetDatabase, error)
 	dbs   map[string]FleetDatabase
+	keep  func(spec.Fleet) error
+	drop  func(name string) error
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
-	return &Fleets{owned: map[string]spec.EngineFleet{}, now: now, dbs: map[string]FleetDatabase{}}
+	return &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{}}
 }
 
 // Own owns the fleet name, whose roster is file: an absolute, clean path to
 // a file that is there. Owning a fleet owned with the same file again
 // changes nothing; with another file it is refused, and the fleet is left
-// as it was. A fleet is owned with its database open: one that can't be
-// opened is refused, saying why, and the fleet is not owned.
+// as it was. A fleet is owned with its database open, and put on the list
+// a new process owns again: one whose database can't be opened, or that
+// can't be put on the list, is refused, saying why, and is not owned.
 func (f *Fleets) Own(name, file string) ([]spec.EngineFleet, error) {
-	if !paths.IsName(name) {
-		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
-	}
-	if !filepath.IsAbs(file) || filepath.Clean(file) != file {
-		return nil, fmt.Errorf("%w: the roster file %q is not an absolute, clean path", door.ErrInvalid, file)
-	}
-	fi, err := os.Stat(file)
-	if err != nil {
-		return nil, fmt.Errorf("%w: the roster file %s can't be read: %w", door.ErrInvalid, file, err)
-	}
-	if !fi.Mode().IsRegular() {
-		return nil, fmt.Errorf("%w: the roster file %s is not a file", door.ErrInvalid, file)
+	return f.own(spec.Fleet{Name: name, File: file}, true)
+}
+
+// own owns fl as Own does, putting it on the list when listing.
+func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
+	if err := ownable(fl.Name, fl.File); err != nil {
+		return nil, err
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if held, ok := f.owned[name]; ok && held.File != file {
-		return nil, fmt.Errorf("%s is %w, %s: let it go first", name, door.ErrHeld, held.File)
+	if held, ok := f.owned[fl.Name]; ok && held.File != fl.File {
+		return nil, fmt.Errorf("%s is %w, %s: let it go first", fl.Name, door.ErrHeld, held.File)
 	} else if !ok {
-		if f.open != nil {
-			db, err := f.open(name)
-			if err != nil {
-				return nil, fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", name, err)
-			}
-			f.dbs[name] = db
+		if err := f.take(fl, listing); err != nil {
+			return nil, err
 		}
-		f.owned[name] = spec.EngineFleet{Name: name, File: file, Since: f.now().UTC()}
 	}
 	return f.list(), nil
 }
 
-// LetGo lets the fleet name go and closes its database. A fleet not owned
-// is refused. A database that fails to close is said, and the fleet is let
-// go all the same.
+// ownable is why the fleet name, its roster file, can't be owned: a name
+// skein.toml does not allow, or a file that is not an absolute, clean path
+// to a file that is there; nil when it can be.
+func ownable(name, file string) error {
+	if !paths.IsName(name) {
+		return fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+	}
+	if !filepath.IsAbs(file) || filepath.Clean(file) != file {
+		return fmt.Errorf("%w: the roster file %q is not an absolute, clean path", door.ErrInvalid, file)
+	}
+	fi, err := os.Stat(file)
+	if err != nil {
+		return fmt.Errorf("%w: the roster file %s can't be read: %w", door.ErrInvalid, file, err)
+	}
+	if !fi.Mode().IsRegular() {
+		return fmt.Errorf("%w: the roster file %s is not a file", door.ErrInvalid, file)
+	}
+	return nil
+}
+
+// take owns fl, a fleet not owned: its database opened, and put on the
+// list when listing; f.mu is held. A fleet whose database can't be opened,
+// or that can't be put on the list, is not owned, and its database is
+// closed again.
+func (f *Fleets) take(fl spec.Fleet, listing bool) error {
+	if f.open != nil {
+		db, err := f.open(fl.Name)
+		if err != nil {
+			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
+		}
+		f.dbs[fl.Name] = db
+	}
+	if listing && f.keep != nil {
+		if err := f.keep(fl); err != nil {
+			if cerr := f.closeOne(fl.Name); cerr != nil {
+				err = errors.Join(err, fmt.Errorf("and its database did not close: %w", cerr))
+			}
+			return fmt.Errorf("%s can't be put on the list of fleets this engine owns, so it does not own it: %w", fl.Name, err)
+		}
+	}
+	f.owned[fl.Name] = spec.EngineFleet{Name: fl.Name, File: fl.File, Since: f.now().UTC()}
+	f.env[fl.Name] = fl.Env
+	return nil
+}
+
+// restore owns each fleet listed, as a new process does with the list it
+// was left; a fleet it can't own is told to say and stays on the list, for
+// the next start to own.
+func (f *Fleets) restore(listed []spec.Fleet, say func(format string, a ...any)) {
+	for _, fl := range listed {
+		if _, err := f.own(fl, false); err != nil && say != nil {
+			say("%s is on the list of fleets this engine owns, and is not owned: %v", fl.Name, err)
+		}
+	}
+}
+
+// Workers is every fleet owned, as its worker runs it: by name, with its
+// roster and the environment it was listed with.
+func (f *Fleets) Workers() ([]spec.Fleet, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	out := make([]spec.Fleet, 0, len(f.owned))
+	for _, o := range f.list() {
+		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name]})
+	}
+	return out, nil
+}
+
+// closeOne closes the database of name, if one is open, and is what its
+// Close said; f.mu is held.
+func (f *Fleets) closeOne(name string) error {
+	db, ok := f.dbs[name]
+	if !ok {
+		return nil
+	}
+	delete(f.dbs, name)
+	return db.Close()
+}
+
+// LetGo lets the fleet name go, closes its database and takes it off the
+// list. A fleet not owned is refused. A database that fails to close, or a
+// list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -78,11 +151,18 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 		return nil, fmt.Errorf("%q is %w by this engine", name, door.ErrNotOwned)
 	}
 	delete(f.owned, name)
-	if db, ok := f.dbs[name]; ok {
-		delete(f.dbs, name)
-		if err := db.Close(); err != nil {
-			return nil, fmt.Errorf("%s is let go, and its database did not close: %w", name, err)
+	delete(f.env, name)
+	var errs []error
+	if err := f.closeOne(name); err != nil {
+		errs = append(errs, fmt.Errorf("%s is let go, and its database did not close: %w", name, err))
+	}
+	if f.drop != nil {
+		if err := f.drop(name); err != nil {
+			errs = append(errs, fmt.Errorf("%s is let go, and can't be taken off the list of fleets this engine owns: %w", name, err))
 		}
+	}
+	if len(errs) > 0 {
+		return nil, errors.Join(errs...)
 	}
 	return f.list(), nil
 }

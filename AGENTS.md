@@ -217,7 +217,7 @@ again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
-`skein-engine`, with cgo, on each system's own runner (`task release-engine`: Linux on ubuntu for
+`skein-engine`, with cgo, on each system's own hosted runner (`task release-engine`: Linux on ubuntu for
 each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
 rebuild. Then build has
 GoReleaser, at the pinned version, build skein, join the engine's four, and make the four archives, the four Linux packages and
@@ -358,8 +358,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
     cmd/skein-engine/      a second program: opens the machine's database, listens on a
                            socket in skein's state folder, answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
-                           with its database open through its one writer, and says which,
-                           stops on a signal, every database closed
+                           with its database open through its one writer and a worker of
+                           its own (the skein beside it, engine worker), kept in its
+                           fleets.json so a restart owns them again, and says which, stops
+                           on a signal, every worker ended and every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
