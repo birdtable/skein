@@ -21,9 +21,9 @@ import (
 // tablesFile is the map of the tables and their writers.
 const tablesFile = "testdata/tables.tsv"
 
-// tableWriters are the roles that write a table: a fleet's Orchestrator,
-// the Host of a machine, and what reads the sources.
-func tableWriters() []string { return []string{"Orchestrator", "Host", "Ingest"} }
+// tableWriters are the roles that write a table: a fleet's Orchestrator
+// and the Host of a machine.
+func tableWriters() []string { return []string{"Orchestrator", "Host"} }
 
 // storeTable is a CREATE TABLE in the store's own code: its tables beside
 // the record's, which it renders from schema/record and names no table of.
