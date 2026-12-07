@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -55,6 +56,8 @@ func TestMain(m *testing.M) {
 	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
 	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
+	accounts.Wire()                      // and the switcher and the bindings the view reads
+	bound.Wire()                         // (wire_cswap.go, wire_bound.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	phase.Wire()                         // and the phase and run logs the view's reader asks for
 	runlog.Wire(gitread.DefaultBranch{}) // (wire_phase.go, wire_runlog.go)
