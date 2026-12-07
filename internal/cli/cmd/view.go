@@ -89,7 +89,7 @@ func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}
-	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return served(d, scope) }, statusread.LastHooks{State: d.State, List: Engine.List, Reads: EngineReads}.For
+	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return served(d, scope) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For
 	if cfg.IndexErr != nil {
 		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
 	}
