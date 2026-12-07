@@ -23,8 +23,7 @@ import (
 // How long an Engine told to stop is waited for.
 const engineStopWait = 10 * time.Second
 
-// What a down Engine does to a running agent: the hook refuses a tool call
-// it gets no answer to.
+// What a down Engine does to an agent: its hook refuses an unanswered call.
 const toolCallsRefused = "every agent's tool call is refused"
 
 // EngineStop stops the running Engine.
