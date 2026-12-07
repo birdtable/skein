@@ -9,11 +9,13 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // engine is the engine's rows as its writer would commit them, each call
 // written down, the next err given to every call while it is set.
 type engine struct {
+	fake.Queue
 	rows  map[string]spec.AgentState
 	orch  []spec.Orchestrator
 	calls []string

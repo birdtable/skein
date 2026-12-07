@@ -39,7 +39,7 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	if EngineBackups == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is backed up"))
 	}
-	engine := EngineBackups(d.State)
+	engine := woke(ctx, d, "", "nothing is backed up", EngineBackups(d.State))
 	held, err := engine.Held(ctx)
 	if errors.Is(err, spec.ErrEngineDown) {
 		return ending.As(ending.Failed, ui.Die("skein-engine does not answer, and its databases are open to it alone, so nothing is backed up: %v", err))

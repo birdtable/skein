@@ -218,7 +218,9 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
 and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
+secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
+and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
 is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
 or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
@@ -366,7 +368,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
     cmd/skein/             main
     cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
                            state folder): opens the machine's database, listens on a
-                           socket in skein's state folder, answers "are you up" with the
+                           socket in skein's sockets folder (the run folder, else its own
+                           temp folder for skein), to this account alone, records the
+                           socket's path in the state folder's engine/socket, where every
+                           client reads it, answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in its

@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -66,9 +67,14 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	put  map[string]spec.AgentState
-	seen []string
-	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	fake.Queue // the fleet's queue and timers
+	put        map[string]spec.AgentState
+	seen       []string
+	orch       []spec.Orchestrator // each Orchestrator recorded, in order
+	fake.Given                     // what the fleet was last given
+	// emptyKinds makes LastGiven give a kind with no rows as an empty
+	// list, not nil, as another store might.
+	emptyKinds bool
 	// ledger is the chain's lines, each "<machine> <seq>"; after them,
 	// fault is LedgerLines' error, once it has sent faultAfter of them.
 	ledger     []string
@@ -91,6 +97,26 @@ func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) 
 		sent++
 	}
 	return r.fault
+}
+
+func (r *fleetRows) LastGiven(ctx context.Context, project string) (spec.Given, error) {
+	g, err := r.Given.LastGiven(ctx, project)
+	if r.emptyKinds {
+		g.Config = nonNil(g.Config)
+		g.Leases = nonNil(g.Leases)
+		g.Limits = nonNil(g.Limits)
+		g.Approvals = nonNil(g.Approvals)
+		g.Scopes = nonNil(g.Scopes)
+	}
+	return g, err
+}
+
+// nonNil is rows, an empty list where it is nil.
+func nonNil[R any](rows []R) []R {
+	if rows == nil {
+		return []R{}
+	}
+	return rows
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {

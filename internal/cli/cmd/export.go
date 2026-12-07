@@ -61,7 +61,7 @@ func Export(ctx context.Context, d paths.Dirs, o ExportOptions) int {
 	if EngineExports == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is exported"))
 	}
-	made, err := EngineExports(d.State).Export(ctx, o.Fleet, name)
+	made, err := woke(ctx, d, o.Fleet, "nothing is exported", EngineExports(d.State)).Export(ctx, o.Fleet, name)
 	if errors.Is(err, spec.ErrEngineDown) {
 		return ending.As(ending.Failed, ui.Die("skein-engine does not answer, and the database is open to it alone, so nothing is exported: %v", err))
 	}
