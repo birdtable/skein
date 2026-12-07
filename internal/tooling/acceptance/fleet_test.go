@@ -239,6 +239,13 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	if r := first.Wait(); r.Code != 137 {
 		t.Errorf("first: exit %d:\n%s", r.Code, r.Out())
 	}
+	// skein-engine answers a hook only for a fleet set up on this machine
+	acme := t.TempDir()
+	for _, args := range [][]string{{"init", "--project", "acme", "--repo", "me/acme", "--apply"}, {"setup", "--apply"}} {
+		if r := clitest.RunIn(t, acme, env, args...); r.Code != 0 {
+			t.Fatalf("%s: exit %d:\n%s", args[0], r.Code, r.Out())
+		}
+	}
 	in := `{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm test"}}`
 	if r := clitest.RunStdin(t, t.TempDir(), env, in, "hook", "claude", "PreToolUse"); r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "job heavy-test -- npm test") {
 		t.Errorf("hook: exit %d:\n%s", r.Code, r.Out())
