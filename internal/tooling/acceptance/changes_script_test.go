@@ -134,6 +134,7 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 // list and the repo's own gate/shards.txt: every package is in exactly one shard, a pinned one in
 // its shard, and shard 0 is the change's own packages.
 func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
+	t.Parallel()
 	top, err := filepath.Abs(filepath.Join("..", "..", ".."))
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +159,7 @@ func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
 			seen[p] = shard
 		}
 	}
-	for _, p := range strings.Fields(all) {
+	for p := range strings.FieldsSeq(all) {
 		if seen["./"+p] == "" {
 			t.Errorf("%s is in no shard", p)
 		}

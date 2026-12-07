@@ -406,13 +406,14 @@ func concurrentPackages(t *testing.T) []string {
 // shard is 1 to 4 and its path is a folder with Go files, so a package that moves is not left
 // pinned to nothing.
 func TestEachShardRowNamesAPackage(t *testing.T) {
+	t.Parallel()
 	top := root(t)
 	body, err := os.ReadFile(filepath.Join(top, "gate", "shards.txt"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	rows := 0
-	for _, line := range strings.Split(string(body), "\n") {
+	for line := range strings.SplitSeq(string(body), "\n") {
 		f := strings.Fields(line)
 		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
 			continue
