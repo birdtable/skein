@@ -49,14 +49,17 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
 	var answers spec.HookDecision
 	fl.host = "box"
-	fl.decide = func(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
+	fl.decide = func(_ context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error) {
+		if fleet.Name != "acme" || fleet.Env["HOME"] != "/home/acme" {
+			t.Errorf("decided for %+v, want acme with the environment it was listed with", fleet)
+		}
 		return spec.HookAnswer{Contract: spec.ContractVersion, Decision: answers, Exit: 2}, nil
 	}
 	file := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := fl.Own("acme", file); err != nil {
+	if _, err := fl.own(spec.Fleet{Name: "acme", File: file, Env: map[string]string{"HOME": "/home/acme"}}, true); err != nil {
 		t.Fatal(err)
 	}
 	h := door.Handler(fl)
