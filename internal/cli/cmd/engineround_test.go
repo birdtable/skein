@@ -103,7 +103,7 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 	}
 	door.applyErr, door.sent = nil, nil
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
-	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || len(p.starts()) != 1 {
+	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || door.sent[0].Plan == "" || len(p.starts()) != 1 {
 		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
 	}
 }
