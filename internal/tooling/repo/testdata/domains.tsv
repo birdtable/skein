@@ -1,0 +1,47 @@
+id	app	within	class	merged_into
+CLI-1	Skein CLI	commands	supporting	
+CLI-2	Skein CLI	commands	supporting	
+CLI-4	Skein CLI	commands	supporting	
+CLI-5	Skein CLI	commands	supporting	
+CLI-6	Skein CLI	commands	supporting	
+CLI-7	Skein CLI	commands	supporting	
+CLI-8	Skein CLI	commands	generic	
+CLI-9	Skein CLI	commands	supporting	
+HOOK-1	Skein CLI	hook	supporting	
+HOOK-3	Skein CLI	hook	core	
+HOOK-4	Skein CLI	hook	supporting	
+TUI-3	Skein CLI	terminal app	supporting	
+TUI-4	Skein CLI	terminal app	supporting	
+TUI-8	Skein CLI	terminal app	supporting	
+TUI-9	Skein CLI	terminal app	generic	
+HOST-1	Skein Engine	Host	supporting	
+HOST-2	Skein Engine	Host	supporting	
+HOST-3	Skein Engine	Host	supporting	
+HOST-4	Skein Engine	Host	supporting	
+HOST-5	Skein Engine	Host	supporting	
+HOST-6	Skein Engine	Host	supporting	
+HOST-7	Skein Engine	Host	core	
+HOST-8	Skein Engine	Host	supporting	
+HOST-9	Skein Engine	Host	core	
+HOST-10	Skein Engine	Host	supporting	
+HOST-11	Skein Engine	adapters	supporting	
+HOST-12	Skein Engine	Host	supporting	
+HOST-15	Skein Engine	Host	supporting	
+ORCH-1	Skein Engine	Orchestrator	core	
+ORCH-2	Skein Engine	Orchestrator	supporting	
+ORCH-3	Skein Engine	Orchestrator	supporting	
+ORCH-5	Skein Engine	Orchestrator	supporting	
+ORCH-6	Skein Engine	Orchestrator	supporting	
+ORCH-7	Skein Engine	Orchestrator	core	
+ORCH-8	Skein Engine	Orchestrator	core	
+ORCH-9	Skein Engine	Orchestrator	supporting	
+ORCH-11	Skein Engine	Orchestrator	supporting	
+ORCH-12	Skein Engine	Orchestrator	supporting	
+WEB-1	Skein Web		supporting	
+WEB-2	Skein Web		supporting	
+WEB-3	Skein Web		supporting	
+WEB-6	Skein Web		supporting	
+WEB-7	Skein Web		supporting	
+WEB-8	Skein Web		supporting	
+WEB-9	Skein Web		generic	
+WEB-10	Skein Web		supporting	

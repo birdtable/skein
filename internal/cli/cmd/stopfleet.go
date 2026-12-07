@@ -25,7 +25,7 @@ import (
 
 // StopFleet stands every running agent down, or o.Team's.
 func StopFleet(o StopOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := stopsFleet(o)
 	if fl == nil {
 		return code
 	}
