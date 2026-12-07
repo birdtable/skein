@@ -1,9 +1,9 @@
 package cmd
 
 // The Engine's worker's agent_state rows: each round, what the round read
-// of each agent, sent to skein-engine's socket for its one writer to
-// commit, and this machine's chain anchored. A failure of either is said,
-// and the rounds go on (R9).
+// of each agent, and its plan's queue and timer, sent to skein-engine's
+// socket for its one writer to commit, and this machine's chain anchored. A
+// failure of either is said, and the rounds go on (R9).
 
 import (
 	"context"
@@ -33,10 +33,11 @@ func workerRows(fl *crew) loop.RowSender {
 
 // rowsAfter is told each watch round's end. Where the crew *fl has a
 // sender, so in the Engine's worker, the chain is anchored when due, and
-// where the round applied its plan the rows are sent as it read them.
+// where the round applied its plan its rows are sent, its queue and its
+// timer among them.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 	var rows, chain ui.Told
-	return func(_ string, _ plan.Plan, err error) {
+	return func(_ string, p plan.Plan, err error) {
 		c := *fl
 		if c.Rows == nil {
 			return
@@ -46,8 +47,8 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
 		if err == nil {
-			failed := c.Rows.Round(ctx, c.Now(), loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher))
-			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's agent state, which the next round sends again: %s", "the Engine is sent the agent state again")
+			failed := c.Rows.After(ctx, c.Now(), loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), loop.QueueOf(p), plan.Floor)
+			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's rows, which the next round sends again: %s", "the Engine is sent the round's rows again")
 		}
 	}
 }

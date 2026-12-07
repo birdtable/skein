@@ -67,6 +67,7 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
+	fake.Queue // the fleet's queue and timers
 	put        map[string]spec.AgentState
 	seen       []string
 	orch       []spec.Orchestrator // each Orchestrator recorded, in order
