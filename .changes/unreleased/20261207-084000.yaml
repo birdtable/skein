@@ -1,0 +1,3 @@
+body: |-
+  - machine.toml takes a floor per fleet, [fleets.<project>] floor, a count of the cap's places that fleet keeps. skein check reads it and refuses a floor under 0 or floors adding up to more than the cap. No start is held by it.
+time: 2026-12-07T08:40:00.000000+01:00
