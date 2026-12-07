@@ -134,7 +134,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
 // binary has none or the project runs under its own service.
 func commandDoor(fl *crew) spec.EngineDoor {
-	if EngineDoor == nil || fl.unread || fl.Dirs.State == "" || underService(fl.Roster.Project) {
+	if EngineDoor == nil || fl.Unread || fl.Dirs.State == "" || underService(fl.Roster.Project) {
 		return nil
 	}
 	return EngineDoor(fl.Dirs.State)

@@ -33,7 +33,7 @@ const engineAnswerWait = 2 * time.Second
 func upsFleet(o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		_, fl.unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		_, fl.Unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -43,7 +43,7 @@ func upsFleet(o PlanOptions) (*crew, int) {
 func startsFleet(o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.JSON {
-		_, fl.unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		_, fl.Unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -77,8 +77,7 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 // wakeEngine is the Engine's client once it answers: where it does not,
 // the service starts its unit, said in one line, or what kept it from
 // starting is said, with otherwise, what the command does without it. nil
-// where the Engine does not answer; unread where it answered with something
-// that could not be read, so nothing is to be handed to it.
+// where it does not answer, and unread where its answer could not be read.
 func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool) {
 	door := personsDoor(d, project)
 	if door == nil {
