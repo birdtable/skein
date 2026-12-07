@@ -1,0 +1,71 @@
+# Go's module cache and build cache for a job of test.yml, one place for it.
+#
+# On Linux it restores both caches and never saves them: a pull request's job, or any job but
+# the cache job, only reads. The cache job runs this action with save 'true' on a push to main
+# alone, so what a cache holds was built from main's own tree and a pull request cannot write
+# into main's scope. The module cache is found at its exact key alone, the Go version and every
+# go.sum, and go mod verify then holds every module in it to its go.sum hash before anything
+# builds. The build cache is found at the same Go version and architecture, by its newest save.
+# Windows and macOS are not cached.
+name: go-cache
+description: Restore Go's module and build caches on Linux, and save them on a push to main.
+inputs:
+  save:
+    description: "'true' saves both caches after the job, from the cache job on main's push alone."
+    required: false
+    default: 'false'
+runs:
+  using: composite
+  steps:
+    - name: cache paths and keys
+      id: keys
+      if: runner.os == 'Linux'
+      shell: bash
+      env:
+        SUMS: ${{ hashFiles('**/go.sum', '**/go.mod') }}
+        SUM_ONLY: ${{ hashFiles('**/go.sum') }}
+      run: |
+        {
+          echo "mod=$(go env GOMODCACHE)"
+          echo "build=$(go env GOCACHE)"
+          echo "modkey=gomod-$RUNNER_OS-$RUNNER_ARCH-$(go env GOVERSION)-$SUMS"
+          echo "buildprefix=gobuild-$RUNNER_OS-$RUNNER_ARCH-$(go env GOVERSION)-"
+          echo "buildkey=gobuild-$RUNNER_OS-$RUNNER_ARCH-$(go env GOVERSION)-$SUM_ONLY-$GITHUB_RUN_ID"
+        } >> "$GITHUB_OUTPUT"
+
+    - name: restore the module cache
+      id: mod
+      if: runner.os == 'Linux' && inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.mod }}
+        key: ${{ steps.keys.outputs.modkey }}
+
+    - name: restore the build cache
+      if: runner.os == 'Linux' && inputs.save != 'true'
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.build }}
+        key: ${{ steps.keys.outputs.buildkey }}
+        restore-keys: ${{ steps.keys.outputs.buildprefix }}
+
+    # A restored module is held to go.sum before it is used; a module that fails is a miss.
+    - name: hold the restored modules to go.sum
+      if: runner.os == 'Linux' && inputs.save != 'true' && steps.mod.outputs.cache-hit == 'true'
+      shell: bash
+      run: go mod verify
+
+    # The save half, for the cache job alone: the caller fills the caches first, from main's tree.
+    - name: save the module cache
+      if: runner.os == 'Linux' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.mod }}
+        key: ${{ steps.keys.outputs.modkey }}
+
+    - name: save the build cache
+      if: runner.os == 'Linux' && inputs.save == 'true'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ steps.keys.outputs.build }}
+        key: ${{ steps.keys.outputs.buildkey }}

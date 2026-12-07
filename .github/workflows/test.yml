@@ -19,9 +19,10 @@
 # takes a runner.
 #
 # It holds no secret. Its token reads the repository's contents, and in verdict alone the
-# repository's runs and artifacts too. The checkout keeps no credential in the git config, nothing
-# is kept in the Actions cache, and every module comes through the public Go module proxy, as a
-# program that imports skein fetches it. Only standard runners, which are free on a public repo.
+# repository's runs and artifacts too. The checkout keeps no credential in the git config, Go's module
+# and build caches are restored on Linux and saved by the cache job on a push to main alone, so a
+# pull request only reads them (.github/actions/go-cache), and every module comes through the public
+# Go module proxy, as a program that imports skein fetches it. Only standard runners, which are free on a public repo.
 # Every action is pinned to a full commit sha; the comment names the version.
 name: test
 
@@ -71,6 +72,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: ./.github/actions/go-cache
+
       # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
       # graph: a tidy run with the network fills the cache it reads.
       - name: fill the module cache
@@ -110,6 +113,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      - uses: ./.github/actions/go-cache
 
       - name: gofmt
         run: |
@@ -197,6 +202,8 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+
+      - uses: ./.github/actions/go-cache
 
       - name: vet and build for every system skein builds
         run: |
@@ -292,6 +299,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: ./.github/actions/go-cache
+
       - name: go test -race, every package
         run: go test -race -count=1 -timeout 25m ./...
 
@@ -335,3 +344,34 @@ jobs:
           done
           echo "tree $tree has no green proof: no drain or merge-queue run of test.yml in this repo tested it" | tee -a "$GITHUB_STEP_SUMMARY"
           exit 1
+
+  # The one writer of Go's caches: a push to main, from main's own tree. A pull request's job
+  # restores them and never saves, so a pull request cannot write into main's scope.
+  cache:
+    if: ${{ !github.event.repository.private && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # Fill both caches: every module, then every package and test binary built once.
+      - name: fill the caches
+        run: |
+          go mod download
+          go build ./...
+          go vet ./...
+          go test -count=1 -run '^$' ./...
+
+      - uses: ./.github/actions/go-cache
+        with:
+          save: 'true'
