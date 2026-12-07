@@ -56,6 +56,9 @@ type Config struct {
 	// for every job a pool names (#3419). ParseConfig hands each such job
 	// its pool's name and slots.
 	Pools map[string]Pool `toml:"pools"`
+	// Fleets is [fleets.<project>]: what one project's fleet keeps of this
+	// machine, by the name its skein.toml gives.
+	Fleets map[string]FleetRoom `toml:"fleets"`
 	// Defaults is [defaults]: what every skein agent on this machine gets,
 	// limits and denies only. internal/config reads and checks it.
 	Defaults map[string]any `toml:"defaults"`
@@ -364,6 +367,31 @@ type Pool struct {
 	Jobs  []string `toml:"jobs"`
 }
 
+// FleetRoom is one [fleets.<project>]. Floor is how many of the cap's places
+// the fleet keeps while other fleets take theirs (guard.Places), 0 for none.
+type FleetRoom struct {
+	Floor int `toml:"floor"`
+}
+
+// checkFleets is what is wrong with [fleets]: a floor under 0, and floors
+// that add up to more places than cap has.
+func (c Config) checkFleets() []error {
+	var errs []error
+	sum := 0
+	for _, name := range slices.Sorted(maps.Keys(c.Fleets)) {
+		f := c.Fleets[name].Floor
+		if f < 0 {
+			errs = append(errs, fmt.Errorf("fleets.%s: floor is %d, and a floor is 0 (none) or more", name, f))
+			continue
+		}
+		sum += f
+	}
+	if c.Cap != nil && sum > *c.Cap {
+		errs = append(errs, fmt.Errorf("fleets: the floors add up to %d, and cap is %d", sum, *c.Cap))
+	}
+	return errs
+}
+
 // Accounts is [accounts].
 type Accounts struct {
 	Homes []Home `toml:"homes"`
@@ -647,6 +675,7 @@ func (c Config) check() error {
 		}
 	}
 	errs = append(errs, c.checkJobs()...)
+	errs = append(errs, c.checkFleets()...)
 	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
 	return errors.Join(errs...)
 }
