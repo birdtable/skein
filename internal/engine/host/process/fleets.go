@@ -20,6 +20,8 @@ import (
 // each fleet owned has its database open, in dbs. Where keep and drop are
 // set, the fleets owned are kept in a list a new process owns again (Run).
 type Fleets struct {
+	traces spec.EngineTraces // nil reads no log (log.go)
+
 	mu    sync.Mutex
 	owned map[string]spec.EngineFleet
 	env   map[string]map[string]string
@@ -48,13 +50,19 @@ type Fleets struct {
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
+
+	// stream is the owned fleets' commits, as each one's writer announces
+	// them (stream.go).
+	stream *stream
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
-	return &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
+	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		refused: map[string]string{}}
+	f.stream = newStream(f.ownedNames)
+	return f
 }
 
 // Own owns the fleet name, whose roster is file: an absolute, clean path to
@@ -115,6 +123,10 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
 		}
 		f.dbs[fl.Name] = db
+		if a, ok := db.(announcer); ok {
+			name := fl.Name
+			a.Announce(func(tables []string) { f.stream.moved(name, tables) })
+		}
 	}
 	if listing && f.keep != nil {
 		if err := f.keep(fl); err != nil {
@@ -233,6 +245,9 @@ func (f *Fleets) closeOne(name string) error {
 		return nil
 	}
 	delete(f.dbs, name)
+	if a, ok := db.(announcer); ok {
+		a.Announce(nil)
+	}
 	return db.Close()
 }
 

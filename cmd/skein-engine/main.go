@@ -33,6 +33,7 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -138,6 +139,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
+		Traces:    engineclient.TracesAt(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
