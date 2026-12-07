@@ -106,12 +106,19 @@ jobs:
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
         run: bash .github/scripts/changes.sh
 
-  # go test over every package without the race detector, then the race list under it.
-  test:
+  # go test, in shards on a whole-tree run (.github/scripts/shard.sh: gate/shards.txt pins the slow
+  # packages, the rest go by a checksum of the path), side by side with the race list. A pull request
+  # that is not tree-wide runs the packages it reaches in the one shard 0.
+  shard:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
     needs: [changes]
+    name: go test ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.changes.outputs.full == 'true' && '[1,2,3,4]' || '[0]') }}
     defaults:
       run:
         shell: bash
@@ -132,20 +139,42 @@ jobs:
       - name: fill the module cache
         run: go mod tidy -diff
 
-      # The whole tree, or on a pull request that is not tree-wide the packages the change reaches.
       - name: go test
         env:
-          FULL: ${{ needs.changes.outputs.full }}
+          SHARD: ${{ matrix.shard }}
           PKGS: ${{ needs.changes.outputs.pkgs }}
         run: |
-          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
+          mapfile -t pkgs < <(bash .github/scripts/shard.sh)
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package in this shard"; exit 0; }
           go test -count=1 -timeout 20m "${pkgs[@]}"
 
-      # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
-      # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
-      # them runs those under it.
+  # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
+  # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
+  # them runs those under it.
+  race:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - name: fill the module cache
+        run: go mod tidy -diff
+
       - name: go test -race, the race list
-        if: ${{ !cancelled() }}
         env:
           FULL: ${{ needs.changes.outputs.full }}
           RACE: ${{ needs.changes.outputs.race }}
@@ -161,6 +190,21 @@ jobs:
           fi
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is reached"; exit 0; }
           go test -race -count=1 -timeout 20m "${pkgs[@]}"
+
+  # The one check that stands for the tests: red when a shard or the race run is, skipped when the
+  # change needs no test. proved and the branch rules name it, not the shards.
+  test:
+    if: ${{ !github.event.repository.private && !cancelled() && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+    needs: [changes, shard, race]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every shard and the race run
+        env:
+          RESULTS: ${{ needs.shard.result }} ${{ needs.race.result }}
+        run: |
+          echo "shard and race: $RESULTS"
+          case " $RESULTS " in *failure*|*cancelled*|*skipped*) exit 1;; esac
 
   # A change to documents alone: the tests that read them, and public-text's check, which is its own
   # workflow. test, static and proof are skipped.

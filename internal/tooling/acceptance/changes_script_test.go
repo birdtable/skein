@@ -129,3 +129,46 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		})
 	}
 }
+
+// TestTheShardScriptGivesEachPackageToOneShard runs .github/scripts/shard.sh over a made-up package
+// list and the repo's own gate/shards.txt: every package is in exactly one shard, a pinned one in
+// its shard, and shard 0 is the change's own packages.
+func TestTheShardScriptGivesEachPackageToOneShard(t *testing.T) {
+	top, err := filepath.Abs(filepath.Join("..", "..", ".."))
+	if err != nil {
+		t.Fatal(err)
+	}
+	all := "internal/tooling/gate\ninternal/tooling/repo\ninternal/cli/cmd\ninternal/tooling/acceptance\ninternal/kernel/paths\ninternal/kernel/clock\ninternal/config\ninternal/hook\ncmd/skein"
+	run := func(shard, pkgs string) []string {
+		c := exec.CommandContext(context.Background(), "bash", filepath.Join(top, ".github", "scripts", "shard.sh")) //nolint:gosec // the repo's own script
+		c.Dir = top
+		c.Env = append(testkit.Clean(os.Environ()), "SHARD="+shard, "SHARD_ALL="+all, "PKGS="+pkgs)
+		out, err := c.CombinedOutput()
+		if err != nil {
+			t.Fatalf("shard %s: %v\n%s", shard, err, out)
+		}
+		return strings.Fields(string(out))
+	}
+	seen := map[string]string{}
+	for _, shard := range []string{"1", "2", "3", "4"} {
+		for _, p := range run(shard, "") {
+			if prev, dup := seen[p]; dup {
+				t.Errorf("%s is in shards %s and %s", p, prev, shard)
+			}
+			seen[p] = shard
+		}
+	}
+	for _, p := range strings.Fields(all) {
+		if seen["./"+p] == "" {
+			t.Errorf("%s is in no shard", p)
+		}
+	}
+	for p, want := range map[string]string{"./internal/tooling/gate": "1", "./internal/tooling/repo": "2", "./internal/cli/cmd": "3", "./internal/tooling/acceptance": "4"} {
+		if seen[p] != want {
+			t.Errorf("%s is in shard %q, want %s", p, seen[p], want)
+		}
+	}
+	if got := strings.Join(run("0", "./internal/a ./internal/b"), " "); got != "./internal/a ./internal/b" {
+		t.Errorf("shard 0 = %q, want the change's packages", got)
+	}
+}
