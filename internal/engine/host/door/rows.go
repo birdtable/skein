@@ -41,6 +41,10 @@ type Rows interface {
 	// LedgerLines writes the chain of machine, every machine's where
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	// AnchorState, PutAnchor and Anchors are spec.AnchorRecord's reads and
+	// write, and every anchor and gap of machine (anchors.go).
+	spec.AnchorRecord
+	Anchors(ctx context.Context, machine string) ([]spec.AnchorRow, error)
 	spec.WaitRecord // the CI waits kept (kept.go)
 }
 

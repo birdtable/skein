@@ -51,6 +51,23 @@ breaks:
 
 It stops at the first break. It reads past nothing.
 
+## Anchors
+
+A chain shows an edit only to someone who knew what it said before. With `[record]
+anchor` set in the roster, skein-engine's worker for the fleet sends the head of this
+machine's chain, as the Engine keeps it, to that time stamp service or folder, after a
+round of its watch, when `every` has passed since the last try. The head is a hash:
+no line of the ledger leaves the machine. Receipts are kept in `anchors/<project>` in
+skein's state folder. A send that fails writes a gap with its reason, is tried again
+the next time one is due, and holds nothing back. An empty chain, or a head already
+anchored, sends nothing. Nothing writes lines to the Engine's chain yet, so nothing is
+sent until something does.
+
+`skein verify` lists each anchor and gap under its machine's chain, and exits 1 when
+the chain no longer holds a line it was anchored at. It checks the line's hash against
+the anchor's row, not the receipt itself. A chain removed whole has no line to list
+its anchors under.
+
 ## The states
 
 Each state is a file in `internal/facts/ledger/testdata/states/`, written by `Append`

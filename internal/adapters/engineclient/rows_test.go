@@ -28,6 +28,42 @@ type rowsKeeper struct {
 	// once they are sent.
 	ledger []string
 	cut    error
+	// head is every machine's chain head; anchors are the rows put.
+	head    spec.Head
+	anchors []spec.AnchorRow
+}
+
+// AnchorState is head and the newest row of machine.
+func (k *rowsKeeper) AnchorState(_ context.Context, machine string) (spec.AnchorState, error) {
+	out := spec.AnchorState{Head: k.head}
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out.Last = &a
+		}
+	}
+	return out, nil
+}
+
+// PutAnchor keeps row, refusing one with no kind as the store does.
+func (k *rowsKeeper) PutAnchor(_ context.Context, row spec.AnchorRow) error {
+	if row.Kind == "" {
+		return fmt.Errorf("no kind: %w", spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.anchors = append(k.anchors, row)
+	return nil
+}
+
+// Anchors are machine's rows.
+func (k *rowsKeeper) Anchors(_ context.Context, machine string) ([]spec.AnchorRow, error) {
+	var out []spec.AnchorRow
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.

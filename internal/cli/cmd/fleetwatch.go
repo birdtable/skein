@@ -61,7 +61,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	// this watch's standing against the installed skein, said when it changes (held: its line
 	// in its lock), its CI runs' reads (#4209), and the held notes each agent was nudged for
 	stale, ci, nudged := "", newCIWatch(), map[string]int{}
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: anchorAfter(ctx, &fl, rowsAfter(ctx, &fl)),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the lock, and again under it only when another
