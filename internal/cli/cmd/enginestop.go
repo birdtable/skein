@@ -82,10 +82,10 @@ func holdOwn(ctx context.Context, fl *crew, name string, held bool) int {
 
 // handStop hands step of name's stop, with args, to the worker.
 func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, args map[string]string) (spec.EngineApplied, enginecmd.Handed, error) {
-	args["agent"], args[argConfig], args[argClaudeHome] = name, fl.Dirs.Config, claudeHomeEnv()
+	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: enginecmd.Digest(stopPlan(fl.Roster.Project, name, args["step"]))}
-	return enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, letRoundGo)
+	return hand(ctx, door, c, 1)
 }
 
 // stopNotAnswered is stop's end where the Engine took a step and did not

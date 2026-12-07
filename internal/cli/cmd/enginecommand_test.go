@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -69,7 +70,8 @@ func TestTheCommandSendsItsCaller(t *testing.T) { //nolint:paralleltest // seria
 }
 
 // A Command the Engine took and never said was done ends not ready, by
-// the round's bound, and the command applies nothing of its own: nor
+// its bound (one line says, once, that the worker applies it past the
+// round's bound), and the command applies nothing of its own: nor
 // where the Engine's answer failed after the Command was sent. The
 // control: the Engine answers done, and the command ends 0.
 //
@@ -86,6 +88,9 @@ func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralle
 			t.Errorf("%s: ended %d, %d own rounds, %d sent: %s", name, code, own, len(door.sent), out)
 		}
 		says(t, name, out, "the Engine took this and has not said it is done")
+		if applying := strings.Count(out, "the Engine's worker is applying this"); applying != map[bool]int{true: 1, false: 0}[door.applyErr == nil] {
+			t.Errorf("%s: said it applies %d times: %s", name, applying, out)
+		}
 	}
 	done := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "started hub", Outcome: spec.EngineActionDone}}}, true

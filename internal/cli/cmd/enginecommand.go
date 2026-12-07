@@ -103,9 +103,9 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if door == nil || c.Args == nil {
 		return apply()
 	}
-	c.Args[argConfig], c.Args[argClaudeHome] = fl.Dirs.Config, claudeHomeEnv()
+	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
-	done, handed, err := enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, letRoundGo)
+	done, handed, err := hand(ctx, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
 		if err != nil {
@@ -126,31 +126,6 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return apply()
 	}
 	return applied(done)
-}
-
-// The args every Command carries beside its command's own: what the
-// caller reads that the worker reads from its own environment.
-const (
-	argConfig     = "config"
-	argClaudeHome = "claude-home"
-)
-
-// claudeHomeEnv is the Claude home the process names, "" for the default.
-func claudeHomeEnv() string {
-	return os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the caller's Claude home, which a start reads and the worker must read the same
-}
-
-// declined is why the worker, with its own config folder config, takes
-// nothing of c: where c's caller read another folder or another Claude
-// home, "" where it reads the same.
-func declined(c spec.EngineCommand, config string) string {
-	switch {
-	case c.Args[argConfig] != config:
-		return fmt.Sprintf("the command reads its config from %s, and the worker from %s", c.Args[argConfig], config)
-	case c.Args[argClaudeHome] != claudeHomeEnv():
-		return fmt.Sprintf("the command names Claude's home %q, and the worker %q", c.Args[argClaudeHome], claudeHomeEnv())
-	}
-	return ""
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
@@ -211,7 +186,7 @@ func withCommands(ctx context.Context, fl *crew, file string) context.Context {
 	}
 	cmds := serve(EngineCommands(fl.Dirs.State))
 	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
-		if why := declined(c, fl.Dirs.Config); why != "" {
+		if why := declined(c, fl.Dirs); why != "" {
 			return spec.EngineApplied{Declined: why}
 		}
 		return doCommand(ctx, file, c)

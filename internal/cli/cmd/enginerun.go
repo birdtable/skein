@@ -50,10 +50,10 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 	}
 	c := spec.EngineCommand{Command: names.Run, Caller: agentEnv(), Args: map[string]string{
 		"kind": o.Kind, "task": o.Task, "name": name, "past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account,
-		argConfig: fl.Dirs.Config, argClaudeHome: claudeHomeEnv(),
+		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(one)
-	done, handed, err := enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, letRoundGo)
+	done, handed, err := hand(ctx, door, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
 		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))

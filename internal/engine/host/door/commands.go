@@ -35,7 +35,7 @@ const (
 	workerGone = spec.EngineWaitMost + 25*time.Second
 	// holdFor is how long a Command, and what was done with it, is held for a
 	// caller that does not come back for it.
-	holdFor = 15 * time.Minute
+	holdFor = spec.EngineCommandHeld
 )
 
 // The Command call's refusals: an answer for a Command the engine never
