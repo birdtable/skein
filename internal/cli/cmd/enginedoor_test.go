@@ -3,8 +3,10 @@ package cmd
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -12,10 +14,11 @@ import (
 )
 
 // fakeDoor is the Engine's socket as a test sets it: up from the call
-// upAt on (0 never, 1 at once), its asks counted.
+// upAt on (0 never, 1 at once), its requests recorded.
 type fakeDoor struct {
-	upAt, ups int
-	err       error
+	upAt, ups   int
+	own, letGo  []string
+	ownErr, err error
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -29,12 +32,20 @@ func (f *fakeDoor) Up(context.Context) error {
 	return nil
 }
 
-func (f *fakeDoor) Own(context.Context, string, string) (spec.EngineFleets, error) {
-	return spec.EngineFleets{}, errors.New("not this test's")
+// Await is one Up: the fake answers from the call its unit's start set.
+func (f *fakeDoor) Await(ctx context.Context, _ time.Time) error { return f.Up(ctx) }
+
+func (f *fakeDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
+	f.own = append(f.own, name+" "+file)
+	return spec.EngineFleets{Contract: spec.ContractVersion}, f.ownErr
 }
 
-func (f *fakeDoor) LetGo(context.Context, string) (spec.EngineFleets, error) {
-	return spec.EngineFleets{}, errors.New("not this test's")
+func (f *fakeDoor) LetGo(_ context.Context, name string) (spec.EngineFleets, error) {
+	f.letGo = append(f.letGo, name)
+	if f.upAt == 0 {
+		return spec.EngineFleets{}, spec.ErrEngineDown
+	}
+	return spec.EngineFleets{Contract: spec.ContractVersion}, nil
 }
 
 // fakeEngineUnit is the service with the Engine's unit as a test sets it,
@@ -138,4 +149,40 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 			t.Error("an agent's command has the Engine's door, or a person's has none")
 		}
 	})
+}
+
+// up --apply tells the Engine to own the fleet, by its roster's absolute
+// path, and its dry run sends nothing; stop --all tells it to let the
+// fleet go, and its dry run sends nothing.
+func TestUpOwnsAndStopLetsGo(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	p := newProject(t, asleepRoster)
+	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
+	engineHere(t, door, unit)
+	file, err := filepath.EvalSymlinks(p.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dryRun(t, true)
+	capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
+	if len(door.own) != 0 || len(door.letGo) != 0 {
+		t.Fatalf("a dry run sent own %v and let-go %v", door.own, door.letGo)
+	}
+
+	dryRun(t, false)
+	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if len(door.own) != 1 || (door.own[0] != "acme "+p.file && door.own[0] != "acme "+file) {
+		t.Fatalf("up --apply sent own %v, want acme at %s:\n%s", door.own, p.file, out)
+	}
+	says(t, "up --apply", out, "the Engine owns acme")
+	out, _ = capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
+	if len(door.letGo) != 1 || door.letGo[0] != "acme" {
+		t.Fatalf("stop --all sent let-go %v, want acme:\n%s", door.letGo, out)
+	}
+	says(t, "stop --all", out, "the Engine let acme go")
+	capture(t, func() int { return Stop(StopOptions{File: p.file, Team: "nope"}) })
+	if len(door.letGo) != 1 {
+		t.Errorf("a stop of a team sent let-go %v", door.letGo)
+	}
 }

@@ -50,7 +50,9 @@ If you're looking for something, start here.
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
-                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
+                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
@@ -172,11 +174,13 @@ same session.
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
-                 skein-engine's socket, one request a call (Up, Own, LetGo, PutAgentState,
-                 SeeAgent, AgentStates), each carrying the contract version; a socket that does
-                 not answer is spec.ErrEngineDown. cmd/skein wires it in, through edges'
-                 WrapEngineDoor, WrapEngineRows and WrapEngineReads, as cmd.EngineDoor, which a
-                 person's up and start ask, cmd.EngineRows, which the Engine's worker sends its
+                 skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
+                 after a start, PutAgentState, SeeAgent and AgentStates), each carrying the
+                 contract version, dialed through its LocalDialer port (dial.go): a socket
+                 nothing listens on is spec.ErrEngineDown, a permission refused or the
+                 context's end is not. cmd/skein wires it in, through edges' WrapEngineDoor,
+                 WrapEngineRows and WrapEngineReads, as cmd.EngineDoor, which a person's up,
+                 start and stop --all ask, cmd.EngineRows, which the Engine's worker sends its
                  rows through, and cmd.EngineReads, which status reads a fleet's rows through
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
@@ -194,8 +198,10 @@ same session.
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: open the
                  machine's database and the door, say where it listens, answer until stopped,
-                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
-                 its database open (Databases, which the program hands in from engine/store)
+                 close every database, and Fleets, the Keeper, a fleet owned with its
+                 database open (Databases, which the program hands in from engine/store) and
+                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
+                 new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

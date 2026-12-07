@@ -61,6 +61,7 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 type fleetRows struct {
 	put  map[string]spec.AgentState
 	seen []string
+	orch []spec.Orchestrator // each Orchestrator recorded, in order
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {

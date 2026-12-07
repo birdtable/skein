@@ -14,7 +14,8 @@ import (
 // stubEngineDoor is an EngineDoor that answers what the test sets.
 type stubEngineDoor struct{ err error }
 
-func (s stubEngineDoor) Up(context.Context) error { return s.err }
+func (s stubEngineDoor) Up(context.Context) error               { return s.err }
+func (s stubEngineDoor) Await(context.Context, time.Time) error { return s.err }
 func (s stubEngineDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
 	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: name, File: file}}}, s.err
 }
@@ -51,6 +52,9 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 			if werr, ierr := w.Up(ctx), inner.Up(ctx); !errors.Is(werr, ierr) {
 				t.Errorf("up: %v, want %v", werr, ierr)
 			}
+			if werr, ierr := w.Await(ctx, time.Time{}), inner.Await(ctx, time.Time{}); !errors.Is(werr, ierr) {
+				t.Errorf("await: %v, want %v", werr, ierr)
+			}
 			wo, werr := w.Own(ctx, "acme", "/box/acme/skein.toml")
 			io, ierr := inner.Own(ctx, "acme", "/box/acme/skein.toml")
 			wl, werr2 := w.LetGo(ctx, "acme")
@@ -58,13 +62,13 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 			if !reflect.DeepEqual(wo, io) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wl, il) || !errors.Is(werr2, ierr2) {
 				t.Fatalf("a request returned another result than the client's")
 			}
-			if len(got) != 3 {
-				t.Fatalf("%d events, want 3", len(got))
+			if len(got) != 4 {
+				t.Fatalf("%d events, want 4", len(got))
 			}
-			for i, op := range []string{"up", "own", "let-go"} {
+			for i, op := range []string{"up", "await", "own", "let-go"} {
 				e := edgeOf(t, got[i])
 				target := "acme"
-				if op == "up" {
+				if op == "up" || op == "await" {
 					target = ""
 				}
 				if got[i].Kind != "skein.edge.engineclient."+op || e.Outcome != c.want || e.Reason != c.reason || e.Target != target {

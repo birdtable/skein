@@ -106,11 +106,12 @@ func kept(w http.ResponseWriter) func([]spec.EngineFleet, error) {
 }
 
 // refused answers err with the status it names: a request that is not a
-// fleet's 400, a name held with another file 409, a fleet not owned or an
-// agent with no row 404, and any other failure 500.
+// fleet's, or a row the record refuses, 400, a name held with another file
+// 409, a fleet not owned or an agent with no row 404, and any other failure
+// 500.
 func refused(w http.ResponseWriter, err error) {
 	switch {
-	case errors.Is(err, ErrInvalid):
+	case errors.Is(err, ErrInvalid), errors.Is(err, spec.ErrRefusedRow):
 		refuse(w, http.StatusBadRequest, err)
 	case errors.Is(err, ErrHeld):
 		refuse(w, http.StatusConflict, err)

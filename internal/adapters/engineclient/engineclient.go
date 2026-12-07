@@ -1,8 +1,9 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it asks
 // "are you up", asks the engine to own a fleet and to let one go, and
 // sends a fleet's rows, an agent's state and its sign of life, each one
-// request of kernel/spec's messages, carrying the contract version. A
-// socket that is not there or takes no call is spec.ErrEngineDown; an
+// request of kernel/spec's messages, carrying the contract version, and
+// waits for the socket after a start. It dials through a
+// LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
 // a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
 // life of an agent with no row spec.ErrNoAgentState.
@@ -31,9 +32,10 @@ const Timeout = 3 * time.Second
 // maxAnswer is the most bytes an answer may hold: the fleets, by name.
 const maxAnswer = 1 << 20
 
-// A Client asks the socket at Addr.
+// A Client asks the socket at Addr, reached through its dial.
 type Client struct {
 	Addr string
+	dial LocalDialer
 	http *http.Client
 }
 
@@ -49,15 +51,23 @@ func At(state string) spec.EngineDoor { return AtSocket(state) }
 // AtSocket is the Client of the engine whose state folder is state, for
 // the calls of both its ports.
 func AtSocket(state string) Client {
-	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName))
+	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName), Dial{})
 }
 
-// New is the client of the socket at addr.
-func New(addr string) Client {
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+// New is the client of the socket at addr, reached through d.
+func New(addr string, d LocalDialer) Client {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return d.Local(ctx, addr) }
+	return Client{Addr: addr, dial: d, http: &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}}
+}
+
+// Await waits, until by, for the socket to take a call, then asks Up.
+func (c Client) Await(ctx context.Context, by time.Time) error {
+	conn, err := c.dial.Until(ctx, c.Addr, by)
+	if err != nil {
+		return c.dialErr(err)
 	}
-	return Client{Addr: addr, http: &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}}
+	_ = conn.Close() //nolint:errcheck // a probe's connection: nothing was sent on it
+	return c.Up(ctx)
 }
 
 // Up asks the engine "are you up": nil when it answers with the contract
@@ -154,10 +164,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		if dialed(err) {
-			return fmt.Errorf("%w: %s", spec.ErrEngineDown, c.Addr)
-		}
-		return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
+		return c.dialErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
@@ -180,11 +187,14 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	return nil
 }
 
-// dialed is whether err is the socket not taking the call: not there, or
-// nothing listening.
-func dialed(err error) bool {
-	var op *net.OpError
-	return errors.As(err, &op) && op.Op == "dial"
+// dialErr is err from the socket: spec.ErrEngineDown where nothing
+// listens on it, and otherwise err itself, a permission refused or the
+// context's end among them, naming the socket.
+func (c Client) dialErr(err error) error {
+	if errors.Is(err, ErrNotRunning) {
+		return fmt.Errorf("%w: %s", spec.ErrEngineDown, c.Addr)
+	}
+	return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
 }
 
 // contract refuses an answer of another contract than this binary's.

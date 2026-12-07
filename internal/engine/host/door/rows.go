@@ -33,6 +33,10 @@ type Rows interface {
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
+	// PutOrchestrator records the one place that orchestrates the fleet, in
+	// place of the one recorded before, and is spec.ErrRefusedRow for a
+	// row the record does not allow.
+	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
@@ -61,6 +65,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		}
 		answer(w, http.StatusOK, spec.AgentStates(got))
 	})
+	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 }
 
 // write answers a POST at path of the message M: read and held to the

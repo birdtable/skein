@@ -2,8 +2,10 @@ package cmd
 
 // skein-engine's socket from a person's command: up and start find the
 // Engine up as they open the fleet, and start its unit through the service
-// where it does not answer, saying so. It fails open (R9): what could not
-// be started or read is said, and the command runs its own round. A dry run sends nothing and starts nothing (R1). An
+// where it does not answer, saying so; up --apply has it own the fleet,
+// and stop --all has it let the fleet go. Each is one request and fails
+// open (R9): what could not be started or read is said, and the command
+// runs its own round. A dry run sends nothing and starts nothing (R1). An
 // agent's command, the Engine's own worker and the hook never start it.
 
 import (
@@ -15,26 +17,24 @@ import (
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // EngineDoor is the client of skein-engine's socket in a state folder, as
 // cmd/skein wires it; nil asks no engine.
 var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
 
-// How long, and how often, the socket is asked again after the service
-// started the Engine.
-const (
-	engineAnswerWait = 2 * time.Second
-	engineAnswerPoll = 100 * time.Millisecond
-)
+// How long the socket is waited for after the service started the Engine.
+const engineAnswerWait = 2 * time.Second
 
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // that plans a round, not a watch and not the plan's JSON, finds the
-// Engine up (wakeEngine).
+// Engine up (wakeEngine) and, with --apply, has it own the fleet.
 func upsFleet(o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		ctx := context.Background() //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		ownFleet(ctx, wakeEngine(ctx, fl.Dirs, fl.Roster.Project), fl.Roster.Project, rosterPath(fl.Roster))
 	}
 	return fl, code
 }
@@ -45,6 +45,18 @@ func startsFleet(o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.JSON {
 		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	}
+	return fl, code
+}
+
+// stopsFleet is stop --all's or --team's fleet, opened as startFleet opens
+// it. A person's stop of the whole fleet, stop --all, has the Engine let it
+// go first, as the stop's intent: the stand-downs that follow are the
+// command's own.
+func stopsFleet(o StopOptions) (*crew, int) {
+	fl, code := startFleet(o.File)
+	if fl != nil && o.Team == "" && len(o.Names) == 0 {
+		letFleetGo(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -105,26 +117,41 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 		con.Info("%s", con.Attn("the Engine could not be started ("+err.Error()+"), so this command runs its own round"))
 		return nil
 	}
-	if answered(ctx, door) {
+	if door.Await(ctx, time.Now().Add(engineAnswerWait)) == nil {
 		return door
 	}
 	con.Info("%s", con.Note("the Engine does not answer on its socket yet: this command runs its own round"))
 	return nil
 }
 
-// answered is whether door answers within engineAnswerWait.
-func answered(ctx context.Context, door spec.EngineDoor) bool {
-	ctx, cancel := context.WithTimeout(ctx, engineAnswerWait)
-	defer cancel()
-	for {
-		if door.Up(ctx) == nil {
-			return true
-		}
-		select {
-		case <-ctx.Done():
-			return false
-		case <-time.After(engineAnswerPoll):
-		}
+// ownFleet has the Engine own project, its roster file the absolute path
+// file: one request, which a dry run does not send.
+func ownFleet(ctx context.Context, door spec.EngineDoor, project, file string) {
+	if door == nil || con.DryRun() {
+		return
+	}
+	if _, err := door.Own(ctx, project, file); err != nil {
+		con.Info("%s", con.Attn("the Engine was not told to own "+project+": "+err.Error()))
+		return
+	}
+	con.Info("%s", con.Note("the Engine owns "+project+", from "+ui.Name(file)))
+}
+
+// letFleetGo has the Engine let project go, where it answers and owns it:
+// one request, which a dry run does not send. An Engine that is down owns
+// nothing, so it is not started for this.
+func letFleetGo(ctx context.Context, d paths.Dirs, project string) {
+	door := personsDoor(d, project)
+	if door == nil || con.DryRun() {
+		return
+	}
+	_, err := door.LetGo(ctx, project)
+	switch {
+	case err == nil:
+		con.Info("%s", con.Note("the Engine let "+project+" go"))
+	case errors.Is(err, spec.ErrEngineDown), errors.Is(err, spec.ErrEngineNotOwned):
+	default:
+		con.Info("%s", con.Attn("the Engine was not told to let "+project+" go: "+err.Error()))
 	}
 }
 
