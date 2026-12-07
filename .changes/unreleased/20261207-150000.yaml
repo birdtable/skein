@@ -1,3 +1,5 @@
-kind: Changed
-body: "- The watch tells each stall and wait once, as skein-engine's notices for the fleet remember, and no longer keeps notified.json or notify-retry.json. A lead, and a CI run's pusher, is told as before. The operator is told only where skein.toml's [notify] routes the finding: with no route, nothing is pushed. While the Engine can't be reached, a round tells nothing, says so once, and the next round that reaches it tells what was missed."
-time: 2026-12-07T15:00:00.000000Z
+kind: Fixed
+body: |-
+  - The Engine's login unit keeps the folder of the git that the shell writing it finds on its PATH.
+  - skein's fetch of a clone does not recurse into its submodules.
+time: 2026-12-07T15:00:00.000000+00:00

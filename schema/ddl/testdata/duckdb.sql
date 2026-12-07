@@ -236,6 +236,16 @@ CREATE TABLE deliveries (
   PRIMARY KEY (project, action_id, to_agent)
 );
 
+CREATE TABLE engine_runs (
+  machine VARCHAR NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  started_by VARCHAR NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  stopped_at TIMESTAMPTZ,
+  stop_reason VARCHAR CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at)
+);
+
 CREATE TABLE events (
   id VARCHAR NOT NULL,
   source_id BIGINT,
@@ -372,6 +382,23 @@ CREATE TABLE host_timers (
   set_at TIMESTAMPTZ NOT NULL,
   attempts BIGINT DEFAULT 0 NOT NULL CHECK (attempts >= 0),
   PRIMARY KEY (project, machine, agent, kind, ref)
+);
+
+CREATE TABLE inbox (
+  project VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  id VARCHAR NOT NULL,
+  from_agent VARCHAR NOT NULL,
+  text VARCHAR NOT NULL,
+  quiet BOOLEAN DEFAULT false NOT NULL,
+  ticket VARCHAR,
+  seen VARCHAR,
+  hold VARCHAR,
+  seq BIGINT NOT NULL,
+  "at" TIMESTAMPTZ NOT NULL,
+  handed_at TIMESTAMPTZ,
+  PRIMARY KEY (project, machine, agent, id)
 );
 
 CREATE TABLE incidents (

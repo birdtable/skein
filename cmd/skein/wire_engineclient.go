@@ -9,6 +9,7 @@ package main
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
@@ -16,6 +17,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// machineSums is the read of the sums of the machine's events, recorded as
+// every request is: the read is one more call in a later read's sums.
+func machineSums(state string) spec.MachineEventSums {
+	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
 
 // machineEvents is where the recorder's own events go. Not recorded: the
 // record of this send would be another event to send.
@@ -36,6 +43,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
+	doctor.EngineSums = machineSums
 	cmd.EngineLogs = func(state string) spec.EngineLogs {
 		w, err := edges.WrapEngineLogs(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {

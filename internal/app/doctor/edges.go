@@ -78,9 +78,10 @@ func (u Uses) Names(adapter string, launchers []string) bool {
 }
 
 // Edges is a row for each adapter of linked, and for each the record met
-// that linked lacks, by name, with calls counted from called, oldest first.
-func Edges(linked []Link, u Uses, called []spec.Edge) []Edge {
-	rows, isLinked := map[string]*Edge{}, map[string]bool{}
+// that linked lacks, by name, with calls counted from called, the record's
+// sums.
+func Edges(linked []Link, u Uses, called []spec.EventSum) []Edge {
+	rows, isLinked, failedAt := map[string]*Edge{}, map[string]bool{}, map[string]time.Time{}
 	var launchers []string
 	for _, l := range linked {
 		rows[l.Adapter] = &Edge{Adapter: l.Adapter, Direction: l.Direction, Protocol: l.Protocol, R9: l.R9, Linked: true}
@@ -90,18 +91,23 @@ func Edges(linked []Link, u Uses, called []spec.Edge) []Edge {
 		}
 	}
 	for _, c := range called {
-		name := rowOf(c, isLinked)
+		name := rowOf(c.Adapter, c.Op, isLinked)
 		e, ok := rows[name]
 		if !ok {
 			e = &Edge{Adapter: name}
 			rows[name] = e
 		}
-		e.Calls++
-		at := c.Start
-		e.Last = &at
-		if c.Outcome != spec.OutcomeOK {
-			e.Failed++
-			e.LastError = fmt.Sprintf("%s %s %s at %s", c.Op, c.Outcome, c.Reason, c.Start.UTC().Format("2006-01-02 15:04Z"))
+		e.Calls += c.Count
+		if at := c.Latest; e.Last == nil || at.After(*e.Last) {
+			e.Last = &at
+		}
+		if c.Outcome == spec.OutcomeOK {
+			continue
+		}
+		e.Failed += c.Count
+		if last, ok := failedAt[name]; !ok || !c.Latest.Before(last) {
+			failedAt[name] = c.Latest
+			e.LastError = fmt.Sprintf("%s %s %s at %s", c.Op, c.Outcome, c.Reason, c.Latest.UTC().Format("2006-01-02 15:04Z"))
 		}
 	}
 	out := make([]Edge, 0, len(rows))
@@ -120,13 +126,13 @@ func Edges(linked []Link, u Uses, called []spec.Edge) []Edge {
 // for an op that leads with a name, the adapter of that name, or its
 // session list's; else the one adapter linked under it; else its own name,
 // a row that is not linked.
-func rowOf(c spec.Edge, linked map[string]bool) string {
-	if linked[c.Adapter] {
-		return c.Adapter
+func rowOf(adapter, op string, linked map[string]bool) string {
+	if linked[adapter] {
+		return adapter
 	}
-	base := c.Adapter
-	if name, rest, ok := strings.Cut(c.Op, "."); ok {
-		base = c.Adapter + "/" + name
+	base := adapter
+	if name, rest, ok := strings.Cut(op, "."); ok {
+		base = adapter + "/" + name
 		if rest == "session_list" && linked[base+"/sessions"] {
 			return base + "/sessions"
 		}

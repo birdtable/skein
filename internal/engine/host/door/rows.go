@@ -37,9 +37,7 @@ type Rows interface {
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
-	// EventsOfKind are the fleet project's event rows of kind from from to
-	// to, inclusive, oldest first, as they have committed.
-	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error)
+	eventReads // the reads of its event rows (lasthooks.go)
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
@@ -97,6 +95,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	keptRoutes(mux, k)
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)
+	lastHooksRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the

@@ -255,6 +255,17 @@ CREATE TABLE deliveries (
   FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE engine_runs (
+  machine TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at INTEGER NOT NULL,
+  stopped_at INTEGER,
+  stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id INTEGER,
@@ -398,6 +409,23 @@ CREATE TABLE host_timers (
   set_at INTEGER NOT NULL,
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   PRIMARY KEY (project, machine, agent, kind, ref)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE inbox (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  id TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  ticket TEXT,
+  seen TEXT,
+  hold TEXT,
+  seq INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  handed_at INTEGER,
+  PRIMARY KEY (project, machine, agent, id)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE incidents (

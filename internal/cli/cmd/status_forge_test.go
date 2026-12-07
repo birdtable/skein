@@ -9,10 +9,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/forgecalls"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -58,7 +56,7 @@ func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 	if _, err := forgecalls.Run(context.Background(), deps, forgecalls.Caller{}, args); err != nil {
 		t.Fatal(err)
 	}
-	spent, unread := readForge(context.Background(), forgecalls.Deps{Dirs: d, Open: ownIndex}, "looper")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, "looper")
 	if unread != "" {
 		t.Fatalf("unread: %s", unread)
 	}
@@ -88,7 +86,7 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	cli := &loopingCLI{}
 	var warn bytes.Buffer
-	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Open: ownIndex, Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
+	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Calls: forgecalls.Wired(d), Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
 	who, args := forgecalls.Caller{Project: "sharer", Agent: "builder-2"}, []string{"api", "repos/acme/app/actions/runs/1"}
 	codes := make([]int, 0, 4)
 	for range 4 {
@@ -107,25 +105,13 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	if !strings.Contains(warn.String(), "refused") || !strings.Contains(warn.String(), "[forge] share in machine.toml is 3") {
 		t.Errorf("stderr = %q, want the refusal naming the share", warn.String())
 	}
-	spent, unread := readForge(context.Background(), forgecalls.Deps{Dirs: d, Open: ownIndex}, "sharer")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, "sharer")
 	if unread != "" || len(spent) != 1 || spent[0] != (ForgeSpender{Agent: "builder-2", REST: 3}) {
 		t.Fatalf("spenders = %+v (%s), want builder-2 with its 3 calls", spent, unread)
 	}
 	if n := decisions(t, d, "sharer"); n != 1 {
 		t.Errorf("guard.decision lines = %d, want the refusal's one", n)
 	}
-}
-
-// ownIndex is the index under d's state folder, a test's own: the
-// package's shared one (main_test.go) has its lock taken by any other test
-// writing it, and a round meeting a held lock writes nothing, so a forge
-// test reading through it read nothing at load 142 (#3586).
-func ownIndex(d paths.Dirs) (*index.Index, error) {
-	dir, err := index.Dir(d)
-	if err != nil {
-		return nil, err
-	}
-	return index.Open(context.Background(), dir, index.Options{Format: transcript.CheckpointVersion})
 }
 
 // joinInts is ns as 0,0,1.

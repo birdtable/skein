@@ -180,15 +180,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in runs.jsonl", failed, len(res))))
+		return closed(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in runs.jsonl", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, ui.End(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return ui.End(heldEnding(started, held))
+		return closed(heldEnding(started, held))
 	}
-	return ui.End(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

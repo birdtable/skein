@@ -224,6 +224,25 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 	return got.Events, nil
 }
 
+// MachineEventSums are the sums of the machine's events, those no fleet
+// holds, of kind as spec.KindAsked reads it, from from to to, latest first.
+func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {
+	body, err := json.Marshal(spec.EngineMachineEventSumsAsk{Contract: spec.ContractVersion, Kind: kind, From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineEventSums
+	if err := c.call(ctx, http.MethodPost, spec.EngineMachineEventSumsPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	return got.Sums, nil
+}
+
+var _ spec.MachineEventSums = Client{}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
@@ -329,7 +348,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
 		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
 		return true
 	}
