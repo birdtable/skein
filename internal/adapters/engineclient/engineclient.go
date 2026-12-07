@@ -145,7 +145,7 @@ func (c Client) Up(ctx context.Context) error {
 }
 
 // Fleets is every fleet the engine owns.
-func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolint:dupl // one Read per route, each its own answer's type
 	var out spec.EngineFleets
 	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
 		return spec.EngineFleets{}, err

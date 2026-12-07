@@ -213,6 +213,7 @@ terminal and it offers them.
 | `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents carry on, or with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; a dry run without `--apply`; an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents carry on from their last step; refused, with nothing stopped, where no installed unit could start it |
+| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
