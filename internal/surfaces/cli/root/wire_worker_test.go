@@ -10,5 +10,5 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-204)
-	cmd.Engine = spec.Engine{List: worker.At, Run: worker.Run}
+	cmd.Engine = spec.Engine{List: worker.At}
 }

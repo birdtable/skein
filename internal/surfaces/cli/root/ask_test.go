@@ -156,6 +156,20 @@ type reachLine struct {
 	pushed bool
 }
 
+// besideEngine puts a stand-in for skein-engine in dir and makes it the
+// Engine's program of every skein this process runs as, there to run.
+func besideEngine(t *testing.T, dir string) {
+	t.Helper()
+	p := filepath.Join(dir, "skein-engine")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	was, ran := cmd.EngineBeside, cmd.Runnable
+	t.Cleanup(func() { cmd.EngineBeside, cmd.Runnable = was, ran })
+	cmd.EngineBeside = func(string) string { return p }
+	cmd.Runnable = func(q string) bool { return q == p }
+}
+
 // heldNothing is an Engine that owns no fleet, so backup's dry run has the
 // machine's database to name. It has no Backup: a dry run that makes one
 // panics.
@@ -197,6 +211,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
+	besideEngine(t, dir) // down's up --apply --watch needs the Engine's program
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }

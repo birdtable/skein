@@ -8,6 +8,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,6 +16,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -47,6 +49,8 @@ func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
 
 func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
 
+func (k *keeper) Sends() (spec.SendLog, error) { return &k.rows, nil }
+
 func (k *keeper) Rows(fleet string) (Rows, error) {
 	k.calls++
 	switch {
@@ -61,6 +65,7 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
+	contract.Kept
 	put  map[string]spec.AgentState
 	seen []string
 	orch []spec.Orchestrator // each Orchestrator recorded, in order
@@ -102,6 +107,17 @@ func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, 
 	}
 	r.seen = append(r.seen, project+" "+machine+" "+agent+" "+at.UTC().Format(time.RFC3339))
 	return nil
+}
+
+func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
+	out := []spec.AgentState{}
+	for _, a := range r.put {
+		if a.Project == project {
+			out = append(out, a)
+		}
+	}
+	slices.SortFunc(out, func(a, b spec.AgentState) int { return strings.Compare(a.Agent, b.Agent) })
+	return out, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.
