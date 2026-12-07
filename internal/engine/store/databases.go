@@ -58,13 +58,18 @@ func scopeOf(t record.Table) scope {
 	return machineScope
 }
 
-// written are the record's tables, other than live ones, a fleet's
-// database holds beside its live tables: those the Writer has a write for.
-// content is written with the event that names it.
-func written() []string { return []string{"decisions", "events", "content", "messages"} }
+// written are the record's tables, other than live ones, a database of sc
+// holds beside its live tables: those the Writer has a write for. content is
+// written with the event that names it, and the machine's events name none.
+func written(sc scope) []string {
+	if sc == machineScope {
+		return []string{"events"}
+	}
+	return []string{"decisions", "events", "content", "messages"}
+}
 
 // liveTables are the CREATE TABLE statements of the record's live tables
-// (schema/record, kind live) of sc, and for a fleet of written's too, as schema/ddl renders them for DuckDB,
+// (schema/record, kind live) of sc, and of written's too, as schema/ddl renders them for DuckDB,
 // each made only where it is missing: what is so now for a fleet or for the
 // machine, written over as it changes. A table that already exists is kept as it is; a column the
 // record adds later is a migration, not made here. A live table rendered
@@ -74,7 +79,7 @@ func liveTables(sc scope) ([]string, error) {
 	var out []string
 	for _, t := range record.Tables() {
 		live := t.Kind == record.Live && scopeOf(t) == sc
-		if !live && (sc != fleetScope || !slices.Contains(written(), t.Name)) {
+		if !live && !slices.Contains(written(sc), t.Name) {
 			continue
 		}
 		s, err := recordTable(t.Name)
@@ -122,7 +127,7 @@ func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
 
 // A Machine is the machine's own database, at paths.Dirs.MachineDatabase,
 // opened as a fleet's is, extensions off. It holds the record's live tables
-// of the machine (liveTables), and no fleet's.
+// of the machine and the events no fleet holds (liveTables), and no fleet's.
 type Machine struct {
 	path string
 	db   *sql.DB

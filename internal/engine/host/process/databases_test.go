@@ -247,3 +247,5 @@ func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
 		t.Errorf("rows of a fleet owned with no database: %v", err)
 	}
 }
+
+func (*machineDB) PutMachineEvents(context.Context, []spec.SpoolEvent) error { return nil }
