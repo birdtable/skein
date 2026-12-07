@@ -80,5 +80,9 @@
       "source": "proc",
       "why": "one sample per live agent, taken now"
     }
-  ]
+  ],
+  "ending": {
+    "word": "failed",
+    "code": 1
+  }
 }

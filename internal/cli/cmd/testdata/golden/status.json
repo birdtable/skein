@@ -21,5 +21,9 @@
       "context": null
     }
   ],
-  "others": []
+  "others": [],
+  "ending": {
+    "word": "done",
+    "code": 0
+  }
 }

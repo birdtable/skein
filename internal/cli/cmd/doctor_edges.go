@@ -46,7 +46,7 @@ func doctorEdges(o DoctorEdgesOptions, now func() time.Time) int {
 	}
 	code := min(len(r.Unread), ending.Code(ending.Failed))
 	if o.JSON {
-		if c := printJSON(r); c != 0 {
+		if c := printJSON(r, code); c != 0 {
 			return c
 		}
 		return code

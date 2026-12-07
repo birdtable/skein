@@ -52,7 +52,7 @@ func CapacityPlan(d paths.Dirs, o PlanOptions) int {
 		code = ending.Code(ending.Failed)
 	}
 	if o.JSON {
-		if c := printJSON(c); c != 0 {
+		if c := printJSON(c, code); c != 0 {
 			return c
 		}
 		return code

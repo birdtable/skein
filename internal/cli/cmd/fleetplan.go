@@ -206,25 +206,22 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	if code != 0 {
 		return code
 	}
+	if p.Blind() || p.Drift() {
+		code = ending.Code(ending.Failed)
+	}
 	if o.JSON {
-		printJSON(p)
+		printJSON(p, code)
 	} else {
 		was := con.DryRun()
 		con.SetDryRun(true)
 		fl.moves(context.Background())
 		printPlan(p)
 		con.SetDryRun(was)
+		if p.Blind() {
+			return blindEnd()
+		}
 	}
-	switch {
-	case p.Blind() && o.JSON:
-		return ending.Code(ending.Failed)
-	case p.Blind():
-		return blindEnd()
-	}
-	if p.Drift() {
-		return ending.Code(ending.Failed)
-	}
-	return 0
+	return code
 }
 
 // watchThis is --watch-binary's one value: run this binary for the watch,

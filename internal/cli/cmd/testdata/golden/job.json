@@ -1,4 +1,8 @@
 {
   "jobs": {},
-  "schema": 1
+  "schema": 1,
+  "ending": {
+    "word": "done",
+    "code": 0
+  }
 }

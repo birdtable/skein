@@ -175,7 +175,7 @@ func Doctor(o DoctorOptions) int {
 		code = doctor.Blocked()
 	}
 	if o.JSON {
-		if c := printJSON(r); c != 0 {
+		if c := printJSON(r, code); c != 0 {
 			return c
 		}
 		return code

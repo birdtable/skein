@@ -3,5 +3,9 @@
   "agent": "builder",
   "started": "<hash>",
   "now": "<hash>",
-  "changes": []
+  "changes": [],
+  "ending": {
+    "word": "done",
+    "code": 0
+  }
 }

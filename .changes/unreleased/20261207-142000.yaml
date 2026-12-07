@@ -1,0 +1,3 @@
+kind: Added
+body: "- Every --json answer of config, doctor, job, plan, status, verify and version carries an ending key with the word and the exit code the run ends on."
+time: 2026-12-07T14:20:00.000000Z

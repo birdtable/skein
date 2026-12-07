@@ -2,7 +2,6 @@
 package cmd
 
 import (
-	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -17,9 +16,9 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// printJSON prints v as a --json report, indented.
-func printJSON(v any) int {
-	b, err := json.MarshalIndent(v, "", "  ")
+// printJSON prints v as a --json report, indented, with the run's ending where code is given.
+func printJSON(v any, code ...int) int {
+	b, err := ending.JSON(v, code...)
 	if err != nil {
 		return ui.Die("could not render the report: %v", err)
 	}

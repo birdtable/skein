@@ -144,7 +144,7 @@ func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
 	case err != nil:
 		return ending.As(ending.NotReady, ui.Die("%v", err))
 	case asJSON:
-		return printJSON(book.Into(jobs.Listing(qs), jobs.Everyone(qs)))
+		return printJSON(book.Into(jobs.Listing(qs), jobs.Everyone(qs)), 0)
 	case len(qs) == 0:
 		con.Log("%s", con.Note("machine.toml has no [jobs]: nothing waits for a slot"))
 		return 0

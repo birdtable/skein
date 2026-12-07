@@ -12,4 +12,5 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err := claude.Register(spec.Wired, ""); err != nil {
 		panic(err)
 	}
+	spec.RegisterSessionFiles(claude.SessionFiles{})
 }

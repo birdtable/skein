@@ -135,10 +135,8 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		return code
 	}
 	if o.JSON {
-		if code := printJSON(r); code != 0 || r.NoList == "" {
-			return code
-		}
-		return ending.Code(ending.Failed)
+		code = min(len(r.NoList), ending.Code(ending.Failed))
+		return max(printJSON(r, code), code)
 	}
 	if o.Tree { // the tree is the formation alone
 		printTree(r)

@@ -63,7 +63,7 @@ func ConfigShow(d paths.Dirs, o ConfigOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
 	if o.JSON {
-		return printJSON(e)
+		return printJSON(e, 0)
 	}
 	team := ""
 	if a, ok := t.Formation.Agent(e.Agent); ok {
@@ -232,7 +232,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	}
 	was, err := config.Started(d, t.Formation.Project, o.Agent)
 	if err != nil && o.JSON {
-		printJSON(DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()})
+		printJSON(DiffReport{Schema: 1, Agent: o.Agent, Now: now.Hash, Changes: []config.Change{}, Unread: err.Error()}, ending.Code(ending.Failed))
 		return ending.Code(ending.Failed)
 	}
 	if errors.Is(err, config.ErrNotStarted) {
@@ -251,7 +251,7 @@ func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 		}
 	}
 	if o.JSON {
-		if c := printJSON(DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}); c != 0 {
+		if c := printJSON(DiffReport{Schema: 1, Agent: o.Agent, Started: was.Hash, Now: now.Hash, Changes: append([]config.Change{}, changes...)}, min(len(changes), ending.Code(ending.Failed))); c != 0 {
 			return c
 		}
 	} else {

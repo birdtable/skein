@@ -143,5 +143,9 @@
         "line": 24
       }
     ]
+  },
+  "ending": {
+    "word": "done",
+    "code": 0
   }
 }

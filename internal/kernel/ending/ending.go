@@ -6,6 +6,10 @@
 package ending
 
 import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -87,6 +91,42 @@ func KindOf(code int) string {
 		}
 	}
 	return ""
+}
+
+// Key is the one key a command's --json answer carries its ending under.
+const Key = "ending"
+
+// Told is an ending as a --json answer carries it: the word the run closes
+// on and its exit code.
+type Told struct {
+	Word string `json:"word"`
+	Code int    `json:"code"`
+}
+
+// Tell is the ending a run that exits with code carries.
+func Tell(code int) Told { return Told{Word: KindOf(code), Code: code} }
+
+// JSON is answer as --json prints it. Given the code the run exits with, the
+// answer's own object gains Key as its last member; an answer that is not an
+// object is an error.
+func JSON(answer any, code ...int) ([]byte, error) {
+	b, err := json.MarshalIndent(answer, "", "  ")
+	if err != nil || len(code) == 0 {
+		return b, err
+	}
+	open, isObject := bytes.CutSuffix(b, []byte("}"))
+	if !isObject {
+		return nil, errors.New("a --json answer that carries an ending is one object")
+	}
+	told, err := json.MarshalIndent(Tell(code[0]), "  ", "  ")
+	if err != nil {
+		return nil, err
+	}
+	open = bytes.TrimRight(open, "\n")
+	if len(open) > 1 {
+		open = append(open, ',')
+	}
+	return fmt.Appendf(open, "\n  %q: %s\n}", Key, told), nil
 }
 
 // Meaning is what an ending of kind tells a script, in docs/exit-codes.md's

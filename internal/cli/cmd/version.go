@@ -35,7 +35,7 @@ func SetBuild(stamped, commit string) { thisBuild = Build(stamped, commit) }
 func Version(stamped, commit string, asJSON bool) int {
 	b := Build(stamped, commit)
 	if asJSON {
-		return printJSON(Report{Schema: 1, Version: b.Version, Commit: b.Commit})
+		return printJSON(Report{Schema: 1, Version: b.Version, Commit: b.Commit}, 0)
 	}
 	if line := b.String(); !Arrive(line) {
 		con.Log("%s", con.Bold(names.Tool+"  "+line))

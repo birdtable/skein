@@ -24,6 +24,13 @@ line.
 The table also holds declined, at code 6, because go-console's session needs
 the kind. No skein command ends on it.
 
+## In `--json`
+
+A `--json` answer is one object, and its `ending` key says how the run ended:
+the word and the code, such as `{"word": "failed", "code": 1}`. `report`,
+`start`, `up` and `usage` do not carry it yet. A run that stops before it has
+an answer prints its error and no object.
+
 ## The old codes
 
 Until #3453, skein exited with sysexits' codes, and a script that branched on

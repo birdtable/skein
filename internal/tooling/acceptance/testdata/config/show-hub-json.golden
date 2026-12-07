@@ -145,6 +145,10 @@ exit 0
         "line": 44
       }
     ]
+  },
+  "ending": {
+    "word": "done",
+    "code": 0
   }
 }
 --- stderr

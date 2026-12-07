@@ -56,13 +56,13 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 			return ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err))
 		}
 	}
+	if rep.Broken() {
+		code = ending.Code(ending.Failed)
+	}
 	if !o.JSON {
 		rep.Say(con.Info, con.Good, con.Bad, con.Attn)
-	} else if c := printJSON(rep); c != 0 {
+	} else if c := printJSON(rep, code); c != 0 {
 		return c
 	}
-	if rep.Broken() {
-		return ending.Code(ending.Failed)
-	}
-	return 0
+	return code
 }
