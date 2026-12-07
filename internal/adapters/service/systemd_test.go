@@ -14,12 +14,13 @@ import (
 
 // unitFor is the made-up Engine every unit test renders.
 func unitFor() spec.ServiceUnit {
-	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein", Dir: "/s/skein/engine",
-		Log: "/s/skein/engine/engine.log", Args: []string{"engine", "run"},
+	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein-engine", Dir: "/s/skein/engine",
+		Log: "/s/skein/engine/engine.log", Args: []string{},
 		Env: map[string]string{"PATH": "/opt/my tools:/usr/bin", "XDG_STATE_HOME": "/s", "ODD": `50% "off" $HOME`}}
 }
 
-// The systemd user unit runs the Engine, again when it fails, appends to
+// The systemd user unit runs the Engine, skein-engine with no argument,
+// again when it fails, appends to
 // its log, carries setup's environment quoted as systemd reads it back, and
 // is wanted at login; its first line is skein's marker, and a project's
 // watch unit from before the Engine is skein's by its own; it is held to

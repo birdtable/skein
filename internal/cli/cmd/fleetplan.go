@@ -238,7 +238,7 @@ const watchThis = "this"
 // dryWatch is up --watch without --apply: what --apply would write, and the
 // refusal it would make, then the refusal of the dry run itself.
 func dryWatch(d paths.Dirs, o PlanOptions) int {
-	con.Info("%s", con.Note(handNote(d)))
+	sayHand(d)
 	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
 		con.Info("%s", con.Attn("--apply would refuse: "+why))
 	}

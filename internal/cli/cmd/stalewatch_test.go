@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // aBinary is an executable stand-in for a skein binary, by its real path.
@@ -143,6 +144,7 @@ func TestAWatchSystemdRunsIsGivenTheServiceStep(t *testing.T) {
 	swap(t, &systemdHere, true)
 	t.Setenv("XPC_SERVICE_NAME", "")
 	t.Setenv(watchUnitVar, "")
+	runsAs(t, filepath.Join(isolate.TempDir(t), "skein"))
 	_, u, err := engineUnit(envDirs(t))
 	if err != nil {
 		t.Fatal(err)
@@ -207,7 +209,7 @@ func TestUpRunsAgainALaunchdWatchOfAnotherBuild(t *testing.T) {
 	onlyTheFake(t)
 	dryRun(t, false)
 	bin := aBinary(t)
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	swap(t, &thisBuild, Build("v0.1.7", "1234567"))
 	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != 0 {

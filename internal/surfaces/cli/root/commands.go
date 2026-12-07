@@ -346,8 +346,9 @@ With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine (#138): up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
-writes the Engine's own unit, which runs {engine} run from this skein, loads
-it and returns. The Engine runs at every login and again if it dies, and
+writes the Engine's own unit, which runs skein-engine from this skein's
+folder, never from PATH, loads it and returns; where skein-engine is not
+there, as after go install, it says so and changes nothing. The Engine runs at every login and again if it dies, and
 runs each listed fleet's watch as a worker of its own, so a fault in one
 fleet's watch ends no other's, and a worker that ends runs again within ten
 seconds. The watch writes its lines to watch.log in the project's state
@@ -989,7 +990,7 @@ func engineCmd() *cobra.Command {
 	}
 	c.AddCommand(&cobra.Command{
 		Use:   names.Serve,
-		Short: "Run the Engine in the foreground, as its login unit does",
+		Short: "Run the Engine inside skein in the foreground; the login unit runs skein-engine",
 		Args:  cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })

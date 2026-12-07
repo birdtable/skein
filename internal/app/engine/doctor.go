@@ -25,13 +25,15 @@ type Doctor struct {
 	// (Why), and the login service's own limit (Login).
 	Project, Up, Why, Login string
 	// Program is the program the Engine's unit runs, "" when unread, and
-	// Installed the installed skein, named by From.
+	// Installed the Engine's program beside the installed skein, named by
+	// From.
 	Program, Installed, From string
 }
 
 // Warnings are doctor's lines for d: the project's own unit from before the
 // Engine, the fleet not handed over, the Engine not installed, failed or
-// not running, or running another skein than the installed one; and with
+// not running, or running another program than the installed skein's
+// Engine; and with
 // none of those, that the Engine runs the watch, with the login service's
 // limit.
 func (d Doctor) Warnings() []string {
@@ -58,8 +60,8 @@ func (d Doctor) Warnings() []string {
 	}
 	out = append(out, d.Engine+" is running "+d.Project+"'s watch; "+d.Login)
 	if d.Program != "" && d.Program != d.Installed {
-		out = append(out, fmt.Sprintf("%s runs %s, not the installed skein %s (named by %s): %s from %s takes it back",
-			d.Engine, d.Program, d.Installed, d.From, d.Up, d.Installed))
+		out = append(out, fmt.Sprintf("%s runs %s, not %s beside the installed skein (named by %s): %s from the installed skein takes it back",
+			d.Engine, d.Program, d.Installed, d.From, d.Up))
 	}
 	return out
 }

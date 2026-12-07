@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"errors"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -38,8 +39,8 @@ type list struct {
 
 func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
 
-// The Engine's unit runs skein engine run in the Engine's folder, logging
-// there; the projects with a unit of their own from before the Engine are
+// The Engine's unit runs skein-engine, with no argument, in the Engine's
+// folder, logging there; the program is beside skein, with its extension; the projects with a unit of their own from before the Engine are
 // read from the host's folder, but the Engine's and those named as another's.
 //
 // What it costs when this fails: the login unit runs the wrong line, or
@@ -47,10 +48,19 @@ func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
 func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
-	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein", map[string]string{"HOME": "/h"})
+	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein-engine", map[string]string{"HOME": "/h"})
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
-		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || strings.Join(u.Args, " ") != "engine run" || u.Skein != "/usr/local/bin/skein" {
+		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
+	}
+	for skein, want := range map[string]string{
+		filepath.Join("/usr/local/bin", "skein"): filepath.Join("/usr/local/bin", "skein-engine"),
+		filepath.Join("/opt/b", "skein.exe"):     filepath.Join("/opt/b", "skein-engine.exe"),
+		filepath.Join("/opt/b", "skein-v1.2"):    filepath.Join("/opt/b", "skein-engine"),
+	} {
+		if got := Beside(skein); got != want {
+			t.Errorf("Beside(%s) = %s, want %s", skein, got, want)
+		}
 	}
 	if _, _, err := Unit(h, "", "/usr/local/bin/skein", nil); err == nil {
 		t.Error("a unit with no state folder to log in")
@@ -106,7 +116,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	}
 
 	d := Doctor{Found: found, OldLabel: "dev.skein.acme", Engine: "dev.skein.engine", Project: "acme", Up: "skein up --apply --watch",
-		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein", From: "PATH"}
+		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein-engine", From: "PATH"}
 	for _, c := range []struct {
 		job  spec.ServiceJob
 		want string
@@ -121,12 +131,33 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 			t.Errorf("Warnings with %+v = %q, want %q second", c.job, w, c.want)
 		}
 	}
-	d.Program = "/tmp/candidate/skein"
-	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein, not the installed skein /usr/local/bin/skein") {
+	d.Program = "/tmp/candidate/skein-engine"
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein-engine, not /usr/local/bin/skein-engine beside the installed skein") {
 		t.Errorf("another skein: %q", w)
 	}
 	d.Handed = false
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "acme is not handed to the Engine") {
 		t.Errorf("not handed: %q", w)
+	}
+}
+
+// The Engine's program is there only when it runs: missing, it is
+// ErrNoProgram, naming where it was looked for and why go install leaves
+// it out; with nothing to tell, it is unread, never there.
+//
+// What it costs when this fails: a login unit is written to run a program
+// that is not there, and the Engine dies at every login with no line.
+func TestTheEnginesProgramIsThereOnlyWhenItRuns(t *testing.T) {
+	t.Parallel()
+	p := filepath.Join("/opt/b", "skein-engine")
+	if got, err := ProgramAt(p, func(q string) bool { return q == p }); got != p || err != nil {
+		t.Errorf("there: %s, %v", got, err)
+	}
+	_, err := ProgramAt(p, func(string) bool { return false })
+	if !errors.Is(err, ErrNoProgram) || !strings.Contains(err.Error(), "skein-engine is not at "+p) || !strings.Contains(err.Error(), "go install gives skein alone") {
+		t.Errorf("missing: %v", err)
+	}
+	if _, err := ProgramAt(p, nil); err == nil || errors.Is(err, ErrNoProgram) || !strings.Contains(err.Error(), "could not be read") {
+		t.Errorf("unread: %v", err)
 	}
 }
