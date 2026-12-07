@@ -167,6 +167,9 @@ func TestReleaseTakesTheLinuxProofOfTheGoTiers(t *testing.T) {
 			if c.tagged && !strings.Contains(out, "not pushed") {
 				t.Errorf("a tag is made and said not pushed\n%s", out)
 			}
+			if c.tagged && !strings.Contains(out, "start release.yml, module.yml and go-live.yml with the tag v9.9.9") {
+				t.Errorf("a tag is made and the workflows to start by hand are not named\n%s", out)
+			}
 			// a tag is annotated, on the commit the release ran at
 			if c.tagged {
 				if kind, on, head := gitIn(t, p.dir, "cat-file", "-t", "v9.9.9"), gitIn(t, p.dir, "rev-parse", "v9.9.9^{commit}"), gitIn(t, p.dir, "rev-parse", "HEAD"); kind != "tag" || on != head {
@@ -248,14 +251,14 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 		batch  bool
 	}{
 		{name: "a drain without the entry batches and stops", entry: "# Changelog\n", before: onDrain,
-			says: "commit it as the drain's last commit; then prove the drain with task proof-go RELEASE=1", batch: true},
+			says: "commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree", batch: true},
 		{name: "a drain with the entry says to tag on main", entry: "# Changelog\n\n## v9.9.9 (4 December 2026)\n", ok: true,
 			before: func(p plant) {
 				onDrain(p)
 				gitIn(t, p.dir, "rm", "-q", ".changes/unreleased/a.yaml") // batched: no change file waits
 				commitAll(t, p.dir, "the batch")
 			},
-			says: drain + " carries v9.9.9's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Prove it with task proof-go RELEASE=1"},
+			says: drain + " carries v9.9.9's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Push it: its pull request's hosted test.yml run is the proof of the tag's tree"},
 		{name: "a drain with changes not committed refuses", entry: "# Changelog\n",
 			before: func(p plant) { onDrain(p); write(t, p.dir, "loose.txt", "x\n") },
 			says:   drain + " has changes not committed"},

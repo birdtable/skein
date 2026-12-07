@@ -1011,15 +1011,15 @@ tasks:
                 # go into the batch there, whose heading and opening stay as they are
                 {{.CHANGIE}} batch "$v" --dry-run | {{.G}} rebatch "$v" $f && {{.CHANGIE}} merge && {{.G}} clear-none ||
                   { say "the change files that came after $v's batch could not be merged into it ($f), so the drain is not ready to prove: the tree is as the step that failed left it"; exit 1; }
-                say "$d carries $v's entry and change files that came after it: merged them into .changes/$v.md and CHANGELOG.md, after its last line, keeping its heading and the opening a person wrote. Read it, commit it as the drain's last commit; then prove the drain with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main"
+                say "$d carries $v's entry and change files that came after it: merged them into .changes/$v.md and CHANGELOG.md, after its last line, keeping its heading and the opening a person wrote. Read it, commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
               entry)
                 parity || { say "the full parity failed on $d, so it is not ready to land"; exit 1; }
-                say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Prove it with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main, where skein proven finds that proof"
+                say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Push it: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there (git tag -a $v, or task release VERSION=$v for the Mac's tiers first)"
                 exit 0 ;;
               batch)
                 {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
-                say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then prove the drain with task proof-go RELEASE=1, the release's only Linux proof, land it on main, and run task release VERSION=$v on main"
+                say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
             esac
           fi
@@ -1067,7 +1067,7 @@ tasks:
           {{.CHILD}} release-mac {{.PASS}} PARITY_DONE=1 ${g:+GOPROVEN=1}
           git tag -a "$v" -m "skein $v" -m "What changed: CHANGELOG.md, under $v."
           say "tagged $v on $(git rev-parse --short=7 HEAD)"
-          say "not pushed: git push origin $v, #460; release.yml builds and publishes it on hosted ubuntu and macos (docs/releasing.md)"
+          say "not pushed: git push origin $v, then start release.yml, module.yml and go-live.yml with the tag $v (docs/releasing.md)"
   # A tree's Go proof on the Linux box (G-633): every tier side by side, then, on a clean tree that
   # passed, the run log line skein proven reads, each tier's seconds and the load it started at
   # (#3845). RELEASE=1 adds the long fuzz, every target for a minute, at a release only (#3846).
