@@ -100,6 +100,24 @@ func TestLastRanIsAStartNothingEndedSince(t *testing.T) {
 	}
 }
 
+// A guard's decision about an agent leaves what its run's lines say.
+//
+// What it costs when this fails: the first guarded call after a start makes
+// the agent read as one that never ran, and one after a close opens it again.
+func TestADecisionLineEndsNoRunAndOpensNoClose(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 10, 28, 0, 23, 0, 0, time.UTC)
+	decided := Line{Agent: "lead-1", Action: spec.LedgerDecision, At: at.Add(time.Minute)}
+	started := []Line{{Agent: "lead-1", Action: Started, At: at}, decided}
+	if got := LastRan(started, "lead-1"); !got.Equal(at) {
+		t.Errorf("started, then a decision: last ran %v, want %v", got, at)
+	}
+	closed := []Line{{Agent: "lead-1", Action: Closed, At: at}, decided}
+	if !ClosedSince(closed, "lead-1") {
+		t.Error("closed, then a decision: reads as open")
+	}
+}
+
 // A line past MaxLine is passed over and counted in bad, and
 // the lines after it are read; a torn last line is counted too. Before
 // lines.From, an over-long line ended the read with bufio.ErrTooLong.

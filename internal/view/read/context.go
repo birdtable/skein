@@ -11,14 +11,13 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // transcriptDirs are the folders an agent's transcripts can be in, under
 // each config home in homes: its folder as written and with links
 // followed, and the folder its binding's transcript is in.
-func transcriptDirs(homes []string, dir string, b *bound.Binding) []string {
+func transcriptDirs(homes []string, dir string, b *spec.Binding) []string {
 	var out []string
 	resolved, err := filepath.EvalSymlinks(dir)
 	for _, home := range homes {
@@ -59,13 +58,13 @@ func contextAt(files []*spec.TranscriptFile, at time.Time) (*int, *spec.Transcri
 // reply, never whole. others are the session ids other agents of the
 // roster hold: agents that share a dir share its transcripts folder, and the
 // newest one there is another's, never this agent's.
-func ContextNow(homes []string, dir string, b *bound.Binding, session string, others map[string]bool, now time.Time) *int {
+func ContextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) *int {
 	used, _ := contextNow(homes, dir, b, session, others, now)
 	return used
 }
 
 // contextNow is ContextNow, and how many bytes of transcript it read.
-func contextNow(homes []string, dir string, b *bound.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
+func contextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
 	mains, _, _ := transcripts(transcriptDirs(homes, dir, b)) //nolint:errcheck // a folder that will not list holds no reply read
 	mains = slices.DeleteFunc(mains, func(f tfile) bool {
 		id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
@@ -193,7 +192,7 @@ func receivedText(f *spec.TranscriptFile, r spec.TranscriptReceived) (string, bo
 // last seen in, read off its own transcript under homes: what a session
 // started outside skein runs in. unread says why it is "", never a
 // guess.
-func ModeNow(homes []string, dir string, b *bound.Binding, session string) (mode, unread string) {
+func ModeNow(homes []string, dir string, b *spec.Binding, session string) (mode, unread string) {
 	if session == "" {
 		return "", "no session id"
 	}

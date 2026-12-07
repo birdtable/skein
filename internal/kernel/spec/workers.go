@@ -67,4 +67,6 @@ type Engine struct {
 	Host HostLoop
 	// Hold keeps the starts the Host holds, as a worker's rounds leave them.
 	Hold HostHolder
+	// Room keeps what a fleet's agents hold of this machine.
+	Room RoomKeeper
 }
