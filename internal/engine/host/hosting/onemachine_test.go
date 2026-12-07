@@ -78,11 +78,12 @@ func TestOnOneMachineTheOldestHeldStartTakesTheFreedPlace(t *testing.T) {
 		t.Helper()
 		w.Fleet.Machine = running
 		p := plan.Make(context.Background(), w, guards, now)
-		for _, a := range p.Actions {
-			if a.Starts() {
-				started = append(started, a.Agent)
-			}
-		}
+		// each start the round admits goes through the Host's loop, and the
+		// hands stand where the launch is
+		plan.Apply(context.Background(), p, w.Agents, w.Observed, plan.Deps{
+			Host: func(ctx context.Context, a spec.HostAction, _ func(context.Context) (string, error)) (string, error) {
+				return hosting.One(ctx, handsDo(func(a spec.HostAction) { started = append(started, a.Agent) }), a)
+			}})
 		r := loop.HostRoundOf(p)
 		r.Machine, r.At = "box", now
 		if err := hosting.Hold(context.Background(), q, r); err != nil {
@@ -104,4 +105,14 @@ func TestOnOneMachineTheOldestHeldStartTakesTheFreedPlace(t *testing.T) {
 	if started, held := round(0); !slices.Equal(started, []string{"builder-3"}) || !slices.Equal(held, []string{"builder-2"}) {
 		t.Errorf("one place freed: started %q, held %q", started, held)
 	}
+}
+
+// handsDo is a machine that runs nothing yet and carries each action to f.
+type handsDo func(spec.HostAction)
+
+func (handsDo) Running(context.Context) (map[string]bool, error) { return map[string]bool{}, nil }
+
+func (f handsDo) Carry(_ context.Context, a spec.HostAction) (string, error) {
+	f(a)
+	return "started", nil
 }
