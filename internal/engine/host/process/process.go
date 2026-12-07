@@ -116,7 +116,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
 	defer func() { endClock(); <-clocked }() // before the databases close
-	d, err := door.Open(ctx, c.Folder, fl)
+	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now))
 	if err != nil {
 		return err
 	}
