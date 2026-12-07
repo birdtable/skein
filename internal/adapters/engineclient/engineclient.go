@@ -1,9 +1,9 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it asks
-// "are you up", asks the engine to own a fleet and to let one go, sends
-// a fleet's rows, an agent's state and its sign of life, and waits for the
-// socket after a start, each one request of kernel/spec's messages,
-// carrying the contract version. It dials through a LocalDialer. A socket
-// nothing listens on is spec.ErrEngineDown; an
+// "are you up", asks the engine to own a fleet and to let one go, and
+// sends a fleet's rows, an agent's state and its sign of life, each one
+// request of kernel/spec's messages, carrying the contract version, and
+// waits for the socket after a start. It dials through a
+// LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
 // a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
 // life of an agent with no row spec.ErrNoAgentState.

@@ -1,6 +1,7 @@
 package journey
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
@@ -109,5 +110,39 @@ func TestAnEventIsStampedAtTheJourneysNow(t *testing.T) {
 	}
 	if !j.Clock.Equal(day) {
 		t.Errorf("the day's clock starts at %s, want %s", j.Clock, day)
+	}
+}
+
+// The journey TestAPartAfterAFailedOneIsSkipped watches, in a process of
+// its own: its second part fails, which no passing test can do in its own.
+func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
+	t.Parallel()
+	if _, child := testkit.Helper(); !child {
+		return
+	}
+	ran := func(*Journey) error { return nil }
+	j := New(t)
+	j.Part("one", Do("made", ran))
+	j.Part("two", Do("broken", func(*Journey) error { return os.ErrInvalid }))
+	j.Part("three", Do("never reached", ran))
+}
+
+// Once a part of a journey has failed, the parts after it are skipped by
+// name.
+//
+// What it costs when this fails: a part that ran on a half-made machine, or
+// did not run at all, is counted as passed.
+func TestAPartAfterAFailedOneIsSkipped(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	code, out, err := testkit.Rerun(ctx, 1<<20)
+	if err != nil || code != 1 {
+		t.Fatalf("the child: exit %d, %v:\n%s", code, err, out)
+	}
+	for _, want := range []string{"--- PASS: " + testkit.HelperTest + "/one", "--- FAIL: " + testkit.HelperTest + "/two", "--- SKIP: " + testkit.HelperTest + "/three"} {
+		if !strings.Contains(string(out), want) {
+			t.Errorf("the child did not report %q:\n%s", want, out)
+		}
 	}
 }

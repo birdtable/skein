@@ -8,7 +8,7 @@ import (
 )
 
 // twelveTwo are 12.2's tables: twenty-seven fact tables, the rollup
-// minutes and the reference prices. Blobs are files, outside the record.
+// minutes and the reference prices. Large content is content, listed apart.
 // sources and checkpoints are among the twenty-seven, registered as
 // reference: what the facts point at.
 var twelveTwo = []string{
@@ -20,10 +20,11 @@ var twelveTwo = []string{
 }
 
 // auxiliary are the tables the store keeps for itself, apart from 12.2:
-// ten of today's index, job_takes (G-537) and source_precedence.
+// ten of today's index, job_takes (G-537), source_precedence and the
+// store's facts.
 var auxiliary = []string{
 	"backgrounds", "meta", "job_takes", "now_lines", "now_work", "outcomes", "received", "session_totals",
-	"starts", "tool_kinds", "work", "source_precedence",
+	"starts", "tool_kinds", "work", "source_precedence", "facts",
 }
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
@@ -31,6 +32,12 @@ var auxiliary = []string{
 //
 //nolint:gochecknoglobals // the test's data, read only
 var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "machine_room"}
+
+// stored are the tables of large content, apart from 12.2, which kept it
+// as files: a payload kept once by its hash.
+//
+//nolint:gochecknoglobals // the test's data, read only
+var stored = []string{"content"}
 
 // Principle 2's exceptions: a fact table carries source_id and at_offset,
 // where it came from and where in it, but these do not, each for its
@@ -78,13 +85,15 @@ var openKinds = [][2]string{
 func wholeFaults(tables []Table) []string {
 	var out []string
 	by := map[string]Table{}
-	var main, aux, now []string
+	var main, aux, now, kept []string
 	for _, t := range tables {
 		by[t.Name] = t
-		switch t.Kind {
-		case Auxiliary:
+		switch {
+		case slices.Contains(stored, t.Name):
+			kept = append(kept, t.Name)
+		case t.Kind == Auxiliary:
 			aux = append(aux, t.Name)
-		case Live:
+		case t.Kind == Live:
 			now = append(now, t.Name)
 		default:
 			main = append(main, t.Name)
@@ -93,6 +102,7 @@ func wholeFaults(tables []Table) []string {
 	out = append(out, sameNames("12.2's tables", main, twelveTwo)...)
 	out = append(out, sameNames("the auxiliary tables", aux, auxiliary)...)
 	out = append(out, sameNames("the live tables", now, live)...)
+	out = append(out, sameNames("the tables of large content", kept, stored)...)
 	if t, ok := by["minutes"]; ok && t.Kind != Rollup {
 		out = append(out, "minutes is "+string(t.Kind)+", not the rollup")
 	}
@@ -167,8 +177,8 @@ func sameNames(what string, got, want []string) []string {
 }
 
 // The registry is the whole schema once every table is in: 12.2's 29
-// tables, twenty-seven of fact with minutes and prices, and the auxiliary
-// and live ones listed apart; every fact table carries source_id and
+// tables, twenty-seven of fact with minutes and prices, and the auxiliary,
+// live and large content ones listed apart; every fact table carries source_id and
 // at_offset or is a stated exception (principle 2); every runtime-neutral
 // table has native (ruling 53). Planted faults show each check bites.
 //
@@ -180,8 +190,8 @@ func TestTheWholeSchema(t *testing.T) {
 	for _, f := range wholeFaults(tables) {
 		t.Error(f)
 	}
-	if n := len(tables); n != len(twelveTwo)+len(auxiliary)+len(live) {
-		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary)+len(live))
+	if n := len(tables); n != len(twelveTwo)+len(auxiliary)+len(live)+len(stored) {
+		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary)+len(live)+len(stored))
 	}
 	planted := slices.Clone(tables)
 	for i, tb := range planted {

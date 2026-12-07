@@ -131,7 +131,7 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of the machine's database: %w", err)
 	}
-	db, err := connect(p)
+	db, err := connect(ctx, p)
 	if err != nil {
 		return nil, err
 	}
