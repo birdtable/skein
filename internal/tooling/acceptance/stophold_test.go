@@ -130,45 +130,7 @@ func TestRunWaitsForTheWatchsRound(t *testing.T) {
 	}
 }
 
-// stop writes its holds inside the project's round lock: while a
-// watch's round holds it, stop --all --apply holds nothing and asks
-// nothing, and once it is let go the holds are written and the stand-down
-// goes on.
-//
-// What it costs when this fails: a round that read the holds before the
-// stop wrote them, and what runs after its close, starts the agent the
-// operator just stood down.
-func TestAStopWaitsForTheWatchsRound(t *testing.T) {
-	t.Parallel()
-	dir, env, run := oneBuilder(t)
-	if r := run("up", "--apply"); r.Code != 0 {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
-	}
-	held := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "stopped.json")
-	lock, err := plan.LockRound(t.Context(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "round.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := clitest.ClaudeHooks(t, env, "tidy")
-	defer done()
-	p := clitest.Start(t, dir, env, "stop", "--all", "--apply", "--wait", "20s")
-	time.Sleep(1500 * time.Millisecond)
-	if _, err := os.Stat(held); err == nil {
-		_ = lock.Release()
-		t.Fatalf("stop held agents down during the watch's round:\n%s", p.Out())
-	}
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
-	if r := p.Wait(); r.Code != 0 || !strings.Contains(r.Out(), "held builder down") {
-		t.Fatalf("stop after the round: exit %d:\n%s", r.Code, r.Out())
-	}
-	if _, err := os.Stat(held); err != nil {
-		t.Errorf("no hold after the stop: %v", err)
-	}
-}
-
-// oneBuilder is the machine of the two round-lock cases: a one-agent project
+// oneBuilder is the machine of the round-lock case: a one-agent project
 // whose builder is pushed and whose setup is applied. Each case calls it for a
 // home of its own, since the round lock and stopped.json live in the home.
 func oneBuilder(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {

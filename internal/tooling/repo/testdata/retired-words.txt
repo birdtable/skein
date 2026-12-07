@@ -173,7 +173,7 @@ internal/tooling/acceptance/flags_down_test.go	the watch	3
 internal/tooling/acceptance/flags_machine_test.go	the watch	1
 internal/tooling/acceptance/gitconfigenv_test.go	the watch	2
 internal/tooling/acceptance/launchd_test.go	the watch	3
-internal/tooling/acceptance/stophold_test.go	the watch	11
+internal/tooling/acceptance/stophold_test.go	the watch	10
 internal/tooling/acceptance/unread_test.go	the watch	3
 internal/tooling/repo/gitenv_test.go	the watch	1
 internal/tooling/repo/userlookup_test.go	the watch	1
