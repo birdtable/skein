@@ -85,7 +85,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("")
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 			endRound(round, fl, nudged)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
