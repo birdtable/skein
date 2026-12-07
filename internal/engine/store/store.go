@@ -23,8 +23,9 @@ import (
 // may read and write (the database's own, where it is a file), access to
 // any other file or the network off, extensions neither installed nor
 // loaded (built in or not, by INSTALL, LOAD or on first use, community or
-// core), and lock_configuration last, which refuses every SET after, so no
-// statement turns any of them back on. JSON and Parquet are built into the
+// core), / between two integers an integer as SQLite and PostgreSQL read
+// it, which the record's views are written in, and lock_configuration last,
+// which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
 // driver's library, so they read and write inside the folders as before.
 func offline(folders []string) []string {
 	quoted := make([]string, len(folders))
@@ -37,6 +38,7 @@ func offline(folders []string) []string {
 		"SET autoinstall_known_extensions = false",
 		"SET autoload_known_extensions = false",
 		"SET allow_community_extensions = false",
+		"SET GLOBAL integer_division = true",
 		"SET lock_configuration = true",
 	}
 }
