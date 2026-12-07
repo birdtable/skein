@@ -38,7 +38,7 @@ func runName(kind string) string {
 // apply needs is in place, or err says why not.
 func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.Plan) (bool, string, bool, error) {
 	if a := act.Load(); a != nil {
-		if enginecmd.Digest(one) != a.digest {
+		if one.Digest() != a.digest {
 			a.moved = true
 			return false, "the fleet moved since this plan, so nothing was applied", true, nil
 		}
@@ -52,7 +52,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		"kind": o.Kind, "task": o.Task, "name": name, "past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account,
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
-	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(one)
+	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
 	done, handed, err := hand(ctx, door, fl, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:

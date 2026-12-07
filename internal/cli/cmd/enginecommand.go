@@ -93,7 +93,7 @@ func handOrApply(ctx context.Context, fl *crew, command string, args map[string]
 // that runs the command, "" for a person.
 func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan, apply func() int) int {
 	if a := act.Load(); a != nil {
-		if enginecmd.Digest(keep) == a.digest {
+		if keep.Digest() == a.digest {
 			return apply()
 		}
 		a.moved = true
@@ -104,7 +104,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return apply()
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
-	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
+	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := hand(ctx, door, fl, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:

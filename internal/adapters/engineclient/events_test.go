@@ -50,6 +50,9 @@ func TestTheClientSendsAnEvent(t *testing.T) {
 	go func() { done <- d.Serve(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
 
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	c := AtSocket(state)
 	payload := bytes.Repeat([]byte("x"), 1<<20)
 	e := spec.SpoolEvent{ID: "e1", TS: time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC), Project: "acme", Agent: "hub",

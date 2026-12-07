@@ -33,7 +33,7 @@ const engineAnswerWait = 2 * time.Second
 func upsFleet(o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -43,7 +43,7 @@ func upsFleet(o PlanOptions) (*crew, int) {
 func startsFleet(o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.JSON {
-		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -76,9 +76,9 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 
 // wakeEngine is the Engine's client once it answers: where it does not,
 // the service starts its unit, said in one line, or what kept it from
-// starting is said. nil where the Engine does not answer, which the
-// command goes on without.
-func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDoor {
+// starting is said, with otherwise, what the command does without it. nil
+// where the Engine does not answer.
+func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) spec.EngineDoor {
 	door := personsDoor(d, project)
 	if door == nil {
 		return nil
@@ -88,7 +88,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 		return door
 	}
 	if !errors.Is(err, spec.ErrEngineDown) {
-		con.Info("%s", con.Attn("the Engine could not be read, so this command runs its own round: "+err.Error()))
+		con.Info("%s", con.Attn("the Engine could not be read, so "+otherwise+": "+err.Error()))
 		return nil
 	}
 	l := launchd()
@@ -99,13 +99,13 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 	job, err := l.State(ctx, label)
 	switch {
 	case err != nil:
-		con.Info("%s", con.Attn("the Engine does not answer, and whether "+label+" is loaded could not be read ("+err.Error()+"), so this command runs its own round"))
+		con.Info("%s", con.Attn("the Engine does not answer, and whether "+label+" is loaded could not be read ("+err.Error()+"), so "+otherwise))
 		return nil
 	case !job.Installed:
 		con.Info("%s", con.Note("the Engine is not installed, so it was not started: "+upWatchLine()+" installs it"))
 		return nil
 	case job.Phase == spec.PhaseRunning:
-		con.Info("%s", con.Note(label+" runs, and the Engine does not answer on its socket yet: this command runs its own round"))
+		con.Info("%s", con.Note(label+" runs, and the Engine does not answer on its socket yet: "+otherwise))
 		return nil
 	}
 	con.Change("start %s  the Engine, which does not answer on its socket, as %s does", label, names.Expand(names.Tool+" engine {start}"))
@@ -113,13 +113,13 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 		return nil
 	}
 	if err := l.Start(ctx, label); err != nil {
-		con.Info("%s", con.Attn("the Engine could not be started ("+err.Error()+"), so this command runs its own round"))
+		con.Info("%s", con.Attn("the Engine could not be started ("+err.Error()+"), so "+otherwise))
 		return nil
 	}
 	if door.Await(ctx, time.Now().Add(engineAnswerWait)) == nil {
 		return door
 	}
-	con.Info("%s", con.Note("the Engine does not answer on its socket yet: this command runs its own round"))
+	con.Info("%s", con.Note("the Engine does not answer on its socket yet: "+otherwise))
 	return nil
 }
 

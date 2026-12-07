@@ -184,6 +184,7 @@ var PrimaryKeys = map[string][]string{
 	"given_limits":       {"project", "name"},
 	"given_scopes":       {"project", "pattern", "external_id"},
 	"host_timers":        {"project", "machine", "agent", "kind", "ref"},
+	"host_queue":         {"project", "machine", "agent"},
 	"incidents":          {"id"},
 	"leases":             {"project", "scope_kind", "scope", "from_at"},
 	"ledger":             {"machine", "seq"},

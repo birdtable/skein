@@ -115,7 +115,7 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	h := svc{units: []string{"dev.skein.acme"}, jobs: map[string]spec.ServiceJob{"dev.skein.acme": {Installed: true}}}
 	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
 	found, err := Find(ctx, h, l, "acme")
-	if err != nil || !found.Handed || !found.Last || !found.OldThere || !found.Old.Installed {
+	if err != nil || !found.Handed || !found.OldThere || !found.Old.Installed {
 		t.Errorf("Find = %+v, %v", found, err)
 	}
 	if found, _ := Find(ctx, svc{stateErr: errors.New("launchd does not answer")}, nil, "acme"); found.Handed || found.OldThere || found.OldErr == nil {

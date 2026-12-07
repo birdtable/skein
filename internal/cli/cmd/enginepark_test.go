@@ -1,65 +1,62 @@
 package cmd
 
 import (
-	"errors"
+	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/app/enginecmd"
-	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// parkOff is park's hand-off of hub through door: its code and whether
-// the command ended there.
-func parkOff(t *testing.T, door *fakeDoor) (int, bool) {
-	t.Helper()
-	dryRun(t, false)
-	fl, _ := handFleet(t)
-	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
-	var ended bool
-	_, code := capture(t, func() int {
-		c, e := parkHanded(t.Context(), fl, "hub")
-		ended = e
-		return c
-	})
-	return code, ended
-}
-
-// A park hands its close of hub to the fleet's worker, which parks it as
-// the caller and re-reads it idle at its prompt there; a park the Engine
-// took and never answered ends not ready, and the command never closes
-// the session itself after that. With no worker the command parks it,
-// and a dry run sends nothing.
+// engine stop --park-first parks each agent idle at its prompt before the
+// Engine stops, and a dry run names the park and does neither; an agent
+// mid turn or waiting on a person is named, and nothing is parked or
+// stopped. The parks are listed above the stop, the order they come in.
+// Without the flag the stop parks nothing, and with the Engine down a
+// stop that asked to park first says it parked nothing.
 //
-// What it costs when this fails: a park the command and the worker both
-// apply, or a park closed mid turn from a stale read.
-func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	tick(t)
-	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
-		return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "parked hub", Outcome: spec.EngineActionDone}}}, true
-	}}
-	if code, ended := parkOff(t, door); code != 0 || !ended {
-		t.Errorf("a park the worker did: %d, ended %v", code, ended)
-	}
-	if c := door.sent[0]; c.Command != names.Park || c.Args["agent"] != "hub" || c.Plan != enginecmd.Digest(parkPlan("acme", "hub")) {
-		t.Errorf("sent %+v, want park of hub", c)
-	}
-	for name, door := range map[string]*fakeDoor{
-		"never answered":  {applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }},
-		"sent then error": {applyErr: errors.New("read: connection reset by peer")},
+// What it costs when this fails: a person who asked for the agents to be
+// put away first finds them closed mid turn, or the Engine stopped with
+// them still running, or parked when only the stop was asked for.
+func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	for _, c := range []struct { //nolint:paralleltest // serial, as the test: each case swaps EngineDoor and the dry run
+		name, state  string
+		park, dry    bool
+		down         bool
+		code, closes int
+		stops        int
+		say          string
+	}{
+		{name: "idle, dry", state: "idle", park: true, dry: true, say: "would park       builder  acme's, idle at its prompt"},
+		{name: "idle", state: "idle", park: true, closes: 1, stops: 1, say: "builder is parked"},
+		{name: "busy", state: "busy", park: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is working, not idle at its prompt"},
+		{name: "waiting, dry", state: "waiting", park: true, dry: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is waiting"},
+		{name: "idle, no flag", state: "idle", stops: 1, say: "the Engine is stopped"},
+		{name: "idle, Engine down", state: "idle", park: true, down: true, say: "the Engine is not running, so no agent was parked"},
 	} {
-		if code, ended := parkOff(t, door); code != 4 || !ended {
-			t.Errorf("%s: %d, ended %v, want not ready, 4, and no close of the command's", name, code, ended)
-		}
-	}
-	if _, ended := parkOff(t, &fakeDoor{}); ended {
-		t.Error("no worker: the command did not park it itself")
-	}
-	dry := &fakeDoor{applied: door.applied}
-	fl, _ := handFleet(t)
-	swap(t, &EngineDoor, func(string) spec.EngineDoor { return dry })
-	dryRun(t, true)
-	if capture(t, func() int { _, _ = parkHanded(t.Context(), fl, "hub"); return 0 }); len(dry.sent) != 0 {
-		t.Errorf("a dry run sent %v (R1)", dry.sent)
+		t.Run(c.name, func(t *testing.T) {
+			p := newProject(t, parkRoster)
+			p.worktree(t, "builder")
+			p.fake.Hold("acme", "builder")
+			p.session(t, map[string]string{"builder": c.state})
+			noGates(t)
+			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
+			if c.down {
+				door.upAt = 0
+			}
+			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
+			dryRun(t, c.dry)
+			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, c.park) })
+			if code != c.code || p.closes() != c.closes || len(door.sent) != c.stops || !strings.Contains(out, c.say) {
+				t.Errorf("exit %d, %d closes, %d stops; want %d, %d, %d, saying %q:\n%s", code, p.closes(), len(door.sent), c.code, c.closes, c.stops, c.say, out)
+			}
+			if _, held := heldParked(t); held != (c.closes == 1) {
+				t.Errorf("held parked %v after %d closes", held, p.closes())
+			}
+			if c.dry && c.code == 0 && (!strings.Contains(out, "skein engine stop --park-first --apply") ||
+				strings.Index(out, "park       builder") > strings.Index(out, "stop       the Engine")) {
+				t.Errorf("the dry run's line does not park first, or lists the park below the stop:\n%s", out)
+			}
+		})
 	}
 }

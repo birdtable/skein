@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // door is the Engine as a test sets it: Apply answers take, and each
@@ -117,25 +116,6 @@ func TestTheCommandWaitsItsBoundAndNoLonger(t *testing.T) {
 		if calls := int((tc.want + spec.EngineWaitMost - 1) / spec.EngineWaitMost); d.applied != calls {
 			t.Errorf("%d actions: %d calls, want %d of at most %s", tc.actions, d.applied, calls, spec.EngineWaitMost)
 		}
-	}
-}
-
-// A plan's digest is its actions, agent and what each does, in order: a
-// reason that moved leaves it, another action or another order changes it.
-//
-// What it costs when this fails: the worker applies a plan the person was
-// not shown, or refuses one only because a queue place moved.
-func TestADigestIsTheActionsNotTheirReasons(t *testing.T) {
-	t.Parallel()
-	p := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Start, Reason: "queued 3rd"}, {Agent: "builder-2", Do: plan.Park}}}
-	moved := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Start, Reason: "queued 1st"}, {Agent: "builder-2", Do: plan.Park}}}
-	other := plan.Plan{Actions: []plan.Action{{Agent: "hub", Do: plan.Queued}, {Agent: "builder-2", Do: plan.Park}}}
-	turned := plan.Plan{Actions: []plan.Action{{Agent: "builder-2", Do: plan.Park}, {Agent: "hub", Do: plan.Start}}}
-	if Digest(p) != Digest(moved) {
-		t.Error("a moved reason changed the digest")
-	}
-	if Digest(p) == Digest(other) || Digest(p) == Digest(turned) {
-		t.Error("another action or order kept the digest")
 	}
 }
 
