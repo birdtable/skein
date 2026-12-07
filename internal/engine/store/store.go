@@ -44,19 +44,27 @@ func offline(folders []string) []string {
 }
 
 // schema is the store's tables. facts is the record's, as schema/record
-// declares it; claims and cursors are the store's own, since the record's
-// claims has another shape and the record keeps no cursors of this kind.
+// declares it, and so are ledger and content, which keeps each ledger
+// line's payload (ledger.go); claims and cursors are the store's own,
+// since the record's claims has another shape and the record keeps no
+// cursors of this kind.
 // seq keeps the order the store was given rows in, which Query answers in
 // and pages by: the record leaves its value to the store, which gives each
 // row the next of one sequence, facts' and claims' alike.
 func schema() ([]string, error) {
-	facts, err := recordTable("facts")
-	if err != nil {
-		return nil, err
+	var tables []string
+	for _, name := range []string{"facts", "content", "ledger"} {
+		t, err := recordTable(name)
+		if err != nil {
+			return nil, err
+		}
+		tables = append(tables, t)
 	}
 	return []string{
 		"CREATE SEQUENCE IF NOT EXISTS seq",
-		facts,
+		tables[0],
+		tables[1],
+		tables[2],
 		"ALTER TABLE facts ALTER COLUMN seq SET DEFAULT nextval('seq')",
 		`CREATE TABLE IF NOT EXISTS claims (
 		seq BIGINT NOT NULL DEFAULT nextval('seq'),
@@ -169,9 +177,11 @@ func (s *Store) Claim(ctx context.Context, entity, field, value, source string, 
 	return s.commit(ctx, []write{claimWrite(entity, field, value, source, confidence)})[0]
 }
 
-// Head is the zero Head for every machine: no chain is kept here until
-// Append is (spec.Store says who owns it).
-func (s *Store) Head(context.Context, string) (spec.Head, error) { return spec.Head{}, nil }
+// Head is the last link of machine's chain in this database, the zero Head
+// where it has none.
+func (s *Store) Head(ctx context.Context, machine string) (spec.Head, error) {
+	return headOf(ctx, s.db, machine)
+}
 
 // Query reads view's rows whose columns equal filter's values, in the order
 // the store was given them: page.Limit of them after page.Cursor, every one
@@ -227,9 +237,12 @@ func (s *Store) Query(ctx context.Context, name string, filter map[string]string
 	return out, rs.Err()
 }
 
-// Append is facts/ledger's, not built here yet.
-func (s *Store) Append(context.Context, []byte) (spec.Head, error) {
-	return spec.Head{}, spec.ErrNotYet
+// Append takes line, a sealed ledger line, as the next link of its
+// machine's chain in this database (ledger.go), and says where it went.
+func (s *Store) Append(ctx context.Context, line []byte) (spec.Head, error) {
+	var h spec.Head
+	err := s.commit(ctx, []write{appendWrite(line, &h)})[0]
+	return h, err
 }
 
 // Subscribe is not built yet.
