@@ -1,4 +1,5 @@
-package fake
+// Package viewfake is the Host's side of the view's reader in memory.
+package viewfake
 
 import (
 	"context"

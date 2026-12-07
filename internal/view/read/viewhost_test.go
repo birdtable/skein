@@ -8,13 +8,13 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/spec/fake"
+	"github.com/birdtable/skein/internal/kernel/spec/viewfake"
 )
 
 // What it costs when this fails: the view asks something other than what the
 // build wired for its projects, a phase or the run logs.
 func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) { //nolint:paralleltest // it wires the process's ports
-	host := &fake.ViewHost[*formation.Formation, formation.RunLog]{
+	host := &viewfake.ViewHost[*formation.Formation, formation.RunLog]{
 		Opened: []spec.OpenedProject[*formation.Formation]{{Name: "acme", Status: spec.ProjectMissing}},
 		Sight:  spec.PhaseSight{Configured: true, Name: "building"},
 	}
