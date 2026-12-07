@@ -1,0 +1,9 @@
+# name	type	nullable	key
+project	text	no	1
+machine	text	no	2
+agent	text	no	3
+kind	text	no	4
+ref	text	no	5
+fires_at	time	no	0
+set_at	time	no	0
+attempts	integer	no	0

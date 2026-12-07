@@ -4,7 +4,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -53,7 +52,7 @@ type Crew struct {
 	Account   string
 	// Rows sends the agents' state to skein-engine each round, the Engine's
 	// worker's crew's; nil sends none.
-	Rows *agentrows.Sender
+	Rows RowSender
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time
@@ -81,4 +80,13 @@ type Crew struct {
 	Start Starter
 	// Stand is what a stop and a park do on the machine.
 	Stand Stand
+}
+
+// A RowSender sends a round's sights of its agents to skein-engine, the
+// Host's rows sender as the wiring hands it in: what failed, nil when every
+// send went through. After sends the sights, then the fleet's queue as the
+// round's plan left it (QueueOf) and the round's timer, due after every.
+type RowSender interface {
+	Round(ctx context.Context, now time.Time, sights []spec.AgentSight) []error
+	After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error
 }
