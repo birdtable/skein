@@ -22,7 +22,7 @@ func ServiceLink() Link {
 // event per call to the service manager (Install, Remove, Restart, Start
 // and State), its target the unit's label, and l, its row,
 // registered in Linked; it is an error only where Register refuses l.
-// What only names or reads a unit file (Label, Unit, UnitFile, UnitHolds,
+// What only names or reads a unit file (Label, Unit, UnitFile, Units, UnitHolds,
 // UnitProgram, UnitPath) asks the service manager nothing and passes through unrecorded.
 // It holds no state of its own and changes no argument and no result
 // (7.7 rule 10).

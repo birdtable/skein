@@ -19,6 +19,7 @@ internal/app/observe
 internal/app/runrecord
 internal/cli/cmd
 internal/engine/host/process
+internal/engine/host/worker
 internal/engine/store
 internal/facts/ledger
 internal/hook

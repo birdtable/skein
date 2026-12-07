@@ -1,0 +1,65 @@
+package spec
+
+import (
+	"context"
+	"maps"
+	"time"
+)
+
+// A Fleet is one project the Engine runs a worker for: its name, its
+// skein.toml by its full path, and the environment its worker runs with,
+// over the Engine's own: what the up that handed it over had, as a watch's
+// own unit carried it before the Engine.
+type Fleet struct {
+	Name string
+	File string
+	Env  map[string]string
+}
+
+// Same is whether f and g are one fleet, as listed: name, file and
+// environment.
+func (f Fleet) Same(g Fleet) bool {
+	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env)
+}
+
+// A FleetList is the fleets the Engine was handed: up --apply --watch hands
+// one over, down takes it back, and the Engine reads it.
+type FleetList interface {
+	// Read is every fleet listed, by name; a list not there is none.
+	Read() ([]Fleet, error)
+	// Hand lists f, or its new file and environment in place of the ones
+	// listed, and is whether the list changed.
+	Hand(ctx context.Context, f Fleet) (bool, error)
+	// Take takes the fleet named name off, and is whether it was on.
+	Take(ctx context.Context, name string) (bool, error)
+}
+
+// Workers is what the Engine runs its workers with: one per fleet Fleets
+// lists, each a process of its own, so a fault in one ends no other.
+type Workers struct {
+	// Program is the worker's program, by its full path, and Args what it
+	// runs a fleet with. Env is a fleet's worker's whole environment.
+	Program string
+	Args    func(Fleet) []string
+	Env     func(Fleet) []string
+	// Log, when not nil, is the file a run's stdout and stderr are appended
+	// to, its folder made, opened for each run and closed after it.
+	Log func(Fleet) (string, error)
+	// Fleets is the list, read again each Every.
+	Fleets func() ([]Fleet, error)
+	Every  time.Duration
+	// Again is how long a fleet's worker that ended waits before it runs
+	// again while the fleet is listed, and Grace how long one being ended
+	// has between the request to stop and the kill.
+	Again, Grace time.Duration
+	// Say is told each start, end and read that failed.
+	Say func(format string, a ...any)
+}
+
+// Engine is the Engine's host half, as cmd/skein wires it: the list of
+// fleets in a state folder, and the run of a worker per fleet until ctx
+// ends.
+type Engine struct {
+	List func(state string) FleetList
+	Run  func(ctx context.Context, w Workers) error
+}

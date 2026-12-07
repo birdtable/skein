@@ -6,9 +6,14 @@ package cmd
 // archived, and every step only a person can take printed as the
 // line to type: the clones, an adopted dir's worktree, trust, and loading
 // the launchd agent. An agent's own folder is not one:
-// the start that needs it makes it. It starts nothing, signs nobody
+// the start that needs it makes it. The view's launchd agent is installed,
+// and the roster's own watch unit from before the Engine is removed, its
+// fleet handed to the Engine, whose unit is installed with it; another
+// project's is said, with the line that moves it. Starting the
+// Engine at boot with nobody logged in is off, and the step that turns it
+// on is said, never taken: no root (R6). It starts no agent, signs nobody
 // in (R6), never writes ~/.claude.json or a config home, and never runs
-// git, launchctl or claude to change anything: trust is a person's.
+// git or claude to change anything: trust is a person's.
 
 import (
 	"bytes"
@@ -20,6 +25,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/hook"
@@ -218,31 +224,15 @@ func cloneOf(home, p string) string {
 	return parts[1] + "/" + parts[2]
 }
 
-// launchdEnv is the launchd agent's environment, as the up that loads it
-// finds it: launchd sources no shell, so a PATH that reaches skein, tmux,
-// claude and every folder on this PATH (node's, ~/.local/bin), HOME, and
-// every XDG_ variable set now, so an isolated watch reads and writes the
-// same folders, and the launcher's and runtime's settings set now
-// (spec.EnvSettings, claude.EnvSettings). Nothing else is carried: a
-// profile's AWS_PROFILE stays the shell's.
+// launchdEnv is a watch's environment, as the up that hands its fleet to
+// the Engine finds it, which the Engine gives that fleet's worker: a login
+// service sources no shell, so a PATH that reaches skein, tmux, claude and
+// every folder on this PATH, HOME, every XDG_ variable, and the launcher's
+// and runtime's settings set now, without which a fleet on a private tmux
+// sees none of its agents (#206). A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
-	env := map[string]string{"PATH": launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program())}
-	if d.Home != "" {
-		env["HOME"] = d.Home
-	}
-	for _, kv := range os.Environ() {
-		if k, v, ok := strings.Cut(kv, "="); ok && strings.HasPrefix(k, "XDG_") && v != "" {
-			env[k] = v
-		}
-	}
-	// The launcher's and the runtime's own settings, as this up has them:
-	// a fleet on a private tmux reaches its sessions only through them, so
-	// a watch without them sees none of its agents (#206).
-	for _, k := range slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings()) {
-		if v := os.Getenv(k); v != "" {
-			env[k] = v
-		}
-	}
+	env := engine.Env(d.Home, os.Environ(), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
+	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program())                //nolint:forbidigo // as above
 	return env
 }
 
@@ -282,8 +272,11 @@ func Setup(o SetupOptions) int {
 		return code
 	}
 	ctx := context.Background()
-	viewFailed := viewUnit(ctx, d) // the view's launchd agent, the plan's first line
-	unread := 0                    // reads of the launcher that failed: a move or sweep left undone
+	viewFailed := viewUnit(ctx, d)                      // the view's launchd agent, the plan's first line
+	if moveOldUnits(ctx, d, f.Project, rosterPath(f)) { // the watch units from before the Engine: its own fleet's handed to it
+		viewFailed++
+	}
+	unread := 0 // reads of the launcher that failed: a move or sweep left undone
 	moves, ml, err := movesOf(ctx, d, t)
 	if err != nil {
 		unread++

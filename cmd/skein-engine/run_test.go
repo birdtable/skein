@@ -3,8 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,7 +18,9 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // syncBuffer is a buffer the program writes to while the test reads it;
@@ -42,12 +48,43 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// skein-engine listens in the engine folder of skein's state folder, says
-// where, and on a stop says so and exits 0, the socket gone; an argument
-// is refused with 2, and nothing listens.
+// own asks the engine at addr to own the fleet name, its roster file, and
+// gives the answer's status.
+func own(t *testing.T, addr, name, file string) int {
+	t.Helper()
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	}
+	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.ContractVersion, name, file)
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+door.OwnPath, strings.NewReader(body))
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var v json.RawMessage
+	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
+		t.Fatalf("own %s: %v", name, err)
+	}
+	if resp.StatusCode != http.StatusOK {
+		t.Logf("own %s: %s", name, v)
+	}
+	return resp.StatusCode
+}
+
+// skein-engine opens the machine's database in skein's state folder,
+// listens in its engine folder, says where, opens a fleet's database there
+// as it owns the fleet, and on a stop says so and exits 0, the socket gone;
+// an argument is refused with 2, and nothing listens. Built without cgo it
+// has no database, and refuses to start with 1, saying why.
 //
 // What it costs when this fails: the engine listens somewhere skein does
-// not look, or a stop leaves a socket behind.
+// not look, keeps its databases somewhere skein does not, or a stop leaves
+// a socket behind.
 func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
@@ -69,6 +106,12 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 		select {
 		case <-said.wrote:
 		case code := <-done:
+			if !hasDatabase {
+				if code != 1 || !strings.Contains(said.String(), "built without cgo") {
+					t.Errorf("without cgo: %d %q", code, said.String())
+				}
+				return
+			}
 			if strings.Contains(said.String(), door.ErrNotHere.Error()) {
 				t.Skip("this system has no Unix socket, and the engine says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
 			}
@@ -80,6 +123,31 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
 	if want := filepath.Join("skein", door.Folder, door.Name); !strings.HasSuffix(addr, want) {
 		t.Errorf("it listens at %s, not under the state folder's %s", addr, want)
+	}
+	d, err := dirs.ReadHere(getenv)
+	if err != nil {
+		t.Fatal(err)
+	}
+	machine, err := d.MachineDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(machine); err != nil {
+		t.Errorf("the machine's database is not open in the state folder: %v", err)
+	}
+	file := filepath.Join(home, "skein.toml")
+	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if code := own(t, addr, "acme", file); code != http.StatusOK {
+		t.Errorf("own acme: %d", code)
+	}
+	fleet, err := d.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(fleet); err != nil {
+		t.Errorf("acme's database is not open in the state folder: %v", err)
 	}
 	cancel()
 	select {

@@ -75,5 +75,5 @@ func downEnd(d paths.Dirs, project string, lock bool) int {
 	if _, _, err := plan.EndWatch(path, endWait); err != nil {
 		return ui.Die("could not stop the watch by its lock: %v", err)
 	}
-	return ui.End(ui.Done(project + "'s watch is down by its lock; " + hostName() + " lists " + watchLabel(project) + " until it answers again or the machine restarts, and " + back))
+	return ui.End(ui.Done(project + "'s watch is down by its lock; " + hostName() + " may list " + oldLabel(project) + " until it answers again or the machine restarts, and " + back))
 }

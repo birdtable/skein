@@ -29,7 +29,8 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd()) // hidden, in no group of help's
+	root.AddCommand(forgeCmd())  // hidden, in no group of help's
+	root.AddCommand(engineCmd()) // hidden, in no group of help's
 }
 
 // stub is a command this build declares and does not do.
@@ -341,23 +342,27 @@ it plans and applies again whenever room may have freed or skein.toml
 changed, reading the file again each round, until ^C, and one watch runs per
 project: a second exits 75 and names the first's pid.
 
-On macOS --watch hands the watch to launchd (#138): it writes the project's
-launchd agent, ~/Library/LaunchAgents/dev.skein.<project>.plist, with this
-shell's PATH and HOME (launchd sources no profile), loads it and returns. The
-watch then runs under launchd at every login and again within a minute if it
-dies, with --log naming watch.log in the project's state folder: the watch
-writes its lines there itself, a new file at midnight and seven kept, and
-launchd keeps the process's own output, a crash trace, in watch.crash.log.
-Run again, it replaces a plist that changed, boots out the label loaded from
-another file, runs the watch again when the binary is newer than it (make
-install, then {up} --apply --watch, is an upgrade), and leaves a loaded,
-unchanged one alone. --foreground runs the watch here instead, as launchd
-does, its lines on this terminal, or in a day log with --log. {down} --apply
-stops it.
+With --watch, under launchd on macOS or systemd's user manager on Linux,
+the watch goes to skein's Engine, one per user on the machine (#138): up
+lists the fleet in the Engine's list, with this shell's PATH, HOME and the
+launcher's and runtime's settings (a login service sources no profile),
+writes the Engine's own unit, which runs {engine} run from this skein, loads
+it and returns. The Engine runs at every login and again if it dies, and
+runs each listed fleet's watch as a worker of its own, so a fault in one
+fleet's watch ends no other's, and a worker that ends runs again within ten
+seconds. The watch writes its lines to watch.log in the project's state
+folder, a new file at midnight and seven kept, and its process's own output,
+a crash trace, goes to watch.crash.log beside it. Run again, it hands the
+fleet over again when its file or settings changed, runs the Engine again
+when the binary is newer than the watch (make install, then {up} --apply
+--watch, is an upgrade), and leaves the rest alone. A project's own watch
+unit from before the Engine is removed as its fleet is handed over.
+--foreground runs the watch here instead, as the Engine does, its lines on
+this terminal, or in a day log with --log. {down} --apply stops it.
 
 An agent stop held down is left down, by the watch too. up --apply, without
 --watch, releases every hold first and starts them; the watch never releases
-one, since launchd restarts it on its own.
+one, since the Engine runs it again on its own.
 
   skein {up}
   skein {up} --apply
@@ -371,7 +376,7 @@ one, since launchd restarts it on its own.
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().BoolVar(&o.Foreground, "foreground", false, "With --watch, run the watch here, not under launchd")
+	c.Flags().BoolVar(&o.Foreground, "foreground", false, "With --watch, run the watch here, not in the Engine")
 	c.Flags().StringVar(&o.Log, "log", "", "With --watch --foreground, write the watch's lines to this file, a new one at midnight and seven kept")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
@@ -424,11 +429,12 @@ Run a command on one from anywhere with --project <name> or SKEIN_PROJECT.
 func downCmd() *cobra.Command {
 	c := withApply(&cobra.Command{
 		Use:   names.Down,
-		Short: "Stop the project's watch under launchd, and keep it from coming back at login",
-		Long: names.Expand(`Boots the project's launchd agent out, which ends its watch, and removes its
-plist from ~/Library/LaunchAgents, so a login does not load it again. It stops
-no agent: {stop} --all stands them down. {up} --apply --watch brings the watch
-back.
+		Short: "Stop the project's watch in the Engine, and keep it from coming back at login",
+		Long: names.Expand(`Takes the project off the Engine's list, which ends its watch, and removes the
+project's own watch unit from before the Engine where there is one. With no
+fleet left, it boots the Engine's unit out and removes it, so a login does
+not load it again. It stops no agent: {stop} --all stands them down. {up}
+--apply --watch brings the watch back.
 
   skein {down}
   skein {down} --apply`),
@@ -970,6 +976,26 @@ func forgeCmd() *cobra.Command {
 			return exitErr(cmd.Forge(cmd.ForgeOptions{Args: args})) // its folders unread, the call still runs (R9)
 		},
 	}
+}
+
+// engineCmd is the Engine, one per user on the machine: hidden, since its
+// login unit runs it and a person never types it yet.
+func engineCmd() *cobra.Command {
+	c := &cobra.Command{
+		Use:    names.Engine,
+		Short:  "The Engine: one per user, a worker for each fleet handed to it",
+		Hidden: true,
+		Args:   cobra.NoArgs,
+	}
+	c.AddCommand(&cobra.Command{
+		Use:   names.Serve,
+		Short: "Run the Engine in the foreground, as its login unit does",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
+		},
+	})
+	return c
 }
 
 func provenCmd() *cobra.Command {

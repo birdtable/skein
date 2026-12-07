@@ -239,7 +239,7 @@ const watchThis = "this"
 // refusal it would make, then the refusal of the dry run itself.
 func dryWatch(d paths.Dirs, o PlanOptions) int {
 	if !watchHere(o.Foreground, "") {
-		con.Info("%s", con.Note("--apply writes its "+watchUnitName()+": "+configHomeLine(launchdEnv(d))))
+		con.Info("%s", con.Note("--apply hands the fleet to the Engine and writes its "+watchUnitName()+": "+configHomeLine(launchdEnv(d))))
 		if why := watchRefusal(d); why != "" && o.WatchBinary != watchThis {
 			con.Info("%s", con.Attn("--apply would refuse: "+why))
 		}

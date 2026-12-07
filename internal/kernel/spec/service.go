@@ -2,15 +2,19 @@ package spec
 
 import "context"
 
-// A Service is the host that brings a project's watch back after a reboot
-// and keeps it running: launchd's user domain
-// on macOS, through go-proc/service. cmd/skein wires one in; the
+// A Service is the host that brings the Engine back after a reboot and
+// keeps it running: launchd's user domain on macOS, systemd's user manager
+// on Linux, through go-proc/service. cmd/skein wires one in; the
 // commands reach it only through this. Its verbs are what they mean on
 // every system, never one tool's words. It runs what its unit says, and the
 // unit half is its own file format: the plist launchd reads, or a systemd
 // unit.
 type Service interface {
-	// Label is project's watch unit as the host addresses it.
+	// EngineLabel is the Engine's unit as the host addresses it: one per
+	// user on the machine, whichever fleets it runs.
+	EngineLabel() string
+	// Label is project's own watch unit from before the Engine, as the host
+	// addresses it: read only to find one and remove it.
 	Label(project string) string
 	// Install writes u's unit where the host reads it at login and has the
 	// host take it: it runs now and at every login. A unit the host holds
@@ -32,6 +36,9 @@ type Service interface {
 	Unit(u ServiceUnit) []byte
 	// UnitFile is where label's unit is written, read at login.
 	UnitFile(label string) (string, error)
+	// Units are the labels of every unit file in the host's own unit
+	// folder, none when the folder is not there.
+	Units() ([]string, error)
 	// UnitHolds is whether the unit at path is body, byte for byte.
 	UnitHolds(path string, body []byte) bool
 	// UnitProgram is the program the unit at path runs.
@@ -63,9 +70,9 @@ type ServiceJob struct {
 	Reason    string // why its last run ended, "" when the host says none
 }
 
-// A ServiceUnit is what a unit says: a project's watch, skein up --apply
-// --watch at login and again if it dies (#138), or, with Socket, the view
-// the host starts when its socket is first asked (A-46, #3559).
+// A ServiceUnit is what a unit says: the Engine, at login and again if it
+// dies, a project's watch from before it, or, with Socket, the view the host
+// starts when its socket is first asked (A-46, #3559).
 type ServiceUnit struct {
 	Label string
 	Skein string // the binary, by its full path

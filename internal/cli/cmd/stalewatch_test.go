@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
@@ -132,28 +131,29 @@ func TestAWatchWhoseBinaryChangedSinceItStartedIsNamed(t *testing.T) {
 	}
 }
 
-// A watch systemd runs records itself as the login service's, as a launchd
-// one does: its unit names it in the watch's environment, and its stale
-// line's step is up --apply --watch, which runs it again.
+// A watch the Engine runs records itself as the login service's, on Linux
+// as on macOS: the Engine names its fleet in the worker's environment, and
+// its stale line's step is up --apply --watch, which runs it again.
 //
-// What it costs when this fails: a stale Linux watch is told to stop where
-// it runs with ^C and start in the foreground, which no terminal holds.
+// What it costs when this fails: a stale watch in the Engine is told to
+// stop where it runs with ^C and start in the foreground, which no terminal
+// holds.
 func TestAWatchSystemdRunsIsGivenTheServiceStep(t *testing.T) {
-	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &systemdHere, true)
 	t.Setenv("XPC_SERVICE_NAME", "")
-	tr, err := config.Load(config.Paths{Roster: p.file})
-	if err != nil {
-		t.Fatal(err)
-	}
-	_, u, err := watchAgent(envDirs(t), tr.Formation)
+	t.Setenv(watchUnitVar, "")
+	_, u, err := engineUnit(envDirs(t))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if u.Env[watchUnitVar] != u.Label {
 		t.Fatalf("the unit's environment does not name it: %v", u.Env)
 	}
-	t.Setenv(watchUnitVar, u.Label)
+	if thisWatch("acme").Service {
+		t.Fatal("a watch no Engine runs records itself as the login service's")
+	}
+	t.Setenv(engineFleetVar, "acme")
 	held := thisWatch("acme")
 	if !held.Service {
 		t.Fatalf("the watch systemd runs records itself as a terminal's: %+v", held)
@@ -220,7 +220,7 @@ func TestUpRunsAgainALaunchdWatchOfAnotherBuild(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = lock.Release() })
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	if flat := strings.Join(strings.Fields(out), " "); code != 0 || !strings.Contains(flat, "kickstart dev.skein.acme the watch runs skein v0.1.6 (ef91c6e), and this is "+thisBuild.String()) {
+	if flat := strings.Join(strings.Fields(out), " "); code != 0 || !strings.Contains(flat, "kickstart dev.skein.engine the watch runs skein v0.1.6 (ef91c6e), and this is "+thisBuild.String()) {
 		t.Errorf("exit %d\n%s", code, out)
 	}
 }

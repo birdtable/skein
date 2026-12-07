@@ -166,7 +166,10 @@ func (h host) run(label string) error {
 }
 
 func (host) Label(project string) string    { return "com.example.skein." + project }
+func (host) EngineLabel() string            { return "com.example.skein.engine" }
 func (host) Unit(u spec.ServiceUnit) []byte { return []byte(u.Label) }
+func (host) Units() ([]string, error)       { return nil, nil }
+
 func (host) UnitFile(label string) (string, error) {
 	return "/Library/LaunchAgents/" + label + ".plist", nil
 }

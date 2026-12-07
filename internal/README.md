@@ -49,7 +49,8 @@ If you're looking for something, start here.
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
-                 waiting at once in one transaction, a failed write failing alone
+                 waiting at once in one transaction, a failed write failing alone. fleet.go
+                 puts and reads a fleet's Orchestrator, queue and timers rows through it
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
@@ -181,8 +182,10 @@ same session.
                  skein's state folder's engine/, private (0700, the socket 0600), through
                  go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
-                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the door,
-                 say where it listens, answer until stopped, and Fleets, the Keeper, in memory
+                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the
+                 machine's database and the door, say where it listens, answer until stopped,
+                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
+                 its database open (Databases, which the program hands in from engine/store)
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

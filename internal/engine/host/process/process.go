@@ -1,11 +1,14 @@
-// Package process is skein-engine's life: it opens the engine's door, says
-// where it listens, answers until it is told to stop, and stops cleanly,
-// the socket removed. Fleets, the fleets it owns, are held in memory, so a
-// new process owns none.
+// Package process is skein-engine's life: it opens the machine's
+// database, opens the engine's door, says where it listens, answers until
+// it is told to stop, and stops cleanly, the socket removed and every
+// database closed. Fleets, the fleets it owns, are held in memory, so a new
+// process owns none, and each fleet it owns has its database open.
 package process
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
@@ -19,17 +22,32 @@ type Config struct {
 	Listening func(addr string)
 	// Now is the clock a fleet is owned from; time.Now when nil.
 	Now func() time.Time
+	// Databases opens the machine's database and each owned fleet's; nil
+	// opens none.
+	Databases Databases
 }
 
-// Run opens the door in c.Folder and answers on it until ctx ends, then
-// closes it. It returns nil after a clean stop, and the door's refusal when
-// it could not open.
-func Run(ctx context.Context, c Config) error {
+// Run opens the machine's database, then the door in c.Folder, and answers
+// on it until ctx ends; then it closes the door, each owned fleet's
+// database and the machine's. It returns nil after a clean stop, and the
+// refusal when the machine's database or the door could not open, before
+// it listens.
+func Run(ctx context.Context, c Config) (err error) {
 	now := c.Now
 	if now == nil {
 		now = time.Now
 	}
-	d, err := door.Open(ctx, c.Folder, NewFleets(now))
+	fl := NewFleets(now)
+	if c.Databases != nil {
+		m, merr := c.Databases.Machine(ctx)
+		if merr != nil {
+			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
+		}
+		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+		defer func() { err = errors.Join(err, fl.closeAll()) }()
+	}
+	d, err := door.Open(ctx, c.Folder, fl)
 	if err != nil {
 		return err
 	}

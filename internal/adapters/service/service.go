@@ -1,9 +1,10 @@
-// Package service is the Service (spec.Service): the watch as
-// a login service through go-proc/service, this package being its one
-// importer in skein, which runs the system's tool through Exec and writes
-// the unit skein renders: the plist launchd loads on macOS, the systemd
-// user unit on Linux. up --apply --watch installs its project's unit, down
-// removes it, doctor reads its state. Under go test only the fakes that
+// Package service is the Service (spec.Service): the Engine as a login
+// service through go-proc/service, this package being its one importer in
+// skein, which runs the system's tool through Exec and writes the unit skein
+// renders: the plist launchd loads on macOS, the systemd user unit on Linux.
+// up --apply --watch installs the Engine's one unit, down removes it with
+// the last fleet, doctor reads its state, and each removes a project's own
+// watch unit from before the Engine. Under go test only the fakes that
 // SKEIN_LAUNCHCTL and SKEIN_SYSTEMCTL name run.
 package service
 
@@ -11,10 +12,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,9 +43,19 @@ func New() Host { return Host{Run: Exec, GOOS: runtime.GOOS} } //nolint:forbidig
 // linux is whether h writes systemd user units.
 func (h Host) linux() bool { return h.GOOS == "linux" }
 
-// Label is project's watch as the system names it: dev.skein.<project> to
-// launchd, skein-watch-<project>.service to systemd (go-proc/service takes
-// no '@', so it is no template's instance).
+// EngineLabel is the Engine's one unit as the system names it, one per
+// user: dev.skein.engine to launchd, skein-engine.service to systemd.
+func (h Host) EngineLabel() string {
+	if h.linux() {
+		return "skein-engine.service"
+	}
+	return "dev.skein.engine"
+}
+
+// Label is project's own watch unit from before the Engine, as the system
+// names it: dev.skein.<project> to launchd, skein-watch-<project>.service
+// to systemd (go-proc/service takes no '@', so it is no template's
+// instance). It is read only to find one and remove it.
 func (h Host) Label(project string) string {
 	if h.linux() {
 		return "skein-watch-" + project + ".service"
@@ -65,6 +78,34 @@ func (h Host) UnitFile(label string) (string, error) {
 		return filepath.Join(dirs[0], label), nil
 	}
 	return filepath.Join(dirs[0], label+".plist"), nil
+}
+
+// Units are the labels of every unit file in the user's unit folder, by
+// UnitFile's naming, none when the folder is not there.
+func (h Host) Units() ([]string, error) {
+	path, err := h.UnitFile(h.EngineLabel())
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if !h.linux() {
+			var ok bool
+			if name, ok = strings.CutSuffix(name, ".plist"); !ok {
+				continue
+			}
+		}
+		out = append(out, name)
+	}
+	return out, nil
 }
 
 // Unit is u's unit file as the system reads it.
@@ -145,7 +186,7 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(l), 0o700); err != nil {
-			return fmt.Errorf("the watch's log folder: %w", err)
+			return fmt.Errorf("the unit's log folder: %w", err)
 		}
 	}
 	return gp.Install(ctx, p, h.Run)

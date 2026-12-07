@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -12,11 +11,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// On Linux up --apply --watch writes its project's systemd
-// user unit, has systemctl --user enable and start it, says the linger step
-// for a person, and returns; doctor reads it as running; down disables it
-// and deletes the unit. With no systemd user session, up says so in one
-// line with the step and ends failed, and writes nothing.
+// On Linux up --apply --watch hands the fleet to the Engine, writes the
+// Engine's systemd user unit, has systemctl --user enable and start it,
+// says the linger step for a person, and returns; doctor reads the Engine
+// as running the fleet's watch; down takes the fleet back and, with none
+// left, disables the Engine and deletes its unit. With no systemd user
+// session, up says so in one line with the step and ends failed, and
+// writes nothing: neither the unit nor the Engine's list.
 //
 // What it costs when this fails: a Linux watch that dies stays dead and a
 // reboot brings none back, or up fails half-way where systemd can't run.
@@ -35,41 +36,47 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	}
 	swap(t, &skeinPath, func() string { return bin })
 	t.Setenv("PATH", "/usr/bin:/bin")
-	unit := filepath.Join(cfg, "systemd", "user", "skein-watch-acme.service")
+	unit := filepath.Join(cfg, "systemd", "user", "skein-engine.service")
+	up := func() (string, int) {
+		t.Helper()
+		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+		return strings.Join(strings.Fields(out), " "), code
+	}
 
 	dryRun(t, true)
-	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	if !strings.Contains(out, "--apply writes its systemd user unit") || strings.Contains(out, "launchd") || exists(unit) {
-		t.Fatalf("a dry up --watch on Linux names launchd, or wrote the unit:\n%s", out)
+	if out, _ := up(); !strings.Contains(out, "--apply hands the fleet to the Engine and writes its systemd user unit") ||
+		strings.Contains(out, "launchd") || exists(unit) || len(handed(t)) != 0 {
+		t.Fatalf("a dry up --watch on Linux names launchd, or wrote the unit or the list:\n%s", out)
 	}
 	con.SetDryRun(false)
 
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "1")
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	if code != ending.Code(ending.Failed) || !strings.Contains(strings.Join(strings.Fields(out), " "), "with no systemd user session") || exists(unit) {
-		t.Fatalf("no user session: exit %d\n%s", code, out)
+	if out, code := up(); code != ending.Code(ending.Failed) || !strings.Contains(out, "with no systemd user session") || exists(unit) || len(handed(t)) != 0 {
+		t.Fatalf("no user session: exit %d, the list %v\n%s", code, handed(t), out)
 	}
 	t.Setenv("SKEIN_FAKE_SYSTEMCTL_FAULT", "")
 
-	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
-	flat := strings.Join(strings.Fields(out), " ")
-	for _, want := range []string{"load skein-watch-acme.service", "runs under systemd", "loginctl enable-linger you"} {
-		if code != 0 || !strings.Contains(flat, want) {
+	out, code := up()
+	for _, want := range []string{"hand acme to the Engine", "load skein-engine.service", "runs in the Engine's worker under systemd", "loginctl enable-linger you"} {
+		if code != 0 || !strings.Contains(out, want) {
 			t.Errorf("up --apply --watch lacks %q: exit %d\n%s", want, code, out)
 		}
 	}
-	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), "--watch --foreground --file") ||
-		!strings.Contains(string(b), watchUnitVar+"=skein-watch-acme.service") {
+	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), " engine run\n") ||
+		!strings.Contains(string(b), watchUnitVar+"=skein-engine.service") {
 		t.Fatalf("the unit: %v\n%s", err, b)
 	}
-	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-watch-acme.service is running") {
+	if got := handed(t); len(got) != 1 || got[0].Name != "acme" {
+		t.Errorf("the Engine's list: %v", got)
+	}
+	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); !strings.Contains(w, "skein-engine.service is running acme's watch") {
 		t.Errorf("doctor: %s", w)
 	}
 	out, code = capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) })
-	if code != 0 || exists(unit) {
-		t.Fatalf("down: exit %d\n%s", code, out)
+	if code != 0 || exists(unit) || len(handed(t)) != 0 {
+		t.Fatalf("down: exit %d, the list %v\n%s", code, handed(t), out)
 	}
-	if j, _ := launchd().State(context.Background(), "skein-watch-acme.service"); j.Installed {
-		t.Errorf("down left the unit installed: %+v", j)
+	if j, _ := launchd().State(t.Context(), "skein-engine.service"); j.Installed {
+		t.Errorf("down left the Engine installed: %+v", j)
 	}
 }
