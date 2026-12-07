@@ -38,8 +38,9 @@ type Client struct {
 }
 
 var (
-	_ spec.EngineDoor = Client{}
-	_ spec.EngineRows = Client{}
+	_ spec.EngineDoor  = Client{}
+	_ spec.EngineRows  = Client{}
+	_ spec.EngineReads = Client{}
 )
 
 // At is the client of the engine whose state folder is state.
@@ -93,6 +94,28 @@ func (c Client) SeeAgent(ctx context.Context, project, machine, agent string, at
 	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent, At: at})
 }
 
+// AgentStates are the fleet project's agent_state rows, by agent, as the
+// engine has committed them: spec.ErrEngineNotOwned when it does not own
+// the fleet.
+func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
+	body, err := json.Marshal(spec.EngineAgentsAsk{Contract: spec.ContractVersion, Project: project})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineAgents
+	if err := c.call(ctx, http.MethodPost, spec.EngineAgentsPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	out := make([]spec.AgentState, 0, len(got.Rows))
+	for _, r := range got.Rows {
+		out = append(out, r.Row())
+	}
+	return out, nil
+}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
@@ -144,7 +167,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 		}
 		switch {
-		case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
+		case (path == spec.EngineLetGoPath || path == spec.EngineAgentsPath) && resp.StatusCode == http.StatusNotFound:
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)

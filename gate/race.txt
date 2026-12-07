@@ -17,6 +17,7 @@ internal/app/doctor
 internal/app/edges
 internal/app/observe
 internal/app/runrecord
+internal/app/statusread
 internal/cli/cmd
 internal/engine/host/process
 internal/engine/host/worker

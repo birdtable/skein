@@ -7,8 +7,9 @@ import (
 )
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers: the last
-// two are the writes of an owned fleet's rows.
+// skein's state folder, and the paths of the calls it answers: the
+// agent-state and seen paths are the writes of an owned fleet's rows, and
+// the agents path their read.
 const (
 	EngineSocketFolder   = "engine"
 	EngineSocketName     = "engine.sock"
@@ -18,6 +19,7 @@ const (
 	EngineLetGoPath      = "/let-go"
 	EngineAgentStatePath = "/agent-state"
 	EngineSeenPath       = "/seen"
+	EngineAgentsPath     = "/agents"
 )
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
@@ -129,4 +131,36 @@ type EngineSeen struct {
 // EngineDone answers a write the engine has committed.
 type EngineDone struct {
 	Contract int `json:"contract"`
+}
+
+// EngineAgentsAsk asks for the agent_state rows of the fleet Project, one
+// the engine owns.
+type EngineAgentsAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineAgents answers it: the fleet's agent_state rows as they have
+// committed, by agent, empty where it has none.
+type EngineAgents struct {
+	Contract int                `json:"contract"`
+	Rows     []EngineAgentState `json:"rows"`
+}
+
+// AgentStates is a's rows as the read answers them.
+func AgentStates(a []AgentState) EngineAgents {
+	out := EngineAgents{Contract: ContractVersion, Rows: make([]EngineAgentState, 0, len(a))}
+	for _, r := range a {
+		out.Rows = append(out.Rows, EngineAgentState{Contract: ContractVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
+			State: r.State, Session: r.Session, Launcher: r.Launcher, Since: r.Since, Seen: r.Seen, Wake: r.Wake})
+	}
+	return out
+}
+
+// EngineReads are the reads of a fleet's rows from skein-engine's socket.
+// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// that does not answer is ErrEngineDown, a fleet it does not own
+// ErrEngineNotOwned.
+type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
+	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 }
