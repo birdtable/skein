@@ -51,3 +51,22 @@ func TestCheckRefusesFloorsPastTheDerivedCap(t *testing.T) { //nolint:parallelte
 		t.Errorf("exit %d:\n%s", code, out)
 	}
 }
+
+// capOneRoster is acme with a cap of one and two builders.
+const capOneRoster = `project = "acme"
+skein = "0.1"
+launcher = "tmux"
+cap = 1
+
+[[agent]]
+name     = "builder"
+role     = "builder"
+repo     = "me/acme"
+worktree = "builder"
+
+[[agent]]
+name     = "tester"
+role     = "builder"
+repo     = "me/acme"
+worktree = "tester"
+`

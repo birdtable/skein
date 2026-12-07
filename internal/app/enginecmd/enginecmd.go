@@ -26,7 +26,8 @@ type Handed int
 
 const (
 	// NoWorker is a Command with no Engine running to take it, its error
-	// spec.ErrEngineDown: the command applies its own round.
+	// spec.ErrEngineDown: a person's command starts the Engine and hands it
+	// again, and refuses where it can't be started.
 	NoWorker Handed = iota
 	// Untaken is a Command an Engine that answered took nothing of, its
 	// error ErrUntaken with why: the command refuses.
@@ -42,8 +43,7 @@ const (
 type Told int
 
 const (
-	// Taken is a Command the Engine holds: the command lets go of what the
-	// worker needs to apply it, its round lock.
+	// Taken is a Command the Engine holds: a worker applies it.
 	Taken Told = iota
 	// Applying is a Command still unanswered past spec.EngineCommandBound,
 	// by when one no worker took is answered not taken: a worker applies it.
@@ -172,6 +172,12 @@ func Outcome(told []any, code int) spec.EngineApplied {
 		out.Actions = append(out.Actions, act)
 	}
 	return out
+}
+
+// Queue is whether x is an agent the worker's apply queued, which Outcome
+// reports as refused.
+func Queue(x spec.EngineAction) bool {
+	return strings.HasPrefix(x.Action, ledger.Queued+" ")
 }
 
 // Nudged is a release's nudge that was made. It and the two below are lines

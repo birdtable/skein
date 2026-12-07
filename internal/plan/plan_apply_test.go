@@ -407,3 +407,25 @@ func TestApplyTrustsTheDirectoriesItAddsBeforeTheStart(t *testing.T) {
 		t.Errorf("a refused write: %+v, calls %v", res, x.l.Calls)
 	}
 }
+
+// A dry run whose --apply starts the Engine, which keeps the ledger, plans
+// each start as waiting for it: never refused for a ledger it has not read
+// yet, never counted as a start. Without the Engine to come, the unread
+// ledger refuses each start.
+//
+// What it costs when this fails: a dry up on a machine whose Engine is down
+// says builder is refused, or would start, where --apply checks it only
+// once the Engine answers.
+func TestADryRunsStartWaitsForTheEngineThatKeepsTheLedger(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := World{Project: "acme", Agents: []Agent{agent("b1", "builder", "", "", 1, 0)}, NoLedger: "skein-engine does not answer on its socket"}
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "refused b1" || p.Actions[0].Reason != "the ledger is unread: skein-engine does not answer on its socket" {
+		t.Errorf("no Engine to come: %s %+v", actions(p), p.Actions)
+	}
+	w.LedgerLater = true
+	p := Make(ctx, w, guards(5), t0)
+	if actions(p) != "wait b1" || p.Count(Start) != 0 || p.Actions[0].Code != ending.Code(ending.Refused) || !strings.Contains(p.Actions[0].Reason, "checked once the Engine answers") {
+		t.Errorf("the Engine to come: %s %+v", actions(p), p.Actions)
+	}
+}
