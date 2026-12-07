@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
+	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/index"
@@ -59,6 +60,8 @@ func TestMain(m *testing.M) {
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in (#781)
 	Service = service.New()
+	// the Engine's list and workers, as wire_engine.go hands them in
+	Engine = spec.Engine{List: worker.At, Run: worker.Run}
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)

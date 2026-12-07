@@ -185,7 +185,7 @@ terminal and it offers them.
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
-| `skein down` | stop the project's watch under launchd, or its systemd user unit on Linux, so it does not come back at login; stops no agent |
+| `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; stops no agent |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -417,7 +417,7 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## Systems
 
-macOS and Linux. Windows is not supported. The launchd agent is macOS only.
+macOS and Linux. Windows is not supported. The launchd agents are macOS only; on Linux the Engine is a systemd user unit.
 
 ## Stability
 

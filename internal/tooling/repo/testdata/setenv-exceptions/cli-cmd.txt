@@ -113,6 +113,8 @@ launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #394
 launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
 launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
 launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
+launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself engineFleetVar: the Engine names its worker's fleet in the worker's environment, which underService reads as the binary does
+launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself engineFleetVar: the Engine names its worker's fleet in the worker's environment, which underService reads as the binary does
 launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by #3875, #3939, #3949
@@ -153,6 +155,7 @@ screens_test.go acme XDG_STATE_HOME: held by #3939
 send_test.go TestASendToAnotherProjectsAgentNamesItsLead SKEIN_AGENT: a later group
 stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep XPC_SERVICE_NAME: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
 stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep watchUnitVar: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
+stalewatch_test.go TestAWatchSystemdRunsIsGivenTheServiceStep engineFleetVar: the Engine names its worker's fleet in the worker's environment, which thisWatch reads as the binary does
 stalewatch_test.go TestUpRunsAgainALaunchdWatchOfAnotherBuild PATH: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes FAKE_CLAUDE_MODE: a later group
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes CLAUDE_CONFIG_DIR: a later group

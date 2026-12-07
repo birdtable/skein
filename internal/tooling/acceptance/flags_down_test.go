@@ -10,9 +10,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// downMachine is a tidy fleet up under launchd: the plist written, the fake
-// launchctl holding the watch loaded, and the fake tmux holding the session
-// of every agent the up started.
+// downMachine is a tidy fleet up and handed to the Engine under launchd:
+// the Engine's plist written, the fake launchctl holding it loaded, and the
+// fake tmux holding the session of every agent the up started.
 func downMachine(t *testing.T) (map[string]string, func(args ...string) string, string) {
 	t.Helper()
 	_, env, run := fleetMachine(t)
@@ -26,7 +26,7 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
-	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.tidy.plist")
+	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
 	if _, err := os.Stat(plist); err != nil {
 		t.Fatalf("no plist to take down: %v", err)
 	}
@@ -37,9 +37,10 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	return env, runOut, plist
 }
 
-// A dry run of down says what it would unload and remove and changes
-// nothing: the plist stays, launchctl is not called to boot anything out,
-// and the folder the plists live in is as it was (R1).
+// A dry run of down says it would take the fleet off the Engine and unload
+// the Engine, the last fleet gone, and changes nothing: the plist stays,
+// launchctl is not called to boot anything out, the folder the plists live
+// in is as it was, and the Engine's list still names the fleet (R1).
 //
 // What it costs when this fails: a person who looks at down's plan loses
 // the watch, and with it every restart after a reboot.
@@ -50,8 +51,13 @@ func TestADryDownLeavesTheWatchAndItsPlist(t *testing.T) {
 	}
 	env, run, plist := downMachine(t)
 	before := tree(t, filepath.Join(clitest.Home(t), "Library", "LaunchAgents"))
-	out := run("down")
-	for _, want := range []string{"would unload", "dev.skein.tidy", "would remove", "dry run, nothing booted out", "down --apply"} {
+	list := filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "fleets.json")
+	listed, err := os.ReadFile(list)
+	if err != nil || !strings.Contains(string(listed), `"tidy": {`) {
+		t.Fatalf("up --apply --watch did not hand tidy to the Engine: %v\n%s", err, listed)
+	}
+	out := strings.Join(strings.Fields(run("down")), " ")
+	for _, want := range []string{"would take tidy off the Engine", "would unload", "dev.skein.engine", "dry run, nothing booted out", "down --apply"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("down's dry run does not say %q:\n%s", want, out)
 		}
@@ -70,10 +76,14 @@ func TestADryDownLeavesTheWatchAndItsPlist(t *testing.T) {
 	if b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")); strings.Contains(string(b), "bootout") {
 		t.Errorf("a dry run booted the watch out:\n%s", b)
 	}
+	if after, _ := os.ReadFile(list); string(after) != string(listed) {
+		t.Errorf("a dry run changed the Engine's list:\n%s", after)
+	}
 }
 
-// down --apply boots the watch out and removes the plist, a second one says
-// nothing is loaded and exits as clean, and neither touches an agent: the
+// down --apply takes the fleet off the Engine, and with no fleet left boots
+// the Engine out and removes its plist; a second one says nothing is handed
+// or loaded and exits as clean, and neither touches an agent: the
 // fake tmux is called no more than before the first (R3: stop --all stands
 // the agents down).
 //
@@ -106,7 +116,7 @@ func TestDownAppliedBootsTheWatchOutAndStopsNoAgent(t *testing.T) {
 	}
 
 	again := run("down", "--apply")
-	if !strings.HasPrefix(again, "0|") || !strings.Contains(again, "dev.skein.tidy is not loaded") {
+	if !strings.HasPrefix(again, "0|") || !strings.Contains(strings.Join(strings.Fields(again), " "), "tidy is not handed to the Engine, and no unit of its own is loaded") {
 		t.Errorf("a second down --apply: want exit 0 and that nothing is loaded:\n%s", again)
 	}
 	if after := calls(t, env); after != sessions {
@@ -114,8 +124,9 @@ func TestDownAppliedBootsTheWatchOutAndStopsNoAgent(t *testing.T) {
 	}
 }
 
-// On Linux the watch is a systemd user unit: with none installed,
-// down says so and exits 0 without touching anything.
+// On Linux the Engine is a systemd user unit: with no fleet handed to it
+// and no unit of the project's own, down says so and exits 0 without
+// touching anything.
 //
 // What it costs when this fails: a Linux box's down fails a script that
 // runs it everywhere, or stops an agent.
@@ -129,7 +140,7 @@ func TestDownWithNoUnitOnLinuxSaysSo(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("down", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "skein-watch-tidy.service is not loaded") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "tidy is not handed to the Engine, and no unit of its own is loaded") {
 		t.Errorf("down --apply off macOS: exit %d:\n%s", r.Code, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {

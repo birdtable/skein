@@ -1,9 +1,10 @@
-// Package service is the Service (spec.Service): the watch as
-// a login service through go-proc/service, this package being its one
-// importer in skein, which runs the system's tool through Exec and writes
-// the unit skein renders: the plist launchd loads on macOS, the systemd
-// user unit on Linux. up --apply --watch installs its project's unit, down
-// removes it, doctor reads its state. Under go test only the fakes that
+// Package service is the Service (spec.Service): the Engine as a login
+// service through go-proc/service, this package being its one importer in
+// skein, which runs the system's tool through Exec and writes the unit skein
+// renders: the plist launchd loads on macOS, the systemd user unit on Linux.
+// up --apply --watch installs the Engine's one unit, down removes it with
+// the last fleet, doctor reads its state, and each removes a project's own
+// watch unit from before the Engine. Under go test only the fakes that
 // SKEIN_LAUNCHCTL and SKEIN_SYSTEMCTL name run.
 package service
 
@@ -51,9 +52,10 @@ func (h Host) EngineLabel() string {
 	return "dev.skein.engine"
 }
 
-// Label is project's watch as the system names it: dev.skein.<project> to
-// launchd, skein-watch-<project>.service to systemd (go-proc/service takes
-// no '@', so it is no template's instance).
+// Label is project's own watch unit from before the Engine, as the system
+// names it: dev.skein.<project> to launchd, skein-watch-<project>.service
+// to systemd (go-proc/service takes no '@', so it is no template's
+// instance). It is read only to find one and remove it.
 func (h Host) Label(project string) string {
 	if h.linux() {
 		return "skein-watch-" + project + ".service"
@@ -184,7 +186,7 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 			continue
 		}
 		if err := os.MkdirAll(filepath.Dir(l), 0o700); err != nil {
-			return fmt.Errorf("the watch's log folder: %w", err)
+			return fmt.Errorf("the unit's log folder: %w", err)
 		}
 	}
 	return gp.Install(ctx, p, h.Run)

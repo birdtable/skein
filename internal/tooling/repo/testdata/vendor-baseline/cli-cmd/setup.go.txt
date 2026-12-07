@@ -1,1 +1,1 @@
-internal/cli/cmd/setup.go 7
+internal/cli/cmd/setup.go 6

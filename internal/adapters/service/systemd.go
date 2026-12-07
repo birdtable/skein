@@ -1,8 +1,8 @@
 package service
 
-// The unit half of the Service on Linux: the systemd user unit that runs a
-// project's watch, which go-proc/service writes to the user's systemd
-// folder and has systemctl --user enable and start.
+// The unit half of the Service on Linux: the systemd user unit that runs
+// the Engine, which go-proc/service writes to the user's systemd folder and
+// has systemctl --user enable and start.
 
 import (
 	"bufio"
@@ -17,17 +17,23 @@ import (
 )
 
 // unitMarker is the line every unit skein writes starts with: skein edits
-// and removes no unit file of a watch's name without it.
-const unitMarker = "# Written by skein for a project's watch: skein edits and removes no unit without this line."
+// and removes no unit file of its names without it, or without
+// watchMarker, the line a project's own watch unit from before the Engine
+// starts with.
+const (
+	unitMarker  = "# Written by skein: skein edits and removes no unit without this line."
+	watchMarker = "# Written by skein for a project's watch: skein edits and removes no unit without this line."
+)
 
 // systemdRestartSec is how many seconds systemd waits before it runs a
-// watch that died again, as the plist's ThrottleInterval.
+// unit that died again, as the plist's ThrottleInterval.
 const systemdRestartSec = "60"
 
-// systemdUnit is a's systemd user unit: skein up --apply --watch in the
-// foreground at login, and again whenever it exits non-zero or dies
-// (Restart=on-failure), its output appended to a.Log. A watch
-// exits 0 only when stopped on purpose, so a stopped one stays stopped.
+// systemdUnit is a's systemd user unit: skein with a.Args, the Engine, at
+// login, and again whenever it exits non-zero or dies (Restart=on-failure),
+// its output appended to a.Log. The Engine exits 0 only when stopped on
+// purpose, so a stopped one stays stopped; with no Args it is a project's
+// watch, as units were before the Engine.
 // A user unit keeps running after logout only with lingering, which is the
 // person's to turn on: skein says the step and never runs it.
 func systemdUnit(a spec.ServiceUnit) []byte {
@@ -37,10 +43,13 @@ func systemdUnit(a spec.ServiceUnit) []byte {
 	raw := func(s string) string { return strings.ReplaceAll(s, "%", "%%") }
 	var b bytes.Buffer
 	b.WriteString(unitMarker + "\n")
-	fmt.Fprintf(&b, "[Unit]\nDescription=skein watch, %s\n\n[Service]\nType=simple\n", raw(a.Label))
+	fmt.Fprintf(&b, "[Unit]\nDescription=skein, %s\n\n[Service]\nType=simple\n", raw(a.Label))
 	fmt.Fprintf(&b, "WorkingDirectory=%s\n", raw(a.Dir))
-	args := []string{q(a.Skein)}
-	for _, s := range watchArgs(a) {
+	args, rest := []string{q(a.Skein)}, a.Args
+	if len(rest) == 0 {
+		rest = watchArgs(a)
+	}
+	for _, s := range rest {
 		args = append(args, q(s))
 	}
 	fmt.Fprintf(&b, "ExecStart=%s\n", strings.Join(args, " "))
@@ -93,8 +102,8 @@ func watchArgs(a spec.ServiceUnit) []string {
 }
 
 // written is whether body is a unit skein wrote: its first line is the
-// marker.
+// marker, or a project's watch unit's from before the Engine.
 func written(body []byte) bool {
 	first, _, _ := bytes.Cut(body, []byte("\n"))
-	return string(first) == unitMarker
+	return string(first) == unitMarker || string(first) == watchMarker
 }

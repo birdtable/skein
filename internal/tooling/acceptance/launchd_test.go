@@ -10,13 +10,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// #138, through the binary: up --apply --watch on macOS writes the
-// project's launchd agent and loads it through launchctl, here the fake,
-// and returns 0; doctor no longer says the watch is not installed; down
-// --apply boots it out and takes the plist away.
+// #138, through the binary: up --apply --watch on macOS hands the fleet to
+// the Engine, writes the Engine's launchd agent and loads it through
+// launchctl, here the fake, and returns 0; doctor no longer says the fleet
+// is not handed over; down --apply, the last fleet gone, boots the Engine
+// out and takes the plist away.
 //
 // What it costs when this fails: after a reboot no watch comes back, and
 // nothing wakes or restarts an agent until a person starts one by hand.
@@ -30,17 +32,17 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.tidy.plist")
-	if r := run("doctor"); !strings.Contains(r.Out(), "dev.skein.tidy is not installed") {
+	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
+	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
 		t.Errorf("doctor before: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs under launchd") {
+	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
 		t.Fatalf("up --apply --watch: exit %d:\n%s", r.Code, r.Out())
 	}
 	if _, err := os.Stat(plist); err != nil {
 		t.Fatalf("no plist: %v", err)
 	}
-	if r := run("doctor"); strings.Contains(r.Out(), "dev.skein.tidy is not installed") {
+	if r := run("doctor"); strings.Contains(r.Out(), "tidy is not handed to the Engine") {
 		t.Errorf("doctor after: exit %d:\n%s", r.Code, r.Out())
 	}
 	if r := run("down", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "watch is down") {
@@ -76,14 +78,15 @@ func plistEnv(plist string) []string {
 }
 
 // #206, e2e on #164's live case: a fleet on a tmux of its own (SKEIN_TMUX,
-// here the fake) hands its watch to launchd, and the watch, run as launchd
-// runs it, with the plist's environment and nothing else, in the plist's
-// folder, starts its agent through that tmux. The plist carried PATH, HOME
-// and XDG_ only, and a WorkingDirectory of ".", so the watch saw none of
-// the fleet's sessions and started nothing.
+// here the fake) is handed to the Engine, and the Engine, run as launchd
+// runs it, with its plist's environment and nothing else, in its plist's
+// folder, runs the fleet's worker in the roster's folder with the settings
+// the up that handed it over had, which starts its agent through that tmux.
+// A watch with PATH, HOME and XDG_ only, in ".", saw none of the fleet's
+// sessions and started nothing.
 //
-// What it costs when this fails: after a reboot the watch runs and its
-// agents don't, on any fleet off tmux's default server.
+// What it costs when this fails: after a reboot the Engine runs and the
+// fleet's agents don't, on any fleet off tmux's default server.
 func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	t.Parallel()
 	if goruntime.GOOS != "darwin" {
@@ -91,6 +94,7 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	}
 	dir, env, run := fleetMachine(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
+	root := filepath.Dir(env["SKEIN_FAKE_LAUNCHCTL_DIR"]) // every folder of this test's
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -98,27 +102,29 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs under launchd") {
+	if r := run("up", "--apply", "--watch"); r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
 		t.Fatalf("up --apply --watch: exit %d:\n%s", r.Code, r.Out())
 	}
-	b, err := os.ReadFile(filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.tidy.plist"))
+	b, err := os.ReadFile(filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	plist := string(b)
-	folder, _ := filepath.EvalSymlinks(dir)
-	if wd := plistString(plist, "WorkingDirectory"); wd != folder {
-		t.Errorf("WorkingDirectory %q, want the roster's folder %s", wd, folder)
+	listed, err := worker.Read(worker.ListFile(filepath.Join(env["XDG_STATE_HOME"], "skein")))
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("the Engine's list: %v %v", listed, err)
 	}
-	carried := map[string]string{}
-	for _, kv := range plistEnv(plist) {
-		k, v, _ := strings.Cut(kv, "=")
-		carried[k] = v
+	folder, _ := filepath.EvalSymlinks(dir)
+	if f := listed[0]; f.Name != "tidy" || filepath.Dir(f.File) != folder {
+		t.Errorf("the Engine's list names %+v, want tidy in the roster's folder %s", f, folder)
 	}
 	// Without SKEIN_TMUX the watch would run the machine's tmux: never in a test.
 	for k, want := range map[string]string{"SKEIN_TMUX": env["SKEIN_TMUX"], "SKEIN_CLAUDE": clitest.Claude(t), "CLAUDE_CONFIG_DIR": env["CLAUDE_CONFIG_DIR"]} {
-		if carried[k] != want {
-			t.Fatalf("the plist carries %s=%q, the fleet started with %q:\n%s", k, carried[k], want, plist)
+		if got := listed[0].Env[k]; got != want {
+			t.Fatalf("the fleet is handed with %s=%q, the up had %q: %v", k, got, want, listed[0].Env)
+		}
+		if strings.Contains(plist, "<key>"+k+"</key>") {
+			t.Errorf("the Engine's plist carries the fleet's %s:\n%s", k, plist)
 		}
 	}
 
@@ -131,26 +137,63 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	// folders, which are the test's, not skein's
 	c := exec.Command(clitest.Binary(t), argv[1:]...) //nolint:gosec,noctx // the plist's own line, stopped below
 	c.Dir = plistString(plist, "WorkingDirectory")
-	c.Env = append(plistEnv(plist), "XPC_SERVICE_NAME=dev.skein.tidy", "NO_COLOR=1",
+	c.Env = append(plistEnv(plist), "XPC_SERVICE_NAME=dev.skein.engine", "NO_COLOR=1",
 		"SKEIN_FAKE_TMUX_DIR="+env["SKEIN_FAKE_TMUX_DIR"], "SKEIN_CSWAP_DIR="+filepath.Join(t.TempDir(), "no-switcher"))
 	var out strings.Builder
 	c.Stdout, c.Stderr = &out, &out
 	if err := c.Start(); err != nil {
 		t.Fatal(err)
 	}
-	defer func() { _ = c.Process.Signal(os.Interrupt); _ = c.Wait() }()
+	defer settle(t, c, root, &out)
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {
-		if strings.Contains(calls(t, env), "new-session") {
+		// the session whole, its entry in the config home's list, so the
+		// Engine's end cuts no fake tmux off mid-write in the test's folders
+		if agents, _ := os.ReadFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json")); strings.Contains(calls(t, env), "new-session") && strings.Contains(string(agents), `"sessionId"`) {
 			return
 		}
 	}
-	t.Errorf("the watch launchd runs started no agent:\n%s\n%s", out.String(), calls(t, env))
+	crash, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.crash.log"))
+	t.Errorf("the Engine launchd runs started no agent:\n%s\n%s\n%s", out.String(), crash, calls(t, env))
 }
 
-// #206: a login item outlives the shell that wrote it, so up --watch says
-// which Claude config home its watch will run with, in its dry run and
-// where --apply writes the plist: CLAUDE_CONFIG_DIR as this shell has it,
-// or the default home, and then the plist carries no CLAUDE_CONFIG_DIR.
+// settle stops the Engine c as launchd does, and fails t when a process
+// naming root, this test's folders, runs on after it, but the fake
+// sessions' holds, which end with their folders: the Engine ends each
+// fleet's worker before it ends itself, and an orphaned one writes in the
+// folders as the test removes them. said is what the Engine said.
+func settle(t *testing.T, c *exec.Cmd, root string, said *strings.Builder) {
+	t.Helper()
+	_ = c.Process.Signal(os.Interrupt)
+	_ = c.Wait()
+	if !strings.Contains(said.String(), "worker is ended") {
+		t.Errorf("the Engine ended without ending its fleet's worker:\n%s", said)
+	}
+	deadline := time.After(30 * time.Second)
+	for {
+		out, err := exec.CommandContext(t.Context(), "ps", "-Ao", "pid,command").Output()
+		busy := ""
+		for l := range strings.SplitSeq(string(out), "\n") {
+			if strings.Contains(l, root) && !strings.Contains(l, "--standin-hold") {
+				busy = l
+			}
+		}
+		if err != nil || busy == "" {
+			return
+		}
+		select {
+		case <-deadline:
+			t.Errorf("a process of the Engine's runs on after it: %s\nthe Engine said:\n%s", busy, said)
+			return
+		case <-time.After(50 * time.Millisecond):
+		}
+	}
+}
+
+// #206: the Engine outlives the shell that handed it the fleet, so up
+// --watch says which Claude config home the fleet's watch will run with, in
+// its dry run and where --apply hands the fleet over: CLAUDE_CONFIG_DIR as
+// this shell has it, or the default home, and then neither the Engine's
+// plist nor the fleet's entry in its list carries CLAUDE_CONFIG_DIR.
 //
 // What it costs when this fails: a shell on another config home writes a
 // login item that runs the fleet's watch on it from then on, and nothing
@@ -165,7 +208,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.tidy.plist")
+	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
 	home := "the watch runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), home) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR set: exit %d, no %q:\n%s", r.Code, home, r.Out())
@@ -193,5 +236,12 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 		if strings.HasPrefix(kv, "CLAUDE_CONFIG_DIR=") {
 			t.Errorf("with CLAUDE_CONFIG_DIR unset the plist carries %s:\n%s", kv, b)
 		}
+	}
+	listed, err := worker.Read(worker.ListFile(filepath.Join(env["XDG_STATE_HOME"], "skein")))
+	if err != nil || len(listed) != 1 {
+		t.Fatalf("the Engine's list: %v %v", listed, err)
+	}
+	if v, ok := listed[0].Env["CLAUDE_CONFIG_DIR"]; ok {
+		t.Errorf("with CLAUDE_CONFIG_DIR unset the fleet is handed with it: %q", v)
 	}
 }
