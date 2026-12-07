@@ -298,9 +298,9 @@ tasks:
     deps: [markers, fmt, secrets-staged]
     cmds: [{task: summary, vars: {TIER: pre-commit}}]
   tier-drain:
-    desc: A drain branch's push, gofmt over the module, the secrets scan and the merges' subjects alone (its proof is its own check), then their verdict
-    deps: [fmt, secrets, merge-subjects]
-    cmds: ['{{.G}} judge fmt secrets merge-subjects']
+    desc: A drain branch's push, gofmt over the module, the secrets scan, the new commits' messages and the merges' subjects alone (its proof is its own check), then their verdict
+    deps: [fmt, secrets, names, merge-subjects]
+    cmds: ['{{.G}} judge fmt secrets names merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
     deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
@@ -432,9 +432,10 @@ tasks:
           # hatch refuses a list inside the tree, so gate r7list writes it to skein's state folder
           # and names it (R7LIST names another, a test's); SKEIN_R7_ROSTER adds a roster's names, as
           # R7's repo test reads it. A message is scanned on stdin, its words kept out of the log.
+          # A drain's push reads the commits no origin ref holds yet, the ones it is about to publish.
           CMD: >-
             l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} && bad=0 &&
-            for c in $(git rev-list {{.BASE}}..HEAD); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
+            for c in $(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
             { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
             [ "$bad" = 0 ]
   merge-subjects:

@@ -27,7 +27,7 @@ run).
   - `task pre-commit`, the commit tier, as `hooks/pre-commit` runs it: conflict markers, gofmt and
     gitleaks over what is staged, in about a second, with no slot.
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
-    the secrets scan and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
+    the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
