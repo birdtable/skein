@@ -31,6 +31,12 @@ func (m EngineHoldStart) Row() HostQueued {
 	return HostQueued{Project: m.Project, Machine: m.Machine, Agent: m.Agent, WaitsFor: m.WaitsFor, Reason: m.Reason, Since: m.Since}
 }
 
+// HoldStartOf is the message that writes q, of this binary's contract.
+func HoldStartOf(q HostQueued) EngineHoldStart {
+	return EngineHoldStart{Contract: ContractVersion, Project: q.Project, Machine: q.Machine, Agent: q.Agent,
+		WaitsFor: q.WaitsFor, Reason: q.Reason, Since: q.Since}
+}
+
 // EngineHeldStarts asks for Project's host_queue rows on Machine.
 type EngineHeldStarts struct {
 	Contract int    `json:"contract"`
@@ -39,7 +45,7 @@ type EngineHeldStarts struct {
 }
 
 // EngineHeld answers EngineHeldStarts: the rows, the oldest first, each as
-// the message that writes it, its contract left 0.
+// the message that writes it.
 type EngineHeld struct {
 	Contract int               `json:"contract"`
 	Starts   []EngineHoldStart `json:"starts"`

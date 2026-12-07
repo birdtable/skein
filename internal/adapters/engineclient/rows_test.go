@@ -21,6 +21,7 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
+	heldRows
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator

@@ -66,8 +66,7 @@ func heldStartsRoute(mux *http.ServeMux, k Keeper) {
 		}
 		out := spec.EngineHeld{Contract: spec.ContractVersion, Starts: []spec.EngineHoldStart{}}
 		for _, q := range held {
-			out.Starts = append(out.Starts, spec.EngineHoldStart{Project: q.Project, Machine: q.Machine, Agent: q.Agent,
-				WaitsFor: q.WaitsFor, Reason: q.Reason, Since: q.Since})
+			out.Starts = append(out.Starts, spec.HoldStartOf(q))
 		}
 		answer(w, http.StatusOK, out)
 	})
