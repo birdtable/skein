@@ -17,9 +17,11 @@ func ciWorkflows() []string {
 	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml"}
 }
 
-// ciRunners are the standard runners the workflows may name, free on a public repo.
+// ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
+// is built with cgo, for DuckDB's library, so its dry run builds on each system's own: ubuntu's arm runner, and
+// macOS 15, the release's own.
 func ciRunners() []string {
-	return []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel"}
+	return []string{"ubuntu-latest", "windows-latest", "macos-latest", "macos-26-intel", "ubuntu-24.04-arm", "macos-15"}
 }
 
 // ciGuards are the openings a job's if may take in each workflow, so a private repo starts none:
@@ -110,8 +112,9 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 			t.Errorf("%s: an action not pinned to a full sha: %s", name, m[1])
 		}
 	}
+	// each key on a line of its own, so setup-node's package-manager-cache is not counted as setup-go's
 	for want, key := range map[string]string{"actions/checkout@": "persist-credentials: false", "actions/setup-go@": "cache: false"} {
-		if strings.Count(wf, "uses: "+want) != strings.Count(wf, key) {
+		if strings.Count(wf, "uses: "+want) != len(regexp.MustCompile(`(?m)^\s+`+key+`$`).FindAllString(wf, -1)) {
 			t.Errorf("%s: each %s step does not set %s", name, strings.TrimSuffix(want, "@"), key)
 		}
 	}
@@ -125,6 +128,11 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 			if !slices.Contains(ciRunners(), r) {
 				t.Errorf("%s: a matrix runs on %s, not a standard runner", name, r)
 			}
+		}
+	}
+	for _, m := range regexp.MustCompile(`(?m)^\s*- \{.*\bos: ([\w.-]+)\}$`).FindAllStringSubmatch(wf, -1) {
+		if !slices.Contains(ciRunners(), m[1]) {
+			t.Errorf("%s: a matrix entry runs on %s, not a standard runner", name, m[1])
 		}
 	}
 }
@@ -274,7 +282,8 @@ func TestTheStaticJobDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
 // Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
 // the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets
-// and the release dry run, reported on the standing issue.
+// and the release dry run, skein-engine built on each system's runner and joined, twice, and the
+// two passes compared, reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a Windows or macOS break waits for a user to find it.
@@ -285,8 +294,10 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"schedule:", "workflow_dispatch:",
 		"os: [windows-latest, macos-latest, macos-26-intel]",
 		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long", "task e2e",
-		"govulncheck", "IDS=licences", "IDS=secrets-history", "task release-snapshot",
-		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, release-dry-run]",
+		"govulncheck", "IDS=licences", "IDS=secrets-history",
+		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
+		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
+		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)

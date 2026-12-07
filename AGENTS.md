@@ -216,9 +216,12 @@ check of what a pull request publishes. The release workflow is six jobs, each w
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
-whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). Then build has
-GoReleaser, at the pinned version, build the four archives, the four Linux packages and
-`checksums.txt` and publish nothing: its before hook, `task run IDS=licences`, stops on a module whose licence is off the
+whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
+`skein-engine`, with cgo, on each system's own runner (`task release-engine`: Linux on ubuntu for
+each arch, fully static; both darwin targets on macOS 15), twice, a pass for build and one for
+rebuild. Then build has
+GoReleaser, at the pinned version, build skein, join the engine's four, and make the four archives, the four Linux packages and
+`checksums.txt` and publish nothing (`task release-carries` holds each to carrying `skein-engine`): its before hook, `task run IDS=licences`, stops on a module whose licence is off the
 list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside LICENSE and NOTICE, and
 `hatch release check` holds each archive and package to `checksums.txt` and runs the Linux archive's `skein
 version`. rebuild builds the tag again (`-trimpath` and the commit's time
