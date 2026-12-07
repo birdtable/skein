@@ -58,7 +58,7 @@ func TestARecordingHookFailsOpen(t *testing.T) {
 
 // The real record and binding writers, through Machine's seams: an event is
 // kept for the engine.
-func TestTheMachinesDepsKeepTheEvent(t *testing.T) {
+func TestTheMachinesDepsKeepTheEvent(t *testing.T) { //nolint:paralleltest // serial: sets ReadEvent
 	t.Cleanup(func(old func(io.Reader) (spec.Event, error)) func() { return func() { ReadEvent = old } }(ReadEvent))
 	ReadEvent = claude.ReadEvent
 	d := Machine(paths.Dirs{State: t.TempDir()}) // the run's folders, as the hook command reads them at its start
