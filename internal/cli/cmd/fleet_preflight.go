@@ -109,7 +109,7 @@ func (fl *crew) trustWrite(label, root string) string {
 // has, which writes nothing.
 func (fl *crew) homeWrites(ctx context.Context, p plan.Plan) []string {
 	rt := fl.deps(nil).Runtime //nolint:contextcheck // only the runtime is read here: nothing is woken
-	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal), plan.Unaccepted(ctx, rt, p, fl.Agents), fl.homeDiffers(p))
+	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal), plan.Unaccepted(ctx, rt, p, fl.Agents), fl.HomeDiffers(p))
 }
 
 // actingAs says, once, which caller each remote launcher has skein act as,

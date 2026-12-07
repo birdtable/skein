@@ -61,7 +61,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	// this watch's standing against the installed skein, said when it
 	// changes (held: its line in its lock), and its CI runs' reads (#4209)
 	stale, ci := "", newCIWatch()
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap,
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the lock, and again under it only when another
@@ -152,6 +152,6 @@ func reread(fl *crew) *crew {
 		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account = fl.Watching, fl.Taken, fl.PastLimit, fl.Account
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows
 	return nfl
 }

@@ -1,12 +1,15 @@
 package loop
 
 import (
+	"context"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -48,9 +51,32 @@ type Crew struct {
 	// command makes asks again.
 	PastLimit bool
 	Account   string
+	// Rows sends the agents' state to skein-engine each round, the Engine's
+	// worker's crew's; nil sends none.
+	Rows *agentrows.Sender
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time
 	// WatchLog is --log: the day log the watch takes under its lock.
 	WatchLog string
+	// Host reads and makes agents' folders, Words are the plan's lines for
+	// those steps, and Logins the two login findings.
+	Host   FolderHost
+	Words  FolderWords
+	Logins Logins
+	// GitWrite clones, adds a worktree and copies ignored files: nil does
+	// none, and a step that needs one fails saying so.
+	GitWrite workspace.GitWrite
+	// Say prints a line of the command running the round, and Dry says
+	// whether it is a dry run, which writes nothing.
+	Say Say
+	Dry func() bool
+	// By is who runs the command, as the ledger names them.
+	By string
+	// TicketState is a ticket's state as one comparable word.
+	TicketState func(context.Context, string) (string, error)
+	// Mail is the notes held for the agents.
+	Mail Mail
+	// Start is what a start takes from the machine.
+	Start Starter
 }

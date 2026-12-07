@@ -32,6 +32,24 @@ func Name(got string, known []string) string {
 	return best
 }
 
+// Key is the known key nearest the first part of path that its table does
+// not hold, in a file decoded into v, "" when none is near: max_age for
+// phase.max_agee, and teams for teamz.web, where the misspelt table is the
+// part that leaves the file's keys and every part after it is unknown with
+// it. A map's free names are never the misspelt part.
+func Key(v any, path []string) string {
+	for i := range path {
+		known := Keys(v, path[:i])
+		if known == nil {
+			continue
+		}
+		if !slices.Contains(known, path[i]) {
+			return Name(path[i], known)
+		}
+	}
+	return ""
+}
+
 // Keys are the keys the table at path may hold in a file decoded into v,
 // read from its toml tags, sorted; nil where the path is not a table of
 // fixed keys (a map of free names, or a value). A map's key is a name the

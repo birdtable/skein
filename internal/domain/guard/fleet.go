@@ -195,14 +195,19 @@ func cachedAgo(age time.Duration) string {
 	return fmt.Sprintf("as cached %d h ago", int(age/time.Hour))
 }
 
-// Machine is machine.toml's cap, counted over every project.
-type Machine struct{ Cap *int }
+// Machine is the machine's cap, counted over every project, and the floors
+// its places are shared by.
+type Machine struct{ spec.Sharing }
 
 // Name is "machine".
 func (Machine) Name() string { return NameMachine }
 
-// Check refuses a start that would take the machine past its cap.
+// Check refuses a start that would take the machine past its cap, or into
+// the unused floor of another fleet.
 func (g Machine) Check(_ context.Context, s contract.Start) contract.Verdict {
+	if g.Unread != "" {
+		return unreadV("the machine's cap could not be derived: %s", g.Unread)
+	}
 	if g.Cap == nil {
 		return contract.Verdict{Reason: "no cap in machine.toml"}
 	}
@@ -214,6 +219,10 @@ func (g Machine) Check(_ context.Context, s contract.Start) contract.Verdict {
 	}
 	if s.Fleet.Machine >= *g.Cap {
 		return refusedV("machine cap %d reached (%s)", *g.Cap, byProject(s.Fleet.MachineBy))
+	}
+	if ok, kept := (Places{Total: *g.Cap, Floors: g.Floors, Held: s.Fleet.MachineBy}).Take(s.Project); !ok {
+		return refusedV("machine cap %d: other fleets' floors keep %d of its places, and %d are free (%s)",
+			*g.Cap, kept, *g.Cap-s.Fleet.Machine, byProject(s.Fleet.MachineBy))
 	}
 	return contract.Verdict{Reason: fmt.Sprintf("%d of machine cap %d", s.Fleet.Machine, *g.Cap)}
 }
