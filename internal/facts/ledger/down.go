@@ -56,3 +56,9 @@ func Next(head spec.Head, l Line) ([]byte, error) {
 	}
 	return sealed.MarshalJSON()
 }
+
+// DownLine is the line after head on machine's chain that says the Engine was
+// down for project from from to to, written as the Engine is up again.
+func DownLine(head spec.Head, machine, project string, from, to time.Time) ([]byte, error) {
+	return Next(head, Line{Machine: machine, At: to.UTC(), Project: project, Action: Gap, By: "engine", Reason: DownReason(from, to)})
+}

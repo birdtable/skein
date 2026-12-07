@@ -30,7 +30,7 @@ type chainDB struct {
 }
 
 func (c *chains) Fleet(_ context.Context, name string) (FleetDatabase, error) {
-	return chainDB{fleetDB: fleetDB{closer: closer{o: c.opened, name: name}}, all: c, name: name}, nil
+	return chainDB{closer: closer{o: c.opened, name: name}, all: c, name: name}, nil
 }
 
 func (d chainDB) Head(context.Context, string) (spec.Head, error) {
@@ -70,7 +70,7 @@ func TestAStartSaysHowLongTheEngineWasDown(t *testing.T) {
 	dbs := &chains{opened: &opened{}, lines: map[string][]ledger.Line{}}
 	at := func(hour int) time.Time { return time.Date(2026, 12, 7, hour, 0, 0, 0, time.UTC) }
 	run := func(hour int) {
-		done, _, stop := running(t, Config{Folder: filepath.Join(home, door.Folder), Databases: dbs, List: list, Machine: "box",
+		done, _, stop := running(t, Config{Folder: filepath.Join(home, door.Folder), Databases: dbs, List: list, Machine: "box", Down: ledger.DownLine,
 			Now: func() time.Time { return at(hour) }})
 		stop()
 		if err := <-done; err != nil {

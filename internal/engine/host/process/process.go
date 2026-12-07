@@ -64,6 +64,9 @@ type Config struct {
 	// Decide answers a hook's question; nil answers none, so each hook
 	// answers itself.
 	Decide Decide
+	// Down writes each owned fleet's line for the time the engine was down,
+	// as it starts again; nil writes none.
+	Down DownLine
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
@@ -116,7 +119,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
-	fl.saysDown(ctx, cmp.Or(c.Beat, c.Folder), c.Machine, now(), said(c.Say)) // gap.go: before the clock writes
+	fl.saysDown(ctx, c, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
