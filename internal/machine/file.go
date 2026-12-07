@@ -392,6 +392,54 @@ func (c Config) checkFleets() []error {
 	return errs
 }
 
+// Floors is each fleet's floor above 0, by project.
+func (c Config) Floors() map[string]int {
+	floors := map[string]int{}
+	for name, f := range c.Fleets {
+		if f.Floor > 0 {
+			floors[name] = f.Floor
+		}
+	}
+	return floors
+}
+
+// Sharing is what the machine's guard shares starts by: cap or, with floors
+// written and no cap, the one derived from its cores and memory, and the floors.
+func (c Config) Sharing() spec.Sharing {
+	places, unread := c.places(osmachine.Derive)
+	return spec.Sharing{Cap: places, Floors: c.Floors(), Unread: unread}
+}
+
+func (c Config) places(derive func(spec.DeriveRule) spec.Derived) (*int, string) {
+	if c.Cap != nil || len(c.Floors()) == 0 {
+		return c.Cap, ""
+	}
+	d := derive(c.Memory.DeriveRule())
+	return d.Cap, d.Unread
+}
+
+// FloorsFit refuses floors that add up to more than a derived cap. A written
+// cap is held to them as the file is read.
+func (c Config) FloorsFit() error { return c.floorsFit(osmachine.Derive) }
+
+func (c Config) floorsFit(derive func(spec.DeriveRule) spec.Derived) error {
+	if c.Cap != nil {
+		return nil
+	}
+	places, unread := c.places(derive)
+	if unread != "" {
+		return fmt.Errorf("machine.toml: fleets: the floors could not be checked, with no cap key and none derived: %s", unread)
+	}
+	sum := 0
+	for _, f := range c.Floors() {
+		sum += f
+	}
+	if places != nil && sum > *places {
+		return fmt.Errorf("machine.toml: fleets: the floors add up to %d, and the cap derived from this machine is %d: lower them, or write a cap", sum, *places)
+	}
+	return nil
+}
+
 // Accounts is [accounts].
 type Accounts struct {
 	Homes []Home `toml:"homes"`

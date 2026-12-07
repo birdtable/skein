@@ -150,9 +150,11 @@ floor = 3
 
 The sharing rule is first come, first served: a fleet below its floor takes any free place,
 and a fleet at or above it takes one only while more places are free than the other fleets'
-floors still hold. Nothing running is stopped to give a place back. `skein check` refuses a
-floor under 0, and floors that add up to more than the cap. skein reads and checks the key;
-no start is held by a floor. In a Linux container the memory skein reads, from
+floors still hold. A start the rule turns away is held as one at the machine cap is, and
+nothing running is stopped to give a place back. `skein check` refuses a floor under 0, and
+floors that add up to more than the cap. With floors and no `cap`, the cap is derived from
+the machine's cores and memory, by `[memory]`'s numbers: starts are held to it, and `check`
+holds the floors to it. In a Linux container the memory that is derived from,
 `/proc/meminfo`, is the host's, not the container's cgroup limit.
 
 **A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has

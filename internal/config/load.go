@@ -208,6 +208,9 @@ func (t *Tree) readMachine(path string) []error {
 	if errors.Is(err, machine.ErrNoConfig) {
 		return nil
 	}
+	if err == nil {
+		err = c.FloorsFit()
+	}
 	if err != nil {
 		return []error{err}
 	}
