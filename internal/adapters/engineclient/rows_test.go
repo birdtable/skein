@@ -15,15 +15,18 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
-	mu   sync.Mutex
-	rows map[string]spec.AgentState
-	orch []spec.Orchestrator
+	fake.Queue // the fleet's queue; the tests call it one at a time
+	mu         sync.Mutex
+	rows       map[string]spec.AgentState
+	orch       []spec.Orchestrator
+	fake.Given // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
@@ -113,6 +116,9 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
 	}
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())

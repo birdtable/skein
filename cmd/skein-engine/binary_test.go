@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -51,11 +52,49 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 }
 
 // built is the program run in a home of t's own, short enough for a socket's
-// path, and that home.
+// path, with a run folder of its own there, and that home.
 func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
+	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
+		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")), home
+}
+
+// The Engine alone chooses its socket's folder, from its own environment,
+// and records the socket in the state folder: started with a temp folder
+// of its own and no run folder, it listens in that temp folder, and a
+// client in this process, whose temp folder is another, reaches it through
+// the state folder alone.
+//
+// What it costs when this fails: every skein agent has a temp folder of its
+// own, so an agent's command reads the Engine as down and starts it again,
+// and a unit written from an agent's shell keeps a folder prune may empty.
+func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
+	t.Parallel()
+	home := testkit.ShortDir(t)
+	tmp := filepath.Join(home, "t")
+	if err := os.Mkdir(tmp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
+		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp)
+	p, addr := listening(t, b)
+	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(addr, resolved+string(filepath.Separator)) {
+		t.Errorf("it listened at %s, not in its own temp folder %s", addr, resolved)
+	}
+	if err := engineclient.At(filepath.Join(home, "s", "skein")).Up(t.Context()); err != nil {
+		t.Errorf("a client with another temp folder: %v, want the Engine up", err)
+	}
+	if err := p.Interrupt(); err != nil {
+		t.Fatal(err)
+	}
+	if r := p.Wait(); r.Code != 0 {
+		t.Errorf("a signal: code %d, want 0:\n%s", r.Code, r.Out())
+	}
 }
 
 // The program as a person runs it, through main and go-console, where the
@@ -84,7 +123,7 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 		t.Errorf("a signal: code %d, want 0 and its stopped line:\n%s", r.Code, r.Out())
 	}
 	if want := filepath.Join(door.Folder, door.Name); !strings.HasSuffix(addr, want) {
-		t.Errorf("it listened at %s, not at the state folder's %s", addr, want)
+		t.Errorf("it listened at %s, not at its run folder's %s", addr, want)
 	}
 	if _, err := os.Stat(addr); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the socket outlived the stop: %v", err)
