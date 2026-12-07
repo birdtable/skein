@@ -1,14 +1,14 @@
-// make screens, the view's half: the README's pictures of skein view, drawn by the browser from
+// make screens, the view's half: the pictures of skein view in docs/view.md, drawn by the browser from
 // the binary's page on its example data (?demo=1, made-up names the private-names check
 // passes), with the random numbers seeded and the clock frozen as make parity has them, so a
 // fresh render of an unchanged page is the same picture to the pixel. Light and dark of each,
-// as docs/images/view-<name>-<theme>.png, and the README's <picture> block between its
+// as docs/images/view-<name>-<theme>.png, and docs/view.md's <picture> block between its
 // view-screens markers.
 //
 //   node screens/shoot.mjs --build <url> [--write] [--dir <folder>]
 //
-// Two sets of pictures hold the page: the Mac's in docs/images, the design's truth and the
-// README's, and Linux's in docs/images/linux, because the two draw glyphs with different
+// Two sets of pictures hold the page: the Mac's in docs/images, the design's truth and
+// docs/view.md's, and Linux's in docs/images/linux, because the two draw glyphs with different
 // rasterisers (CoreText, FreeType) and no launch flag closes that. On Linux this holds the page
 // to the Linux set, and --write draws that set: a picture goes into it only when its difference
 // from the Mac's is glyph edges, no run of 40 differing pixels in a row, else it is named in
@@ -55,13 +55,13 @@ function longRuns(diff) {
     }
     return red ? long / red : 0
 }
-const README = path.join(ROOT, 'README.md')
+const VIEW_DOC = path.join(ROOT, 'docs', 'view.md')
 // a picture's budget, by its area: these, drawn at 1x,
 // keep under 0.37 bytes a pixel (about 480 KB at 1440×900, 120 KB on the phone)
 const budget = ([w, h]) => Math.round(w * h * 0.37)
 
 // what each picture shows, at which size, and how the page is brought there
-// make verify's visual smoke set, and the README's pictures: six views at a phone and a PC,
+// make verify's visual smoke set, and docs/view.md's pictures: six views at a phone and a PC,
 // light and dark, each held to its committed picture to the pixel
 const VIEWS = [
     { name: 'home', alt: 'The projects home: the machine, what needs you across every project, each project, and the capacity planner', url: '?demo=1', go: '' },
@@ -176,16 +176,16 @@ if (LINUX && WRITE) {
 }
 for (const h of held) console.log('screens: ' + h)
 
-// the README's block, between its markers: each picture, dark and light
-// the README shows the PC's six and the phone's list and graph
+// docs/view.md's block, between its markers: each picture, dark and light,
+// its paths from docs/; the page shows the PC's six and the phone's list and graph
 const block = SHOTS.filter((s) => s.size[0] > 700 || ['phone-list', 'phone-graph'].includes(s.name)).map((s) => {
-    const src = (t) => `docs/images/view-${s.name}-${t}.png`
+    const src = (t) => `images/view-${s.name}-${t}.png`
     return `<p align="center"><picture>\n  <source media="(prefers-color-scheme: dark)" srcset="${src('dark')}">\n  <source media="(prefers-color-scheme: light)" srcset="${src('light')}">\n  <img src="${src('light')}" width="${s.size[0] < 700 ? 390 : 760}" alt="${s.alt}">\n</picture></p>`
 }).join('\n\n')
-const readme = fs.readFileSync(README, 'utf8')
+const doc = fs.readFileSync(VIEW_DOC, 'utf8')
 // the block may be empty: the markers on two lines with nothing between
 const re = /(<!-- view-screens -->\n)[^]*?(<!-- \/view-screens -->)/
-if (WRITE && !LINUX && DIR === IMAGES && re.test(readme)) fs.writeFileSync(README, readme.replace(re, `$1${block}\n$2`))
+if (WRITE && !LINUX && DIR === IMAGES && re.test(doc)) fs.writeFileSync(VIEW_DOC, doc.replace(re, `$1${block}\n$2`))
 
 for (const b of bad) console.error('screens: ' + b)
 const took = `${((Date.now() - t0) / 1000).toFixed(0)} s`
