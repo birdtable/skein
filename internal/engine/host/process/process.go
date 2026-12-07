@@ -1,10 +1,11 @@
 // Package process is skein-engine's life: it takes the user's one engine
 // lock, opens the machine's database, owns again the fleets its list names,
 // opens the engine's door, says where it listens, runs a worker for each
-// fleet it owns, answers until it is told to stop, and stops cleanly, every
-// worker ended, the socket removed and every database closed. Each fleet it
-// owns has its database open and a worker of its own, so a fault in one
-// fleet's worker ends no other.
+// fleet it owns, follows the list at each of the workers' readings, owning a
+// fleet put on it and letting go one taken off, answers until it is told to
+// stop, and stops cleanly, every worker ended, the socket removed and every
+// database closed. Each fleet it owns has its database open and a worker of
+// its own, so a fault in one fleet's worker ends no other.
 package process
 
 import (
@@ -99,6 +100,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	if w := c.Workers; w.Program != "" {
 		w.Fleets = fl.Workers
+		if c.List != nil {
+			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+		}
 		go func() { ended <- worker.Run(wctx, w) }()
 	} else {
 		ended <- nil
@@ -106,4 +110,12 @@ func Run(ctx context.Context, c Config) (err error) {
 	err = d.Serve(ctx)
 	endWorkers()
 	return errors.Join(err, <-ended)
+}
+
+// said is say, or one that says nothing where say is nil.
+func said(say func(format string, a ...any)) func(format string, a ...any) {
+	if say == nil {
+		return func(string, ...any) {}
+	}
+	return say
 }

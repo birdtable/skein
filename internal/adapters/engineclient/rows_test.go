@@ -121,5 +121,3 @@ func TestNoEngineTakesNoRows(t *testing.T) {
 		t.Errorf("SeeAgent with no engine: %v, want ErrEngineDown", err)
 	}
 }
-
-func (*rowsKeeper) PutOrchestrator(context.Context, spec.Orchestrator) error { return nil }
