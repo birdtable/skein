@@ -58,7 +58,7 @@ run).
     (twelve screens against their committed pictures in `docs/images`, the README's; on Linux
     against `docs/images/linux`, which holds a picture only where its difference from the Mac's is
     glyph edges, and a repo test fails when either set moves without the other) and the Chromium journeys. It also holds the hook's p99 under 300 ms
-    (`task hook-p99`, not measured where the load is above the CPUs). It runs every
+    (`task hook-p99`, not measured where the load is above the CPUs), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
     no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`; #3603). A change
     reaches the page (#174) when it touches `site/**`, `e2e/**`, `internal/view/**`,
