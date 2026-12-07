@@ -7,7 +7,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
 
 // engineReads is a skein-engine's read of the test's own: the rows it
@@ -90,6 +92,31 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 	for _, a := range r.Agents {
 		if a.Engine != nil || a.State == "" {
 			t.Errorf("with the Engine down, %s: state %q, Engine %+v", a.Name, a.State, a.Engine)
+		}
+	}
+}
+
+// What it costs when this fails: status asks nothing of the held starts, and
+// an agent the Host holds reads as it did before.
+func TestStatusSaysAHeldStartIsQueued(t *testing.T) { //nolint:paralleltest // serial: it swaps the Engine's wiring
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
+	q := &heldfake.Queue{}
+	if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: "builder",
+		WaitsFor: spec.WaitsForMemory, Reason: "too little memory"}); err != nil {
+		t.Fatal(err)
+	}
+	swap(t, &EngineHostQueue, func(string) spec.EngineHostQueue { return q })
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+	if code != 0 {
+		t.Fatalf("status ended %d", code)
+	}
+	for _, a := range r.Agents {
+		if held := a.Name == "builder"; held != (a.State == "queued" && a.Why == "queued: too little memory") {
+			t.Errorf("%s reads %q, %q", a.Name, a.State, a.Why)
 		}
 	}
 }
