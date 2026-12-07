@@ -102,7 +102,8 @@ func TestCommandParity(t *testing.T) {
 // cap of 0, so a start is held by R4's first machine check.
 func parityRun(t *testing.T, action string, args []string) string {
 	t.Helper()
-	env, run, _ := startMachine(t)
+	_, env, run := unkeptFleetMachine(t) // the table is of a machine with no Engine
+	setUpTidy(t, env, run)
 	machineToml := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(machineToml), 0o750); err != nil {
 		t.Fatal(err)

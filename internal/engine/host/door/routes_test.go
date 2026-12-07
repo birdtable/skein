@@ -22,12 +22,30 @@ import (
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
 // with fail when set, and counts the calls that reach it. Its fleet acme's
-// rows are rows; any other fleet is not owned.
+// rows are rows; any other fleet is not owned. The fleet tidy has a ledger
+// to write and none to read yet.
 type keeper struct {
-	owned []spec.EngineFleet
-	fail  error
-	calls int
-	rows  fleetRows
+	owned  []spec.EngineFleet
+	fail   error
+	calls  int
+	rows   fleetRows
+	onCall []spec.Fleet // each fleet put on call, in order
+}
+
+// OnCall puts the fleet on call, as Fleets does: refused with fail when set,
+// and where the fleet is owned with another file.
+func (k *keeper) OnCall(name, file string, env map[string]string) error {
+	k.calls++
+	if k.fail != nil {
+		return k.fail
+	}
+	for _, o := range k.owned {
+		if o.Name == name && o.File != file {
+			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
+		}
+	}
+	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, Env: env, OnCall: true})
+	return nil
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
@@ -63,6 +81,17 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 	return &k.rows, nil
 }
 
+func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
+	if fleet == "tidy" && k.fail == nil {
+		k.calls++
+		if !write {
+			return nil, nil
+		}
+		return &k.rows, nil
+	}
+	return k.Rows(fleet)
+}
+
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
@@ -82,6 +111,12 @@ type fleetRows struct {
 	ledger     []string
 	fault      error
 	faultAfter int
+	recorded   []string // each line recorded, "<project> <line>"
+}
+
+func (r *fleetRows) RecordLine(_ context.Context, project string, line []byte) error {
+	r.recorded = append(r.recorded, project+" "+string(line))
+	return nil
 }
 
 func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, error) {
@@ -90,7 +125,7 @@ func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, erro
 func (r *fleetRows) PutAnchor(context.Context, spec.AnchorRow) error           { return nil }
 func (r *fleetRows) Anchors(context.Context, string) ([]spec.AnchorRow, error) { return nil, nil }
 
-func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (r *fleetRows) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	sent := 0
 	for _, l := range r.ledger {
 		if r.fault != nil && sent == r.faultAfter {
@@ -272,4 +307,15 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 			t.Errorf("%v: %d %s, want %d", tc.fail, code, body, tc.status)
 		}
 	}
+}
+
+func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+	}
+	return nil
 }

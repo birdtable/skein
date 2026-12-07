@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"slices"
@@ -140,6 +141,13 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	git, err := exec.LookPath("git")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(git, filepath.Join(tools, "git")); err != nil {
+		t.Fatal(err)
+	}
 	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
 	t.Setenv("AWS_PROFILE", "a-profile")
 	if os.Getenv("TMPDIR") == "" { // the test's own, as testkit.Main gives it
@@ -171,7 +179,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string>\n\t</array>",
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
 		"<key>StandardErrorPath</key>\n\t<string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
-		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":/usr/bin:")
+		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":"+tools+":/usr/bin:")
 	// no TMPDIR of the shell that ran up, an agent's own among them, which
 	// prune may empty: launchd's own is the Engine's
 	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
@@ -194,8 +202,8 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	}
 
 	// A new PATH is the fleet's own: handed again, and the Engine's
-	// plist, which carries no fleet's, left as it is.
-	t.Setenv("PATH", "/opt/node2/bin:/usr/bin:/bin")
+	// plist, which carries no fleet's, left as it is: its git is the same.
+	t.Setenv("PATH", "/opt/node2/bin:"+tools+":/usr/bin:/bin")
 	before := len(launchctlCalls(t))
 	up("hand acme to the Engine")
 	if got := handed(t); len(got) != 1 || !strings.Contains(got[0].Env["PATH"], "/opt/node2/bin") {

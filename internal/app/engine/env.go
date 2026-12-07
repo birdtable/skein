@@ -27,13 +27,28 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 }
 
 // WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, logging to log when it is not "".
+// applying, on call where f is, logging to log when it is not "".
 func WorkerArgs(f spec.Fleet, log string) []string {
 	args := []string{names.Engine, names.Worker, "--apply", "--fleet", f.File}
+	if f.OnCall {
+		args = append(args, "--on-call")
+	}
 	if log != "" {
 		args = append(args, "--log", log)
 	}
 	return args
+}
+
+// agentVar names the agent whose session a process is.
+const agentVar = "SKEIN_AGENT"
+
+// NoAgentEnv is environ with no agent named in it: what the Engine starts is
+// nobody's session, and engine worker and engine web refuse an agent.
+func NoAgentEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k == agentVar
+	})
 }
 
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under
@@ -48,7 +63,7 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 	for _, k := range slices.Sorted(maps.Keys(f.Env)) {
 		env = append(env, k+"="+f.Env[k])
 	}
-	return append(env, fleetVar+"="+f.Name)
+	return NoAgentEnv(append(env, fleetVar+"="+f.Name))
 }
 
 // Listed is whether f is on the list as it is: its file and its

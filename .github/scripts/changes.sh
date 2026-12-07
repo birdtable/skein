@@ -63,22 +63,6 @@ if [ "$full" = false ] && [ -f gate/race.txt ]; then
   race=${race# }
 fi
 
-# macOS: a drain, a label, or a change to darwin code: a file named for it, one with a build
-# constraint naming it, or one gate/exemptions.yaml says names a system.
-os=$full
-has_label ci:os && os=true
-if [ "$os" = false ] && [ "$docs" = false ]; then
-  exempt=$(sed -n 's/^ *path: //p' gate/exemptions.yaml 2>/dev/null)
-  while IFS= read -r f; do
-    [ -n "$f" ] || continue
-    case "$f" in
-    *_darwin.go | *_darwin_test.go | *_unix.go | *_unix_test.go) os=true ;;
-    *.go) [ -f "$f" ] && grep -Eq '^//go:build.*(darwin|!linux|unix)' "$f" && os=true ;;
-    esac
-    printf '%s\n' "$exempt" | grep -Fxq -- "$f" && os=true
-  done <<<"$files"
-fi
-
 # test: go test of the selection (or of the whole tree); static: the checks that read code.
 test=false
 static=false
@@ -126,13 +110,12 @@ fi
   echo "docs=$docs"
   echo "test=$test"
   echo "static=$static"
-  echo "os=$os"
   echo "hookgate=$hookgate"
   echo "pkgs=$pkgs"
   echo "race=$race"
   echo "shards=$shards"
 } >>"$out"
 {
-  echo "changes: full=$full docs=$docs test=$test static=$static os=$os hookgate=$hookgate"
+  echo "changes: full=$full docs=$docs test=$test static=$static hookgate=$hookgate"
   echo "packages: ${pkgs:-none}"
 } >&2

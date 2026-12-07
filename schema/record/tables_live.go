@@ -97,6 +97,27 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "notices", Kind: Live, PrimaryKey: []string{"project", "ask", "step", "channel", "recipient"},
+		Note: "one notice: an ask told to one person on one channel at one escalation step, once",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "ask", Type: Text, Note: "what it is about: one episode of one agent's finding"},
+			{Name: "step", Type: Integer, Check: "step >= 1", Note: "the escalation step, from 1"},
+			{Name: "channel", Type: Text, Note: "inbox, push and others"},
+			{Name: "recipient", Type: Text, Note: "the operator or an agent"},
+			{Name: "kind", Type: Text, Check: "kind IN ('info', 'ask', 'approval')"},
+			{Name: "agent", Type: Text, Note: "the agent the ask is about"},
+			{Name: "line", Type: Text, Note: "the line that tells of it, redacted"},
+			{Name: "state", Type: Text, Check: "state IN ('held', 'sent', 'failed', 'closed')"},
+			{Name: "due_at", Type: Time, Note: "when a held or failed notice goes"},
+			{Name: "sent_at", Type: Time, Nullable: true},
+			{Name: "closed_at", Type: Time, Nullable: true, Note: "when its ask was answered or gone"},
+			{Name: "created_at", Type: Time},
+			{Name: "attempts", Type: Integer, Check: "attempts >= 0", Note: "the sends tried"},
+			{Name: "last_error", Type: Text, Nullable: true, Note: "the last send's failure, redacted"},
+		},
+	})
+	Register(Table{
 		Name: "host_timers", Kind: Live, PrimaryKey: []string{"project", "machine", "agent", "kind", "ref"},
 		Note: "one timer of the Host on one machine, for one agent there; only the Host writes it",
 		Columns: []Column{

@@ -9,6 +9,7 @@ package enginecmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,22 +17,20 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Alone says note, that the command acts itself, where an Engine answered
-// and took nothing; with none running there is nothing to say.
-func Alone(err error, say func(string, ...any), note any) {
-	if !errors.Is(err, spec.ErrEngineDown) {
-		say("%s", note)
-	}
-}
+// ErrUntaken is a Command an Engine that answered took nothing of: its
+// refusal, or its worker's decline. Nothing was done.
+var ErrUntaken = errors.New("the Engine took nothing, so nothing was done")
 
 // Handed is what came of a Command handed on.
 type Handed int
 
 const (
-	// NoWorker is a Command the Engine had no worker for, or an Engine that
-	// is down, its error spec.ErrEngineDown: nothing was handed on, and the
-	// command applies its own round.
+	// NoWorker is a Command with no Engine running to take it, its error
+	// spec.ErrEngineDown: the command applies its own round.
 	NoWorker Handed = iota
+	// Untaken is a Command an Engine that answered took nothing of, its
+	// error ErrUntaken with why: the command refuses.
+	Untaken
 	// Done is a Command the worker said it did, its answer what it did.
 	Done
 	// NotAnswered is a Command the Engine took and did not answer by the
@@ -70,10 +69,10 @@ func Bound(actions int) time.Duration {
 func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, actions int, told func(Told)) (spec.EngineApplied, Handed, error) {
 	q, err := door.Apply(ctx, c)
 	switch {
-	case errors.Is(err, spec.ErrEngineNoWorker):
-		return spec.EngineApplied{}, NoWorker, nil
 	case errors.Is(err, spec.ErrEngineDown):
 		return spec.EngineApplied{}, NoWorker, err
+	case errors.Is(err, spec.ErrEngineNoWorker):
+		return spec.EngineApplied{}, Untaken, fmt.Errorf("%w: %w", ErrUntaken, err)
 	case err != nil:
 		told(Taken)
 		return spec.EngineApplied{}, NotAnswered, err
@@ -85,6 +84,8 @@ func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now f
 		switch {
 		case err != nil:
 			return spec.EngineApplied{}, NotAnswered, err
+		case done && a.Declined != "":
+			return a, Untaken, fmt.Errorf("%w: %s", ErrUntaken, a.Declined)
 		case done:
 			return a, Done, nil
 		case !applying && now().Sub(start) >= spec.EngineCommandBound && now().Sub(start) < bound:
@@ -117,6 +118,31 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 		}
 		t.Stop()
 	}
+}
+
+// Answer is a worker on call, for a fleet the Engine does not own: it takes
+// the fleet's Commands as Serve does, and returns once a wait for the next
+// one ends with none. It makes no round of its own.
+func Answer(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) {
+	ctx, idle := context.WithCancel(ctx)
+	defer idle()
+	Serve(ctx, endsIdle{cmds, idle}, fleet, do, retry, say)
+}
+
+// endsIdle is a worker's Commands that end its context at the first wait
+// that ends with none.
+type endsIdle struct {
+	spec.EngineCommands
+	idle context.CancelFunc
+}
+
+// Pending is the Commands' Pending, ending the worker where none came.
+func (e endsIdle) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+	c, ok, err := e.EngineCommands.Pending(ctx, fleet, wait)
+	if err == nil && !ok {
+		e.idle()
+	}
+	return c, ok, err
 }
 
 // Outcome is what a worker did, ending on code: each line its apply wrote
@@ -156,7 +182,7 @@ func NudgeFailed(agent, why string) any {
 	return ledger.Line{Action: ledger.FailedAction, Agent: agent, Reason: why}
 }
 
-// NudgeRefused is a nudge the session's hook did not take.
-func NudgeRefused(agent, why string) any {
+// Refused is an act on agent that was refused, and why.
+func Refused(agent, why string) any {
 	return ledger.Line{Action: ledger.Refused, Agent: agent, Reason: why}
 }

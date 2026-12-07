@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/phase"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A phase read that fails after one that worked keeps the one that worked,
@@ -19,20 +19,20 @@ func TestAFailedPhaseReadKeepsTheLastGoodOne(t *testing.T) {
 	now := time.Date(2026, 10, 22, 16, 0, 0, 0, time.UTC)
 	fail := false
 	r := New(Config{GitTTL: 30 * time.Second, Now: func() time.Time { return now },
-		Phase: func(context.Context, *formation.Formation) phase.Reading {
+		Phase: func(context.Context, *formation.Formation) spec.PhaseSight {
 			if fail {
-				return phase.Reading{Configured: true, Err: errors.New("git show: context deadline exceeded")}
+				return spec.PhaseSight{Configured: true, Err: errors.New("git show: context deadline exceeded")}
 			}
-			return phase.Reading{Configured: true, File: phase.File{Phase: "building"}}
+			return spec.PhaseSight{Configured: true, Name: "building"}
 		}})
 	f := &formation.Formation{Project: "acme"}
-	if rd, at, err := r.phase(context.Background(), f); err != nil || !at.IsZero() || rd.File.Phase != "building" {
+	if rd, at, err := r.phase(context.Background(), f); err != nil || !at.IsZero() || rd.Name != "building" {
 		t.Fatalf("first read: %+v %v %v", rd, at, err)
 	}
 	read := now
 	fail, now = true, now.Add(40*time.Second)
 	rd, at, err := r.phase(context.Background(), f)
-	if err == nil || !at.Equal(read) || rd.File.Phase != "building" || rd.Err != nil {
+	if err == nil || !at.Equal(read) || rd.Name != "building" || rd.Err != nil {
 		t.Errorf("after a timeout: %+v as of %v, %v", rd, at, err)
 	}
 	ph, why := phaseOf(rd)

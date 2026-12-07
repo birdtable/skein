@@ -20,6 +20,7 @@ import (
 	"encoding/json/jsontext"
 	"errors"
 	"fmt"
+	"strconv"
 	"time"
 
 	redact "github.com/birdtable/skein/internal/kernel/redact"
@@ -42,7 +43,6 @@ type entryLine struct {
 	By      string    `json:"by,omitempty"`
 	Ticket  string    `json:"ticket,omitempty"`
 	Machine string    `json:"machine"`
-	Seq     uint64    `json:"seq"`
 }
 
 // chainWrite seals e for project as the next link of e.Machine's chain in
@@ -53,23 +53,39 @@ func chainWrite(ctx context.Context, tx *sql.Tx, project string, e spec.LedgerEn
 	if project == "" || e.Machine == "" || e.Action == "" || e.At.IsZero() {
 		return fmt.Errorf("%w: a ledger entry names no project, machine, action or time: %+v", ErrRefusedLine, e)
 	}
-	was, err := headOf(ctx, tx, e.Machine)
+	b, err := json.Marshal(entryLine{
+		Schema: chainSchema, At: e.At.UTC().Truncate(time.Microsecond), Project: project, Agent: e.Agent,
+		Action: e.Action, Reason: redact.Shapes().String(e.Reason), By: e.By, Ticket: e.Ticket, Machine: e.Machine,
+	})
 	if err != nil {
 		return err
 	}
-	b, err := json.Marshal(entryLine{
-		Schema: chainSchema, At: e.At.UTC().Truncate(time.Microsecond), Project: project, Agent: e.Agent,
-		Action: e.Action, Reason: redact.Shapes().String(e.Reason), By: e.By, Ticket: e.Ticket, Machine: e.Machine, Seq: was.Seq + 1,
-	})
+	members := map[string]jsontext.Value{}
+	if err := json.Unmarshal(b, &members); err != nil {
+		return err
+	}
+	return chainMembers(ctx, tx, members)
+}
+
+// chainMembers writes the line members are, which name its machine, as the
+// next link of that machine's chain in tx: its seq set, then its payload
+// and its ledger row.
+func chainMembers(ctx context.Context, tx *sql.Tx, members map[string]jsontext.Value) error {
+	var machine string
+	if err := json.Unmarshal(members[memberMachine], &machine); err != nil {
+		return fmt.Errorf("%w: a ledger line's machine is no string", ErrRefusedLine)
+	}
+	was, err := headOf(ctx, tx, machine)
+	if err != nil {
+		return err
+	}
+	members[memberSeq] = jsontext.Value(strconv.FormatUint(was.Seq+1, 10))
+	b, err := json.Marshal(members)
 	if err != nil {
 		return err
 	}
 	payload := jsontext.Value(b)
 	if err := payload.Canonicalize(); err != nil {
-		return err
-	}
-	members := map[string]jsontext.Value{}
-	if err := json.Unmarshal(payload, &members); err != nil {
 		return err
 	}
 	row, err := rowOf(members)

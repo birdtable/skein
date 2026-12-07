@@ -145,7 +145,7 @@ func (c Client) Up(ctx context.Context) error {
 }
 
 // Fleets is every fleet the engine owns.
-func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolint:dupl // one Read per route, each its own answer's type
 	var out spec.EngineFleets
 	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
 		return spec.EngineFleets{}, err
@@ -328,7 +328,7 @@ func refusal(resp *http.Response, method, path string) error {
 func namesAFleet(path string) bool {
 	switch path {
 	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
-		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath:
+		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
 		return true
 	}
 	return false
