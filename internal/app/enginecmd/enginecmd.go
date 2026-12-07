@@ -21,7 +21,8 @@ type Handed int
 
 const (
 	// NoWorker is a Command the Engine had no worker for, or an Engine that
-	// is down: nothing was handed on, and the command applies its own round.
+	// is down, its error spec.ErrEngineDown: nothing was handed on, and the
+	// command applies its own round.
 	NoWorker Handed = iota
 	// Done is a Command the worker said it did, its answer what it did.
 	Done
@@ -61,8 +62,10 @@ func Bound(actions int) time.Duration {
 func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, actions int, told func(Told)) (spec.EngineApplied, Handed, error) {
 	q, err := door.Apply(ctx, c)
 	switch {
-	case errors.Is(err, spec.ErrEngineNoWorker), errors.Is(err, spec.ErrEngineDown):
+	case errors.Is(err, spec.ErrEngineNoWorker):
 		return spec.EngineApplied{}, NoWorker, nil
+	case errors.Is(err, spec.ErrEngineDown):
+		return spec.EngineApplied{}, NoWorker, err
 	case err != nil:
 		told(Taken)
 		return spec.EngineApplied{}, NotAnswered, err
