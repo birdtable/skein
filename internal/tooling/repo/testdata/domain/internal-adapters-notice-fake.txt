@@ -1,0 +1,1 @@
+internal/adapters/notice/fake D24

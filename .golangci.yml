@@ -622,6 +622,16 @@ linters:
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/internal/machine$
             - github.com/birdtable/skein/schema
+        adapter-notice:
+          list-mode: lax
+          files: ["**/internal/adapters/notice/**", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/adapters/notice
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-notify:
           list-mode: lax
           files: ["**/internal/adapters/notify/**", "!$test"]
