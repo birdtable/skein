@@ -178,6 +178,10 @@ func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time)
 	return nil, nil
 }
 
+func (r *fleetRows) EventPage(_ context.Context, _, _ string, _, _ time.Time, _ *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	return nil, false, nil
+}
+
 // call is h's answer to method on path with body: its status and its body.
 func call(t *testing.T, h http.Handler, method, path, body string) (int, string) {
 	t.Helper()

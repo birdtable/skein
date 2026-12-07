@@ -169,7 +169,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
-		observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, guardRows(d.State, f.Project).In(ctx), func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })
+		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 	}
 	return r, code

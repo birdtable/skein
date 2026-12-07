@@ -17,24 +17,27 @@ type Denial struct {
 }
 
 // MarkDenied sets each agent's refusals by deny rule since the day began,
-// in UTC as the spool's days run, from the guard's own events (#3590). at
-// names an agent and where its count goes. with, where it is not nil, adds
-// the events only the Engine's rows hold; why it could not is the caller's
-// to say. A spool that can't be read marks
+// in UTC, from the guard's own events (#3590). at names an agent and where
+// its count goes. The events are the wired event source's, skein-engine's
+// rows. What it returns is why they could not be read, and then it marks
 // nothing: no count is shown, never a 0.
-func MarkDenied[A any](d paths.Dirs, project string, now time.Time, agents []A, with func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent, at func(*A) (string, *[]Denial)) {
+func MarkDenied[A any](d paths.Dirs, project string, now time.Time, agents []A, at func(*A) (string, *[]Denial)) (unread []string) {
 	from := now.UTC().Truncate(24 * time.Hour)
-	ev, err := spool.Between(d, project, from, now)
+	ev, err := guardEvents(d, project, from, now)
 	if err != nil {
-		return
+		ev.Unread = []string{err.Error()}
 	}
-	if with != nil {
-		ev.Events = with(from, now, ev.Events)
+	if len(ev.Unread) > 0 {
+		for _, why := range ev.Unread {
+			unread = append(unread, "today's refusals: "+why)
+		}
+		return unread
 	}
 	for i := range agents {
 		name, out := at(&agents[i])
 		*out = denials(ev.Of(name))
 	}
+	return nil
 }
 
 // denials counts the refusals of events that name their rule, by rule.
@@ -51,4 +54,14 @@ func denials(events []spec.SpoolEvent) []Denial {
 	}
 	slices.SortFunc(out, func(a, b Denial) int { return cmp.Compare(a.Rule, b.Rule) })
 	return out
+}
+
+// guardEvents is project's events from from to to, asked for the guard's
+// decisions. No event source wired is an error.
+func guardEvents(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRead, error) {
+	src, err := spec.WiredEvents(d.State)
+	if err != nil {
+		return spec.SpoolRead{}, err
+	}
+	return spec.ReadKind(src, project, spool.GuardDecision, from, to)
 }

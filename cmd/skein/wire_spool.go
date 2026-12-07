@@ -4,8 +4,8 @@ package main
 // run that may change something: one given --apply, or the hook a runtime
 // runs, which has no dry run. A dry run's reads write nothing (R1). The
 // records go to skein-engine's database of the machine, several to a request
-// (machineRecord). The spool is also what the Orchestrator's round reads its
-// agents' ends from, through spec.EventSource (D1).
+// (machineRecord). What reads events reads skein-engine's rows, through
+// spec.EventSource (D1).
 
 import (
 	"context"
@@ -17,7 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -35,16 +34,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	machineRecord.To = machineEvents(d.State)
 	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	spool.Register()
-	spec.RegisterEvents(events) // the spool's reads, with the Engine's rows beside them
+	spec.RegisterEvents(events) // reads of the Engine's rows
 }
 
-// events is the spool under state with the events only skein-engine's rows
-// hold. A hook waits for the Engine no longer than hookWait, inside its
-// budget.
+// events is the events skein-engine's rows hold under state. A hook waits
+// for the Engine no longer than hookWait, inside its budget.
 func events(state string) spec.EventSource {
-	d := paths.Dirs{State: state}
-	s := statusread.Events{State: state, Lines: spool.Source{Dirs: d}, List: cmd.Engine.List, Reads: cmd.EngineReads,
-		KindLines: func(kind string) spec.EventSource { return spool.KindSource{Dirs: d, Kind: kind} }}
+	s := statusread.Events{State: state, List: cmd.Engine.List, Reads: cmd.EngineReads}
 	if isHook(os.Args[1:]) {
 		s.Deadline = hookWait
 	}

@@ -2,31 +2,16 @@ package statusread
 
 import (
 	"context"
-	"errors"
-	"slices"
+	"os"
+	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
-
-type spooled []spec.SpoolEvent
-
-func (s spooled) Between(string, time.Time, time.Time) (spec.SpoolRead, error) {
-	return spec.SpoolRead{Events: s}, nil
-}
-
-type rowed struct {
-	spec.EngineReads
-	events []spec.SpoolEvent
-	err    error
-	kinds  *[]string
-}
-
-func (r rowed) EventsOfKind(_ context.Context, _, kind string, _, _ time.Time) ([]spec.SpoolEvent, error) {
-	*r.kinds = append(*r.kinds, kind)
-	return r.events, r.err
-}
 
 type listed []spec.Fleet
 
@@ -34,81 +19,109 @@ func (l listed) Read() ([]spec.Fleet, error)                    { return l, nil 
 func (l listed) Hand(context.Context, spec.Fleet) (bool, error) { return false, nil }
 func (l listed) Take(context.Context, string) (bool, error)     { return false, nil }
 
-// An event only a row holds is read with the spool's, once, and an Engine
-// that does not answer leaves the spool read, said in Behind and not in
-// Unread, which would hold every note of a fleet whose Engine is down.
-func TestEventsAreTheSpoolsWithTheRowsBeside(t *testing.T) {
+// onList is a list that holds acme.
+func onList(string) spec.FleetList { return listed{{Name: "acme"}} }
+
+// eventRows is an Engine's event rows: what it holds, each given the kind
+// asked, or why it does not answer; given notes how long each read had.
+type eventRows struct {
+	spec.EngineReads
+	rows  []spec.SpoolEvent
+	err   error
+	stuck chan struct{}
+	given *[]time.Duration
+}
+
+func (e eventRows) EventsOfKind(ctx context.Context, _, kind string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	if e.given != nil {
+		end, _ := ctx.Deadline()
+		*e.given = append(*e.given, time.Until(end))
+	}
+	if e.stuck != nil {
+		<-e.stuck
+	}
+	for i := range e.rows {
+		e.rows[i].Kind = kind
+	}
+	return e.rows, e.err
+}
+
+// An event source reads skein-engine's rows of the kind asked and nothing
+// else; an Engine that does not answer, or not within the Deadline, is
+// unread, never no events; no reader at all is an error.
+//
+// What it costs when this fails: a stopped Engine reads as a day with no
+// refusals and no failures.
+func TestEventsAreTheEnginesRowsOrUnread(t *testing.T) {
 	t.Parallel()
-	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
-	line := spec.SpoolEvent{ID: "a", TS: at}
-	row := spec.SpoolEvent{ID: "b", TS: at.Add(-time.Minute)}
-	var kinds []string
-	read := rowed{events: []spec.SpoolEvent{line, row}, kinds: &kinds}
-	s := Events{
-		Lines: spooled{line},
-		List:  func(string) spec.FleetList { return listed{{Name: "acme"}} },
-		Reads: func(string) spec.EngineReads { return read },
-	}
-	ids := func(rd spec.SpoolRead) (out []string) {
-		for _, e := range rd.Events {
-			out = append(out, e.ID)
+	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	read := func(r eventRows, deadline time.Duration) spec.SpoolRead {
+		t.Helper()
+		s := Events{List: onList, Reads: func(string) spec.EngineReads { return r }, Deadline: deadline}
+		got, err := s.OfKind("acme", "notified", at, at.Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
 		}
-		return out
+		return got
 	}
-	rd, err := s.Between("acme", at.Add(-time.Hour), at)
-	if err != nil || !slices.Equal(ids(rd), []string{"b", "a"}) || len(rd.Behind) != 0 {
-		t.Errorf("an owned fleet: %v %+v %v", ids(rd), rd.Behind, err)
+	got := read(eventRows{rows: []spec.SpoolEvent{{ID: "a", TS: at}}}, 0)
+	if len(got.Events) != 1 || got.Events[0].Kind != "notified" || len(got.Unread) != 0 {
+		t.Errorf("the rows of one kind: %+v", got)
 	}
-	if rd, _ = s.OfKind("tidy", "turn.start", at.Add(-time.Hour), at); !slices.Equal(ids(rd), []string{"a"}) {
-		t.Errorf("a fleet not on the list: %v", ids(rd))
+	if got := read(eventRows{err: spec.ErrEngineDown}, 0); len(got.Events) != 0 || !strings.Contains(strings.Join(got.Unread, ""), spec.ErrEngineDown.Error()) {
+		t.Errorf("an Engine down: %+v", got)
 	}
-	read.err = errors.New("refused")
-	if rd, _ = s.OfKind("acme", "turn.start", at.Add(-time.Hour), at); !slices.Equal(ids(rd), []string{"a"}) || len(rd.Unread) != 0 || len(rd.Behind) != 1 {
-		t.Errorf("an Engine that does not answer: %v unread %v behind %v", ids(rd), rd.Unread, rd.Behind)
+	release := make(chan struct{})
+	defer close(release)
+	if got := read(eventRows{stuck: release}, time.Millisecond); !strings.Contains(strings.Join(got.Unread, ""), "no answer within 1ms") {
+		t.Errorf("a stuck Engine: %+v", got)
 	}
-	if !slices.Equal(kinds, []string{"", "turn.start"}) {
-		t.Errorf("the rows were asked for %q", kinds)
+	if _, err := (Events{}).Between("acme", at, at); err == nil {
+		t.Error("a source with no reader answers as if it had read")
 	}
 }
 
-// A read of one kind takes the lines of that kind alone where KindLines is
-// set, so a busy day's other lines are not decoded, with the rows of the
-// kind beside them; a read of every kind, and Between, take every line.
-//
-// What it costs when this fails: the forge shim and the hook's focus read
-// decode a whole day's spool on every call, or read only one kind's lines
-// where they asked for every kind.
-func TestAReadOfOneKindTakesThatKindsLinesAlone(t *testing.T) {
+// What it costs when this fails: a day's events of every kind take longer
+// than one kind's, and are read as none; or a hook waits past its budget.
+func TestARowReadOfEveryKindIsGivenLonger(t *testing.T) {
 	t.Parallel()
+	var given []time.Duration
+	s := Events{List: onList, Reads: func(string) spec.EngineReads { return eventRows{given: &given} }}
 	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
-	every, oneKind, row := spec.SpoolEvent{ID: "every", TS: at}, spec.SpoolEvent{ID: "kind", TS: at}, spec.SpoolEvent{ID: "row", TS: at.Add(time.Second)}
-	var kinds, linesOf []string
-	read := rowed{events: []spec.SpoolEvent{row}, kinds: &kinds}
+	_, _ = s.Between("acme", at, at)
+	_, _ = s.OfKind("acme", "turn.start", at, at)
+	s.Deadline = time.Second
+	_, _ = s.Between("acme", at, at)
+	if len(given) != 3 || given[0] <= EngineDeadline || given[1] > EngineDeadline || given[2] > time.Second {
+		t.Errorf("the reads were given %v", given)
+	}
+}
+
+// What it costs when this fails: a fleet the Engine does not own reads as
+// having had no events, or one it keeps nothing of is said unread.
+func TestAFleetNotOnTheListIsReadWhereItHasADatabase(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	db, err := paths.Dirs{State: state}.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(db), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(db, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
 	s := Events{
-		Lines: spooled{every},
-		KindLines: func(kind string) spec.EventSource {
-			linesOf = append(linesOf, kind)
-			return spooled{oneKind}
-		},
-		List:  func(string) spec.FleetList { return listed{{Name: "acme"}} },
-		Reads: func(string) spec.EngineReads { return read },
+		State: state,
+		List:  func(string) spec.FleetList { return listed{} },
+		Reads: func(string) spec.EngineReads { return eventRows{rows: []spec.SpoolEvent{{ID: "b", TS: at}}} },
 	}
-	ids := func(rd spec.SpoolRead) (out []string) {
-		for _, e := range rd.Events {
-			out = append(out, e.ID)
-		}
-		return out
+	if rd, err := s.Between("acme", at, at); err != nil || len(rd.Events) != 1 {
+		t.Errorf("a fleet with a database: %+v %v", rd.Events, err)
 	}
-	if rd, err := s.OfKind("acme", "forge.call", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"kind", "row"}) {
-		t.Errorf("one kind: %v %v, want its lines and its rows", ids(rd), err)
-	}
-	if rd, err := s.OfKind("acme", "", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"every", "row"}) {
-		t.Errorf("every kind: %v %v, want every line", ids(rd), err)
-	}
-	if rd, err := s.Between("acme", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"every", "row"}) {
-		t.Errorf("Between: %v %v, want every line", ids(rd), err)
-	}
-	if !slices.Equal(linesOf, []string{"forge.call"}) {
-		t.Errorf("KindLines asked for %v, want forge.call once", linesOf)
+	if rd, err := s.Between("tidy", at, at); err != nil || len(rd.Events) != 0 || len(rd.Unread) != 0 {
+		t.Errorf("a fleet with none: %+v %v", rd, err)
 	}
 }

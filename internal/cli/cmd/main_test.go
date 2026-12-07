@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/adapters/service"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
@@ -51,6 +52,7 @@ func TestMain(m *testing.M) {
 	}
 	spec.RegisterVerdicts(runlog.Reader) // and the E2E verdicts' parser (wire_runlog.go)
 	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
+	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
@@ -138,3 +140,13 @@ type tests func() int
 
 // Run runs them.
 func (f tests) Run() int { return f() }
+
+// wiredEvents is the build's event source, as cmd/skein wires it, reading
+// the rows of the test's EngineReads. A test that sets none has an Engine
+// that holds a row for every line of the state folder's spool.
+func wiredEvents(state string) spec.EventSource {
+	if EngineReads == nil {
+		return spool.Source{Dirs: paths.Dirs{State: state}}
+	}
+	return statusread.Events{State: state, List: Engine.List, Reads: EngineReads}
+}
