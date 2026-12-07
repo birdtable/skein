@@ -1,6 +1,7 @@
 package registry
 
 import (
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -26,7 +27,12 @@ func (p Port) Rosters() (map[string]string, error) {
 }
 
 // Wire wires the registry under each state folder as the build's
-// spec.ProjectRosters.
+// spec.ProjectRosters, and Projects as its spec.ProjectOpener.
 func Wire() func() {
-	return spec.RegisterProjectRosters(func(state string) spec.ProjectRosters { return Port{Dirs: paths.Dirs{State: state}} })
+	rosters := spec.RegisterProjectRosters(func(state string) spec.ProjectRosters { return Port{Dirs: paths.Dirs{State: state}} })
+	opener := spec.RegisterProjectOpener(spec.ProjectOpener[*formation.Formation](Projects))
+	return func() {
+		opener()
+		rosters()
+	}
 }
