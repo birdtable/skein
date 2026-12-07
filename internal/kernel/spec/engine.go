@@ -8,8 +8,10 @@ import (
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
 // skein's state folder, and the paths of the calls it answers: the last
-// two are the writes of an owned fleet's rows.
+// two are the writes of an owned fleet's rows. EngineLockName is the
+// engine's lock, in skein's state folder itself.
 const (
+	EngineLockName       = "engine.lock"
 	EngineSocketFolder   = "engine"
 	EngineSocketName     = "engine.sock"
 	EngineUpPath         = "/up"

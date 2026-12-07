@@ -192,8 +192,12 @@ func refusal(dec *json.Decoder, method, path string, resp *http.Response) error 
 
 // dialErr is err from the socket: spec.ErrEngineDown where nothing
 // listens on it, and otherwise err itself, a permission refused or the
-// context's end among them, naming the socket.
+// context's end among them, naming the socket. A socket not shown to be
+// the engine's is spec.ErrEngineDown too, with why.
 func (c Client) dialErr(err error) error {
+	if errors.Is(err, ErrNotTheEngine) {
+		return fmt.Errorf("%w: %s: %w", spec.ErrEngineDown, c.Addr, err)
+	}
 	if errors.Is(err, ErrNotRunning) {
 		return fmt.Errorf("%w: %s", spec.ErrEngineDown, c.Addr)
 	}
