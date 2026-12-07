@@ -40,6 +40,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind TEXT NOT NULL,
   receipt_pointer TEXT,
+  reason TEXT CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
@@ -118,6 +119,18 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id),
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE ci_waits (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  run TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  until INTEGER NOT NULL,
+  created_at INTEGER,
+  PRIMARY KEY (project, agent, repo, run, ref)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE claims (
   entity_kind TEXT NOT NULL,
@@ -230,8 +243,9 @@ CREATE TABLE decisions (
 ) STRICT;
 
 CREATE TABLE events (
-  source_id INTEGER NOT NULL,
-  at_offset INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  source_id INTEGER,
+  at_offset INTEGER,
   at INTEGER NOT NULL,
   session_id TEXT,
   step_id TEXT,
@@ -244,11 +258,21 @@ CREATE TABLE events (
   hook_name TEXT,
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
-  PRIMARY KEY (source_id, at_offset),
+  machine TEXT,
+  cwd TEXT,
+  start_id TEXT,
+  instance_of TEXT,
+  runtime TEXT,
+  runtime_version TEXT,
+  pid INTEGER,
+  pid_start TEXT,
+  data_digest TEXT,
+  data_bytes INTEGER CHECK (data_bytes >= 0),
+  PRIMARY KEY (id),
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
-) STRICT, WITHOUT ROWID;
+) STRICT;
 
 CREATE TABLE facts (
   seq INTEGER NOT NULL,
@@ -284,6 +308,50 @@ CREATE TABLE fleet_orchestrator (
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE given_approvals (
+  project TEXT NOT NULL,
+  decision_id TEXT NOT NULL,
+  outcome TEXT NOT NULL,
+  bound_to TEXT,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, decision_id)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_config (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  config_version_id TEXT NOT NULL,
+  effective TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, agent)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_leases (
+  project TEXT NOT NULL,
+  scope_kind TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_limits (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  amount INTEGER NOT NULL CHECK (amount >= 0),
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, name)
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE given_scopes (
+  project TEXT NOT NULL,
+  pattern TEXT NOT NULL,
+  external_id TEXT NOT NULL,
+  scope TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE incidents (
   id TEXT NOT NULL,
@@ -350,8 +418,8 @@ CREATE TABLE ledger (
   class TEXT NOT NULL DEFAULT 'full' CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region TEXT,
   tenant TEXT,
-  source_id INTEGER NOT NULL,
-  at_offset INTEGER NOT NULL,
+  source_id INTEGER,
+  at_offset INTEGER,
   PRIMARY KEY (machine, seq),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
@@ -552,6 +620,14 @@ CREATE TABLE runs (
   PRIMARY KEY (id),
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE sends (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  sent_at INTEGER NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE session_totals (
   session_id TEXT NOT NULL,

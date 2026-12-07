@@ -9,6 +9,8 @@ import (
 	"strings"
 	"testing"
 	"text/template"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
@@ -383,6 +385,34 @@ func TestTheGoLiveInstallUsesNoCredential(t *testing.T) {
 	for _, bad := range []string{"GOPRIVATE=", "GH_TOKEN", "GITHUB_TOKEN", "github.token", "actions/checkout@", "schedule:"} {
 		if strings.Contains(wf, bad) {
 			t.Errorf("go-live.yml holds %q", bad)
+		}
+	}
+}
+
+// module.yml and go-live.yml take the tags the release publishes, vX.Y.Z and a release
+// candidate of one, vX.Y.Z-rc.N, and refuse any other: each workflow's own check of its tag is
+// run in bash, as its step runs it.
+//
+// What it costs when this fails: release.yml publishes a release candidate, and the proxy's
+// fetch and the canary's install refuse its tag, so the candidate is never shown to install.
+func TestTheModuleAndGoLiveWorkflowsTakeAReleaseCandidate(t *testing.T) {
+	t.Parallel()
+	for _, wf := range []string{"module.yml", "go-live.yml"} {
+		var check string
+		for l := range strings.SplitSeq(readRepoFile(t, ".github/workflows/"+wf), "\n") {
+			if strings.Contains(l, `[[ "$TAG" =~ `) {
+				check = strings.TrimSpace(l)
+			}
+		}
+		if check == "" {
+			t.Errorf("%s checks no tag", wf)
+			continue
+		}
+		for tag, ok := range map[string]bool{"v0.4.0": true, "v0.4.0-rc.1": true, "v0.4.0-beta.1": false, "v0.4": false, "v0.4.0-rc.1-ci-test": false} {
+			_, code := isolate.Exec(t, isolate.TempDir(t), []string{"PATH=" + os.Getenv("PATH"), "TAG=" + tag}, "", "bash", "-c", "set -euo pipefail; "+check)
+			if (code == 0) != ok {
+				t.Errorf("%s: the tag %s: exit %d, want taken %v", wf, tag, code, ok)
+			}
 		}
 	}
 }

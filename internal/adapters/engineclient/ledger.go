@@ -1,0 +1,48 @@
+package engineclient
+
+import (
+	"context"
+	"fmt"
+	"io"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// LedgerTimeout is the longest the ledger's read may take: unlike the other
+// calls it reads a fleet's database, and sends every line of its chain.
+const LedgerTimeout = 2 * time.Minute
+
+// Ledger writes to w the chain of machine in the fleet project, every
+// machine's where machine is "", as the engine reads it from the fleet's
+// database (spec.EngineLedger). An answer whose trailer does not say it
+// ended whole is cut short, an error, whatever w was given.
+func (c Client) Ledger(ctx context.Context, project, machine string, w io.Writer) error {
+	q := url.Values{"fleet": {project}}
+	if machine != "" {
+		q.Set("machine", machine)
+	}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+spec.EngineLedgerPath+"?"+q.Encode(), http.NoBody)
+	if err != nil {
+		return err
+	}
+	hc := *c.http
+	hc.Timeout = LedgerTimeout
+	resp, err := hc.Do(req)
+	if err != nil {
+		return c.dialErr(err)
+	}
+	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
+	if resp.StatusCode != http.StatusOK {
+		return refusal(resp, http.MethodGet, spec.EngineLedgerPath)
+	}
+	if _, err := io.Copy(w, resp.Body); err != nil {
+		return fmt.Errorf("read %s's ledger from skein-engine: %w", project, err)
+	}
+	if resp.Trailer.Get(spec.EngineLedgerEnd) != spec.EngineLedgerWhole {
+		return fmt.Errorf("skein-engine's answer of %s's ledger ended before its chain did", project)
+	}
+	return nil
+}

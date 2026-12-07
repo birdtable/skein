@@ -7,8 +7,9 @@ package contract
 
 import (
 	"fmt"
+	"slices"
 
-	"github.com/birdtable/skein/internal/kernel/nearest"
+	"github.com/birdtable/skein/internal/kernel/retain"
 )
 
 // A Class is how much of a field's content the record keeps. The four are
@@ -30,8 +31,10 @@ const (
 	Full
 )
 
-// names are the classes' names, by value.
-var names = [...]string{Pointer: "pointer", Hash: "hash", Redacted: "redacted", Full: "full"}
+// name is the name of c, which is one of the four.
+func (c Class) name() string {
+	return [...]string{Pointer: retain.Pointer, Hash: retain.Hash, Redacted: retain.Redacted, Full: retain.Full}[c]
+}
 
 // Classes are the four, most kept first: full, redacted, hash, pointer.
 func Classes() []Class { return []Class{Full, Redacted, Hash, Pointer} }
@@ -44,7 +47,7 @@ func (c Class) String() string {
 	if !c.Valid() {
 		return fmt.Sprintf("class(%d)", uint8(c))
 	}
-	return names[c]
+	return c.name()
 }
 
 // Keeps is whether c keeps at least what o keeps: Full keeps every class's
@@ -54,19 +57,11 @@ func (c Class) Keeps(o Class) bool { return c.Valid() && o.Valid() && c >= o }
 // ParseClass is the class named s, exactly one of the four names. Any other
 // name is refused, with the nearest of the four when one is close.
 func ParseClass(s string) (Class, error) {
-	for _, c := range Classes() {
-		if names[c] == s {
-			return c, nil
-		}
+	if err := retain.CheckClass(s); err != nil {
+		return 0, err
 	}
-	known := make([]string, 0, len(names))
-	for _, c := range Classes() {
-		known = append(known, names[c])
-	}
-	if near := nearest.Name(s, known); near != "" {
-		return 0, fmt.Errorf("%q is not a class: one of full, redacted, hash, pointer. Did you mean %s?", s, near)
-	}
-	return 0, fmt.Errorf("%q is not a class: one of full, redacted, hash, pointer", s)
+	all := Classes()
+	return all[slices.Index(retain.Classes(), s)], nil
 }
 
 // MarshalText is the class's name, so a class is written as skein.toml
@@ -75,7 +70,7 @@ func (c Class) MarshalText() ([]byte, error) {
 	if !c.Valid() {
 		return nil, fmt.Errorf("%s is not one of the four classes", c)
 	}
-	return []byte(names[c]), nil
+	return []byte(c.name()), nil
 }
 
 // UnmarshalText reads a class by its name, as ParseClass does.

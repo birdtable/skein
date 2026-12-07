@@ -48,19 +48,19 @@ const crashFile = "watch.crash.log"
 // and remove it.
 func oldLabel(project string) string { return launchd().Label(project) }
 
-// loadWatch is up --apply --watch from a person or an agent: the project's
-// own unit from before the Engine removed, the fleet handed to the Engine,
-// and the Engine's one unit installed through the host. A unit that
-// changed replaces the one the host holds; the label taken from another
-// file, as a plist made by hand, is removed first; an unchanged one is
-// left, and run again when the binary is newer than the watch it runs or
-// it does not run.
+// loadWatch is up --apply --watch from a person or an agent (watchReady
+// refuses it first): the project's own unit from before the Engine
+// removed, the fleet handed to the Engine, and the Engine's one unit
+// installed. A unit that changed replaces the one the host holds; the
+// label taken from another file, as a plist made by hand, is removed
+// first; an unchanged one is left, and run again when the binary is newer
+// than the watch it runs or it does not run.
 func loadWatch(ctx context.Context, fl *crew, this bool) int {
+	if code := watchReady(fl.Dirs, this); code != 0 {
+		return code
+	}
 	if !launchdHere {
 		return handHere(ctx, fl)
-	}
-	if code := watchBinary(fl.Dirs, this); code != 0 {
-		return code
 	}
 	project := fl.Roster.Project
 	list, err := fleets(fl.Dirs)
@@ -244,7 +244,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		log = "the watch's log"
 	}
 	doc := engine.Doctor{OldLabel: oldLabel(project), Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why"}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, l, list, project)
@@ -252,9 +252,9 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	if doc.ListErr = err; err == nil && doc.Handed { // the Engine is asked only about a fleet handed to it
 		doc.EngineJob, doc.EngineErr = l.State(ctx, doc.Engine)
 	}
-	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.PID != 0 {
+	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.Installed {
 		doc.Program = resolved(prog)
-		doc.Installed, doc.From = installedSkein(d)
+		doc.Installed, doc.Skein, doc.From = installedEngine(d)
 	}
 	return doc.Warnings()
 }

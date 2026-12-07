@@ -130,7 +130,6 @@
 2 internal/app/prune/measure_test.go
 1 internal/app/prune/prune_test.go
 1 internal/app/runrecord/runrecord_test.go
-1 internal/app/waitfor/waitfor_test.go
 1 internal/cli/cmd/account_reserve_test.go
 1 internal/cli/cmd/accountflag_test.go
 1 internal/cli/cmd/accountresume_test.go
@@ -155,7 +154,7 @@
 2 internal/cli/cmd/job_test.go
 2 internal/cli/cmd/jobtake_test.go
 1 internal/cli/cmd/json_test.go
-8 internal/cli/cmd/launchd_test.go
+5 internal/cli/cmd/launchd_test.go
 1 internal/cli/cmd/launcherfor_test.go
 1 internal/cli/cmd/licence_test.go
 1 internal/cli/cmd/main_test.go

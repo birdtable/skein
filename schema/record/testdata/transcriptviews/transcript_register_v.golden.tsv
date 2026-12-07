@@ -1,0 +1,3 @@
+machine	runtime	agent	session	source	transcript_digest
+box	claude	builder-2	m1	1	abc123
+box	NULL	NULL	p1	3	NULL

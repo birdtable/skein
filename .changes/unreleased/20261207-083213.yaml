@@ -1,0 +1,4 @@
+body: |-
+  - The Engine's login unit, under launchd or systemd, runs `skein-engine` from the folder `skein` is in, and never looks for it on `PATH`. `skein setup` writes and loads an installed unit again where it still runs `skein engine run`. Where `skein-engine` is not beside `skein`, as after `go install`, `skein setup` says so and leaves the unit alone, and `skein up --apply --watch` refuses (exit 4) before it changes anything. Where no login service runs, up names the `skein-engine` to run in a terminal.
+  - A running skein-engine follows its list of fleets every 2 seconds: a fleet `skein up --apply --watch` puts on it is owned and its worker starts, and one taken off is let go and its worker ended, with no restart. A list it can't read changes nothing and is said once.
+time: 2026-12-07T08:32:13.000000+01:00
