@@ -38,8 +38,17 @@ type Config struct {
 	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
 	// Say, when not nil, is told each fleet the list names that could not
-	// be owned again.
+	// be owned again, and what the Host's clock fires.
 	Say func(format string, a ...any)
+	// Machine, State and Inbox are the Host's: this machine's name, skein's
+	// state folder and the agents' inboxes in it. With all three and
+	// Databases set, the Host's clock fires the owned fleets' timers
+	// (clock.go), each kind by its handler in Timers, a delivery retry by
+	// the Host's delivery where Timers has none.
+	Machine string
+	State   string
+	Inbox   spec.Inbox
+	Timers  map[string]TimerHandler
 }
 
 // Run opens the machine's database, owns each fleet c.List names, opens
@@ -75,6 +84,10 @@ func Run(ctx context.Context, c Config) (err error) {
 		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
 		fl.restore(listed, c.Say)
 	}
+	cctx, endClock := context.WithCancel(ctx)
+	clocked := make(chan struct{})
+	startClock(cctx, c, fl, now, clocked)
+	defer func() { endClock(); <-clocked }() // before the databases close
 	d, err := door.Open(ctx, c.Folder, fl)
 	if err != nil {
 		return err

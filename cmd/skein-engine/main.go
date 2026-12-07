@@ -24,6 +24,8 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -81,6 +83,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
+		Machine:   spool.LocalMachine(),
+		State:     d.State,
+		Inbox:     inbox.Port{},
 	}
 	if err := process.Run(ctx, c); err != nil {
 		say("%v", err)
