@@ -2,56 +2,57 @@
 # writes it. Orchestrator: a fleet's Orchestrator (who orchestrates it, its queue, its timers).
 # Host: the Host of a machine: its agents' state, its shared room, and what its own files
 # (transcripts, hook events, the ledger, run logs) said, read on that machine.
-# tables_test.go holds the file to the tree: a table in the tree has a row, a row names a
-# table in the tree, and a table has one writing role.
-package	table	writer
-schema/record	work_items	Host
-schema/record	runs	Host
-schema/record	meta	Host
-schema/record	tool_kinds	Host
-schema/record	session_totals	Host
-schema/record	received	Host
-schema/record	backgrounds	Host
-schema/record	starts	Host
-schema/record	job_takes	Host
-schema/record	now_lines	Host
-schema/record	now_work	Host
-schema/record	work	Host
-schema/record	outcomes	Host
-schema/record	api_calls	Host
-schema/record	tool_calls	Host
-schema/record	ledger	Host
-schema/record	anchors	Host
-schema/record	tombstones	Host
-schema/record	cost_lines	Host
-schema/record	decisions	Host
-schema/record	links	Host
-schema/record	events	Host
-schema/record	messages	Host
-schema/record	compactions	Host
-schema/record	failures	Host
-schema/record	incidents	Host
-schema/record	leases	Host
-schema/record	fleet_orchestrator	Orchestrator
-schema/record	queue	Orchestrator
-schema/record	timers	Orchestrator
-schema/record	agent_state	Host
-schema/record	machine_room	Host
-schema/record	artifacts	Host
-schema/record	proofs	Host
-schema/record	minutes	Host
-schema/record	prices	Host
-schema/record	sessions	Host
-schema/record	steps	Host
-schema/record	sources	Host
-schema/record	checkpoints	Host
-schema/record	claims	Host
-schema/record	source_precedence	Host
-schema/record	machines	Host
-schema/record	agent_versions	Host
-schema/record	config_versions	Host
-schema/record	config_parts	Host
-schema/record	content	Host
-schema/record	facts	Host
-internal/engine/store	claims	Host
-internal/engine/store	cursors	Host
+# domain: the domain the table is of, a row of domains.tsv within the writer's part of the
+# Engine. tables_test.go holds the file to the tree: a table in the tree has a row, a row names
+# a table in the tree, a table has one writing role, and its domain is the catalogue's.
+package	table	writer	domain
+schema/record	work_items	Host	HOST-9
+schema/record	runs	Host	HOST-9
+schema/record	meta	Host	HOST-9
+schema/record	tool_kinds	Host	HOST-9
+schema/record	session_totals	Host	HOST-9
+schema/record	received	Host	HOST-9
+schema/record	backgrounds	Host	HOST-9
+schema/record	starts	Host	HOST-9
+schema/record	job_takes	Host	HOST-9
+schema/record	now_lines	Host	HOST-9
+schema/record	now_work	Host	HOST-9
+schema/record	work	Host	HOST-9
+schema/record	outcomes	Host	HOST-9
+schema/record	api_calls	Host	HOST-9
+schema/record	tool_calls	Host	HOST-9
+schema/record	ledger	Host	HOST-9
+schema/record	anchors	Host	HOST-9
+schema/record	tombstones	Host	HOST-9
+schema/record	cost_lines	Host	HOST-9
+schema/record	decisions	Host	HOST-9
+schema/record	links	Host	HOST-9
+schema/record	events	Host	HOST-9
+schema/record	messages	Host	HOST-9
+schema/record	compactions	Host	HOST-9
+schema/record	failures	Host	HOST-9
+schema/record	incidents	Host	HOST-9
+schema/record	leases	Host	HOST-9
+schema/record	fleet_orchestrator	Orchestrator	ORCH-12
+schema/record	queue	Orchestrator	ORCH-2
+schema/record	timers	Orchestrator	ORCH-2
+schema/record	agent_state	Host	HOST-9
+schema/record	machine_room	Host	HOST-9
+schema/record	artifacts	Host	HOST-9
+schema/record	proofs	Host	HOST-9
+schema/record	minutes	Host	HOST-9
+schema/record	prices	Host	HOST-9
+schema/record	sessions	Host	HOST-9
+schema/record	steps	Host	HOST-9
+schema/record	sources	Host	HOST-9
+schema/record	checkpoints	Host	HOST-9
+schema/record	claims	Host	HOST-9
+schema/record	source_precedence	Host	HOST-9
+schema/record	machines	Host	HOST-9
+schema/record	agent_versions	Host	HOST-9
+schema/record	config_versions	Host	HOST-9
+schema/record	config_parts	Host	HOST-9
+schema/record	content	Host	HOST-9
+schema/record	facts	Host	HOST-9
+internal/engine/store	claims	Host	HOST-9
+internal/engine/store	cursors	Host	HOST-9
