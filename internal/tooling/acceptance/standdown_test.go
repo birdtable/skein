@@ -53,7 +53,18 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"), []byte("[]"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(calls(t, env), "--resume "+l.Session) {
+	// A start that cannot read the machine's claude command lines launches nothing and says so
+	// (R4: ps is bounded, and a loaded runner can run past it): that refusal is asked again, up to
+	// a minute, and any other answer is the test's.
+	var r clitest.Result
+	for deadline := time.Now().Add(time.Minute); ; {
+		r = run("up", "--apply")
+		if r.Code == 0 || !strings.Contains(r.Out(), "the machine's claude command lines") || time.Now().After(deadline) {
+			break
+		}
+		time.Sleep(time.Second) //nolint:forbidigo // sleep-polls: a refused start asked again, which signals nothing
+	}
+	if r.Code != 0 || !strings.Contains(calls(t, env), "--resume "+l.Session) {
 		t.Fatalf("up did not resume the crashed run: exit %d:\n%s\n%s", r.Code, r.Out(), calls(t, env))
 	}
 
@@ -61,7 +72,7 @@ func TestAStandDownDoesNotOutliveTheRunItAsked(t *testing.T) {
 	for k, v := range env {
 		hook[k] = v
 	}
-	r := clitest.RunStdin(t, t.TempDir(), hook, `{"session_id": "`+l.Session+`", "hook_event_name": "Stop", "stop_hook_active": false}`, "hook", "claude", "Stop")
+	r = clitest.RunStdin(t, t.TempDir(), hook, `{"session_id": "`+l.Session+`", "hook_event_name": "Stop", "stop_hook_active": false}`, "hook", "claude", "Stop")
 	if r.Code != 0 || strings.Contains(r.Out(), "stand down") {
 		t.Errorf("the resumed run was told to stand down: exit %d:\n%s", r.Code, r.Out())
 	}
