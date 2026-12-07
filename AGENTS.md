@@ -203,16 +203,21 @@ on a clean ubuntu and macOS runner. Hosted runners build and publish: no local m
 and a Linux box's proof (`task proof-go`, read by `skein proven`) is not what the workflow
 reads.
 
-**What runs where.** A builder's pull request runs
-`test.yml`'s `test` (go test without race, then `gate/race.txt`'s packages under it) and `static`
-(gofmt, vet, lint, actionlint, the modules, and vuln and licences when the modules change), on
-ubuntu alone; a drain's pull request adds `proof` (vet and build for every system, the
-linked-TMPDIR run, the page's tests in Chromium), and `proved` records its tree; a push to main
-or of a `v*` tag runs no test and `verdict` finds that tree's green proof. Windows, macOS and race
-on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full`) and in
+**What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
+packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
+the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
+A drain's pull request (and one labelled `ci:full`) runs `test.yml`'s `test` (go test in Linux
+shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
+modules, and vuln and licences when the modules change), go test of every package on macOS in one
+job, and `proof` (vet and build for every system, the linked-TMPDIR run, the page's tests in
+Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
+Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
+and Windows, macOS and race in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
-check of what a pull request publishes. The release workflow is six jobs, each with a time limit, and runs no test
+check of what a pull request publishes, on every pull request, a draft too. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag

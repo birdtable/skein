@@ -158,11 +158,11 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 	}
 }
 
-// test.yml is the stage plan's pull request, drain, main and tag (#3574): a builder's pull
-// request runs test and static on ubuntu alone, the race detector on the race list alone; a
-// drain's pull request and the merge queue add proof, and proved records the tree; main's push
-// and a tag's run no test and only verdict, which reads the record; Windows, macOS and race on
-// every package run only on their labels.
+// test.yml is the stage plan's drain, main and tag (#3574): a drain's pull request, the merge
+// queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
+// the race list alone, and proof, and proved records a drain's tree; main's push runs only the
+// cache job, and a tag's only verdict, which reads the record; macOS runs in one job, and race on
+// every package only on its label.
 //
 // What it costs when this fails: every pull request waits on Windows and macOS runners and every
 // package under race, a push to main tests the tree its drain already proved, or main gets a tree
@@ -181,7 +181,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"changes":  "github.event_name != 'push'",
+		"changes":  "startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full')",
 		"test":     "needs.changes.outputs.test == 'true'",
 		"shard":    "needs.changes.outputs.test == 'true'",
 		"race":     "needs.changes.outputs.test == 'true'",
@@ -189,7 +189,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		"docs":     "needs.changes.outputs.docs == 'true'",
 		"proof":    "startsWith(github.head_ref, 'drain-')",
 		"proved":   "startsWith(github.head_ref, 'drain-')",
-		"verdict":  "github.event_name == 'push'",
+		"verdict":  "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')",
 		"os":       "'ci:os'",
 		"os-shard": "'ci:os'",
 		"race-all": "'ci:race-all'",
@@ -219,9 +219,13 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s does not run on ci:full", job)
 		}
 	}
-	// os stands for the macOS shards as test does for the Linux ones: it runs when they fail.
+	// os stands for the macOS job as test does for the Linux shards: it runs when that fails.
 	if ciKey(jobs["os"], "needs") != "[changes, os-shard]" || !strings.Contains(ciKey(jobs["os"], "if"), "!cancelled()") {
-		t.Error("test.yml's os job does not stand for the macOS shards, whatever they end in")
+		t.Error("test.yml's os job does not stand for the macOS job, whatever it ends in")
+	}
+	// macOS is one job over every package: four runners for one drain held the org's queue
+	if mac := strings.Join(jobs["os-shard"], "\n"); strings.Contains(mac, "matrix") || !strings.Contains(mac, "go test -count=1 -timeout 50m ./...") {
+		t.Error("test.yml's macOS run is not one job over every package")
 	}
 	if osJob := strings.Join(jobs["os-shard"], "\n"); ciKey(jobs["os-shard"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
 		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
@@ -252,6 +256,56 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	if strings.Contains(wf, "GOPRIVATE") {
 		t.Error("test.yml fetches a module privately: every module skein needs is public")
+	}
+}
+
+// test.yml runs nothing for a builder's pull request, a draft or not, unless it is labelled ci:full:
+// every job either waits on changes, which runs only for a drain, the merge queue and ci:full, or
+// holds that itself in its own if; main's push runs the cache job alone.
+//
+// What it costs when this fails: every push to a builder's pull request takes the org's runners
+// for a run the drain repeats on the same code, and the drains wait behind them.
+func TestTheTestWorkflowRunsForADrainNotABuildersPullRequest(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	const gate = "(github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (startsWith(github.head_ref, 'drain-') || contains(github.event.pull_request.labels.*.name, 'ci:full'))))"
+	if !strings.Contains(ciKey(jobs["changes"], "if"), gate) {
+		t.Errorf("test.yml's changes job runs beyond a drain, the merge queue and ci:full: %s", ciKey(jobs["changes"], "if"))
+	}
+	// waits reports whether job waits on changes, itself or through a job it needs
+	var waits func(job string, seen map[string]bool) bool
+	waits = func(job string, seen map[string]bool) bool {
+		if seen[job] {
+			return false
+		}
+		seen[job] = true
+		for need := range strings.SplitSeq(strings.Trim(ciKey(jobs[job], "needs"), "[]"), ",") {
+			if need = strings.TrimSpace(need); need == "changes" || need != "" && waits(need, seen) {
+				return true
+			}
+		}
+		return false
+	}
+	for job, lines := range jobs {
+		cond := ciKey(lines, "if")
+		switch {
+		case job == "changes" || waits(job, map[string]bool{}):
+		case job == "cache":
+			if !strings.Contains(cond, "github.event_name == 'push' && github.ref == 'refs/heads/main'") {
+				t.Errorf("test.yml's cache job runs beyond main's push: %s", cond)
+			}
+		case strings.Contains(cond, "github.event_name == 'push'"):
+			if !strings.Contains(cond, "startsWith(github.ref, 'refs/tags/')") {
+				t.Errorf("test.yml's job %s runs on main's push, where only cache runs: %s", job, cond)
+			}
+		default:
+			for clause := range strings.SplitSeq(cond, "||") {
+				if !strings.Contains(clause, "'drain-'") && !strings.Contains(clause, "'ci:full'") && !strings.Contains(clause, "merge_group") {
+					t.Errorf("test.yml's job %s can run for a builder's pull request without ci:full: %s", job, cond)
+					break
+				}
+			}
+		}
 	}
 }
 
