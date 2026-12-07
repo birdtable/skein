@@ -98,11 +98,15 @@ func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project st
 type Outside struct {
 	Notifier spec.Notifier
 	Waits    spec.WaitRecord
+	// Events is given each line the watch records, as well as the spool;
+	// nil gives it none.
+	Events spec.EngineEvents
 }
 
 // Watch is a round's watch step: each finding told to its lead and, past
 // its threshold, to the operator through to.Notifier, once per episode, so
 // a long wait is not told again each round.
 func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
-	return watch.Round(ctx, project, findings, watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Post: inbox.Post, Record: spool.Append})
+	return watch.Round(ctx, project, findings, watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Post: inbox.Post,
+		Record: func(d paths.Dirs, e spool.Event) error { return spool.AppendSent(ctx, to.Events, d, e) }})
 }

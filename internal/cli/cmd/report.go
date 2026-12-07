@@ -87,7 +87,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs)}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs), Events: engineEvents(st.dirs.State)}, now)
 }
 
 // fleet is what the report and the watch read.
