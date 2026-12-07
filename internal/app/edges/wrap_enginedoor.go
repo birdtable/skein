@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"io"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -108,5 +109,30 @@ func (w engineRowsEdge) PutAgentState(ctx context.Context, a spec.AgentState) er
 func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
 	return w.r.CallContext(ctx, w.adapter, "seen", project, func() (Sent, error) {
 		return Sent{}, w.rows.SeeAgent(ctx, project, machine, agent, at)
+	})
+}
+
+// WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,
+// one edge event per read, its target the fleet read, and l, the engine
+// door's row, registered in Linked; it is an error only where Register
+// refuses l. It holds no state of its own and changes no argument and no
+// result (7.7 rule 10).
+func WrapEngineLedger(ledger spec.EngineLedger, r *Recorder, l Link) (spec.EngineLedger, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineLedgerEdge{ledger: ledger, r: r, adapter: l.Adapter}, nil
+}
+
+type engineLedgerEdge struct {
+	ledger  spec.EngineLedger
+	r       *Recorder
+	adapter string
+}
+
+// Ledger is spec.EngineLedger's Ledger, recorded.
+func (w engineLedgerEdge) Ledger(ctx context.Context, project, machine string, out io.Writer) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger", project, func() (Sent, error) {
+		return Sent{}, w.ledger.Ledger(ctx, project, machine, out)
 	})
 }

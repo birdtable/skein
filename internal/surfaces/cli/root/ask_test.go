@@ -1,6 +1,7 @@
 package root
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -16,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
@@ -129,6 +131,7 @@ var reach = map[string]reachLine{
 	"park":            {before: [][]string{{"up", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"release":         {before: [][]string{{"up", "--apply"}, {"send", "hub", "rebase on main", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"run":             {args: []string{"lead", "a task"}},
+	"backup":          {args: []string{"--to", "backups"}},
 	"doctor":          {args: []string{"--rebuild-index"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
@@ -152,6 +155,13 @@ type reachLine struct {
 	// gets none, as each is two trees copied, most of what a case costs.
 	pushed bool
 }
+
+// heldNothing is an Engine that owns no fleet, so backup's dry run has the
+// machine's database to name. It has no Backup: a dry run that makes one
+// panics.
+type heldNothing struct{ spec.EngineBackups }
+
+func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
 // offMacOS is down's line where launchd runs no watch: there up --apply
 // --watch is the watch itself, run until interrupted, as it hung a Linux
@@ -187,6 +197,9 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	dir := t.TempDir()
 	t.Setenv("SKEIN_TMUX", standin.Place(t, dir, "tmux"))
 	t.Setenv("SKEIN_LAUNCHCTL", standin.Place(t, dir, "launchctl"))
+	was := cmd.EngineBackups
+	t.Cleanup(func() { cmd.EngineBackups = was })
+	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {

@@ -19,6 +19,9 @@ type Record struct {
 	// Retention is how long what is kept at a class stays so, by the class's
 	// name.
 	Retention map[string]Retention `toml:"retention" json:"retention,omitempty"`
+	// Anchor is where the head of the fleet's chain is sent, and how often;
+	// nil sends it nowhere.
+	Anchor *Anchoring `toml:"anchor" json:"anchor,omitempty"`
 }
 
 // A Retention is one class's: after For, a span like 400d or 7y, only Then
@@ -68,6 +71,7 @@ func (f *Formation) checkRecord() []error {
 			bad(key, "retention.%s: then %q does not keep less than %s: one of %s", name, r.Then, name, strings.Join(then, ", "))
 		}
 	}
+	f.checkAnchor(bad)
 	return errs
 }
 

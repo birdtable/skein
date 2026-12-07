@@ -88,7 +88,7 @@ func TestTheEngineListsAFleetUntilItLetsItGo(t *testing.T) {
 	if got := owned(t, addr); len(got) != 0 {
 		t.Errorf("before it owns any: %v", got)
 	}
-	if code := own(t, addr, "acme", file); code != http.StatusOK {
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Fatalf("own acme: %d", code)
 	}
 	if got := owned(t, addr); len(got) != 1 || got[0] != "acme" {
