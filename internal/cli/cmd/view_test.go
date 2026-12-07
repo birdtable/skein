@@ -27,19 +27,19 @@ func TestTheViewServesTheRegistryAndTheProjectItFound(t *testing.T) {
 	registerAcme(t)
 	acme, _ := filepath.Abs("../../formation/testdata/acme.toml")
 	tidy, _ := filepath.Abs("../../formation/testdata/tidy.toml")
-	ps, err := served(envDirs(t), registry.Scope{Name: "acme", File: acme})
+	ps, err := registry.Scope{Name: "acme", File: acme}.Served(envDirs(t))
 	if err != nil || len(ps) != 1 || ps[0].Status != registry.OK {
 		t.Errorf("a registered project found: %+v %v", ps, err)
 	}
-	ps, err = served(envDirs(t), registry.Scope{Name: "tidy", File: tidy})
+	ps, err = registry.Scope{Name: "tidy", File: tidy}.Served(envDirs(t))
 	if err != nil || len(ps) != 2 || ps[1].Status != registry.Unregistered || ps[1].Formation == nil {
 		t.Errorf("a project not registered: %+v %v", ps, err)
 	}
-	ps, _ = served(envDirs(t), registry.Scope{Name: "acme", File: tidy})
+	ps, _ = registry.Scope{Name: "acme", File: tidy}.Served(envDirs(t))
 	if len(ps) != 1 || ps[0].File != tidy {
 		t.Errorf("a registered name found at another file: %+v", ps)
 	}
-	if ps, _ = served(envDirs(t), registry.Scope{How: registry.ByAll}); len(ps) != 1 {
+	if ps, _ = (registry.Scope{How: registry.ByAll}).Served(envDirs(t)); len(ps) != 1 {
 		t.Errorf("every project: %+v", ps)
 	}
 }
@@ -55,7 +55,7 @@ func TestTheViewServesNoStateFolderTheRegistryLacks(t *testing.T) {
 	if err := os.MkdirAll(loose, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	ps, err := served(envDirs(t), registry.Scope{How: registry.ByAll})
+	ps, err := registry.Scope{How: registry.ByAll}.Served(envDirs(t))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -66,10 +66,13 @@ func TestTheViewServesNoStateFolderTheRegistryLacks(t *testing.T) {
 	}
 }
 
-// A port that answers as skein starts nothing; one that refuses is free;
-// one that answers as something else is held.
+// view serves nothing: a port that answers as skein is Skein Web, said
+// with its page; one that answers as something else is held; one that
+// refuses has no Engine serving there, refused, naming the Engine's start.
 //
-// What it costs when this fails: view starts over a port something else holds, or treats another program's answer as skein's.
+// What it costs when this fails: view serves the page itself beside the
+// Engine, or treats another program's answer as Skein Web, or says nothing
+// of how to have the page served.
 func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 	skein := func(string) (api.Health, error) { return api.Health{Name: "skein"}, nil }
 	out, code := capture(t, func() int {
@@ -78,7 +81,7 @@ func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "a view already there", out, "already answers on http://127.0.0.1:7420/", "started nothing")
+	says(t, "Skein Web there", out, "Skein Web answers on http://127.0.0.1:7420/", "served by the Engine")
 	other := func(string) (api.Health, error) { return api.Health{}, view.ErrOther }
 	out, code = capture(t, func() int {
 		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: other})
@@ -86,7 +89,15 @@ func TestTheProbeTellsSkeinFromAnythingElse(t *testing.T) {
 	if code != ending.Code(ending.Usage) {
 		t.Errorf("exit %d", code)
 	}
-	says(t, "something else", out, "something else holds 127.0.0.1:7420", "--addr")
+	says(t, "something else", out, "something else holds 127.0.0.1:7420", "machine.toml's view_addr")
+	none := func(string) (api.Health, error) { return api.Health{}, errors.New("connection refused") }
+	out, code = capture(t, func() int {
+		return View(t.Context(), envDirs(t), ViewOptions{All: true, Addr: "127.0.0.1:7420", Probe: none})
+	})
+	if code != ending.Code(ending.NotReady) || strings.Contains(out, "serving the view") {
+		t.Errorf("nothing there: exit %d", code)
+	}
+	says(t, "nothing there", out, "nothing answers on 127.0.0.1:7420", "skein engine start", "web.log")
 	if view.Refused(view.ErrOther) || !view.Refused(&net.OpError{Op: "dial", Err: errors.New("connection refused")}) || view.Refused(nil) {
 		t.Error("refused")
 	}
@@ -202,7 +213,7 @@ func TestEngineWebWaitsForTheAddressQuietly(t *testing.T) { //nolint:paralleltes
 		serves     bool
 	}{
 		{"a held address, then the Engine's stop", 1 << 20, 4, false},
-		{"a held address that frees", 2, 4, true}, // the wait's three asks, then View's own
+		{"a held address that frees", 2, 3, true}, // the wait's three asks, the third free
 	} {
 		probe, at := asks(c.held, c.stop)
 		ctx, cancel := context.WithCancel(t.Context())
@@ -214,7 +225,7 @@ func TestEngineWebWaitsForTheAddressQuietly(t *testing.T) { //nolint:paralleltes
 		addr := l.Addr().String()
 		_ = l.Close()
 		out, code := capture(t, func() int {
-			return EngineWeb(ctx, envDirs(t), EngineWebOptions{Addr: addr, Probe: probe, Look: time.Millisecond})
+			return EngineWeb(ctx, envDirs(t), ViewOptions{Addr: addr, All: true, Probe: probe}, time.Millisecond)
 		})
 		cancel()
 		if code != 0 || strings.Count(out, "answers already") != 1 || strings.Contains(out, "serving the view on http://"+addr) != c.serves {

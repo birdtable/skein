@@ -40,9 +40,10 @@ var (
 
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
-// its one writer commits them; Ledger is the rows a fleet's ledger is kept
-// in, owned or not (ledger.go); MachineEvents the write of the events no
-// fleet holds; Sends is the machine's count of the messages
+// its one writer commits them; Ledger is the rows a fleet's ledger and events
+// are kept in, owned or not (ledger.go, events.go); MachineEvents the write of
+// the events no fleet holds, and MachineEventSums their sums; Sends is the
+// machine's count of the messages
 // its agents send, whichever fleet they are of, and Room what its agents and
 // jobs hold of the things it shares (room.go). OnCall has a worker answer
 // the Commands of a fleet not owned, whose roster is file, in env over the
@@ -57,6 +58,7 @@ type Keeper interface {
 	Ledger(fleet string, write bool) (Rows, error)
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
+	MachineEventSums() (spec.MachineEventSums, error)
 	Room() (spec.MachineRoom, error)
 }
 
@@ -95,18 +97,21 @@ func handler(k Keeper, stop func()) http.Handler {
 	anchorRoutes(mux, k)
 	queueRoutes(mux, k)
 	givenRoutes(mux, k)
+	factRoutes(mux, k)
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
 	logRoute(mux, k)
 	restoreRoute(mux, k)
 	messageRoute(mux, k)
+	inboxRoutes(mux, k)
 	streamRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
+	machineEventSumsRoute(mux, k)
 	hostQueueRoutes(mux, k)
 	return mux
 }
@@ -156,7 +161,7 @@ func refused(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalid), errors.Is(err, spec.ErrRefusedRow):
 		refuse(w, http.StatusBadRequest, err)
-	case errors.Is(err, ErrHeld):
+	case errors.Is(err, ErrHeld), errors.Is(err, spec.ErrNoticeExists):
 		refuse(w, http.StatusConflict, err)
 	case errors.Is(err, ErrNotOwned), errors.Is(err, spec.ErrNoAgentState):
 		refuse(w, http.StatusNotFound, err)

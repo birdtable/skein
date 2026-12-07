@@ -18,7 +18,7 @@ const runLogBudget = 30 * time.Second
 // feedRunLogs hands f's run logs to the index, each place at most once in
 // spec.RunLogFetchEvery. A log not read now is read the next time.
 func (r *Reader) feedRunLogs(f *formation.Formation) {
-	if r.cfg.Store == nil || r.cfg.RunLogs == nil {
+	if r.cfg.Feed == nil || r.cfg.RunLogs == nil {
 		return
 	}
 	now := r.cfg.Now()
@@ -51,7 +51,7 @@ func (r *Reader) feedRunLogs(f *formation.Formation) {
 			defer r.live.Done()
 			ctx, cancel := context.WithTimeout(context.Background(), runLogBudget)
 			defer cancel()
-			_ = feed(ctx, r.cfg.Store) //nolint:errcheck // read again the next time
+			_ = feed(ctx, r.cfg.Feed) //nolint:errcheck // read again the next time
 		}()
 	}
 }

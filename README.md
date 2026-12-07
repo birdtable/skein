@@ -120,7 +120,7 @@ skein add e2e --kind e2e --apply    # one more agent
 skein config show builder           # every setting, and the file and line it came from
 skein send builder "ticket 41 is yours" --apply
 skein report --since 18:00          # the morning report: what needs you
-skein view                          # the same, as a page on 127.0.0.1:7420
+skein view                          # where the same answers as a page, which the Engine serves
 skein stop builder --apply          # stand it down once its work is pushed
 ```
 
@@ -182,7 +182,9 @@ idle = "60s"       # since the last keyboard or pointer input
 
 **Status is the runtime's own.** Whether an agent is working, idle or waiting on you comes
 from Claude Code itself: its hook events, then `claude agents --json`, then its session
-records. What skein can't read is shown as unread, never guessed.
+records. `skein status` reads the hook events from skein-engine, so with none running it goes
+by the list and the records, and it and `skein plan` say so.
+What skein can't read is shown as unread, never guessed.
 
 **Stopping is a stand-down.** `skein stop` asks the agent to finish, commit and push, and
 closes the session only when the tree is clean and pushed. A refused stop says what is
@@ -227,7 +229,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
-| `skein prune` | the agents' folders in skein's state that may go |
+| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
@@ -260,18 +262,21 @@ SKEIN_PROJECT=acme skein park builder-2 --apply
 
 ## The view
 
-`skein view` serves a read-only page of every project on the machine, on `127.0.0.1:7420`
-and nowhere else: what each agent is doing, its conversations with the others, and the project
-as it was earlier. It writes nothing, loads nothing from elsewhere, and answers only to
-loopback's names. To read it from a phone, put Tailscale in front of it:
+The Engine serves Skein Web, a read-only page of every project on the machine, on
+`127.0.0.1:7420` (machine.toml's `view_addr`) and nowhere else, for as long as it runs: what
+each agent is doing, its conversations with the others, and the project as it was earlier. It
+writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
+says where it answers, opened on the project you are in, and serves nothing itself; where
+nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+Tailscale in front of it:
 
 ```bash
 skein view
 tailscale serve --bg http://127.0.0.1:7420
 ```
 
-On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
-first request and leaves when idle. `?demo=1` shows the page on made-up data.
+On macOS, `skein setup --apply` takes away the launchd agent that served the page before the
+Engine did, so the Engine can take its address. `?demo=1` shows the page on made-up data.
 
 <!-- view-screens -->
 <p align="center"><picture>
@@ -344,9 +349,11 @@ and a red line in `doctor`, never a refused start (R9).
 
 ## Notices
 
-Who is told what, through which channel and when is the roster's to say, in `skein.toml`.
-`check` reads it and refuses a mistake at its line. Nothing sends by route yet: today the
-watch still pushes to the address in machine.toml's `[notify]`.
+An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
+once per episode. A person is told only by a route: who is told what, through which channel and
+when is the roster's to say, in `skein.toml`, and with no route nothing is sent to the address
+in machine.toml's `[notify]`. `plan` and `doctor` say so. `check` reads the routes and refuses
+a mistake at its line.
 
 ```
 # skein.toml
@@ -371,7 +378,9 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 ```
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
-step, and an answered ask takes no later step.
+step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
+database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
+the project's state folder, are read no more, and `skein prune` removes them.
 
 ## What the record keeps
 

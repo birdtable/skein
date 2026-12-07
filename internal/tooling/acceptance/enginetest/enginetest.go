@@ -1,6 +1,7 @@
 // Package enginetest runs a real skein-engine for a suite that drives the
-// real skein: the ledger is the Engine's, so a case that reads what a
-// command recorded needs one on its own state folder.
+// real skein: a tool call is refused with no Engine, so a case that makes one,
+// or stops an agent, needs an Engine on its own state folder, and the ledger
+// is the Engine's, so a case that reads what a command recorded needs one too.
 package enginetest
 
 import (
@@ -8,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -70,6 +71,14 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
 	}
 	PageOfItsOwn(t.Context(), t, env)
+	return Again(t, dir, env)
+}
+
+// Again starts skein-engine on env as Start left it, its state folder and
+// its page's address kept, for a case that stopped the one Start gave it,
+// and returns once it answers. It is stopped as Start's is.
+func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
+	t.Helper()
 	p := clitest.StartOther(t, Beside(t), dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -106,7 +115,9 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if m := viewAddrLine.FindSubmatch(was); m != nil {
 		return string(m[1])
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	bind, cancel := context.WithTimeout(ctx, 2*time.Second) // Listen refuses a context with no deadline
+	defer cancel()
+	l, err := listen.Listen(bind, "127.0.0.1:0", listen.LoopbackOnly())
 	if err != nil {
 		t.Fatal(err)
 	}

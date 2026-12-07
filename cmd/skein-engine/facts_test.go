@@ -1,0 +1,31 @@
+//go:build cgo
+
+package main
+
+import (
+	"net/http"
+	"path/filepath"
+	"testing"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+)
+
+// A fleet's facts, through the client and a real engine, keep the contract
+// its database keeps: the door reaches the fleet's own writer, and a note
+// put twice is written once.
+//
+// What it costs when this fails: the view's feeders write to an engine
+// that drops what they read, and every transcript is read from its start.
+func TestTheEngineKeepsAFleetsFacts(t *testing.T) {
+	t.Parallel()
+	kepttest.FactRows(t, func(t *testing.T) spec.FactRows {
+		t.Helper()
+		addr, getenv, _ := engineUp(t)
+		if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
+			t.Fatalf("own acme: %d", code)
+		}
+		return engineclient.New(addr, engineclient.Dial{})
+	})
+}

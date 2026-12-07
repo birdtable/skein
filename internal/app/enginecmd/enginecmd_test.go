@@ -127,16 +127,18 @@ func TestTheCommandWaitsItsBoundAndNoLonger(t *testing.T) {
 
 // What a worker did is each line its apply wrote: done, failed with why,
 // and refused with its reason where a guard held it, ending on the code
-// given; a value that is no run-log line is left out.
+// given; a value that is no run-log line is left out, and so is a blocked
+// start, the plan's line the caller printed.
 //
 // What it costs when this fails: the person reads "done" for a start a
-// guard held.
+// guard held, or a missing login's finding once per agent it blocks.
 func TestAnOutcomeIsEachLineTheApplyWrote(t *testing.T) {
 	t.Parallel()
 	got := Outcome([]any{
 		ledger.Line{Agent: "hub", Action: ledger.Started, Reason: "declared"},
 		ledger.Line{Agent: "builder-2", Action: ledger.FailedAction, Reason: "no folder"},
 		ledger.Line{Agent: "builder-3", Action: ledger.Queued, Reason: "the cap"},
+		ledger.Line{Agent: "builder-4", Action: ledger.Blocked, Reason: "refused: git: me/acme: no access"},
 		"not a line",
 		spec.EngineAction{Action: "asked hub", Outcome: spec.EngineActionDone, Reason: "asked"},
 	}, 5)

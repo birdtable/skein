@@ -124,7 +124,7 @@ func TestPolicyAndLevelImportNothingOfTheRecordTheCostOrTheView(t *testing.T) {
 func TestPolicyFaultsNamesEachWayIntoTheRecordTheCostAndTheView(t *testing.T) {
 	t.Parallel()
 	imports := map[string][]string{
-		"m/internal/domain/authority": {"fmt", "m/internal/kernel/paths", "m/internal/facts/ledger/heads"},
+		"m/internal/domain/authority": {"fmt", "m/internal/kernel/paths", "m/internal/facts/ledger"},
 		"m/internal/domain/roster":    {"m/internal/config"},
 		"m/internal/config":           {"m/internal/kernel/paths", "m/internal/app/query/shape"},
 		"m/internal/kernel/paths":     {"os"},
@@ -133,7 +133,7 @@ func TestPolicyFaultsNamesEachWayIntoTheRecordTheCostAndTheView(t *testing.T) {
 	}
 	all := strings.Join(policyFaults("m", imports), "\n")
 	for _, want := range []string{
-		"internal/domain/authority (policy) reaches internal/facts/ledger/heads (the record): internal/domain/authority -> internal/facts/ledger/heads",
+		"internal/domain/authority (policy) reaches internal/facts/ledger (the record): internal/domain/authority -> internal/facts/ledger",
 		"internal/config (policy) reaches internal/app/query/shape (the view): internal/config -> internal/app/query/shape",
 		"internal/domain/roster (policy) reaches internal/app/query/shape (the view): internal/domain/roster -> internal/config -> internal/app/query/shape",
 	} {

@@ -1,0 +1,141 @@
+//go:build cgo
+
+package acceptance
+
+import (
+	"bytes"
+	"context"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// A person backs up and restores through the built programs, the running
+// skein-engine holding the databases: with a folder and no interval in the
+// machine file the Engine writes no backup of its own, and a dry run none;
+// backup --apply writes one file for the machine's database and one for the
+// fleet's; doctor names both; restore plans, then puts the fleet's back, with
+// one gap line on its ledger's chain, which verify holds whole; and
+// restore --machine puts the machine's back.
+//
+// What it costs when this fails: every part of backup and restore passes its
+// own test, and the day a database is lost there is no command that brings
+// it back.
+func TestABackupIsRestoredByTheCommands(t *testing.T) {
+	t.Parallel()
+	dir, env, run := fleetMachine(t)
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	folder := filepath.Join(isolate.TempDir(t), "backups")
+	backupFolder(t, env["XDG_CONFIG_HOME"], folder)
+
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
+		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
+	}
+	// The fleet's chain has its first lines once the worker's round is in.
+	for r := run("verify"); !strings.Contains(r.Stdout, "the chain whole"); r = run("verify") {
+		select {
+		case <-ctx.Done():
+			t.Fatalf("verify never read a chain: exit %d:\n%s\nthe Engine said:\n%s", r.Code, r.Out(), engine.Out())
+		case <-time.After(200 * time.Millisecond):
+		}
+	}
+
+	says := func(step string, r clitest.Result, want ...string) {
+		t.Helper()
+		if r.Code != 0 {
+			t.Fatalf("%s: exit %d:\n%s\nthe Engine said:\n%s", step, r.Code, r.Out(), engine.Out())
+		}
+		for _, w := range want {
+			if !strings.Contains(r.Out(), w) {
+				t.Errorf("%s does not say %q:\n%s", step, w, r.Out())
+			}
+		}
+	}
+	// The dry run's exit is not 0 (it needs a person), so its words are read.
+	if r := run("backup"); !strings.Contains(r.Out(), "dry run, nothing written") {
+		t.Errorf("backup's plan: exit %d:\n%s", r.Code, r.Out())
+	}
+	if found, err := os.ReadDir(folder); len(found) != 0 {
+		t.Fatalf("with no interval and no --apply the backups' folder holds %v, %v", found, err)
+	}
+	says("backup --apply", run("backup", "--apply"), "backed up 2 databases")
+	machine, fleet := oneBackup(t, folder, "machine"), oneBackup(t, folder, "fleet-tidy")
+	doctor := run("doctor") // its exit is the whole machine's, not the backups'
+	for _, want := range []string{"backup of machine: ", machine, "backup of fleet-tidy: ", fleet} {
+		if !strings.Contains(doctor.Out(), want) {
+			t.Errorf("doctor does not say %q: exit %d:\n%s", want, doctor.Code, doctor.Out())
+		}
+	}
+
+	if r := run("restore"); !strings.Contains(r.Out(), "in the place of tidy's database") ||
+		!strings.Contains(r.Out(), "written since it was taken") || !strings.Contains(r.Out(), "dry run, nothing written") {
+		t.Errorf("restore's plan: exit %d:\n%s", r.Code, r.Out())
+	}
+	says("restore --apply", run("restore", "--apply"), "the replaced database is kept at ", "the chain whole", "restored tidy's database")
+	var chain bytes.Buffer
+	if err := client.Ledger(ctx, "tidy", "", &chain); err != nil {
+		t.Fatalf("tidy's ledger: %v\n%s", err, engine.Out())
+	}
+	taken, err := time.Parse("20060102T150405Z.duckdb", strings.TrimPrefix(filepath.Base(fleet), "fleet-tidy-"))
+	if err != nil {
+		t.Fatalf("when %s was taken: %v", fleet, err)
+	}
+	gap := "restored from the backup of " + taken.Format(time.RFC3339)
+	if got := chain.String(); strings.Count(got, `"action":"gap"`) != 1 || !strings.Contains(got, gap) {
+		t.Errorf("tidy's ledger has no single gap line saying %q:\n%s", gap, got)
+	}
+	says("verify", run("verify"), "the chain whole")
+
+	says("restore --machine --apply", run("restore", "--machine", "--apply"), "the replaced database is kept at ", "restored the machine's database")
+	if r := engine.Stop(); r.Code != 0 {
+		t.Fatalf("the Engine's stop: code %d:\n%s", r.Code, r.Stdout)
+	}
+}
+
+// backupFolder adds [backup] to, and no interval, to the machine file under
+// config.
+func backupFolder(t *testing.T, config, folder string) {
+	t.Helper()
+	conf := filepath.Join(config, "skein")
+	if err := os.MkdirAll(conf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	f, err := os.OpenFile(filepath.Join(conf, "machine.toml"), os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString("\n[backup]\nto = '" + folder + "'\n")
+	if cerr := f.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+}
+
+// oneBackup is the one backup of database in folder.
+func oneBackup(t *testing.T, folder, database string) string {
+	t.Helper()
+	found, err := filepath.Glob(filepath.Join(folder, database+"-*Z.duckdb"))
+	if err != nil || len(found) != 1 {
+		t.Fatalf("the backups of %s in %s: %v, %v; want one", database, folder, found, err)
+	}
+	return found[0]
+}

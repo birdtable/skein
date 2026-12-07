@@ -231,7 +231,7 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_GH": "/nonexistent/gh",
 		// hatch only ever the fake: a clone reads armed, and nothing is installed
 		"SKEIN_HATCH":     moduleRelative("internal/adapters/hatch/testdata/fake/hatch"),
-		"SKEIN_CSWAP_DIR": filepath.Join(t.TempDir(), "no-switcher"),
+		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's

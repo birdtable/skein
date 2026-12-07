@@ -30,6 +30,9 @@ type keeper struct {
 	calls  int
 	rows   fleetRows
 	onCall []spec.Fleet // each fleet put on call, in order
+	// opened is each fleet opened by name to write, made where it had no
+	// database.
+	opened []string
 }
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
@@ -87,6 +90,7 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 		if !write {
 			return nil, nil
 		}
+		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
 	return k.Rows(fleet)
@@ -96,13 +100,14 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	fake.Queue // the fleet's queue and timers
-	put        map[string]spec.AgentState
-	seen       []string
-	orch       []spec.Orchestrator // each Orchestrator recorded, in order
-	held       []spec.HostQueued   // the starts held, in the order written
-	said       []string            // each queue row held or done, in order
-	fake.Given                     // what the fleet was last given
+	fake.Queue   // the fleet's queue and timers
+	spec.Notices // the notices' calls are engineclient's test, end to end
+	put          map[string]spec.AgentState
+	seen         []string
+	orch         []spec.Orchestrator // each Orchestrator recorded, in order
+	held         []spec.HostQueued   // the starts held, in the order written
+	said         []string            // each queue row held or done, in order
+	fake.Given                       // what the fleet was last given
 	// emptyKinds makes LastGiven give a kind with no rows as an empty
 	// list, not nil, as another store might.
 	emptyKinds bool
@@ -193,6 +198,10 @@ func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.Agent
 
 func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
 	return nil, nil
+}
+
+func (r *fleetRows) EventPage(_ context.Context, _, _ string, _, _ time.Time, _ *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	return nil, false, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.
@@ -309,7 +318,17 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 	}
 }
 
+func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}
+
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }
+
+func (*fleetRows) MachineEventSums(context.Context, string, time.Time, time.Time) ([]spec.EventSum, error) {
+	return nil, nil
+}
 
 func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
 	for _, e := range events {

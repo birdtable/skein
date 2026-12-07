@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -240,6 +241,13 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	if r := first.Wait(); r.Code != 137 {
 		t.Errorf("first: exit %d:\n%s", r.Code, r.Out())
 	}
+	// skein-engine answers a hook only for a fleet set up on this machine
+	acme := isolate.TempDir(t)
+	for _, args := range [][]string{{"init", "--project", "acme", "--repo", "me/acme", "--apply"}, {"setup", "--apply"}} {
+		if r := clitest.RunIn(t, acme, env, args...); r.Code != 0 {
+			t.Fatalf("%s: exit %d:\n%s", args[0], r.Code, r.Out())
+		}
+	}
 	in := `{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm test"}}`
 	if r := clitest.RunStdin(t, t.TempDir(), env, in, "hook", "claude", "PreToolUse"); r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "job heavy-test -- npm test") {
 		t.Errorf("hook: exit %d:\n%s", r.Code, r.Out())
@@ -327,7 +335,10 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 // its runner, the fake's calls so far, and the agents' folder.
 func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result, func() string, string) {
 	t.Helper()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
+	fake := standin.Place(t, t.TempDir(), "superset")
+	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
+	enginetest.Start(t, dir, env) // after the fake Superset, which its worker reads too
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -341,8 +352,6 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), `launcher = "tmux"`, `launcher = "superset"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fake := standin.Place(t, t.TempDir(), "superset")
-	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
 	ss := func() string {
 		b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_SUPERSET_DIR"], "calls.log"))
 		return string(b)
