@@ -1,0 +1,457 @@
+// Package factfeed is the record as its feeders' store, the index's
+// Feeder over spec.FactRows: Resume is where a fleet's record stopped
+// reading a file, Note queues what a feeder read since, with no I/O, and
+// Flush puts the queue, each fleet's notes in as few puts as fit a call.
+//
+// A file is its session's fleet's: the caller's Resolve names the fleet
+// and the agent of a session, a subagent's by its parent. A file of a
+// session in no fleet is not stored. A session not known yet stores
+// nothing and no checkpoint: its feeder is told it was refused, and reads
+// the file again from its start once it is known.
+//
+// A note moves its file from where the record holds it, never from where a
+// Resume once read it, so a note the record refuses, one from past there,
+// is Refused once, and its feeder reads the file again from Resume;
+// refused again there, it is left there and not told again.
+package factfeed
+
+import (
+	"cmp"
+	"context"
+	"encoding/json"
+	"errors"
+	"maps"
+	"slices"
+	"sync"
+	"time"
+
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// Resolve is the fleet and agent of session, known false while nothing
+// names it yet; a known session of no fleet has project "".
+type Resolve func(session string) (project, agent string, known bool)
+
+// Options are a Feeder's: its record, the fleets it reads, how its sessions
+// are resolved, how its parser goes on from a file's rows, and the machine
+// its sweeps walk. After is how long a note waits for a Flush its owner
+// does not make, and Cap the most a put carries; Warn is told when such a
+// flush fails, nil for no one: its notes wait for the next.
+type Options struct {
+	Rows    spec.FactRows
+	Fleets  func() []string
+	Resolve Resolve
+	Read    spec.FactRead
+	Machine string
+	After   time.Duration // FlushAfter when zero
+	Cap     int64         // PutCap when zero
+	Warn    func(error)
+}
+
+// FlushAfter is how long a note waits for its put, and PutCap the most of
+// its notes one put carries, under the socket's bound on a call.
+const (
+	FlushAfter = 500 * time.Millisecond
+	PutCap     = 24 << 20
+)
+
+// A Feeder is the record as the view's transcript cache stores it:
+// spec.TranscriptStore, and the sweeps of its walks.
+type Feeder struct {
+	o      Options
+	ctx    context.Context // the owner's, for the flushes no owner makes
+	flush  sync.Mutex      // one Flush at a time
+	mu     sync.Mutex
+	notes  map[key]*note
+	sweeps []spec.FactSweep
+	timer  *time.Timer
+	closed bool
+	// fleet is the fleet each file is stored in, once its session is known
+	fleet map[key]string
+	// refused is where the record held each file when a note of it was
+	// last refused, and told the files whose feeder Refused has not yet
+	// said so
+	refused map[key]int64
+	told    map[key]bool
+}
+
+var _ spec.TranscriptStore = (*Feeder)(nil)
+
+type key struct {
+	machine  string
+	dev, ino uint64
+}
+
+func keyOf(id transcriptfact.FileID) key { return key{id.Machine, id.Dev, id.Ino} }
+
+// own is id read on f's machine where it names none: a parser names the
+// file, the feeder the machine that read it.
+func (f *Feeder) own(id transcriptfact.FileID) transcriptfact.FileID {
+	if id.Machine == "" {
+		id.Machine = f.o.Machine
+	}
+	return id
+}
+
+type note struct {
+	id       transcriptfact.FileID
+	path     string
+	from, to int64
+	state    []byte
+	facts    transcriptfact.Facts
+}
+
+// New is a Feeder of o, whose flushes no owner makes run under ctx's values
+// and outlive its end.
+func New(ctx context.Context, o Options) *Feeder {
+	o.After, o.Cap = cmp.Or(o.After, FlushAfter), cmp.Or(o.Cap, PutCap)
+	return &Feeder{o: o, ctx: context.WithoutCancel(ctx), notes: map[key]*note{}, fleet: map[key]string{}, refused: map[key]int64{}, told: map[key]bool{}}
+}
+
+// Resume is where a fleet's record stopped reading the file, the parser's
+// state there and what its rows hold before it, false when no fleet holds
+// state to go on from. A note still queued is nothing to go on from. A
+// read that fails is its error, never nothing held.
+func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcriptfact.Held, bool, error) {
+	id = f.own(id)
+	k := keyOf(id)
+	f.mu.Lock()
+	_, queued := f.notes[k]
+	known := f.fleet[k]
+	f.mu.Unlock()
+	if queued {
+		return transcriptfact.Held{}, false, nil
+	}
+	fleets := f.o.Fleets()
+	if known != "" {
+		fleets = []string{known}
+	}
+	for _, fleet := range fleets {
+		held, ok, err := f.o.Rows.FactsHeld(ctx, fleet, id, f.o.Read)
+		switch {
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts):
+			continue // a fleet the engine does not keep, or keeps no facts of, holds no file
+		case errors.Is(err, spec.ErrEngineDown):
+			return transcriptfact.Held{}, false, nil // nothing is held while it is down: the file is read from its start
+		case err != nil:
+			return transcriptfact.Held{}, false, err
+		}
+		if ok {
+			f.mu.Lock()
+			f.fleet[k] = fleet
+			f.mu.Unlock()
+			return held, true, nil
+		}
+	}
+	return transcriptfact.Held{}, false, nil
+}
+
+// Refused is whether a note of the file was refused since Refused last said
+// so: its feeder reads it again from Resume.
+func (f *Feeder) Refused(id transcriptfact.FileID) bool {
+	k := keyOf(f.own(id))
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	told := f.told[k]
+	delete(f.told, k)
+	return told
+}
+
+// Note queues what a feeder read of the file at path, from from to to: the
+// facts, and the parser's state at to, nil for none. A file noted twice
+// before its put is one note, from the first from, with every fact.
+func (f *Feeder) Note(id transcriptfact.FileID, path string, from, to int64, state []byte, facts transcriptfact.Facts) {
+	id = f.own(id)
+	k := keyOf(id)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	n, ok := f.notes[k]
+	if !ok {
+		n = &note{from: from}
+		f.notes[k] = n
+	}
+	n.id, n.path, n.to, n.state, n.facts = id, path, to, state, n.facts.And(facts)
+	f.arm()
+}
+
+// Sweep queues a walk of the folders that listed them whole, seen the files
+// it found, with the next put of each fleet; a later sweep of the same
+// folders replaces it.
+func (f *Feeder) Sweep(seen []transcriptfact.FileID, under []string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.sweeps = slices.DeleteFunc(f.sweeps, func(s spec.FactSweep) bool { return slices.Equal(s.Under, under) })
+	f.sweeps = append(f.sweeps, spec.FactSweep{Machine: f.o.Machine, Seen: seen, Under: under, At: time.Now()})
+	f.arm()
+}
+
+// arm starts the timer that flushes a note or a sweep no owner flushed.
+// The caller holds f.mu.
+func (f *Feeder) arm() {
+	if f.timer == nil && !f.closed && (len(f.notes) > 0 || len(f.sweeps) > 0) {
+		f.timer = time.AfterFunc(f.o.After, f.flushLater)
+	}
+}
+
+// flushLater is the flush of a note no owner flushed.
+func (f *Feeder) flushLater() {
+	if err := f.Flush(f.ctx); err != nil && f.o.Warn != nil {
+		f.o.Warn(err)
+	}
+}
+
+// Flush puts what is queued: each fleet's notes, cut to fit a put, and the
+// sweeps with them. A note whose session is of no fleet is dropped, and one
+// whose session is not known yet is refused. A put that fails keeps its
+// notes and the sweeps for the next Flush, and is its error.
+func (f *Feeder) Flush(ctx context.Context) error {
+	f.flush.Lock()
+	defer f.flush.Unlock()
+	f.mu.Lock()
+	if f.closed {
+		f.mu.Unlock()
+		return nil
+	}
+	notes, sweeps := f.notes, f.sweeps
+	f.notes, f.sweeps = map[key]*note{}, nil
+	if f.timer != nil {
+		f.timer.Stop()
+		f.timer = nil
+	}
+	f.mu.Unlock()
+	byFleet := map[string][]*note{}
+	for _, n := range sortedNotes(notes) {
+		fleet, ok := f.fleetOf(n)
+		switch {
+		case !ok:
+			f.refuse(n, unknown) // read again from its start once its session is known
+		case fleet != "":
+			byFleet[fleet] = append(byFleet[fleet], n)
+		}
+	}
+	if len(sweeps) > 0 {
+		for _, fleet := range f.o.Fleets() { // a sweep is every fleet's: its files may be any's
+			if _, ok := byFleet[fleet]; !ok {
+				byFleet[fleet] = nil
+			}
+		}
+	}
+	var failed error
+	for _, fleet := range slices.Sorted(maps.Keys(byFleet)) {
+		switch err := f.put(ctx, fleet, byFleet[fleet], sweeps); {
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts): // stored nowhere, as a file of no fleet
+		case err != nil:
+			failed = cmp.Or(failed, err)
+			f.requeue(byFleet[fleet], nil)
+		}
+	}
+	if failed != nil {
+		f.requeue(nil, sweeps) // a fleet that took none sweeps again; another, again, changes nothing
+	}
+	f.mu.Lock()
+	f.arm()
+	f.mu.Unlock()
+	return failed
+}
+
+// put sends notes to fleet's record in as few puts as fit the cap, the
+// sweeps with the first, and says what each refused.
+func (f *Feeder) put(ctx context.Context, fleet string, notes []*note, sweeps []spec.FactSweep) error {
+	puts := batches(notes, f.o.Cap)
+	if len(puts) == 0 {
+		puts = [][]spec.FactNote{nil} // the sweeps alone
+	}
+	for _, batch := range puts {
+		for i := range batch {
+			batch[i].Format = f.o.Read.Format
+		}
+		round, err := f.o.Rows.PutFacts(ctx, fleet, batch, sweeps)
+		if err != nil {
+			return err
+		}
+		sweeps = nil
+		f.mu.Lock()
+		for _, id := range round.Written {
+			delete(f.refused, keyOf(id))
+		}
+		f.mu.Unlock()
+		for _, r := range round.Refused {
+			f.refuse(&note{id: r.ID}, r.At)
+		}
+	}
+	return nil
+}
+
+// fleetOf is the fleet n's file is stored in, from its session, false while
+// its session is not known.
+func (f *Feeder) fleetOf(n *note) (string, bool) {
+	k := keyOf(n.id)
+	f.mu.Lock()
+	fleet, held := f.fleet[k]
+	f.mu.Unlock()
+	if held {
+		return fleet, true
+	}
+	session := sessionOf(n.facts)
+	if session == "" {
+		return "", false
+	}
+	project, agent, known := f.o.Resolve(session)
+	if !known {
+		return "", false
+	}
+	for i := range n.facts.Sessions {
+		s := &n.facts.Sessions[i]
+		if s.Kind == transcriptfact.Main && s.ID == session && s.Project == "" {
+			s.Project, s.Agent = project, agent
+		}
+	}
+	f.mu.Lock()
+	f.fleet[k] = project
+	f.mu.Unlock()
+	return project, true
+}
+
+// sessionOf is the session a file's facts belong to: its main session, a
+// subagent's parent, or the session its first prompt, call or action
+// names.
+func sessionOf(facts transcriptfact.Facts) string {
+	for _, s := range facts.Sessions {
+		if s.Kind == transcriptfact.Subagent && s.Parent != "" {
+			return s.Parent
+		}
+		if s.Kind == transcriptfact.Main {
+			return s.ID
+		}
+	}
+	switch {
+	case len(facts.Prompts) > 0:
+		return facts.Prompts[0].Session
+	case len(facts.Calls) > 0:
+		return facts.Calls[0].Session
+	case len(facts.Actions) > 0:
+		return facts.Actions[0].Session
+	}
+	return ""
+}
+
+// unknown is where a note is refused whose session is not known yet: no
+// offset, so a refusal once it is known is told again.
+const unknown = -1
+
+// refuse drops a note the record refused, held at at, and tells its feeder,
+// unless it was refused there already: then the file waits there.
+func (f *Feeder) refuse(n *note, at int64) {
+	k := keyOf(n.id)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if was, ok := f.refused[k]; ok && was == at {
+		return
+	}
+	f.refused[k], f.told[k] = at, true
+}
+
+// requeue puts back notes and sweeps no put took, under any queued since.
+func (f *Feeder) requeue(notes []*note, sweeps []spec.FactSweep) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for _, n := range notes {
+		k := keyOf(n.id)
+		if later, ok := f.notes[k]; ok {
+			n.to, n.state, n.facts = later.to, later.state, n.facts.And(later.facts)
+		}
+		f.notes[k] = n
+	}
+	for _, s := range sweeps {
+		if !slices.ContainsFunc(f.sweeps, func(t spec.FactSweep) bool { return slices.Equal(t.Under, s.Under) }) {
+			f.sweeps = append(f.sweeps, s)
+		}
+	}
+}
+
+// Close puts what f holds and stops its timer for good: what it could not
+// put, its error, is read again by the next process.
+func (f *Feeder) Close(ctx context.Context) error {
+	err := f.Flush(ctx)
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.closed = true
+	if f.timer != nil {
+		f.timer.Stop()
+		f.timer = nil
+	}
+	return err
+}
+
+// sortedNotes is notes in the order of their files.
+func sortedNotes(notes map[key]*note) []*note {
+	keys := slices.SortedFunc(maps.Keys(notes), func(a, b key) int {
+		return cmp.Or(cmp.Compare(a.machine, b.machine), cmp.Compare(a.dev, b.dev), cmp.Compare(a.ino, b.ino))
+	})
+	out := make([]*note, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, notes[k])
+	}
+	return out
+}
+
+// batches is notes as puts of at most capBytes each, as their JSON weighs:
+// a note heavier than the cap on its own is cut at its facts' lines, each
+// part but the last with no state, so its file is not counted read past a
+// part not yet put.
+func batches(notes []*note, capBytes int64) [][]spec.FactNote {
+	var out [][]spec.FactNote
+	var cur []spec.FactNote
+	var size int64
+	for _, n := range notes {
+		for _, part := range cutToFit(n, capBytes) {
+			w := weight(part)
+			if len(cur) > 0 && size+w > capBytes {
+				out, cur, size = append(out, cur), nil, 0
+			}
+			cur, size = append(cur, part), size+w
+		}
+	}
+	if len(cur) > 0 {
+		out = append(out, cur)
+	}
+	return out
+}
+
+func noteOf(n *note) spec.FactNote {
+	return spec.FactNote{ID: n.id, Path: n.path, From: n.from, To: n.to, State: n.state, Facts: n.facts}
+}
+
+func weight(n spec.FactNote) int64 {
+	b, err := json.Marshal(n)
+	if err != nil {
+		return 0
+	}
+	return int64(len(b))
+}
+
+// cutToFit is n as notes each under capBytes where its lines allow: cut in
+// half at a fact's line until each part fits or holds one line.
+func cutToFit(n *note, capBytes int64) []spec.FactNote {
+	whole := noteOf(n)
+	if weight(whole) <= capBytes {
+		return []spec.FactNote{whole}
+	}
+	var lines []int64
+	for _, l := range n.facts.Lines() {
+		if l > n.from && l < n.to {
+			lines = append(lines, l)
+		}
+	}
+	if len(lines) == 0 {
+		return []spec.FactNote{whole} // one line: the put says if it is too large
+	}
+	slices.Sort(lines)
+	m := lines[len(lines)/2]
+	before, after := n.facts.Cut(m)
+	after.Sessions = nil // the first part carries them
+	first := &note{id: n.id, path: n.path, from: n.from, to: m, facts: before}
+	rest := &note{id: n.id, path: n.path, from: m, to: n.to, state: n.state, facts: after}
+	return append(cutToFit(first, capBytes), cutToFit(rest, capBytes)...)
+}

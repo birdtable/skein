@@ -2,14 +2,26 @@ package acceptance
 
 import (
 	"bufio"
+	"bytes"
+	"context"
 	"encoding/json"
 	"fmt"
+	"io"
+	"maps"
+	"net"
+	"net/http"
+	"net/http/httputil"
 	"net/netip"
+	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
+	"time"
 
+	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // netAdapters are the adapters whose calls cross the network: GitHub
@@ -37,6 +49,7 @@ func netAdapters() map[string]string {
 func TestAdoptionStep1(t *testing.T) {
 	t.Parallel()
 	_, env, run := fleetMachine(t)
+	sent := edgesSent(t, env)
 	if r := run("init", "--project", "tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -73,7 +86,7 @@ func TestAdoptionStep1(t *testing.T) {
 		t.Errorf("the ledger holds %d start lines, want 1", starts)
 	}
 
-	edges := edgeTargets(t, filepath.Join(env["XDG_STATE_HOME"], "skein", "_machine", "events"))
+	edges := sent()
 	if len(edges["launcher"]) == 0 {
 		t.Fatalf("no launcher edge, so this checked nothing: %v", edges)
 	}
@@ -115,30 +128,55 @@ func chained(t *testing.T, p string) (starts int, faults []string) {
 	return starts, faults
 }
 
-// edgeTargets are the machine spool's edge events under dir, each
-// "op target" by its adapter.
-func edgeTargets(t *testing.T, dir string) map[string][]string {
+// edgesSent stands between skein and its Engine's socket, keeping the
+// machine events sent on it, whose targets no read of the Engine gives; what
+// it returns is the edge events so far, each "op target" by its adapter.
+func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	t.Helper()
-	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
+	record := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
+	engine := strings.TrimSpace(readFile(record))
+	addr := filepath.Join(testkit.ShortDir(t), "tee.sock")
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", addr)
 	if err != nil {
 		t.Fatal(err)
 	}
+	var mu sync.Mutex
 	out := map[string][]string{}
-	for _, p := range files {
-		sc := bufio.NewScanner(strings.NewReader(readFile(p)))
-		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-		for sc.Scan() {
-			var e struct {
-				Kind string
-				Data struct{ Adapter, Op, Target string }
+	pass := &httputil.ReverseProxy{FlushInterval: -1,
+		Rewrite: func(r *httputil.ProxyRequest) { r.Out.URL.Scheme, r.Out.URL.Host = "http", "engine" },
+		Transport: &http.Transport{DisableKeepAlives: true, DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+			return (&net.Dialer{}).DialContext(ctx, "unix", engine)
+		}}}
+	srv := &http.Server{ReadHeaderTimeout: 10 * time.Second, Handler: http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == spec.EngineMachineEventsPath {
+			b, err := io.ReadAll(r.Body)
+			var m spec.EngineMachineEvents
+			if err == nil && json.Unmarshal(b, &m) == nil {
+				mu.Lock()
+				for _, e := range m.Events {
+					adapter, _ := e.Data["adapter"].(string)
+					op, _ := e.Data["op"].(string)
+					target, _ := e.Data["target"].(string)
+					if strings.HasPrefix(e.Kind, spec.EdgeKindPrefix) {
+						out[adapter] = append(out[adapter], op+" "+target)
+					}
+				}
+				mu.Unlock()
 			}
-			if json.Unmarshal(sc.Bytes(), &e) != nil || !strings.HasPrefix(e.Kind, "skein.edge.") {
-				continue
-			}
-			out[e.Data.Adapter] = append(out[e.Data.Adapter], e.Data.Op+" "+e.Data.Target)
+			r.Body = io.NopCloser(bytes.NewReader(b))
 		}
+		pass.ServeHTTP(w, r)
+	})}
+	go func() { _ = srv.Serve(l) }()
+	t.Cleanup(func() { _ = srv.Close() })
+	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
+		t.Fatal(err)
 	}
-	return out
+	return func() map[string][]string {
+		mu.Lock()
+		defer mu.Unlock()
+		return maps.Clone(out)
+	}
 }
 
 // labels are the local adapters whose target is a name in reverse-DNS

@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -49,60 +50,78 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 	}
 }
 
-// With no engine, or one that does not answer in its share of the budget,
-// the hook answers as it does with none, over the whole payload.
+// With no engine, or one that does not answer inside the entry's time, a
+// tool call is refused with the line a person types, any other event passes,
+// and the hook records and binds nothing.
 //
-// What it costs when this fails: every machine without an engine loses its
-// guards, or an engine that hangs takes them with it.
-func TestWithNoAnswerTheHookAnswersItself(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+// What it costs when this fails: a tool runs with no guard asked, a person
+// can't type to their agent, or events pile up in files to be sent later.
+func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for name, c := range map[string]struct {
-		event, guard, payload string
-		engine                asked
+		event, guard, payload, says string
+		engine                      asked
 	}{
-		"no engine is up":          {event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD"), engine: asked{err: spec.ErrEngineDown}},
-		"the engine never answers": {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{held: true}},
+		"a guarded tool call, no engine":  {event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
+		"a recorded tool call, no engine": {event: EvPreToolUse, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
+		"a tool call, an answer too late": {event: EvPreToolUse, payload: bash("ls"), says: "no answer within", engine: asked{held: true}},
+		"a prompt, no engine":             {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{err: spec.ErrEngineDown}},
+		"a stop, no engine":               {event: EvStop, payload: `{"session_id":"s1"}`, engine: asked{err: spec.ErrEngineDown}},
 	} {
-		own := newFixture(t, "builder-2", "paused")
-		code := own.run(c.event, c.guard, c.payload)
-
-		x := newFixture(t, "builder-2", "paused")
+		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = &c.engine
-		if got := x.run(c.event, c.guard, c.payload); got != code || x.out.String() != own.out.String() || x.err.String() != own.err.String() {
-			t.Errorf("%s: %d, %q, %q; with no engine it is %d, %q, %q", name, got, x.out.String(), x.err.String(), code, own.out.String(), own.err.String())
+		code := x.run(c.event, c.guard, c.payload)
+		said := x.out.String() + x.err.String()
+		if c.says == "" && (code != 0 || said != "") {
+			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
 		}
-		if len(x.events) != len(own.events) || len(own.events) == 0 {
-			t.Errorf("%s: recorded %v, with no engine %v", name, x.kinds(), own.kinds())
+		if c.says != "" && (!strings.Contains(said, "skein is not up") || !strings.Contains(said, c.says) || !strings.Contains(said, `"deny"`) && code != 2) {
+			t.Errorf("%s: %d, %q, want a refusal saying %q", name, code, said, c.says)
+		}
+		if len(x.events) != 0 || len(x.bindings) != 0 {
+			t.Errorf("%s: recorded %v and bound %d", name, x.kinds(), len(x.bindings))
 		}
 	}
 }
 
-// A lost is an engine that answers the question, recording as it does, and
-// whose answer never arrives.
-type lost struct{ engine Deps }
-
-func (l lost) AskHook(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
-	if _, err := Answer(ctx, ask, l.engine, nil); err != nil {
-		return spec.HookAnswer{}, err
-	}
-	return spec.HookAnswer{}, spec.ErrEngineDown
-}
-
-// An event both the engine and the hook recorded carries one id a line, so a
-// record that keeps one row an id keeps it once.
+// A question the engine says is not its own is refused: the hook neither
+// guards nor records it.
 //
-// What it costs when this fails: a lost answer counts a prompt or a refusal
-// twice.
-func TestARepeatedEventKeepsItsIDs(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	for name, c := range map[string]struct{ event, guard, payload string }{
-		"a prompt":          {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`},
-		"a guard's refusal": {event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD")},
+// What it costs when this fails: a rule the hook still holds lets a call
+// through, or refuses it, with the engine's record saying nothing.
+func TestAQuestionTheEngineDoesNotAnswerIsRefused(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
+	x.d.Engine = &asked{err: spec.ErrEngineNotAsked}
+	x.run(EvPreToolUse, GuardGate, bash("ls"))
+	if said := x.out.String() + x.err.String(); !strings.Contains(said, "gave no answer") {
+		t.Errorf("%q, want the call refused", said)
+	}
+	if len(x.events) != 0 {
+		t.Errorf("the hook recorded %v", x.kinds())
+	}
+}
+
+// The same question answered again writes its lines under the same ids, so a
+// record that keeps one row an id keeps the event once.
+//
+// What it costs when this fails: a question put twice counts a prompt or a
+// refusal twice.
+func TestAQuestionAnsweredAgainKeepsItsIDs(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for name, ask := range map[string]spec.HookAsk{
+		"a prompt":          {Event: EvUserPromptSubmit, Payload: []byte(`{"session_id":"s1","prompt":"hello"}`)},
+		"a guard's refusal": {Event: EvPreToolUse, Guard: GuardGate, Payload: []byte(bash("git push origin HEAD"))},
 	} {
-		engine, x := newFixture(t, "builder-2", "paused"), newFixture(t, "builder-2", "paused")
-		x.d.Engine = lost{engine.d}
-		x.run(c.event, c.guard, c.payload)
-		theirs, own := ids(engine.events), ids(x.events)
-		if len(own) == 0 || !slices.Equal(theirs, own) || len(slices.Compact(slices.Sorted(slices.Values(own)))) != len(own) {
-			t.Errorf("%s: the engine wrote %q and the hook %q; want the same ids, each once a side", name, theirs, own)
+		ask.ID, ask.Runtime = "q1", Runtime
+		ask.Caller = spec.HookCaller{Project: "acme", Agent: "builder-2"}
+		var written [2][]string
+		for i := range written {
+			x := newFixture(t, "builder-2", "paused")
+			if _, err := Answer(t.Context(), ask, x.d, nil); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			written[i] = ids(x.events)
+		}
+		if len(written[0]) == 0 || !slices.Equal(written[0], written[1]) || len(slices.Compact(slices.Sorted(slices.Values(written[0])))) != len(written[0]) {
+			t.Errorf("%s: %q then %q; want the same ids, each once", name, written[0], written[1])
 		}
 	}
 }
@@ -124,6 +143,7 @@ func TestWhatIsNeverPutToTheEngine(t *testing.T) { //nolint:paralleltest // seri
 	e := &asked{}
 	x.d.Engine = e
 	x.run(EvSessionStart, "", `{"session_id":"s1"}`)
+	x.run(EvFileChanged, "", `{"session_id":"s1","file_path":"x"}`)
 	x.d.Env = Env{}
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
 	if len(e.asks) != 0 {

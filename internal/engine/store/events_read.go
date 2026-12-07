@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -77,4 +78,36 @@ func (w *Writer) EventPage(ctx context.Context, project, kind string, from, to t
 		out = append(out, e)
 	}
 	return out, false, rows.Err()
+}
+
+var _ spec.MachineEventSums = (*Writer)(nil)
+
+// MachineEventSums are the sums of the machine's events, those of no
+// project, of kind as spec.KindAsked reads it, from from to to, inclusive:
+// a count and the latest time for each kind and the adapter, op, outcome
+// and reason its data names, latest first. The database adds them up, so
+// the answer is as long as the kinds of call, not the calls.
+func (w *Writer) MachineEventSums(ctx context.Context, kind string, from, to time.Time) (out []spec.EventSum, err error) {
+	family := strings.HasSuffix(kind, ".")
+	rows, err := w.s.db.QueryContext(ctx, `SELECT kind, coalesce(fields->>'adapter', ''), coalesce(fields->>'op', ''),
+		coalesce(fields->>'outcome', ''), coalesce(fields->>'reason', ''), count(*), max("at") FROM events
+		WHERE project IS NULL AND (? = '' OR (? AND starts_with(kind, ?)) OR (NOT ? AND kind = ?))
+		AND "at" >= ? AND "at" <= ?
+		GROUP BY 1, 2, 3, 4, 5 ORDER BY 7 DESC, 1, 2, 3, 4, 5`,
+		kind, family, kind, family, kind, from.UTC(), to.UTC())
+	if err != nil {
+		return nil, fmt.Errorf("sum the machine's %s events: %w", kind, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var s spec.EventSum
+		var outcome string
+		var n int64
+		if err := rows.Scan(&s.Kind, &s.Adapter, &s.Op, &outcome, &s.Reason, &n, &s.Latest); err != nil {
+			return nil, fmt.Errorf("sum the machine's %s events: %w", kind, err)
+		}
+		s.Outcome, s.Count, s.Latest = spec.Outcome(outcome), int(n), s.Latest.UTC()
+		out = append(out, s)
+	}
+	return out, rows.Err()
 }

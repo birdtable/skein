@@ -37,7 +37,13 @@ func readMark(path string) int {
 // delivered. Call it before the wake is written and TakeTo after. A mark
 // below the one recorded changes nothing.
 func Handed(d paths.Dirs, project, agent string, mark int) error {
-	path, err := Path(d, project, agent)
+	s := store()
+	return s.Handed(d, project, agent, mark)
+}
+
+// Handed is Store's: the handed mark beside the inbox file moved up.
+func (File) Handed(d paths.Dirs, project, agent string, mark int) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}

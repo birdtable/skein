@@ -38,7 +38,7 @@ type Git struct {
 
 // FetchEvery is how often a clone's run logs are fetched: agents booting
 // together, and the view, share one fetch a minute.
-const FetchEvery = time.Minute
+const FetchEvery = spec.RunLogFetchEvery
 
 // Stale is returned with the files when the clone's fetch failed and the
 // last fetched ref was read instead. A stale run log can't grant work, as

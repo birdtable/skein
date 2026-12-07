@@ -27,18 +27,45 @@ func Env(home string, environ []string, keys ...string) map[string]string {
 }
 
 // WorkerArgs is skein's line for f's worker: engine worker on its roster,
-// applying, logging to log when it is not "".
+// applying, on call where f is, logging to log when it is not "".
 func WorkerArgs(f spec.Fleet, log string) []string {
 	args := []string{names.Engine, names.Worker, "--apply", "--fleet", f.File}
+	if f.OnCall {
+		args = append(args, "--on-call")
+	}
 	if log != "" {
 		args = append(args, "--log", log)
 	}
 	return args
 }
 
+// agentVar names the agent whose session a process is.
+const agentVar = "SKEIN_AGENT"
+
+// NoAgentEnv is environ with no agent named in it: what the Engine starts is
+// nobody's session, and engine worker and engine web refuse an agent.
+func NoAgentEnv(environ []string) []string {
+	return slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
+		k, _, _ := strings.Cut(kv, "=")
+		return k == agentVar
+	})
+}
+
+// Unset is env with each of keys it has no value for named "": a worker
+// handed it runs without that variable, as its caller did, and not with the
+// Engine's own (WorkerEnv).
+func Unset(env map[string]string, keys ...string) map[string]string {
+	for _, k := range keys {
+		if _, ok := env[k]; !ok {
+			env[k] = ""
+		}
+	}
+	return env
+}
+
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under
 // f's, which the up that handed f over had, and the fleet it is, named in
-// fleetVar.
+// fleetVar. A variable f names "" is not set.
 func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 	env := slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
@@ -46,9 +73,11 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 		return own || k == fleetVar
 	})
 	for _, k := range slices.Sorted(maps.Keys(f.Env)) {
-		env = append(env, k+"="+f.Env[k])
+		if f.Env[k] != "" {
+			env = append(env, k+"="+f.Env[k])
+		}
 	}
-	return append(env, fleetVar+"="+f.Name)
+	return NoAgentEnv(append(env, fleetVar+"="+f.Name))
 }
 
 // Listed is whether f is on the list as it is: its file and its

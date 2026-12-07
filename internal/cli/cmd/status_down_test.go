@@ -31,7 +31,7 @@ func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // seri
 	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{at} })
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	said, _ := capture(t, func() int { return endStatus(t.Context(), d, "", "") })
-	want := []string{"the Engine is down", "last up 2026-12-07 01:05Z", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}
+	want := []string{"the Engine is down: every agent's tool call is refused", "last up 2026-12-07 01:05Z", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}
 	rest := said
 	for _, w := range want {
 		_, after, found := strings.Cut(rest, w)

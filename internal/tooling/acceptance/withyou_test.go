@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
@@ -25,7 +25,6 @@ import (
 func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -39,10 +38,10 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	// the turns are rows in the running Engine, which does not own the fleet
+	// the turns are rows in the machine's Engine, which does not own the fleet
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	_, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	client := engineclient.AtSocket(stateOf(env))
 	turn := func(ago time.Duration, head string) {
 		t.Helper()
 		e := spool.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: spool.TurnStart, Src: "hook",

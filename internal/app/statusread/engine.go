@@ -9,10 +9,10 @@ package statusread
 import (
 	"context"
 	"fmt"
-	"os"
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -120,13 +120,5 @@ func asked(list func(state string) spec.FleetList, state, project string) bool {
 	if handed, err := OnList(list, state, project); err == nil && handed {
 		return true
 	}
-	if state == "" {
-		return false
-	}
-	db, err := paths.Dirs{State: state}.FleetDatabase(project)
-	if err != nil {
-		return false
-	}
-	_, err = os.Stat(db)
-	return err == nil
+	return ledger.HasDatabase(paths.Dirs{State: state}, project)
 }

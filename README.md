@@ -119,7 +119,7 @@ skein add e2e --kind e2e --apply    # one more agent
 skein config show builder           # every setting, and the file and line it came from
 skein send builder "ticket 41 is yours" --apply
 skein report --since 18:00          # the morning report: what needs you
-skein view                          # the same, as a page on 127.0.0.1:7420
+skein view                          # where the same answers as a page, which the Engine serves
 skein stop builder --apply          # stand it down once its work is pushed
 ```
 
@@ -213,8 +213,9 @@ terminal and it offers them.
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
 | `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; the Engine runs on; stops no agent |
 | `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents carry on, or with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; a dry run without `--apply`; an agent is refused |
-| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents carry on from their last step; refused, with nothing stopped, where no installed unit could start it |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but until the Engine is up again every tool call of theirs is refused; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; a dry run without `--apply`; an agent is refused |
+| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents are not stopped, and their tool calls are refused until it answers; refused, with nothing stopped, where no installed unit could start it |
+| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -227,7 +228,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
-| `skein prune` | the agents' folders in skein's state that may go |
+| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
@@ -260,18 +261,21 @@ SKEIN_PROJECT=acme skein park builder-2 --apply
 
 ## The view
 
-`skein view` serves a read-only page of every project on the machine, on `127.0.0.1:7420`
-and nowhere else: what each agent is doing, its conversations with the others, and the project
-as it was earlier. It writes nothing, loads nothing from elsewhere, and answers only to
-loopback's names. To read it from a phone, put Tailscale in front of it:
+The Engine serves Skein Web, a read-only page of every project on the machine, on
+`127.0.0.1:7420` (machine.toml's `view_addr`) and nowhere else, for as long as it runs: what
+each agent is doing, its conversations with the others, and the project as it was earlier. It
+writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
+says where it answers, opened on the project you are in, and serves nothing itself; where
+nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+Tailscale in front of it:
 
 ```bash
 skein view
 tailscale serve --bg http://127.0.0.1:7420
 ```
 
-On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
-first request and leaves when idle. `?demo=1` shows the page on made-up data.
+On macOS, `skein setup --apply` takes away the launchd agent that served the page before the
+Engine did, so the Engine can take its address. `?demo=1` shows the page on made-up data.
 
 <!-- view-screens -->
 <p align="center"><picture>
@@ -344,9 +348,11 @@ and a red line in `doctor`, never a refused start (R9).
 
 ## Notices
 
-Who is told what, through which channel and when is the roster's to say, in `skein.toml`.
-`check` reads it and refuses a mistake at its line. Nothing sends by route yet: today the
-watch still pushes to the address in machine.toml's `[notify]`.
+An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
+once per episode. A person is told only by a route: who is told what, through which channel and
+when is the roster's to say, in `skein.toml`, and with no route nothing is sent to the address
+in machine.toml's `[notify]`. `plan` and `doctor` say so. `check` reads the routes and refuses
+a mistake at its line.
 
 ```
 # skein.toml
@@ -371,7 +377,9 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 ```
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
-step, and an answered ask takes no later step.
+step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
+database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
+the project's state folder, are read no more, and `skein prune` removes them.
 
 ## What the record keeps
 

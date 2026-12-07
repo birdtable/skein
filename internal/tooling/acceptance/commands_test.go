@@ -13,11 +13,13 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // acme is the fixture roster, by its absolute path, since each run is in a
@@ -180,7 +182,9 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 // output, or a broken phase lets a push through.
 func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	t.Parallel()
-	state, fleet := testkit.ShortDir(t), t.TempDir() // the Engine's socket is in the state folder
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
 	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
@@ -192,15 +196,15 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": t.TempDir(), "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
-	// the report reads the refusals from the Engine, which does not own acme
+	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+	// acme's database is opened here, by a first row, so a guard's row has not
+	// that to wait for; the report reads the refusals from the Engine
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	_, client := engineUp(ctx, t, installedEngine(t, nil), fleet, env)
-	// acme's database is opened here, so a guard's row has not that to wait for
 	opened := spool.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: spool.Version}
 	opened.ID = spool.NewID(opened.TS)
-	if err := client.PutEvent(ctx, opened, nil); err != nil {
+	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}
 	push := `{"tool_name":"Bash","cwd":"/nowhere","tool_input":{"command":"git push origin main"}}`

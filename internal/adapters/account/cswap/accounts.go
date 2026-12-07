@@ -98,7 +98,7 @@ type Report struct {
 }
 
 // ErrNoSwitcher is a machine with no switcher folder: read, and none there.
-var ErrNoSwitcher = errors.New("no account switcher")
+var ErrNoSwitcher = spec.ErrNoSwitcher
 
 // Read reads the switcher at dir. A missing folder is ErrNoSwitcher; a file
 // that will not read leaves its fields nil and says so in Unread.

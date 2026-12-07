@@ -13,7 +13,9 @@ import (
 func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 	door := &fakeDoor{upAt: 1, owned: owned}
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		door.upAt = 0
+		if c.Command == spec.EngineCommandStop {
+			door.upAt = 0 // a park it is handed leaves it up
+		}
 		return spec.EngineApplied{ID: c.ID, Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionDone}}}, true
 	}
 	return door
@@ -60,7 +62,7 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 					line.typed, dry, len(door.sent), unit.starts, stops, starts, code, out)
 			}
 			if line.stops > 0 {
-				for _, want := range []string{"runs acme  hub, builder", agentsRunOn} {
+				for _, want := range []string{"runs acme  hub, builder", "until the Engine is up again, every agent's tool call is refused"} {
 					if !strings.Contains(out, want) {
 						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
 					}

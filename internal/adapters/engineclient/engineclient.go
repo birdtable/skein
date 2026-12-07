@@ -145,7 +145,7 @@ func (c Client) Up(ctx context.Context) error {
 }
 
 // Fleets is every fleet the engine owns.
-func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolint:dupl // one Read per route, each its own answer's type
 	var out spec.EngineFleets
 	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
 		return spec.EngineFleets{}, err
@@ -237,6 +237,25 @@ func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to
 	}
 }
 
+// MachineEventSums are the sums of the machine's events, those no fleet
+// holds, of kind as spec.KindAsked reads it, from from to to, latest first.
+func (c Client) MachineEventSums(ctx context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {
+	body, err := json.Marshal(spec.EngineMachineEventSumsAsk{Contract: spec.ContractVersion, Kind: kind, From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineEventSums
+	if err := c.call(ctx, http.MethodPost, spec.EngineMachineEventSumsPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	return got.Sums, nil
+}
+
+var _ spec.MachineEventSums = Client{}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
@@ -326,6 +345,10 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
+	case (path == spec.EngineFactsHeldPath || path == spec.EngineFactsPutPath) && strings.Contains(r.Error, spec.ErrNoFacts.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrNoFacts, r.Error)
+	case path == spec.EngineNoticeAddPath && resp.StatusCode == http.StatusConflict && strings.Contains(r.Error, spec.ErrNoticeExists.Error()):
+		return fmt.Errorf("%w: %s", spec.ErrNoticeExists, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
@@ -341,7 +364,8 @@ func refusal(resp *http.Response, method, path string) error {
 func namesAFleet(path string) bool {
 	switch path {
 	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineLastHooksPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
-		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
+		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath,
+		spec.EngineFactsHeldPath, spec.EngineFactsPutPath:
 		return true
 	}
 	return false

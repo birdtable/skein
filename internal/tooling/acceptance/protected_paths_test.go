@@ -10,6 +10,7 @@ import (
 
 	claudert "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -130,7 +131,9 @@ type protectedEntry struct {
 // and the files the calls name, and the plugin's PreToolUse entries.
 func protectedMachine(t *testing.T) protected {
 	t.Helper()
-	state, fleet, work := isolate.TempDir(t), isolate.TempDir(t), isolate.TempDir(t)
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	state, fleet, work := engine["XDG_STATE_HOME"], isolate.TempDir(t), isolate.TempDir(t)
 	roster, err := os.ReadFile(filepath.Join("testdata", "protected", "skein.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -164,8 +167,9 @@ func protectedMachine(t *testing.T) protected {
 		t.Fatal(err)
 	}
 	return protected{
-		env: map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": isolate.TempDir(t),
-			"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"},
+		env: map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"],
+			"SKEIN_PROJECT":   "acme", "SKEIN_AGENT": "builder-2"},
 		work:    work,
 		state:   state,
 		entries: preToolUseEntries(t),

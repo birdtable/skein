@@ -28,16 +28,14 @@ const (
 type Rows interface {
 	// PutAgentState writes an agent_state row whole.
 	PutAgentState(ctx context.Context, a spec.AgentState) error
-	// PutEvent writes e as one row found by its id, with the payload it
-	// names, and is spec.ErrRefusedRow for an event the record refuses.
-	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 	// SeeAgent moves an agent's last seen time forward to at, and is
 	// spec.ErrNoAgentState when the agent has no row on machine.
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
-	eventReads // the reads of its event rows (lasthooks.go)
+	// EventRows writes the fleet's event rows and reads them back.
+	EventRows
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
@@ -46,11 +44,23 @@ type Rows interface {
 	// PutTimer sets one of its timers.
 	spec.QueueRows
 	PutTimer(ctx context.Context, t spec.Timer) error
-	eventPages
 	// ChainRows reads the fleet's chains and keeps their anchors.
 	ChainRows
 	// HostRows are what the fleet's Host keeps there.
 	HostRows
+	// Notices are the fleet's notice rows, a watch's memory of who was
+	// told what (notices.go).
+	spec.Notices
+}
+
+// EventRows are a fleet's event rows: each written once, and read by kind
+// and in pages.
+type EventRows interface {
+	// PutEvent writes e as one row found by its id, with the payload it
+	// names, and is spec.ErrRefusedRow for an event the record refuses.
+	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
+	eventReads // the reads of its event rows (lasthooks.go)
+	eventPages
 }
 
 // ChainRows are a fleet's chains, a machine's each, and their anchors.
@@ -89,6 +99,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		})
 	reads(mux, k, AgentsPath, agentsHead, agentStates)
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
+	noticeRoutes(mux, k)
 	keptRoutes(mux, k)
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)

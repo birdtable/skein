@@ -15,8 +15,9 @@ import (
 )
 
 // ErrHooksOwn is a question only the hook's own process answers: a wake or a
-// wait, which stands as that process, and a session start, which writes the
-// env file the runtime named in its environment.
+// wait, which stands as that process, a session start, which writes the env
+// file the runtime named in its environment, and a watched file's change,
+// whose delivery the process that told it acknowledges.
 var ErrHooksOwn = errors.New("only the hook's own process answers this")
 
 // Answer is the answer to ask as Run gives it, under the entry's budget and

@@ -76,17 +76,18 @@ func getJSON(t *testing.T, url string, v any) int {
 	return resp.StatusCode
 }
 
-// The real binary serves the contract over the fixtures on loopback: every
-// route answers its shape, an unread value is null, nothing but GET is
-// taken, and a second skein view finds the first and starts nothing.
+// The real binary serves the contract over the fixtures on loopback, as
+// engine web, Skein Web: every route answers its shape, an unread value is
+// null, nothing but GET is taken, and skein view finds it and says where,
+// serving nothing itself.
 //
-// What it costs when this fails: the view works in its tests and not as a
-// person runs it, or two views fight over the port.
+// What it costs when this fails: the page works in its tests and not as a
+// person runs it, or skein view serves beside it.
 func TestTheViewServesTheContractThroughTheBinary(t *testing.T) {
 	t.Parallel()
 	env := fixtures(t)
 	addr := freeAddr(t)
-	p := clitest.Start(t, t.TempDir(), env, "view", "--all", "--addr", addr)
+	p := clitest.Start(t, t.TempDir(), env, "engine", "web", "--all", "--addr", addr)
 	base := "http://" + addr
 	var health map[string]any
 	for i := 0; ; i++ {
@@ -165,16 +166,39 @@ func TestTheViewServesTheContractThroughTheBinary(t *testing.T) {
 		_ = resp.Body.Close()
 	}
 	second := clitest.Run(t, env, "view", "--project", "acme", "--addr", addr)
-	if second.Code != 0 || !strings.Contains(second.Out(), "already answers on http://"+addr+"/p/acme/") {
-		t.Errorf("a second view: exit %d:\n%s", second.Code, second.Out())
+	if second.Code != 0 || !strings.Contains(second.Out(), "Skein Web answers on http://"+addr+"/p/acme/") || strings.Contains(second.Out(), "serving the view") {
+		t.Errorf("skein view: exit %d:\n%s", second.Code, second.Out())
 	}
 	if r := p.Stop(); !strings.Contains(r.Out(), "serving the view on http://"+addr+"/") {
-		t.Errorf("the first view said:\n%s", r.Out())
+		t.Errorf("Skein Web said:\n%s", r.Out())
 	}
 }
 
+// skein view, which served the page from its own process before the
+// Engine did, serves nothing through the binary: with nothing on its
+// address it ends, naming the Engine's start, and the address is still
+// free; Skein Web is engine web's, the Engine's own process (above).
+//
+// What it costs when this fails: skein view serves beside the Engine
+// again, a second process with the page on the address the Engine wants.
+func TestSkeinViewServesNothingItself(t *testing.T) {
+	t.Parallel()
+	env := fixtures(t)
+	addr := freeAddr(t)
+	r := clitest.Run(t, env, "view", "--all", "--addr", addr)
+	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein engine start") || strings.Contains(r.Out(), "serving the view") {
+		t.Errorf("skein view with nothing on %s: exit %d:\n%s", addr, r.Code, r.Out())
+	}
+	l, err := net.Listen("tcp", addr) //nolint:noctx // a test's own check that the address is free
+	if err != nil {
+		t.Fatalf("skein view left %s held: %v", addr, err)
+	}
+	_ = l.Close()
+}
+
 // The scope rule through the binary: an unknown --project is bad usage,
-// and something else on the port is refused, naming --addr.
+// and something else on the port is refused, naming machine.toml's
+// view_addr.
 func TestTheViewRefusesWhatItCannotServe(t *testing.T) {
 	t.Parallel()
 	env := fixtures(t)
@@ -189,7 +213,7 @@ func TestTheViewRefusesWhatItCannotServe(t *testing.T) {
 	go func() {
 		_ = http.Serve(l, http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("<html>")) })) //nolint:gosec // a test's own stand-in
 	}()
-	if r := clitest.Run(t, env, "view", "--all", "--addr", l.Addr().String()); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "--addr") {
+	if r := clitest.Run(t, env, "view", "--all", "--addr", l.Addr().String()); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "view_addr") {
 		t.Errorf("a port held by something else: exit %d:\n%s", r.Code, r.Out())
 	}
 }

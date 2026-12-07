@@ -68,11 +68,14 @@ export async function machine(kind, port, extra = {}) {
         SKEIN_CLAUDE: fakeClaude(),
         ...extra,
     }
-    const bin = spawn(path.join(ROOT, 'skein'), ['view', '--all', '--addr', `127.0.0.1:${port}`], {
+    const bin = spawn(path.join(ROOT, 'skein'), ['engine', 'web', '--all', '--addr', `127.0.0.1:${port}`], {
         cwd: tmp,
         env,
-        stdio: ['ignore', 'ignore', 'inherit'],
+        stdio: ['ignore', 'pipe', 'pipe'],
     })
+    let said = '' // what engine web says, to tell a port another holds from its own page
+    bin.stdout.on('data', (d) => (said += d))
+    bin.stderr.on('data', (d) => ((said += d), process.stderr.write(d)))
     const url = `http://127.0.0.1:${port}/`
     for (let i = 0; i < 50; i++) {
         try {
@@ -82,10 +85,14 @@ export async function machine(kind, port, extra = {}) {
         }
         await new Promise((r) => setTimeout(r, 200))
     }
-    // a view that found another on its port starts nothing and exits: never read that one
+    // engine web that finds another on its port says so and waits behind it: never read that one
     await new Promise((r) => setTimeout(r, 300))
+    if (said.includes('answers already')) {
+        bin.kill()
+        throw new Error(`skein engine web did not serve ${url}: something else holds the port`)
+    }
     if (bin.exitCode !== null)
-        throw new Error(`skein view did not serve ${url}: it exited ${bin.exitCode}, so something else holds the port`)
+        throw new Error(`skein engine web did not serve ${url}: it exited ${bin.exitCode}`)
     return {
         url,
         home: tmp,

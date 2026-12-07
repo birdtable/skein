@@ -1,20 +1,29 @@
 package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
-// Engine's worker sends its fleet's rows and takes its Commands, as status
-// reads them, as a person's backup and export ask it, and as a hook asks
-// it, each request but the hook's
+// Engine's worker sends its fleet's rows and takes its Commands, as its
+// watch keeps its notices, as status reads them, as a person's backup and
+// export ask it, as a hook asks it, and as a send is counted and a wait
+// kept, each request but the hook's
 // recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/view/read"
 )
+
+// machineSums is the read of the sums of the machine's events, recorded as
+// every request is: the read is one more call in a later read's sums.
+func machineSums(state string) spec.MachineEventSums {
+	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
 
 // machineEvents is where the recorder's own events go. Not recorded: the
 // record of this send would be another event to send.
@@ -35,6 +44,14 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
+	doctor.EngineSums = machineSums
+	cmd.EngineLogs = func(state string) spec.EngineLogs {
+		w, err := edges.WrapEngineLogs(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -59,8 +76,20 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineRows = func(state string) spec.EngineRows {
 		return linked(edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineKept = func(state string) spec.EngineKept {
+		return linked(edges.WrapEngineKept(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineNotices = func(state string) spec.Notices {
+		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineRoom = func(state string) spec.MachineRoom {
+		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	read.FactRows = func(state string) spec.FactRows {
+		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 }
 

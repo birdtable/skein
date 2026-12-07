@@ -12,8 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit"
-
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -29,8 +28,8 @@ import (
 // written and never read.
 func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testing.T) {
 	t.Parallel()
-	dir, env, run := grown(t)
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
+	dir, env, run := ungrown(t)
+	stop := enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -65,9 +64,12 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		t.Errorf("before any hook event: %s from %q, want idle from the list", st, src)
 	}
 
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	engine, _ := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 
 	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
 	for k, v := range env {
@@ -86,7 +88,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		}
 		select {
 		case <-ctx.Done():
-			t.Fatalf("after a prompt the hook recorded: %s from %q, want working from the hook\n%s", st, src, engine.Out())
+			t.Fatalf("after a prompt the hook recorded: %s from %q, want working from the hook", st, src)
 		case <-time.After(200 * time.Millisecond):
 		}
 	}
@@ -94,7 +96,7 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		t.Errorf("the view, after the hook: %s from %q, want working from the hook", st, src)
 	}
 
-	engine.Stop()
+	stop() // its rows would still say working
 	if err := os.RemoveAll(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")); err != nil {
 		t.Fatal(err)
 	}
@@ -135,7 +137,7 @@ func listFailsRecordStays(t *testing.T, home, sid, cwd string) {
 func snapshotState(t *testing.T, dir string, env map[string]string) (string, string) {
 	t.Helper()
 	addr := freeAddr(t)
-	p := clitest.Start(t, dir, env, "view", "--addr", addr)
+	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr) // Skein Web, as the Engine serves it
 	defer p.Stop()
 	var snap struct {
 		Agents []struct {

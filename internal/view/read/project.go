@@ -16,7 +16,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
@@ -77,7 +76,7 @@ type agent struct {
 	a       formation.Agent
 	dir     string
 	dirErr  error
-	binding *bound.Binding
+	binding *spec.Binding
 	bindErr error
 	records []spec.SessionRead
 	rec     *spec.SessionRead // the one matched record, nil for none or several
@@ -119,7 +118,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.byName[a.Name] = ag
 		members = append(members, observe.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := observe.Candidates(bound.Read, w.r.dirs(), f.Project, members)
+	cands, unbound := observe.Candidates(observe.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {
@@ -317,6 +316,9 @@ func (p *project) plan(ag *agent) []job {
 	}
 	dirs := p.w.agentDirs(ag.dir, ag.binding)
 	mains, subs, err := transcripts(dirs)
+	for _, f := range mains {
+		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), p.f.Project, ag.a.Name)
+	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
 		sweep(fileIDs(mains, subs), dirs)

@@ -44,4 +44,7 @@ const (
 	// LedgerOutOfChain is a note delivered between agents of no chain or
 	// lane, counted and warned on, never refused: facts/ledger's OutOfChain.
 	LedgerOutOfChain = "out-of-chain"
+	// LedgerDecision is a guard's answer to a hook's question, its outcome
+	// and the question's id, once for each question.
+	LedgerDecision = "decision"
 )
