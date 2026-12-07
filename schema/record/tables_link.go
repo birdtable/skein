@@ -74,7 +74,8 @@ func init() {
 			{Name: "ticket", Type: Text, Nullable: true, Note: "the ticket it is about"},
 			{Name: "seen", Type: Text, Nullable: true, Note: "that ticket's state when it was sent"},
 			{Name: "hold", Type: Text, Nullable: true, Note: "the focus length it waits under while the operator is focused on the agent"},
-			{Name: "at", Type: Time, Note: "when it was sent, which orders the inbox"},
+			{Name: "seq", Type: Integer, Note: "the agent's note mark, which orders the inbox: the greatest of its last plus one and the writer's clock in microseconds, so a mark, never a count to sum or subtract"},
+			{Name: "at", Type: Time, Note: "when it was sent"},
 			{Name: "handed_at", Type: Time, Nullable: true, Note: "when a delivery first handed it out, not yet confirmed as taken"},
 		},
 	})

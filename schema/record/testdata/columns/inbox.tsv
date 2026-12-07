@@ -9,5 +9,6 @@ quiet	bool	no	0
 ticket	text	yes	0
 seen	text	yes	0
 hold	text	yes	0
+seq	integer	no	0
 at	time	no	0
 handed_at	time	yes	0
