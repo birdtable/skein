@@ -76,7 +76,7 @@ func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]
 
 // Nudges is a watch's own memory across its rounds: the count of held notes
 // each idle agent was last nudged for, so a hook that never takes them is not
-// written to every round. It lives as long as the watch, never the process,
+// written to every round. It lives as long as its watch, never the process,
 // which may run another watch of a project of the same name after it.
 type Nudges map[string]int
 
@@ -133,8 +133,8 @@ func (u *Untold) Say(err error, warn, info Say) {
 	}
 	u.last = now
 	if now != "" {
-		warn("the watch's stall and wait round: %s; a later round tells what this one could not", now)
+		warn("the stall and wait round: %s; a later round tells what this one could not", now)
 		return
 	}
-	info("the watch's stall and wait round tells again")
+	info("the stall and wait round tells again")
 }

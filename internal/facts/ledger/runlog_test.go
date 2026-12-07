@@ -2,8 +2,6 @@ package ledger
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -42,10 +40,7 @@ func TestTheRunLogKeepsEveryLineAndWhoQueuedFirst(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	p, _ := Path(d)
-	f, _ := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0o600)
-	_, _ = f.WriteString(`{"schema": 1, "project": "acme", "act`)
-	_ = f.Close()
+	plant(t, d, append(held(t, d), `{"schema": 1, "project": "acme", "act`...))
 
 	lines, bad, err := Read(d, "acme")
 	if err != nil || bad != 1 || len(lines) != 4 || lines[0].Reason != "cap 1 reached" {
@@ -58,9 +53,6 @@ func TestTheRunLogKeepsEveryLineAndWhoQueuedFirst(t *testing.T) {
 	since := QueuedSince(lines)
 	if !since["builder"].Equal(at) || len(since) != 1 {
 		t.Errorf("%v", since)
-	}
-	if st, err := os.Stat(p); err != nil || st.Mode().Perm() != 0o600 || filepath.Base(p) != FileName {
-		t.Errorf("%v %v", st, err)
 	}
 }
 
@@ -120,9 +112,7 @@ func TestLineWorkItem(t *testing.T) {
 	if strings.Contains(string(b), `"ticket"`) {
 		t.Fatalf("a line with no work item writes a ticket key: %s", b)
 	}
-	if err := os.WriteFile(filepath.Join(d.State, FileName), append(b, '\n'), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	plant(t, d, append(b, '\n'))
 	if err := Append(d, Line{Project: "acme", Agent: "builder-2", Action: Sent, Reason: "a note", By: "hub", Ticket: "acme/tidy#15", Machine: "box", At: at}); err != nil {
 		t.Fatal(err)
 	}

@@ -166,6 +166,28 @@ func (r Round) routes(kind string) []formation.NotifyRoute {
 // from the first, skipping a row it was told as info.
 func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	routes := r.routes(a.Kind)
+	step, since, have := latest(a, rows)
+	for step < len(routes) {
+		if step > 0 && !r.escalated(routes[step-1], since) {
+			return nil, nil
+		}
+		rows, told, err := r.step(a, step, routes[step], have)
+		if err != nil {
+			return nil, []error{err}
+		}
+		step++
+		if len(rows) == 0 {
+			since = told // every row of this step was told while the ask was of another kind
+			continue
+		}
+		return r.putAll(ctx, rows)
+	}
+	return nil, nil
+}
+
+// latest is a's latest step among rows of its kind and when that step was
+// made, and every row by its key.
+func latest(a Ask, rows []spec.Notice) (int, time.Time, map[noticeKey]spec.Notice) {
 	step, since := 0, time.Time{}
 	have := map[noticeKey]spec.Notice{}
 	for _, n := range rows {
@@ -177,34 +199,28 @@ func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notic
 			step = n.Step
 		}
 	}
-	for step < len(routes) {
-		if step > 0 {
-			esc, ok := formation.ParseDuration(routes[step-1].Escalate)
-			if !ok || r.Now.Before(since.Add(esc)) {
-				return nil, nil
-			}
-		}
-		rows, told, err := r.step(a, step, routes[step], have)
-		if err != nil {
-			return nil, []error{err}
-		}
-		step++
-		if len(rows) == 0 {
-			since = told // every row of this step was told while the ask was of another kind
+	return step, since, have
+}
+
+// escalated is whether rt's escalate has passed since its step was made.
+func (r Round) escalated(rt formation.NotifyRoute, since time.Time) bool {
+	esc, ok := formation.ParseDuration(rt.Escalate)
+	return ok && !r.Now.Before(since.Add(esc))
+}
+
+// putAll puts each of rows, and is those it put and why the others were
+// not.
+func (r Round) putAll(ctx context.Context, rows []spec.Notice) ([]spec.Notice, []error) {
+	var added []spec.Notice
+	var errs []error
+	for _, n := range rows {
+		if err := r.put(ctx, n); err != nil {
+			errs = append(errs, err)
 			continue
 		}
-		var added []spec.Notice
-		var errs []error
-		for _, n := range rows {
-			if err := r.put(ctx, n); err != nil {
-				errs = append(errs, err)
-				continue
-			}
-			added = append(added, n)
-		}
-		return added, errs
+		added = append(added, n)
 	}
-	return nil, nil
+	return added, errs
 }
 
 // step is a's rows for routes' step (from 0) through rt that have holds

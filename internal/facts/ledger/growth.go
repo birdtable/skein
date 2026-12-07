@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-// A Growth is what runs.jsonl gained in a span: the lines, and the biggest
+// A Growth is what the ledger gained in a span: the lines, and the biggest
 // kinds of them (#417).
 type Growth struct {
 	Lines  int           `json:"lines"`
