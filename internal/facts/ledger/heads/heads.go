@@ -1,7 +1,7 @@
 // Package heads is the log of every machine's chain heads: each head a leaf
 // of one append-only RFC 6962 Merkle tree, whose root is what an anchor
 // holds (12.7, 13.3 the chain). One receipt for a root covers every head
-// under it, the controller's and its remotes', and a receipt for an older
+// under it, the Engine's and its remotes', and a receipt for an older
 // root stays checkable against the grown log by an inclusion proof.
 package heads
 

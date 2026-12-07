@@ -138,6 +138,7 @@ var reach = map[string]reachLine{
 	"assign":          {why: "not built"},
 	"wait":            {why: "a dry run records nothing and asks only a person, and only an agent waits: TestAWaitIsRecordedOnlyOnApply"},
 	"prune":           {why: "its dry run asks Apply? only when something may go, and this roster's state holds nothing: TestPruneDeletesOnlyOnApply holds the dry run and the apply"},
+	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
 	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
 

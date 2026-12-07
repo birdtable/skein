@@ -445,13 +445,6 @@ exemptions:
     exit: internal/tooling/acceptance/flags_down_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-tooling-acceptance-flags-up-test
-    rule: arch.ports.24
-    path: internal/tooling/acceptance/flags_up_test.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/tooling/acceptance/flags_up_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-tooling-acceptance-install-smoke-test
     rule: arch.ports.24
     path: internal/tooling/acceptance/install_smoke_test.go

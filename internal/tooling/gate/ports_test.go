@@ -79,10 +79,12 @@ func TestAMissingBrowserIsNamedWithItsInstall(t *testing.T) {
 
 // Test 22 (#3450 B1): THIRD_PARTY_NOTICES holds each module's licence once
 // across the targets, then every other notice or licence file beside it, as
-// the Makefile's awk and sort wrote it.
+// the Makefile's awk and sort wrote it, then each --after file as it is: the
+// licence files of DuckDB's library, which no module shows.
 //
 // What it costs when this fails: an archive ships a module's licence twice,
-// or leaves out the NOTICE an Apache licence asks to be carried.
+// or leaves out the NOTICE an Apache licence asks to be carried, or the
+// licences of what a linked C library holds.
 func TestTheNoticesHoldEachLicenceOnceAndTheFilesBesideIt(t *testing.T) {
 	t.Parallel()
 	dir, mods := t.TempDir(), t.TempDir()
@@ -95,19 +97,21 @@ func TestTheNoticesHoldEachLicenceOnceAndTheFilesBesideIt(t *testing.T) {
 	write(t, dir, "licences-darwin-arm64", "\n== example.com/a (Apache-2.0)\n\nthe a licence\n")
 	write(t, dir, "licences-darwin-arm64.files", lic+"|example.com/a\n")
 	out := filepath.Join(dir, "THIRD_PARTY_NOTICES")
+	after := write(t, mods, "notices-c.txt", "A C library's own files.\n\n== c/LICENSE\n\nthe c licence\n")
 	var said bytes.Buffer
-	if got := notices(dir, []string{"linux/amd64", "darwin/arm64"}, out, &lines{w: &said}, &lines{w: &said}); got != 0 {
+	if got := notices(dir, []string{"linux/amd64", "darwin/arm64"}, []string{after}, out, &lines{w: &said}, &lines{w: &said}); got != 0 {
 		t.Fatalf("notices: exit %d\n%s", got, said.String())
 	}
 	text := textOf(t, out)
-	want := "The modules skein's binary links on linux/amd64 darwin/arm64, each with its licence, as go-licenses read them at the release.\n" +
+	want := "The modules skein and skein-engine link on linux/amd64 darwin/arm64, each with its licence, as go-licenses read them at the release.\n" +
 		"skein's own licence is LICENSE, and its notice NOTICE.\n\n" +
 		"== example.com/a (Apache-2.0)\n\nthe a licence\n\n== example.com/b (MIT)\n\nthe b licence\n\n" +
-		"\n== example.com/a (also NOTICE)\n\nthe a notice\n"
+		"\n== example.com/a (also NOTICE)\n\nthe a notice\n" +
+		"\nA C library's own files.\n\n== c/LICENSE\n\nthe c licence\n"
 	if text != want {
 		t.Errorf("THIRD_PARTY_NOTICES:\n%s\nwant:\n%s", text, want)
 	}
-	if !strings.Contains(said.String(), "2 modules' licences and 1 more") {
+	if !strings.Contains(said.String(), "2 modules' licences and 1 more notice and licence files, then 1 files") {
 		t.Errorf("the count: %s", said.String())
 	}
 }
