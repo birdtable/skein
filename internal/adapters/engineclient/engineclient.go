@@ -21,9 +21,11 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -245,10 +247,11 @@ func (c Client) dialErr(err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's.
+// contract refuses an answer of another contract than this binary's, as the
+// engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.ContractVersion {
-		return fmt.Errorf("skein-engine speaks contract %d, and this skein speaks %d: run the skein-engine beside this skein", got, spec.ContractVersion)
+		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(got)))
 	}
 	return nil
 }
