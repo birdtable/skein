@@ -52,6 +52,35 @@ func TestKeysReadTheTableAtThePath(t *testing.T) {
 	}
 }
 
+// Key suggests for the first part of a path its table does not hold: the
+// last part where every table before it is known, a misspelt table where
+// the path goes on past it, and never a map's free name.
+//
+// What it costs when this fails: a misspelt table, [jbos.x] for [jobs.x],
+// is told as unknown with no "Did you mean".
+func TestKeyIsNearestTheFirstPartTheFileDoesNotHold(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		path []string
+		want string
+	}{
+		{[]string{"capp"}, "cap"},
+		{[]string{"jobs", "heavy-test", "slot"}, "slots"},
+		{[]string{"jbos", "heavy-test"}, "jobs"},
+		{[]string{"jbos", "heavy-test", "slots"}, "jobs"},
+		{[]string{"memry", "x"}, "memory"},
+		{[]string{"jobs", "anything-at-all"}, ""},
+		{[]string{"defaults", "anything"}, ""},
+		{[]string{"zzzzzz", "x"}, ""},
+		{[]string{"cap", "x"}, ""},
+		{nil, ""},
+	} {
+		if got := Key(file{}, c.path); got != c.want {
+			t.Errorf("%v: %q, want %q", c.path, got, c.want)
+		}
+	}
+}
+
 // Name suggests the near word, a prefix, or nothing when nothing is near.
 func TestNameIsTheNearWordOrNone(t *testing.T) {
 	known := []string{"cap", "idle_timeout", "swap_used", "slots", "model", "lead"}
@@ -78,14 +107,15 @@ func TestAPrefixIsOneEditAndTiesGoAlphabetically(t *testing.T) {
 }
 
 // The package keeps no edit distance of its own: go-edlib computes it, and
-// what is here is the pick, the threshold and Keys (A-42, #3555). It fails
-// when a function this list does not name is declared beside them.
+// what is here is the pick, the threshold, Keys and Key, the pick over
+// Keys (A-42, #3555). It fails when a function this list does not name is
+// declared beside them.
 func TestNearestHoldsNoDistanceOfItsOwn(t *testing.T) {
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
 	}
-	allowed := []string{"Name", "Keys", "table", "field", "tomlName"}
+	allowed := []string{"Name", "Key", "Keys", "table", "field", "tomlName"}
 	for _, name := range files {
 		if strings.HasSuffix(name, "_test.go") {
 			continue

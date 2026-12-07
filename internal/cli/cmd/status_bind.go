@@ -73,7 +73,7 @@ func candidates(d paths.Dirs, f *formation.Formation) ([]state.Candidate, map[st
 		}
 		members = append(members, m)
 	}
-	cands, errs := observe.Candidates(d, f.Project, members)
+	cands, errs := observe.Candidates(bound.Read, d, f.Project, members)
 	unbound := make(map[string]string, len(errs))
 	for a, err := range errs {
 		unbound[a] = err.Error()
