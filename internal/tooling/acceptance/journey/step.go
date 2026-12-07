@@ -347,7 +347,7 @@ func (j *Journey) record(ledger string) error {
 	ctx, cancel := context.WithTimeout(j.t.Context(), 30*time.Second)
 	defer cancel()
 	c := engineclient.AtSocket(j.State())
-	for _, l := range strings.Split(strings.TrimSpace(ledger), "\n") {
+	for l := range strings.SplitSeq(strings.TrimSpace(ledger), "\n") {
 		if l == "" {
 			continue
 		}

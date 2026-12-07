@@ -8,15 +8,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
-
-	"github.com/birdtable/go-files/fileid"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -603,17 +600,11 @@ func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
 	return out, true
 }
 
-// fileID is f's key: its device and inode, read from the open file, and
-// its size as it was listed.
+// fileID is f's key as the wired transcript reader reads it.
 func fileID(f tfile) (transcriptfact.FileID, error) {
-	h, err := os.Open(f.path)
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
-	defer h.Close() //nolint:errcheck // read only
-	k, err := fileid.Of(h)
-	if err != nil {
-		return transcriptfact.FileID{}, err
-	}
-	return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: f.info.Size()}, nil
+	return rd.FileID(f.path)
 }
