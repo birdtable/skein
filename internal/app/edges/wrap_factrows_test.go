@@ -25,7 +25,7 @@ func TestWrapFactRows(t *testing.T) { //nolint:paralleltest // serial: freshLink
 	if err != nil {
 		t.Fatal(err)
 	}
-	id := transcriptfact.Named("", "/home/acme/.claude/projects/a/s.jsonl", 3, []byte("{}\n"))
+	id := transcriptfact.Named("", "/srv/acme/.claude/projects/a/s.jsonl", 3, []byte("{}\n"))
 	id.Machine = "box"
 	round, perr := w.PutFacts(t.Context(), "acme", []spec.FactNote{{ID: id, Path: "s.jsonl", To: 3, State: []byte("x"), Format: 1}}, nil)
 	if perr != nil || len(round.Written) != 1 {
