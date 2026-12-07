@@ -1,0 +1,143 @@
+package door
+
+import (
+	"bytes"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// commandDoor is the door's handler over a keeper that owns acme, served
+// for the test, its clock the test's to move.
+func commandDoor(t *testing.T, now *time.Time) *httptest.Server {
+	t.Helper()
+	k := &keeper{owned: []spec.EngineFleet{{Name: "acme", File: "/box/acme/skein.toml"}}}
+	mux := http.NewServeMux()
+	commandRoutes(mux, k, newCommands(func() time.Time { return *now }))
+	s := httptest.NewServer(mux)
+	t.Cleanup(s.Close)
+	return s
+}
+
+// ask sends method path with body v, and decodes a 200's or a 202's
+// answer into out; it answers the status.
+func ask(t *testing.T, s *httptest.Server, method, path string, v, out any) int {
+	t.Helper()
+	var body bytes.Buffer
+	if v != nil {
+		if err := json.NewEncoder(&body).Encode(v); err != nil {
+			t.Fatal(err)
+		}
+	}
+	req, err := http.NewRequestWithContext(t.Context(), method, s.URL+path, &body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := s.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if out != nil && (resp.StatusCode == http.StatusOK || resp.StatusCode == http.StatusAccepted) {
+		if err := json.NewDecoder(resp.Body).Decode(out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return resp.StatusCode
+}
+
+// startCmd is a person's start of hub in acme, its plan's digest d.
+func startCmd(d string) spec.EngineCommand {
+	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "acme", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: d}
+}
+
+// A Command is held only for a fleet the engine owns whose worker asks:
+// the machine, a fleet not owned and a fleet no worker asked for within
+// workerGone are refused as no worker, and a Command with no plan is not
+// one.
+//
+// What it costs when this fails: a command hands its Command to a fleet
+// nothing applies, and waits, where it should have run its own round.
+func TestACommandNeedsAWorkerThatAsks(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	s := commandDoor(t, &now)
+	for name, c := range map[string]spec.EngineCommand{
+		"the machine":    {Contract: spec.ContractVersion, Command: "stop", Plan: "d"},
+		"not owned":      {Contract: spec.ContractVersion, Fleet: "tidy", Command: "start", Plan: "d"},
+		"no worker yet":  startCmd("d"),
+		"another engine": {Contract: 9, Fleet: "acme", Command: "start", Plan: "d"},
+	} {
+		if got := ask(t, s, http.MethodPost, ApplyPath, c, nil); got != http.StatusConflict {
+			t.Errorf("%s: %d, want 409", name, got)
+		}
+	}
+	if got := ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil); got != http.StatusNoContent {
+		t.Fatalf("a worker's ask with none waiting: %d, want 204", got)
+	}
+	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd(""), nil); got != http.StatusBadRequest {
+		t.Errorf("a Command with no plan: %d, want 400", got)
+	}
+	var q spec.EngineQueued
+	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd("d"), &q); got != http.StatusOK || q.ID == "" {
+		t.Errorf("a Command after the worker asked: %d %+v, want it taken", got, q)
+	}
+	now = now.Add(workerGone + time.Second)
+	if got := ask(t, s, http.MethodPost, ApplyPath, startCmd("d"), nil); got != http.StatusConflict {
+		t.Errorf("a Command %s after the worker's last ask: %d, want 409", workerGone, got)
+	}
+}
+
+// A Command goes to the worker that waits for its fleet, whole, with its
+// caller and the engine's id; the caller waits for what was done, not done
+// until the worker says, then the worker's answer as it gave it, once.
+//
+// What it costs when this fails: an agent's Command applied as a person's,
+// a caller told of another Command's outcome, or one answered twice.
+func TestACommandIsHandedOnAndAnswered(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	s := commandDoor(t, &now)
+	ask(t, s, http.MethodGet, PendingPath+"?fleet=acme", nil, nil) // the worker has asked
+	taken := make(chan spec.EngineCommand, 1)
+	go func() {
+		var c spec.EngineCommand
+		ask(t, s, http.MethodGet, PendingPath+"?fleet=acme&wait=10s", nil, &c)
+		taken <- c
+	}()
+	sent := startCmd("d")
+	sent.Caller = "hub"
+	var q spec.EngineQueued
+	if code := ask(t, s, http.MethodPost, ApplyPath, sent, &q); code != http.StatusOK {
+		t.Fatalf("the Command: %d", code)
+	}
+	got := <-taken
+	if got.ID != q.ID || got.Caller != "hub" || got.Args["agent"] != "hub" || got.Plan != "d" {
+		t.Fatalf("the worker took %+v, want the Command sent, id %s", got, q.ID)
+	}
+	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, nil); code != http.StatusAccepted {
+		t.Errorf("a Command not done yet: %d, want 202", code)
+	}
+	done := spec.EngineApplied{Contract: spec.ContractVersion, ID: q.ID, Code: 5,
+		Actions: []spec.EngineAction{{Action: "start hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}}}
+	if code := ask(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusOK {
+		t.Fatalf("the worker's answer: %d", code)
+	}
+	if code := ask(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusConflict {
+		t.Errorf("a second answer: %d, want 409", code)
+	}
+	var a spec.EngineApplied
+	if code := ask(t, s, http.MethodGet, AppliedPath+"/"+q.ID+"?wait=1s", nil, &a); code != http.StatusOK || a.Code != 5 || len(a.Actions) != 1 || a.Actions[0].Reason != "the cap" {
+		t.Errorf("what was done: %d %+v", code, a)
+	}
+	if code := ask(t, s, http.MethodGet, AppliedPath+"/nope", nil, nil); code != http.StatusNotFound {
+		t.Errorf("what was done with no Command: %d, want 404", code)
+	}
+	if code := ask(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: "nope"}, nil); code != http.StatusNotFound {
+		t.Errorf("an answer for no Command: %d, want 404", code)
+	}
+}

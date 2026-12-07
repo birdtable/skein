@@ -1,0 +1,72 @@
+package engineclient
+
+// The Command call, both sides: a command hands its Command on and waits
+// for what was done (spec.EngineDoor's Apply and Applied), and the
+// fleet's worker waits for the next Command and says what it did
+// (spec.EngineCommands).
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/url"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+var _ spec.EngineCommands = Client{}
+
+// Apply hands m to its fleet's worker through the engine and answers the
+// id it was given: spec.ErrEngineNoWorker where the engine has none to
+// hand it to, or does not serve the call.
+func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQueued, error) {
+	m.Contract = spec.ContractVersion
+	body, err := json.Marshal(m)
+	if err != nil {
+		return spec.EngineQueued{}, err
+	}
+	var q spec.EngineQueued
+	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineApplyPath, body, 0, map[int]any{http.StatusOK: &q}); err != nil {
+		return spec.EngineQueued{}, err
+	}
+	return q, contract(q.Contract)
+}
+
+// Applied waits up to wait for what was done with the Command id: false
+// where it is not done yet.
+func (c Client) Applied(ctx context.Context, id string, wait time.Duration) (spec.EngineApplied, bool, error) {
+	var a spec.EngineApplied
+	path := spec.EngineAppliedPath + "/" + url.PathEscape(id) + "?wait=" + wait.String()
+	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &a, http.StatusAccepted: nil})
+	if err != nil || status != http.StatusOK {
+		return spec.EngineApplied{}, false, err
+	}
+	return a, true, contract(a.Contract)
+}
+
+// Pending waits up to wait for the next Command for fleet: false where
+// none came.
+func (c Client) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+	var m spec.EngineCommand
+	path := spec.EnginePendingPath + "?" + url.Values{"fleet": {fleet}, "wait": {wait.String()}}.Encode()
+	status, err := c.exchange(ctx, http.MethodGet, path, nil, wait, map[int]any{http.StatusOK: &m, http.StatusNoContent: nil})
+	if err != nil || status != http.StatusOK {
+		return spec.EngineCommand{}, false, err
+	}
+	return m, true, contract(m.Contract)
+}
+
+// Done says what the worker did with its Command, a.ID.
+func (c Client) Done(ctx context.Context, a spec.EngineApplied) error {
+	a.Contract = spec.ContractVersion
+	body, err := json.Marshal(a)
+	if err != nil {
+		return err
+	}
+	var q spec.EngineQueued
+	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineAppliedPath, body, 0, map[int]any{http.StatusOK: &q}); err != nil {
+		return err
+	}
+	return contract(q.Contract)
+}

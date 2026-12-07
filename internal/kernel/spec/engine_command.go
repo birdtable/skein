@@ -1,0 +1,84 @@
+package spec
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+// The Command call's paths on skein-engine's socket. A command posts its
+// Command to EngineApplyPath and waits on EngineAppliedPath/<id> for what
+// was done; the fleet's worker waits on EnginePendingPath for the next
+// Command and posts what it did to EngineAppliedPath. skein-engine holds
+// each Command and hands it on: it plans and applies none.
+const (
+	EngineApplyPath   = "/apply"
+	EngineAppliedPath = "/applied"
+	EnginePendingPath = "/pending"
+)
+
+// EngineWaitMost is the longest a call on the socket is held open for an
+// answer: a Command taken, or a Command done.
+const EngineWaitMost = 50 * time.Second
+
+// ErrEngineNoWorker is a Command the engine has no worker to hand to: a
+// fleet it does not own, one whose worker is not asking, or an engine that
+// does not serve the call. The command runs its own round.
+var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
+
+// EngineCommand is one acting command of a person or an agent, for the
+// worker of Fleet to plan again and apply. Plan is the digest of the
+// actions the caller was shown, so the worker applies only those (R1);
+// Caller is the agent that ran it, as SKEIN_AGENT named it, "" for a
+// person, so the worker applies it as that caller and not as itself. ID
+// is the engine's, set as it takes the Command.
+type EngineCommand struct {
+	Contract int               `json:"contract"`
+	ID       string            `json:"id,omitempty"`
+	Fleet    string            `json:"fleet"`
+	Command  string            `json:"command"`
+	Args     map[string]string `json:"args,omitempty"`
+	Plan     string            `json:"plan"`
+	Caller   string            `json:"caller"`
+}
+
+// EngineQueued answers a Command the engine took, or one not done yet.
+type EngineQueued struct {
+	Contract int    `json:"contract"`
+	ID       string `json:"id"`
+}
+
+// EngineAction is one action of a Command's plan and what came of it:
+// done, refused or failed, with its reason.
+type EngineAction struct {
+	Action  string `json:"action"`
+	Outcome string `json:"outcome"`
+	Reason  string `json:"reason,omitempty"`
+}
+
+// The outcomes of an EngineAction.
+const (
+	EngineActionDone    = "done"
+	EngineActionRefused = "refused"
+	EngineActionFailed  = "failed"
+)
+
+// EngineApplied is what a worker did with Command ID: each action and its
+// outcome, and Code, the exit code the command ends on. Replan is the new
+// plan, its lines, where the fleet moved since the caller's plan, and
+// then nothing was applied.
+type EngineApplied struct {
+	Contract int            `json:"contract"`
+	ID       string         `json:"id"`
+	Actions  []EngineAction `json:"actions"`
+	Replan   []string       `json:"replan,omitempty"`
+	Code     int            `json:"code"`
+}
+
+// EngineCommands is the worker's side of the Command call, as the engine's
+// client gives it: Pending waits up to wait for the next Command for
+// fleet, false where none came; Done says what was done with one.
+type EngineCommands interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
+	Pending(ctx context.Context, fleet string, wait time.Duration) (EngineCommand, bool, error)
+	Done(ctx context.Context, a EngineApplied) error
+}
