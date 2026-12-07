@@ -29,11 +29,12 @@ var auxiliary = []string{
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
 // a fleet, its queue and timers, each agent's state, its sends and waits on
-// CI, the Host's timers, the machine's room, what a Host was last given,
-// and the link: the fleet's hosts, its deliveries and a Host's outbox.
+// CI, the Host's timers and held starts, the machine's room, what a Host
+// was last given, and the link: the fleet's hosts, its deliveries and a
+// Host's outbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "machine_room",
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "host_queue", "machine_room",
 	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes",
 	"fleet_hosts", "deliveries", "outbox"}
 
