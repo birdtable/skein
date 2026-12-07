@@ -4,7 +4,7 @@ import "time"
 
 // A LedgerEntry is an action a write of a fleet's rows records on the
 // ledger chain of Machine, sealed in the write's own transaction so that
-// the line and the row it records commit together or not at all (D48). The
+// the line and the row it records commit together or not at all. The
 // store fills the rest of the line: the fleet, the schema, the line's place
 // on the chain and its hashes. Reason is redacted before the line is
 // sealed.

@@ -3,7 +3,7 @@
 package store
 
 // A write of a fleet's rows that records an action seals its ledger line
-// here, in the write's own transaction (D48): the line is the next link of
+// here, in the write's own transaction: the line is the next link of
 // its machine's chain as the transaction reads it, so it commits with the
 // row it records or not at all, and writes batched into one commit chain in
 // their order. The sealing is the ledger's own (facts/ledger's Seal):

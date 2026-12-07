@@ -25,11 +25,13 @@ import (
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -74,6 +76,14 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("takes no arguments, and was given %q", args)
 		return 2
 	}
+	rules, err := dredact.New()
+	if err != nil {
+		say("could not build the secrets' shapes: %v", err)
+		return 1
+	}
+	// Every line the Engine seals takes out the shapes skein's own commands
+	// take out: go-run's, the kernel's and domain/redact's More.
+	kredact.Use(rules)
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
 		say("could not read skein's folders: %v", err)
