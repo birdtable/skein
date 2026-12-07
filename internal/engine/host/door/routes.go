@@ -92,6 +92,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	exportRoute(mux, k)
 	backupRoute(mux, k)
 	messageRoute(mux, k)
+	streamRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
