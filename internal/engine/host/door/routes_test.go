@@ -1,0 +1,156 @@
+package door
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// keeper is a Keeper of the test's own: it owns what it is told, refuses
+// with fail when set, and counts the calls that reach it.
+type keeper struct {
+	owned []spec.EngineFleet
+	fail  error
+	calls int
+}
+
+func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
+	k.calls++
+	if k.fail != nil {
+		return nil, k.fail
+	}
+	k.owned = append(k.owned, spec.EngineFleet{Name: name, File: file, Since: time.Date(2026, 12, 7, 1, 0, 0, 0, time.UTC)})
+	return k.owned, nil
+}
+
+func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
+	k.calls++
+	if k.fail != nil {
+		return nil, k.fail
+	}
+	k.owned = nil
+	return nil, nil
+}
+
+func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
+
+// call is h's answer to method on path with body: its status and its body.
+func call(t *testing.T, h http.Handler, method, path, body string) (int, string) {
+	t.Helper()
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), method, "http://engine"+path, strings.NewReader(body)))
+	return w.Code, w.Body.String()
+}
+
+// The socket's four calls: "are you up" and the read of what it owns
+// answer the contract version; own and let-go reach the keeper and answer
+// every fleet owned after them, an empty list where none is; each carries
+// the contract version.
+//
+// What it costs when this fails: a caller can't tell which fleets the
+// engine owns, or reads a version it does not speak.
+func TestTheCallsAnswerWithTheContractVersion(t *testing.T) {
+	t.Parallel()
+	k := &keeper{}
+	h := Handler(k)
+	c := spec.ContractVersion
+	for _, tc := range []struct{ method, path, body, want string }{
+		{http.MethodGet, UpPath, "", fmt.Sprintf(`{"contract":%d}`, c)},
+		{http.MethodGet, FleetsPath, "", fmt.Sprintf(`{"contract":%d,"fleets":[]}`, c)},
+		{http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/acme/skein.toml"}`, c),
+			fmt.Sprintf(`{"contract":%d,"fleets":[{"name":"acme","file":"/w/acme/skein.toml","since":"2026-12-07T01:00:00Z"}]}`, c)},
+		{http.MethodGet, FleetsPath, "", fmt.Sprintf(`{"contract":%d,"fleets":[{"name":"acme","file":"/w/acme/skein.toml","since":"2026-12-07T01:00:00Z"}]}`, c)},
+		{http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme"}`, c), fmt.Sprintf(`{"contract":%d,"fleets":[]}`, c)},
+	} {
+		code, body := call(t, h, tc.method, tc.path, tc.body)
+		if code != http.StatusOK || strings.TrimSpace(body) != tc.want {
+			t.Errorf("%s %s: %d %s, want %s", tc.method, tc.path, code, body, tc.want)
+		}
+	}
+	if k.calls != 4 {
+		t.Errorf("the keeper was reached %d times, want 4", k.calls)
+	}
+}
+
+// A request of another contract, a body that is not the call's message,
+// one with a field the message has not, and two messages in one body are
+// refused before the keeper is reached, each a refusal that says why with
+// the contract version; a call the socket has not is refused too.
+//
+// What it costs when this fails: an engine acts on a request it reads
+// another way than its caller wrote it.
+func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
+	t.Parallel()
+	k := &keeper{}
+	h := Handler(k)
+	c := spec.ContractVersion
+	for name, tc := range map[string]struct {
+		method, path, body string
+		status             int
+		says               string
+	}{
+		"another contract": {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c+1), http.StatusConflict,
+			fmt.Sprintf("speaks contract %d, and the request is contract %d", c, c+1)},
+		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, "the request is contract 0"},
+		"not JSON":     {http.MethodPost, OwnPath, `own acme`, http.StatusBadRequest, "not the message /own takes"},
+		"a field more": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c), http.StatusBadRequest, `unknown field "file"`},
+		"two messages": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"a"}{"contract":%d,"name":"b"}`, c, c), http.StatusBadRequest, "more than one message"},
+		"too big":      {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"%s"}`, c, strings.Repeat("a", maxBody)), http.StatusBadRequest, "not the message"},
+		"a GET of own": {http.MethodGet, OwnPath, "", http.StatusMethodNotAllowed, ""},
+		"no such call": {http.MethodGet, "/stop", "", http.StatusNotFound, ""},
+		"a POST of up": {http.MethodPost, UpPath, "", http.StatusMethodNotAllowed, ""},
+	} {
+		code, body := call(t, h, tc.method, tc.path, tc.body)
+		if code != tc.status {
+			t.Errorf("%s: %d %s, want %d", name, code, body, tc.status)
+			continue
+		}
+		if tc.says == "" {
+			continue
+		}
+		var r spec.EngineRefusal
+		if err := json.Unmarshal([]byte(body), &r); err != nil || r.Contract != c || !strings.Contains(r.Error, tc.says) {
+			t.Errorf("%s: %s (%v), want contract %d and %q", name, body, err, c, tc.says)
+		}
+	}
+	if k.calls != 0 {
+		t.Errorf("the keeper was reached %d times", k.calls)
+	}
+}
+
+// The keeper's refusals answer with their status: a fleet it can't own
+// 400, a name owned with another file 409, a let-go of a fleet not owned
+// 404, and any other failure 500, each in words.
+//
+// What it costs when this fails: a caller can't tell a mistake of its own
+// from a fleet already owned, and retries what will never pass.
+func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
+	t.Parallel()
+	c := spec.ContractVersion
+	own := fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c)
+	letGo := fmt.Sprintf(`{"contract":%d,"name":"acme"}`, c)
+	for _, tc := range []struct {
+		fail   error
+		path   string
+		body   string
+		status int
+	}{
+		{fmt.Errorf("%w: a name", ErrInvalid), OwnPath, own, http.StatusBadRequest},
+		{fmt.Errorf("acme is %w, /w/t.toml", ErrHeld), OwnPath, own, http.StatusConflict},
+		{fmt.Errorf("acme is %w", ErrNotOwned), LetGoPath, letGo, http.StatusNotFound},
+		{errors.New("the disk is gone"), LetGoPath, letGo, http.StatusInternalServerError},
+	} {
+		code, body := call(t, Handler(&keeper{fail: tc.fail}), http.MethodPost, tc.path, tc.body)
+		var r spec.EngineRefusal
+		if code != tc.status || json.Unmarshal([]byte(body), &r) != nil || r.Error != tc.fail.Error() {
+			t.Errorf("%v: %d %s, want %d", tc.fail, code, body, tc.status)
+		}
+	}
+}

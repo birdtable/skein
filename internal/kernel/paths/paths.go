@@ -18,6 +18,10 @@ var ErrNoState = errors.New("skein's state folder is not known")
 // name from the environment cannot reach outside the state folder.
 var safeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
+// IsName is whether s is a project's or an agent's name as skein.toml
+// allows it.
+func IsName(s string) bool { return safeName.MatchString(s) }
+
 // BindingIn is the binding under the state folder state, as Dirs.Binding
 // has it. A state folder not read ("") is refused: a path under the working
 // folder is no one's binding.
