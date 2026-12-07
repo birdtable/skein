@@ -7,14 +7,12 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
-	"os"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/logx"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -157,51 +155,23 @@ func TestRecorderFailsOpen(t *testing.T) {
 	}
 }
 
-// The Recorder with no Append writes to the machine scope's spool under
-// its Dirs, and one given a project to that project's: an adapter call with
-// no project still has a place to go (#1370). It writes under the folders
-// it was given, never the environment's, and with none it refuses (#3455).
+// A Recorder the wiring gave no Append refuses each event and says so once,
+// while the call itself is made.
 //
-// What it costs when this fails: skein edges reads one state folder while
-// the calls are recorded in another, and the outside world's calls go
-// missing from it.
-func TestRecorderSpoolsUnderItsFolders(t *testing.T) {
-	env := t.TempDir()
-	t.Setenv("XDG_STATE_HOME", env)
-	own := paths.Dirs{State: t.TempDir()}
-	now := time.Date(2026, 11, 2, 22, 10, 0, 0, time.UTC)
-	machine, err := spool.MachineDir(own)
-	if err != nil {
-		t.Fatal(err)
-	}
-	acme, err := spool.Dir(own, "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, c := range []struct{ project, dir string }{{"", machine}, {"acme", acme}} {
-		r := &Recorder{Project: c.project, Dirs: own, Now: func() time.Time { return now }}
-		if err := r.Call("machine", "memory", "", func() (Sent, error) { return Sent{}, nil }); err != nil {
+// What it costs when this fails: a program that was never wired records
+// nothing, and nobody is told.
+func TestRecorderWithNoAppendRefusesAndLogs(t *testing.T) {
+	t.Parallel()
+	var log strings.Builder
+	r := &Recorder{Log: logx.New(&log)}
+	ran := 0
+	for range 2 {
+		if err := r.Call("machine", "memory", "", func() (Sent, error) { ran++; return Sent{}, nil }); err != nil {
 			t.Fatal(err)
 		}
-		b, err := os.ReadFile(spool.Day(c.dir, now)) //nolint:gosec // the test's own state
-		if err != nil {
-			t.Fatalf("project %q: %v", c.project, err)
-		}
-		ev, err := spool.Parse(bytes.TrimSuffix(b, []byte("\n")))
-		if err != nil || ev.Kind != "skein.edge.machine.memory" || ev.Project != c.project || edgeOf(t, ev).Outcome != spec.OutcomeOK {
-			t.Errorf("project %q's spool holds %+v (%v)", c.project, ev, err)
-		}
 	}
-	if entries, err := os.ReadDir(env); err != nil || len(entries) != 0 {
-		t.Errorf("the environment's state folder holds %d entries (%v), want none", len(entries), err)
-	}
-	var log strings.Builder
-	r := &Recorder{Log: logx.New(&log), Now: func() time.Time { return now }}
-	if err := r.Call("machine", "memory", "", func() (Sent, error) { return Sent{}, nil }); err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(log.String(), "state folder is not known") {
-		t.Errorf("a Recorder with no folders logged %q, want its refusal", log.String())
+	if ran != 2 || strings.Count(log.String(), "no record to write to") != 1 {
+		t.Errorf("%d calls ran and the log is %q, want 2 and one line saying there is no record", ran, log.String())
 	}
 }
 

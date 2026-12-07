@@ -1,1 +1,0 @@
-internal/adapters/notify/ntfy D24

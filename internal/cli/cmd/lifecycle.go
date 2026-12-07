@@ -144,7 +144,7 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 		}
 		cands, unbound := candidates(sr.dirs, f)
 		if !slices.ContainsFunc(cands, func(c state.Candidate) bool { return c.Agent == agent }) {
-			more, bad := observe.Candidates(sr.dirs, f.Project, []observe.Member{{Name: agent, Dir: dir}})
+			more, bad := observe.Candidates(bound.Read, sr.dirs, f.Project, []observe.Member{{Name: agent, Dir: dir}})
 			cands = append(cands, more...)
 			for a, err := range bad {
 				unbound[a] = err.Error()
