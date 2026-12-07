@@ -30,7 +30,7 @@ import (
 func TestTheEngineAnswersAGuardsQuestion(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	ctx, cancel := context.WithCancel(t.Context())
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)

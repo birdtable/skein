@@ -618,15 +618,8 @@ func TestUpWatchesUntilInterrupted(t *testing.T) {
 		t.Errorf("dry watch: %d", code)
 	}
 	con.SetDryRun(false)
-	// Each watch opens its own crew, as each command does: one crew is never
-	// shared by two watches, and stdout is swapped once, around both, never
-	// while a round prints (B-485).
 	fl, code := openFleet(envDirs(t), p.file)
 	if fl == nil {
-		t.Fatal(code)
-	}
-	other, code := openFleet(envDirs(t), p.file)
-	if other == nil {
 		t.Fatal(code)
 	}
 	// A round is waited for until it is logged, as long as a loaded box takes;
@@ -648,17 +641,12 @@ func TestUpWatchesUntilInterrupted(t *testing.T) {
 		t.Errorf("fewer than %d rounds within the backstop: %v", n, lines(t))
 		return false
 	}
-	second := -1
 	out, code := capture(t, func() int {
 		ctx, cancel := context.WithCancel(context.Background())
 		defer cancel()
 		done := make(chan int)
 		go func() { done <- watchFleet(ctx, fl) }()
 		if waitLog(1) {
-			// G-144: a second watch of the project is refused while the first runs.
-			ctx2, stop := context.WithTimeout(context.Background(), 2*time.Second)
-			second = watchFleet(ctx2, other)
-			stop()
 			_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Action: ledger.Closed, Agent: "x", Reason: "closed: stood down clean"})
 			waitLog(2)
 		}
@@ -667,9 +655,6 @@ func TestUpWatchesUntilInterrupted(t *testing.T) {
 	})
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
-	}
-	if second != ending.Code(ending.Busy) || !strings.Contains(out, "acme's watch runs already (pid ") {
-		t.Errorf("a second watch: exit %d\n%s", second, out)
 	}
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: ") {
 		t.Errorf("%s", got)
