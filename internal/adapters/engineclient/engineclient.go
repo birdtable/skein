@@ -1,6 +1,7 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it asks
 // "are you up", asks the engine to own a fleet and to let one go, and
-// sends a fleet's rows, an agent's state and its sign of life, each one
+// sends a fleet's rows, an agent's state and its sign of life, counts its
+// agents' sends and keeps their CI waits (kept.go), each one
 // request of kernel/spec's messages, carrying the contract version, and
 // waits for the socket after a start. It dials through a
 // LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
@@ -174,7 +175,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 		}
 		switch {
-		case (path == spec.EngineLetGoPath || path == spec.EngineAgentsPath) && resp.StatusCode == http.StatusNotFound:
+		case namesAFleet(path) && resp.StatusCode == http.StatusNotFound:
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
@@ -185,6 +186,16 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 		return fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
 	}
 	return nil
+}
+
+// namesAFleet is whether a 404 at path can only mean the engine does not
+// own the fleet the request names.
+func namesAFleet(path string) bool {
+	switch path {
+	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineSentPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+		return true
+	}
+	return false
 }
 
 // dialErr is err from the socket: spec.ErrEngineDown where nothing

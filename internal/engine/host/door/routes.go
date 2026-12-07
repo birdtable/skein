@@ -46,7 +46,7 @@ type Keeper interface {
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
 // FleetsPath, POST OwnPath and LetGoPath, and the writes and the read of a
-// fleet's rows (rows.go). Any other call is refused.
+// fleet's rows (rows.go, kept.go). Any other call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {

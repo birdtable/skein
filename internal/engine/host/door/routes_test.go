@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -59,6 +60,7 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
+	contract.Kept
 	put  map[string]spec.AgentState
 	seen []string
 	orch []spec.Orchestrator // each Orchestrator recorded, in order

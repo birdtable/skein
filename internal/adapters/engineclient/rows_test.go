@@ -13,11 +13,13 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
 // fleet's writer would commit them.
 type rowsKeeper struct {
+	contract.Kept
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator
