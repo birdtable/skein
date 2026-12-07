@@ -87,6 +87,25 @@ func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
 	return f.list(), nil
 }
 
+// Rows are the owned fleet name's rows, written through its database's one
+// writer. A name skein.toml does not allow is refused, and so is a fleet
+// not owned, or owned with no database open.
+func (f *Fleets) Rows(name string) (door.Rows, error) {
+	if !paths.IsName(name) {
+		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.owned[name]; !ok {
+		return nil, fmt.Errorf("%q is %w by this engine, so its rows are not kept here", name, door.ErrNotOwned)
+	}
+	db, ok := f.dbs[name]
+	if !ok {
+		return nil, fmt.Errorf("%s is owned with no database open, so its rows can't be kept", name)
+	}
+	return db, nil
+}
+
 // closeAll closes every owned fleet's database, as the engine stops.
 func (f *Fleets) closeAll() error {
 	f.mu.Lock()

@@ -79,3 +79,40 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 	Own(ctx context.Context, name, file string) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 }
+
+// EngineAgentState puts an agent's agent_state row whole into the fleet of
+// its project, as the Host of the machine hosting it saw it: the fields of
+// AgentState, Wake left out when no wake is set.
+type EngineAgentState struct {
+	Contract int       `json:"contract"`
+	Project  string    `json:"project"`
+	Agent    string    `json:"agent"`
+	Machine  string    `json:"machine"`
+	State    string    `json:"state"`
+	Session  string    `json:"session,omitempty"`
+	Launcher string    `json:"launcher"`
+	Since    time.Time `json:"since"`
+	Seen     time.Time `json:"seen"`
+	Wake     time.Time `json:"wake,omitzero"`
+}
+
+// Row is m's agent_state row.
+func (m EngineAgentState) Row() AgentState {
+	return AgentState{Project: m.Project, Agent: m.Agent, Machine: m.Machine, State: m.State, Session: m.Session,
+		Launcher: m.Launcher, Since: m.Since, Seen: m.Seen, Wake: m.Wake}
+}
+
+// EngineSeen is a sign of life: Agent of Project, hosted on Machine, was
+// seen alive At.
+type EngineSeen struct {
+	Contract int       `json:"contract"`
+	Project  string    `json:"project"`
+	Machine  string    `json:"machine"`
+	Agent    string    `json:"agent"`
+	At       time.Time `json:"at"`
+}
+
+// EngineDone answers a write the engine has committed.
+type EngineDone struct {
+	Contract int `json:"contract"`
+}
