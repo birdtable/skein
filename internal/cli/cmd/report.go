@@ -16,7 +16,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/app/waitfor"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -88,7 +87,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	to := loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs), Events: engineEvents(st.dirs.State), Notices: noticesUnder(st.dirs), Notify: f.Notify}
+	to := loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: noticesUnder(st.dirs), Notify: f.Notify}
 	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), to, now)
 }
 

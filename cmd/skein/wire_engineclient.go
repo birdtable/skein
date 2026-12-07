@@ -3,7 +3,8 @@ package main
 // skein-engine's socket, as a person's up, start and stop ask it, as the
 // Engine's worker sends its fleet's rows and takes its Commands, as its
 // watch keeps its notices, as status reads them, as a person's backup and
-// export ask it, and as a hook asks it, each request but the hook's
+// export ask it, as a hook asks it, and as a send is counted and a wait
+// kept, each request but the hook's
 // recorded.
 
 import (
@@ -54,6 +55,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineRows = func(state string) spec.EngineRows {
 		return linked(edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineKept = func(state string) spec.EngineKept {
+		return linked(edges.WrapEngineKept(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
