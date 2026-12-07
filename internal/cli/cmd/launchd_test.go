@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	goruntime "runtime"
 	"slices"
@@ -133,20 +132,13 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		t.Fatal(err)
 	}
 	runsAs(t, bin)
-	// a tmux and a claude of the test's own, found before the host's, so
+	// a tmux, a claude and a git of the test's own, found before the host's, so
 	// the PATH is the same on every machine (/usr/bin holds tmux on Linux)
 	tools := t.TempDir()
-	for _, name := range []string{"tmux", "claude"} {
+	for _, name := range []string{"tmux", "claude", "git"} {
 		if err := os.WriteFile(filepath.Join(tools, name), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 			t.Fatal(err)
 		}
-	}
-	git, err := exec.LookPath("git")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Symlink(git, filepath.Join(tools, "git")); err != nil {
-		t.Fatal(err)
 	}
 	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
 	t.Setenv("AWS_PROFILE", "a-profile")
