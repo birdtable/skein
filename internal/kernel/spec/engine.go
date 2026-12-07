@@ -85,6 +85,10 @@ type EngineRefusal struct {
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 
+// ErrEngineNotAsked is a hook's question skein-engine is up for and says is
+// not its own: an event it does not answer, or a fleet it does not own.
+var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
+
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 

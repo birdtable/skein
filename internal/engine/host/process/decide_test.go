@@ -25,6 +25,7 @@ type decided struct {
 	rows   []spec.Decision
 	events []string
 	err    error
+	slow   func() // runs as a row is written
 }
 
 func (d *decided) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error {
@@ -33,11 +34,77 @@ func (d *decided) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error
 }
 
 func (d *decided) PutDecision(_ context.Context, row spec.Decision) error {
+	if d.slow != nil {
+		d.slow()
+	}
 	if d.err != nil {
 		return d.err
 	}
 	d.rows = append(d.rows, row)
 	return nil
+}
+
+func (d *decided) DenyDecision(_ context.Context, id string) error {
+	for i := range d.rows {
+		if d.rows[i].ID == id && d.rows[i].Outcome == spec.DecisionAllow {
+			d.rows[i].Outcome = spec.DecisionDeny
+		}
+	}
+	return nil
+}
+
+// An answer ready too late for its hook is not given and its row does not
+// say allow, whether it was the deciding that took long or the writing, or
+// the hook hung up as the row was written.
+//
+// What it costs when this fails: the record says skein let through a call
+// that was refused.
+func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct {
+		left                 time.Duration // before the hook gives up
+		decides, writes, hup bool          // what takes the time, or ends the wait
+	}{
+		"the deciding is late":                {left: inTime + 50*time.Millisecond, decides: true},
+		"the writing is late":                 {left: inTime + 50*time.Millisecond, writes: true},
+		"the hook hangs up as the row is put": {left: time.Hour, hup: true},
+		"no time is left when it arrives":     {left: time.Second},
+	} {
+		ctx, hangUp := context.WithCancel(t.Context())
+		by := time.Now().Add(c.left)
+		var until context.Context // the deciding's own, which ends at the cutoff
+		db := &decided{o: &opened{}, name: "acme"}
+		switch {
+		case c.writes:
+			db.slow = func() { <-until.Done() }
+		case c.hup:
+			db.slow = hangUp
+		}
+		fl := NewFleets(time.Now)
+		fl.open = func(string) (FleetDatabase, error) { return db, nil }
+		fl.decide = func(ctx context.Context, _ spec.HookAsk, _ spec.Fleet, _ PutEvent) (spec.HookAnswer, error) {
+			until = ctx
+			if c.decides {
+				<-ctx.Done()
+			}
+			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+		}
+		file := filepath.Join(isolate.TempDir(t), "skein.toml")
+		if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := fl.Own("acme", file); err != nil {
+			t.Fatal(err)
+		}
+		_, err := fl.Decide(ctx, spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}, By: by})
+		if !errors.Is(err, errTooLate) {
+			t.Errorf("%s: %v, want no answer", name, err)
+		}
+		if len(db.rows) != 1 || db.rows[0].Outcome != spec.DecisionDeny {
+			t.Errorf("%s: rows %+v, want one deny", name, db.rows)
+		}
+		hangUp()
+	}
 }
 
 // A guard's question of an owned fleet is answered over the socket's own

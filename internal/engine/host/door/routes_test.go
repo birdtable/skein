@@ -295,3 +295,14 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
 	return nil, nil
 }
+
+func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+	}
+	return nil
+}
