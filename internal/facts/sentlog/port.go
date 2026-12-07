@@ -12,10 +12,10 @@ import (
 type Log struct{ Dirs paths.Dirs }
 
 // CountSend is Add on the sending agent's file.
-func (l Log) CountSend(_ context.Context, c spec.SendCount) (int, error) {
+func (l Log) CountSend(ctx context.Context, c spec.SendCount) (int, error) {
 	binding, err := l.Dirs.Binding(c.Project, c.Agent)
 	if err != nil {
 		return 0, err
 	}
-	return Add(filepath.Join(filepath.Dir(binding), File), c.To, c.At, c.Window, c.Limit)
+	return Add(ctx, filepath.Join(filepath.Dir(binding), File), c.To, c.At, c.Window, c.Limit)
 }

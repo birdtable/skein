@@ -41,9 +41,9 @@ func SendLog(t *testing.T, factory func(*testing.T) spec.SendLog) {
 func WaitRecord(t *testing.T, factory func(*testing.T) spec.WaitRecord) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
-	at := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
-	run := spec.Wait{Agent: "builder-2", Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(4 * time.Hour), Created: at.Add(-time.Hour)}
-	ref := spec.Wait{Agent: "builder-2", Repo: "acme/shop", Ref: "v0.3.0", Since: at.Add(-time.Minute), Until: at.Add(time.Hour)}
+	at, who := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), "builder-2"
+	run := spec.Wait{Agent: who, Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(4 * time.Hour), Created: at.Add(-time.Hour)}
+	ref := spec.Wait{Agent: who, Repo: "acme/shop", Ref: "v0.3.0", Since: at.Add(-time.Minute), Until: at.Add(time.Hour)}
 	held := func(project string, want ...spec.Wait) {
 		t.Helper()
 		got, err := r.Waits(ctx, project)

@@ -30,10 +30,16 @@ func TestAFleetsDatabaseKeepsTheSendAndWaitContracts(t *testing.T) {
 	}
 	t.Run("sends", func(t *testing.T) {
 		t.Parallel()
-		contract.SendLog(t, func(t *testing.T) spec.SendLog { return open(t) })
+		contract.SendLog(t, func(t *testing.T) spec.SendLog {
+			t.Helper()
+			return open(t)
+		})
 	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
-		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord { return open(t) })
+		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
+			t.Helper()
+			return open(t)
+		})
 	})
 }

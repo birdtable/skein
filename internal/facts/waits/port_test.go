@@ -10,5 +10,8 @@ import (
 
 func TestRecordKeepsTheContract(t *testing.T) {
 	t.Parallel()
-	contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord { return Record{Dirs: paths.Dirs{State: t.TempDir()}} })
+	contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
+		t.Helper()
+		return Record{Dirs: paths.Dirs{State: t.TempDir()}}
+	})
 }

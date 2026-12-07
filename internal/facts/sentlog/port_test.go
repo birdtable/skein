@@ -10,5 +10,8 @@ import (
 
 func TestLogKeepsTheContract(t *testing.T) {
 	t.Parallel()
-	contract.SendLog(t, func(t *testing.T) spec.SendLog { return Log{Dirs: paths.Dirs{State: t.TempDir()}} })
+	contract.SendLog(t, func(t *testing.T) spec.SendLog {
+		t.Helper()
+		return Log{Dirs: paths.Dirs{State: t.TempDir()}}
+	})
 }
