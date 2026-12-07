@@ -63,7 +63,7 @@ func Run(runtime, event, guard string, d Deps) int {
 	var own atomic.Bool // the hook answers this one itself
 	own.Store(!asks(event, guard, d))
 	go func() {
-		mine := d
+		mine := d.sendsRows() // before askEngine, whose ids a row takes
 		if !own.Load() {
 			if code, answered := askEngine(runtime, event, guard, &mine); answered {
 				done <- code

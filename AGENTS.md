@@ -26,11 +26,13 @@ run).
   `gate/budgets.yaml` their limits, and `task --list` every task:
   - `task pre-commit`, the commit tier, as `hooks/pre-commit` runs it: conflict markers, gofmt and
     gitleaks over what is staged, in about a second, with no slot.
-  - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt and
-    the secrets scan alone (`tier-drain`), since the drain's proof is its own check, and with main
+  - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
+    the secrets scan and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
-    words in each pushed commit's message (`hatch names`, #3571), no `docs/register` row still
+    words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
+    whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
+    `git merge --no-ff -m "merge main"`), no `docs/register` row still
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,

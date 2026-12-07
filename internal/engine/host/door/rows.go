@@ -4,8 +4,8 @@ package door
 // kernel/spec's that names its fleet, committed through that fleet's one
 // writer before it is answered with spec.EngineDone. A route is one call of
 // write in rowRoutes, and its write one method of Rows. The read of its
-// agent_state rows is a POST of spec.EngineAgentsAsk, held as the writes
-// are, answered with what has committed.
+// agent_state rows is a POST of spec.EngineAgentsAsk, and of its event
+// rows one of spec.EngineEventsAsk, held as the writes are, answered with what has committed.
 
 import (
 	"context"
@@ -37,6 +37,9 @@ type Rows interface {
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
+	// EventsOfKind are the fleet project's event rows of kind from from to
+	// to, inclusive, oldest first, as they have committed.
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error)
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
@@ -45,11 +48,27 @@ type Rows interface {
 	// PutTimer sets one of its timers.
 	spec.QueueRows
 	PutTimer(ctx context.Context, t spec.Timer) error
-	// GivenCopies keeps what the fleet's Host was last given (given.go).
-	spec.GivenCopies
+	// ChainRows reads the fleet's chains and keeps their anchors.
+	ChainRows
+	// HostRows are what the fleet's Host keeps there.
+	HostRows
+}
+
+// ChainRows are a fleet's chains, a machine's each, and their anchors.
+type ChainRows interface {
 	// LedgerLines writes the chain of machine, every machine's where
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	// AnchorState, PutAnchor and Anchors are spec.AnchorRecord's reads and
+	// write, and every anchor and gap of machine (anchors.go).
+	spec.AnchorRecord
+	Anchors(ctx context.Context, machine string) ([]spec.AnchorRow, error)
+}
+
+// HostRows are what a fleet's Host keeps in the fleet's database.
+type HostRows interface {
+	// GivenCopies keeps what the Host was last given (given.go).
+	spec.GivenCopies
 	spec.WaitRecord // the CI waits kept (kept.go)
 	// The starts the Host holds, and the Orchestrator's queue rows of them
 	// (hostqueue.go).
@@ -71,6 +90,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 	keptRoutes(mux, k)
 	eventRoute(mux, k)
+	eventsOfKindRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the

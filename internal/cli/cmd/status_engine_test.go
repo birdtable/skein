@@ -7,14 +7,20 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // engineReads is a skein-engine's read of the test's own: the rows it
 // holds, or why it does not answer.
 type engineReads struct {
-	rows []spec.AgentState
-	err  error
+	rows   []spec.AgentState
+	events []spec.SpoolEvent
+	err    error
+}
+
+func (e engineReads) EventsOfKind(context.Context, string, string, time.Time, time.Time) ([]spec.SpoolEvent, error) {
+	return e.events, e.err
 }
 
 func (e engineReads) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -91,5 +97,40 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 		if a.Engine != nil || a.State == "" {
 			t.Errorf("with the Engine down, %s: state %q, Engine %+v", a.Name, a.State, a.Engine)
 		}
+	}
+}
+
+// A refusal only skein-engine's rows hold is counted in status's denied
+// for a fleet on its list, and in none for a fleet not on it.
+//
+// What it costs when this fails: an agent the Engine refused all day reads
+// as one nothing was refused.
+func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	reads := engineReads{events: []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: fleetNow(), Project: "acme", Agent: "builder",
+		Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"rule": "no-force", "decision": "deny"}}}}
+	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
+	denied := func() string {
+		t.Helper()
+		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+		if code != 0 {
+			t.Fatalf("status ended %d", code)
+		}
+		var out []string
+		for _, a := range r.Agents {
+			for _, d := range a.Denied {
+				out = append(out, fmt.Sprintf("%s %s %d", a.Name, d.Rule, d.Count))
+			}
+		}
+		return strings.Join(out, "; ")
+	}
+	if got := denied(); got != "" {
+		t.Errorf("a fleet not on the list counts %q", got)
+	}
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	if got := denied(); got != "builder no-force 1" {
+		t.Errorf("a fleet on the list counts %q, want builder's one refusal", got)
 	}
 }

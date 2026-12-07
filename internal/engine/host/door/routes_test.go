@@ -84,6 +84,12 @@ type fleetRows struct {
 	faultAfter int
 }
 
+func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, error) {
+	return spec.AnchorState{}, nil
+}
+func (r *fleetRows) PutAnchor(context.Context, spec.AnchorRow) error           { return nil }
+func (r *fleetRows) Anchors(context.Context, string) ([]spec.AnchorRow, error) { return nil, nil }
+
 func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
 	sent := 0
 	for _, l := range r.ledger {
@@ -148,6 +154,10 @@ func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.Agent
 	}
 	slices.SortFunc(out, func(a, b spec.AgentState) int { return strings.Compare(a.Agent, b.Agent) })
 	return out, nil
+}
+
+func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.

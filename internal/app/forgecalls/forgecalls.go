@@ -34,6 +34,9 @@ type Deps struct {
 	Dirs   paths.Dirs
 	CLI    spec.ForgeCLI
 	Append func(ctx context.Context, d paths.Dirs, e spec.SpoolEvent) error
+	// Events is given each line the spool's own Append writes, as well; nil
+	// gives it none.
+	Events spec.EngineEvents
 	// Warn is where Run says what it could not count, the shim's stderr.
 	Warn io.Writer
 	Now  func() time.Time
@@ -189,7 +192,9 @@ func record(ctx context.Context, d Deps, who Caller, c spec.ForgeCall) error {
 func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 	add := d.Append
 	if add == nil {
-		add = spool.AppendContext
+		add = func(ctx context.Context, dirs paths.Dirs, e spec.SpoolEvent) error {
+			return spool.AppendSent(ctx, d.Events, dirs, e)
+		}
 	}
 	if d.Now != nil {
 		e.TS = d.Now()
