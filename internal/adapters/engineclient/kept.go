@@ -1,7 +1,6 @@
 package engineclient
 
-// The sends counted and the CI waits kept in a fleet's database, asked of
-// the socket: spec.SendLog and spec.WaitRecord, each call one request.
+// The sends counted and the CI waits kept, asked of the socket: spec.SendLog and spec.WaitRecord, each call one request.
 
 import (
 	"context"

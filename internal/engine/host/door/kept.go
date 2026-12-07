@@ -1,7 +1,8 @@
 package door
 
-// The calls for the sends counted and the CI waits an owned fleet's
-// database keeps, held as the writes of its rows are (rows.go).
+// The calls for the CI waits an owned fleet's database keeps, held as the
+// writes of its rows are (rows.go), and for the count of a send, which the
+// machine's database keeps, so no fleet needs to be owned for it.
 
 import (
 	"context"
@@ -13,11 +14,22 @@ import (
 
 // keptRoutes adds the four calls to mux, reaching k.
 func keptRoutes(mux *http.ServeMux, k Keeper) {
-	ask(mux, k, spec.EngineSentPath, func(m *spec.EngineSent) (*int, string) { return &m.Contract, m.Project },
-		func(ctx context.Context, r Rows, m *spec.EngineSent) (any, error) {
-			n, err := r.CountSend(ctx, m.Count())
-			return spec.EngineSentCount{Contract: spec.ContractVersion, Before: n}, err
-		})
+	mux.HandleFunc("POST "+spec.EngineSentPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineSent
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		sends, err := k.Sends()
+		var n int
+		if err == nil {
+			n, err = sends.CountSend(r.Context(), m.Count())
+		}
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, spec.EngineSentCount{Contract: spec.ContractVersion, Before: n})
+	})
 	ask(mux, k, spec.EngineWaitsPath, func(m *spec.EngineWaitsAsk) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineWaitsAsk) (any, error) {
 			ws, err := r.Waits(ctx, m.Project)

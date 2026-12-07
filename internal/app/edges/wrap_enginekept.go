@@ -24,15 +24,21 @@ type engineKeptEdge struct {
 	adapter string
 }
 
-// CountSend is spec.SendLog's CountSend, recorded.
-func (w engineKeptEdge) CountSend(ctx context.Context, c spec.SendCount) (int, error) {
-	var n int
-	err := w.r.CallContext(ctx, w.adapter, "sent", c.Project, func() (Sent, error) {
+// keptCall makes call through w's recorder, one edge event named op for the
+// fleet project, and is what call returned.
+func keptCall[T any](ctx context.Context, w engineKeptEdge, op, project string, call func() (T, error)) (T, error) {
+	var out T
+	err := w.r.CallContext(ctx, w.adapter, op, project, func() (Sent, error) {
 		var err error
-		n, err = w.kept.CountSend(ctx, c)
+		out, err = call()
 		return Sent{}, err
 	})
-	return n, err
+	return out, err
+}
+
+// CountSend is spec.SendLog's CountSend, recorded.
+func (w engineKeptEdge) CountSend(ctx context.Context, c spec.SendCount) (int, error) {
+	return keptCall(ctx, w, "sent", c.Project, func() (int, error) { return w.kept.CountSend(ctx, c) })
 }
 
 // PutWait is spec.WaitRecord's PutWait, recorded.
@@ -51,11 +57,5 @@ func (w engineKeptEdge) RemoveWait(ctx context.Context, project string, wait spe
 
 // Waits is spec.WaitRecord's Waits, recorded.
 func (w engineKeptEdge) Waits(ctx context.Context, project string) ([]spec.Wait, error) {
-	var out []spec.Wait
-	err := w.r.CallContext(ctx, w.adapter, "waits", project, func() (Sent, error) {
-		var err error
-		out, err = w.kept.Waits(ctx, project)
-		return Sent{}, err
-	})
-	return out, err
+	return keptCall(ctx, w, "waits", project, func() ([]spec.Wait, error) { return w.kept.Waits(ctx, project) })
 }

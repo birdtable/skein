@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"io"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -18,6 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // opened is a Databases that opens nothing real: it keeps, in order, each
@@ -59,12 +59,19 @@ type fleetDB struct {
 	closer
 }
 
-func (o *opened) Machine(context.Context) (io.Closer, error) {
+// machineDB is the machine's database: the contract's count, and a Close
+// that says so.
+type machineDB struct {
+	contract.Kept
+	closer
+}
+
+func (o *opened) Machine(context.Context) (MachineDatabase, error) {
 	if err := o.refuse["machine"]; err != nil {
 		return nil, err
 	}
 	o.say("open machine")
-	return closer{o: o, name: "machine"}, nil
+	return &machineDB{o: o, name: "machine"}, nil
 }
 
 func (o *opened) Fleet(_ context.Context, name string) (FleetDatabase, error) {

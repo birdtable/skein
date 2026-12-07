@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/go-testkit/testkit"
+	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // keptKeeper is an engine that owns every fleet but "other", its database
@@ -24,8 +24,8 @@ func (k *keptKeeper) Rows(fleet string) (door.Rows, error) {
 	return k, nil
 }
 
-// served is a client of a door of its own over a new keptKeeper.
-func served(t *testing.T) Client {
+// keptClient is a client of a door of its own over a new keptKeeper.
+func keptClient(t *testing.T) Client {
 	t.Helper()
 	state := testkit.ShortDir(t)
 	d, err := door.Open(t.Context(), door.Dir(state), &keptKeeper{})
@@ -48,22 +48,23 @@ func TestTheClientKeepsTheSendAndWaitContracts(t *testing.T) {
 	t.Parallel()
 	t.Run("sends", func(t *testing.T) {
 		t.Parallel()
-		contract.SendLog(t, func(t *testing.T) spec.SendLog {
+		kepttest.SendLog(t, func(t *testing.T) spec.SendLog {
 			t.Helper()
-			return served(t)
+			return keptClient(t)
 		})
 	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
-		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
+		kepttest.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
 			t.Helper()
-			return served(t)
+			return keptClient(t)
 		})
 	})
 }
 
-// A fleet the engine does not own is ErrEngineNotOwned on each of the four
-// calls, and a socket nothing listens on ErrEngineDown.
+// A fleet the engine does not own is ErrEngineNotOwned on each wait call
+// while its send is still counted, and a socket nothing listens on is
+// ErrEngineDown on all four.
 func TestAKeptCallSaysWhyNothingWasKept(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
@@ -72,13 +73,16 @@ func TestAKeptCallSaysWhyNothingWasKept(t *testing.T) {
 		client Client
 		want   error
 	}{
-		"not owned": {served(t), spec.ErrEngineNotOwned},
+		"not owned": {keptClient(t), spec.ErrEngineNotOwned},
 		"down":      {AtSocket(testkit.ShortDir(t)), spec.ErrEngineDown},
 	} {
 		_, count := c.client.CountSend(t.Context(), spec.SendCount{Project: "other", Agent: "hub", To: "builder-2", At: at, Window: time.Minute, Limit: 1})
 		_, read := c.client.Waits(t.Context(), "other")
+		if name == "down" && !errors.Is(count, c.want) || name == "not owned" && count != nil {
+			t.Errorf("%s, count: %v", name, count)
+		}
 		for call, err := range map[string]error{
-			"count": count, "read": read,
+			"read":   read,
 			"put":    c.client.PutWait(t.Context(), "other", w),
 			"remove": c.client.RemoveWait(t.Context(), "other", w),
 		} {

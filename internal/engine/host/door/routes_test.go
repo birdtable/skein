@@ -46,6 +46,8 @@ func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
 
 func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
 
+func (k *keeper) Sends() (spec.SendLog, error) { return &k.rows, nil }
+
 func (k *keeper) Rows(fleet string) (Rows, error) {
 	k.calls++
 	switch {

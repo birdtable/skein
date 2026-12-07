@@ -1,10 +1,14 @@
 package spec
 
-// The calls of skein-engine's socket for what a fleet's database keeps of
-// the messages its agents send and the CI runs they wait on: SendLog and
-// WaitRecord over the socket, each one POST naming its fleet.
+// The calls of skein-engine's socket for the messages agents send, counted
+// in the machine's database, and the CI runs they wait on, kept in their
+// fleet's: SendLog and WaitRecord over the socket, each one POST.
 
-import "time"
+import (
+	"context"
+	"fmt"
+	"time"
+)
 
 // The calls' paths. A wait is put and removed by the same message.
 const (
@@ -15,12 +19,33 @@ const (
 )
 
 // EngineKept is both ports, as the engine's client implements them. A
-// socket that does not answer is ErrEngineDown, a fleet it does not own
-// ErrEngineNotOwned.
+// socket that does not answer is ErrEngineDown. A wait of a fleet the
+// engine does not own is ErrEngineNotOwned; a send is counted whichever
+// fleets it owns.
 type EngineKept interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	SendLog
 	WaitRecord
 }
+
+// UnwiredKept is an EngineKept with no engine to ask: each call is
+// ErrEngineDown.
+type UnwiredKept struct{}
+
+var _ EngineKept = UnwiredKept{}
+
+func (UnwiredKept) down() error { return fmt.Errorf("%w: none is wired", ErrEngineDown) }
+
+// CountSend is SendLog's.
+func (u UnwiredKept) CountSend(context.Context, SendCount) (int, error) { return 0, u.down() }
+
+// PutWait is WaitRecord's.
+func (u UnwiredKept) PutWait(context.Context, string, Wait) error { return u.down() }
+
+// RemoveWait is WaitRecord's.
+func (u UnwiredKept) RemoveWait(context.Context, string, Wait) error { return u.down() }
+
+// Waits is WaitRecord's.
+func (u UnwiredKept) Waits(context.Context, string) ([]Wait, error) { return nil, u.down() }
 
 // EngineSent asks the engine to count one message before it is sent, and
 // to record it where the count is under the limit: a SendCount.

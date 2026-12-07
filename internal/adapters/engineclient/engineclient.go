@@ -192,7 +192,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineSentPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
 		return true
 	}
 	return false

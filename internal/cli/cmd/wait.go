@@ -11,7 +11,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/waitfor"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -35,10 +34,8 @@ func Wait(o WaitOptions) int {
 	switch {
 	case errors.Is(err, waitfor.ErrUsage):
 		return ending.As(ending.Usage, ui.Die("%v", err))
-	case errors.Is(err, spec.ErrEngineDown), errors.Is(err, spec.ErrEngineNotOwned):
-		return ending.As(ending.NotReady, ui.Die("%v: the Engine keeps the waits, and %s hands it the fleet", err, upWatchLine()))
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("%v", err))
+		return notRecorded(err)
 	}
 	con.Info("%s", said)
 	return 0
