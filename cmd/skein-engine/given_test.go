@@ -61,7 +61,7 @@ func engineUp(t *testing.T) (string, func(string) string, func() int) {
 			return -1
 		}
 	}
-	return strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1]), getenv, stop
+	return listeningAt(said.String()), getenv, stop
 }
 
 // What a Host was given, put through the engine's client, is committed
