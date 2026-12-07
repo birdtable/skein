@@ -148,7 +148,7 @@ func (f *Fleets) databases() map[string]FleetDatabase {
 // as it starts, so the socket's line is still the program's first;
 // done closes once it has stopped, or at once where it does not run.
 func startClock(ctx context.Context, c Config, fl *Fleets, now func() time.Time, done chan<- struct{}) {
-	if c.Databases == nil || c.Machine == "" || c.Inbox == nil {
+	if !hostsHere(c) {
 		close(done)
 		return
 	}

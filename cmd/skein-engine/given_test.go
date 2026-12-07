@@ -28,7 +28,7 @@ import (
 func engineUp(t *testing.T) (string, func(string) string, func() int) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())
 	t.Cleanup(cancel)
