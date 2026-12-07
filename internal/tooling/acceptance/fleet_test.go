@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -240,7 +241,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 		t.Errorf("first: exit %d:\n%s", r.Code, r.Out())
 	}
 	// skein-engine answers a hook only for a fleet set up on this machine
-	acme := t.TempDir()
+	acme := isolate.TempDir(t)
 	for _, args := range [][]string{{"init", "--project", "acme", "--repo", "me/acme", "--apply"}, {"setup", "--apply"}} {
 		if r := clitest.RunIn(t, acme, env, args...); r.Code != 0 {
 			t.Fatalf("%s: exit %d:\n%s", args[0], r.Code, r.Out())
