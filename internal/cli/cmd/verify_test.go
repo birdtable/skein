@@ -53,6 +53,55 @@ func box3(t *testing.T) []byte {
 	return out.Bytes()
 }
 
+// anchorsOf is an Engine that holds rows as one machine's anchors.
+func anchorsOf(rows ...spec.AnchorRow) func(string) spec.EngineAnchors {
+	return func(string) spec.EngineAnchors { return &anchorDoor{rows: rows} }
+}
+
+// skein verify lists each anchor and gap under its chain, and ends failed
+// where the chain no longer holds a line it was anchored at.
+//
+// What it costs when this fails: a chain rewritten since it was anchored
+// passes.
+func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // serial: it sets EngineLedger and EngineAnchors and takes the process's streams
+	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
+	if err := os.WriteFile(roster, []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[runs]\nrepo = \"acme/hq\"\n[agents]\ne2e = { kind = \"e2e\", repo = \"acme/hq\" }\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	was, wasAnchors := EngineLedger, EngineAnchors
+	t.Cleanup(func() { EngineLedger, EngineAnchors = was, wasAnchors })
+	whole := box3(t)
+	EngineLedger = func(string) spec.EngineLedger { return engineLedger{lines: whole} }
+	var last ledger.Line
+	lines := bytes.Split(bytes.TrimSpace(whole), []byte("\n"))
+	if err := json.Unmarshal(lines[2], &last); err != nil {
+		t.Fatal(err)
+	}
+	at := time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC)
+	held := spec.AnchorRow{Machine: "box", At: at, Head: spec.Head{Seq: 3, Hash: last.Hash}, Kind: "tsa", Receipt: "3-first.json"}
+	gap := held
+	gap.Receipt, gap.Reason = "", "the service answered 503"
+	lost := held
+	lost.Head.Hash = strings.Repeat("0", 64)
+	for _, c := range []struct {
+		name string
+		rows []spec.AnchorRow
+		code int
+		say  []string
+	}{
+		{"held", []spec.AnchorRow{held, gap}, 0, []string{"anchored line 3 (tsa), receipt 3-first.json", "gap at line 3 (tsa): the service answered 503"}},
+		{"lost", []spec.AnchorRow{lost}, ending.Code(ending.Failed), []string{"anchored line 3 at ", "and the chain no longer holds it"}},
+	} {
+		EngineAnchors = anchorsOf(c.rows...)
+		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })
+		for _, say := range c.say {
+			if code != c.code || !strings.Contains(out, say) {
+				t.Errorf("%s: exit %d, said %q; want exit %d saying %q", c.name, code, out, c.code, say)
+			}
+		}
+	}
+}
+
 // skein verify says each machine's chain whole with its head and ends 0,
 // names the line that breaks one and ends failed, and ends not ready, in
 // words, when the Engine is not there.
