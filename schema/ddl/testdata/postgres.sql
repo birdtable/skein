@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BYTEA NOT NULL,
   anchor_kind TEXT NOT NULL,
   receipt_pointer TEXT,
+  reason TEXT CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 

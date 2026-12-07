@@ -172,6 +172,16 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 			t.Errorf("%s: %+v, %v", b.Database, b, err)
 		}
 	}
+	// And the socket says the folder holds those.
+	last, err := engineclient.New(addr, engineclient.Dial{}).Last(ctx, into)
+	if err != nil || len(last) != len(made) {
+		t.Fatalf("the newest backups: %+v, %v", last, err)
+	}
+	for i, b := range last {
+		if b.Path != made[i].Path || b.Taken.IsZero() || b.Error != "" {
+			t.Errorf("%s: newest %+v, made %+v", b.Database, b, made[i])
+		}
+	}
 	for limit, poll := time.After(10*time.Second), time.Tick(20*time.Millisecond); ; {
 		if found, err := filepath.Glob(filepath.Join(standing, "machine-*Z.duckdb")); err == nil && len(found) > 0 {
 			break

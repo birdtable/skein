@@ -44,3 +44,14 @@ func (w engineBackupsEdge) Backup(ctx context.Context, folder string, keep int) 
 	})
 	return out, err
 }
+
+// Last is spec.EngineBackups' Last, recorded.
+func (w engineBackupsEdge) Last(ctx context.Context, folder string) ([]spec.DatabaseBackup, error) {
+	var out []spec.DatabaseBackup
+	err := w.r.CallContext(ctx, w.adapter, "backups", "", func() (Sent, error) {
+		var err error
+		out, err = w.b.Last(ctx, folder)
+		return Sent{}, err
+	})
+	return out, err
+}

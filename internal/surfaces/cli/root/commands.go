@@ -25,7 +25,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMain
 		root.AddCommand(c)
 	}
-	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
+	for _, c := range []*cobra.Command{configCmd(), setupCmd(), jobCmd(), pruneCmd(), provenCmd(), verifyCmd(), openCmd(), releaseCmd(), waitCmd(), assignCmd(), usageCmd(), projectsCmd(), doctorCmd(), hookCmd(), versionCmd(version, commit)} {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
@@ -1053,6 +1053,32 @@ Exits 0 for a proof, 1 for none, 69 when the run logs could not be read. It only
 			return withDirs(func(d paths.Dirs) int { return cmd.Proven(d, o) })
 		},
 	}
+	return c
+}
+
+// verifyCmd checks a fleet's ledger as the Engine keeps it.
+func verifyCmd() *cobra.Command {
+	var o cmd.VerifyOptions
+	c := &cobra.Command{
+		Use:   names.Verify,
+		Short: "Check the fleet's ledger as the Engine keeps it",
+		Long: names.Expand(`Asks skein-engine for the fleet's ledger, as the Engine keeps it in the fleet's
+database, and checks each machine's chain on its own: every line's digest is its
+payload's, and every line is chained to the one before it. It prints one line a
+machine, the chain whole with its head, or the line where it breaks. It asks the
+Engine through its socket, never opens the database, and only reads.
+Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine could not be read.
+
+  skein {verify}
+  skein {verify} --machine box`),
+		Args: cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			o.File = file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) })
+		},
+	}
+	c.Flags().StringVar(&o.Machine, "machine", "", "check only this machine's chain")
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
 	return c
 }
 

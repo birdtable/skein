@@ -29,6 +29,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		}
 		return w
 	}
+	cmd.EngineLedger = func(state string) spec.EngineLedger {
+		w, err := edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 	cmd.EngineBackups = func(state string) spec.EngineBackups {
 		w, err := edges.WrapEngineBackups(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
 	"strings"
 	"sync"
 	"testing"
@@ -23,6 +24,23 @@ type rowsKeeper struct {
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator
+	// ledger is the chain's lines; cut, where set, is LedgerLines' error
+	// once they are sent.
+	ledger []string
+	cut    error
+}
+
+// LedgerLines sends the lines of machine's chain, or every line.
+func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+	for _, l := range k.ledger {
+		if machine != "" && !strings.HasPrefix(l, machine+" ") {
+			continue
+		}
+		if _, err := io.WriteString(w, l+"\n"); err != nil {
+			return err
+		}
+	}
+	return k.cut
 }
 
 func (k *rowsKeeper) Sends() (spec.SendLog, error) { return k, nil }

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -68,6 +69,28 @@ type fleetRows struct {
 	put  map[string]spec.AgentState
 	seen []string
 	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	// ledger is the chain's lines, each "<machine> <seq>"; after them,
+	// fault is LedgerLines' error, once it has sent faultAfter of them.
+	ledger     []string
+	fault      error
+	faultAfter int
+}
+
+func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+	sent := 0
+	for _, l := range r.ledger {
+		if r.fault != nil && sent == r.faultAfter {
+			return r.fault
+		}
+		if machine != "" && !strings.HasPrefix(l, machine+" ") {
+			continue
+		}
+		if _, err := io.WriteString(w, l+"\n"); err != nil {
+			return err
+		}
+		sent++
+	}
+	return r.fault
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
