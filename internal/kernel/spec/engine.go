@@ -27,6 +27,10 @@ const (
 // service manager start the Engine, for its socket to answer "up".
 const EngineStartWait = 30 * time.Second
 
+// EngineFleetQuery is the query key of a GET that names its fleet, as the
+// pending commands, the given copies and the ledger do.
+const EngineFleetQuery = "fleet"
+
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, ContractVersion, the one number they carry: the engine refuses
 // a request of another contract.
