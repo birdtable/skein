@@ -40,7 +40,7 @@ func programHere(t *testing.T, door *fakeDoor, fail error) *[]string {
 // took is refused, not ready, while the Engine is down.
 //
 // What it costs when this fails: a command with no Engine runs its own
-// round, holding the round lock the Engine's worker waits on, or refuses
+// round beside the Engine's worker, or refuses
 // without saying how to start the Engine.
 func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable and RunEngine
 	d := paths.Dirs{State: isolate.TempDir(t)}
@@ -170,7 +170,7 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 // ready, and stops nothing itself; down is what keeps its own round.
 //
 // What it costs when this fails: a person's stop stands an agent down
-// itself while the round lock is the Engine's to hold.
+// itself beside the Engine's worker.
 func TestAStopWithTheEngineDownRefuses(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable and RunEngine
 	p := newProject(t, stopRoster)
 	dryRun(t, false)

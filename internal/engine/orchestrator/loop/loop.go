@@ -1,5 +1,5 @@
-// Package loop is a fleet's round: the project's round lock, taken while a
-// round plans and applies, the round's end, which hands the notes a send left
+// Package loop is a fleet's round: the fleet's turn in the Engine's
+// worker, taken while a round plans and applies, the round's end, which hands the notes a send left
 // to their agents' hooks, and its watch step, which tells the stalls and
 // waits it found. It is a package of its own so that every program that runs
 // a round imports the same steps. What a round plans and applies is read by
@@ -8,8 +8,7 @@ package loop
 
 import (
 	"context"
-	"errors"
-	"path/filepath"
+	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -21,44 +20,25 @@ import (
 // Say prints one line of a round: the command's info line or its warning.
 type Say func(format string, a ...any)
 
-// lockFile is the project's round lock in skein's state folder.
-func lockFile(d paths.Dirs, project string) (string, error) {
-	if d.State == "" {
-		return "", errors.New("skein's state folder is not known")
-	}
-	return filepath.Join(d.State, project, "round.lock"), nil
-}
+// turns is each fleet's turn in this process, by project: a channel of
+// one, full while a round or a Command holds it.
+var turns sync.Map //nolint:gochecknoglobals // the process's, one per fleet
 
-// Lock holds the project's round lock while a round plans and applies, so a
-// watch's round and a person's apply take turns, a wait said through say.
-// nil when it could not be taken, said through warn, and the apply goes on
-// alone.
-func Lock(ctx context.Context, d paths.Dirs, project string, say, warn Say) *plan.WatchLock {
-	path, err := lockFile(d, project)
-	if err == nil {
-		var l *plan.WatchLock
-		if l, err = plan.LockRoundSaying(ctx, path, project, say); err == nil {
-			return l
-		}
+// Turn waits for project's turn in this process, the Engine's worker,
+// whose rounds and the Commands it applies each take it, one at a time: a
+// round's plan and its apply see no Command's between them. It answers the
+// turn's release, and false, with nothing to release, where ctx ended
+// first.
+func Turn(ctx context.Context, project string) (release func(), ok bool) {
+	v, _ := turns.LoadOrStore(project, make(chan struct{}, 1))
+	turn, _ := v.(chan struct{}) //nolint:errcheck // turns holds only these
+	select {
+	case turn <- struct{}{}:
+		var once sync.Once
+		return func() { once.Do(func() { <-turn }) }, true
+	case <-ctx.Done():
+		return func() {}, false
 	}
-	warn("could not take %s's round lock, so a running watch may plan the same start: %v", project, err)
-	return nil
-}
-
-// Within is the round lock if it frees within wait, else false and who
-// holds it. A lock that can't be taken at all is said through warn and the
-// caller goes on as if it held it.
-func Within(ctx context.Context, d paths.Dirs, project string, wait time.Duration, warn Say) (*plan.WatchLock, plan.Rounding, bool) {
-	path, err := lockFile(d, project)
-	if err == nil {
-		l, by, ok, lerr := plan.LockRoundWithin(ctx, path, wait)
-		if lerr == nil {
-			return l, by, ok
-		}
-		err = lerr
-	}
-	warn("could not take %s's round lock, so a running watch may plan the same start: %v", project, err)
-	return nil, plan.Rounding{}, true
 }
 
 // Running is each of agents that runs, held and alive in observed, with its
@@ -79,12 +59,12 @@ func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]
 // which may run another watch of a project of the same name after it.
 type Nudges map[string]int
 
-// End ends a watch's round: the lock goes first, and then the notes a send
-// left while the round held it are handed to the hooks of the running
-// agents (Running), with no lock taken for that. withYou names why an agent
+// End ends a worker's round: its turn goes first (release), and then the
+// notes a send left while the round held it are handed to the hooks of the
+// running agents (Running), outside any turn. withYou names why an agent
 // is with a person now, "" when it is not; each nudge is said through say.
-func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
-	_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
+func (n Nudges) End(release func(), d paths.Dirs, project string, running map[string]string, withYou func(string) string, say Say) {
+	release()
 	for _, line := range nudgeIdle(d, project, running, n, withYou) {
 		say("%s", line)
 	}

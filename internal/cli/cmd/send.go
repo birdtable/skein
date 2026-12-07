@@ -271,35 +271,14 @@ func declared(fl *crew, name string) int {
 	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.Roster.Project, name))
 }
 
-// wakeRound takes the round lock for a wake of name, where it applies: not
-// ok, with the code to end on, while another command holds it. The Engine's
-// worker waits its turn: its caller let go for it.
-func wakeRound(ctx context.Context, fl *crew, name string) (release func(), code int, ok bool) {
-	switch {
-	case con.DryRun():
-		return func() {}, 0, true
-	case act.Load() != nil:
-		l := fl.round(ctx)
-		return func() { _ = l.Release() }, 0, true //nolint:errcheck // the lock goes with the process anyway
-	}
-	round, by, free := tryRound(ctx, fl.Dirs, fl.Roster.Project)
-	if !free {
-		return nil, roundBusy(fl.Dirs, fl.Roster.Project, name, by), false
-	}
-	keptRound(round)
-	return func() { _ = round.Release() }, 0, true //nolint:errcheck // the lock goes with the process anyway
-}
-
 // wake is release's work for name, with more notes taken to be held than
 // the inbox holds: a dry run's send has not posted its own. What it applies
 // goes to the Engine's worker as release's Command, send's wake too.
 func wake(fl *crew, name string, more int) int {
 	ctx := context.Background()
-	release, code, ok := wakeRound(ctx, fl, name)
-	if !ok {
-		return code
+	if !con.DryRun() {
+		defer fl.round(ctx)()
 	}
-	defer release()
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}

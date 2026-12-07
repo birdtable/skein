@@ -37,11 +37,11 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 }
 
 // standDown is StandDown's act, here: where t holds, the agent is held
-// down from the watch first.
+// down from the worker's rounds first.
 func standDown(ctx context.Context, fl *crew, t Target) error {
 	if t.Hold {
 		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
-			return fmt.Errorf("could not hold %s down from the watch (exit %d)", t.Agent.Name, code)
+			return fmt.Errorf("could not hold %s down from the worker's rounds (exit %d)", t.Agent.Name, code)
 		}
 	}
 	fl.read(ctx)
@@ -66,12 +66,12 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
-	defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
+	defer fl.round(ctx)()
 	args := map[string]string{argAgent: t.Agent.Name, "resume": strconv.FormatBool(resume)}
 	return handLife(ctx, fl, lifeStart, args, func() error { return startAgain(ctx, fl, t, resume) })
 }
 
-// startAgain is Start's act, here, under the round lock.
+// startAgain is Start's act, here, in the fleet's turn.
 func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 	fl.read(ctx)
 	only(fl, t.Agent.Name)

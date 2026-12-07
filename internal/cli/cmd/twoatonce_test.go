@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -24,7 +24,7 @@ func TestARoundAndACommandStartAnAgentOnce(t *testing.T) { //nolint:paralleltest
 		held  = make(chan struct{})
 	)
 	p, door := engined(t, func() {
-		release := fleetTurn(context.Background(), envDirs(t), "acme") // the worker's round, under way
+		release, _ := loop.Turn(context.Background(), "acme") // the worker's round, under way
 		round.Go(func() {
 			<-held
 			if _, err := p.fake.Start(context.Background(), "acme", "builder", spec.Command{}); err != nil {
@@ -53,11 +53,4 @@ func TestARoundAndACommandStartAnAgentOnce(t *testing.T) { //nolint:paralleltest
 	if len(door.sent) != 1 {
 		t.Errorf("%d Commands sent, want up's", len(door.sent))
 	}
-}
-
-// fleetTurn is the fleet's turn a worker's round takes, let go by the
-// function it answers.
-func fleetTurn(ctx context.Context, d paths.Dirs, project string) func() {
-	l := oneRound(ctx, d, project)
-	return func() { _ = l.Release() }
 }

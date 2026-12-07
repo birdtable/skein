@@ -4,7 +4,7 @@ package cmd
 // always has; where the Engine has a worker for its fleet, it hands the
 // plan's digest to that worker and waits, never past the round's bound,
 // for what was done. The worker runs the same command again, as the
-// caller, under the round lock, and applies only where its plan is the
+// caller, in the fleet's turn, and applies only where its plan is the
 // one the caller was shown. Where an Engine answered and took nothing, the
 // command refuses; with none, it starts one or refuses.
 
@@ -41,10 +41,7 @@ type acting struct {
 	args                   map[string]string
 }
 
-var (
-	act          atomic.Pointer[acting]       //nolint:gochecknoglobals // one Command at a time, the worker's
-	commandRound interface{ Release() error } //nolint:gochecknoglobals // the command's round lock, let go once the Engine takes its Command
-)
+var act atomic.Pointer[acting] //nolint:gochecknoglobals // one Command at a time, the worker's
 
 // agentEnv is who runs the command: the Command's caller in the worker,
 // and SKEIN_AGENT, which skein sets in every session it starts, otherwise.
@@ -79,10 +76,10 @@ func tee[L any](log func(L) error) func(L) error {
 // told keeps line among what the worker's Command did, with nothing written.
 func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
-// round takes the project's round lock for fl's command, kept where the
-// hand-off can let it go.
-func (fl *crew) round(ctx context.Context) interface{ Release() error } {
-	return oneRound(ctx, fl.Dirs, fl.Roster.Project)
+// round takes the fleet's turn for fl's command (fleetTurn), and answers
+// its release.
+func (fl *crew) round(ctx context.Context) func() {
+	return fleetTurn(ctx, fl.Roster.Project)
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's

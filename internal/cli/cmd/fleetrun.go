@@ -119,7 +119,7 @@ func run(o RunOptions) int {
 		}
 		return true, "started", nil
 	}
-	try = eachInARound(fl.Dirs, fl.Roster.Project, try)
+	try = eachInARound(fl.Roster.Project, try)
 	if con.DryRun() {
 		done, reason, err := try(ctx)
 		switch {

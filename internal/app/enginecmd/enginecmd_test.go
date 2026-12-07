@@ -36,7 +36,7 @@ func notYet(int) (spec.EngineApplied, bool, error) { return spec.EngineApplied{}
 
 // A Command is the command's own round again only with the Engine down. Its
 // refusal and its worker's decline are untaken, never a round; at a refusal
-// the command keeps its round lock; otherwise it lets the lock go once. A Command sent whose answer
+// the command is told nothing taken; otherwise it is told Taken once. A Command sent whose answer
 // failed, an Engine gone while it is waited on, and one never answered by
 // the bound are not answered, never a second apply; a done one is its
 // answer.
@@ -85,7 +85,7 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 			t.Errorf("%s: %v does not say nothing was done", name, err)
 		}
 		if wantLet := map[bool]int{true: 0, false: 1}[tc.take != nil && got != NotAnswered]; let != wantLet {
-			t.Errorf("%s: the round lock was let go %d times, want %d", name, let, wantLet)
+			t.Errorf("%s: told Taken %d times, want %d", name, let, wantLet)
 		}
 	}
 }

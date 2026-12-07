@@ -2,7 +2,7 @@ package cmd
 
 // park's apply through the Engine: the command reads that the agent is
 // idle at its prompt and says it would close it; the fleet's worker parks
-// it as the caller, under the round lock, reading it idle at its prompt
+// it as the caller, in the fleet's turn, reading it idle at its prompt
 // again as it closes it, never mid turn.
 
 import (

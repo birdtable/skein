@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - **No round lock.** A fleet's rounds and the commands handed to its Engine take turns inside the Engine's worker, one at a time, so two at once never start or close the same agent twice. A command in your shell no longer waits for a round: `send` posts its note and the agent's hook takes it, with no "queued" ending while a round runs, and `up`, `start`, `run` and `release` plan at once and leave the apply to the worker. A `park` still never closes an agent mid turn; it waits at most 5 seconds for a round under way, then says so and ends busy (exit 3). There is no `round.lock` file any more.
+time: 2026-12-07T17:15:00.000000+00:00

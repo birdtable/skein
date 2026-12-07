@@ -59,7 +59,7 @@ func Start(o StartOptions) int {
 		if code := liftHolds(ctx, fl, []string{o.Name}); code != 0 {
 			return code
 		}
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer fl.round(ctx)()
 	}
 	p, a, code := startPlan(ctx, fl, o, parked)
 	if code != 0 {

@@ -133,7 +133,7 @@ func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
 // Engine.
 //
 // What it costs when this fails: a person's start runs its own round with
-// the Engine down, the round lock held by a command, or waits on an Engine
+// the Engine down, beside the worker's rounds, or waits on an Engine
 // nothing started.
 func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
 	d := paths.Dirs{State: isolate.TempDir(t)}

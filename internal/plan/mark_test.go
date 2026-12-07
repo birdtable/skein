@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 )
 
-// A watch's round reads and plans before it takes the round lock,
-// and reads again under it only when another command applied something
+// A worker's round reads and plans before it takes the fleet's turn,
+// and reads again in it only when a Command applied something
 // meanwhile: a ledger line that is not a watch's, a ledger cut short, or a
 // change of the holds' file. Its own watch lines move nothing.
 //
@@ -67,11 +67,11 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 
 // Triggers that fire within the gap after a round are one round,
 // run once the gap has passed: a fleet that writes runs.jsonl every second
-// no longer runs rounds back to back, and the round lock is free between
-// them for send and park.
+// no longer runs rounds back to back, and the fleet's turn is free between
+// them for the Commands the worker takes.
 //
-// What it costs when this fails: on a busy fleet the watch holds the round
-// lock nearly all the time, and every send ends queued.
+// What it costs when this fails: on a busy fleet the worker holds the
+// fleet's turn nearly all the time, and every Command waits on it.
 func TestTriggersWithinTheGapAreOneRound(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {

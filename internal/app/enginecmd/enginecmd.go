@@ -43,8 +43,7 @@ const (
 type Told int
 
 const (
-	// Taken is a Command the Engine holds: the command lets go of what the
-	// worker needs to apply it, its round lock.
+	// Taken is a Command the Engine holds: a worker applies it.
 	Taken Told = iota
 	// Applying is a Command still unanswered past spec.EngineCommandBound,
 	// by when one no worker took is answered not taken: a worker applies it.
