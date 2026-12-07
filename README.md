@@ -397,8 +397,8 @@ anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
 
 `to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
 query, or the full path of a folder each receipt is written to once. `every` is an hour when
-unset. Unset, nothing is sent. Nothing writes lines to the chain skein-engine keeps yet, so
-with `anchor` set nothing is sent either, until something does.
+unset. Unset, nothing is sent. So far only a restore writes to the chain skein-engine keeps, its
+`gap` line, so with `anchor` set a fleet never restored has nothing to send.
 
 ## Permissions
 

@@ -60,8 +60,8 @@ round of its watch, when `every` has passed since the last try. The head is a ha
 no line of the ledger leaves the machine. Receipts are kept in `anchors/<project>` in
 skein's state folder. A send that fails writes a gap with its reason, is tried again
 the next time one is due, and holds nothing back. An empty chain, or a head already
-anchored, sends nothing. Nothing writes lines to the Engine's chain yet, so nothing is
-sent until something does.
+anchored, sends nothing. So far only a restore writes to the Engine's chain, its `gap`
+line, so a fleet never restored has nothing to send.
 
 `skein verify` lists each anchor and gap under its machine's chain, and exits 1 when
 the chain no longer holds a line it was anchored at. It checks the line's hash against
