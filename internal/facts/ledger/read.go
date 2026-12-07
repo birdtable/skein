@@ -14,11 +14,20 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Read is every line of the log for project, oldest first. A line that
+// Read is every line of the wired Book for project, oldest first.
+func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, err
+	}
+	return b.Lines(d, project)
+}
+
+// Lines is every line of the file for project, oldest first. A line that
 // does not parse is skipped and counted in bad: the log is skein's, and a
 // torn last line from a crash must not hide the rest. A line past MaxLine
 // is passed over and counted in bad too, and the read goes on past it.
-func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
+func (File) Lines(d paths.Dirs, project string) (out []Line, bad int, err error) {
 	p, err := Path(d)
 	if err != nil {
 		return nil, 0, err
@@ -188,11 +197,12 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 
 // ClosedSince is whether agent's last line in the log is a close: its pane
 // was closed after its process exited, and nothing has started, resumed or
-// adopted it since.
+// adopted it since. A guard's decision is passed over: it records an answer
+// to the agent, not what became of its run.
 func ClosedSince(lines []Line, agent string) bool {
 	closed := false
 	for _, l := range lines {
-		if l.Agent == agent {
+		if l.Agent == agent && l.Action != spec.LedgerDecision {
 			closed = l.Action == Closed
 		}
 	}
@@ -201,11 +211,11 @@ func ClosedSince(lines []Line, agent string) bool {
 
 // LastRan is when agent's last line in the log is a start, a resume or an
 // adoption, and zero when its last line is anything else or it has none: a
-// run that no line of skein's ended.
+// run that no line of skein's ended. A guard's decision is passed over.
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent {
+		if l.Agent != agent || l.Action == spec.LedgerDecision {
 			continue
 		}
 		switch l.Action {

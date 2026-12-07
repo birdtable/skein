@@ -53,12 +53,10 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
-	done, handed, err := hand(ctx, door, fl, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
-	case enginecmd.Untaken:
+	case enginecmd.Untaken, enginecmd.NoWorker:
 		return false, "", true, err
-	case enginecmd.NoWorker:
-		return false, "", false, ensurePlugin(fl.Dirs)
 	case enginecmd.NotAnswered:
 		return false, "", true, errors.Join(errNotAnswered, err)
 	case enginecmd.Done:
@@ -89,8 +87,12 @@ func handedTry(a spec.EngineApplied) (bool, string, bool, error) {
 }
 
 // notStarted is run's end where a try failed: not ready where the Engine
-// took it and said nothing, failed otherwise.
+// took it and said nothing, or is down and could not be started, failed
+// otherwise.
 func notStarted(name string, err error) int {
+	if errors.Is(err, spec.ErrEngineDown) {
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+" was not started: "+err.Error())))
+	}
 	if errors.Is(err, enginecmd.ErrUntaken) {
 		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": "+err.Error())))
 	}

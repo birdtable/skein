@@ -22,10 +22,7 @@ import (
 // ends them all when skein is replaced, to run them again from the new one.
 func watchFleet(ctx context.Context, fl *crew) int {
 	fl.Watching = true
-	runsFile, err := ledger.Path(fl.Dirs)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not tell where runs.jsonl is: %v", err))
-	}
+	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	holds, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))
@@ -35,7 +32,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
-	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, runsFile), plan.Changed(statusPoll, fl.Roster.Path())}
+	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, book), plan.Changed(statusPoll, fl.Roster.Path())}
 	if m := fl.Tree.Machine.Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))
@@ -53,7 +50,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// plan made before the lock, and again under it only when another
 			// command applied something meanwhile
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster)
-			mark := plan.MarkNow(runsFile, holds)
+			mark := plan.MarkNow(book, holds)
 			fl = reread(fl)
 			p, code := planFor(ctx, fl)
 			// The round's line is written under its lock, so one that holds

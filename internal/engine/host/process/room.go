@@ -15,3 +15,13 @@ func (f *Fleets) Room() (spec.MachineRoom, error) {
 	}
 	return r, nil
 }
+
+// MachineEvents is the write of the events no fleet holds, into the
+// machine's database, refused where the engine opened none.
+func (f *Fleets) MachineEvents() (spec.MachineEvents, error) {
+	m, ok := f.machine.(spec.MachineEvents)
+	if !ok {
+		return nil, errors.New("this engine has no machine's database open, so no event of the machine is kept")
+	}
+	return m, nil
+}

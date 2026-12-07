@@ -16,6 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// machineEvents is where the recorder's own events go. Not recorded: the
+// record of this send would be another event to send.
+func machineEvents(state string) spec.MachineEvents { return engineclient.HookAt(state) }
+
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	if err := edges.Register(edges.EngineDoorLink()); err != nil {
 		panic(err)
@@ -31,6 +35,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		return linked(edges.WrapEngineCommands(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
+	cmd.EngineLogs = func(state string) spec.EngineLogs {
+		w, err := edges.WrapEngineLogs(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		return linked(edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -58,6 +69,20 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineRoom = func(state string) spec.MachineRoom {
+		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+}
+
+// ledgerRecords sends the ledger's lines, each one recorded.
+func ledgerRecords(state string) spec.LedgerRecorder {
+	return linked(edges.WrapLedgerRecorder(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
+
+// ledgerReads reads the ledger, recorded where a read fails: a watch reads
+// every two seconds.
+func ledgerReads(state string) spec.EngineLedger {
+	return linked(edges.WrapEngineLedgerPolled(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 }
 
 // linked is a wrapper of a client of the engine's socket, as its edges.Wrap

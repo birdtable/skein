@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // memStore is the index as the reader sees it: an offset, a state, and the
@@ -56,7 +57,7 @@ func fixture(t *testing.T) []byte {
 // fed is what a store holds after the log at path is fed once.
 func fed(t *testing.T, s *memStore, path string) {
 	t.Helper()
-	if err := Feed(context.Background(), s, path); err != nil {
+	if err := Feed(context.Background(), s, paths.Dirs{State: filepath.Dir(path)}, ""); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -339,7 +340,7 @@ func TestEveryFeederPassesAResumeErrorUp(t *testing.T) {
 	}
 	failed := errors.New("the index: context deadline exceeded")
 	s := &memStore{err: failed}
-	if err := Feed(context.Background(), s, path); !errors.Is(err, failed) || s.notes != 0 {
+	if err := Feed(context.Background(), s, paths.Dirs{State: filepath.Dir(path)}, ""); !errors.Is(err, failed) || s.notes != 0 {
 		t.Errorf("the ledger's feed over a failed read: %v, %d notes; want the read's error and none", err, s.notes)
 	}
 	s.err = nil

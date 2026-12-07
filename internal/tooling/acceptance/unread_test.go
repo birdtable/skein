@@ -3,11 +3,13 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -70,9 +72,12 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 			nothingStarts(t, env, run)
 		})
 	}
-	b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(b), `"agent":"hub","action":"refused","reason":"claude's session list is unread`) {
-		t.Errorf("up --apply's refusal is not in runs.jsonl:\n%s", b)
+	b := enginetest.Ledger(t, env, "tidy")
+	refused := func(l string) bool {
+		return strings.Contains(l, `"action":"refused","agent":"hub"`) && strings.Contains(l, `"reason":"claude's session list is unread`)
+	}
+	if !slices.ContainsFunc(lines(b), refused) {
+		t.Errorf("up --apply's refusal is not in the ledger:\n%s", b)
 	}
 }
 

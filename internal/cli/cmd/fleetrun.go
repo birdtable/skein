@@ -130,13 +130,9 @@ func run(o RunOptions) int {
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
-	runsFile, err := ledger.Path(fl.Dirs)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not find the ledger, which the wait watches: %v", err))
-	}
 	start := time.Now()
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
-		[]plan.Trigger{plan.Changed(statusPoll, runsFile)}, try)
+		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
 	case err != nil:
 		return notStarted(name, err)

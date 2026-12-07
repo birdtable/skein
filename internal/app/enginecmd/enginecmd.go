@@ -26,7 +26,8 @@ type Handed int
 
 const (
 	// NoWorker is a Command with no Engine running to take it, its error
-	// spec.ErrEngineDown: the command applies its own round.
+	// spec.ErrEngineDown: a person's command starts the Engine and hands it
+	// again, and refuses where it can't be started.
 	NoWorker Handed = iota
 	// Untaken is a Command an Engine that answered took nothing of, its
 	// error ErrUntaken with why: the command refuses.

@@ -13,7 +13,10 @@ import (
 // take, to send its bytes and have them committed.
 const payloadWait = 30 * time.Second
 
-var _ spec.EngineEvents = Client{}
+var (
+	_ spec.EngineEvents  = Client{}
+	_ spec.MachineEvents = Client{}
+)
 
 // PutEvent sends e, and the payload it names, to the fleet e.Project, and
 // returns once the engine has committed it: spec.ErrEngineNotOwned when it
@@ -30,6 +33,20 @@ func (c Client) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte)
 	}
 	var done spec.EngineDone
 	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineEventPath, body, wait, map[int]any{http.StatusOK: &done}); err != nil {
+		return err
+	}
+	return contract(done.Contract)
+}
+
+// PutMachineEvents sends events, which no fleet holds, to the machine's
+// database, and returns once the engine has committed them.
+func (c Client) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
+	body, err := json.Marshal(spec.EngineMachineEvents{Contract: spec.ContractVersion, Events: events})
+	if err != nil {
+		return err
+	}
+	var done spec.EngineDone
+	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineMachineEventsPath, body, 0, map[int]any{http.StatusOK: &done}); err != nil {
 		return err
 	}
 	return contract(done.Contract)

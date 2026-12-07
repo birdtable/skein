@@ -14,7 +14,7 @@ import (
 // observeEnds puts on each agent what the resume-or-fresh rule reads of its
 // last run: whether skein asked it to stand down, which is
 // from the log, and whether a clear changed its session. A log that can't
-// be read says nothing of how it ended, so it resumes (R5).
+// be read says nothing of how it ended (R5).
 func (c *Crew) observeEnds(ctx context.Context, w *plan.World, h Host) {
 	log, err := h.Log()
 	c.MarkTickets(ctx, w, log.Tickets())

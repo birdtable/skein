@@ -32,18 +32,18 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
-	// The hold is the caller's, written before the hand-off.
-	if t.Hold && act.Load() == nil {
-		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
-			return fmt.Errorf("could not hold %s down from the watch (exit %d)", t.Agent.Name, code)
-		}
-	}
 	args := map[string]string{argAgent: t.Agent.Name, "hold": strconv.FormatBool(t.Hold)}
 	return handLife(ctx, fl, lifeStandDown, args, func() error { return standDown(ctx, fl, t) })
 }
 
-// standDown is StandDown's act, here.
+// standDown is StandDown's act, here: where t holds, the agent is held
+// down from the watch first.
 func standDown(ctx context.Context, fl *crew, t Target) error {
+	if t.Hold {
+		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
+			return fmt.Errorf("could not hold %s down from the watch (exit %d)", t.Agent.Name, code)
+		}
+	}
 	fl.read(ctx)
 	if fl.World.Unread != "" {
 		return fmt.Errorf("what runs could not be read: %s", fl.World.Unread)

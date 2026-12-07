@@ -120,6 +120,37 @@ func TestRunOnce(t *testing.T) { //nolint:paralleltest // serial: it wires the b
 	}
 }
 
+// unreadBook is a ledger no engine answers for; added counts what was
+// handed to it.
+type unreadBook struct{ added *int }
+
+func (b unreadBook) Add(context.Context, paths.Dirs, ledger.Line) error { *b.added++; return nil }
+
+func (unreadBook) Lines(paths.Dirs, string) ([]ledger.Line, int, error) {
+	return nil, 0, spec.ErrEngineDown
+}
+
+func (unreadBook) Feed(context.Context, ledger.Store, paths.Dirs, string) error {
+	return spec.ErrEngineDown
+}
+
+// A ledger that cannot be read sends no note and marks none sent.
+//
+// What it costs when this fails: a lead is told the same thing at every
+// start while the engine is down, or a note never sent is held as sent.
+func TestAnUnreadLedgerSendsNothing(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and ledger
+	in := &fakeInbox{notes: map[string][]spec.InboxNote{}}
+	t.Cleanup(spec.RegisterInbox(in))
+	added := 0
+	ledger.Use(unreadBook{&added})
+	t.Cleanup(func() { ledger.Use(ledger.File{}) })
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	sent, err := Run(t.Context(), d, "acme", "lead-a", Facts("builder-2", "acme/shop", finds()[:1]), at())
+	if !errors.Is(err, spec.ErrEngineDown) || len(sent) != 0 || len(in.notes) != 0 || added != 0 {
+		t.Errorf("sent %d, posted %d, recorded %d, %v; want nothing and the reason", len(sent), len(in.notes), added, err)
+	}
+}
+
 // starting is agent's start on acme/shop, reporting to lead, at now.
 func starting(agent, lead string, now time.Time) Starting {
 	return Starting{Project: "acme", Agent: agent, Repo: "acme/shop", Lead: lead, Dir: "/agents/" + agent, Path: "/usr/bin", Now: now}

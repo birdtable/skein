@@ -20,12 +20,13 @@ import (
 	"github.com/birdtable/skein/internal/engine/store"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // skeinProgram is the skein clitest runs, the same build; engineProgram,
-// skein-engine's, is beside_test.go's.
+// skein-engine's, is enginetest's.
 var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clitest's build, by the same key
 
 // installedEngine is skein-engine copied into a folder of t's own, as a
@@ -34,7 +35,7 @@ var skeinProgram = testkit.Build("cmd/skein") //nolint:gochecknoglobals // clite
 func installedEngine(t *testing.T, worker func(folder string)) string {
 	t.Helper()
 	folder := isolate.TempDir(t)
-	engine := engineProgram.Install(t, folder, "skein-engine")
+	engine := enginetest.Program.Install(t, folder, "skein-engine")
 	if worker == nil {
 		skeinProgram.Install(t, folder, "skein")
 	} else {
@@ -49,6 +50,7 @@ func installedEngine(t *testing.T, worker func(folder string)) string {
 func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[string]string) (*clitest.Process, engineclient.Client) {
 	t.Helper()
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
+	enginetest.PageOfItsOwn(ctx, t, env)
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil {
@@ -76,7 +78,7 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 // not made.
 func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in the state folder, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -178,6 +180,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	crashed, ran := filepath.Join(starts, "crashes"), filepath.Join(starts, "steady")
 	engine := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
+			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's worker
 			fake.When("*--fleet "+crashes+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
 			fake.AppendFile(ran, "start\n"), fake.Sleep(10*time.Minute))
 	})

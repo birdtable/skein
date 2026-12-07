@@ -17,7 +17,7 @@ func parkOff(t *testing.T, door *fakeDoor) (int, bool) {
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
 	var ended bool
 	_, code := capture(t, func() int {
-		c, e := parkHanded(t.Context(), fl, "hub")
+		c, e := parkHanded(t.Context(), fl, "hub", false)
 		ended = e
 		return c
 	})
@@ -54,14 +54,14 @@ func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // s
 	if code, ended := parkOff(t, &fakeDoor{}); code != 4 || !ended {
 		t.Errorf("no worker: %d, ended %v, want a refusal, 4, and no close of the command's", code, ended)
 	}
-	if _, ended := parkOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}); ended {
-		t.Error("no Engine: the command did not park it itself")
+	if code, ended := parkOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}); code != 4 || !ended {
+		t.Errorf("no Engine, none that can be started: %d, ended %v, want a refusal, 4", code, ended)
 	}
 	dry := &fakeDoor{applied: door.applied}
 	fl, _ := handFleet(t)
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return dry })
 	dryRun(t, true)
-	if capture(t, func() int { _, _ = parkHanded(t.Context(), fl, "hub"); return 0 }); len(dry.sent) != 0 {
+	if capture(t, func() int { _, _ = parkHanded(t.Context(), fl, "hub", false); return 0 }); len(dry.sent) != 0 {
 		t.Errorf("a dry run sent %v (R1)", dry.sent)
 	}
 }

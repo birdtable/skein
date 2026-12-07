@@ -159,6 +159,27 @@ func hold(path, agent string, s Stop) error {
 	})
 }
 
+// Liftable is who of the holds at path ReleaseStopped would release for
+// agents, sorted.
+func Liftable(path string, agents []string) ([]string, error) {
+	holds, err := ReadStopped(path)
+	if err != nil {
+		return nil, err
+	}
+	return liftable(holds, agents), nil
+}
+
+func liftable(holds map[string]Stop, agents []string) []string {
+	var out []string
+	for a, h := range holds {
+		if (agents == nil && !Wakes(h.Reason)) || slices.Contains(agents, a) {
+			out = append(out, a)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
 // ReleaseStopped takes agents out of the holds at path, and returns those it
 // released, sorted. agents nil is every person's stop, and no agent asleep
 // or parked: up --apply asks for the fleet back, and an idle agent stays
@@ -177,16 +198,12 @@ func release(path string, agents []string) ([]string, error) {
 	if err != nil || len(holds) == 0 {
 		return nil, err
 	}
-	var out []string
-	for a, h := range holds {
-		if (agents == nil && !Wakes(h.Reason)) || slices.Contains(agents, a) {
-			out = append(out, a)
-			delete(holds, a)
-		}
-	}
-	sort.Strings(out)
+	out := liftable(holds, agents)
 	if len(out) == 0 {
 		return nil, nil
+	}
+	for _, a := range out {
+		delete(holds, a)
 	}
 	if len(holds) == 0 {
 		err = os.Remove(path)

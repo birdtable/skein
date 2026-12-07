@@ -77,7 +77,7 @@ type DoctorReport struct {
 	// not hold (B-662): kept until the agent's next stop or start finds the
 	// workspace gone, or, for an agent not in the roster, a person's to clear.
 	Unseen []DoctorUnseen `json:"unseen"`
-	// Runs is what runs.jsonl gained in the last hour, read always (#417).
+	// Runs is what the ledger gained in the last hour, read always (#417).
 	Runs lifecycle.Runs `json:"runs"`
 	// Floor is the roster's policy floor for a person to install, nil
 	// with no roster (#1859).
@@ -268,7 +268,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	readDisk(dirs, file, project, &r)
 	r.Floor = rosterFloor(dirs, file)
 	guardsOff := statusRead{dirs: dirs}.guardsOff
-	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file))...)
+	r.Warnings = append(r.Warnings, slices.Concat(sessionsHeldTwice(ctx, homes), r.Runs.Warnings(), guardsOff(ctx, file), inboundHeld(ctx, dirs, file), guardFindings(dirs, file), watchWarnings(ctx, dirs, file), looseEngine(ctx, dirs))...)
 	switch {
 	case errors.Is(found.ReportErr, accounts.ErrNoSwitcher):
 	case found.ReportErr != nil:

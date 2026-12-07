@@ -2,8 +2,7 @@ package cmd
 
 // skein engine stop and restart: a person's end of the Engine, as a machine
 // Command the Engine applies to itself, so it exits cleanly and the service
-// manager leaves it stopped. restart then starts it through the service, as
-// engine start does. Each shows the fleets and agents it touches and does
+// manager leaves it stopped. restart then starts it as engine start does. Each shows the fleets and agents it touches and does
 // nothing without --apply (R1). An agent is refused.
 
 import (
@@ -23,8 +22,8 @@ import (
 // How long an Engine told to stop is waited for.
 const engineStopWait = 10 * time.Second
 
-// What a stop does to a running agent: no hook asks the Engine anything.
-const agentsRunOn = "each agent's next tool call runs as before: no tool call waits on the Engine"
+// What a down Engine does to an agent: its hook refuses an unanswered call.
+const toolCallsRefused = "every agent's tool call is refused"
 
 // EngineStop stops the running Engine, where park its agents first.
 func EngineStop(ctx context.Context, d paths.Dirs, park bool) int {
@@ -38,7 +37,8 @@ func EngineRestart(ctx context.Context, d paths.Dirs) int {
 
 // engineStop is EngineStop, and EngineRestart where again, with who, the
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
-// where no installed unit could start the Engine again; a stop that parks
+// where the Engine's unit could not be read; with none installed it starts
+// the program beside skein again (startEngine); a stop that parks
 // first is refused where an agent can't be parked (parkFirst).
 func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool) int {
 	verb, past := "stop", "stopped"
@@ -75,7 +75,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	for _, f := range owned.Fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
-	con.Info("%s", con.Note(agentsRunOn))
+	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
 	}
@@ -83,7 +83,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 		return code
 	}
 	if !again {
-		return ui.End(ui.Done("the Engine is stopped until " + names.Expand(names.Tool+" engine {start}") + " or your next login"))
+		until := names.Expand(names.Tool + " engine {start}")
+		if unitInstalled(ctx) {
+			until += " or your next login"
+		}
+		return ui.End(ui.Done("the Engine is stopped until " + until))
 	}
 	return startEngine(ctx, d, door, label, false)
 }
