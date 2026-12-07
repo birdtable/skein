@@ -1,9 +1,16 @@
 # The public repo's test cycle (#3574): each test runs at the stage where it can find something.
 #
-# - Every pull request, a builder's: two ubuntu jobs. test runs go test over every package without
-#   the race detector, then the race list (gate/race.txt) under it; static runs gofmt, go vet,
-#   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
-#   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences.
+# - Every pull request, a builder's: a changes job reads the diff against the pull request's base
+#   (.github/scripts/changes.sh, over the gate's own selection, task select) and the rest run only
+#   what it names. Documents alone: the docs job, which runs the tests that read them, and the
+#   org's public-text check. Go: test runs go test over the packages the change reaches and the
+#   ones that import them, the race list's share of them under the race detector; static runs
+#   gofmt, go vet and golangci-lint (linux and darwin) over the same packages. A change to what
+#   every package builds from (go.mod, go.sum, tools/, gate/, Taskfile.yml, .github/), a selection
+#   that cannot be read and a label of ci:full run the whole tree: go test of every package and the
+#   race list, and in static actionlint, the modules' tidiness and checksums, and, when the change
+#   touches go.mod, go.sum or tools/, the known vulnerabilities and the licences. A job a change
+#   does not need is skipped, which a required check takes as passed.
 # - A drain's pull request (a drain-* branch of this repo) and the merge queue: the same two jobs
 #   and proof, the one full proof of the merged tree, on ubuntu: vet and build for every system
 #   skein builds, the linked-TMPDIR run and the page's tests in Chromium. When the three pass,
@@ -11,7 +18,9 @@
 # - A push to main and a v* tag: no test runs again. verdict looks for the artifact of a green
 #   drain or merge-queue run of this workflow, in this repo, that tested this very tree, and is red
 #   without one: one proof per tree.
-# - By a label on a pull request: ci:os runs go test on Windows and macOS, ci:race-all every
+# - macOS runs go test of every package on a pull request labelled ci:os or ci:full, on every
+#   drain, and when the change touches darwin code: a file named for it, one with a build
+#   constraint naming it, or one gate/exemptions.yaml says names a system. ci:race-all runs every
 #   package under the race detector, ci:full both and proof. None of these is a required check.
 #   Windows, macOS, race on every package and the long runs are long-runs.yml's, every night.
 #
@@ -54,9 +63,53 @@ env:
   SKEIN_ACCEPT_TIMEOUT: 12m
 
 jobs:
+  # What the change needs run, read against the pull request's base (.github/scripts/changes.sh):
+  # a pull request that touches only documents runs docs and public-text; one that touches Go runs
+  # the selected packages and the ones that import them, with vet and lint on those. A drain, the
+  # merge queue, a label of ci:full and a change to what every package builds from (go.mod, tools/,
+  # gate/, Taskfile.yml, .github/) run the whole tree. A selection that cannot be read runs it too.
+  changes:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.what.outputs.full }}
+      docs: ${{ steps.what.outputs.docs }}
+      test: ${{ steps.what.outputs.test }}
+      static: ${{ steps.what.outputs.static }}
+      os: ${{ steps.what.outputs.os }}
+      pkgs: ${{ steps.what.outputs.pkgs }}
+      race: ${{ steps.what.outputs.race }}
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the change is read from the base's commit
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # The base's own commit is the one the change is read against: the pull request's base, or
+      # the merge queue's. The selection reads files that, changed, run the whole tree.
+      - name: what the change needs
+        id: what
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+          EVENT: ${{ github.event_name }}
+          HEAD_REF: ${{ github.head_ref }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: bash .github/scripts/changes.sh
+
   # go test over every package without the race detector, then the race list under it.
   test:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -79,24 +132,71 @@ jobs:
       - name: fill the module cache
         run: go mod tidy -diff
 
+      # The whole tree, or on a pull request that is not tree-wide the packages the change reaches.
       - name: go test
-        run: go test -count=1 -timeout 20m ./...
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          PKGS: ${{ needs.changes.outputs.pkgs }}
+        run: |
+          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
+          go test -count=1 -timeout 20m "${pkgs[@]}"
 
       # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
-      # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole.
+      # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
+      # them runs those under it.
       - name: go test -race, the race list
         if: ${{ !cancelled() }}
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          RACE: ${{ needs.changes.outputs.race }}
         run: |
           pkgs=()
-          while read -r p; do
-            case "$p" in ''|'#'*) continue;; esac
-            pkgs+=("./$p")
-          done < gate/race.txt
+          if [ "$FULL" = true ]; then
+            while read -r p; do
+              case "$p" in ''|'#'*) continue;; esac
+              pkgs+=("./$p")
+            done < gate/race.txt
+          else
+            read -r -a pkgs <<<"$RACE"
+          fi
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is reached"; exit 0; }
           go test -race -count=1 -timeout 20m "${pkgs[@]}"
+
+  # A change to documents alone: the tests that read them, and public-text's check, which is its own
+  # workflow. test, static and proof are skipped.
+  docs:
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.docs == 'true' }}
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: fill the module cache
+        run: go mod tidy -diff
+
+      - name: the tests that read the documents
+        env:
+          PKGS: ${{ needs.changes.outputs.pkgs }}
+        run: |
+          read -r -a pkgs <<<"$PKGS"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no test reads these documents"; exit 0; }
+          go test -count=1 -timeout 20m "${pkgs[@]}"
 
   # The static checks, each run whatever the one before it ended.
   static:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' }}
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.static == 'true' }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
@@ -121,24 +221,36 @@ jobs:
           out=$(gofmt -l $(git ls-files '*.go'))
           [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
 
+      # Vet and lint the selection, the packages the change reaches, or the whole tree.
       - name: go vet
         if: ${{ !cancelled() }}
-        run: go vet ./...
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          PKGS: ${{ needs.changes.outputs.pkgs }}
+        run: |
+          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
+          go vet "${pkgs[@]}"
 
       - name: golangci-lint, linux and darwin
         if: ${{ !cancelled() }}
+        env:
+          FULL: ${{ needs.changes.outputs.full }}
+          PKGS: ${{ needs.changes.outputs.pkgs }}
         run: |
+          if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
           lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
-          a=0; GOOS=linux "$lint" run ./... || a=$?
-          b=0; GOOS=darwin "$lint" run ./... || b=$?
+          a=0; GOOS=linux "$lint" run "${pkgs[@]}" || a=$?
+          b=0; GOOS=darwin "$lint" run "${pkgs[@]}" || b=$?
           [ "$a" = 0 ] && [ "$b" = 0 ]
 
       - name: actionlint
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
         run: go tool -modfile=tools/actionlint.mod actionlint -shellcheck= -pyflakes=
 
       - name: go mod tidy and verify
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
         run: |
           status=0
           go mod tidy -diff || status=1
@@ -258,7 +370,8 @@ jobs:
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
   # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
   os:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
+    needs: [changes]
     runs-on: macos-latest
     timeout-minutes: 40
     defaults:

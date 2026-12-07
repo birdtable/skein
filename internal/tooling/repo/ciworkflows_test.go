@@ -171,8 +171,10 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"test":     "github.event_name != 'push'",
-		"static":   "github.event_name != 'push'",
+		"changes":  "github.event_name != 'push'",
+		"test":     "needs.changes.outputs.test == 'true'",
+		"static":   "needs.changes.outputs.static == 'true'",
+		"docs":     "needs.changes.outputs.docs == 'true'",
 		"proof":    "startsWith(github.head_ref, 'drain-')",
 		"proved":   "startsWith(github.head_ref, 'drain-')",
 		"verdict":  "github.event_name == 'push'",
@@ -189,6 +191,14 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		}
 		if job != "os" && ciKey(lines, "runs-on") != "ubuntu-latest" {
 			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(lines, "runs-on"))
+		}
+	}
+	if !strings.Contains(ciKey(jobs["os"], "if"), "needs.changes.outputs.os == 'true'") {
+		t.Error("test.yml's os job does not run on a change to darwin code, only by label")
+	}
+	for _, job := range []string{"test", "static", "docs", "os"} {
+		if ciKey(jobs[job], "needs") != "[changes]" {
+			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
 	}
 	for _, job := range []string{"proof", "os", "race-all"} {
