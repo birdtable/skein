@@ -132,7 +132,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		engineHere(t, door, unit)
 		dryRun(t, dry)
 		var got spec.EngineDoor
-		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
+		out, _ := capture(t, func() int { got, _ = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
 		return out, got
 	}
 	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test

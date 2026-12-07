@@ -49,6 +49,9 @@ type crew struct {
 	found accounts.Found
 	// report is the status the world was read from, with its runtime readings (B-666).
 	report StatusReport
+	// unread is the Engine answering with something that could not be read,
+	// as said: no Command of this one is handed to it.
+	unread bool
 }
 
 // openFleet reads the project at file: its config, its launcher and the
