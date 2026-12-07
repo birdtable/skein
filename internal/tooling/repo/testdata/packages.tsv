@@ -138,6 +138,7 @@ internal/domain/words	contract
 internal/domain/words/contract	contract
 internal/engine/host/agentstate	HOST-2
 internal/engine/host/door	HOST-12
+internal/engine/host/hosting	HOST-2
 internal/engine/host/process	HOST-1
 internal/engine/host/worker	HOST-1
 internal/engine/orchestrator/loop	ORCH-2
