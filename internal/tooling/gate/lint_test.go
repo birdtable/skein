@@ -49,3 +49,19 @@ func TestEachCloneLintsWithItsOwnLock(t *testing.T) {
 		}
 	}
 }
+
+// A branch that changes .golangci.yml or a gate file lints its changed folders in the push hook,
+// as any branch does: the whole tree under the new config is the hosted static job's, which lints
+// every line on that change. Only a full push (main, a v* tag, SKEIN_PREPUSH=full) lints it all;
+// the whole-tree pass on a branch took 119 to 244 s at the fleet's load against the member's 30 s.
+func TestABranchLintsOnlyItsChangedFolders(t *testing.T) {
+	t.Parallel()
+	taskfile := read(t, "Taskfile.yml")
+	m := regexp.MustCompile(`(?m)^  LINTALL: (.*)$`).FindStringSubmatch(taskfile)
+	if m == nil {
+		t.Fatal("the Taskfile has no LINTALL")
+	}
+	if !strings.Contains(m[1], ".FULL") || strings.Contains(m[1], "CHANGED") {
+		t.Errorf("LINTALL reads more than a full push: %s", m[1])
+	}
+}

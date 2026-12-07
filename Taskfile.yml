@@ -123,10 +123,11 @@ x-select: &select
   # the changed files the tree still holds: lint vets folders, and a package the change deletes
   # whole has none left to vet (go vet stops "directory not found")
   KEPT: {sh: 'git diff --name-only --no-renames --diff-filter=d {{.BASE}}...HEAD'}
-  # lint's packages: the changed ones on a branch push, with their new lines; all on a full push,
-  # and all, every line, when the push changes lint's own config.
+  # lint's packages: the changed ones on a branch push, with their new lines, and all on a full
+  # push. A branch that changes lint's own config lints its changed folders too: the whole tree
+  # under the new config is the hosted static job's, which lints every line on that change.
   GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'
-  LINTALL: '{{if or .FULL (regexMatch "(?m)^[.]golangci" .CHANGED)}}yes{{end}}'
+  LINTALL: '{{if .FULL}}yes{{end}}'
   DIRS: >-
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
   SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'

@@ -1,0 +1,1 @@
+The hosted tests run in parallel: a whole-tree run splits go test into four shards (the slow packages pinned in gate/shards.txt) with the race list as its own job beside them; `test` stays the one check.
