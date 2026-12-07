@@ -38,15 +38,13 @@ func handQueries(c *cobra.Command) []string {
 
 // The records are read through the commands and the view, each asking its own
 // question: no command takes one from a person.
-func TestNoCommandQueriesTheRecordsByHand(t *testing.T) {
-	t.Parallel()
+func TestNoCommandQueriesTheRecordsByHand(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	for _, f := range handQueries(newRoot("", "")) {
 		t.Error(f)
 	}
 }
 
-func TestTheHandQueryGuardFindsAPlantedCommand(t *testing.T) {
-	t.Parallel()
+func TestTheHandQueryGuardFindsAPlantedCommand(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	for name, planted := range map[string]*cobra.Command{
 		"a command":        {Use: "query"},
 		"a hidden command": {Use: "sql <statement>", Hidden: true},
