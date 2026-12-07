@@ -600,10 +600,6 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
 		t.Error("public-text.yml skips a draft, whose text is public once pushed")
 	}
-	// a queue key made every builder's ci:full run fail to start
-	if strings.Contains(readRepoFile(t, ".github/workflows/test.yml"), "\n  queue:") {
-		t.Error("test.yml's concurrency names a queue, with which a builder's ci:full run does not start")
-	}
 	for file, wants := range map[string][]string{
 		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"},
 		"public-text.yml": {
@@ -615,6 +611,7 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 			"&& format('test-{0}', github.ref)\n",
 			"contains(github.event.pull_request.labels.*.name, 'ci:full') && 'ci-full'\n",
 			"\n  cancel-in-progress: ${{ github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') }}\n",
+			"\n  queue: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') && 'max' || 'single' }}\n",
 		},
 	} {
 		text := readRepoFile(t, ".github/workflows/"+file)
