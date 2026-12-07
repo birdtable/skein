@@ -7,6 +7,7 @@ internal/adapters/anchor/fake
 internal/adapters/daylog
 internal/adapters/forge/github
 internal/adapters/gitread
+internal/adapters/identity/oidc
 internal/adapters/launcher/fake
 internal/adapters/launcher/superset
 internal/adapters/machine
