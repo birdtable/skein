@@ -1,0 +1,10 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+machine	text	no	0
+state	text	no	0
+session_id	text	yes	0
+launcher	text	no	0
+since	time	no	0
+seen_at	time	no	0
+wake_at	time	yes	0

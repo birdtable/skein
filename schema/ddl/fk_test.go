@@ -101,7 +101,7 @@ func row(tb record.Table, set map[string]any) (cols []string, args []any) {
 			continue
 		}
 		if !ok {
-			v = map[record.Type]any{record.Text: "x", record.JSON: "{}", record.Integer: aMinute, record.Time: aMinute,
+			v = map[record.Type]any{record.Text: "x", record.JSON: "{}", record.Integer: aMinute, record.Time: aMinute, record.Duration: 60000,
 				record.Real: 0.0, record.Decimal: 0.0, record.Blob: []byte{0}, record.Bool: 0, record.TextList: "[]"}[c.Type]
 		}
 		if m := firstAllowed.FindStringSubmatch(c.Check); !ok && m != nil && c.Type == record.Text {

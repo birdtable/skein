@@ -183,6 +183,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		"proved":   "startsWith(github.head_ref, 'drain-')",
 		"verdict":  "github.event_name == 'push'",
 		"os":       "'ci:os'",
+		"os-shard": "'ci:os'",
 		"race-all": "'ci:race-all'",
 	} {
 		lines, ok := jobs[job]
@@ -193,24 +194,28 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		if !strings.Contains(ciKey(lines, "if"), want) {
 			t.Errorf("test.yml's job %s does not run on %s: %s", job, want, ciKey(lines, "if"))
 		}
-		if job != "os" && ciKey(lines, "runs-on") != "ubuntu-latest" {
+		if job != "os-shard" && ciKey(lines, "runs-on") != "ubuntu-latest" {
 			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(lines, "runs-on"))
 		}
 	}
-	if !strings.Contains(ciKey(jobs["os"], "if"), "needs.changes.outputs.os == 'true'") {
+	if !strings.Contains(ciKey(jobs["os-shard"], "if"), "needs.changes.outputs.os == 'true'") || !strings.Contains(ciKey(jobs["os"], "if"), "needs.changes.outputs.os == 'true'") {
 		t.Error("test.yml's os job does not run on a change to darwin code, only by label")
 	}
-	for _, job := range []string{"shard", "race", "static", "docs", "os"} {
+	for _, job := range []string{"shard", "race", "static", "docs", "os-shard"} {
 		if ciKey(jobs[job], "needs") != "[changes]" {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
 	}
-	for _, job := range []string{"proof", "os", "race-all"} {
+	for _, job := range []string{"proof", "os", "os-shard", "race-all"} {
 		if !strings.Contains(ciKey(jobs[job], "if"), "'ci:full'") {
 			t.Errorf("test.yml's job %s does not run on ci:full", job)
 		}
 	}
-	if osJob := strings.Join(jobs["os"], "\n"); ciKey(jobs["os"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
+	// os stands for the macOS shards as test does for the Linux ones: it runs when they fail.
+	if ciKey(jobs["os"], "needs") != "[changes, os-shard]" || !strings.Contains(ciKey(jobs["os"], "if"), "!cancelled()") {
+		t.Error("test.yml's os job does not stand for the macOS shards, whatever they end in")
+	}
+	if osJob := strings.Join(jobs["os-shard"], "\n"); ciKey(jobs["os-shard"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
 		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
 	}
 	// test stands for the shards and the race run: it runs when they fail, which a skipped check

@@ -1,0 +1,177 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"errors"
+	"sync"
+	"sync/atomic"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// ErrClosed is a write handed to a Writer after its Close.
+var ErrClosed = errors.New("the store's writer is closed")
+
+// maxBatch is the most writes one transaction of a Writer takes.
+const maxBatch = 256
+
+// A Writer is the one writer of a database: it opens the database, and
+// every write goes through it, made by one goroutine in small transactions
+// (group commit). A write waits in its queue while the transaction before it
+// commits, and the next transaction takes every write then waiting, up to
+// maxBatch, so writers at once share one commit and none waits on a timer.
+// A write that fails fails alone (commit). Reads go to the database
+// directly and see what has committed.
+//
+// A Writer is a spec.Store, so whatever is handed the Store port writes
+// through it. A caller that stops waiting does not take its write back: one
+// already queued is committed with the rest.
+type Writer struct {
+	s    *Store
+	ctx  context.Context // the transactions' context: no caller's, so one caller's end ends no one else's write
+	in   chan job
+	done chan struct{}
+	// mu holds Close out while a write is being queued: a closed queue is
+	// never sent to.
+	mu     sync.RWMutex
+	closed bool
+	// commits counts the transactions, for the tests.
+	commits atomic.Int64
+}
+
+var _ spec.Store = (*Writer)(nil)
+
+// A job is one write waiting in a Writer's queue, and where its error goes.
+type job struct {
+	w   write
+	err chan error
+}
+
+// OpenWriter opens the database at path as Open does and starts its one
+// writer; "" is a database in memory, gone at Close.
+func OpenWriter(ctx context.Context, path string) (*Writer, error) {
+	s, err := Open(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	w := newWriter(context.WithoutCancel(ctx), s)
+	go w.run()
+	return w, nil
+}
+
+// newWriter is a Writer on s whose goroutine is not started yet.
+func newWriter(ctx context.Context, s *Store) *Writer {
+	return &Writer{s: s, ctx: ctx, in: make(chan job, maxBatch), done: make(chan struct{})}
+}
+
+// run commits what the queue holds until it is closed and empty.
+func (w *Writer) run() {
+	defer close(w.done)
+	for j := range w.in {
+		batch := []job{j}
+	more:
+		for len(batch) < maxBatch {
+			select {
+			case j, ok := <-w.in:
+				if !ok {
+					break more
+				}
+				batch = append(batch, j)
+			default:
+				break more
+			}
+		}
+		ws := make([]write, len(batch))
+		for i, j := range batch {
+			ws[i] = j.w
+		}
+		w.commits.Add(1)
+		for i, err := range w.s.commit(w.ctx, ws) {
+			batch[i].err <- err
+		}
+	}
+}
+
+// queue hands wr to the writer and waits for its transaction: its error, or
+// ctx's when ctx ends first.
+func (w *Writer) queue(ctx context.Context, wr write) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	j := job{w: wr, err: make(chan error, 1)}
+	w.mu.RLock()
+	if w.closed {
+		w.mu.RUnlock()
+		return ErrClosed
+	}
+	select {
+	case w.in <- j:
+	case <-ctx.Done():
+		w.mu.RUnlock()
+		return ctx.Err()
+	}
+	w.mu.RUnlock()
+	select {
+	case err := <-j.err:
+		return err
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
+// Close commits what the queue holds, stops the writer and closes the
+// database. A write after it is ErrClosed.
+func (w *Writer) Close() error {
+	w.mu.Lock()
+	if w.closed {
+		w.mu.Unlock()
+		return nil
+	}
+	w.closed = true
+	close(w.in)
+	w.mu.Unlock()
+	<-w.done
+	return w.s.Close()
+}
+
+// Put is Store's Put, made by the writer.
+func (w *Writer) Put(ctx context.Context, facts []spec.Fact, source, cursor string) error {
+	return w.queue(ctx, putWrite(facts, source, cursor))
+}
+
+// Claim is Store's Claim, made by the writer.
+func (w *Writer) Claim(ctx context.Context, entity, field, value, source string, confidence spec.Confidence) error {
+	return w.queue(ctx, claimWrite(entity, field, value, source, confidence))
+}
+
+// Query reads the database directly.
+func (w *Writer) Query(ctx context.Context, view string, filter map[string]string, page spec.Page) (spec.Rows, error) {
+	return w.s.Query(ctx, view, filter, page)
+}
+
+// Head reads the database directly.
+func (w *Writer) Head(ctx context.Context, machine string) (spec.Head, error) {
+	return w.s.Head(ctx, machine)
+}
+
+// Append is the Store's: not built yet.
+func (w *Writer) Append(ctx context.Context, line []byte) (spec.Head, error) {
+	return w.s.Append(ctx, line)
+}
+
+// Subscribe is the Store's: not built yet.
+func (w *Writer) Subscribe(ctx context.Context, filter map[string]string, cursor string) (<-chan spec.Fact, error) {
+	return w.s.Subscribe(ctx, filter, cursor)
+}
+
+// Replicate is the Store's: not built yet.
+func (w *Writer) Replicate(ctx context.Context, from, cursor string) (string, error) {
+	return w.s.Replicate(ctx, from, cursor)
+}
+
+// Tombstone is the Store's: not built yet.
+func (w *Writer) Tombstone(ctx context.Context, entity, field, why, by string) error {
+	return w.s.Tombstone(ctx, entity, field, why, by)
+}

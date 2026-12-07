@@ -9,7 +9,7 @@ import (
 )
 
 // DuckDB is the third dialect of the same data, in DuckDB's own types: a
-// time is TIMESTAMPTZ, a bool BOOLEAN, an amount DECIMAL(18, 9), a list of
+// time is TIMESTAMPTZ, a length of time INTERVAL, a bool BOOLEAN, an amount DECIMAL(18, 9), a list of
 // ids VARCHAR[], a blob BLOB and a free-form field JSON, which refuses
 // text that does not parse. Every primary key is enforced. A table's single
 // integer key named id is a surrogate, drawn from a sequence of its own made
@@ -43,6 +43,7 @@ var duckTypes = map[record.Type]string{
 	record.Blob:     "BLOB",
 	record.JSON:     "JSON",
 	record.Time:     "TIMESTAMPTZ",
+	record.Duration: "INTERVAL",
 	record.Bool:     "BOOLEAN",
 	record.Decimal:  "DECIMAL(18, 9)",
 	record.TextList: "VARCHAR[]",
@@ -103,7 +104,8 @@ func (duckdb) Index(t record.Table, ix record.Index) string {
 func (duckdb) Keys([]ForeignKey) []string { return nil }
 
 // duckDefault is c's DEFAULT in DuckDB: a bool's 0 or 1 as false or true,
-// any other as written, "" for none. A time, a list or an amount with a
+// any other as written, "" for none. A time, a length of time, a list or an
+// amount with a
 // default is refused, since none is read the same in DuckDB as elsewhere.
 func duckDefault(t record.Table, c record.Column) (string, error) {
 	if c.Default == nil {
@@ -115,7 +117,7 @@ func duckDefault(t record.Table, c record.Column) (string, error) {
 			return b, nil
 		}
 		return "", fmt.Errorf("table %s: bool %s defaults to %s, not 0 or 1", t.Name, c.Name, *c.Default)
-	case record.Time, record.TextList, record.Decimal:
+	case record.Time, record.Duration, record.TextList, record.Decimal:
 		return "", fmt.Errorf("table %s: column %s, a %s, has a DEFAULT, which DuckDB is not given", t.Name, c.Name, c.Type)
 	default:
 		return *c.Default, nil

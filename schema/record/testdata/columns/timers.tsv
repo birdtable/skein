@@ -1,0 +1,8 @@
+# name	type	nullable	key
+project	text	no	1
+name	text	no	2
+every	duration	yes	0
+fires_at	time	no	0
+action	text	no	0
+agent	text	yes	0
+last_fired_at	time	yes	0

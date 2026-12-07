@@ -353,7 +353,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
 
     cmd/skein/             main
     cmd/skein-engine/      a second program: listens on a socket in skein's state folder,
-                           answers "are you up" with the contract version, stops on a signal
+                           answers "are you up" with the contract version, owns and lets go
+                           the fleets it is told to and says which, stops on a signal
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
@@ -378,7 +379,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            version, an older one's copied, never written (#375); sql.go holds every statement;
                            Feeder, the feeders' store: Resume, Note, and Flush as one round
     internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
-                           autoload off; with internal/index, the only importer of database/sql
+                           autoload off; with internal/index, the only importer of database/sql;
+                           one database per fleet and a small one for the machine. Opened
+                           through OpenWriter, its one writer, which commits the writes
+                           waiting at once in one transaction (TestTheRecordHasOneWriter)
     internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
                            an L0 leaf, so the parser and the index never import each other
     internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the

@@ -26,6 +26,12 @@ var auxiliary = []string{
 	"starts", "tool_kinds", "work", "source_precedence",
 }
 
+// live are the tables of what is so now, apart from 12.2: who orchestrates
+// a fleet, its queue and timers, each agent's state and the machine's room.
+//
+//nolint:gochecknoglobals // the test's data, read only
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "machine_room"}
+
 // Principle 2's exceptions: a fact table carries source_id and at_offset,
 // where it came from and where in it, but these do not, each for its
 // reason. Neither: rows kept from the roster, a ledger of their own, or
@@ -64,6 +70,7 @@ var runtimeNeutral = []string{"sessions", "steps", "api_calls", "tool_calls", "m
 var openKinds = [][2]string{
 	{"events", "kind"}, {"runs", "outcome_kind"}, {"artifacts", "kind"}, {"proofs", "claim"},
 	{"proofs", "verdict"}, {"ledger", "action"}, {"sources", "kind"}, {"sessions", "end"},
+	{"agent_state", "launcher"}, {"timers", "action"},
 }
 
 // wholeFaults are what is wrong with tables as the whole schema: the count
@@ -71,17 +78,21 @@ var openKinds = [][2]string{
 func wholeFaults(tables []Table) []string {
 	var out []string
 	by := map[string]Table{}
-	var main, aux []string
+	var main, aux, now []string
 	for _, t := range tables {
 		by[t.Name] = t
-		if t.Kind == Auxiliary {
+		switch t.Kind {
+		case Auxiliary:
 			aux = append(aux, t.Name)
-		} else {
+		case Live:
+			now = append(now, t.Name)
+		default:
 			main = append(main, t.Name)
 		}
 	}
 	out = append(out, sameNames("12.2's tables", main, twelveTwo)...)
 	out = append(out, sameNames("the auxiliary tables", aux, auxiliary)...)
+	out = append(out, sameNames("the live tables", now, live)...)
 	if t, ok := by["minutes"]; ok && t.Kind != Rollup {
 		out = append(out, "minutes is "+string(t.Kind)+", not the rollup")
 	}
@@ -156,8 +167,8 @@ func sameNames(what string, got, want []string) []string {
 }
 
 // The registry is the whole schema once every table is in: 12.2's 29
-// tables, twenty-seven of fact with minutes and prices, and eleven
-// auxiliary ones listed apart; every fact table carries source_id and
+// tables, twenty-seven of fact with minutes and prices, and the auxiliary
+// and live ones listed apart; every fact table carries source_id and
 // at_offset or is a stated exception (principle 2); every runtime-neutral
 // table has native (ruling 53). Planted faults show each check bites.
 //
@@ -169,8 +180,8 @@ func TestTheWholeSchema(t *testing.T) {
 	for _, f := range wholeFaults(tables) {
 		t.Error(f)
 	}
-	if n := len(tables); n != len(twelveTwo)+len(auxiliary) {
-		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary))
+	if n := len(tables); n != len(twelveTwo)+len(auxiliary)+len(live) {
+		t.Errorf("the registry holds %d tables, want %d", n, len(twelveTwo)+len(auxiliary)+len(live))
 	}
 	planted := slices.Clone(tables)
 	for i, tb := range planted {

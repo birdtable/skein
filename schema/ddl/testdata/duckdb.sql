@@ -1,3 +1,16 @@
+CREATE TABLE agent_state (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  state VARCHAR NOT NULL CHECK (state IN ('running', 'parked', 'stopped')),
+  session_id VARCHAR,
+  launcher VARCHAR NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  seen_at TIMESTAMPTZ NOT NULL,
+  wake_at TIMESTAMPTZ,
+  PRIMARY KEY (project, agent)
+);
+
 CREATE TABLE agent_versions (
   machine VARCHAR NOT NULL,
   project VARCHAR NOT NULL,
@@ -221,6 +234,16 @@ CREATE TABLE failures (
   PRIMARY KEY (source_id, at_offset)
 );
 
+CREATE TABLE fleet_orchestrator (
+  project VARCHAR NOT NULL,
+  place VARCHAR NOT NULL CHECK (place IN ('machine', 'server')),
+  machine VARCHAR,
+  since TIMESTAMPTZ NOT NULL,
+  handed_from VARCHAR,
+  protocol_version BIGINT NOT NULL CHECK (protocol_version > 0),
+  PRIMARY KEY (project)
+);
+
 CREATE TABLE incidents (
   id VARCHAR NOT NULL,
   kind VARCHAR NOT NULL,
@@ -300,6 +323,16 @@ CREATE TABLE links (
   external_version VARCHAR,
   source_id BIGINT NOT NULL,
   PRIMARY KEY (entity_kind, entity_id, system, external_id)
+);
+
+CREATE TABLE machine_room (
+  machine VARCHAR NOT NULL,
+  resource VARCHAR NOT NULL CHECK (resource IN ('memory', 'job_slot', 'login')),
+  holder VARCHAR NOT NULL,
+  project VARCHAR,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  since TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (machine, resource, holder)
 );
 
 CREATE TABLE machines (
@@ -416,6 +449,20 @@ CREATE TABLE proofs (
   source_id BIGINT NOT NULL,
   disputed BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE queue (
+  project VARCHAR NOT NULL,
+  seq BIGINT NOT NULL CHECK (seq >= 0),
+  action VARCHAR NOT NULL CHECK (action IN ('start', 'wake', 'park', 'send')),
+  agent VARCHAR NOT NULL,
+  work_item VARCHAR,
+  machine VARCHAR,
+  not_before TIMESTAMPTZ,
+  state VARCHAR NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  attempts BIGINT DEFAULT 0 NOT NULL CHECK (attempts >= 0),
+  created_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, seq)
 );
 
 CREATE TABLE received (
@@ -551,6 +598,17 @@ CREATE TABLE steps (
   native JSON,
   disputed BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE timers (
+  project VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  every INTERVAL,
+  fires_at TIMESTAMPTZ NOT NULL,
+  action VARCHAR NOT NULL,
+  agent VARCHAR,
+  last_fired_at TIMESTAMPTZ,
+  PRIMARY KEY (project, name)
 );
 
 CREATE TABLE tombstones (
