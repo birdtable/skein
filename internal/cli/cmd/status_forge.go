@@ -1,11 +1,12 @@
 package cmd
 
 import (
-	"context"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // forgeTop is how many of the forge's spenders status names.
@@ -19,11 +20,25 @@ type ForgeSpender struct {
 	REST, GraphQL int
 }
 
+// forgeEvents is where the forge's calls under d are counted from: the
+// build's wired events, the spool's lines with skein-engine's rows beside
+// them for a fleet on its list, or the spool's alone where none is wired.
+func forgeEvents(d paths.Dirs) forgecalls.Source {
+	src, err := spec.WiredEvents(d.State)
+	if err != nil {
+		src = spool.Source{Dirs: d}
+	}
+	if k, ok := src.(forgecalls.Source); ok {
+		return k
+	}
+	return forgecalls.Every{EventSource: src}
+}
+
 // readForge is the project's top spenders of the forge's quota in the last
-// hour, read through the index deps opens, and what could not be read of
+// hour, counted from the events deps reads, and what could not be read of
 // them, "" where all of it was.
-func readForge(ctx context.Context, deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
-	all, err := deps.Top(ctx, project, forgeTop)
+func readForge(deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
+	all, err := deps.Top(project, forgeTop)
 	if err != nil {
 		return nil, "the forge's calls: " + err.Error()
 	}
@@ -39,7 +54,7 @@ func readForge(ctx context.Context, deps forgecalls.Deps, project string) ([]For
 // shared quota most in the last hour, or what could not be read of them.
 func printMachine(d paths.Dirs, project string) {
 	printEach(con.Note, "disk ", diskLines(d, project))
-	spent, unread := readForge(context.Background(), forgecalls.Deps{Dirs: d, Open: openIndex}, project) //nolint:forbidigo // the command has no context of its own, as status's read (#3455)
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgeEvents(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))
 	if unread != "" {
 		printEach(con.Note, "not read: ", []string{unread})

@@ -1,7 +1,7 @@
 // Package forgecalls is an agent's calls of the forge's program, through
-// skein's shim on its PATH (#3586): each is a line in the project's spool,
-// which the index's feeder carries into its forge_calls table, so status can
-// name the agents that spend the forge's shared quota. Before it runs, a call
+// skein's shim on its PATH (#3586): each is a forge.call event of the
+// project's, and an hour of them, read through a Source and counted here,
+// lets status name the agents that spend the forge's shared quota. Before it runs, a call
 // that watches is refused, and so is an agent's call past its share of the
 // hour (hourshare), each a guard.decision line in the spool; a read the
 // program can keep is asked to keep it for [forge] cache (Asks 2 to 4). The
@@ -10,15 +10,17 @@
 package forgecalls
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"io"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/hourshare"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -40,9 +42,9 @@ type Deps struct {
 	// Warn is where Run says what it could not count, the shim's stderr.
 	Warn io.Writer
 	Now  func() time.Time
-	// Open opens the index an agent's count is read from; nil is a count
-	// unread, so only a watch is refused (R9).
-	Open func(paths.Dirs) (*index.Index, error)
+	// Calls is where an agent's count is read from; nil is a count unread,
+	// so only a watch is refused (R9).
+	Calls Source
 	// Rule is the share and cache a call goes by (RuleOf); nil is neither.
 	Rule *Rule
 }
@@ -105,7 +107,7 @@ func Run(ctx context.Context, d Deps, who Caller, args []string) (int, error) {
 	}
 	used := -1
 	if counted && !call.Watch && rule.Share > 0 {
-		used = d.used(ctx, who)
+		used = d.used(who)
 	}
 	if v := hourshare.Of(call, used, rule.Share); v.Code != "" {
 		if counted {
@@ -134,8 +136,8 @@ func (d Deps) warnf(format string, a ...any) {
 
 // used is how many calls who made in the last Window, -1 where it cannot be
 // read, which is said on Warn (R9).
-func (d Deps) used(ctx context.Context, who Caller) int {
-	n, err := d.count(ctx, who)
+func (d Deps) used(who Caller) int {
+	n, err := d.count(who)
 	if err != nil {
 		d.warnf("skein: this agent's share of the forge is not checked: %v\n", err)
 		return -1
@@ -144,28 +146,22 @@ func (d Deps) used(ctx context.Context, who Caller) int {
 }
 
 // Top is the agents of project that called the forge's program most in
-// the last Window, at most n of them (0: every one), read through the
-// index d.Open opens, which it closes again: status's read, and the count
-// below.
-func (d Deps) Top(ctx context.Context, project string, n int) ([]Spend, error) {
-	if d.Open == nil {
-		return nil, errors.New("no index to read the count from")
+// the last Window, at most n of them (0: every one), read through Calls:
+// status's read, and the count below.
+func (d Deps) Top(project string, n int) ([]Spend, error) {
+	if d.Calls == nil {
+		return nil, errors.New("no events to count the calls from")
 	}
-	x, err := d.Open(d.Dirs)
-	if err != nil {
-		return nil, err
-	}
-	defer x.Close() //nolint:contextcheck // Close takes no context: it writes what the feeder holds, as every command's index does
 	now := time.Now()
 	if d.Now != nil {
 		now = d.Now()
 	}
-	return Spenders(ctx, x, d.Dirs, project, now, n)
+	return Spenders(d.Calls, project, now, n)
 }
 
-// count is how many calls who made in the last Window, from the index.
-func (d Deps) count(ctx context.Context, who Caller) (int, error) {
-	all, err := d.Top(ctx, who.Project, 0)
+// count is how many calls who made in the last Window.
+func (d Deps) count(who Caller) (int, error) {
+	all, err := d.Top(who.Project, 0)
 	for _, s := range all {
 		if s.Agent == who.Agent {
 			return s.Calls(), err
@@ -202,32 +198,79 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 	return add(ctx, d.Dirs, e)
 }
 
-// A Spend is one agent's calls of the forge's program over a stretch.
-type Spend = index.ForgeSpend
+// A Spend is one agent's calls of the forge's program over a stretch: its
+// REST and its GraphQL ones, which the forge meters each against a quota
+// of its own, and how many of them wrote.
+type Spend struct {
+	Project, Agent       string
+	REST, GraphQL, Write int
+}
+
+// Calls is every call s counts.
+func (s Spend) Calls() int { return s.REST + s.GraphQL }
 
 // Window is the stretch status counts an agent's calls over: the forge's
 // quotas are an hour's.
 const Window = time.Hour
 
-// spendRound bounds the round that writes what the spool fed, as a
-// command's read of the hook events is bounded.
-const spendRound = 2 * time.Second
+// A Source reads a project's events over a span, those of kind with the
+// rest: statusread.Events is one, the spool's lines with skein-engine's
+// rows beside them for a fleet on its list, each event once.
+type Source interface {
+	OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
+}
+
+// Every is an event source read as a Source: its events of every kind.
+type Every struct{ spec.EventSource }
+
+// OfKind is s's events of project from from to to, of every kind.
+func (s Every) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead, error) {
+	return s.Between(project, from, to)
+}
 
 // Spenders are the agents of project that called the forge's program most
-// in the Window before now, at most n of them, read through x once the
-// project's spool is fed to it.
-func Spenders(ctx context.Context, x *index.Index, d paths.Dirs, project string, now time.Time, n int) ([]Spend, error) {
-	dir, err := spool.Dir(d, project)
-	if err != nil {
-		return nil, err
-	}
+// in the Window before now, at most n of them (0: every one), most calls
+// first, then by agent: the forge.call events src reads, counted. A call
+// with no agent, or of an API skein does not meter, is not counted, as
+// the index's table refused one. A day src could not read is an error
+// beside what it did read. An Engine that did not answer is not: the
+// spool's lines hold every call while the spool is written.
+func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error) {
 	since := now.Add(-Window)
-	fd := x.Feeder()
-	if err := spool.Feed(ctx, fd, dir, since); err != nil {
-		return nil, err
+	rd, err := src.OfKind(project, spool.ForgeCall, since, now)
+	if err == nil && len(rd.Unread) > 0 {
+		err = errors.New(strings.Join(rd.Unread, "; "))
 	}
-	if _, err := fd.Flush(ctx, index.Budget{Time: spendRound}); err != nil {
-		return nil, err
+	by := map[string]*Spend{}
+	for _, e := range rd.Events {
+		api := e.Str(spool.KeyForgeAPI)
+		if e.Kind != spool.ForgeCall || e.Src != spool.SrcForge || e.Agent == "" || e.TS.Before(since) || e.TS.After(now) ||
+			(api != spec.ForgeREST && api != spec.ForgeGraphQL) {
+			continue
+		}
+		s := by[e.Agent]
+		if s == nil {
+			s = &Spend{Project: project, Agent: e.Agent}
+			by[e.Agent] = s
+		}
+		if api == spec.ForgeREST {
+			s.REST++
+		} else {
+			s.GraphQL++
+		}
+		if w, ok := e.Data[spool.KeyForgeWrite].(bool); ok && w {
+			s.Write++
+		}
 	}
-	return x.Read().ForgeSpenders(ctx, index.ForgeQuery{Project: project, Since: since, Limit: n})
+	out := make([]Spend, 0, len(by))
+	for _, s := range by {
+		out = append(out, *s)
+	}
+	slices.SortFunc(out, func(a, b Spend) int {
+		return cmp.Or(cmp.Compare(b.Calls(), a.Calls()), cmp.Compare(a.Agent, b.Agent))
+	})
+	if n > 0 && len(out) > n {
+		out = out[:n]
+	}
+	return out, err
 }
