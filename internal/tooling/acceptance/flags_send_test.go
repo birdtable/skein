@@ -98,9 +98,9 @@ func TestSendsFlagsAreRows(t *testing.T) {
 		row    func(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result)
 	}{
 		{"text posts a note and wakes the sleeper", true, sendWakes},
-		{"--body-file keeps the body and sends a pointer", true, sendBodyFile},
-		{"--body-file - reads the body from stdin", true, sendBodyStdin},
-		{"--ticket records the ticket", true, sendTicket},
+		{"--body-file keeps the body and sends a pointer", false, sendBodyFile},
+		{"--body-file - reads the body from stdin", false, sendBodyStdin},
+		{"--ticket records the ticket", false, sendTicket},
 		{"--held lists the sender's held notes", false, sendHeld},
 		{"--withdraw takes one back by id", false, sendWithdraw},
 		{"a newer note on the ticket replaces the held one", false, sendReplaces},
