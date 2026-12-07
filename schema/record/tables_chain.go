@@ -7,6 +7,8 @@ package record
 // never 0. ledger is runs.jsonl's line read into the record, with the
 // file and byte it came from (source_id, at_offset), so trace_v reaches
 // it; a line written before schema 2 has no chain, so its hashes are NULL.
+// A row the Engine writes into a fleet's database was read from no file,
+// so its source_id and at_offset are NULL.
 // anchors and tombstones stay empty.
 
 // chainClassFull is the ledger's default content class.
@@ -38,8 +40,8 @@ func init() {
 			{Name: "class", Type: Text, Default: &chainClassFull, Check: "class IN ('full', 'redacted', 'hash', 'pointer')"},
 			{Name: "region", Type: Text, Nullable: true},
 			{Name: "tenant", Type: Text, Nullable: true},
-			{Name: "source_id", Type: Integer},
-			{Name: "at_offset", Type: Integer, Note: "the line's byte in its file, for trace_v"},
+			{Name: "source_id", Type: Integer, Nullable: true, Note: "the file the line was read from; NULL for a row the Engine wrote, read from no file"},
+			{Name: "at_offset", Type: Integer, Nullable: true, Note: "the line's byte in its file, for trace_v; NULL as source_id is"},
 		},
 	})
 	Register(Table{
