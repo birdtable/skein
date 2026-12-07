@@ -60,6 +60,7 @@ var (
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
 	Restart  = "restart"  //nolint:gochecknoglobals // engine restart: the Engine, stopped and started again
 	Log      = "log"      //nolint:gochecknoglobals // engine log: the end of the Engine's log
+	Web      = "web"      //nolint:gochecknoglobals // engine web: Skein Web, the page, as the Engine serves it in a process of its own
 )
 
 // byKey is what Expand reads. A key is the command's own default name, so it
