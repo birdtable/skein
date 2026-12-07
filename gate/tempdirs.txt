@@ -351,7 +351,6 @@
 2 internal/tooling/isolate/tempdir_test.go link
 1 internal/tooling/register/register_test.go
 4 internal/tooling/register/split/main_test.go
-1 internal/tooling/repo/domain_test.go
 2 internal/tooling/repo/gitenv_test.go
 2 internal/tooling/repo/gitleaksr7_test.go
 1 internal/tooling/repo/hatch_test.go
