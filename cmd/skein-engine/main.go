@@ -1,7 +1,9 @@
 // Command skein-engine starts, listens on a local socket in skein's state
-// folder, answers "are you up" with the contract version it speaks, and
-// stops cleanly on Ctrl+C or SIGTERM, the socket removed. It is built with
-// every other package and not yet released, so nothing stamps it.
+// folder, answers "are you up" with the contract version it speaks, owns
+// the fleets it is told to own and lets them go, says which it owns, and
+// stops cleanly on Ctrl+C or SIGTERM, the socket removed. The fleets it
+// owns are held in memory, so a new process owns none. It is built with
+// every other package and not released, so nothing stamps it.
 package main
 
 import (
