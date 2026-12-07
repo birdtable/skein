@@ -1,0 +1,10 @@
+# name	type	nullable	key
+project	text	no	1
+id	text	no	2
+machine	text	no	0
+from_agent	text	no	0
+to_agent	text	no	0
+text	text	no	0
+thread	text	yes	0
+ticket	text	yes	0
+at	time	no	0

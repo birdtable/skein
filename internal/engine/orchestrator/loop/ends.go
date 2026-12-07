@@ -7,7 +7,6 @@ import (
 	"context"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -71,7 +70,7 @@ func (c *Crew) observeCrash(w *plan.World, h Host) {
 // before the boot, whether its end was seen.
 func (c *Crew) observeRuns(w *plan.World, log Log, dead []string) {
 	now := c.Now()
-	var rd spool.Read
+	var rd spec.SpoolRead
 	var rdErr error
 	var read bool
 	for _, name := range dead {
@@ -80,7 +79,7 @@ func (c *Crew) observeRuns(w *plan.World, log Log, dead []string) {
 		if !o.RanAt.IsZero() && o.RanAt.Before(w.Boot) {
 			if !read {
 				read = true
-				rd, rdErr = spool.Between(c.Dirs, c.Roster.Project, earliest(log, dead, o.RanAt), now)
+				rd, rdErr = spoolBetween(c.Dirs.State, c.Roster.Project, earliest(log, dead, o.RanAt), now)
 			}
 			o.EndSeen = endSeen(rd, rdErr, name, o.RanAt)
 		}
@@ -100,14 +99,25 @@ func earliest(log Log, agents []string, from time.Time) time.Time {
 }
 
 // endSeen is whether the spool holds a session.end of agent after at.
-func endSeen(rd spool.Read, err error, agent string, at time.Time) spec.Tri {
+func endSeen(rd spec.SpoolRead, err error, agent string, at time.Time) spec.Tri {
 	if err != nil || len(rd.Unread) > 0 {
 		return spec.Unread
 	}
 	for _, e := range rd.Of(agent) {
-		if e.Kind == spool.SessionEnd && e.TS.After(at) {
+		if e.Kind == spec.SpoolSessionEnd && e.TS.After(at) {
 			return spec.Yes
 		}
 	}
 	return spec.No
+}
+
+// spoolBetween is project's spool from from to to under the state folder
+// state, through the spool the build wired: one that is not wired is an
+// error, so every end it would have held is unread (R5).
+func spoolBetween(state, project string, from, to time.Time) (spec.SpoolRead, error) {
+	src, err := spec.WiredEvents(state)
+	if err != nil {
+		return spec.SpoolRead{}, err
+	}
+	return src.Between(project, from, to)
 }

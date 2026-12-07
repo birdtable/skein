@@ -1,14 +1,12 @@
 package plan
 
-// A project's two locks, the watch's and the round's, on go-files' lock:
-// flock(2) on the lock file, and the holder's note in a file
-// beside it, written by a temp file and a rename, so a reader never reads
-// half of one.
+// A project's round lock, on go-files' lock: flock(2) on the lock file,
+// and the holder's note in a file beside it, written by a temp file and a
+// rename, so a reader never reads half of one.
 
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"os"
 	"path/filepath"
 	"strconv"
@@ -18,94 +16,15 @@ import (
 	"github.com/birdtable/go-files/lock"
 )
 
-// ErrWatched is a project whose watch another process holds.
-var ErrWatched = errors.New("another watch holds the project")
-
-// A Watching is who holds a project's watch lock, as its note says.
-type Watching struct {
-	PID   int       `json:"pid"`
-	Since time.Time `json:"since"`
-	// Binary is the watch's binary by its real path, Build its version and
-	// commit, and Service whether the login service, launchd or systemd,
-	// runs it: what doctor and status compare with the installed skein.
-	// Empty in an older lock. Service keeps the key a launchd watch wrote.
-	Binary  string `json:"binary,omitempty"`
-	Build   string `json:"build,omitempty"`
-	Service bool   `json:"launchd,omitempty"`
-}
-
-// A WatchLock is a project's one watch, or one round of its plan
-// and apply: its file held with flock(2) for as long as the holder
-// keeps it, so a holder that dies, however it dies, lets it go, as a job's
-// slot does (internal/jobs).
+// A WatchLock is a project's round lock, one round of its plan and apply
+// at a time: its file held with flock(2) for as long as the holder keeps
+// it, so a holder that dies, however it dies, lets it go, as a job's slot
+// does (internal/jobs).
 type WatchLock struct{ l *lock.Lock }
 
 // NotePath is where the holder of the lock at path writes its note: beside
 // it, never in it, so the note is replaced whole.
 func NotePath(path string) string { return path + ".note" }
-
-// watchWithin is how long LockWatch waits for its lock: a probe holds it
-// shared for a moment, far less than this, and a watch holds it for its
-// life, far more.
-const watchWithin = 200 * time.Millisecond
-
-// LockWatch takes the lock at path, its folder made if it is missing,
-// waiting out a probe in flight and nothing longer. When another process
-// holds it, the lock is nil, the error ErrWatched, and Watching is what the
-// holder's note says, zero when unread.
-func LockWatch(ctx context.Context, path string, now time.Time) (*WatchLock, Watching, error) {
-	return LockWatchAs(ctx, path, now, Watching{})
-}
-
-// LockWatchAs is LockWatch, writing as's binary, build and launchd with the
-// pid and the time.
-func LockWatchAs(ctx context.Context, path string, now time.Time, as Watching) (*WatchLock, Watching, error) {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return nil, Watching{}, err
-	}
-	ctx, cancel := context.WithTimeout(ctx, watchWithin)
-	defer cancel()
-	l, err := lock.Wait(ctx, path, NotePath(path))
-	if lock.IsHeld(err) {
-		return nil, watchNote(path), ErrWatched
-	}
-	if err != nil {
-		return nil, Watching{}, err
-	}
-	me := as
-	me.PID, me.Since = os.Getpid(), now.UTC()
-	if err := l.Note(me); err != nil {
-		return nil, Watching{}, errors.Join(err, l.Release())
-	}
-	return &WatchLock{l: l}, me, nil
-}
-
-// PeekWatch reads the watch's lock at path without taking it or writing it:
-// held, and what the holder's note says, while a watch holds it;
-// false when none does or there is no file, which it does not make. A
-// watch that was killed holds nothing, though its note stays.
-func PeekWatch(path string) (Watching, bool, error) {
-	_, held, err := lock.Probe(path, NotePath(path)) //nolint:errcheck // the Held answer is the note, which watchNote reads whole; held and err are the answer here
-	if err != nil || !held {
-		return Watching{}, false, err
-	}
-	return watchNote(path), true, nil
-}
-
-// watchNote is the Watching the note beside path holds, zero when there is
-// none or it is torn. An older watch wrote it in the lock file itself,
-// which reads as no note.
-func watchNote(path string) Watching {
-	h, raw, err := lock.Holder(NotePath(path))
-	if err != nil || h.By == 0 {
-		return Watching{}
-	}
-	var w Watching
-	if raw == nil || json.Unmarshal(raw, &w) != nil {
-		return Watching{PID: h.By, Since: h.Since}
-	}
-	return w
-}
 
 // Release lets the lock go, and its note with it.
 func (l *WatchLock) Release() error {
@@ -135,7 +54,7 @@ func LockRoundWithin(ctx context.Context, path string, d time.Duration) (*WatchL
 
 // LockRound takes a project's round lock at path, waiting for it: one plan
 // and its apply at a time per project, so a person's up --apply or start
-// --apply and a running watch's round never plan the same start from one
+// --apply and a worker's round never plan the same start from one
 // world and both run it. The holder lets it go when its apply ends.
 func LockRound(ctx context.Context, path string) (*WatchLock, error) {
 	l, _, _, err := lockRound(ctx, path)

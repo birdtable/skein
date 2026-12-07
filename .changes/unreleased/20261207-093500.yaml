@@ -1,3 +1,3 @@
 body: |-
-  - The Engine's worker for a fleet sends skein-engine the fleet's Orchestrator row, this machine and since when its worker began, on its first round, and again whenever the row moves or a send failed. skein-engine commits it into the fleet's database, before the agents' state of that round.
+  - skein-engine records in each fleet's database which machine runs the fleet's rounds, and since when. The fleet's worker sends this on its first round, and again on a later round if the send failed.
 time: 2026-12-07T09:35:00.000000+01:00
