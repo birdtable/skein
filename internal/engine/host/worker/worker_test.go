@@ -266,7 +266,7 @@ func TestTheListHoldsWhatIsHandedAndTaken(t *testing.T) {
 	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{acme, tidy}, spec.Fleet.Same) {
 		t.Errorf("Read = %v, %v", got, err)
 	}
-	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/home/you/.claude-b"}}
+	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/srv/tidy/.claude-b"}}
 	if changed, err := Hand(ctx, path, moved); err != nil || !changed {
 		t.Errorf("handing tidy with another environment did not change the list: %v, %v", changed, err)
 	}
