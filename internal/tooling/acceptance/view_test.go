@@ -172,9 +172,28 @@ func TestTheViewServesTheContractThroughTheBinary(t *testing.T) {
 	if r := p.Stop(); !strings.Contains(r.Out(), "serving the view on http://"+addr+"/") {
 		t.Errorf("Skein Web said:\n%s", r.Out())
 	}
-	if r := clitest.Run(t, env, "view", "--all", "--addr", addr); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein engine start") {
-		t.Errorf("skein view with nothing serving: exit %d:\n%s", r.Code, r.Out())
+}
+
+// skein view, which served the page from its own process before the
+// Engine did, serves nothing through the binary: with nothing on its
+// address it ends, naming the Engine's start, and the address is still
+// free; Skein Web is engine web's, the Engine's own process (above).
+//
+// What it costs when this fails: skein view serves beside the Engine
+// again, a second process with the page on the address the Engine wants.
+func TestSkeinViewServesNothingItself(t *testing.T) {
+	t.Parallel()
+	env := fixtures(t)
+	addr := freeAddr(t)
+	r := clitest.Run(t, env, "view", "--all", "--addr", addr)
+	if r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein engine start") || strings.Contains(r.Out(), "serving the view") {
+		t.Errorf("skein view with nothing on %s: exit %d:\n%s", addr, r.Code, r.Out())
 	}
+	l, err := net.Listen("tcp", addr) //nolint:noctx // a test's own check that the address is free
+	if err != nil {
+		t.Fatalf("skein view left %s held: %v", addr, err)
+	}
+	_ = l.Close()
 }
 
 // The scope rule through the binary: an unknown --project is bad usage,
