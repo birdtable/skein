@@ -3,11 +3,11 @@ package plugin
 import (
 	"errors"
 	"strconv"
-	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -36,7 +36,7 @@ func TestManifestContract(t *testing.T) {
 		err := Check(m(strconv.Itoa(tc.plugin)), spec.ContractVersion)
 		var mm *MismatchError
 		if !errors.As(err, &mm) || mm.Plugin != tc.plugin || mm.Skein != spec.ContractVersion ||
-			!strings.Contains(err.Error(), "hook contract "+strconv.Itoa(tc.plugin)) || !strings.Contains(err.Error(), "for "+strconv.Itoa(spec.ContractVersion)) {
+			err.Error() != reasons.ContractMismatch(strconv.Itoa(tc.plugin), strconv.Itoa(spec.ContractVersion)) {
 			t.Errorf("%s: a plugin of contract %d under skein's %d: %v", tc.name, tc.plugin, spec.ContractVersion, err)
 		}
 	}

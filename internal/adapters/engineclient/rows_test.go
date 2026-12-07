@@ -26,10 +26,12 @@ type rowsKeeper struct {
 	mu         sync.Mutex
 	rows       map[string]spec.AgentState
 	orch       []spec.Orchestrator
+	fake.Given // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
 	cut    error
+	events []spec.EngineEvent
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.

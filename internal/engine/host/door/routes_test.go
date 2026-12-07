@@ -71,6 +71,10 @@ type fleetRows struct {
 	put        map[string]spec.AgentState
 	seen       []string
 	orch       []spec.Orchestrator // each Orchestrator recorded, in order
+	fake.Given                     // what the fleet was last given
+	// emptyKinds makes LastGiven give a kind with no rows as an empty
+	// list, not nil, as another store might.
+	emptyKinds bool
 	// ledger is the chain's lines, each "<machine> <seq>"; after them,
 	// fault is LedgerLines' error, once it has sent faultAfter of them.
 	ledger     []string
@@ -95,6 +99,26 @@ func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) 
 	return r.fault
 }
 
+func (r *fleetRows) LastGiven(ctx context.Context, project string) (spec.Given, error) {
+	g, err := r.Given.LastGiven(ctx, project)
+	if r.emptyKinds {
+		g.Config = nonNil(g.Config)
+		g.Leases = nonNil(g.Leases)
+		g.Limits = nonNil(g.Limits)
+		g.Approvals = nonNil(g.Approvals)
+		g.Scopes = nonNil(g.Scopes)
+	}
+	return g, err
+}
+
+// nonNil is rows, an empty list where it is nil.
+func nonNil[R any](rows []R) []R {
+	if rows == nil {
+		return []R{}
+	}
+	return rows
+}
+
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	if r.put == nil {
 		r.put = map[string]spec.AgentState{}
@@ -102,6 +126,8 @@ func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	r.put[a.Agent] = a
 	return nil
 }
+
+func (r *fleetRows) PutEvent(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
 func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {
 	if a, ok := r.put[agent]; !ok || a.Machine != machine {

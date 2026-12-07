@@ -9,6 +9,7 @@ import (
 	"errors"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -21,7 +22,7 @@ var EngineRows func(state string) spec.EngineRows //nolint:gochecknoglobals // t
 
 // workerRows is the sender of the rows of fl, the Engine's worker's fleet,
 // nil where none is wired.
-func workerRows(fl *crew) *agentrows.Sender {
+func workerRows(fl *crew) loop.RowSender {
 	if EngineRows == nil {
 		return nil
 	}
@@ -40,7 +41,7 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			return
 		}
 		now := ""
-		if failed := c.Rows.After(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), p, plan.Floor); failed != nil {
+		if failed := c.Rows.After(ctx, c.Now(), loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher), loop.QueueOf(p), plan.Floor); failed != nil {
 			now = errors.Join(failed...).Error()
 		}
 		switch {

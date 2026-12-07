@@ -4,16 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"slices"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // engine is the engine's rows as its writer would commit them, each call
@@ -74,8 +70,8 @@ func TestARoundSendsWhatMovedAndASignOfLife(t *testing.T) {
 	s := &Sender{Rows: e, Project: "acme", Machine: "box"}
 	t0 := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
 	at := func(m int) time.Time { return t0.Add(time.Duration(m) * time.Minute) }
-	running := Sight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
-	round := func(m int, want string, g ...Sight) {
+	running := spec.AgentSight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
+	round := func(m int, want string, g ...spec.AgentSight) {
 		t.Helper()
 		if failed := s.Round(t.Context(), at(m), g); failed != nil {
 			t.Fatalf("round %d: %v", m, failed)
@@ -90,21 +86,21 @@ func TestARoundSendsWhatMovedAndASignOfLife(t *testing.T) {
 	if got := e.rows["hub"]; !got.Since.Equal(at(0)) || !got.Seen.Equal(at(1)) || got.Session != "s1" || got.Machine != "box" || got.Project != "acme" {
 		t.Fatalf("after a sign of life the engine holds %+v", got)
 	}
-	parked := Sight{Agent: "hub", State: spec.AgentParked, Session: "s1", Launcher: "tmux"}
+	parked := spec.AgentSight{Agent: "hub", State: spec.AgentParked, Session: "s1", Launcher: "tmux"}
 	round(2, "put hub parked", parked)
 	round(3, "", parked)
 	if got := e.rows["hub"]; got.State != spec.AgentParked || !got.Since.Equal(at(2)) || !got.Seen.Equal(at(1)) || got.Session != "s1" {
 		t.Fatalf("after a park the engine holds %+v, want parked since 2, seen 1, its session kept", got)
 	}
 	round(4, "put hub running", running)
-	round(5, "put hub stopped", Sight{Agent: "hub", State: spec.AgentStopped, Launcher: "tmux"})
+	round(5, "put hub stopped", spec.AgentSight{Agent: "hub", State: spec.AgentStopped, Launcher: "tmux"})
 	if got := e.rows["hub"]; got.State != spec.AgentStopped || got.Session != "" || !got.Since.Equal(at(5)) || !got.Seen.Equal(at(4)) {
 		t.Fatalf("after a stop the engine holds %+v, want stopped since 5, seen 4, no session", got)
 	}
 	// a resume in a new session is the same state with a session moved:
 	// its row goes whole, since unmoved
 	round(6, "put hub running", running)
-	round(7, "put hub running", Sight{Agent: "hub", State: spec.AgentRunning, Session: "s2", Launcher: "tmux"})
+	round(7, "put hub running", spec.AgentSight{Agent: "hub", State: spec.AgentRunning, Session: "s2", Launcher: "tmux"})
 	if got := e.rows["hub"]; got.Session != "s2" || !got.Since.Equal(at(6)) {
 		t.Fatalf("after a new session the engine holds %+v, want s2 since 6", got)
 	}
@@ -116,20 +112,20 @@ func TestSignsOfLifeAreEveryApart(t *testing.T) {
 	t.Parallel()
 	e := &engine{rows: map[string]spec.AgentState{}}
 	s := &Sender{Rows: e, Project: "acme", Machine: "box", Every: time.Minute}
-	g := Sight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
+	g := spec.AgentSight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
 	t0 := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
 	for _, r := range []struct {
 		after time.Duration
-		g     Sight
+		g     spec.AgentSight
 		want  string
 	}{
 		{0, g, "orchestrator box, put hub running"},
 		{30 * time.Second, g, ""},
 		{time.Minute, g, "see hub"},
 		{90 * time.Second, g, ""},
-		{100 * time.Second, Sight{Agent: "hub", State: spec.AgentParked, Session: "s1", Launcher: "tmux"}, "put hub parked"},
+		{100 * time.Second, spec.AgentSight{Agent: "hub", State: spec.AgentParked, Session: "s1", Launcher: "tmux"}, "put hub parked"},
 	} {
-		if failed := s.Round(t.Context(), t0.Add(r.after), []Sight{r.g}); failed != nil {
+		if failed := s.Round(t.Context(), t0.Add(r.after), []spec.AgentSight{r.g}); failed != nil {
 			t.Fatal(failed)
 		}
 		if got := e.took(); got != r.want {
@@ -144,12 +140,12 @@ func TestASignOfLifeWithNoRowSendsTheRow(t *testing.T) {
 	t.Parallel()
 	e := &engine{rows: map[string]spec.AgentState{}}
 	s := &Sender{Rows: e, Project: "acme", Machine: "box"}
-	g := Sight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
+	g := spec.AgentSight{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "tmux"}
 	now := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
-	_ = s.Round(t.Context(), now, []Sight{g})
+	_ = s.Round(t.Context(), now, []spec.AgentSight{g})
 	delete(e.rows, "hub")
 	e.took()
-	if failed := s.Round(t.Context(), now.Add(time.Minute), []Sight{g}); failed != nil {
+	if failed := s.Round(t.Context(), now.Add(time.Minute), []spec.AgentSight{g}); failed != nil {
 		t.Fatal(failed)
 	}
 	if got := e.took(); got != "see hub, put hub running" {
@@ -168,7 +164,7 @@ func TestAFailedSendIsSaidAndSentAgain(t *testing.T) {
 	t.Parallel()
 	e := &engine{rows: map[string]spec.AgentState{}, err: fmt.Errorf("%w: /state/engine/engine.sock", spec.ErrEngineDown)}
 	s := &Sender{Rows: e, Project: "acme", Machine: "box", Protocol: 2}
-	gs := []Sight{{Agent: "hub", State: spec.AgentRunning, Launcher: "tmux"}, {Agent: "builder-2", State: spec.AgentParked, Launcher: "tmux"}}
+	gs := []spec.AgentSight{{Agent: "hub", State: spec.AgentRunning, Launcher: "tmux"}, {Agent: "builder-2", State: spec.AgentParked, Launcher: "tmux"}}
 	now := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
 	failed := s.Round(t.Context(), now, gs)
 	if len(failed) != 1 || !errors.Is(failed[0], spec.ErrEngineDown) || !strings.HasPrefix(failed[0].Error(), "the fleet's Orchestrator: ") {
@@ -203,39 +199,5 @@ func TestAFailedSendIsSaidAndSentAgain(t *testing.T) {
 	_ = s.Round(t.Context(), now.Add(4*time.Minute), gs)
 	if got := e.took(); !strings.HasPrefix(got, "orchestrator box-2") {
 		t.Errorf("the Orchestrator row that moved was not sent: %q", got)
-	}
-}
-
-// A round's read is a sight for each agent it read: running where its
-// launcher holds it alive or adopt bound it and it runs, parked where a
-// park holds it, stopped otherwise; none for one never started, unread,
-// or whose bound process may still run. The launcher is the session's,
-// then the agent's own, then the roster's.
-func TestSightsAreWhatTheRoundRead(t *testing.T) {
-	t.Parallel()
-	agents := []plan.Agent{{Name: "hub"}, {Name: "builder-2", Parked: true}, {Name: "builder-3"}, {Name: "fixer", Effective: config.Effective{Launcher: "superset"}},
-		{Name: "adopted"}, {Name: "fresh"}, {Name: "unread"}, {Name: "bound"}, {Name: "gone"}, {Name: "parked-run", Parked: true}}
-	obs := map[string]plan.Observed{
-		"hub":        {Held: true, Session: "s1", Handle: spec.Handle{Launcher: "ssh"}, State: contract.Working},
-		"builder-2":  {Session: "s2", State: contract.Exited},
-		"builder-3":  {Held: true, Dead: true, Session: "s3", State: contract.StoppedUnexpectedly},
-		"fixer":      {State: contract.Done},
-		"adopted":    {Adopted: true, Session: "s5", State: contract.Idle},
-		"fresh":      {State: contract.NotStarted},
-		"unread":     {Held: true, State: contract.Unknown},
-		"bound":      {BoundRuns: true, State: contract.Exited},
-		"parked-run": {Held: true, Session: "s9", State: contract.Idle},
-	}
-	got := Sights(agents, obs, "tmux")
-	want := []Sight{
-		{Agent: "hub", State: spec.AgentRunning, Session: "s1", Launcher: "ssh"},
-		{Agent: "builder-2", State: spec.AgentParked, Session: "s2", Launcher: "tmux"},
-		{Agent: "builder-3", State: spec.AgentStopped, Launcher: "tmux"},
-		{Agent: "fixer", State: spec.AgentStopped, Launcher: "superset"},
-		{Agent: "adopted", State: spec.AgentRunning, Session: "s5", Launcher: "tmux"},
-		{Agent: "parked-run", State: spec.AgentRunning, Session: "s9", Launcher: "tmux"},
-	}
-	if !slices.Equal(got, want) {
-		t.Errorf("sights\n got %+v\nwant %+v", got, want)
 	}
 }

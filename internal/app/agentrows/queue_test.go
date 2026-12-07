@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // PutQueued writes the row down, then keeps it as the store would.
@@ -42,14 +41,15 @@ func opened(t *testing.T, e *engine) string {
 	return strings.Join(out, ", ")
 }
 
-// planOf is a plan of the acts, each "do agent".
-func planOf(acts ...string) plan.Plan {
-	p := plan.Plan{Project: "acme"}
+// planOf is a whole round of the acts, each "do agent", as the loop reads
+// a plan: queued or wait holds back, start starts, refused is unread.
+func planOf(acts ...string) spec.QueueRound {
+	r := spec.QueueRound{Whole: true}
 	for _, a := range acts {
 		do, agent, _ := strings.Cut(a, " ")
-		p.Actions = append(p.Actions, plan.Action{Do: do, Agent: agent})
+		r.Sights = append(r.Sights, spec.QueueSight{Agent: agent, Held: do == "queued" || do == "wait", Started: do == "start", Unread: do == "refused"})
 	}
-	return p
+	return r
 }
 
 // A round's plan is the fleet's queue: a start held back is its agent's
@@ -67,9 +67,9 @@ func TestARoundsPlanIsTheFleetsQueue(t *testing.T) {
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	until := at.Add(time.Hour)
 	queued := planOf("queued builder-2", "start hub", "leave lead")
-	queued.Actions[0].Until = &until
+	queued.Sights[0].Until = until
 	for i, c := range []struct {
-		p           plan.Plan
+		p           spec.QueueRound
 		calls, open string
 	}{
 		{queued, "queue builder-2 waiting", "builder-2 waiting"},
@@ -115,8 +115,8 @@ func TestARoundThatCouldNotReadWithdrawsNothing(t *testing.T) {
 		}
 	}
 	unread := planOf("leave builder-2", "leave hub")
-	unread.NoList = "claude agents --json did not answer"
-	for i, p := range []plan.Plan{planOf("refused builder-2", "leave hub"), unread, planOf("queued hub")} {
+	unread.Whole = false
+	for i, p := range []spec.QueueRound{planOf("refused builder-2", "leave hub"), unread, planOf("queued hub")} {
 		if failed := s.Queue(t.Context(), at, p, 0); failed != nil {
 			t.Fatalf("round %d: %v", i+1, failed)
 		}
