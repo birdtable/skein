@@ -24,3 +24,7 @@ type HostHands interface { //nolint:iface // port: the Engine's worker implement
 	// Carry carries one action out and says what it did.
 	Carry(ctx context.Context, a HostAction) (string, error)
 }
+
+// A HostLoop is the Host's loop over one action: it carries a out through
+// hands unless it is already so, and says what it did.
+type HostLoop func(ctx context.Context, hands HostHands, a HostAction) (string, error)
