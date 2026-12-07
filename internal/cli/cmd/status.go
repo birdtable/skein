@@ -30,8 +30,7 @@ type StatusReport struct {
 	// Elsewhere is how many sessions run on this machine outside the
 	// project's folders: counted, never listed, and not the project's.
 	Elsewhere int `json:"elsewhere,omitempty"`
-	// Unread is each config home, or each source in one, that could not be
-	// read (R5): its sessions are unknown, and it is never skipped.
+	// Unread is each config home, source or skein-engine answer that could not be read (R5), never skipped.
 	Unread []string `json:"unread,omitempty"`
 	// NoList is set when a home's own list could not be read: every agent
 	// its records do not speak for is unknown, and status ends failed.
@@ -83,6 +82,7 @@ type AgentStatus struct {
 	// now, with the fields that changed; absent for an
 	// agent not running.
 	Config *config.Drift `json:"config,omitempty"`
+	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
 	// started: none of skein's hooks are in it, so it has no ask guard and
 	// no push gate until it starts through skein.
