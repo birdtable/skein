@@ -9,8 +9,10 @@ import (
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
 // skein's state folder, and the paths of the calls it answers: the
 // agent-state, seen and orchestrator paths are the writes of an owned
-// fleet's rows, and the agents path their read.
+// fleet's rows, and the agents path their read. EngineLockName is the
+// engine's lock, in skein's state folder itself.
 const (
+	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
 	EngineUpPath           = "/up"

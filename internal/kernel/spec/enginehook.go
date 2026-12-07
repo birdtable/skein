@@ -17,6 +17,10 @@ const HookAskPath = "/hook"
 // HookAsk is one hook event, put to the engine by the hook the runtime ran.
 type HookAsk struct {
 	Contract int `json:"contract"`
+	// ID names the question. Every line written in answering it takes its id
+	// from this one, by the engine or by the hook when no answer came, so a
+	// record that keeps one row an id keeps the event once.
+	ID string `json:"id,omitempty"`
 	// Runtime and Event are the words of the hook line, and Guard the
 	// guard's word on it, "" for an entry that only records.
 	Runtime string `json:"runtime"`

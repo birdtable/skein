@@ -59,7 +59,14 @@ func Run(runtime, event, guard string, d Deps) int {
 	defer cancel()
 	d.Ctx = ctx
 	done := make(chan int, 1)
-	go func() { done <- run(runtime, event, guard, d) }()
+	go func() {
+		own := d
+		if code, answered := askEngine(runtime, event, guard, &own); answered {
+			done <- code
+			return
+		}
+		done <- run(runtime, event, guard, own)
+	}()
 	select {
 	case code := <-done:
 		return code

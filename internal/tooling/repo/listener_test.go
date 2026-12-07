@@ -159,7 +159,8 @@ func hasOption(c *ast.CallExpr, names map[string]string, opt string) bool {
 
 // #3454: go-socket's listen and peer are imported where each is held and
 // nowhere else: listen by the view (loopback), the approvals socket and
-// skein-engine's door, and peer by osuser, which reads who called. No file of skein reads a peer's
+// skein-engine's door, and peer by osuser, which reads who called, and
+// engineclient, which reads who answers the engine's socket. No file of skein reads a peer's
 // credentials itself.
 //
 // What it costs when this fails: a second socket or a second reading of
@@ -168,7 +169,7 @@ func TestGoSocketIsImportedWhereItIsHeld(t *testing.T) {
 	t.Parallel()
 	held := map[string][]string{
 		goSocketListen: {"internal/view", "internal/surfaces/api/socket", "internal/engine/host/door"},
-		goSocketPeer:   {"internal/adapters/identity/osuser"},
+		goSocketPeer:   {"internal/adapters/identity/osuser", "internal/adapters/engineclient"},
 	}
 	var bad []string
 	for _, rel := range filesIn(t, goSource) {
