@@ -125,6 +125,14 @@ func TestTheEngineOpensItsDatabasesAndClosesThemAtTheStop(t *testing.T) {
 	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"tidy"}`, c), &left); code != http.StatusOK {
 		t.Fatalf("let tidy go: %d %+v", code, left)
 	}
+	// a send is counted in the machine's database, with no fleet named
+	for want := range 2 {
+		var counted spec.EngineSentCount
+		body := fmt.Sprintf(`{"contract":%d,"project":"tidy","agent":"hub","to":"builder","at":"2026-01-02T15:04:05Z","window":60000000000,"limit":6}`, c)
+		if code := ask(t, addr, spec.EngineSentPath, body, &counted); code != http.StatusOK || counted.Before != want {
+			t.Errorf("send %d: %d %+v, want %d before it", want+1, code, counted, want)
+		}
+	}
 	cancel()
 	select {
 	case err := <-done:
