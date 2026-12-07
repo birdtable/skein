@@ -174,6 +174,12 @@ func Outcome(told []any, code int) spec.EngineApplied {
 	return out
 }
 
+// Queue is whether x is an agent the worker's apply queued, which Outcome
+// reports as refused.
+func Queue(x spec.EngineAction) bool {
+	return strings.HasPrefix(x.Action, ledger.Queued+" ")
+}
+
 // Nudged is a release's nudge that was made. It and the two below are lines
 // Actions reads: told to the caller, never written to the run log.
 func Nudged(agent, why string) any { return ledger.Line{Action: "nudged", Agent: agent, Reason: why} }
