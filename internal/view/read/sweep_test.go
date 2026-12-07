@@ -51,3 +51,45 @@ func TestTheSweepNamesEachListedTranscriptByItsDeviceAndInode(t *testing.T) { //
 		t.Errorf("the sweep named %d files, not hub's transcript (%d, %d)", len(seen), k.Dev, k.Ino)
 	}
 }
+
+// A transcript the view lists but cannot open is not read, so nothing is
+// swept under its folders that answer: a file not read is not a file gone.
+//
+// What it costs when this fails: a transcript that will not open for a
+// moment is retired from its fleet's record, and read again from its start
+// as a file it never held, its tokens counted twice.
+func TestAnUnopenableTranscriptSweepsNothing(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
+	cfg := readtest.Config(t)
+	hub := filepath.Join(cfg.ClaudeDir, "projects", "-acme-home-agents-hub")
+	locked := filepath.Join(hub, "11111111-1111-4111-8111-111111111111.jsonl")
+	if err := os.Chmod(locked, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(locked, 0o600) })
+	var mu sync.Mutex
+	var under [][]string
+	cfg.Sweep = func(_ []fact.FileID, dirs []string) {
+		mu.Lock()
+		defer mu.Unlock()
+		under = append(under, dirs)
+	}
+	r := read.New(cfg)
+	if _, err := r.Snapshot(bg, "acme", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	r.Close()
+	mu.Lock()
+	defer mu.Unlock()
+	swept := 0
+	for _, dirs := range under {
+		for _, d := range dirs {
+			if d == hub {
+				t.Errorf("hub's folder was swept with its transcript unread: %q", dirs)
+			}
+		}
+		swept++
+	}
+	if swept == 0 {
+		t.Error("no folder was swept at all, so this proved nothing")
+	}
+}

@@ -54,8 +54,8 @@ github.com/birdtable/go-console v0.20.0 h1:f6Y4U5YNJ/g49HrN/kUXzwUyv1LdF1+ikBfjd
 github.com/birdtable/go-console v0.20.0/go.mod h1:XmA82KMM0NAcIxFWBvM6kAiUIlSW9wEH+0MPO9UUSw0=
 github.com/birdtable/go-files v0.24.0 h1:fpY+5M7BoHityDLIpWWhsBsZz9eBkQBCd2mo+Vn++Jw=
 github.com/birdtable/go-files v0.24.0/go.mod h1:UU0H9yC0evGxkFSNpaF9HVWx1B9FHyvvkurzBT9iM3A=
-github.com/birdtable/go-gitrun v0.3.4 h1:UIQzq/BNXMZmxbGvf7vdZxl5Qh1fLTb9HUbWDMDElVw=
-github.com/birdtable/go-gitrun v0.3.4/go.mod h1:InNG9Y2FLGe+nlCMIMJAo1AdaMT4DTDVxI9dL0XARSU=
+github.com/birdtable/go-gitrun v0.3.6 h1:qeo1HQRMjprOqH8DEwVbj3ET89UOcFPkEzj2u5HJtsc=
+github.com/birdtable/go-gitrun v0.3.6/go.mod h1:InNG9Y2FLGe+nlCMIMJAo1AdaMT4DTDVxI9dL0XARSU=
 github.com/birdtable/go-proc v0.26.2 h1:AXPhPeHK+VfAZub1eLnM2K65IH+r/jQaMvyoPWPF7Zc=
 github.com/birdtable/go-proc v0.26.2/go.mod h1:KmersJyA2TGw5I1zJLi97iBZGgnBT81IzsnTlj975uQ=
 github.com/birdtable/go-run v0.11.0 h1:pwFoLP4E4gvulLE+U4MioDALX5NPb3rD1KUd3z4Hln4=

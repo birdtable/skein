@@ -1,20 +1,18 @@
 package acceptance
 
 import (
-	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // Each exit code a command ends on is what a script was told it is, through
 // the binary: 0 for a run that did what it could, a dry run that waits for a
 // person included; 1 for a check that does not pass; 2 for a command line
-// misread; 3 while another run holds a project's round lock too long; 4 for a roster that
-// won't load; 5 for a guard that held. The numbers are written out here on purpose:
+// misread; 4 for a roster that won't load; 5 for a guard that held. 3, a park the
+// Engine's worker refused while a round held the fleet's turn, has its case in
+// cli/cmd (TestAParkGivesUpOnAHeldTurnInTime). The numbers are written out here on purpose:
 // a script reads the number, not the name.
 //
 // What it costs when this fails: a script or an agent takes a refusal for a
@@ -47,13 +45,6 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	expect("1, failed", 1, "broken.toml", "check", "--file", broken)
 	expect("2, usage", 2, "unknown command", "nosuchcommand")
 	expect("4, not ready", 4, "broken.toml", "status", "--file", broken)
-
-	held, err := plan.LockRound(context.Background(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "round.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = held.Release() })
-	expect("3, busy", 3, "round lock past", "park", "builder", "--apply", "--file", filepath.Join(dir, "skein.toml"))
 
 	env["SKEIN_AGENT"] = "builder"
 	expect("5, refused", 5, "a person's to give", "up", "--past-limit")

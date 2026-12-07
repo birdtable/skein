@@ -44,6 +44,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -148,6 +149,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Say:       say,
 		Schedule:  backupSchedule(d),
 		Decide:    decide(getenv, skein),
+		Down:      ledger.DownLine,
 		Registered: func(fleet string) (bool, error) {
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err

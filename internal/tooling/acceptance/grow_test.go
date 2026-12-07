@@ -21,7 +21,7 @@ import (
 func stateOf(env map[string]string) string { return filepath.Join(env["XDG_STATE_HOME"], "skein") }
 
 // grown is a confined machine with a skein-engine up on its state folder,
-// which a stop and a hook ask.
+// which a stop and a hook ask and which keeps the ledger.
 func grown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run = ungrown(t)

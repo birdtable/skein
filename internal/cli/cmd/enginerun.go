@@ -12,8 +12,10 @@ import (
 	"fmt"
 	"strconv"
 	"sync/atomic"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -53,12 +55,10 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
-	done, handed, err := hand(ctx, door, fl, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
-	case enginecmd.Untaken:
+	case enginecmd.Untaken, enginecmd.NoWorker:
 		return false, "", true, err
-	case enginecmd.NoWorker:
-		return false, "", false, ensurePlugin(fl.Dirs)
 	case enginecmd.NotAnswered:
 		return false, "", true, errors.Join(errNotAnswered, err)
 	case enginecmd.Done:
@@ -89,8 +89,12 @@ func handedTry(a spec.EngineApplied) (bool, string, bool, error) {
 }
 
 // notStarted is run's end where a try failed: not ready where the Engine
-// took it and said nothing, failed otherwise.
+// took it and said nothing, or is down and could not be started, failed
+// otherwise.
 func notStarted(name string, err error) int {
+	if errors.Is(err, spec.ErrEngineDown) {
+		return ending.As(ending.NotReady, ui.End(ui.Refused(name+" was not started: "+err.Error())))
+	}
 	if errors.Is(err, enginecmd.ErrUntaken) {
 		return ending.As(ending.NotReady, ui.End(ui.Refused(name+": "+err.Error())))
 	}
@@ -114,25 +118,8 @@ func toldOrWritten[D, L any](write func(D, L) error) func(D, L) error {
 	}
 }
 
-// keptRound is l, the command's round lock, kept where a hand-off lets it
-// go once the Engine takes the Command.
-func keptRound(l *plan.WatchLock) *plan.WatchLock {
-	if !serving.Load() {
-		commandRound = l
-	}
-	return l
-}
-
-// releaseRound lets l go, and the round lock taken again in its place
-// where the Engine's worker declined.
-func releaseRound(l *plan.WatchLock) error {
-	letRoundGo()
-	return l.Release()
-}
-
 // serving is whether this process is a worker that takes Commands, whose
-// rounds and Commands take the round lock each for itself: it hands
-// nothing on, so it keeps no lock to let go.
+// rounds and Commands take the fleet's turn each for itself.
 var serving atomic.Bool //nolint:gochecknoglobals // the process's, set once
 
 // serve is cmds, this process now a worker that takes them.
@@ -141,12 +128,29 @@ func serve(cmds spec.EngineCommands) spec.EngineCommands {
 	return cmds
 }
 
-// letRoundGo lets the command's round lock go, once the Engine took its
-// Command.
-func letRoundGo() {
-	if commandRound != nil && !serving.Load() {
-		_ = commandRound.Release() //nolint:errcheck // the lock goes with the process anyway
+// fleetTurn is project's turn in the Engine's worker (loop.Turn), held
+// while a round, or a Command the worker applies, plans and applies: one
+// at a time, so neither starts or closes what the other just did. A
+// command in a person's shell takes none: it plans, and the worker applies
+// that plan only where the fleet has not moved since. A turn ctx ends
+// waiting for is not held, and the apply goes on alone.
+func fleetTurn(ctx context.Context, project string) func() {
+	if !serving.Load() && act.Load() == nil {
+		return func() {}
 	}
+	release, _ := loop.Turn(ctx, project)
+	return release
+}
+
+// turnWithin is the fleet's turn if it frees within d (fleetTurn), else
+// false with nothing to release.
+func turnWithin(ctx context.Context, project string, d time.Duration) (func(), bool) {
+	ctx, cancel := context.WithTimeout(ctx, d)
+	defer cancel()
+	if !serving.Load() && act.Load() == nil {
+		return func() {}, true
+	}
+	return loop.Turn(ctx, project)
 }
 
 // startFromArgs is start's options from a Command's args.
