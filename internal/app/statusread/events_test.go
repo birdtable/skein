@@ -4,8 +4,10 @@ import (
 	"context"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -23,19 +25,19 @@ func (l listed) Take(context.Context, string) (bool, error)     { return false, 
 func onList(string) spec.FleetList { return listed{{Name: "acme"}} }
 
 // eventRows is an Engine's event rows: what it holds, each given the kind
-// asked, or why it does not answer; given notes how long each read had.
+// asked, or why it does not answer; ends notes when each read had to end by.
 type eventRows struct {
 	spec.EngineReads
 	rows  []spec.SpoolEvent
 	err   error
 	stuck chan struct{}
-	given *[]time.Duration
+	ends  *[]time.Time
 }
 
 func (e eventRows) EventsOfKind(ctx context.Context, _, kind string, _, _ time.Time) ([]spec.SpoolEvent, error) {
-	if e.given != nil {
+	if e.ends != nil {
 		end, _ := ctx.Deadline()
-		*e.given = append(*e.given, time.Until(end))
+		*e.ends = append(*e.ends, end)
 	}
 	if e.stuck != nil {
 		<-e.stuck
@@ -85,16 +87,23 @@ func TestEventsAreTheEnginesRowsOrUnread(t *testing.T) {
 // than one kind's, and are read as none; or a hook waits past its budget.
 func TestARowReadOfEveryKindIsGivenLonger(t *testing.T) {
 	t.Parallel()
-	var given []time.Duration
-	s := Events{List: onList, Reads: func(string) spec.EngineReads { return eventRows{given: &given} }}
-	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
-	_, _ = s.Between("acme", at, at)
-	_, _ = s.OfKind("acme", "turn.start", at, at)
-	s.Deadline = time.Second
-	_, _ = s.Between("acme", at, at)
-	if len(given) != 3 || given[0] <= EngineDeadline || given[1] > EngineDeadline || given[2] > time.Second {
-		t.Errorf("the reads were given %v", given)
-	}
+	synctest.Test(t, func(t *testing.T) {
+		var ends []time.Time
+		s := Events{List: onList, Reads: func(string) spec.EngineReads { return eventRows{ends: &ends} }}
+		at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+		_, _ = s.Between("acme", at, at)
+		_, _ = s.OfKind("acme", "turn.start", at, at)
+		s.Deadline = time.Second
+		_, _ = s.Between("acme", at, at)
+		start := time.Date(2000, 1, 1, 0, 0, 0, 0, time.UTC) // a bubble's clock starts here and stands still
+		var given []time.Duration
+		for _, end := range ends {
+			given = append(given, end.Sub(start))
+		}
+		if want := []time.Duration{everyKindDeadline, EngineDeadline, time.Second}; !slices.Equal(given, want) {
+			t.Errorf("the reads were given %v, want %v", given, want)
+		}
+	})
 }
 
 // What it costs when this fails: a fleet the Engine does not own reads as
