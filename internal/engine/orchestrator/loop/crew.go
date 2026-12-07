@@ -91,5 +91,7 @@ type Crew struct {
 // round's plan left it (QueueOf) and the round's timer, due after every.
 type RowSender interface {
 	Round(ctx context.Context, now time.Time, sights []spec.AgentSight) []error
+	// SentAs is the machine the rows are sent as.
+	SentAs() string
 	After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error
 }

@@ -1,0 +1,47 @@
+package main
+
+// A hook's question, answered by the code the hook runs, with Claude Code's
+// reading of the payload and its way of writing a refusal.
+
+import (
+	"context"
+	"fmt"
+
+	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/gitread"
+	"github.com/birdtable/skein/internal/adapters/machine"
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
+	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein sets them
+	hook.ReadEvent = claude.ReadEvent
+	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
+	hook.ReadScreen = machine.Screen
+}
+
+// decide answers over skein's folders as the fleet's own environment names
+// them, and as getenv, this program's, does for the rest, and runs git with
+// the fleet's home and PATH, so a guard reads the roster, the phase and the
+// repo its session reads. A runtime this program has no reading of, or
+// folders that can't be read, leave the question with the hook.
+func decide(getenv func(string) string) process.Decide {
+	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error) {
+		if ask.Runtime != hook.Runtime {
+			return spec.HookAnswer{}, door.ErrHooksOwn
+		}
+		d, err := dirs.ReadHere(func(name string) string {
+			if v, ok := fleet.Env[name]; ok {
+				return v
+			}
+			return getenv(name)
+		})
+		if err != nil {
+			return spec.HookAnswer{}, fmt.Errorf("%s's folders can't be read: %w", fleet.Name, err)
+		}
+		return hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, hook.Machine(d), nil)
+	}
+}
