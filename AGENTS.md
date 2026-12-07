@@ -311,7 +311,7 @@ first, from skein-engine's rows alone, the fleet owned by the Engine or not; the
 then the records, then the ledger for an agent no live record speaks for (B-115),
 and name the source; the view's past snapshot takes each state from the hook events alone,
 the last one by then (G-636). A session with an event that has no row yet has none of its
-rows read, and an agent none from before such an event. With an Engine that does not answer,
+rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
 `status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
@@ -424,34 +424,31 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of the SQLite driver; Open, Identify, Reader, Round
-                           under its version's lock, a savepoint per source, one file per schema
-                           version, an older one's copied, never written (#375); sql.go holds every statement;
-                           Feeder, the feeders' store: Resume, Note, and Flush as one round
     internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
-                           autoload off; with internal/index, the only importer of database/sql;
+                           autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
-    internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
-                           an L0 leaf, so the parser and the index never import each other
-    internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
+    internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
+                           an L0 leaf the parser imports
+    internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
     internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it (B-061)
     internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
-                           or /skein:unfocus in the spool, [talk] window the default length, and
+                           or /skein:unfocus in the hook events, [talk] window the default length, and
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
-                           its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; unsent/,
+                           its reason; spool/, an event's shape, redacted and capped, and
+                           its sending to skein-engine; it writes no day file, and reads
+                           the ones on disk for the readers still on them; unsent/,
                            a file per event with no row yet, which skein-engine takes in
                            and which keeps its session's rows from being read until then;
-                           inbox/, notes to an agent, delivered by its
-                           FileChanged hook; runlog/, the run logs on the default
+                           inbox/, notes to an agent, kept by skein-engine in its fleet's
+                           inbox table and delivered by its FileChanged hook, which watches
+                           the agent's wake file; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)

@@ -165,7 +165,6 @@ internal/facts/spool	HOST-9
 internal/facts/unsent	HOST-9
 internal/formation	ORCH-1
 internal/hook	HOOK-1
-internal/index	ORCH-7
 internal/jobs	HOST-4
 internal/kernel/access	HOST-11
 internal/kernel/buildname	contract

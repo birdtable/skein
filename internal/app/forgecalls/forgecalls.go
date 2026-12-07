@@ -189,7 +189,7 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 	add := d.Append
 	if add == nil {
 		add = func(ctx context.Context, dirs paths.Dirs, e spec.SpoolEvent) error {
-			return spool.AppendSent(ctx, d.Events, dirs, e)
+			return spool.Send(ctx, d.Events, dirs, e)
 		}
 	}
 	if d.Now != nil {

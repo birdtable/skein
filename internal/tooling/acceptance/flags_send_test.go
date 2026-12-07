@@ -6,8 +6,10 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -60,8 +62,7 @@ func sendFleet(t *testing.T, parked bool) (string, map[string]string, func(args 
 
 func inboxOf(t *testing.T, env map[string]string) string {
 	t.Helper()
-	b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")) //nolint:gosec // the test's own state
-	return string(b)
+	return enginetest.Inbox(t, env, "tidy", "builder")
 }
 
 // postedID is the id send says it posted the note as.
@@ -97,9 +98,9 @@ func TestSendsFlagsAreRows(t *testing.T) {
 		row    func(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result)
 	}{
 		{"text posts a note and wakes the sleeper", true, sendWakes},
-		{"--body-file keeps the body and sends a pointer", true, sendBodyFile},
-		{"--body-file - reads the body from stdin", true, sendBodyStdin},
-		{"--ticket records the ticket", true, sendTicket},
+		{"--body-file keeps the body and sends a pointer", false, sendBodyFile},
+		{"--body-file - reads the body from stdin", false, sendBodyStdin},
+		{"--ticket records the ticket", false, sendTicket},
 		{"--held lists the sender's held notes", false, sendHeld},
 		{"--withdraw takes one back by id", false, sendWithdraw},
 		{"a newer note on the ticket replaces the held one", false, sendReplaces},
@@ -185,15 +186,8 @@ func sendTicket(t *testing.T, _ string, env map[string]string, run func(args ...
 func sendHeld(t *testing.T, dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	a := posted(t, run("send", "builder", "the first", "--apply"))
 	b := posted(t, run("send", "builder", "the second", "--apply"))
-	lead := `{"id":"send-1ead0001","at":"2026-11-01T09:00:00Z","from":"lead","text":"the lead's"}` + "\n"
-	f, err := os.OpenFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl"), os.O_APPEND|os.O_WRONLY, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := f.WriteString(lead); err != nil {
-		t.Fatal(err)
-	}
-	_ = f.Close()
+	enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: "send-1ead0001",
+		At: time.Date(2026, 11, 1, 9, 0, 0, 0, time.UTC), From: "lead", Text: "the lead's"})
 	// the operator, a person, lists every sender's held notes, and may withdraw any
 	r := run("send", "builder", "--held")
 	if r.Code != 0 || !strings.Contains(r.Out(), a) || !strings.Contains(r.Out(), b) || !strings.Contains(r.Out(), "send-1ead0001") ||

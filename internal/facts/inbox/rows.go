@@ -20,10 +20,10 @@ const rowsWait = 2 * time.Second
 // hook nudged: a counter by its size, holding no note, which the hook
 // watches. A mark is a note's seq.
 type Rows struct {
-	// Open is the fleet's inbox for the state folder state.
-	Open func(state string) (spec.InboxRows, error)
+	// Open is project's inbox table for the state folder state.
+	Open func(state, project string) (spec.InboxRows, error)
 	// Machine is this machine's name.
-	Machine string
+	Machine func() string
 	// Now is the time a hand is marked at.
 	Now func() time.Time
 }
@@ -35,9 +35,9 @@ func (Rows) Watched(d paths.Dirs, project, agent string) (string, error) {
 	return wakePath(d, project, agent)
 }
 
-// call runs fn on the fleet's inbox, under rowsWait.
-func (r Rows) call(d paths.Dirs, fn func(ctx context.Context, in spec.InboxRows) error) error {
-	in, err := r.Open(d.State)
+// call runs fn on project's inbox, under rowsWait.
+func (r Rows) call(d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
+	in, err := r.Open(d.State, project)
 	if err != nil {
 		return err
 	}
@@ -48,8 +48,8 @@ func (r Rows) call(d paths.Dirs, fn func(ctx context.Context, in spec.InboxRows)
 
 // Post is Store's: n held in the table, then the wake file written.
 func (r Rows) Post(d paths.Dirs, project, agent string, n Note) error {
-	held := spec.HeldNote{Project: project, Machine: r.Machine, Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold}
-	if err := r.call(d, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
+	held := spec.HeldNote{Project: project, Machine: r.Machine(), Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold}
+	if err := r.call(d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
 		return err
 	}
 	return wake(d, project, agent)
@@ -57,8 +57,8 @@ func (r Rows) Post(d paths.Dirs, project, agent string, n Note) error {
 
 // rows are the agent's notes as the table holds them, by seq.
 func (r Rows) rows(d paths.Dirs, project, agent string) (out []spec.HeldNote, err error) {
-	err = r.call(d, func(ctx context.Context, in spec.InboxRows) error {
-		out, err = in.HeldNotes(ctx, project, r.Machine, agent)
+	err = r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+		out, err = in.HeldNotes(ctx, project, r.Machine(), agent)
 		return err
 	})
 	return out, err
@@ -102,8 +102,8 @@ func (r Rows) Handed(d paths.Dirs, project, agent string, mark int) error {
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	return r.call(d, func(ctx context.Context, in spec.InboxRows) error {
-		return in.HandNotes(ctx, project, r.Machine, agent, ids, r.Now())
+	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+		return in.HandNotes(ctx, project, r.Machine(), agent, ids, r.Now())
 	})
 }
 
@@ -113,16 +113,16 @@ func (r Rows) TakeTo(d paths.Dirs, project, agent string, mark int) error {
 	if err != nil || len(ids) == 0 {
 		return err
 	}
-	return r.call(d, func(ctx context.Context, in spec.InboxRows) error {
-		return in.DropNotes(ctx, project, r.Machine, agent, ids)
+	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+		return in.DropNotes(ctx, project, r.Machine(), agent, ids)
 	})
 }
 
 // Drop is Store's: the note id dropped from the table. Why is the ledger's
 // to keep, as the caller's drop line.
 func (r Rows) Drop(d paths.Dirs, project, agent, id, _ string, _ time.Time) error {
-	return r.call(d, func(ctx context.Context, in spec.InboxRows) error {
-		return in.DropNotes(ctx, project, r.Machine, agent, []string{id})
+	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
+		return in.DropNotes(ctx, project, r.Machine(), agent, []string{id})
 	})
 }
 

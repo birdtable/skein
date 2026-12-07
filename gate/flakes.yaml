@@ -7,4 +7,3 @@ format: 1
 flakes:
   # held: the Mac only, 0 in 500 on Linux; dropped when #3609's dump names why e2e left Waiting
   - {test: TestPriorityThenArrival, package: internal/adapters/machine, text: "the queue: <nil> .*Waiting:\[\{Slot:-1 Project:zeta Agent:builder-1", ticket: "#3609", added: 2026-12-04}
-  - {test: TestTheCopyIsOneSnapshotAndNeverHoldsTheWriter, package: internal/index, text: "SQLITE_BUSY", ticket: "#818", added: 2026-12-04}

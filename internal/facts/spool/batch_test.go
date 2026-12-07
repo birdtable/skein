@@ -6,9 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 type batches [][]spec.SpoolEvent
@@ -18,20 +16,19 @@ func (b *batches) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) 
 	return errors.New("no engine")
 }
 
-// A machine event is written to the spool at once and sent later with the
-// others: when batchMost are held, and the rest at the Flush. A send that
-// fails fails no append.
+// A machine event is sent later with the others: when batchMost are held, and
+// the rest at the Flush. A send that fails fails no record, and one that names
+// a project is refused.
 //
 // What it costs when this fails: every outside call waits on the engine's
 // socket, events never reach the database, or a command fails because no
 // engine runs.
 func TestMachineEventsAreSentInBatches(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: isolate.TempDir(t)}
 	var sent batches
 	b := &Batch{To: &sent}
 	for range batchMost + 2 {
-		if err := b.AppendMachine(t.Context(), d, Event{Kind: "skein.edge", Src: "edges"}); err != nil {
+		if err := b.Add(t.Context(), Event{Kind: "skein.edge", Src: "edges"}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -43,13 +40,8 @@ func TestMachineEventsAreSentInBatches(t *testing.T) {
 	if len(sent) != 2 || len(sent[1]) != 2 {
 		t.Fatalf("after the flushes %d requests were sent, want a second of the 2 left", len(sent))
 	}
-	dir, err := MachineDir(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	lines, _, err := ReadFrom(Day(dir, sent[0][0].TS), 0)
-	if err != nil || len(lines) != batchMost+2 {
-		t.Errorf("the spool holds %d lines (%v), want %d", len(lines), err, batchMost+2)
+	if err := b.Add(t.Context(), Event{Project: "acme", Kind: "skein.edge", Src: "edges"}); err == nil {
+		t.Error("an event of a project was taken as the machine's")
 	}
 }
 
@@ -72,10 +64,9 @@ func (g *gated) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) 
 // itself until it ends, or one that ends as the timer sends loses it.
 func TestAHeldEventIsSentByTheTimer(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: isolate.TempDir(t)}
 	sent := &gated{started: make(chan struct{}, 1), release: make(chan struct{})}
 	b := &Batch{To: sent, every: time.Millisecond}
-	if err := b.AppendMachine(t.Context(), d, Event{Kind: "skein.edge", Src: "edges"}); err != nil {
+	if err := b.Add(t.Context(), Event{Kind: "skein.edge", Src: "edges"}); err != nil {
 		t.Fatal(err)
 	}
 	select {

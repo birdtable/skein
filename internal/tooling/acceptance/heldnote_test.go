@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -47,19 +48,10 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 			t.Fatal(err)
 		}
 	}
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")
 	hold := func(id, from, text, ticket, seen string, age time.Duration) {
 		t.Helper()
-		if err := os.MkdirAll(filepath.Dir(inbox), 0o700); err != nil {
-			t.Fatal(err)
-		}
-		f, err := os.OpenFile(inbox, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close() //nolint:errcheck // a test file
-		at := time.Now().Add(-age).UTC().Format(time.RFC3339)
-		fmt.Fprintf(f, `{"id":%q,"at":%q,"from":%q,"text":%q,"ticket":%q,"seen":%q}`+"\n", id, at, from, text, ticket, seen)
+		at := time.Now().Add(-age).UTC().Truncate(time.Second)
+		enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: id, At: at, From: from, Text: text, Ticket: ticket, Seen: seen})
 	}
 	starts := func() int { return strings.Count(calls(t, env), "new-session -d -s tidy_builder") }
 	dropped := func(r string, id string) {

@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/index"
 )
 
 // pastHooks are the hook events read for one past moment, read once for
@@ -24,6 +23,11 @@ type pastHooks struct {
 	err   error
 }
 
+// pastReach is how far before a past moment its agents' last hook events
+// are looked for: a week. An agent with no hook event in the week before
+// it has none at that moment.
+const pastReach = 7 * 24 * time.Hour
+
 // hooksAt are each of the project's agents' last hook events at at, from
 // the days up to it.
 func (p *project) hooksAt(at time.Time) map[string]*state.HookReading {
@@ -34,7 +38,7 @@ func (p *project) hooksAt(at time.Time) map[string]*state.HookReading {
 	for _, ag := range p.agents {
 		agents = append(agents, ag.a.Name)
 	}
-	hooks, err := observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observe.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-index.EventsKeep), At: at})
+	hooks, err := observe.RowHooksAt(p.w.ctx, p.w.hookRows(p.f.Project), observe.AtQuery{Project: p.f.Project, Agents: agents, From: at.Add(-pastReach), At: at})
 	p.past = pastHooks{at: at, read: true, hooks: hooks, err: err}
 	return hooks
 }

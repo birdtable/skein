@@ -49,7 +49,7 @@ type hostRows interface {
 type clock struct {
 	machine string
 	state   string
-	inbox   spec.Inbox
+	inbox   func(held spec.InboxRows) spec.Inbox
 	now     func() time.Time
 	say     func(format string, a ...any)
 	said    map[string]bool // what was said once: a fleet's unread timers, a kind not fired
@@ -87,7 +87,8 @@ func (c *clock) fire(ctx context.Context, f *Fleets) {
 			continue
 		}
 		delete(c.said, name+" read")
-		d := deliver.Deliverer{Project: name, Machine: c.machine, State: c.state, Inbox: c.inbox, Timers: rows, Now: c.now,
+		held, _ := db.(spec.InboxRows) //nolint:errcheck // a database with no inbox: its notes are refused by the inbox, by name
+		d := deliver.Deliverer{Project: name, Machine: c.machine, State: c.state, Inbox: c.inbox(held), Timers: rows, Now: c.now,
 			Agents: func(ctx context.Context) ([]spec.AgentState, error) { return rows.AgentStates(ctx, name) }}
 		now := c.now()
 		for _, t := range timers {
