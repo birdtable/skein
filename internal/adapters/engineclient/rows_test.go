@@ -22,6 +22,7 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
+	fake.Queue // the fleet's queue; the tests call it one at a time
 	mu         sync.Mutex
 	rows       map[string]spec.AgentState
 	orch       []spec.Orchestrator
@@ -117,6 +118,9 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
@@ -152,6 +156,13 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
 	}
+	theOrchestratorsRowGoes(t, c, k, at)
+}
+
+// theOrchestratorsRowGoes holds that c's Orchestrator row reaches k whole,
+// and that a place the record refuses is ErrRefusedRow in the engine's words.
+func theOrchestratorsRowGoes(t *testing.T, c Client, k *rowsKeeper, at time.Time) {
+	t.Helper()
 	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
 	if err := c.PutOrchestrator(t.Context(), o); err != nil {
 		t.Fatalf("PutOrchestrator: %v", err)

@@ -36,6 +36,9 @@ func TestTheClientKeepsWhatAHostWasGiven(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
@@ -100,6 +103,9 @@ func TestTheClientKeepsTheGivenCopiesContract(t *testing.T) {
 			t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
 		}
 		if err != nil {
+			t.Fatal(err)
+		}
+		if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
 			t.Fatal(err)
 		}
 		ctx, cancel := context.WithCancel(context.Background())

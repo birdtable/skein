@@ -85,10 +85,12 @@ func handler(k Keeper, stop func()) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	queueRoutes(mux, k)
 	givenRoutes(mux, k)
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
+	messageRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
