@@ -11,12 +11,12 @@ Each test runs at the stage where it can find something:
 | Stage | What runs | Where |
 |---|---|---|
 | Commit and push | static checks of seconds, never a test | the hooks, on the machine that pushes |
-| A builder's pull request | `test`: go test without race, then the race list (`gate/race.txt`) under it; `static`: gofmt, vet, lint, actionlint, the modules, and the vulnerabilities and licences when the modules change | `test.yml`, ubuntu |
+| A builder's pull request | `changes` reads the diff against the base; then `test`: go test of the packages the change reaches (every package when it is tree-wide), the race list's share (`gate/race.txt`) under race; `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and `public-text` and skips the rest | `test.yml`, ubuntu |
 | A drain's pull request | the same, and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when all three pass, `proved` records the tree | `test.yml`, ubuntu |
 | A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
-| On a pull request's label | `ci:os` macOS, `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
+| On a pull request's label, and on a change to darwin code | `ci:os` macOS (it also runs on every drain and when the change touches darwin code), `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
 
 ## Merges
 
