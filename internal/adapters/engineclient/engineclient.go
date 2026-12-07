@@ -328,7 +328,8 @@ func refusal(resp *http.Response, method, path string) error {
 func namesAFleet(path string) bool {
 	switch path {
 	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
-		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath:
+		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath, spec.EngineLedgerPath,
+		spec.EngineFactsHeldPath, spec.EngineFactsPutPath:
 		return true
 	}
 	return false

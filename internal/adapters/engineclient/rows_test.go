@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
@@ -23,11 +24,12 @@ import (
 type rowsKeeper struct {
 	kepttest.Kept
 	heldRows
-	fake.Queue // the fleet's queue; the tests call it one at a time
-	mu         sync.Mutex
-	rows       map[string]spec.AgentState
-	orch       []spec.Orchestrator
-	fake.Given // what acme was last given; the test calls it one at a time
+	fake.Queue        // the fleet's queue; the tests call it one at a time
+	factfake.FactRows // the fleet's facts
+	mu                sync.Mutex
+	rows              map[string]spec.AgentState
+	orch              []spec.Orchestrator
+	fake.Given        // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
