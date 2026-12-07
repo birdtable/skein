@@ -33,9 +33,9 @@ schema/record	compactions	Host	HOST-9
 schema/record	failures	Host	HOST-9
 schema/record	incidents	Host	HOST-9
 schema/record	leases	Host	HOST-9
-schema/record	fleet_orchestrator	Orchestrator	ORCH-1
-schema/record	queue	Orchestrator	ORCH-1
-schema/record	timers	Orchestrator	ORCH-1
+schema/record	fleet_orchestrator	Orchestrator	ORCH-12
+schema/record	queue	Orchestrator	ORCH-2
+schema/record	timers	Orchestrator	ORCH-2
 schema/record	agent_state	Host	HOST-9
 schema/record	machine_room	Host	HOST-9
 schema/record	artifacts	Host	HOST-9
