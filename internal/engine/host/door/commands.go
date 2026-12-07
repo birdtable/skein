@@ -156,7 +156,9 @@ func owns(k Keeper, fleet, file string) bool {
 
 // take holds m for its fleet's worker and answers its id. A fleet k does
 // not own, with the roster m names, is put on call (Keeper.OnCall), whose
-// worker is on its way. Refused, as spec.ErrEngineNoWorker, where the fleet
+// worker is on its way, and m is held for that worker alone
+// (spec.OnCallQueue): the fleet's own worker, let go and ending, never
+// takes it. Refused, as spec.ErrEngineNoWorker, where the fleet
 // can't be put on call, or an owned fleet's worker does not ask for it.
 func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	owned, called := owns(k, m.Fleet, m.File), false
@@ -181,10 +183,14 @@ func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	m.ID = rand.Text()
 	h := &held{cmd: m, at: now, done: make(chan struct{})}
 	c.byID[m.ID] = h
-	c.queue[m.Fleet] = append(c.queue[m.Fleet], h)
-	if ch, ok := c.wake[m.Fleet]; ok {
+	queue := m.Fleet
+	if called {
+		queue = spec.OnCallQueue(m.Fleet) // its worker on call's alone
+	}
+	c.queue[queue] = append(c.queue[queue], h)
+	if ch, ok := c.wake[queue]; ok {
 		close(ch)
-		delete(c.wake, m.Fleet)
+		delete(c.wake, queue)
 	}
 	return m.ID, nil
 }
