@@ -364,7 +364,7 @@
 4 internal/view/read/read_test.go
 1 internal/view/read/start_test.go
 3 internal/view/read/unwired_test.go
-5 internal/view/server_test.go
+4 internal/view/server_test.go
 1 internal/watch/backoff_test.go
 4 internal/watch/ci_test.go
 2 internal/watch/lead_test.go
