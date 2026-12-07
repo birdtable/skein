@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,30 @@ type fakeDoor struct {
 	upAt, ups   int
 	own, letGo  []string
 	ownErr, err error
+	// sent is each Command handed to it; applied, where set, is what its
+	// worker did with one, and with none set it has no worker.
+	sent    []spec.EngineCommand
+	applied func(spec.EngineCommand) (spec.EngineApplied, bool)
+}
+
+func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
+	if f.applied == nil {
+		return spec.EngineQueued{}, spec.ErrEngineNoWorker
+	}
+	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)
+	f.sent = append(f.sent, c)
+	return spec.EngineQueued{Contract: spec.ContractVersion, ID: c.ID}, nil
+}
+
+func (f *fakeDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
+	for _, c := range f.sent {
+		if c.ID == id {
+			a, done := f.applied(c)
+			a.ID = id
+			return a, done, nil
+		}
+	}
+	return spec.EngineApplied{}, false, fmt.Errorf("no Command %s", id)
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -151,31 +176,38 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 	})
 }
 
-// up --apply tells the Engine to own the fleet, by its roster's absolute
-// path, and its dry run sends nothing; stop --all tells it to let the
-// fleet go, and its dry run sends nothing.
-func TestUpOwnsAndStopLetsGo(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+// A plain up --apply makes one round and hands the Engine nothing: no own
+// request and no line of the Engine's list, though it finds the Engine up.
+// Only up --apply --watch hands the fleet over, onto the Engine's list.
+// stop --all tells the Engine to let the fleet go, and its dry run sends
+// nothing.
+//
+// What it costs when this fails: a person's one round leaves the fleet to
+// the Engine, which goes on starting agents that person meant to run once.
+func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
 	p := newProject(t, asleepRoster)
+	service := launchd
 	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
 	engineHere(t, door, unit)
-	file, err := filepath.EvalSymlinks(p.file)
-	if err != nil {
-		t.Fatal(err)
-	}
+	swap(t, &launchdHere, false) // up --watch hands over onto the Engine's list here, never through the machine's launchctl
+	runsAs(t, filepath.Join(isolate.TempDir(t), "skein"))
 
 	dryRun(t, true)
-	capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
-	if len(door.own) != 0 || len(door.letGo) != 0 {
-		t.Fatalf("a dry run sent own %v and let-go %v", door.own, door.letGo)
+	if len(door.letGo) != 0 {
+		t.Fatalf("a dry run sent let-go %v", door.letGo)
 	}
 
 	dryRun(t, false)
-	out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	if len(door.own) != 1 || (door.own[0] != "acme "+p.file && door.own[0] != "acme "+file) {
-		t.Fatalf("up --apply sent own %v, want acme at %s:\n%s", door.own, p.file, out)
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || len(door.own) != 0 || len(handed(t)) != 0 || strings.Contains(out, "the Engine owns") {
+		t.Fatalf("up --apply, exit %d, sent own %v, listed %v: want one round and nothing handed over:\n%s", code, door.own, handed(t), out)
 	}
-	says(t, "up --apply", out, "the Engine owns acme")
+	swap(t, &launchd, service) // --watch reads the unit's path for the fleet's environment, which the fake unit has none of
+	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || got[0].File != realOf(t, p.file) {
+		t.Fatalf("up --apply --watch, exit %d, listed %v: want acme handed over:\n%s", code, got, out)
+	}
 	out, _ = capture(t, func() int { return Stop(StopOptions{File: p.file, All: true}) })
 	if len(door.letGo) != 1 || door.letGo[0] != "acme" {
 		t.Fatalf("stop --all sent let-go %v, want acme:\n%s", door.letGo, out)

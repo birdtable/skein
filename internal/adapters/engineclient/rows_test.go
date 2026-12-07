@@ -28,6 +28,7 @@ type rowsKeeper struct {
 	// once they are sent.
 	ledger []string
 	cut    error
+	events []spec.EngineEvent
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -86,14 +88,19 @@ func TestNoEngineIsDown(t *testing.T) {
 	}
 }
 
-// An answer of another contract is refused, naming both.
+// An answer of another contract is refused in the contract's own sentence,
+// this binary the caller, as the engine says it of a request.
+//
+// What it costs when this fails: one mismatch reads two ways, by which side
+// saw it first.
 func TestAnotherContractIsRefused(t *testing.T) {
 	t.Parallel()
 	if err := contract(spec.ContractVersion); err != nil {
 		t.Errorf("this contract: %v", err)
 	}
 	err := contract(spec.ContractVersion + 1)
-	if err == nil || !strings.Contains(err.Error(), "contract") {
-		t.Errorf("another contract: %v, want it refused by name", err)
+	want := reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(spec.ContractVersion+1))
+	if err == nil || err.Error() != want {
+		t.Errorf("another contract: %v, want %q", err, want)
 	}
 }

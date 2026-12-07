@@ -24,6 +24,16 @@ func (s stubEngineDoor) Own(_ context.Context, name, file string) (spec.EngineFl
 func (s stubEngineDoor) LetGo(context.Context, string) (spec.EngineFleets, error) {
 	return spec.EngineFleets{Contract: spec.ContractVersion}, s.err
 }
+func (s stubEngineDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
+	return spec.EngineQueued{Contract: spec.ContractVersion, ID: c.Command}, s.err
+}
+func (s stubEngineDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
+	return spec.EngineApplied{Contract: spec.ContractVersion, ID: id, Code: 5}, s.err == nil, s.err
+}
+func (s stubEngineDoor) Pending(_ context.Context, fleet string, _ time.Duration) (spec.EngineCommand, bool, error) {
+	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: fleet}, s.err == nil, s.err
+}
+func (s stubEngineDoor) Done(context.Context, spec.EngineApplied) error { return s.err }
 
 // The wrapped socket client returns what the bare one returns for every
 // request, and appends one edge event per request, a failed one with its
@@ -64,10 +74,11 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 			if !reflect.DeepEqual(wo, io) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wl, il) || !errors.Is(werr2, ierr2) {
 				t.Fatalf("a request returned another result than the client's")
 			}
-			if len(got) != 4 {
-				t.Fatalf("%d events, want 4", len(got))
+			ops := []string{"up", "await", "own", "let-go"}
+			if len(got) != len(ops) {
+				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}
-			for i, op := range []string{"up", "await", "own", "let-go"} {
+			for i, op := range ops {
 				e := edgeOf(t, got[i])
 				target := "acme"
 				if op == "up" || op == "await" {
@@ -140,6 +151,55 @@ func TestWrapEngineRows(t *testing.T) { //nolint:paralleltest // serial: freshLi
 	}
 	if l := Linked(); len(l) != 1 || l[0].Adapter != "engineclient" {
 		t.Errorf("linked %+v, want engineclient once", l)
+	}
+}
+
+// The Command call, wrapped, returns what the bare client returns on both
+// sides, the command's and the worker's, and appends one edge event per
+// request, a failed one with its reason code, its target the fleet where
+// the request names one.
+//
+// What it costs when this fails: a Command handed on or applied that the
+// edges do not show, or an outcome the wrapper changed on the way back.
+func TestWrapTheCommandCall(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
+	freshLinks(t)
+	for _, failed := range []error{nil, spec.ErrEngineNoWorker} {
+		inner := stubEngineDoor{err: failed}
+		var got []spool.Event
+		rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+		d, err := WrapEngineDoor(inner, rec, EngineDoorLink())
+		if err != nil {
+			t.Fatal(err)
+		}
+		w, err := WrapEngineCommands(inner, rec, EngineDoorLink())
+		if err != nil {
+			t.Fatal(err)
+		}
+		ctx := t.Context()
+		cmd := spec.EngineCommand{Fleet: "acme", Command: "start"}
+		wq, werr := d.Apply(ctx, cmd)
+		iq, ierr := inner.Apply(ctx, cmd)
+		wa, wdone, werr2 := d.Applied(ctx, "start", time.Second)
+		ia, idone, ierr2 := inner.Applied(ctx, "start", time.Second)
+		wp, wok, werr3 := w.Pending(ctx, "acme", time.Second)
+		ip, iok, ierr3 := inner.Pending(ctx, "acme", time.Second)
+		if wq != iq || !errors.Is(werr, ierr) || !reflect.DeepEqual(wa, ia) || wdone != idone || !errors.Is(werr2, ierr2) ||
+			!reflect.DeepEqual(wp, ip) || wok != iok || !errors.Is(werr3, ierr3) || !errors.Is(w.Done(ctx, wa), inner.Done(ctx, wa)) {
+			t.Fatalf("%v: a call returned another result than the client's", failed)
+		}
+		want, reason := spec.OutcomeOK, ""
+		if failed != nil {
+			want, reason = spec.OutcomeFailed, ReasonError
+		}
+		for i, c := range []struct{ op, target string }{{"apply", "acme"}, {"applied", ""}, {"pending", "acme"}, {"done", ""}} {
+			if i >= len(got) {
+				t.Fatalf("%v: %d events, want 4", failed, len(got))
+			}
+			e := edgeOf(t, got[i])
+			if got[i].Kind != "skein.edge.engineclient."+c.op || e.Outcome != want || e.Reason != reason || e.Target != c.target {
+				t.Errorf("%v %s: event %q %+v", failed, c.op, got[i].Kind, e)
+			}
+		}
 	}
 }
 
