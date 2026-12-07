@@ -95,6 +95,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: ./.github/actions/go-cache
+
       # The base's own commit is the one the change is read against: the pull request's base, or
       # the merge queue's. The selection reads files that, changed, run the whole tree.
       - name: what the change needs
