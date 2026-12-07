@@ -979,8 +979,8 @@ func forgeCmd() *cobra.Command {
 	}
 }
 
-// engineCmd is the Engine, one per user on the machine: hidden, since its
-// login unit runs it and a person never types it yet.
+// engineCmd is the Engine, one per user on the machine: hidden from help,
+// since a person needs it only where the Engine is down.
 func engineCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,
@@ -996,6 +996,14 @@ func engineCmd() *cobra.Command {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
 		},
 	})
+	c.AddCommand(withApply(&cobra.Command{
+		Use:   names.Start,
+		Short: "Start the Engine through the service manager, and list the fleets it resumes",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineStart(run.Context(), d) })
+		},
+	}, "Start the Engine"))
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,

@@ -1,0 +1,111 @@
+package cmd
+
+// skein engine start: a person's start of a stopped Engine, through the
+// service manager, which is all that can act while its socket takes no
+// call. It shows what it would start, and the fleets the Engine resumes,
+// and starts nothing without --apply (R1). An agent is refused.
+
+import (
+	"context"
+	"errors"
+	"os"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// EngineStart starts the Engine's registered unit, waits up to
+// spec.EngineStartWait for its socket to answer, and lists every fleet it
+// resumes with its roster's agents.
+func EngineStart(ctx context.Context, d paths.Dirs) int {
+	return engineStart(ctx, d, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+}
+
+// engineStart is EngineStart with who, the command's SKEIN_AGENT, read.
+func engineStart(ctx context.Context, d paths.Dirs, who string) int {
+	if who != "" {
+		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not started: "+who+" is an agent, and only a person starts the Engine")))
+	}
+	if EngineDoor == nil || d.State == "" {
+		return ending.As(ending.Failed, ui.Die("this skein can't ask the Engine: it has no client of its socket, or no state folder"))
+	}
+	door := EngineDoor(d.State)
+	switch err := door.Up(ctx); {
+	case err == nil:
+		return ui.End(ui.Done("the Engine is up already"))
+	case !errors.Is(err, spec.ErrEngineDown):
+		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
+	}
+	l := launchd()
+	if !launchdHere || l == nil {
+		return ending.As(ending.NotReady, ui.Die("no login service runs the Engine here: run it in a terminal with %s", engineLine()))
+	}
+	label := l.EngineLabel()
+	job, err := l.State(ctx, label)
+	switch {
+	case err != nil:
+		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
+	case !job.Installed:
+		return ending.As(ending.NotReady, ui.Die("the Engine is not installed: %s installs it", upWatchLine()))
+	}
+	runs := job.Phase == spec.PhaseRunning
+	if !runs {
+		con.Change("start %s  the Engine", label)
+	}
+	if con.DryRun() {
+		sayResumed(d, "would resume")
+		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine {start} --apply"))))
+	}
+	if !runs {
+		if err := l.Start(ctx, label); err != nil {
+			return ending.As(ending.Failed, ui.Die("could not start %s: %v", label, err))
+		}
+	}
+	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
+		return ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err))
+	}
+	sayResumed(d, "resumed")
+	return ui.End(ui.Done("the Engine is up"))
+}
+
+// sayResumed is a line for each fleet on the Engine's list, with its
+// roster's agents; a list or a roster that can't be read is said (R9).
+func sayResumed(d paths.Dirs, verb string) {
+	list, err := fleets(d)
+	var have []spec.Fleet
+	if err == nil {
+		have, err = list.Read()
+	}
+	if err != nil {
+		con.Info("%s", con.Attn("the Engine's list could not be read: "+err.Error()))
+		return
+	}
+	if len(have) == 0 {
+		con.Info("%s", con.Note("no fleet is handed to the Engine"))
+	}
+	for _, f := range have {
+		con.Info("%s", verb+" "+f.Name+"  "+agentNames(d, f.File))
+	}
+}
+
+// agentNames is the agents the roster at file declares by name; a roster
+// that can't be read is said by load, and its agents are unread (R9).
+func agentNames(d paths.Dirs, file string) string {
+	f, code := load(d, file)
+	switch {
+	case code != 0:
+		return "its agents are unread"
+	case len(f.Agents) == 0:
+		return "no agent declared by name"
+	}
+	all := make([]string, 0, len(f.Agents))
+	for _, a := range f.Agents {
+		all = append(all, a.Name)
+	}
+	return strings.Join(all, ", ")
+}
