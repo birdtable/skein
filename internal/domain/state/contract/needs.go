@@ -9,7 +9,7 @@ import (
 	"strings"
 )
 
-// NeedTrust is the note on an agent at Claude's trust dialog.
+// NeedTrust is the note on an agent held at the runtime's folder-trust question.
 const NeedTrust = "trust this folder"
 
 // A Need is something a person can do now about an agent. Needs you lists

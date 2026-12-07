@@ -39,5 +39,5 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 		return code
 	}
 	fl.WatchLog, fl.Rows = o.Log, workerRows(fl)
-	return watchFleet(ctx, fl)
+	return watchFleet(withCommands(ctx, fl, o.Fleet), fl)
 }
