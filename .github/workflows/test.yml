@@ -615,7 +615,7 @@ jobs:
           go test -count=1 -run '^$' ./...
           # the selection's own programs (changes job): built here so a pull request restores them
           go tool -n -modfile=tools/task.mod task
-          go tool -n -modfile=tools/gta.mod gta
+          go build -modfile=tools/gta.mod -o "$RUNNER_TEMP/gtaselect" tools/gtaselect.go
 
       - uses: ./.github/actions/go-cache
         with:
