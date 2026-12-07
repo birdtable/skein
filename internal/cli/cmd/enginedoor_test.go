@@ -22,13 +22,19 @@ type fakeDoor struct {
 	ownErr, err error
 	owned       []spec.EngineFleet
 	// sent is each Command handed to it; applied, where set, is what its
-	// worker did with one, and with none set it has no worker.
-	sent    []spec.EngineCommand
-	applied func(spec.EngineCommand) (spec.EngineApplied, bool)
+	// worker did with one, and with none set it has no worker; applyErr is
+	// a Command sent whose answer failed.
+	sent     []spec.EngineCommand
+	applied  func(spec.EngineCommand) (spec.EngineApplied, bool)
+	applyErr error
 }
 
 func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
-	if f.applied == nil {
+	switch {
+	case f.applyErr != nil:
+		f.sent = append(f.sent, c)
+		return spec.EngineQueued{}, f.applyErr
+	case f.applied == nil:
 		return spec.EngineQueued{}, spec.ErrEngineNoWorker
 	}
 	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)
@@ -126,7 +132,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		engineHere(t, door, unit)
 		dryRun(t, dry)
 		var got spec.EngineDoor
-		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
+		out, _ := capture(t, func() int { got, _ = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
 		return out, got
 	}
 	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test

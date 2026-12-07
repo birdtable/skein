@@ -315,7 +315,9 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
-	case path == spec.EngineApplyPath && resp.StatusCode != http.StatusBadRequest:
+	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
+		// refused, so not taken: no worker, a fleet not owned, another
+		// contract, a Command it could not read
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
