@@ -27,12 +27,17 @@ type Fleets struct {
 	dbs   map[string]FleetDatabase
 	keep  func(spec.Fleet) error
 	drop  func(name string) error
+	// unread is whether the list could not be read when last followed, and
+	// refused each listed fleet's refusal, so each is said once.
+	unread  bool
+	refused map[string]string
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
-	return &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{}}
+	return &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
+		refused: map[string]string{}}
 }
 
 // Own owns the fleet name, whose roster is file: an absolute, clean path to
@@ -114,6 +119,60 @@ func (f *Fleets) restore(listed []spec.Fleet, say func(format string, a ...any))
 	for _, fl := range listed {
 		if _, err := f.own(fl, false); err != nil && say != nil {
 			say("%s is on the list of fleets this engine owns, and is not owned: %v", fl.Name, err)
+		}
+	}
+}
+
+// follow matches the fleets owned to the list read gives, under the lock
+// Own and LetGo take, which write the list: a fleet listed and not owned is
+// owned, with the environment it was listed with; one owned and off the
+// list, or listed with another roster, is let go, its database closed; an
+// owned one's environment is the list's. A list that can't be read changes
+// nothing, and a listed fleet that can't be owned stays listed; each is
+// told to say once, until it changes.
+func (f *Fleets) follow(read func() ([]spec.Fleet, error), say func(format string, a ...any)) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	listed, err := read()
+	if err != nil {
+		if !f.unread {
+			say("the list of fleets this engine owns can't be read, so it owns what it owned: %v", err)
+		}
+		f.unread = true
+		return
+	}
+	f.unread = false
+	byName := map[string]spec.Fleet{}
+	for _, l := range listed {
+		byName[l.Name] = l
+	}
+	for name, o := range f.owned {
+		if l, ok := byName[name]; ok && l.File == o.File {
+			f.env[name] = l.Env
+			continue
+		}
+		delete(f.owned, name)
+		delete(f.env, name)
+		say("%s is off the list of fleets this engine owns, or listed anew, so it is let go", name)
+		if err := f.closeOne(name); err != nil {
+			say("%s is let go, and its database did not close: %v", name, err)
+		}
+	}
+	for _, l := range listed {
+		if _, ok := f.owned[l.Name]; ok {
+			continue
+		}
+		err := ownable(l.Name, l.File)
+		if err == nil {
+			err = f.take(l, false)
+		}
+		switch {
+		case err != nil && f.refused[l.Name] != err.Error():
+			f.refused[l.Name] = err.Error()
+			say("%s is on the list of fleets this engine owns, and is not owned: %v", l.Name, err)
+		case err == nil:
+			delete(f.refused, l.Name)
+			say("%s is on the list of fleets this engine owns, so it owns it", l.Name)
 		}
 	}
 }
