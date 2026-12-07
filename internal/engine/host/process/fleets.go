@@ -26,7 +26,9 @@ type Fleets struct {
 	now   func() time.Time
 	open  func(name string) (FleetDatabase, error)
 	dbs   map[string]FleetDatabase
-	sends spec.SendLog // the machine's database; set before the door opens
+	sends spec.SendLog // the machine's database, under mu: a restore changes it
+	// openMachine opens the machine's database again after a restore.
+	openMachine func() (MachineDatabase, error)
 	// decide answers a hook's question and host is the machine its record
 	// names; both set before the door opens.
 	decide Decide
@@ -46,13 +48,19 @@ type Fleets struct {
 	copier  Copier
 	exports Exports
 	copying sync.RWMutex
+
+	// stream is the owned fleets' commits, as each one's writer announces
+	// them (stream.go).
+	stream *stream
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
-	return &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
+	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
 		refused: map[string]string{}}
+	f.stream = newStream(f.ownedNames)
+	return f
 }
 
 // Own owns the fleet name, whose roster is file: an absolute, clean path to
@@ -113,6 +121,10 @@ func (f *Fleets) take(fl spec.Fleet, listing bool) error {
 			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
 		}
 		f.dbs[fl.Name] = db
+		if a, ok := db.(announcer); ok {
+			name := fl.Name
+			a.Announce(func(tables []string) { f.stream.moved(name, tables) })
+		}
 	}
 	if listing && f.keep != nil {
 		if err := f.keep(fl); err != nil {
@@ -231,6 +243,9 @@ func (f *Fleets) closeOne(name string) error {
 		return nil
 	}
 	delete(f.dbs, name)
+	if a, ok := db.(announcer); ok {
+		a.Announce(nil)
+	}
 	return db.Close()
 }
 
@@ -284,6 +299,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 // Sends is the machine's count of sends, refused where the engine opened no
 // database.
 func (f *Fleets) Sends() (spec.SendLog, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
 	if f.sends == nil {
 		return nil, errors.New("this engine has no machine's database open, so no send is counted")
 	}

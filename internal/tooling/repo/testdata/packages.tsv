@@ -67,6 +67,7 @@ internal/app/doctor/scratch	HOST-1
 internal/app/doctor/worktrees	HOST-1
 internal/app/edges	HOST-11
 internal/app/engine	HOST-1
+internal/app/enginecmd	HOST-1
 internal/app/forgecalls	HOST-9
 internal/app/hooks	HOST-7
 internal/app/hooks/teamhooks	HOST-7
@@ -190,6 +191,7 @@ internal/kernel/spec	HOST-11
 internal/kernel/spec/contract	contract
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
+internal/kernel/spec/heldfake	HOST-2
 internal/kernel/spec/hookrunner	HOST-11
 internal/kernel/spec/permission	HOST-11
 internal/kernel/tickets	ORCH-12

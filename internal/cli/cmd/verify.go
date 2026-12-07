@@ -57,9 +57,7 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		}
 	}
 	if !o.JSON {
-		for _, l := range rep.Said() {
-			con.Info("%s", []func(string) string{ledgercheck.Plain: asIs, ledgercheck.Whole: con.Good, ledgercheck.Broke: con.Bad, ledgercheck.Attention: con.Attn}[l.Mark](l.Text))
-		}
+		rep.Say(con.Info, con.Good, con.Bad, con.Attn)
 	} else if c := printJSON(rep); c != 0 {
 		return c
 	}
@@ -68,6 +66,3 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	}
 	return 0
 }
-
-// asIs is a plain line's colour: none.
-func asIs(s string) string { return s }
