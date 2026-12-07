@@ -144,7 +144,7 @@ jobs:
           SHARD: ${{ matrix.shard }}
           PKGS: ${{ needs.changes.outputs.pkgs }}
         run: |
-          mapfile -t pkgs < <(bash .github/scripts/shard.sh)
+          pkgs=(); while IFS= read -r p; do pkgs+=("$p"); done < <(bash .github/scripts/shard.sh)
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package in this shard"; exit 0; }
           go test -count=1 -timeout 20m "${pkgs[@]}"
 
@@ -461,7 +461,7 @@ jobs:
         env:
           SHARD: ${{ matrix.shard }}
         run: |
-          mapfile -t pkgs < <(bash .github/scripts/shard.sh)
+          pkgs=(); while IFS= read -r p; do pkgs+=("$p"); done < <(bash .github/scripts/shard.sh)
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package in this shard"; exit 0; }
           go test -count=1 -timeout 20m "${pkgs[@]}"
 
