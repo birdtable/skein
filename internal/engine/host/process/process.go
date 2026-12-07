@@ -64,6 +64,9 @@ type Config struct {
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
+	// Down writes each owned fleet's line for the time the engine was down,
+	// as it starts again; nil writes none.
+	Down DownLine
 	// Registered is whether this machine has set the fleet up, which has a
 	// database made for it on its first question; nil has none registered.
 	Registered func(fleet string) (bool, error)
@@ -128,6 +131,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
+	fl.saysDown(ctx, c, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)

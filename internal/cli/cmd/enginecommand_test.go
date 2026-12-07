@@ -119,8 +119,8 @@ func TestTheCommandRefusesWhereTheEngineAnsweredAndTookNothing(t *testing.T) { /
 		t.Errorf("declined: ended %d, %d own rounds", code, own)
 	}
 	says(t, "declined", out, "the Engine took nothing, so nothing was done", "/box/c2")
-	if code, own, out = handOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}, ""); code != 0 || own != 1 {
-		t.Errorf("no Engine: ended %d, %d own rounds: %s", code, own, out)
+	if code, own, out = handOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}, ""); code != 4 || own != 0 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine, none that can be started: ended %d, %d own rounds, want a refusal: %s", code, own, out)
 	}
 	code, own, out = handOff(t, &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "refused hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}}}, true

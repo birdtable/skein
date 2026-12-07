@@ -1,33 +1,15 @@
 package cmd
 
-// What send waits on after it posts: the project's round lock, asked once
-// (#3862), then the hook's delivery, for a bounded time (#3487, #239).
+// What send waits on after it posts: the hook's delivery, for a bounded
+// time (#3487, #239).
 
 import (
-	"context"
 	"os"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
-
-// roundLock is the round lock under dirs within d, or until ctx ends, else false and its holder (warned if untakable).
-func roundLock(ctx context.Context, dirs paths.Dirs, project string, d time.Duration) (*plan.WatchLock, plan.Rounding, bool) {
-	return loop.Within(ctx, dirs, project, d, ui.Warn)
-}
-
-// roundBusy is send's and release's queued ending, refused (#3597, #3587).
-func roundBusy(d paths.Dirs, project, name string, by plan.Rounding) int {
-	ui.End(ui.NeedsYou(lifecycle.QueuedUnderRound(project, name, by.Words(fleetNow()), names.Expand(names.Tool+" {send}"), onTheEngine(d, project)), names.Expand(names.Tool+" {release} "+name+" --apply")))
-	return ending.Code(ending.Refused) // the ending's own 0 would read as delivered
-}
 
 // deliveredWithin is how long send waits, after nudging a running agent, for
 // its hook to take the notes held for it; SKEIN_SEND_WAIT (a duration, 0 for

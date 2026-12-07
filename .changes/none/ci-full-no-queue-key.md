@@ -1,1 +1,1 @@
-CI only: a builder's pull request labelled ci:full starts its run again. A person running skein notices nothing.
+CI only: test.yml's queue key is back, so ci:full runs wait in turn. A person running skein notices nothing.

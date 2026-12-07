@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
@@ -28,8 +29,8 @@ func tryRun(t *testing.T, door *fakeDoor) (bool, string, bool, error) {
 // Each try of run's hands its plan, the instance under the name the
 // command chose, to the worker: a start ends the wait, a refusal keeps it
 // going with the worker's reason, and a Command taken and not answered
-// ends run not ready, never a second start from the command. With no
-// worker the command applies the try itself.
+// ends run not ready, never a second start from the command. An Engine
+// that took nothing, or is down and can't be started, refuses the try.
 //
 // What it costs when this fails: run <kind> starts two instances, one the
 // worker's and one the command's, or waits on a start that happened.
@@ -68,8 +69,12 @@ func TestRunHandsEachTryToTheWorker(t *testing.T) { //nolint:paralleltest // ser
 	if _, code := capture(t, func() int { return notStarted("builder-2", err) }); code != 4 {
 		t.Errorf("no worker: run ends %d, want not ready, 4", code)
 	}
-	if _, _, handed, _ := tryRun(t, &fakeDoor{applyErr: spec.ErrEngineDown}); handed {
-		t.Error("no Engine: the try was handed, want the command's own")
+	_, _, handed, err = tryRun(t, &fakeDoor{applyErr: spec.ErrEngineDown})
+	if !handed || !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("no Engine, none that can be started: handed %v, %v, want a refusal and no try of the command's own", handed, err)
+	}
+	if out, code := capture(t, func() int { return notStarted("builder-2", err) }); code != 4 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine: run ends %d, want not ready, 4, saying how to start it:\n%s", code, out)
 	}
 }
 
