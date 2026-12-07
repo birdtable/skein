@@ -719,10 +719,10 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.
-const AsleepNote = "asleep: stood down idle; skein start wakes it, or a note sent to it"
+const AsleepNote = statecontract.AsleepNote
 
 // ParkedNote is what plan and status say of an agent parked and down.
-const ParkedNote = "parked: closed at its prompt, its worktree kept; skein start resumes it, or a note sent to it"
+const ParkedNote = statecontract.ParkedNote
 
 // sleepy is why a held agent is stood down for being idle: idle at
 // least its idle_timeout, as Claude's own record dates it, and not asked

@@ -76,7 +76,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 		t.Errorf("a send to a running agent started it again:\n%s", c)
 	}
 
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop: exit %d:\n%s", r.Code, r.Out())
