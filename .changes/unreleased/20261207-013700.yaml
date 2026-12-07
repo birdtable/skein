@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine is a second program in the tree, built from source and not in the release archives. It listens on a socket in skein's state folder, `engine/engine.sock`, that only its owner may reach, answers "are you up" with the contract version skein speaks, and on Ctrl+C or SIGTERM stops and removes the socket.
+time: 2026-12-07T01:37:00.910915+01:00

@@ -351,6 +351,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
 ## Repo orientation
 
     cmd/skein/             main
+    cmd/skein-engine/      a second program: listens on a socket in skein's state folder,
+                           answers "are you up" with the contract version, stops on a signal
+    internal/engine/host/  skein-engine's process (process/) and its socket (door/)
     internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
                            the go-console session every command prints through (#3460)
