@@ -46,9 +46,6 @@ type StatusReport struct {
 	// so what was pushed to it is not what runs, "" when it is in step or
 	// can't be told.
 	Roster string `json:"roster,omitempty"`
-	// Watch is the line saying the project's watch runs another skein than
-	// the installed one, "" when it does not or none runs.
-	Watch string `json:"watch,omitempty"`
 }
 
 // AgentStatus is one declared agent.
@@ -155,7 +152,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Watch}, func(s string) bool { return s == "" }))
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
 	if r.NoList != "" {
 		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))

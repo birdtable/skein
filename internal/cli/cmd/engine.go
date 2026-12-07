@@ -77,7 +77,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 			con.Change("unload %s  its %s changed", label, unitWord())
 		}
 	}
-	switch why := stale(d, project, job); {
+	switch why := stale(job); {
 	case !job.Installed || changed:
 		con.Change("load %s  at login, and now", label)
 		con.Info("%s", con.Note(loginItemLine()))

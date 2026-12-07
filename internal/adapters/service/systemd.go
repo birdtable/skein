@@ -32,9 +32,7 @@ const systemdRestartSec = "60"
 // systemdUnit is a's systemd user unit: skein with a.Args, the Engine, at
 // login, and again whenever it exits non-zero or dies (Restart=on-failure),
 // its output appended to a.Log. The Engine exits 0 only when stopped on
-// purpose, so a stopped one stays stopped; with nil Args it is a project's
-// watch, as units were before the Engine, and empty Args run the program
-// with none.
+// purpose, so a stopped one stays stopped.
 // A user unit keeps running after logout only with lingering, which is the
 // person's to turn on: skein says the step and never runs it.
 func systemdUnit(a spec.ServiceUnit) []byte {
@@ -46,11 +44,8 @@ func systemdUnit(a spec.ServiceUnit) []byte {
 	b.WriteString(unitMarker + "\n")
 	fmt.Fprintf(&b, "[Unit]\nDescription=skein, %s\n\n[Service]\nType=simple\n", raw(a.Label))
 	fmt.Fprintf(&b, "WorkingDirectory=%s\n", raw(a.Dir))
-	args, rest := []string{q(a.Skein)}, a.Args
-	if rest == nil {
-		rest = watchArgs(a)
-	}
-	for _, s := range rest {
+	args := []string{q(a.Skein)}
+	for _, s := range a.Args {
 		args = append(args, q(s))
 	}
 	fmt.Fprintf(&b, "ExecStart=%s\n", strings.Join(args, " "))
@@ -88,18 +83,6 @@ func systemdProgram(body []byte) (string, error) {
 		return strings.NewReplacer("%%", "%", "$$", "$").Replace(prog), nil
 	}
 	return "", fmt.Errorf("it has no ExecStart")
-}
-
-// watchArgs is what the unit runs skein with for a's watch: up --apply
-// --watch in the foreground on the roster's file, and, with a.WatchLog,
-// --log naming the file the watch writes its own lines to, so the unit's
-// output holds only what the process says outside them, as a crash trace.
-func watchArgs(a spec.ServiceUnit) []string {
-	args := []string{"up", "--apply", "--watch", "--foreground", "--file", a.File}
-	if a.WatchLog != "" {
-		args = append(args, "--log", a.WatchLog)
-	}
-	return args
 }
 
 // written is whether body is a unit skein wrote: its first line is the

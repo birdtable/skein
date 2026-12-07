@@ -33,9 +33,6 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	r.Unread = unread
 	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
 	var unreadLag string
-	if held, ok := watching(sr.dirs, f.Project); ok {
-		r.Watch = watchStaleLine(sr.dirs, f.Project, held)
-	}
 	if r.Roster, unreadLag = rosterBehind(ctx, f.Path(), false); unreadLag != "" {
 		r.Unread = append(r.Unread, rosterUnread(unreadLag))
 	}

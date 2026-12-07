@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -159,5 +160,39 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	}
 	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, u)
+	}
+}
+
+// An engine whose program is replaced, as an upgrade puts a new
+// skein-engine where it was, or whose workers' skein beside it is, ends at
+// its next matching of its workers to the fleets, with 4 and the line that
+// names the file, not 0: its login unit starts it again only after a
+// failure, and so starts the new one, whose workers run the new skein.
+//
+// What it costs when this fails: after an upgrade the Engine and every
+// fleet's worker run the old build until the machine restarts.
+func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltest // serial: it puts new files in the place of the built program and of the skein beside it, which every other test runs
+	standIn.Do(func() {
+		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
+	})
+	for _, path := range []string{program.Path(), beside(program.Path())} {
+		b, _ := built(t)
+		p, _ := listening(t, b)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		next := path + ".new"
+		if err := os.WriteFile(next, body, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(next, path); err != nil {
+			t.Fatal(err)
+		}
+		r := p.Wait()
+		if r.Code != replaced() || !strings.Contains(r.Stderr, "skein-engine: a program it runs was replaced: "+path+" was replaced at ") ||
+			!strings.Contains(r.Stderr, "it ends, and its login unit starts the new one") {
+			t.Errorf("%s replaced: code %d, want %d and its line:\n%s", path, r.Code, replaced(), r.Out())
+		}
 	}
 }

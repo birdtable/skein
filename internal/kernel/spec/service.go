@@ -76,15 +76,10 @@ type ServiceJob struct {
 type ServiceUnit struct {
 	Label string
 	Skein string // the binary, by its full path
-	Dir   string // the fleet repo's folder
-	File  string // skein.toml, by its full path
+	Dir   string // the folder it runs in
 	Log   string // the unit's stdout and stderr: a crash trace on fd 2
-	// WatchLog is the watch's own log, handed to it as --log, which it
-	// writes and rotates itself (#3527); "" leaves its lines on Log.
-	WatchLog string
-	Env      map[string]string
-	// Args are what Skein runs with: nil is the watch's, and empty, not
-	// nil, runs it with none, as skein-engine runs.
+	Env   map[string]string
+	// Args are what Skein runs with: none, as skein-engine runs.
 	Args []string
 	// Socket is a loopback host:port the host listens on and hands the
 	// process when it is first asked; set, the unit runs only then, never

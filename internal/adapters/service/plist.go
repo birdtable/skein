@@ -47,9 +47,7 @@ func plistProgram(path string) (string, error) {
 // reboot and keeps it running: skein with a.Args at login, and again
 // whenever it exits non-zero or dies. The Engine exits 0 only when it is
 // stopped on purpose (^C, or launchctl's SIGTERM), so KeepAlive's
-// SuccessfulExit=false leaves a stopped Engine stopped. With nil Args it is
-// a project's watch, as units were before the Engine; empty Args run the
-// program with none.
+// SuccessfulExit=false leaves a stopped Engine stopped.
 //
 // With a.Socket, launchd listens on it under the Sockets key "view" and
 // runs the unit when it is first asked, never at login, and not again when
@@ -72,11 +70,7 @@ func plist(a spec.ServiceUnit) []byte {
 	<key>ProgramArguments</key>
 	<array>
 `)
-	args := a.Args
-	if args == nil {
-		args = watchArgs(a)
-	}
-	for _, s := range append([]string{a.Skein}, args...) {
+	for _, s := range append([]string{a.Skein}, a.Args...) {
 		b.WriteString("\t\t<string>" + esc(s) + "</string>\n")
 	}
 	b.WriteString(`	</array>
