@@ -9,7 +9,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/worker"
@@ -17,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -47,6 +45,20 @@ func runsAs(t *testing.T, bin string) {
 	if err := os.WriteFile(engine.Beside(bin), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// aBinary is an executable stand-in for a skein binary, by its real path.
+func aBinary(t *testing.T) string {
+	t.Helper()
+	p := filepath.Join(isolate.TempDir(t), "skein")
+	if err := os.WriteFile(p, []byte("#!/bin/sh\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	r, err := filepath.EvalSymlinks(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return r
 }
 
 // launchctlCalls is every call the fake launchctl was given, in order.
@@ -165,28 +177,13 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		t.Errorf("the Engine's list: %v", got)
 	}
 
-	// Loaded, unchanged, its watch running on this binary: nothing.
-	lockFile, _ := projectFile(envDirs(t), "acme", "watch.lock")
-	lock, _, err := plan.LockWatch(t.Context(), lockFile, time.Now().Add(time.Minute))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer lock.Release() //nolint:errcheck // the test's own
+	// Loaded, unchanged and running: nothing.
 	if out := up("dev.skein.engine is loaded and runs, unchanged"); strings.Contains(out, "load ") || strings.Contains(out, "kickstart") || strings.Contains(out, "hand acme") {
 		t.Errorf("an unchanged Engine was touched:\n%s", out)
 	}
 	if w := watchWarnings(context.Background(), envDirs(t), p.file); !onlyLoginItem(w) {
 		t.Errorf("doctor, handed and running: %v", w)
 	}
-
-	// make install: the binary is newer than the watch.
-	_ = lock.Release()
-	older, _, err := plan.LockWatch(t.Context(), lockFile, time.Now().Add(-time.Hour))
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer older.Release() //nolint:errcheck // the test's own
-	up("kickstart dev.skein.engine the binary is newer than the watch it runs")
 
 	// A new PATH is the fleet's own: handed again, and the Engine's
 	// plist, which carries no fleet's, left as it is.
@@ -221,9 +218,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	}
 
 	// down with another fleet handed over: acme is taken off, and the
-	// Engine stays for the other. No watch holds the lock now, as this
-	// process holds it above and down would end its holder.
-	_ = older.Release()
+	// Engine stays for the other.
 	if _, err := worker.Hand(t.Context(), worker.ListFile(st), spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}); err != nil {
 		t.Fatal(err)
 	}
@@ -481,8 +476,8 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 // up --apply --watch starts no watch in its own process: a flag the
 // worker's rounds can't carry is refused with --watch; where no login
 // service runs the Engine, the
-// fleet is handed to its list, a dry run and --apply name skein-engine, no
-// watch lock is taken, and down takes the fleet back.
+// fleet is handed to its list, a dry run and --apply name skein-engine,
+// and down takes the fleet back.
 //
 // What it costs when this fails: a terminal's up runs a second watch
 // beside the Engine's worker, or a fleet handed over where no login service
@@ -512,9 +507,6 @@ func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
 	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(strings.Join(strings.Fields(out), " "), engine.Beside(bin)+" in a terminal runs every fleet handed to it") {
 		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
-	}
-	if _, held := watching(envDirs(t), "acme"); held {
-		t.Error("up --apply --watch took the watch lock: it ran a watch")
 	}
 	dryRun(t, true)
 	if out, _ := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); !strings.Contains(out, "acme off the Engine") || !strings.Contains(out, "dry run, nothing taken off") || len(handed(t)) != 1 {

@@ -17,6 +17,7 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -159,5 +160,57 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	}
 	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, u)
+	}
+}
+
+// An engine whose program is replaced, as an upgrade puts a new
+// skein-engine where it was, or whose workers' skein beside it is, ends at
+// its next matching of its workers to the fleets, with 4 and the line that
+// names the file, not 0: its login unit starts it again only after a
+// failure, and so starts the new one, whose workers run the new skein.
+// While the file is not there, as between an install's remove and its
+// write, it goes on answering.
+//
+// What it costs when this fails: after an upgrade the Engine and every
+// fleet's worker run the old build until the machine restarts.
+func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltest // serial: it puts new files in the place of the built program and of the skein beside it, which every other test runs
+	standIn.Do(func() {
+		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
+	})
+	for _, path := range []string{program.Path(), beside(program.Path())} {
+		b, _ := built(t)
+		p, addr := listening(t, b)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		// Three of its checks while the file is gone, the engine asked
+		// whether it is up all the while.
+		for window, ask := time.After(3*workersEvery), time.Tick(200*time.Millisecond); ; {
+			if code, _ := up(t, addr); code != http.StatusOK {
+				t.Fatalf("%s not there for a moment: the engine answers %d, want it up", path, code)
+			}
+			select {
+			case <-ask:
+				continue
+			case <-window:
+			}
+			break
+		}
+		next := path + ".new"
+		if err := os.WriteFile(next, body, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(next, path); err != nil {
+			t.Fatal(err)
+		}
+		r := p.Wait()
+		if r.Code != replaced() || !strings.Contains(r.Stderr, "skein-engine: a program it runs was replaced: "+path+" was replaced at ") ||
+			!strings.Contains(r.Stderr, "it ends, and its login unit starts the new one") {
+			t.Errorf("%s replaced: code %d, want %d and its line:\n%s", path, r.Code, replaced(), r.Out())
+		}
 	}
 }
