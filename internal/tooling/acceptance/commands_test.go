@@ -183,7 +183,9 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 // output, or a broken phase lets a push through.
 func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	t.Parallel()
-	state, fleet := t.TempDir(), t.TempDir()
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
 	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
@@ -195,7 +197,8 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": t.TempDir(), "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
 	push := `{"tool_name":"Bash","cwd":"/nowhere","tool_input":{"command":"git push origin main"}}`
 	r := clitest.RunStdin(t, t.TempDir(), env, push, "hook", "claude", "PreToolUse", "gate")
 	if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "the phase could not be read") || strings.Count(r.Stdout, "\n") != 1 {
