@@ -16,6 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// machineEvents is where the recorder's own events go. Not recorded: the
+// record of this send would be another event to send.
+func machineEvents(state string) spec.MachineEvents { return engineclient.HookAt(state) }
+
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	if err := edges.Register(edges.EngineDoorLink()); err != nil {
 		panic(err)

@@ -40,6 +40,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
@@ -145,6 +146,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Machine:   spool.LocalMachine(),
 		State:     d.State,
 		Inbox:     inbox.Port{},
+		TakeIn:    func(put func(spec.SpoolEvent) error) error { return unsent.TakeIn(d.State, put) },
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, errReplaced) {
