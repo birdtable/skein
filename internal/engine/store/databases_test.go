@@ -102,8 +102,8 @@ func allFacts(t *testing.T, s *Store) [][]string {
 
 // A fleet's database holds the record's live tables, each with the
 // record's columns in its order, made once: a reopen makes nothing again
-// and keeps the rows, and a table's key is enforced. The machine's database
-// holds none of them.
+// and keeps the rows, and a table's key is enforced. A fleet opened with its
+// writer has them too, and the machine's database holds none of them.
 //
 // What it costs when this fails: the Engine writes an agent's state into a
 // fleet whose database has no table for it, or a reopen loses what the last
@@ -151,6 +151,15 @@ func TestAFleetsDatabaseHoldsTheLiveTables(t *testing.T) {
 	var n int
 	if err := acme.db.QueryRowContext(ctx, "SELECT count(*) FROM agent_state").Scan(&n); err != nil || n != 1 {
 		t.Errorf("after a reopen agent_state holds %d rows (%v), want the one written before", n, err)
+	}
+
+	tidy, err := OpenFleetWriter(ctx, d, "tidy")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = tidy.Close() })
+	if got := columnsOf(t, tidy.s.db, "machine_room"); len(got) == 0 {
+		t.Error("a fleet opened with its writer has no machine_room")
 	}
 
 	m, err := OpenMachine(ctx, d)
