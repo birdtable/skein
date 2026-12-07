@@ -55,3 +55,12 @@ func (r Report) Said() []Line {
 
 // short is a hash's first seven characters.
 func short(h string) string { return h[:min(len(h), 7)] }
+
+// Say says each of Said's lines through say, painted by its mark. A plain
+// line is as it is.
+func (r Report) Say(say func(format string, a ...any), whole, broke, attention func(string) string) {
+	paint := []func(string) string{Plain: func(s string) string { return s }, Whole: whole, Broke: broke, Attention: attention}
+	for _, l := range r.Said() {
+		say("%s", paint[l.Mark](l.Text))
+	}
+}

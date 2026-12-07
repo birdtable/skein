@@ -400,8 +400,8 @@ anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
 `to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
 query, or the full path of a folder each receipt is written to once. `every` is an hour when
 unset. Unset, nothing is sent. Today the chain skein-engine keeps gets a line when the machine
-that orchestrates the fleet is first recorded or changes, not for the actions in the local
-ledger file.
+that orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not for
+the actions in the local ledger file.
 
 ## Permissions
 
@@ -512,6 +512,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   its own, in a new folder under `exports` beside the database, with a manifest of the rows
   and a sum of the files. The Engine checks the folder against its sum before it answers.
   `--name` names the folder, the time in UTC when unset.
+- **Restoring a fleet's database.** `skein restore` names the newest backup of the fleet's
+  database, its age and how many ledger lines were written since, and with `--apply` the
+  Engine puts it in the database's place, keeps the replaced one beside it, writes one
+  `gap` line in the restored ledger naming the backup's time, and checks the ledger's
+  chain. Only a person applies it.
 - **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
   holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
   file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
