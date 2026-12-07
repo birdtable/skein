@@ -10,7 +10,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // HomesTTL is how long one finding of the homes answers for: the session
@@ -20,19 +20,19 @@ const HomesTTL = 2 * time.Second
 // A HomeFinder finds the machine's config homes and keeps the finding for
 // TTL. It is safe to use from many requests at once.
 type HomeFinder struct {
-	// Find walks the machine for its homes (accounts.OnMachine's).
-	Find func() []accounts.Home
+	// Find walks the machine for its homes (spec.ViewAccounts' Homes).
+	Find func() []spec.ConfigHome
 	TTL  time.Duration
 	Now  func() time.Time
 
 	mu    sync.Mutex
 	at    time.Time
-	homes []accounts.Home
+	homes []spec.ConfigHome
 	found bool
 }
 
 // Homes is the last finding, or a fresh one where it is older than TTL.
-func (f *HomeFinder) Homes() []accounts.Home {
+func (f *HomeFinder) Homes() []spec.ConfigHome {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	now := f.Now()
@@ -44,7 +44,7 @@ func (f *HomeFinder) Homes() []accounts.Home {
 
 // homes are the config homes now: FindHomes's where it is set, Homes
 // otherwise.
-func (c Config) homes() []accounts.Home {
+func (c Config) homes() []spec.ConfigHome {
 	if c.FindHomes != nil {
 		return c.FindHomes()
 	}

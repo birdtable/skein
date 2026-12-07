@@ -428,16 +428,15 @@ func (p *project) account(ag *agent) *string {
 	if label := ag.rec.Home; label != "" {
 		for _, h := range p.w.r.cfg.homes() {
 			if h.Label == label {
-				if a, ok := p.w.accts.AccountOf(h); ok {
-					return ptr(a.Label())
+				if name, ok := p.w.accts.OfHome(h); ok {
+					return new(name)
 				}
 			}
 		}
 		return nil
 	}
-	n := p.w.accts.For(p.w.sessions, p.w.r.cfg.ClaudeHome)
-	if a, ok := p.w.accts.Named(n); ok && n > 0 {
-		return ptr(a.Label())
+	if name, ok := p.w.accts.OfFolder(p.w.sessions, p.w.r.cfg.ClaudeHome); ok {
+		return new(name)
 	}
 	return nil
 }

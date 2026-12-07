@@ -43,7 +43,7 @@ type ViewOptions struct {
 // command means, in this order: --project, --file, SKEIN_PROJECT, the folder
 // walked up, and otherwise every project. A view already answering on the
 // address is used, and nothing is started.
-func View(d paths.Dirs, o ViewOptions) int {
+func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 	if o.Addr == "" {
 		o.Addr = viewAddr(d)
 	}
@@ -93,7 +93,7 @@ func View(d paths.Dirs, o ViewOptions) int {
 	if cfg.IndexErr != nil {
 		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
 	}
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	con.Log("serving the view on %s", con.Action(where))
 	con.Info("%s", con.Note("loopback only. For a phone on the tailnet: tailscale serve --bg http://"+o.Addr))

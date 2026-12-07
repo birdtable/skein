@@ -32,6 +32,10 @@ type HookAsk struct {
 	Payload []byte `json:"payload,omitempty"`
 	// Started is when the hook started.
 	Started time.Time `json:"started"`
+	// By is when the hook gives the question up, on this machine's clock,
+	// and zero where it never does. An answer ready too near it may reach no
+	// one, so no record says it allowed.
+	By time.Time `json:"by,omitzero"`
 }
 
 // HookCaller is what the launch put in the session's environment, each ""

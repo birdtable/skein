@@ -15,8 +15,9 @@ import (
 // On Linux up --apply --watch hands the fleet to the Engine, writes the
 // Engine's systemd user unit, has systemctl --user enable and start it,
 // says the linger step for a person, and returns; doctor reads the Engine
-// as running the fleet's watch; down takes the fleet back and, with none
-// left, disables the Engine and deletes its unit. With no systemd user
+// as running the fleet's watch; down takes the fleet off the Engine and,
+// with none left, leaves the Engine running and its unit, which every
+// fleet shares. With no systemd user
 // session, up says so in one line with the step and ends failed, and
 // writes nothing: neither the unit nor the Engine's list.
 //
@@ -74,10 +75,10 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 		t.Errorf("doctor: %s", w)
 	}
 	out, code = capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) })
-	if code != 0 || exists(unit) || len(handed(t)) != 0 {
-		t.Fatalf("down: exit %d, the list %v\n%s", code, handed(t), out)
+	if code != 0 || !exists(unit) || len(handed(t)) != 0 {
+		t.Fatalf("down: exit %d, the unit kept %v, the list %v\n%s", code, exists(unit), handed(t), out)
 	}
-	if j, _ := launchd().State(t.Context(), "skein-engine.service"); j.Installed {
-		t.Errorf("down left the Engine installed: %+v", j)
+	if j, _ := launchd().State(t.Context(), "skein-engine.service"); !j.Installed {
+		t.Errorf("down disabled the Engine, which every fleet shares: %+v", j)
 	}
 }
