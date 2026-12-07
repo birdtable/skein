@@ -1,6 +1,6 @@
 // Package waitfor records an agent's ask to be told once when a CI run ends
 // (#3591): it checks the ask, reads a run named by its id once so its creation
-// time bounds the watch's reads, and writes the wait (facts/waits). The watch
+// time bounds the watch's reads, and puts the wait in the record it is handed. The watch
 // reads the forge and tells the agent.
 package waitfor
 
@@ -11,10 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/waits"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -33,10 +31,10 @@ type Ask struct {
 	Now             time.Time
 }
 
-// Record writes the wait for a on project's roster f under d, or with dry
+// Record puts the wait for a on project's roster f in record, or with dry
 // writes nothing, and says what it did or would. A run the forge cannot read
 // refuses the wait, and an error that wraps ErrUsage is a wrong ask.
-func Record(ctx context.Context, forge spec.Forge, d paths.Dirs, f *formation.Formation, a Ask, dry bool) (string, error) {
+func Record(ctx context.Context, forge spec.Forge, record spec.WaitRecord, f *formation.Formation, a Ask, dry bool) (string, error) {
 	if _, ok := f.Agent(a.Agent); !ok || a.Agent == formation.Operator {
 		return "", fmt.Errorf("%w: only an agent of %s asks to be told of a run, and %q is none: its note goes to the asker's inbox", ErrUsage, f.Project, a.Agent)
 	}
@@ -44,7 +42,7 @@ func Record(ctx context.Context, forge spec.Forge, d paths.Dirs, f *formation.Fo
 		return "", fmt.Errorf("%w: %s", ErrUsage, names.Expand("give a repo as owner/name, a run's id or a branch or tag, and a time above zero: {wait} owner/name <run-id|tag|branch> [--for 4h]"))
 	}
 	now := a.Now.UTC()
-	w := waits.Wait{Agent: a.Agent, Repo: a.Repo, Since: now, Until: now.Add(a.For)}
+	w := spec.Wait{Agent: a.Agent, Repo: a.Repo, Since: now, Until: now.Add(a.For)}
 	what := "the first run on " + a.On + " made since " + now.Add(-refGrace).Format("15:04Z")
 	if isRunID(a.On) {
 		if forge == nil {
@@ -62,7 +60,7 @@ func Record(ctx context.Context, forge spec.Forge, d paths.Dirs, f *formation.Fo
 	if dry {
 		return fmt.Sprintf("would tell %s once when %s", a.Agent, end), nil
 	}
-	if err := waits.Put(ctx, d, f.Project, w); err != nil {
+	if err := record.PutWait(ctx, f.Project, w); err != nil {
 		return "", fmt.Errorf("could not record the wait: %w", err)
 	}
 	return fmt.Sprintf("will tell %s once when %s; a running %s reads it", a.Agent, end, names.Expand(names.Tool+" {up} --apply --watch")), nil

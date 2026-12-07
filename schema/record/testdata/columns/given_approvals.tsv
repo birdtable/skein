@@ -1,0 +1,6 @@
+# name	type	nullable	key
+project	text	no	1
+decision_id	text	no	2
+outcome	text	no	0
+bound_to	text	yes	0
+given_at	time	no	0

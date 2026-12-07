@@ -16,15 +16,21 @@ import (
 // and mv. The Taskfile runs git, changie and skein and hands the helper what
 // they printed; the helper starts nothing.
 
-// releaseVersion is a release's version as scripts/release took it: vX.Y.Z.
-func releaseVersion() *regexp.Regexp { return regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+$`) }
+// releaseVersion is a release's version: vX.Y.Z, or a release candidate of it, vX.Y.Z-rc.N.
+func releaseVersion() *regexp.Regexp {
+	return regexp.MustCompile(`^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$`)
+}
 
-// version is 0 for a vX.Y.Z, and 1, saying so, for anything else.
+// candidate is whether v is a release candidate, vX.Y.Z-rc.N: its batch keeps the change files,
+// which the release's own batch takes, so v's notes hold every change since the last release.
+func candidate(v string) bool { return strings.Contains(v, "-rc.") }
+
+// version is 0 for a vX.Y.Z or a vX.Y.Z-rc.N, and 1, saying so, for anything else.
 func version(v string, o *lines) int {
 	if releaseVersion().MatchString(v) {
 		return 0
 	}
-	o.f("release: %s is not vX.Y.Z\n", v)
+	o.f("release: %s is not vX.Y.Z or vX.Y.Z-rc.N\n", v)
 	return 1
 }
 
@@ -32,7 +38,9 @@ func version(v string, o *lines) int {
 // entry when CHANGELOG.md holds its section and no change file waits under
 // .changes/unreleased; rebatch, then the waiting files, when it holds the
 // section and change files came after the batch (#3841); batch when it does
-// not hold it and a change file waits; none when neither.
+// not hold it and a change file waits; none when neither. A release
+// candidate's batch keeps the change files for the release's own, so it is
+// entry whatever waits.
 func releaseState(root, v string, o, e *lines) int {
 	log, err := readFile(filepath.Join(root, "CHANGELOG.md"))
 	if err != nil {
@@ -49,7 +57,7 @@ func releaseState(root, v string, o, e *lines) int {
 		return 1
 	}
 	switch {
-	case entry && len(files) > 0:
+	case entry && len(files) > 0 && !candidate(v):
 		names := make([]string, len(files))
 		for i, f := range files {
 			names[i] = filepath.ToSlash(filepath.Join(".changes", "unreleased", filepath.Base(f)))

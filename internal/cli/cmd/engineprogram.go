@@ -30,7 +30,7 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
 
 // watchReady is 0 where up --apply --watch may go on: under a login
-// service this binary is the one the unit runs (watchBinary), and the
+// service this binary is the one the Engine's worker runs (watchBinary), and the
 // Engine's program is beside it. Its refusal comes before anything changes.
 func watchReady(d paths.Dirs, this bool) int {
 	if launchdHere {
@@ -53,11 +53,11 @@ func sayHand(d paths.Dirs) {
 	}
 }
 
-// installedEngine is the Engine's program beside the installed skein, and
-// what named that skein, for doctor.
-func installedEngine(d paths.Dirs) (path, from string) {
+// installedEngine is the Engine's program beside the installed skein, that
+// skein, and what named it, for doctor.
+func installedEngine(d paths.Dirs) (path, skein, from string) {
 	p, from := installedSkein(d)
-	return resolved(EngineBeside(p)), from
+	return resolved(EngineBeside(p)), resolved(p), from
 }
 
 // moveUnits is setup's moves of the login units: each project's own from

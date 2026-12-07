@@ -17,7 +17,8 @@ import (
 //   - Append is a pass-through to facts/ledger's Append,
 //     wired on the embedded adapter beside them: a call there,
 //     never a second ledger writer.
-//   - Tombstone is the tombstones feeder.
+//   - Tombstone is wired on the embedded adapter beside them: it takes the
+//     erasure's sealed ledger line, as Append takes a line.
 //   - Subscribe is its own change.
 //   - Replicate is the Engine pair's.
 //   - Anchor, on Export, is anchor/tsa, under the Store contract
@@ -42,8 +43,10 @@ type Store interface {
 	// Replicate brings the store up to date with the one named from, after
 	// cursor, and says where it got to.
 	Replicate(ctx context.Context, from, cursor string) (next string, err error)
-	// Tombstone retires field of entity: why, and by whom.
-	Tombstone(ctx context.Context, entity, field, why, by string) error
+	// Tombstone makes the erasure line records, a sealed tombstone line of
+	// the ledger: what it names is removed and the line is added, both or
+	// neither, and it says where in the chain the line went.
+	Tombstone(ctx context.Context, line []byte) (Head, error)
 }
 
 // A Fact is one thing read about an entity: what, where it came from and

@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
 // Every guard that exists has reason codes, each code is its guard's and
@@ -17,7 +18,7 @@ import (
 // group refusals by cause.
 func TestReasonCodes(t *testing.T) {
 	t.Parallel()
-	codes := Codes()
+	codes := reasons.Codes()
 	t.Run("every guard has a code", func(t *testing.T) {
 		t.Parallel()
 		has := map[string]bool{}
