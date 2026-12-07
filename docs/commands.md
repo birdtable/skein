@@ -26,7 +26,7 @@ does nothing until you add `--apply`.
 | `skein setup` | install skein's Claude Code plugin and register the project |
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` hands the fleet to the Engine, which goes on doing it |
-| `skein down` | take the fleet off the Engine, so it does not come back at login; stops no agent |
+| `skein down` | take the fleet off the Engine, so it does not come back at login; the Engine runs on; stops no agent |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -64,6 +64,8 @@ unit on Linux. `skein up --apply --watch` installs its unit and hands it the fle
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents carry on; an agent is refused |
+| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents carry on from their last step; refused, with nothing stopped, where no installed unit could start it |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |
 
