@@ -106,6 +106,9 @@ type Effective struct {
 	// MessageMax is how many messages to one receiver in MessageWindow, 0
 	// for DefaultMessageMax (F6).
 	MessageMax int `json:"messageMax,omitempty"`
+	// Anchor is the roster's [record] anchor, nil where it names none: part
+	// of the configuration version when set.
+	Anchor *formation.Anchoring `json:"anchor,omitempty"`
 
 	// Instructions are the Markdown files, general first: the brief
 	// carries them.
@@ -291,6 +294,10 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	if c := t.Machine.Cap; c != nil && t.machine != nil && *c < e.Limits.Cap {
 		e.Limits.Cap = *c
 		e.Sources["cap"] = []Source{{Level: Machine.String(), File: t.machine.show, Line: formation.LineOf(t.machine.lines, "cap")}}
+	}
+	if a := t.Formation.Anchoring(); a != nil {
+		e.Anchor = a
+		e.Sources["record.anchor"] = []Source{{Level: Project.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "record.anchor")}}
 	}
 	t.env(&e, t.levels(agent, kind))
 	e.Denies = denyRules(t.levels(agent, kind))

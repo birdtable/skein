@@ -93,10 +93,14 @@ const aMinute int64 = 1699999980000
 // row is a row of tb: set's values, and a value of its type for every
 // other column that may not be NULL and has no DEFAULT: text the first
 // word its CHECK's list allows, or else x, and an integer and a time a
-// minute's start in milliseconds, which every CHECK on a time takes.
+// minute's start in milliseconds, which every CHECK on a time takes. An
+// anchors row holds a receipt, as its CHECK wants one or a reason.
 func row(tb record.Table, set map[string]any) (cols []string, args []any) {
 	for _, c := range tb.Columns {
 		v, ok := set[c.Name]
+		if !ok && tb.Name == "anchors" && c.Name == "receipt_pointer" {
+			v, ok = "x", true
+		}
 		if !ok && (c.Nullable || c.Default != nil) {
 			continue
 		}

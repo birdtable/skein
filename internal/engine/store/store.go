@@ -52,7 +52,7 @@ func offline(folders []string) []string {
 // row the next of one sequence, facts' and claims' alike.
 func schema() ([]string, error) {
 	var tables []string
-	for _, name := range []string{"facts", "content", "ledger", "tombstones"} {
+	for _, name := range []string{"facts", "content", "ledger", "tombstones", "anchors"} {
 		t, err := recordTable(name)
 		if err != nil {
 			return nil, err
@@ -65,6 +65,7 @@ func schema() ([]string, error) {
 		tables[1],
 		tables[2],
 		tables[3],
+		tables[4],
 		"ALTER TABLE facts ALTER COLUMN seq SET DEFAULT nextval('seq')",
 		`CREATE TABLE IF NOT EXISTS claims (
 		seq BIGINT NOT NULL DEFAULT nextval('seq'),
