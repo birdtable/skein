@@ -128,11 +128,22 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 	has(t, docs, "internal/app/tree", "internal/tooling/register")
 	hasNot(t, docs, "internal/a", "internal/c")
 
-	// Lint's config is lint's alone: it lints every package, every line, and selects no test.
+	// Lint's config selects no test, and a branch that changes it lints only its changed folders,
+	// new lines alone: with no Go file changed there is none, the whole tree being a full push's
+	// and the hosted static job's. A gate file alone is the same.
 	lint := p.change(t, "lint", ".golangci.yml", "version: \"2\"\n# stricter\n")
 	hasNot(t, lint, "internal/a", "internal/b", "internal/c", "cmd/skein")
-	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main"); code != 0 || !strings.Contains(out, "lintdirs ./...)") || strings.Contains(out, "--new-from-rev") {
-		t.Errorf("a change to .golangci.yml: lint is not every package and every line (exit %d)\n%s", code, out)
+	for _, branch := range []string{"lint", "gatefile"} {
+		if branch == "gatefile" {
+			p.change(t, "gatefile", "gate/exemptions.yaml", "format: 1\n# a lint row\n")
+		}
+		out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main")
+		if code != 0 || !strings.Contains(out, "lint: no Go file changed") {
+			t.Errorf("a branch changing only %s lints the whole tree (exit %d)\n%s", branch, code, out)
+		}
+	}
+	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main", "FULL=1"); code != 0 || !strings.Contains(out, "lintdirs ./...)") || strings.Contains(out, "--new-from-rev") {
+		t.Errorf("a full push does not lint every package and every line (exit %d)\n%s", code, out)
 	}
 
 	// Lint vets only the changed packages the tree still holds: a branch that deletes internal/c
