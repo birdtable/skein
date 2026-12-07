@@ -26,8 +26,8 @@ import (
 // read the same machine through observe and say the same state of every
 // agent, from the same source, save where a ticket says they still decide
 // apart (observe.Drift). Each of those is pinned here by its ticket, both
-// answers as they are, so settling one is one line. Both read one spool
-// through one index, so an agent the hook events decide is decided by them
+// answers as they are, so settling one is one line. The view reads as
+// rows the events status reads in the index, so an agent the hook events decide is decided by them
 // on both sides, and the rest by the same list or records.
 //
 // What it costs when this fails: status says an agent works while the
@@ -49,7 +49,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 	}
 	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
 	hx := sharedHooks(t, cfg.Dirs.State)
-	cfg.Hooks = hx
+	cfg.LastHooks = rowsOf(hx)
 	since := readtest.Now.Add(-hookDays)
 	swap(t, &readHooks, func(d paths.Dirs, project string, found map[string][]spec.SessionRead) map[string]*state.HookReading {
 		dir, err := spool.Dir(d, project)
@@ -170,4 +170,21 @@ func sharedHooks(t *testing.T, stateDir string) observe.HookIndex {
 		t.Fatal(err)
 	}
 	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read())}
+}
+
+// rowsOf is hx's events as skein-engine's rows would hold them.
+func rowsOf(hx observe.HookIndex) func(string) observe.HookRows {
+	return func(string) observe.HookRows {
+		return func(ctx context.Context, sessions []string, _, _ time.Time) []spec.LastHook {
+			held, err := hx.Latest(ctx, sessions, state.HookKinds, state.HookAfter)
+			if err != nil {
+				return nil
+			}
+			var out []spec.LastHook
+			for s, h := range held {
+				out = append(out, spec.LastHook{Session: s, Kind: h.Kind, Why: h.Detail, At: h.At, After: h.ToolAfter})
+			}
+			return out
+		}
+	}
 }

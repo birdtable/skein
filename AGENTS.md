@@ -291,13 +291,14 @@ couldn't read, and while claude's session list can't be read nothing starts (B-1
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
 session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
-could not be read is unread, never 0. Today `status` and the view read the hook events
-first, through the index while it holds the spool to its end (#249, G-002), then the
+could not be read is unread, never 0. Today `status` reads the hook events
+first, through the index while it holds the spool to its end (#249, G-002), and the view
+reads them from the Engine's rows alone; then the
 list, then the records, then runs.jsonl's ledger for an agent no live record speaks for
 (B-115), and name the source; the view's past snapshot takes each state from the hook
-events alone, the last one by then (G-636). A session's last hook event in the Engine's
-rows, whether or not the Engine owns the fleet, stands where it is later than the index's;
-a tie keeps the index's, and an Engine that does not answer adds nothing.
+events alone, the last one by then (G-636). For `status`, a session's last hook event in
+the Engine's rows, whether or not the Engine owns the fleet, stands where it is later than
+the index's, and a tie keeps the index's. An Engine that does not answer adds nothing.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name

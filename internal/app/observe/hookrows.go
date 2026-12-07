@@ -57,3 +57,15 @@ func (x HookIndex) agentRows(ctx context.Context, held map[string]*state.HookRea
 	rows := slices.DeleteFunc(x.Rows(ctx, nil, q.From, q.At), func(r spec.LastHook) bool { return !slices.Contains(q.Agents, r.Agent) })
 	return withRows(held, rows, func(r spec.LastHook) string { return r.Agent })
 }
+
+// RowHooks is each of sessions' last hook event in rows from since on, by
+// session, with no index beside them.
+func RowHooks(ctx context.Context, rows HookRows, since time.Time, sessions []string) map[string]*state.HookReading {
+	return HookIndex{Rows: rows}.sessionRows(ctx, nil, sessions, since)
+}
+
+// RowHooksAt is each of q's agents' last hook event in rows by q.At, by
+// agent.
+func RowHooksAt(ctx context.Context, rows HookRows, q AtQuery) map[string]*state.HookReading {
+	return HookIndex{Rows: rows}.agentRows(ctx, nil, q)
+}
