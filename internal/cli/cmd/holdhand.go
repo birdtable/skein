@@ -40,7 +40,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	door := commandDoor(fl)
 	if door == nil {
-		return liftOwn(ctx, fl, agents)
+		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' lock bounds its own wait
 	}
 	c := spec.EngineCommand{Command: lifeLift, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
@@ -73,17 +73,11 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 	return ending.As(ending.NotReady, ui.End(ui.Refused(unsaid)))
 }
 
-// liftOwn is releaseStopped between rounds: the worker's, and the
-// command's where the project has no Engine.
-func liftOwn(ctx context.Context, fl *crew, agents []string) int {
-	round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
-	defer round.Release() //nolint:errcheck // the lock goes with the process anyway
-	return releaseStopped(fl, agents)
-}
-
 // liftFromArgs is the worker's release, from its Command's args against
-// the roster at file.
-func liftFromArgs(ctx context.Context, file string, args map[string]string) int {
+// the roster at file. The holds file's own lock keeps it apart from a stop
+// at once, and a round under way reads a hold it lifts as still held,
+// leaving the start to the next.
+func liftFromArgs(_ context.Context, file string, args map[string]string) int {
 	d, code := ReadFolders()
 	if code != 0 {
 		return code
@@ -96,7 +90,7 @@ func liftFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if args[argAgents] != "" {
 		agents = strings.Split(args[argAgents], ",")
 	}
-	return liftOwn(ctx, fl, agents)
+	return releaseStopped(fl, agents) //nolint:contextcheck // the holds' lock bounds its own wait
 }
 
 // lifted says line, a release made: to the caller, in the worker.
