@@ -14,8 +14,10 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -332,9 +334,11 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	events := filepath.Join(cfg.Dirs.State, "acme", "events")
-	_ = os.MkdirAll(events, 0o700)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-21.jsonl"), nil, 0o600)
+	cfg.LastHooks = func(string) observe.HookRows {
+		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) {
+			return nil, errors.New("skein-engine did not answer: down")
+		}
+	}
 	s, err := read.New(cfg).Snapshot(bg, "acme", time.Time{})
 	if err != nil {
 		t.Fatal(err)
@@ -343,7 +347,7 @@ func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	for _, u := range s.Unread {
 		if u.What == "the hook events" {
 			said++
-			if !strings.Contains(u.Why, "no index is open") || u.Source != api.FromHook {
+			if !strings.Contains(u.Why, "skein-engine did not answer") || u.Source != api.FromHook {
 				t.Errorf("unread: %+v", u)
 			}
 		}
@@ -353,7 +357,7 @@ func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	}
 	for _, a := range s.Agents {
 		if a.StateSource != nil && *a.StateSource == api.FromHook {
-			t.Errorf("%s's state from the hook events no index read", a.Name)
+			t.Errorf("%s's state from the hook events that were not read", a.Name)
 		}
 	}
 	if hub := agents(t, s)["hub"]; hub.StateSource == nil {

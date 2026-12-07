@@ -63,13 +63,13 @@ func Hooks(ctx context.Context, x HookIndex, dirs []string, since time.Time, ses
 	}
 	if days == 0 {
 		// no spool since: what the index kept of one gone says nothing now
-		return x.sessionRows(ctx, map[string]*state.HookReading{}, sessions, since), nil
+		return x.besideIndex(ctx, map[string]*state.HookReading{}, sessions, since), nil
 	}
 	out, err := x.Latest(ctx, sessions, state.HookKinds, state.HookAfter)
 	if err != nil {
 		return nil, fmt.Errorf("the index: %w", err)
 	}
-	return x.sessionRows(ctx, out, sessions, since), nil
+	return x.besideIndex(ctx, out, sessions, since), nil
 }
 
 // HookOf is the reading of rds' one session in hooks, nil where there is

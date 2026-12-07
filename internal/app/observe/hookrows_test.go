@@ -39,9 +39,9 @@ func TestAnEngineRowStandsOnlyWhereItIsLaterThanTheIndexs(t *testing.T) {
 	var rows []spec.LastHook
 	var upTo time.Time
 	hx := indexOf(x)
-	hx.Rows = func(_ context.Context, _ []string, _, to time.Time) []spec.LastHook {
+	hx.Rows = func(_ context.Context, _ []string, _, to time.Time) ([]spec.LastHook, error) {
 		upTo = to
-		return rows
+		return rows, nil
 	}
 	since := day.Add(-24 * time.Hour)
 	for _, c := range []struct {
@@ -63,11 +63,11 @@ func TestAnEngineRowStandsOnlyWhereItIsLaterThanTheIndexs(t *testing.T) {
 
 	at := day.Add(7 * time.Minute)
 	rows = []spec.LastHook{row("s2", "hub", day.Add(6*time.Minute)), row("x", "stranger", day.Add(6*time.Minute))}
-	past := RowHooksAt(ctx, hx.Rows, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
-	if len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
+	past, err := RowHooksAt(ctx, hx.Rows, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
+	if err != nil || len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
 		t.Errorf("a past moment: %+v, rows asked up to %s", past, upTo)
 	}
-	if got := RowHooks(ctx, hx.Rows, since, []string{"s2"}); got["s2"] == nil || got["s2"].Kind != spool.TurnEnd {
+	if got, err := RowHooks(ctx, hx.Rows, since, []string{"s2"}); err != nil || got["s2"] == nil || got["s2"].Kind != spool.TurnEnd {
 		t.Errorf("the rows alone: %+v", got)
 	}
 

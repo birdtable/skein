@@ -24,14 +24,8 @@ const hookDays = 24 * time.Hour
 // readHooks is the last hook event of each matched session, from
 // skein-engine's rows of the last hookDays, with why it did not answer.
 func readHooks(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
-	var unread error
-	rows := func(ctx context.Context, sessions []string, from, to time.Time) []spec.LastHook {
-		var got []spec.LastHook
-		got, unread = statusread.LastHooks{State: d.State, Reads: EngineReads}.Read(ctx, project, sessions, from, to)
-		return got
-	}
-	got := observe.FromRows(context.Background(), rows, observe.SessionsOf(found), time.Now().Add(-hookDays)) //nolint:forbidigo // the report's callers hand it no context; the read has EngineDeadline
-	return got, unread
+	rows := statusread.LastHooks{State: d.State, Reads: EngineReads}.For(project)
+	return observe.RowHooks(context.Background(), rows, time.Now().Add(-hookDays), observe.SessionsOf(found)) //nolint:forbidigo // the report's callers hand it no context; the read has EngineDeadline
 }
 
 // hooksNote is the plan's line when the hook events were not read.

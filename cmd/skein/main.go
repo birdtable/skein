@@ -15,7 +15,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/edges"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/root"
@@ -24,10 +23,6 @@ import (
 // recorder records every wrapped adapter's calls. wire_spool.go gives it
 // the machine's database, only on a run that may change something.
 var recorder = &edges.Recorder{}
-
-// machineRecord is the recorder's events on their way to the
-// engine; main flushes it as the program ends.
-var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: wire_spool.go wires it
 
 // Stamped at build time by the Makefile. Empty in a plain `go build`.
 var (

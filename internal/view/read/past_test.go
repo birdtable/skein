@@ -67,7 +67,7 @@ func TestAPastSnapshotIsEachAgentsHookEventsByThen(t *testing.T) {
 // fixtures' moment and asked for a permission two hours before; shop-lead's
 // session ended in between.
 func pastRows(string) observe.HookRows {
-	return func(_ context.Context, _ []string, from, to time.Time) []spec.LastHook {
+	return func(_ context.Context, _ []string, from, to time.Time) ([]spec.LastHook, error) {
 		var out []spec.LastHook
 		for _, e := range []struct {
 			agent, session, kind, why string
@@ -81,6 +81,6 @@ func pastRows(string) observe.HookRows {
 				out = append(out, spec.LastHook{Agent: e.agent, Session: e.session, Kind: e.kind, Why: e.why, At: at})
 			}
 		}
-		return out
+		return out, nil
 	}
 }

@@ -42,12 +42,12 @@ func TestAnEngineThatDoesNotAnswerAddsNoHookRows(t *testing.T) {
 		{"down", func(context.Context) ([]spec.LastHook, error) { return row, errors.New("down") }, 0},
 		{"no answer", func(context.Context) ([]spec.LastHook, error) { <-hang; return row, nil }, 0},
 	} {
-		l := LastHooks{Reads: func(string) spec.EngineReads { return lastRead{read: c.read} }}
-		if got := l.For("tidy")(t.Context(), nil, time.Time{}, time.Now()); len(got) != c.want {
-			t.Errorf("%s: %+v, want %d rows", c.name, got, c.want)
+		l := LastHooks{
+			Reads: func(string) spec.EngineReads { return lastRead{read: c.read} },
 		}
-		if _, err := l.Read(t.Context(), "tidy", nil, time.Time{}, time.Now()); (err == nil) != (c.want > 0) {
-			t.Errorf("%s: Read says %v", c.name, err)
+		got, err := l.For("tidy")(t.Context(), nil, time.Time{}, time.Now())
+		if len(got) != c.want || (err == nil) != (c.want == 1) {
+			t.Errorf("%s: %+v %v, want %d rows", c.name, got, err, c.want)
 		}
 	}
 }
@@ -70,8 +70,8 @@ func TestASessionWithAnUnsentEventHasNoRowsRead(t *testing.T) {
 	l := LastHooks{State: state, Reads: func(string) spec.EngineReads {
 		return lastRead{read: func(context.Context) ([]spec.LastHook, error) { hold("s2"); return rows, nil }}
 	}}
-	got := l.For("tidy")(t.Context(), nil, time.Time{}, time.Now())
-	if len(got) != 1 || got[0].Session != "s3" || rows[0].Session != "s1" {
+	got, err := l.For("tidy")(t.Context(), nil, time.Time{}, time.Now())
+	if err != nil || len(got) != 1 || got[0].Session != "s3" || rows[0].Session != "s1" {
 		t.Errorf("read %+v of %+v, want s3's alone", got, rows)
 	}
 }
@@ -93,8 +93,45 @@ func TestUnsentEventsThatCannotBeListedGiveNoRows(t *testing.T) {
 	l := LastHooks{State: state, Reads: func(string) spec.EngineReads {
 		return lastRead{read: func(context.Context) ([]spec.LastHook, error) { return []spec.LastHook{{Session: "s1"}}, nil }}
 	}}
-	rows, err := l.Read(t.Context(), "tidy", nil, time.Time{}, time.Now())
+	rows, err := l.For("tidy")(t.Context(), nil, time.Time{}, time.Now())
 	if len(rows) != 0 || err == nil || strings.Contains(err.Error(), engineSilent) {
 		t.Errorf("read %+v, %v, want no rows and a reason of the marks' own", rows, err)
+	}
+}
+
+// An agent's older session does not speak for a newer one with an event
+// that has no row, whether or not the newer one has any row, and a row later
+// than the event still stands.
+//
+// What it costs when this fails: a past moment shows an agent idle from the
+// session before the one it was working in.
+func TestAnOlderSessionDoesNotSpeakForOneWithNoRow(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	row := func(agent, session string, minute int) spec.LastHook {
+		return spec.LastHook{Agent: agent, Session: session, At: at.Add(time.Duration(minute) * time.Minute)}
+	}
+	state := isolate.TempDir(t)
+	for _, e := range []spec.SpoolEvent{
+		{ID: "a", Agent: "hub", Session: "hub-new", TS: at.Add(-time.Minute)},
+		{ID: "b", Agent: "lead", Session: "lead-new", TS: at.Add(time.Hour)},
+		{ID: "c", Agent: "builder", Session: "builder-old", TS: at.Add(-9 * time.Minute)},
+	} {
+		e.Project = "tidy"
+		if _, err := unsent.Hold(state, e); err != nil {
+			t.Fatal(err)
+		}
+	}
+	rows := []spec.LastHook{
+		row("hub", "hub-old", -5),                                // the newer session has no row at all
+		row("lead", "lead-old", -5), row("lead", "lead-new", -2), // its event with no row is after the moment
+		row("builder", "builder-new", -5),
+	}
+	l := LastHooks{State: state, Reads: func(string) spec.EngineReads {
+		return lastRead{read: func(context.Context) ([]spec.LastHook, error) { return rows, nil }}
+	}}
+	got, err := l.For("tidy")(t.Context(), nil, time.Time{}, at)
+	if err != nil || len(got) != 1 || got[0].Session != "builder-new" {
+		t.Errorf("read %+v %v, want builder-new's alone", got, err)
 	}
 }

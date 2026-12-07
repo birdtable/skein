@@ -21,6 +21,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// machineRecord is the recorder's events on their way to the
+// engine; main flushes it as the program ends.
+var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
+
 // hookWait is the longest a hook waits for the Engine's event rows.
 const hookWait = 100 * time.Millisecond
 
