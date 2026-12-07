@@ -19,6 +19,8 @@
 #   on Linux. When test, static and proof pass on a drain, proved uploads an
 #   artifact named for the tree they tested. That is the landing gate. A job a change does not need
 #   is skipped, which a required check takes as passed.
+#   A pull request, not a drain's, that changes only the workflows and their repo test runs the
+#   changes job and nothing else.
 # - A push to main runs only the cache job, which writes the caches the next drain reads: no test
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
@@ -96,6 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      skip: ${{ steps.what.outputs.skip }}
       full: ${{ steps.what.outputs.full }}
       docs: ${{ steps.what.outputs.docs }}
       test: ${{ steps.what.outputs.test }}
@@ -451,7 +454,8 @@ jobs:
   # The one full proof of the merged tree, on a drain's pull request and in the merge queue (and on
   # ci:full): what test and static leave out. Its parts run side by side, and proof stands for them.
   proof-build:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
     name: vet and build ${{ matrix.target }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -487,7 +491,8 @@ jobs:
   # browser is restored from the cache job's save, and the install is then nothing to do; the
   # system libraries it loads are the runner image's own.
   proof-page:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -528,7 +533,8 @@ jobs:
 
   # The linked-TMPDIR run (B-670), a member of the gate, judged by task run.
   proof-linked:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
@@ -554,8 +560,8 @@ jobs:
   # The one check that stands for the proof: red unless every part succeeded, so a part that was
   # skipped or cancelled is not green.
   proof:
-    if: ${{ !github.event.repository.private && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
-    needs: [proof-build, proof-page, proof-linked]
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes, proof-build, proof-page, proof-linked]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
@@ -642,7 +648,8 @@ jobs:
   # Every package under the race detector, on a drain labelled ci:race-all, or a pull request
   # labelled ci:full.
   race-all:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:

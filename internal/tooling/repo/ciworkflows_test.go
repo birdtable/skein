@@ -265,7 +265,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	// race and proof stand for their parts as test does: they run when one fails or is cancelled,
 	// and pass on success alone.
-	for job, needs := range map[string]string{"race": "[changes, race-shard]", "proof": "[proof-build, proof-page, proof-linked]"} {
+	for job, needs := range map[string]string{"race": "[changes, race-shard]", "proof": "[changes, proof-build, proof-page, proof-linked]"} {
 		if ciKey(jobs[job], "needs") != needs || !strings.Contains(ciKey(jobs[job], "if"), "always()") {
 			t.Errorf("test.yml's job %s does not stand for %s, whatever they end in", job, needs)
 		}

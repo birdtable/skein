@@ -215,7 +215,8 @@ reads.
 
 **What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
-the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
+nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
 shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
