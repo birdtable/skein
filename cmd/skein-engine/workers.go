@@ -62,7 +62,7 @@ func web(d paths.Dirs, program string, environ []string, say func(format string,
 	page := spec.Fleet{Name: "Skein Web", File: filepath.Join(d.State, webLog)}
 	return spec.Workers{
 		Program: program,
-		Args:    func(spec.Fleet) []string { return []string{names.Engine, names.Web} },
+		Args:    func(spec.Fleet) []string { return []string{names.Engine, names.Web, "--all"} },
 		Env:     func(spec.Fleet) []string { return environ },
 		Log:     func(spec.Fleet) (string, error) { return page.File, nil },
 		Fleets:  func() ([]spec.Fleet, error) { return []spec.Fleet{page}, nil },

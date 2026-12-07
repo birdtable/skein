@@ -113,7 +113,7 @@ func listFailsRecordStays(t *testing.T, home, sid, cwd string) {
 func snapshotState(t *testing.T, dir string, env map[string]string) (string, string) {
 	t.Helper()
 	addr := freeAddr(t)
-	p := clitest.Start(t, dir, env, "view", "--addr", addr)
+	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr) // Skein Web, as the Engine serves it
 	defer p.Stop()
 	var snap struct {
 		Agents []struct {

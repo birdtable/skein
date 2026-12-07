@@ -119,7 +119,7 @@ skein add e2e --kind e2e --apply    # one more agent
 skein config show builder           # every setting, and the file and line it came from
 skein send builder "ticket 41 is yours" --apply
 skein report --since 18:00          # the morning report: what needs you
-skein view                          # the same, as a page on 127.0.0.1:7420
+skein view                          # where the same answers as a page, which the Engine serves
 skein stop builder --apply          # stand it down once its work is pushed
 ```
 
@@ -258,18 +258,21 @@ SKEIN_PROJECT=acme skein park builder-2 --apply
 
 ## The view
 
-`skein view` serves a read-only page of every project on the machine, on `127.0.0.1:7420`
-and nowhere else: what each agent is doing, its conversations with the others, and the project
-as it was earlier. It writes nothing, loads nothing from elsewhere, and answers only to
-loopback's names. To read it from a phone, put Tailscale in front of it:
+The Engine serves Skein Web, a read-only page of every project on the machine, on
+`127.0.0.1:7420` (machine.toml's `view_addr`) and nowhere else, for as long as it runs: what
+each agent is doing, its conversations with the others, and the project as it was earlier. It
+writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
+says where it answers, opened on the project you are in, and serves nothing itself; where
+nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+Tailscale in front of it:
 
 ```bash
 skein view
 tailscale serve --bg http://127.0.0.1:7420
 ```
 
-On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
-first request and leaves when idle. `?demo=1` shows the page on made-up data.
+On macOS, `skein setup --apply` takes away the launchd agent that served the page before the
+Engine did, so the Engine can take its address. `?demo=1` shows the page on made-up data.
 
 <!-- view-screens -->
 <p align="center"><picture>

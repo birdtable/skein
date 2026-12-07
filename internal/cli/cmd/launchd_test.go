@@ -685,62 +685,43 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	}
 }
 
-// setup's plan (#3559) says the view's launchd agent first, and
-// --apply writes it and loads it; launchd listens on machine.toml's
-// view_addr, a loopback IP, and starts the installed skein's view --all.
-// Again, unchanged, nothing. A view_addr that is not loopback writes no
-// plist, and setup says so and does not end as done.
+// setup takes the view's launchd agent away, from before the Engine served
+// Skein Web on the address it held: where its plist is, the plan says so
+// first, a dry run leaves it (R1), and --apply boots it out and removes the
+// plist. Where there is none, setup says nothing of it.
 //
-// What it costs when this fails: launchd listens for the view beyond
-// loopback, or a candidate binary serves the view at every request.
-func TestSetupInstallsTheViewsLaunchdAgentOnLoopback(t *testing.T) {
+// What it costs when this fails: launchd keeps the view's address, so the
+// Engine's Skein Web waits behind an old view for good, or setup leaves a
+// plist that starts skein view at every request.
+func TestSetupRetiresTheViewsLaunchdAgent(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, installedSkein and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
-	swap(t, &skeinPath, func() string { return "/opt/candidate/skein" })
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return "/opt/skein", "the test" })
-	cfg := t.TempDir()
-	t.Setenv("XDG_CONFIG_HOME", cfg)
-	_ = os.MkdirAll(filepath.Join(cfg, "skein"), 0o700)
-	machineToml := func(addr string) {
-		_ = os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("view_addr = \""+addr+"\"\n"), 0o600)
-	}
-	machineToml("127.0.0.1:7499")
 	plist, _ := launchd().UnitFile(viewLabel)
 
+	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.view") {
+		t.Errorf("no view agent, and setup speaks of it:\n%s", out)
+	}
+
+	if err := os.MkdirAll(filepath.Dir(plist), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	before := spec.ServiceUnit{Label: viewLabel, Skein: "/opt/skein", Dir: t.TempDir(), Args: []string{"view", "--all"}, Socket: "127.0.0.1:7420"} // the unit setup wrote before the Engine served the page
+	if err := os.WriteFile(plist, launchd().Unit(before), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	dryRun(t, true)
 	out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
-	if !strings.Contains(out, "would install") || !strings.Contains(out, "dev.skein.view.plist") || exists(plist) {
+	if !strings.Contains(out, "would remove") || !strings.Contains(out, "dev.skein.view.plist") || !exists(plist) {
 		t.Errorf("dry run:\n%s", out)
 	}
 	con.SetDryRun(false)
 	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
-	b, err := os.ReadFile(plist)
-	if err != nil {
-		t.Fatalf("no plist: %v\n%s", err, out)
+	if exists(plist) || !strings.Contains(out, "dev.skein.view.plist") {
+		t.Errorf("--apply left the view's plist:\n%s", out)
 	}
-	pl := string(b)
-	for _, w := range []string{"<string>/opt/skein</string>\n\t\t<string>view</string>\n\t\t<string>--all</string>",
-		"<key>SockNodeName</key>\n\t\t\t<string>127.0.0.1</string>", "<key>SockServiceName</key>\n\t\t\t<string>7499</string>"} {
-		if !strings.Contains(pl, w) {
-			t.Errorf("the view's plist lacks %q:\n%s", w, pl)
-		}
-	}
-	if strings.Contains(pl, "candidate") || strings.Contains(pl, "RunAtLoad") {
-		t.Errorf("the view's plist:\n%s", pl)
-	}
-	if calls := strings.Join(launchctlCalls(t), " "); !strings.Contains(calls, "bootstrap") {
-		t.Errorf("launchctl calls: %s", calls)
-	}
-
 	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.view") {
-		t.Errorf("again, unchanged:\n%s", out)
-	}
-
-	machineToml("0.0.0.0:7499")
-	_ = os.Remove(plist)
-	out, code := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
-	if exists(plist) || code == 0 || !strings.Contains(out, "is not loopback") {
-		t.Errorf("view_addr 0.0.0.0: exit %d, plist written %v\n%s", code, exists(plist), out)
+		t.Errorf("again, nothing left:\n%s", out)
 	}
 }
