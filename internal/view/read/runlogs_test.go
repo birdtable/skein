@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
+
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
@@ -56,11 +58,11 @@ func TestTheViewFeedsTheRunLogsToTheIndexOnceAMinute(t *testing.T) {
 	}
 	var mu sync.Mutex
 	opened := 0
-	cfg.RunLogs = func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+	cfg.RunLogs = func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		opened++
-		return runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "NOW (hub): hq#12\n"}, At: readtest.Now}, nil
+		return runlog.FeedOf(f, at.Repo, runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "NOW (hub): hq#12\n"}, At: readtest.Now}), nil
 	}
 	r := read.New(cfg)
 	for range 2 {

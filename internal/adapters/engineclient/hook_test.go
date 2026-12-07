@@ -20,3 +20,18 @@ func TestAHookAskWithNoEngineIsEngineDown(t *testing.T) {
 		t.Errorf("%v, want the engine down", err)
 	}
 }
+
+// A question the engine says is not its own, a fleet it does not own among
+// them, is told apart from an engine that is down.
+//
+// What it costs when this fails: with skein up, such a session's every tool
+// call is refused.
+func TestAHookAskNotTheEnginesSaysSo(t *testing.T) {
+	t.Parallel()
+	_, state := served(t)
+	_, err := AtSocket(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Event: "PreToolUse", Guard: "gate",
+		Caller: spec.HookCaller{Project: "tidy"}})
+	if !errors.Is(err, spec.ErrEngineNotAsked) || errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("%v, want the question left to the hook", err)
+	}
+}

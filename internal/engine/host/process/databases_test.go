@@ -253,6 +253,8 @@ func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
 	}
 }
 
+func (*machineDB) PutMachineEvents(context.Context, []spec.SpoolEvent) error { return nil }
+
 // A fleet the engine does not own has its ledger all the same: a write opens
 // its database by name, once, and puts the fleet on no list and no worker;
 // a read of a fleet with no database opens and makes none. Owning it later

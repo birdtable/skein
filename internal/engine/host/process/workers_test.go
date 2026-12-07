@@ -210,3 +210,53 @@ func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 		t.Errorf("the list after acme was let go: %+v %v, want tidy alone", listed, err)
 	}
 }
+
+// Skein Web runs beside the fleets' workers as a process of its own, with
+// no fleet owned: one that ends is run again after its pause, and the
+// engine's stop ends it. A program that is no full path is refused before
+// anything listens.
+//
+// What it costs when this fails: the machine's page is down until someone
+// runs it by hand, or outlives the Engine that served it.
+func TestSkeinWebRunsBesideTheWorkersAndEndsAtTheStop(t *testing.T) {
+	t.Parallel()
+	dir := testkit.ShortDir(t)
+	runs := filepath.Join(dir, "runs")
+	program := fake.Program(t, dir, "web", fake.AppendArgs(runs), fake.Sleep(time.Hour))
+	page := spec.Fleet{Name: "Skein Web", File: filepath.Join(dir, "web.log")}
+	web := spec.Workers{
+		Program: program,
+		Args:    func(spec.Fleet) []string { return []string{"engine", "web"} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  func() ([]spec.Fleet, error) { return []spec.Fleet{page}, nil },
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second,
+	}
+	s := newTold()
+	web.Say = s.say
+	_, stop := engine(t, Config{Web: web})
+	s.until(t, "Skein Web's start", func() bool { return s.count("Skein Web's worker starts") > 0 })
+	for deadline := time.After(time.Minute); ; {
+		if _, err := os.Stat(runs); err == nil {
+			break // the program has run
+		}
+		select {
+		case <-deadline:
+			t.Fatalf("Skein Web's program did not run within a minute:\n%s", s)
+		case <-time.After(10 * time.Millisecond):
+		}
+	}
+	if err := stop(); err != nil {
+		t.Fatalf("the stop: %v", err)
+	}
+	if s.count("Skein Web's worker is ended") != 1 || s.count("Skein Web's worker starts") != 1 {
+		t.Errorf("Skein Web, started once and ended at the stop:\n%s", s)
+	}
+	if b, err := os.ReadFile(runs); err != nil || strings.TrimSpace(string(b)) != "engine web" {
+		t.Errorf("Skein Web ran %q, %v; want engine web", b, err)
+	}
+
+	web.Program = "web"
+	if err := Run(t.Context(), Config{Folder: filepath.Join(testkit.ShortDir(t), door.Folder), Web: web}); err == nil || !strings.Contains(err.Error(), "Skein Web can't run") {
+		t.Errorf("a program that is no full path: %v", err)
+	}
+}

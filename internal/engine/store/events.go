@@ -36,6 +36,9 @@ const maxPayload = 64 << 20
 // e.DataBlob, or whose size is not e.DataBytes, is refused before the
 // transaction, and so is a digest with no payload or a payload with none.
 func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
+	if e.Project == "" {
+		return errNoProject
+	}
 	fields, err := eventFields(e)
 	if err == nil {
 		err = checkPayload(e, payload)
@@ -46,6 +49,48 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 	case err != nil:
 		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
+	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
+		if len(payload) > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
+				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
+				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
+			}
+		}
+		return insertEvent(ctx, tx, e, fields)
+	})
+}
+
+var _ spec.MachineEvents = (*Writer)(nil)
+
+// PutMachineEvents writes events, which no fleet holds, as rows of the
+// events with no project, all in one transaction, each found by its id as
+// PutEvent's are. One that names a fleet or content, or that PutEvent would
+// refuse for another reason, refuses them all as spec.ErrRefusedRow.
+func (w *Writer) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
+	fields := make([]sql.NullString, len(events))
+	for i, e := range events {
+		if e.Project != "" || e.DataBlob != "" {
+			return fmt.Errorf("%w: the event %s names a fleet or content, so it is not the machine's", spec.ErrRefusedRow, e.ID)
+		}
+		f, err := eventFields(e)
+		if err != nil {
+			return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
+		}
+		fields[i] = f
+	}
+	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
+		for i, e := range events {
+			if err := insertEvent(ctx, tx, e, fields[i]); err != nil {
+				return err
+			}
+		}
+		return nil
+	})
+}
+
+// insertEvent puts e's row in tx, its data fields. A row with e's id is
+// left as it is.
+func insertEvent(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) error {
 	var runtime, version, pidStart string
 	var pid sql.NullInt64
 	if e.Runtime != nil {
@@ -55,28 +100,20 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 		pid, pidStart = sql.NullInt64{Int64: int64(e.Proc.PID), Valid: e.Proc.PID > 0}, e.Proc.Start
 	}
 	size := sql.NullInt64{Int64: int64(e.DataBytes), Valid: e.DataBlob != ""}
-	return w.queueTo(ctx, eventsTable, func(ctx context.Context, tx *sql.Tx) error {
-		if len(payload) > 0 {
-			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
-				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
-				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
-			}
-		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO events
-			(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
-			config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
-			pid, pid_start, data_digest, data_bytes)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (id) DO NOTHING`,
-			e.ID, e.TS.UTC(), null(e.Session), null(e.Step), null(e.RunID), e.Project, null(e.Agent),
-			e.Kind, null(e.Native), e.Src, fields, null(e.ConfigVer), null(e.Machine), null(e.Cwd),
-			null(e.StartID), null(e.InstanceOf), null(runtime), null(version), pid, null(pidStart),
-			null(e.DataBlob), size)
-		if err != nil {
-			return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
-		}
-		return nil
-	})
+	_, err := tx.ExecContext(ctx, `INSERT INTO events
+		(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
+		config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
+		pid, pid_start, data_digest, data_bytes)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO NOTHING`,
+		e.ID, e.TS.UTC(), null(e.Session), null(e.Step), null(e.RunID), null(e.Project), null(e.Agent),
+		e.Kind, null(e.Native), e.Src, fields, null(e.ConfigVer), null(e.Machine), null(e.Cwd),
+		null(e.StartID), null(e.InstanceOf), null(runtime), null(version), pid, null(pidStart),
+		null(e.DataBlob), size)
+	if err != nil {
+		return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
+	}
+	return nil
 }
 
 // eventFields is e's data as its row holds it, NULL where it has none, or
@@ -88,8 +125,6 @@ func eventFields(e spec.SpoolEvent) (sql.NullString, error) {
 		return none, errors.New("an event has no id")
 	case e.TS.IsZero():
 		return none, fmt.Errorf("the event %s has no time", e.ID)
-	case e.Project == "":
-		return none, errNoProject
 	case e.Kind == "" || e.Src == "":
 		return none, fmt.Errorf("the event %s names no kind or no source", e.ID)
 	case len(e.Data) == 0:

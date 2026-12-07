@@ -46,10 +46,17 @@ type Config struct {
 	// List keeps the fleets owned, so a new process owns them again: Own
 	// puts a fleet on it and LetGo takes it off. nil keeps none.
 	List spec.FleetList
+	// Traces reads what the engine leaves in Folder, for the read of its log;
+	// nil reads none.
+	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
 	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
+	// Web is how Skein Web, the page the machine's fleets are seen on,
+	// runs: one process, the same way as a fleet's worker, its Fleets the
+	// one entry it runs as. An empty Program serves no page.
+	Web spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
@@ -76,15 +83,16 @@ type Config struct {
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
 // fleet c.List names, opens the door in c.Folder, runs a worker for each
-// fleet owned, and answers on the door until ctx ends; then it ends every
-// worker, closes the door, each owned fleet's database and the machine's,
-// and lets the lock go. It returns nil after a clean stop, ErrRunning when
-// another engine holds the lock, before anything opens, and the refusal
-// when the workers can't run, the machine's database or the list can't be
-// read, or the door could not open, before it listens.
+// fleet owned and Skein Web, and answers on the door until ctx ends; then
+// it ends every worker and Skein Web, closes the door, each owned fleet's
+// database and the machine's, and lets the lock go. It returns nil after a
+// clean stop, ErrRunning when another engine holds the lock, before
+// anything opens, and the refusal when the workers or Skein Web can't run,
+// the machine's database or the list can't be read, or the door could not
+// open, before it listens.
 func Run(ctx context.Context, c Config) (err error) {
-	if w := c.Workers; w.Program != "" && (!filepath.IsAbs(w.Program) || w.Every <= 0 || w.Again <= 0) {
-		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.Program, w.Every, w.Again)
+	if err := runnable(c); err != nil {
+		return err
 	}
 	if c.Lock != "" {
 		held, herr := hold(c.Lock)
@@ -98,6 +106,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
+	fl.traces = c.Traces
 	fl.decide, fl.host = c.Decide, c.Machine
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
@@ -127,7 +136,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
-	ended := runWorkers(wctx, c, fl)
+	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
@@ -135,7 +144,37 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
-	return errors.Join(err, <-ended)
+	return errors.Join(err, <-ended, <-served)
+}
+
+// runnable refuses c's fleets' workers or Skein Web where either has a
+// program that can't run: no full path, or a pause of zero; and Skein Web
+// with no entry to run as.
+func runnable(c Config) error {
+	for _, w := range []struct {
+		what string
+		w    spec.Workers
+	}{{"a fleet's worker", c.Workers}, {"Skein Web", c.Web}} {
+		if p := w.w; p.Program != "" && (!filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
+			return fmt.Errorf("%s can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.what, p.Program, p.Every, p.Again)
+		}
+	}
+	if c.Web.Program != "" && c.Web.Fleets == nil {
+		return errors.New("the page can't run: Skein Web names no entry to run as")
+	}
+	return nil
+}
+
+// beside runs w's processes until ctx ends, and is told how they ended:
+// at once, with nothing, where w has no program.
+func beside(ctx context.Context, w spec.Workers) <-chan error {
+	ended := make(chan error, 1)
+	if w.Program == "" {
+		ended <- nil
+		return ended
+	}
+	go func() { ended <- worker.Run(ctx, w) }()
+	return ended
 }
 
 // openDatabases opens the machine's database through c.Databases and hands
@@ -181,18 +220,12 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 // the list as it changes where c has one; the channel gets its end, nil
 // at once where c runs no worker.
 func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
-	ended := make(chan error, 1)
 	w := c.Workers
-	if w.Program == "" {
-		ended <- nil
-		return ended
-	}
 	w.Fleets = fl.Workers
 	if c.List != nil {
 		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
 	}
-	go func() { ended <- worker.Run(ctx, w) }()
-	return ended
+	return beside(ctx, w)
 }
 
 // said is say, or one that says nothing where say is nil.

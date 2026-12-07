@@ -26,9 +26,9 @@ func acmeRoster() string {
 func planFlagRows() []flagRow {
 	file := acmeRoster()
 	return []flagRow{
-		{name: "plan on acme ends failed and counts what it would do", args: []string{"plan", "--file", file}, flags: []string{"--file"},
+		{name: "plan on acme ends failed and counts what it would do", engine: true, args: []string{"plan", "--file", file}, flags: []string{"--file"},
 			code: ending.Code(ending.Failed), stdout: []string{"plan acme: 0 to start, 3 queued"}},
-		{name: "plan --json is schema 1 and ends failed", args: []string{"plan", "--json", "--file", file}, flags: []string{"--json"},
+		{name: "plan --json is schema 1 and ends failed", engine: true, args: []string{"plan", "--json", "--file", file}, flags: []string{"--json"},
 			code: ending.Code(ending.Failed), stdout: []string{`"schema": 1`, `"project": "acme"`}},
 		{name: "plan --capacity with no machine.toml ends not ready", args: []string{"plan", "--capacity", "mini", "--file", file}, flags: []string{"--capacity"},
 			code: ending.Code(ending.NotReady), stderr: []string{"no machine.toml, so no profile to plan for"}},

@@ -10,7 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // netAdapters are the adapters whose calls cross the network: GitHub

@@ -3,6 +3,7 @@
 package store
 
 import (
+	"context"
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
@@ -11,7 +12,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // An event is one row, found by its id: put twice it is still one row and
@@ -166,5 +169,38 @@ func TestAnEventsPayloadIsOneRowOfContentInItsTransaction(t *testing.T) {
 	}
 	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*) FROM content`).Scan(&rows); err != nil || rows != 1 {
 		t.Errorf("content holds %d rows (%v) after a failed event, want the 1 from before", rows, err)
+	}
+}
+
+// The machine's events are rows with no project, written once however often
+// they are put, and a request holding a fleet's event writes none of its.
+//
+// What it costs when this fails: the record of the outside calls is lost or
+// doubled, or a fleet's events turn up in the machine's database.
+func TestTheMachinesEventsAreRowsOfNoFleet(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w, err := OpenMachineWriter(ctx, paths.Dirs{State: isolate.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	one := spec.SpoolEvent{ID: "m1", TS: at0(t), Kind: "skein.edge", Src: "edges", Machine: "box", Data: map[string]any{"op": "up"}}
+	two := one
+	two.ID = "m2"
+	for range 2 {
+		if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{one, two}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	fleets, third := one, one
+	fleets.ID, fleets.Project = "m3", "acme"
+	third.ID = "m4"
+	if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{third, fleets}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("a fleet's event among the machine's: %v, want ErrRefusedRow", err)
+	}
+	var n, fleetless int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*), count(*) FILTER (WHERE project IS NULL) FROM events`).Scan(&n, &fleetless); err != nil || n != 2 || fleetless != 2 {
+		t.Errorf("events holds %d rows, %d with no project (%v), want the 2 put", n, fleetless, err)
 	}
 }
