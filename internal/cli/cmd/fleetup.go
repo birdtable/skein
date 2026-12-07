@@ -41,7 +41,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if o.JSON && !con.DryRun() {
 		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
-	fl, code := openFleetOn(o.File, o.Account)
+	fl, code := upsFleet(o)
 	if fl == nil {
 		return code
 	}
