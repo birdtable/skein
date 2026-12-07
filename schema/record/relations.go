@@ -174,6 +174,7 @@ var PrimaryKeys = map[string][]string{
 	"meta":               {"key"},
 	"minutes":            {"session_id", "minute_at", "model"},
 	"job_takes":          {"source_id", "at_offset"},
+	"notices":            {"project", "ask", "step", "channel", "recipient"},
 	"now_lines":          {"source_id", "at_offset"},
 	"now_work":           {"session_id", "source_id", "at_offset"},
 	"outcomes":           {"ticket", "at", "kind", "ref"},

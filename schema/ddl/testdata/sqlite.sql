@@ -444,6 +444,25 @@ CREATE TABLE minutes (
   PRIMARY KEY (session_id, minute_at, model)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step INTEGER NOT NULL CHECK (step >= 1),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at INTEGER NOT NULL,
+  sent_at INTEGER,
+  closed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE now_lines (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,

@@ -415,6 +415,25 @@ CREATE TABLE minutes (
   PRIMARY KEY (session_id, minute_at, model)
 );
 
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step BIGINT NOT NULL CHECK (step >= 1),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at BIGINT NOT NULL,
+  sent_at BIGINT,
+  closed_at BIGINT,
+  created_at BIGINT NOT NULL,
+  attempts BIGINT NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+);
+
 CREATE TABLE now_lines (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
