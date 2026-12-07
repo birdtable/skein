@@ -15,7 +15,7 @@ import (
 // fake tmux holding the session of every agent the up started.
 func downMachine(t *testing.T) (map[string]string, func(args ...string) string, string) {
 	t.Helper()
-	_, env, run := fleetMachine(t)
+	_, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -144,7 +144,7 @@ func TestDownWithNoUnitOnLinuxSaysSo(t *testing.T) {
 	if goruntime.GOOS != "linux" { //nolint:forbidigo // systemd's user units are Linux's
 		t.Skip("systemd's user units are Linux's; a Linux run holds this row") //nolint:forbidigo // as above
 	}
-	_, env, run := fleetMachine(t)
+	_, env, run := unkeptFleetMachine(t)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}

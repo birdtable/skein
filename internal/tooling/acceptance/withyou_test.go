@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // Through the binary: an ordinary prompt, skein's brief and a
@@ -77,8 +78,8 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "with you since") || !strings.Contains(r.Out(), "until") {
 		t.Errorf("a park by an agent: exit %d:\n%s", r.Code, r.Out())
 	}
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(led), "held note") || !strings.Contains(string(led), `"action":"with-you"`) {
+	led := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(led, "held note") || !strings.Contains(led, `"action":"with-you"`) {
 		t.Errorf("no with-you line in the ledger:\n%s", led)
 	}
 

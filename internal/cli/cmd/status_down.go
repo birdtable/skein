@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -41,5 +41,5 @@ func printEngineDown(ctx context.Context, d paths.Dirs) {
 	con.Log("")
 	con.Info("%s", con.Attn("the Engine is down"))
 	printEach(con.Note, "", s.Lines())
-	con.Info("Start it: skein %s %s", names.Engine, names.Start)
+	con.Info("%s", reasons.StartIt())
 }

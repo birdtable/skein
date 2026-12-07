@@ -130,7 +130,9 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := runWorkers(wctx, c, fl)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
+	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
+	fl.stream.stop()
 	endWorkers()
 	<-scheduled
 	return errors.Join(err, <-ended)

@@ -5,8 +5,22 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// withParkWorker has the fleet's worker apply a park Command sent to door,
+// as the Engine does, and leaves every other Command to door.
+func withParkWorker(t *testing.T, door *fakeDoor, file string) {
+	t.Helper()
+	other := door.applied
+	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
+		if c.Command == names.Park {
+			return doCommand(t.Context(), file, c), true
+		}
+		return other(c)
+	}
+}
 
 // engine stop --park-first parks each agent idle at its prompt before the
 // Engine stops, and a dry run names the park and does neither; an agent
@@ -41,14 +55,22 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			p.session(t, map[string]string{"builder": c.state})
 			noGates(t)
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
+			withParkWorker(t, door, p.file)
 			if c.down {
 				door.upAt = 0
 			}
 			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
 			dryRun(t, c.dry)
 			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, c.park) })
-			if code != c.code || p.closes() != c.closes || len(door.sent) != c.stops || !strings.Contains(out, c.say) {
-				t.Errorf("exit %d, %d closes, %d stops; want %d, %d, %d, saying %q:\n%s", code, p.closes(), len(door.sent), c.code, c.closes, c.stops, c.say, out)
+			parks := 0
+			for _, m := range door.sent {
+				if m.Command == names.Park {
+					parks++
+				}
+			}
+			stops := len(door.sent) - parks
+			if code != c.code || p.closes() != c.closes || parks != c.closes || stops != c.stops || !strings.Contains(out, c.say) {
+				t.Errorf("exit %d, %d closes by %d park Commands, %d stops; want %d, %d, %d, saying %q:\n%s", code, p.closes(), parks, stops, c.code, c.closes, c.stops, c.say, out)
 			}
 			if _, held := heldParked(t); held != (c.closes == 1) {
 				t.Errorf("held parked %v after %d closes", held, p.closes())

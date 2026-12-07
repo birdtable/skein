@@ -21,7 +21,7 @@ func (w *Writer) PutAgentState(ctx context.Context, a spec.AgentState) error {
 	if err := checkAgentState(a); err != nil {
 		return err
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
 		_, err := tx.ExecContext(ctx, `INSERT INTO agent_state
 			(project, agent, machine, state, session_id, launcher, since, seen_at, wake_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -46,7 +46,7 @@ func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, a
 	if at.IsZero() {
 		return fmt.Errorf("a sign of life of %s has no time", agent)
 	}
-	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+	return w.queueTo(ctx, agentStateTable, func(ctx context.Context, tx *sql.Tx) error {
 		r, err := tx.ExecContext(ctx, `UPDATE agent_state SET seen_at = greatest(seen_at, ?)
 			WHERE project = ? AND agent = ? AND machine = ?`, at.UTC(), project, agent, machine)
 		if err != nil {
