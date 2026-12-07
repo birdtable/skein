@@ -1,6 +1,10 @@
 package spec
 
-import transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+import (
+	"errors"
+
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+)
 
 // The paths of a fleet's facts on skein-engine's socket: POST
 // EngineFactsHeldPath asks where the record holds a file (EngineFactsAsk,
@@ -10,6 +14,10 @@ const (
 	EngineFactsHeldPath = "/facts/held"
 	EngineFactsPutPath  = "/facts/put"
 )
+
+// ErrNoFacts is a fleet whose database keeps no facts: it holds no file,
+// and takes none.
+var ErrNoFacts = errors.New("this fleet's database keeps no facts")
 
 // EngineFactsMax is the most bytes a facts put's body may hold: a feeder
 // cuts its puts under it.
