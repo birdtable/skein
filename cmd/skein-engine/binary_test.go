@@ -3,28 +3,58 @@ package main
 import (
 	"bufio"
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
+	"net"
+	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// engine is the program as it is built, compiled once for the package.
-var engine = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
+// program is the program as it is built, compiled once for the package.
+var program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
+
+// listening starts b bare, under a deadline, and waits for its listening
+// line: the running program and its socket's path. A system the program
+// can't start on, with no Unix socket or no cgo, skips the test; any other
+// start that ends before it listens fails it.
+func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	t.Cleanup(cancel)
+	p, err := b.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	first := bufio.NewScanner(p.Stderr())
+	if !first.Scan() || !strings.Contains(first.Text(), "skein-engine: listening at ") {
+		r := p.Wait()
+		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
+			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
+		}
+		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
+	}
+	return p, strings.TrimPrefix(first.Text(), "skein-engine: listening at ")
+}
 
 // built is the program run in a home of t's own, short enough for a socket's
 // path, and that home.
 func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	return engine.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
+	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
 }
 
 // The program as a person runs it, through main and go-console, where the
@@ -45,21 +75,7 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 		t.Errorf("an argument refused made the state folder: %v", err)
 	}
 
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
-	defer cancel()
-	p, err := b.Start(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	first := bufio.NewScanner(p.Stderr())
-	if !first.Scan() || !strings.Contains(first.Text(), "skein-engine: listening at ") {
-		r := p.Wait()
-		if r.Code == 1 && (strings.Contains(r.Stderr, door.ErrNotHere.Error()) || strings.Contains(r.Stderr, "built without cgo")) {
-			t.Skipf("it can't start on this system, and said why: %s", r.Stderr) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
-		}
-		t.Fatalf("a bare start: code %d, and no listening line:\n%s", r.Code, r.Out())
-	}
-	addr := strings.TrimPrefix(first.Text(), "skein-engine: listening at ")
+	p, addr := listening(t, b)
 	if err := p.Interrupt(); err != nil {
 		t.Fatal(err)
 	}
@@ -71,5 +87,77 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 	}
 	if _, err := os.Stat(addr); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the socket outlived the stop: %v", err)
+	}
+}
+
+// up asks the engine at the socket addr whether it is up: the answer's
+// status and the contract it speaks.
+func up(t *testing.T, addr string) (int, spec.EngineUp) {
+	t.Helper()
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	}
+	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	req, err := http.NewRequestWithContext(t.Context(), http.MethodGet, "http://engine"+door.UpPath, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("are you up: %v", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var u spec.EngineUp
+	if err := json.NewDecoder(resp.Body).Decode(&u); err != nil {
+		t.Fatalf("are you up: %v", err)
+	}
+	return resp.StatusCode, u
+}
+
+// One engine runs for a user: the engine's lock in skein's state folder,
+// taken before the machine's database opens or the socket listens. A
+// second skein-engine in the same home is refused before it listens, ends
+// 3, skein's busy, and says which process holds the lock, as the lock's
+// note names it; the first goes on answering "are you up".
+//
+// What it costs when this fails: two engines of one user each own fleets
+// and answer on one socket's path, nobody knows which one a call reached,
+// and the refusal that remains is a database's, naming no engine.
+func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
+	t.Parallel()
+	b, home := built(t)
+	first, addr := listening(t, b)
+	defer func() {
+		if err := first.Interrupt(); err != nil {
+			t.Error(err)
+		}
+		if r := first.Wait(); r.Code != 0 {
+			t.Errorf("the first's stop: code %d:\n%s", r.Code, r.Out())
+		}
+	}()
+
+	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	defer cancel()
+	second, err := b.Start(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	line := bufio.NewScanner(second.Stderr())
+	if line.Scan() && strings.Contains(line.Text(), "listening at") {
+		_ = second.Interrupt()
+		t.Fatalf("a second engine of the same user listens: %s", line.Text())
+	}
+	r := second.Wait()
+	held := filepath.Join(home, "s", "skein", process.LockName)
+	h, _, err := lock.Holder(held + ".note")
+	if err != nil || h.By == 0 {
+		t.Fatalf("the first engine's lock names no holder: %+v %v", h, err)
+	}
+	want := fmt.Sprintf("skein-engine: another skein-engine runs for this user: process %d has held %s since ", h.By, held)
+	if r.Code != 3 || !strings.HasPrefix(r.Stderr, want) {
+		t.Errorf("the second engine: code %d, want 3 and the line %q...:\n%s", r.Code, want, r.Out())
+	}
+	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
+		t.Errorf("the first, after the second was refused: %d %+v", code, u)
 	}
 }

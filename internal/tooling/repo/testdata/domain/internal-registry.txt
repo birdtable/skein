@@ -1,1 +1,0 @@
-internal/registry D2

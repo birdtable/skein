@@ -1,6 +1,7 @@
 package door
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -14,11 +15,13 @@ import (
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
-// with fail when set, and counts the calls that reach it.
+// with fail when set, and counts the calls that reach it. Its fleet acme's
+// rows are rows; any other fleet is not owned.
 type keeper struct {
 	owned []spec.EngineFleet
 	fail  error
 	calls int
+	rows  fleetRows
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
@@ -40,6 +43,41 @@ func (k *keeper) LetGo(name string) ([]spec.EngineFleet, error) {
 }
 
 func (k *keeper) Owned() []spec.EngineFleet { k.calls++; return k.owned }
+
+func (k *keeper) Rows(fleet string) (Rows, error) {
+	k.calls++
+	switch {
+	case k.fail != nil:
+		return nil, k.fail
+	case fleet != "acme":
+		return nil, fmt.Errorf("%q is %w", fleet, ErrNotOwned)
+	}
+	return &k.rows, nil
+}
+
+// fleetRows are a fleet's rows of the test's own: each row put, by agent,
+// and each sign of life of an agent with one, in order.
+type fleetRows struct {
+	put  map[string]spec.AgentState
+	seen []string
+	orch []spec.Orchestrator // each Orchestrator recorded, in order
+}
+
+func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
+	if r.put == nil {
+		r.put = map[string]spec.AgentState{}
+	}
+	r.put[a.Agent] = a
+	return nil
+}
+
+func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {
+	if a, ok := r.put[agent]; !ok || a.Machine != machine {
+		return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
+	}
+	r.seen = append(r.seen, project+" "+machine+" "+agent+" "+at.UTC().Format(time.RFC3339))
+	return nil
+}
 
 // call is h's answer to method on path with body: its status and its body.
 func call(t *testing.T, h http.Handler, method, path, body string) (int, string) {
