@@ -25,7 +25,7 @@ type HostQueued struct {
 }
 
 // HostQueue are a fleet's host_queue rows, as its one writer keeps them.
-type HostQueue interface { //nolint:iface // port: the store implements it and the Host calls it, outside this package
+type HostQueue interface {
 	// HoldStart writes q over the row of its project, machine and agent. A
 	// start held already keeps its Since, and so its turn.
 	HoldStart(ctx context.Context, q HostQueued) error

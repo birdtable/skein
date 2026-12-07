@@ -22,6 +22,7 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
+	heldRows
 	fake.Queue // the fleet's queue; the tests call it one at a time
 	mu         sync.Mutex
 	rows       map[string]spec.AgentState

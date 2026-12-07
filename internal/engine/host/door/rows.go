@@ -45,11 +45,10 @@ type Rows interface {
 	// PutTimer sets one of its timers.
 	spec.QueueRows
 	PutTimer(ctx context.Context, t spec.Timer) error
-	// GivenCopies keeps what the fleet's Host was last given (given.go).
-	spec.GivenCopies
 	// ChainRows reads the fleet's chains and keeps their anchors.
 	ChainRows
-	spec.WaitRecord // the CI waits kept (kept.go)
+	// HostRows are what the fleet's Host keeps there.
+	HostRows
 }
 
 // ChainRows are a fleet's chains, a machine's each, and their anchors.
@@ -61,6 +60,17 @@ type ChainRows interface {
 	// write, and every anchor and gap of machine (anchors.go).
 	spec.AnchorRecord
 	Anchors(ctx context.Context, machine string) ([]spec.AnchorRow, error)
+}
+
+// HostRows are what a fleet's Host keeps in the fleet's database.
+type HostRows interface {
+	// GivenCopies keeps what the Host was last given (given.go).
+	spec.GivenCopies
+	spec.WaitRecord // the CI waits kept (kept.go)
+	// The starts the Host holds, and the Orchestrator's queue rows of them
+	// (hostqueue.go).
+	spec.HostQueue
+	spec.HeldQueue
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.

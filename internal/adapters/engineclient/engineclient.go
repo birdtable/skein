@@ -308,7 +308,8 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath:
 		return true
 	}
 	return false
@@ -316,8 +317,12 @@ func namesAFleet(path string) bool {
 
 // dialErr is err from the socket at addr: spec.ErrEngineDown where
 // nothing listens on it, and otherwise err itself, a permission refused or
-// the context's end among them, naming the socket.
+// the context's end among them, naming the socket. A socket not shown to be
+// the engine's is spec.ErrEngineDown too, with why.
 func dialErr(addr string, err error) error {
+	if errors.Is(err, ErrNotTheEngine) {
+		return fmt.Errorf("%w: %s: %w", spec.ErrEngineDown, addr, err)
+	}
 	if errors.Is(err, ErrNotRunning) {
 		return fmt.Errorf("%w: %s", spec.ErrEngineDown, addr)
 	}
