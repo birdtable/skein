@@ -34,9 +34,9 @@ func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, s
 	path := filepath.Join(state, spec.EngineLockName)
 	for by := time.Now().Add(wait); ; time.Sleep(100 * time.Millisecond) {
 		down := errors.Is(door.Up(ctx), spec.ErrEngineDown)
-		held := false
+		h, held := lock.Held{}, false
 		if down {
-			if _, held, err = lock.Probe(path, path+".note"); err != nil {
+			if h, held, err = lock.Probe(path, path+".note"); err != nil {
 				return a, fmt.Errorf("the Engine answers no more, and whether its process ended can't be read: %w", err)
 			}
 		}
@@ -44,7 +44,7 @@ func Stop(ctx context.Context, door spec.EngineDoor, shown []spec.EngineFleet, s
 		case down && !held:
 			return a, nil
 		case time.Now().After(by) && down:
-			return a, fmt.Errorf("the Engine's process still holds %s %s after it took the stop", path, wait)
+			return a, fmt.Errorf("process %d still holds the Engine's lock %s, %s after the Engine took the stop", h.By, path, wait)
 		case time.Now().After(by):
 			return a, fmt.Errorf("the Engine still answers %s after it took the stop", wait)
 		}
