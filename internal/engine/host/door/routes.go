@@ -77,6 +77,7 @@ func Handler(k Keeper) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	queueRoutes(mux, k)
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)

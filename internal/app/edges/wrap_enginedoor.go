@@ -176,6 +176,29 @@ func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent st
 	})
 }
 
+// PutQueued is spec.EngineRows' PutQueued, recorded.
+func (w engineRowsEdge) PutQueued(ctx context.Context, q spec.Queued) error {
+	return w.r.CallContext(ctx, w.adapter, "queue", q.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutQueued(ctx, q)
+	})
+}
+
+// Queued is spec.EngineRows' Queued, recorded.
+func (w engineRowsEdge) Queued(ctx context.Context, project string) (out []spec.Queued, err error) {
+	err = w.r.CallContext(ctx, w.adapter, "queue-open", project, func() (Sent, error) {
+		out, err = w.rows.Queued(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// PutTimer is spec.EngineRows' PutTimer, recorded.
+func (w engineRowsEdge) PutTimer(ctx context.Context, t spec.Timer) error {
+	return w.r.CallContext(ctx, w.adapter, "timer", t.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutTimer(ctx, t)
+	})
+}
+
 // WrapEngineReads returns a spec.EngineReads that calls reads through r,
 // one edge event per request, its target the fleet it reads, and l, the
 // engine door's row, registered in Linked; it is an error only where

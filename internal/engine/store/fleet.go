@@ -68,14 +68,39 @@ func (w *Writer) Orchestrator(ctx context.Context, project string) (spec.Orchest
 	return o, true, nil
 }
 
-// PutQueued puts q in the fleet's queue at its Seq, in place of what was
-// there.
+// PutQueued writes q as one row of its fleet's queue. A row with a Seq is
+// written at that seq. A row with none is the fleet's open row of its
+// agent's action, the one not done, where there is one, written over in
+// place with its seq and when it was made, and otherwise the fleet's next
+// seq. A row the Host holds stays held: put waiting, it keeps held and the
+// machine of the Host that holds it, since only the Host's hold writes
+// held, and the Orchestrator ends it done. A row put done where none is
+// open writes nothing.
 func (w *Writer) PutQueued(ctx context.Context, q spec.Queued) error {
 	if q.Project == "" {
 		return errNoProject
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO queue
+		was, open, err := openQueued(ctx, tx, q)
+		if err != nil {
+			return err
+		}
+		switch {
+		case q.Seq != 0:
+		case open:
+			q.Seq, q.CreatedAt = was.Seq, was.CreatedAt
+		case q.State == spec.QueueDone:
+			return nil
+		default:
+			if err := tx.QueryRowContext(ctx, `SELECT coalesce(max(seq), 0) + 1 FROM queue WHERE project = ?`,
+				q.Project).Scan(&q.Seq); err != nil {
+				return fmt.Errorf("read %s's next queue seq: %w", q.Project, err)
+			}
+		}
+		if open && was.State == spec.QueueHeld && q.State == spec.QueueWaiting {
+			q.State, q.Machine = spec.QueueHeld, was.Machine
+		}
+		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO queue
 			(project, seq, action, agent, work_item, machine, not_before, state, attempts, created_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			q.Project, q.Seq, q.Action, q.Agent, null(q.WorkItem), null(q.Machine), nullTime(q.NotBefore),
@@ -85,6 +110,30 @@ func (w *Writer) PutQueued(ctx context.Context, q spec.Queued) error {
 		}
 		return nil
 	})
+}
+
+// openQueued is the row q's put writes over, and whether there is one not
+// done: the row at q's Seq, or with none, the oldest row of q's agent's
+// action not done.
+func openQueued(ctx context.Context, tx *sql.Tx, q spec.Queued) (spec.Queued, bool, error) {
+	query, args := `SELECT seq, state, machine, created_at FROM queue WHERE project = ? AND seq = ? AND state <> 'done'`,
+		[]any{q.Project, q.Seq}
+	if q.Seq == 0 {
+		query, args = `SELECT seq, state, machine, created_at FROM queue
+			WHERE project = ? AND agent = ? AND action = ? AND state <> 'done' ORDER BY seq LIMIT 1`,
+			[]any{q.Project, q.Agent, q.Action}
+	}
+	var was spec.Queued
+	var machine sql.NullString
+	err := tx.QueryRowContext(ctx, query, args...).Scan(&was.Seq, &was.State, &machine, &was.CreatedAt)
+	if errors.Is(err, sql.ErrNoRows) {
+		return spec.Queued{}, false, nil
+	}
+	if err != nil {
+		return spec.Queued{}, false, fmt.Errorf("read %s's queue: %w", q.Project, err)
+	}
+	was.Machine = machine.String
+	return was, true, nil
 }
 
 // Queued is what the fleet still has to do: its queue's rows not done, in

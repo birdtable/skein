@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -66,9 +67,10 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	put  map[string]spec.AgentState
-	seen []string
-	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	fake.Queue // the fleet's queue and timers
+	put        map[string]spec.AgentState
+	seen       []string
+	orch       []spec.Orchestrator // each Orchestrator recorded, in order
 	// ledger is the chain's lines, each "<machine> <seq>"; after them,
 	// fault is LedgerLines' error, once it has sent faultAfter of them.
 	ledger     []string

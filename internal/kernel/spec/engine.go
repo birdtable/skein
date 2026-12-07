@@ -102,12 +102,16 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 // committed it. PutOrchestrator records the one place that orchestrates
 // the fleet, ErrRefusedRow where the record refuses it; PutAgentState
 // writes an agent_state row whole; SeeAgent moves an agent's last seen time
-// forward, and is ErrNoAgentState when the agent has no row on machine. A
-// socket that does not answer is ErrEngineDown.
+// forward, and is ErrNoAgentState when the agent has no row on machine.
+// PutQueued writes one row of the fleet's queue, and Queued reads its rows
+// not done; PutTimer sets one of its timers. A socket that does not answer
+// is ErrEngineDown.
 type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
 	PutOrchestrator(ctx context.Context, o Orchestrator) error
 	PutAgentState(ctx context.Context, a AgentState) error
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+	QueueRows
+	PutTimer(ctx context.Context, t Timer) error
 }
 
 // EngineAgentState puts an agent's agent_state row whole into the fleet of
