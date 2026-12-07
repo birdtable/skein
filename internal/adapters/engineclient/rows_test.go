@@ -31,6 +31,7 @@ type rowsKeeper struct {
 	// head is every machine's chain head; anchors are the rows put.
 	head    spec.Head
 	anchors []spec.AnchorRow
+	events  []spec.EngineEvent
 }
 
 // AnchorState is head and the newest row of machine.

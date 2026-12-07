@@ -1,7 +1,8 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it
 // asks "are you up", asks the engine to own a fleet and to let one go,
 // sends a fleet's rows, its Orchestrator, an agent's state and its sign of
-// life, counts its agents' sends and keeps their CI waits (kept.go), each
+// life, sends its events (events.go), counts its agents' sends and keeps
+// their CI waits (kept.go), each
 // one request of kernel/spec's messages, carrying the contract
 // version, and waits for the socket after a start. It dials through a
 // LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
@@ -21,9 +22,11 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -59,7 +62,7 @@ func AtSocket(state string) Client {
 // New is the client of the socket at addr, reached through d.
 func New(addr string, d LocalDialer) Client {
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return d.Local(ctx, addr) }
-	return Client{Addr: addr, dial: d, http: &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}}
+	return Client{Addr: addr, dial: d, http: &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}}}
 }
 
 // Await waits, until by, for the socket to take a call, then asks Up.
@@ -165,45 +168,52 @@ func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFlee
 // call sends one request and decodes a 200's answer into out; any other
 // status is the engine's refusal.
 func (c Client) call(ctx context.Context, method, path string, body []byte, out any) error {
+	_, err := c.exchange(ctx, method, path, body, 0, map[int]any{http.StatusOK: out})
+	return err
+}
+
+// exchange sends one request, held open up to wait past Timeout, and
+// decodes the answer into outs' value for its status, which it returns; a
+// status outs does not name is the engine's refusal. A status whose value
+// is nil carries no message.
+func (c Client) exchange(ctx context.Context, method, path string, body []byte, wait time.Duration, outs map[int]any) (int, error) {
+	ctx, cancel := context.WithTimeout(ctx, Timeout+wait)
+	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
-		return err
+		return 0, err
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
 	resp, err := c.http.Do(req)
 	if err != nil {
-		return c.dialErr(err)
+		return 0, c.dialErr(err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
-	if resp.StatusCode != http.StatusOK {
-		return refusal(resp, method, path)
-	}
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
+	out, ok := outs[resp.StatusCode]
+	switch {
+	case !ok:
+		return resp.StatusCode, refusal(resp, method, path)
+	case out == nil:
+		return resp.StatusCode, nil
+	}
 	if err := dec.Decode(out); err != nil {
-		return fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+		return resp.StatusCode, fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
 	}
-	return nil
+	return resp.StatusCode, nil
 }
 
-// namesAFleet is whether a 404 at path can only mean the engine does not
-// own the fleet the request names.
-func namesAFleet(path string) bool {
-	switch path {
-	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
-		return true
-	}
-	return false
-}
-
-// refusal is resp, the engine's answer to method on path that is not 200,
-// as its error: the refusal in the engine's words, ErrEngineNotOwned,
-// ErrNoAgentState or ErrRefusedRow where it is one of them.
+// refusal is the engine's refusal of path, in its words, as the error the
+// caller tells apart where it names one.
 func refusal(resp *http.Response, method, path string) error {
 	var r spec.EngineRefusal
 	if err := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer)).Decode(&r); err != nil || r.Error == "" {
-		return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
+		r.Error = fmt.Sprintf("it answered %s %s with %s", method, path, resp.Status)
+		if path != spec.EngineApplyPath {
+			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
+		}
 	}
 	switch {
 	case namesAFleet(path) && resp.StatusCode == http.StatusNotFound:
@@ -212,8 +222,20 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 	case resp.StatusCode == http.StatusBadRequest && strings.Contains(r.Error, spec.ErrRefusedRow.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
+	case path == spec.EngineApplyPath && resp.StatusCode != http.StatusBadRequest:
+		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
+}
+
+// namesAFleet is whether a 404 at path can only mean the engine does not
+// own the fleet the request names.
+func namesAFleet(path string) bool {
+	switch path {
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+		return true
+	}
+	return false
 }
 
 // dialErr is err from the socket: spec.ErrEngineDown where nothing
@@ -226,10 +248,11 @@ func (c Client) dialErr(err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's.
+// contract refuses an answer of another contract than this binary's, as the
+// engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.ContractVersion {
-		return fmt.Errorf("skein-engine speaks contract %d, and this skein speaks %d: run the skein-engine beside this skein", got, spec.ContractVersion)
+		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(got)))
 	}
 	return nil
 }

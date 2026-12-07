@@ -210,6 +210,7 @@ terminal and it offers them.
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
 | `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; stops no agent |
+| `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -494,6 +495,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
   names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
   and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+- **The Engine coming back.** The service manager starts the Engine again when it dies, and
+  leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
+  is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
+  `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
+  writes both into an installed unit.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless

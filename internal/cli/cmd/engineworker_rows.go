@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -23,7 +24,7 @@ var EngineRows func(state string) spec.EngineRows //nolint:gochecknoglobals // t
 
 // workerRows is the sender of the rows of fl, the Engine's worker's fleet,
 // nil where none is wired.
-func workerRows(fl *crew) *agentrows.Sender {
+func workerRows(fl *crew) loop.RowSender {
 	if EngineRows == nil {
 		return nil
 	}
@@ -41,11 +42,11 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			return
 		}
 		if ctx.Err() == nil {
-			failed := anchoring.Fleet{Record: c.Roster.Anchoring(), Project: c.Roster.Project, Machine: c.Rows.Machine, State: c.Dirs.State, Now: c.Now}.Run(ctx)
+			failed := anchoring.Fleet{Record: c.Roster.Anchoring(), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
 			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
 		if err == nil {
-			failed := c.Rows.Round(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher))
+			failed := c.Rows.Round(ctx, c.Now(), loop.Sights(c.Agents, c.World.Observed, c.Roster.Launcher))
 			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's agent state, which the next round sends again: %s", "the Engine is sent the agent state again")
 		}
 	}

@@ -231,3 +231,28 @@ func TestTheTestsMembersLeaveTheRepoAndAcceptanceSuitesToTheirOwn(t *testing.T) 
 		t.Errorf("tests does not run internal/a, which the change reaches\n%s", out)
 	}
 }
+
+// task select loads this module's packages and what they import, not every module's
+// (tools/gtaselect.go). A package of ours is reached only from a package of ours while no
+// required module requires skein.
+//
+// What it costs when this fails: a change reaches one of our packages through another module's,
+// and select does not list it.
+func TestNoRequiredModuleRequiresSkein(t *testing.T) {
+	t.Parallel()
+	out, code := isolate.Exec(t, root(t), nil, "", "go", "mod", "graph")
+	if code != 0 {
+		t.Fatalf("go mod graph: exit %d\n%s", code, out)
+	}
+	seen := false
+	for line := range strings.Lines(out) {
+		from, to, _ := strings.Cut(strings.TrimSpace(line), " ")
+		seen = seen || from == mod
+		if to == mod || strings.HasPrefix(to, mod+"@") {
+			t.Errorf("%s requires skein", from)
+		}
+	}
+	if !seen {
+		t.Errorf("go mod graph names no requirement of %s:\n%s", mod, out)
+	}
+}

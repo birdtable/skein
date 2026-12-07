@@ -39,9 +39,7 @@ type Config struct {
 	List spec.FleetList
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns, matched to List at each of its readings, so a fleet
-	// put on the list is owned and one taken off is let go. An empty
-	// Program runs no worker.
+	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.

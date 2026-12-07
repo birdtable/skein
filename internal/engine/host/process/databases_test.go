@@ -82,7 +82,8 @@ func (o *opened) Fleet(_ context.Context, name string) (FleetDatabase, error) {
 	return fleetDB{o: o, name: name, err: o.closeErr}, nil
 }
 
-// The engine opens the machine's database before it listens, a fleet's as
+// The engine opens the machine's database before it listens, and counts a
+// send and keeps a holding of its room there; it opens a fleet's as
 // it owns the fleet, closes a fleet's as it lets it go, and at the stop
 // closes every fleet's database still open, then the machine's.
 //
@@ -132,6 +133,15 @@ func TestTheEngineOpensItsDatabasesAndClosesThemAtTheStop(t *testing.T) {
 		if code := ask(t, addr, spec.EngineSentPath, body, &counted); code != http.StatusOK || counted.Before != want {
 			t.Errorf("send %d: %d %+v, want %d before it", want+1, code, counted, want)
 		}
+	}
+	// and a holding of its room, kept there too
+	hold := fmt.Sprintf(`{"contract":%d,"machine":"box","resource":"login","holder":"hub","amount":1,"since":"2026-01-02T15:04:05Z"}`, c)
+	var room spec.EngineRoom
+	if code := ask(t, addr, spec.EngineHoldRoomPath, hold, &spec.EngineDone{}); code != http.StatusOK {
+		t.Errorf("hold a login: %d", code)
+	}
+	if code := ask(t, addr, spec.EngineRoomHeldPath, fmt.Sprintf(`{"contract":%d,"machine":"box"}`, c), &room); code != http.StatusOK || len(room.Holdings) != 1 {
+		t.Errorf("box's room: %d %+v, want the login", code, room)
 	}
 	cancel()
 	select {
