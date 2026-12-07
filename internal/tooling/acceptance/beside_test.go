@@ -3,7 +3,7 @@ package acceptance
 import (
 	"testing"
 
-	"github.com/birdtable/skein/internal/tooling/enginetest"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // engineBesideSkein puts skein-engine beside the skein t's runs start, as a

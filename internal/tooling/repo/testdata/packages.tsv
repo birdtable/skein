@@ -218,6 +218,7 @@ internal/surfaces/tui/widgets	TUI-9
 internal/surfaces/view/web	HOST-12
 internal/talk	HOST-15
 internal/tooling/acceptance	tooling
+internal/tooling/acceptance/enginetest	tooling
 internal/tooling/acceptance/journey	tooling
 internal/tooling/acceptance/noloss	tooling
 internal/tooling/ask	tooling

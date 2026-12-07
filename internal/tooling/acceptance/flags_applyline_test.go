@@ -10,8 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 const applyLineRoster = `project  = "tidy"
