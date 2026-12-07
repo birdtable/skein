@@ -43,6 +43,7 @@ var registered = map[string]string{
 // a port app/edges has no Wrap for, or a value that calls nothing
 // outside skein. Each is a row of its own.
 var unwrapped = map[string]string{
+	"wire_engineclient.go: engineclient.TracesAt":   "reads the files the engine left in skein's state folder; it calls nothing outside skein",
 	"wire_shim.go: shim.Program":                    "the name the shim's link has on an agent's PATH, a constant that calls nothing",
 	"wire_shim.go: shim.CLI":                        "the forge program's shim (#3586): it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
 	"wire_gitread.go: gitread.RefuseCheckoutConfig": "git.Writer's check of the main clone before a worktree add (#3518), inside the write edges.WrapGitWrite records",
