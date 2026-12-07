@@ -46,6 +46,7 @@ D19	D13	2	async	the bundle's rows
 D20	D12	2	async	`config_compare_v`, `outcome_v`, `cause_v`
 D24	D2	1	sync	a note's sender and receiver, in the chain or a lane (G-522, #1904)
 D24	D10	1	sync	an out-of-chain note counted as one ledger line (G-522, #1904)
+D24	D13	1	sync	a channel's content class, how much of a notice it carries
 D24	D3	3	async	needs-input, guard and approval events
 D24	D6	3	async	needs-input, guard and approval events
 D24	D9	3	async	needs-input, guard and approval events
