@@ -131,5 +131,9 @@ func (s *Sender) SentAs() string { return s.Machine }
 // fleet's Orchestrator speaking the socket's contract, and a running
 // agent's sign of life sent once a minute.
 func New(rows spec.EngineRows, project string) *Sender {
-	return &Sender{Rows: rows, Project: project, Machine: spool.LocalMachine(), Protocol: spec.ContractVersion, Every: time.Minute}
+	return &Sender{Rows: rows, Project: project, Machine: Machine(), Protocol: spec.ContractVersion, Every: time.Minute}
 }
+
+// Machine is the name this machine's rows and given copies go under, the
+// one its ledger chain has.
+func Machine() string { return spool.LocalMachine() }
