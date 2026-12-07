@@ -5,9 +5,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,11 +19,27 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// offline is the database's configuration as it opens, before any
-// connection: extensions are neither downloaded nor loaded on first use,
-// and lock_configuration refuses every SET after, so no statement turns
-// them back on.
-const offline = "?autoinstall_known_extensions=false&autoload_known_extensions=false&lock_configuration=true"
+// offline is the database's configuration, in this order: the folders it
+// may read and write (the database's own, where it is a file), access to
+// any other file or the network off, extensions neither installed nor
+// loaded (built in or not, by INSTALL, LOAD or on first use, community or
+// core), and lock_configuration last, which refuses every SET after, so no
+// statement turns any of them back on. JSON and Parquet are built into the
+// driver's library, so they read and write inside the folders as before.
+func offline(folders []string) []string {
+	quoted := make([]string, len(folders))
+	for i, f := range folders {
+		quoted[i] = "'" + strings.ReplaceAll(f, "'", "''") + "'"
+	}
+	return []string{
+		"SET allowed_directories = [" + strings.Join(quoted, ", ") + "]",
+		"SET enable_external_access = false",
+		"SET autoinstall_known_extensions = false",
+		"SET autoload_known_extensions = false",
+		"SET allow_community_extensions = false",
+		"SET lock_configuration = true",
+	}
+}
 
 // schema is the record's tables. seq keeps the order the store was given
 // rows in, which Query answers in and pages by.
@@ -70,7 +88,7 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	db, err := connect(path)
+	db, err := connect(ctx, path)
 	if err != nil {
 		return nil, err
 	}
@@ -85,14 +103,43 @@ func Open(ctx context.Context, path string) (*Store, error) {
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
-// connect opens the database at path under offline, "" one in memory.
-func connect(path string) (*sql.DB, error) {
-	// The driver reads its configuration from after a ? in the path, as a
-	// URL's query.
+// connect opens the database at path under offline, "" one in memory,
+// which may read and write no file. The configuration is the database's, not
+// a connection's: the first connection sets it and locks it, and each one
+// after finds it locked and leaves it as it is.
+func connect(ctx context.Context, path string) (*sql.DB, error) {
+	// The driver reads a configuration from after a ? in the path, as a URL's
+	// query: this one is set by SET alone.
 	if strings.ContainsAny(path, "?#") {
 		return nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}
-	c, err := duckdb.NewConnector(path+offline, nil)
+	var folders []string
+	if path != "" {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, fmt.Errorf("open the database at %q: %w", path, err)
+		}
+		// DuckDB checks the folders before it resolves a relative path, so
+		// they are absolute.
+		path, folders = abs, []string{filepath.Dir(abs)}
+	}
+	set := offline(folders)
+	// Each connection the pool opens later runs this too, after the caller
+	// may be gone: its context is the caller's, never cancelled.
+	ctx = context.WithoutCancel(ctx)
+	c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
+		for i, q := range set {
+			if _, err := c.ExecContext(ctx, q, nil); err != nil {
+				// Only the first connection's configuration ends in the lock,
+				// so a lock found at the first SET is that one's, whole.
+				if i == 0 && strings.Contains(err.Error(), "the configuration has been locked") {
+					return nil
+				}
+				return fmt.Errorf("configure the database (%s): %w", q, err)
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
