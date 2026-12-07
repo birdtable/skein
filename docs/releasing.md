@@ -33,6 +33,15 @@ script it names must exist, and every asset it lists must be one the release bui
    change file: on the drain the release merges any it finds, and on main it refuses to tag
    while one waits, naming each, as the tag's notes would leave it out.
 
+   **A release candidate**, `vX.Y.Z-rc.N`, is made the same way, with one difference: its
+   batch keeps the change files (changie's `--keep`), so a candidate's entry with files
+   waiting is its entry, and the tag goes ahead. The release's own batch, `task release
+   VERSION=vX.Y.Z`, then takes every change file and removes the candidates' notes
+   (`--remove-prereleases`), so vX.Y.Z's notes hold every change since the last release, and
+   no candidate stays in `CHANGELOG.md`. The release workflow publishes a candidate as a
+   GitHub pre-release, which GitHub never marks latest; its Linux packages are versioned
+   `X.Y.Z~rc.N`, which apt and rpm sort below `X.Y.Z`.
+
    `task release VERSION=vX.Y.Z` on a clean main, the branch or a detached HEAD at
    origin/main, once the drain has landed, is the local way to the tag. It does three things:
    - it runs the release's tiers, `task release-mac`;
@@ -78,7 +87,7 @@ script it names must exist, and every asset it lists must be one the release bui
    `release.yml` by hand (`workflow_dispatch`, naming the tag). Its `verdict` job refuses a tree
    with no green hosted drain proof. Its steps
    (`.github/workflows/release.yml`) are, in order:
-   - **guard:** refuses a tag that is not `vX.Y.Z`, a lightweight tag or a commit not on main
+   - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag or a commit not on main
      (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
      changie's latest;
    - **verdict:** runs no test again: the tag's tree was proved once, by its drain. It asks for

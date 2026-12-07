@@ -168,7 +168,9 @@ tag reaches is `v0.0.0-<commit>`.
 `task release VERSION=vX.Y.Z` refuses anything but a clean main: the branch, or a detached HEAD
 at the commit origin/main holds after a fetch; any other commit is refused, naming what main is.
 Without VERSION it takes
-[changie](https://changie.dev)'s next patch. Every change to the program skein ships carries a
+[changie](https://changie.dev)'s next patch. A release candidate, `vX.Y.Z-rc.N`, batches keeping
+the change files, so vX.Y.Z's own batch takes them all and drops the candidates' notes, and is
+published as a GitHub pre-release (docs/releasing.md). Every change to the program skein ships carries a
 change file in plain words under `.changes/unreleased` (`changie new`), or a line of reason in
 `.changes/none/<ticket>.md` where a person running skein would notice nothing; a test in
 `internal/tooling/repo` holds a branch to it (#3457). Without the version's CHANGELOG entry,
@@ -214,7 +216,7 @@ on every package run on a pull request's label (`ci:os`, `ci:race-all`, `ci:full
 secrets and the release dry run, which reports and never holds. `public-text.yml` is the org's
 check of what a pull request publishes. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
-not `vX.Y.Z`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
+not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
 `skein-engine`, with cgo, on each system's own runner (`task release-engine`: Linux on ubuntu for
