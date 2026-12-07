@@ -1,0 +1,3 @@
+body: |-
+  - skein-engine says what it does when run. Given an argument it says it takes none and ends 2, and run bare it says where it listens, and that it stopped when it is signalled.
+time: 2026-12-07T06:54:06.000000+01:00
