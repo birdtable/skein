@@ -19,6 +19,6 @@ type EngineEvent struct {
 // finds by its id, so an event sent again changes nothing. A socket that
 // does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned, and an event the record refuses ErrRefusedRow.
-type EngineEvents interface { //nolint:iface // port: the engine's client implements it and the writers of events call it, outside this package
+type EngineEvents interface {
 	PutEvent(ctx context.Context, e SpoolEvent, payload []byte) error
 }
