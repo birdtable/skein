@@ -122,7 +122,7 @@
 1 internal/app/lifecycle/launch_check_test.go
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
-4 internal/app/observe/hooks_test.go
+2 internal/app/observe/hooks_test.go
 2 internal/app/observe/resume_unread_test.go
 1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
@@ -367,7 +367,7 @@
 3 internal/view/read/homes_test.go
 1 internal/view/read/kinds_test.go
 2 internal/view/read/machinefile_test.go
-2 internal/view/read/past_test.go
+1 internal/view/read/past_test.go
 4 internal/view/read/read_test.go
 1 internal/view/read/runlogs_test.go
 1 internal/view/read/start_test.go
