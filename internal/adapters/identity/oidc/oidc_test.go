@@ -15,7 +15,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/go-jose/go-jose/v4"
+	"github.com/coreos/go-oidc/v3/oidc"
+	"github.com/coreos/go-oidc/v3/oidc/oidctest"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -64,21 +65,28 @@ func newIssuer(t *testing.T, device bool) *issuer {
 		t.Fatal(err)
 	}
 	is := &issuer{key: key, device: device, idToken: func(is *issuer) string { return is.sign(t, is.claims(clientID, time.Hour)) }}
+	// go-oidc's own test server serves the discovery document and the
+	// keys; the device flow's two endpoints are this test's, around it.
+	base := &oidctest.Server{PublicKeys: []oidctest.PublicKey{{PublicKey: key.Public(), KeyID: keyID, Algorithm: oidc.RS256}}}
 	mux := http.NewServeMux()
+	mux.Handle("/", base)
 	is.srv = httptest.NewServer(mux)
 	t.Cleanup(is.srv.Close)
-	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, _ *http.Request) {
-		doc := map[string]any{
-			"issuer": is.srv.URL, "authorization_endpoint": is.srv.URL + "/auth", "token_endpoint": is.srv.URL + "/token",
-			"jwks_uri": is.srv.URL + "/keys", "id_token_signing_alg_values_supported": []string{"RS256"},
+	base.SetIssuer(is.srv.URL)
+	mux.HandleFunc("GET /.well-known/openid-configuration", func(w http.ResponseWriter, r *http.Request) {
+		if !is.device {
+			base.ServeHTTP(w, r)
+			return
 		}
-		if is.device {
-			doc["device_authorization_endpoint"] = is.srv.URL + "/device"
+		rec := httptest.NewRecorder()
+		base.ServeHTTP(rec, r)
+		var doc map[string]any
+		if err := json.Unmarshal(rec.Body.Bytes(), &doc); err != nil {
+			reply(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+			return
 		}
+		doc["device_authorization_endpoint"] = is.srv.URL + "/device" // oidctest's document names no device flow
 		reply(w, http.StatusOK, doc)
-	})
-	mux.HandleFunc("GET /keys", func(w http.ResponseWriter, _ *http.Request) {
-		reply(w, http.StatusOK, jose.JSONWebKeySet{Keys: []jose.JSONWebKey{{Key: &key.PublicKey, KeyID: "k1", Algorithm: string(jose.RS256), Use: "sig"}}})
 	})
 	mux.HandleFunc("POST /device", func(w http.ResponseWriter, _ *http.Request) {
 		reply(w, http.StatusOK, map[string]any{"device_code": "dc-1", "user_code": "WDJB-MJHT", "verification_uri": is.srv.URL + "/activate", "expires_in": 60, "interval": 1})
@@ -117,26 +125,18 @@ func (is *issuer) sign(t *testing.T, claims map[string]any) string {
 	return signWith(t, is.key, claims)
 }
 
-// signWith is claims as a JWT key signed, under the key id k1.
+// keyID is the issuer's signing key's id.
+const keyID = "k1"
+
+// signWith is claims as an ID token key signed under keyID, by go-oidc's
+// oidctest.
 func signWith(t *testing.T, key *rsa.PrivateKey, claims map[string]any) string {
 	t.Helper()
-	signer, err := jose.NewSigner(jose.SigningKey{Algorithm: jose.RS256, Key: jose.JSONWebKey{Key: key, KeyID: "k1"}}, (&jose.SignerOptions{}).WithType("JWT"))
-	if err != nil {
-		t.Fatal(err)
-	}
 	payload, err := json.Marshal(claims)
 	if err != nil {
 		t.Fatal(err)
 	}
-	obj, err := signer.Sign(payload)
-	if err != nil {
-		t.Fatal(err)
-	}
-	s, err := obj.CompactSerialize()
-	if err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return oidctest.SignIDToken(key, keyID, oidc.RS256, string(payload))
 }
 
 // teller records what DeviceSignIn tells the person.
