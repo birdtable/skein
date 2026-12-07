@@ -20,7 +20,7 @@ const packagesFile = "internal/tooling/repo/testdata/packages.tsv"
 const packagesHeader = "folder\tdomain"
 
 // noDomain is the ids of a package that is no domain's.
-var noDomain = []string{"contract", "tooling", "wiring"}
+func noDomain() []string { return []string{"contract", "tooling", "wiring"} }
 
 // parsePackages reads the table's text against the catalogue: folder to id, and each fault of its
 // shape. A row is whole only when it has the two columns, its folder is new and sorts after the one
@@ -30,7 +30,7 @@ func parsePackages(text string, catalogue []catalogueRow) (map[string]string, []
 	if lines[0] != packagesHeader {
 		return nil, []string{fmt.Sprintf("the first line is %q, want %q", lines[0], packagesHeader)}
 	}
-	ids := slices.Clone(noDomain)
+	ids := noDomain()
 	for _, d := range catalogue {
 		if len(d.mergedInto) == 0 {
 			ids = append(ids, d.id)
@@ -55,7 +55,7 @@ func parsePackages(text string, catalogue []catalogueRow) (map[string]string, []
 		}
 		last = folder
 		if !slices.Contains(ids, id) {
-			faults = append(faults, fmt.Sprintf("%s: %s names %q, which is no domain of %s and none of %s", at, folder, id, catalogueFile, strings.Join(noDomain, ", ")))
+			faults = append(faults, fmt.Sprintf("%s: %s names %q, which is no domain of %s and none of %s", at, folder, id, catalogueFile, strings.Join(noDomain(), ", ")))
 		}
 		out[folder] = id
 	}

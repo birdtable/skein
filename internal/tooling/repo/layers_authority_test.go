@@ -16,32 +16,36 @@ import (
 )
 
 // policyFolders is what is policy and level.
-var policyFolders = []string{
-	"internal/app/owners", "internal/config", "internal/domain/attribution/contract",
-	"internal/domain/attribution/internal/outcome", "internal/domain/attribution/internal/runs",
-	"internal/domain/authority", "internal/domain/phase", "internal/domain/roster",
-	"internal/facts/configrecord", "internal/facts/roster", "internal/formation", "internal/machine",
-	"internal/phase", "internal/registry",
+func policyFolders() []string {
+	return []string{
+		"internal/app/owners", "internal/config", "internal/domain/attribution/contract",
+		"internal/domain/attribution/internal/outcome", "internal/domain/attribution/internal/runs",
+		"internal/domain/authority", "internal/domain/phase", "internal/domain/roster",
+		"internal/facts/configrecord", "internal/facts/roster", "internal/formation", "internal/machine",
+		"internal/phase", "internal/registry",
+	}
 }
 
 // unknownToPolicy is what policy may not reach, each folder with what it is.
-var unknownToPolicy = map[string]string{
-	"internal/adapters/anchor": "the record", "internal/app/edges": "the record",
-	"internal/app/jobtake": "the record", "internal/app/runrecord": "the record",
-	"internal/engine/store": "the record", "internal/facts/clirun": "the record",
-	"internal/facts/ledger": "the record", "internal/facts/spool": "the record",
-	"internal/index": "the record", "internal/tooling/acceptance/noloss": "the record",
-	"internal/tooling/differential": "the record", "schema": "the record",
+func unknownToPolicy() map[string]string {
+	return map[string]string{
+		"internal/adapters/anchor": "the record", "internal/app/edges": "the record",
+		"internal/app/jobtake": "the record", "internal/app/runrecord": "the record",
+		"internal/engine/store": "the record", "internal/facts/clirun": "the record",
+		"internal/facts/ledger": "the record", "internal/facts/spool": "the record",
+		"internal/index": "the record", "internal/tooling/acceptance/noloss": "the record",
+		"internal/tooling/differential": "the record", "schema": "the record",
 
-	"internal/adapters/export/otlp": "cost and budgets", "internal/app/usage": "cost and budgets",
-	"internal/domain/attribution/internal/apportion": "cost and budgets",
-	"internal/domain/attribution/internal/cause":     "cost and budgets",
-	"internal/domain/attribution/internal/tokens":    "cost and budgets",
-	"internal/domain/budget":                         "cost and budgets",
+		"internal/adapters/export/otlp": "cost and budgets", "internal/app/usage": "cost and budgets",
+		"internal/domain/attribution/internal/apportion": "cost and budgets",
+		"internal/domain/attribution/internal/cause":     "cost and budgets",
+		"internal/domain/attribution/internal/tokens":    "cost and budgets",
+		"internal/domain/budget":                         "cost and budgets",
 
-	"internal/app/query/shape": "the view", "internal/surfaces/api/write": "the view",
-	"internal/surfaces/tui": "the view", "internal/surfaces/view": "the view",
-	"internal/view": "the view",
+		"internal/app/query/shape": "the view", "internal/surfaces/api/write": "the view",
+		"internal/surfaces/tui": "the view", "internal/surfaces/view": "the view",
+		"internal/view": "the view",
+	}
 }
 
 // folderOf is the folder of folders that rel is or is under, the longest if several, "" for none.
@@ -60,10 +64,10 @@ func folderOf(rel string, folders []string) string {
 // goImports' map, full paths.
 func policyFaults(module string, imports map[string][]string) []string {
 	rel := func(p string) string { return strings.TrimPrefix(p, module+"/") }
-	unknown := slices.Collect(maps.Keys(unknownToPolicy))
+	unknown := slices.Collect(maps.Keys(unknownToPolicy()))
 	var faults []string
 	for pkg := range imports {
-		if folderOf(rel(pkg), policyFolders) == "" {
+		if folderOf(rel(pkg), policyFolders()) == "" {
 			continue
 		}
 		// a walk of what pkg reaches, each package once, keeping how it was reached
@@ -84,7 +88,7 @@ func policyFaults(module string, imports map[string][]string) []string {
 					}
 					slices.Reverse(chain)
 					faults = append(faults, fmt.Sprintf("%s (policy) reaches %s (%s): %s",
-						rel(pkg), rel(imp), unknownToPolicy[f], strings.Join(chain, " -> ")))
+						rel(pkg), rel(imp), unknownToPolicy()[f], strings.Join(chain, " -> ")))
 					continue
 				}
 				queue = append(queue, imp)
@@ -102,10 +106,10 @@ func TestPolicyAndLevelImportNothingOfTheRecordTheCostOrTheView(t *testing.T) {
 	have := map[string]bool{}
 	for pkg := range imports {
 		rel := strings.TrimPrefix(pkg, module+"/")
-		have[folderOf(rel, policyFolders)] = true
-		have[folderOf(rel, slices.Collect(maps.Keys(unknownToPolicy)))] = true
+		have[folderOf(rel, policyFolders())] = true
+		have[folderOf(rel, slices.Collect(maps.Keys(unknownToPolicy())))] = true
 	}
-	for _, f := range slices.Concat(policyFolders, slices.Sorted(maps.Keys(unknownToPolicy))) {
+	for _, f := range slices.Concat(policyFolders(), slices.Sorted(maps.Keys(unknownToPolicy()))) {
 		if !have[f] {
 			t.Errorf("%s holds no package: take it out or name where it went", f)
 		}
