@@ -56,6 +56,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
+	if fl != nil {
+		fl, code = woken(fl) // the plan reads the ledger, which the Engine keeps
+	}
 	if fl == nil {
 		return code
 	}

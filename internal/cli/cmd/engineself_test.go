@@ -3,11 +3,11 @@ package cmd
 import (
 	"errors"
 	"path/filepath"
-	"slices"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -166,20 +166,26 @@ func TestAnEngineWithNoUnitStartsStopsAndGivesWayToItsUnit(t *testing.T) { //nol
 	})
 }
 
-// A stop with the Engine down and not able to be started refuses, not
-// ready, and stops nothing itself; down is what keeps its own round.
+// A stop with the Engine down starts no Engine: it asks for R3's
+// stand-down itself, as before the Engine, and says so; its dry run names
+// an agent mid turn beside what its worktree holds.
 //
-// What it costs when this fails: a person's stop stands an agent down
-// itself beside the Engine's worker.
-func TestAStopWithTheEngineDownRefuses(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable and RunEngine
+// What it costs when this fails: a person can't stop an agent while the
+// Engine will not come up, or a stop starts an Engine to stop something.
+func TestAStopWithTheEngineDownStandsItDownItself(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, Runnable, RunEngine and con.DryRun()
 	p := newProject(t, stopRoster)
 	dryRun(t, false)
 	door := &fakeDoor{applyErr: spec.ErrEngineDown}
 	engineHere(t, door, &fakeEngineUnit{})
-	programHere(t, door, errors.New("exec format error"))
+	ran := programHere(t, door, nil)
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	if code != ending.Code(ending.NotReady) || slices.ContainsFunc(p.fake.Calls, func(c string) bool { return !strings.HasPrefix(c, "list") }) {
-		t.Errorf("a stop with the Engine down: exit %d, launcher calls %v:\n%s", code, p.fake.Calls, out)
+	if code != 0 || len(*ran) != 0 || len(door.sent) != 1 {
+		t.Errorf("a stop with the Engine down: exit %d, programs run %v, Commands sent %d, want its own stop and no Engine:\n%s", code, *ran, len(door.sent), out)
 	}
-	says(t, "the refusal", out, "exec format error", "Start it: skein engine start")
+	says(t, "the stop", out, "the Engine does not answer, so this command stands builder down itself and starts no Engine")
+	dry, _ := capture(t, func() int {
+		dryStop(t.Context(), stopping{Name: "builder", Session: "s1", Dir: isolate.TempDir(t)}, contract.Working.MidTurn())
+		return 0
+	})
+	says(t, "the dry run", dry, "builder to stand down  session s1", "it is mid turn now", "its worktree now")
 }

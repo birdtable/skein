@@ -1,7 +1,7 @@
 // Package enginetest runs a real skein-engine for a suite that drives the
-// real skein: a tool call is refused with no Engine, so a case that makes one,
-// or stops an agent, needs an Engine on its own state folder, and the ledger
-// is the Engine's, so a case that reads what a command recorded needs one too.
+// real skein: a tool call is refused with no Engine and the ledger is the
+// Engine's, so a case that makes a call, stops an agent or reads what a
+// command recorded needs one on its own state folder.
 package enginetest
 
 import (
@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -150,4 +151,37 @@ func Ledger(t *testing.T, env map[string]string, project string) string {
 // client is the Engine's client for env's state folder.
 func client(env map[string]string) engineclient.Client {
 	return engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+}
+
+// quietFor is how long the machine's database must go unwritten before a
+// case may take it as settled: past the 10 s a skein process holds its
+// recorded events before it sends them (spool's batchAge), so the Engine's
+// worker's first round, which up --apply started, has landed.
+const quietFor = 11 * time.Second
+
+// Settled returns once the Engine on env has written nothing to the
+// machine's database for quietFor, so a case that holds a dry run to writing
+// nothing (R1) reads what the run wrote, not the worker's late events. It
+// fails t where the Engine is still writing after a minute.
+func Settled(t *testing.T, env map[string]string) {
+	t.Helper()
+	wal := filepath.Join(env["XDG_STATE_HOME"], "skein", "_machine", "machine.duckdb.wal")
+	mark := func() string {
+		info, err := os.Stat(wal)
+		if err != nil {
+			return "none"
+		}
+		return info.ModTime().String() + " " + strconv.FormatInt(info.Size(), 10)
+	}
+	end := time.Now().Add(time.Minute)
+	last, since := mark(), time.Now()
+	for time.Since(since) < quietFor {
+		if time.Now().After(end) {
+			t.Fatalf("the Engine still writes %s a minute on", wal)
+		}
+		time.Sleep(200 * time.Millisecond)
+		if now := mark(); now != last {
+			last, since = now, time.Now()
+		}
+	}
 }

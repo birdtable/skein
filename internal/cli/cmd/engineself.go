@@ -45,6 +45,20 @@ func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor) error {
 	return nil
 }
 
+// loadedUnit is the label of the Engine's unit where launchd has it
+// installed, the one a start goes through (startIt), and "" otherwise or
+// where it could not be read.
+func loadedUnit(ctx context.Context) string {
+	l := launchd()
+	if !launchdHere || l == nil {
+		return ""
+	}
+	if job, err := l.State(ctx, l.EngineLabel()); err == nil && job.Installed {
+		return l.EngineLabel()
+	}
+	return ""
+}
+
 // startIt starts the Engine through its installed unit, or, with none, the
 // program beside this skein, each said as a change.
 func startIt(ctx context.Context, d paths.Dirs) error {

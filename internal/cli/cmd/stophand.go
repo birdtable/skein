@@ -43,7 +43,8 @@ func tell(outcome, action, reason string) {
 
 // stopHanded is stop's end where the Engine's worker applied it, true; or
 // the hold of a, where held, as stop takes it before its own stand-down,
-// a refusal, true, where the Engine is down and could not be started.
+// false, where the Engine is down and the command stands a down itself,
+// starting no Engine (ownStop).
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
 	door := commandDoor(fl)
@@ -55,7 +56,8 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	case enginecmd.Untaken:
 		return tookNone(err), true
 	case enginecmd.NoWorker:
-		return engineDown(err), true
+		con.Info("%s", con.Note(ownStop(a.Name)))
+		return holdOwn(ctx, fl, a.Name, held), false
 	case enginecmd.NotAnswered:
 		return stopNotAnswered(a.Name, err), true
 	case enginecmd.Done:
@@ -82,7 +84,15 @@ func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, 
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
-	return handUp(ctx, fl, door, c, 1)
+	return hand(ctx, door, fl, c, 1)
+}
+
+// ownStop is the note of a stop of who the command applies itself, where
+// the Engine does not answer. A stop never starts the Engine: with it
+// down, the command asks for R3's stand-down itself, as before the Engine,
+// and its lines go unrecorded, which the ledger says once.
+func ownStop(who string) string {
+	return "the Engine does not answer, so this command stands " + who + " down itself and starts no Engine"
 }
 
 // stopNotAnswered is stop's end where the Engine took a step and did not

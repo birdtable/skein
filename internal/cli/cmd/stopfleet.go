@@ -105,7 +105,7 @@ func StopFleet(o StopOptions) int {
 	}
 	if con.DryRun() {
 		for _, s := range asking {
-			dryStop(ctx, s)
+			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
 		}
 		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
 			plural(len(asking), "agent", "agents"), len(gone)), again))

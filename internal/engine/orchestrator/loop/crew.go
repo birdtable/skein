@@ -40,6 +40,9 @@ type Crew struct {
 	// Unread is the Engine answering with something that could not be read,
 	// as the command said: none of its Commands is handed to it.
 	Unread bool
+	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// the ledger: its plan checks no start until the Engine answers.
+	LedgerLater bool
 	// Releases is plan's and up's crew: their round lifts a stop's hold
 	// before it acts, so a dry run counts the held agent as a start.
 	// send and the rest plan without lifting one. PhaseRead is set once

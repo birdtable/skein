@@ -90,6 +90,9 @@ func Send(o SendOptions) int {
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
 	fl, code := openFleet(d, o.File)
+	if fl != nil {
+		fl, code = woken(fl) // a wake plans, and the plan reads the ledger, which the Engine keeps
+	}
 	if fl == nil {
 		return code
 	}

@@ -55,8 +55,8 @@ func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 }
 
 // teamHanded is the fleet's stop of agents, as t says it, where the
-// Engine answered, or a refusal where it is down and could not be
-// started: its end, and true.
+// Engine answered: its end, and true. false is a stop with the Engine
+// down, which the command applies itself (ownStop).
 func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop, tally *fleetTally) (int, bool) {
 	door := commandDoor(fl)
 	if con.DryRun() || door == nil || act.Load() != nil || len(agents) == 0 {
@@ -68,7 +68,8 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 	case handed == enginecmd.Untaken:
 		return tookNone(err), true
 	case handed == enginecmd.NoWorker:
-		return engineDown(err), true
+		con.Info("%s", con.Note(ownStop("them")))
+		return 0, false
 	case handed == enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

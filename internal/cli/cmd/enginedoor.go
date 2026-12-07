@@ -47,7 +47,7 @@ func startsFleet(o StartOptions) (*crew, int) {
 // ready, where it is down and could not be started, or unread at an apply
 // (R4): applied beside a worker mid round, it would start an agent twice.
 func woken(fl *crew) (*crew, int) {
-	_, unread, down := wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	door, unread, down := wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	if unread && !con.DryRun() {
 		down = errors.New("the Engine's answer could not be read, and an apply goes only through it")
 	}
@@ -55,6 +55,8 @@ func woken(fl *crew) (*crew, int) {
 		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error())))
 	}
 	fl.Unread = unread
+	// a dry run's Engine, down, is one its --apply starts
+	fl.LedgerLater = door == nil && !unread && con.DryRun() && personsDoor(fl.Dirs, fl.Roster.Project) != nil
 	return fl, 0
 }
 
@@ -101,6 +103,10 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 		con.Info("%s", con.Attn("the Engine could not be read, so "+otherwise+": "+err.Error()))
 		return nil, true, nil
 	case con.DryRun():
+		if label := loadedUnit(ctx); label != "" {
+			con.Change("start %s  the Engine, which does not answer on its socket", label)
+			return nil, false, nil
+		}
 		con.Change("start the Engine  it does not answer on its socket, as %s does", names.Expand(names.Tool+" engine {start}"))
 		return nil, false, nil
 	}
