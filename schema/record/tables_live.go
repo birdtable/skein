@@ -9,7 +9,7 @@ package record
 // roster gives it; no table of fleets is kept.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits and machine_room, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers and machine_room, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -92,6 +92,20 @@ func init() {
 			{Name: "since", Type: Time, Note: "when it was asked, or from when a run on the ref counts"},
 			{Name: "until", Type: Time, Note: "when it is given up"},
 			{Name: "created_at", Type: Time, Nullable: true, Note: "when the forge made the run"},
+		},
+	})
+	Register(Table{
+		Name: "host_timers", Kind: Live, PrimaryKey: []string{"project", "machine", "agent", "kind", "ref"},
+		Note: "one timer of the Host on one machine, for one agent there; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "machine", Type: Text, Note: "the machine whose Host keeps it"},
+			{Name: "agent", Type: Text, Note: "the agent it acts on"},
+			{Name: "kind", Type: Text, Check: "kind IN ('wake', 'park_idle', 'ttl', 'deliver_retry', 'crash_pause', 'cut_off_hold')"},
+			{Name: "ref", Type: Text, Note: "tells two timers of one kind apart, a retry's message; '' when unused"},
+			{Name: "fires_at", Type: Time, Note: "when it is due"},
+			{Name: "set_at", Type: Time, Note: "when it was set"},
+			{Name: "attempts", Type: Integer, Default: new("0"), Check: "attempts >= 0", Note: "times it has fired"},
 		},
 	})
 	Register(Table{

@@ -11,10 +11,10 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// The machine's database keeps the sends' contract and a fleet's the
-// waits', the two the files and the fake keep, so what is read from them is
-// what the callers were written against.
-func TestTheDatabasesKeepTheSendAndWaitContracts(t *testing.T) {
+// The machine's database keeps the sends' and the room's contracts and a
+// fleet's the waits', the ones the files and the fake keep, so what is read
+// from them is what the callers were written against.
+func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 	t.Parallel()
 	closed := func(t *testing.T, w *Writer, err error) *Writer {
 		t.Helper()
@@ -31,6 +31,14 @@ func TestTheDatabasesKeepTheSendAndWaitContracts(t *testing.T) {
 	t.Run("sends", func(t *testing.T) {
 		t.Parallel()
 		contract.SendLog(t, func(t *testing.T) spec.SendLog {
+			t.Helper()
+			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+			return closed(t, w, err)
+		})
+	})
+	t.Run("room", func(t *testing.T) {
+		t.Parallel()
+		contract.MachineRoom(t, func(t *testing.T) spec.MachineRoom {
 			t.Helper()
 			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
 			return closed(t, w, err)

@@ -330,6 +330,18 @@ CREATE TABLE given_scopes (
   PRIMARY KEY (project, pattern, external_id)
 );
 
+CREATE TABLE host_timers (
+  project VARCHAR NOT NULL,
+  machine VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('wake', 'park_idle', 'ttl', 'deliver_retry', 'crash_pause', 'cut_off_hold')),
+  ref VARCHAR NOT NULL,
+  fires_at TIMESTAMPTZ NOT NULL,
+  set_at TIMESTAMPTZ NOT NULL,
+  attempts BIGINT DEFAULT 0 NOT NULL CHECK (attempts >= 0),
+  PRIMARY KEY (project, machine, agent, kind, ref)
+);
+
 CREATE TABLE incidents (
   id VARCHAR NOT NULL,
   kind VARCHAR NOT NULL,
