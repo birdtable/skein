@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -39,6 +40,13 @@ type engineDoorEdge struct {
 func (w engineDoorEdge) Up(ctx context.Context) error {
 	return w.r.CallContext(ctx, w.adapter, "up", "", func() (Sent, error) {
 		return Sent{}, w.d.Up(ctx)
+	})
+}
+
+// Await is spec.EngineDoor's Await, recorded.
+func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
+		return Sent{}, w.d.Await(ctx, by)
 	})
 }
 
