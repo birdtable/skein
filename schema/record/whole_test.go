@@ -20,10 +20,11 @@ var twelveTwo = []string{
 }
 
 // auxiliary are the tables the store keeps for itself, apart from 12.2:
-// ten of today's index, job_takes (G-537) and source_precedence.
+// ten of today's index, job_takes (G-537), source_precedence and the
+// store's facts.
 var auxiliary = []string{
 	"backgrounds", "meta", "job_takes", "now_lines", "now_work", "outcomes", "received", "session_totals",
-	"starts", "tool_kinds", "work", "source_precedence",
+	"starts", "tool_kinds", "work", "source_precedence", "facts",
 }
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
