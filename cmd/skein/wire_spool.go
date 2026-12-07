@@ -10,18 +10,36 @@ package main
 import (
 	"os"
 	"strings"
+	"time"
 
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// hookWait is the longest a hook waits for the Engine's event rows.
+const hookWait = 100 * time.Millisecond
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	// The folders are read once here, where the recorder is wired, as
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	recorder.Append = onApply(func(e spool.Event) error { return spool.AppendMachine(d, e) })
-	spool.Register()
+	spec.RegisterEvents(events)
+}
+
+// events is the spool under state with the events only skein-engine's rows
+// hold. A hook waits for the Engine no longer than hookWait, inside its
+// budget.
+func events(state string) spec.EventSource {
+	s := statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: cmd.Engine.List, Reads: cmd.EngineReads}
+	if isHook(os.Args[1:]) {
+		s.Deadline = hookWait
+	}
+	return s
 }
 
 // onApply is write, where the run that is going is applied (the session's DryRun is
