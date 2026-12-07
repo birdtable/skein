@@ -27,6 +27,16 @@ tree_wide='^(go\.(mod|sum)$|tools/|gate/|hooks/|Taskfile\.yml$|\.github/|\.golan
 docs_only='^(docs/|\.changes/)|\.md$'
 has_label() { printf '%s\n' "${LABELS:-}" | tr ',' '\n' | grep -Fxq -- "$1"; }
 
+# A pull request that changes only the workflows and the repo test over them runs nothing, a label
+# or none: the next drain runs them. A drain's and the merge queue's never skip.
+workflows_only='^(\.github/workflows/|internal/tooling/repo/ciworkflows_test\.go$)'
+if [ "$EVENT" = pull_request ] && [[ "${HEAD_REF:-}" != drain-* ]] && [ -n "$files" ] &&
+  ! printf '%s\n' "$files" | grep -Evq "$workflows_only"; then
+  printf '%s\n' skip=true full=false docs=false test=false static=false hookgate=false pkgs= race= 'shards=[]' >>"$out"
+  echo "changes: the workflows and their test alone: nothing runs" >&2
+  exit 0
+fi
+
 full=false
 case "$EVENT" in
 pull_request) ;;
@@ -106,6 +116,7 @@ elif [ "$test" = true ]; then
 fi
 
 {
+  echo "skip=false"
   echo "full=$full"
   echo "docs=$docs"
   echo "test=$test"

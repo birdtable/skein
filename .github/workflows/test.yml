@@ -14,10 +14,13 @@
 #   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
 #   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences), the
 #   docs job, and proof, the one full proof of the merged tree, on ubuntu: vet and build for every
-#   system skein builds, the linked-TMPDIR run and the page's tests in Chromium. A drain is proven
+#   system skein builds, the linked-TMPDIR run and the page's tests in Chromium, in jobs side by
+#   side that the one check proof stands for. A drain is proven
 #   on Linux. When test, static and proof pass on a drain, proved uploads an
 #   artifact named for the tree they tested. That is the landing gate. A job a change does not need
 #   is skipped, which a required check takes as passed.
+#   A pull request, not a drain's, that changes only the workflows and their repo test runs the
+#   changes job and nothing else.
 # - A push to main runs only the cache job, which writes the caches the next drain reads: no test
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
@@ -82,7 +85,7 @@ env:
   SKEIN_ACCEPT_TIMEOUT: 12m
 
 jobs:
-  # Every other job here but cache, verdict, proof, proved and race-all waits on this one, so a
+  # Every other job here but cache, verdict, proof and its parts, proved and race-all waits on this one, so a
   # builder's pull request without ci:full, and a drain still a draft, run nothing: this job is
   # skipped, and they with it.
   # What the change needs run, read against the pull request's base (.github/scripts/changes.sh):
@@ -95,6 +98,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      skip: ${{ steps.what.outputs.skip }}
       full: ${{ steps.what.outputs.full }}
       docs: ${{ steps.what.outputs.docs }}
       test: ${{ steps.what.outputs.test }}
@@ -176,12 +180,18 @@ jobs:
 
   # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
   # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
-  # them runs those under it.
-  race:
+  # them runs those under it. Two jobs share them: the slowest package alone in the first, every
+  # other in the second.
+  race-shard:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' }}
     needs: [changes]
+    name: go test race ${{ matrix.shard }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
     defaults:
       run:
         shell: bash
@@ -204,18 +214,38 @@ jobs:
         env:
           FULL: ${{ needs.changes.outputs.full }}
           RACE: ${{ needs.changes.outputs.race }}
+          SHARD: ${{ matrix.shard }}
         run: |
-          pkgs=()
+          all=()
           if [ "$FULL" = true ]; then
             while read -r p; do
               case "$p" in ''|'#'*) continue;; esac
-              pkgs+=("./$p")
+              all+=("./$p")
             done < gate/race.txt
           else
-            read -r -a pkgs <<<"$RACE"
+            read -r -a all <<<"$RACE"
           fi
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is reached"; exit 0; }
+          pkgs=()
+          for p in ${all[@]+"${all[@]}"}; do
+            case "$p" in ./internal/cli/cmd) in=1;; *) in=2;; esac
+            [ "$in" != "$SHARD" ] || pkgs+=("$p")
+          done
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is reached in this shard"; exit 0; }
           go test -race -count=1 -timeout 20m "${pkgs[@]}"
+
+  # The one check that stands for the race shards: red unless every one succeeded.
+  race:
+    if: ${{ !github.event.repository.private && always() && github.event_name != 'push' && needs.changes.result == 'success' && needs.changes.outputs.test == 'true' }}
+    needs: [changes, race-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every race shard
+        env:
+          RESULTS: ${{ needs.race-shard.result }}
+        run: |
+          echo "race shards: $RESULTS"
+          [ "$RESULTS" = success ] || exit 1
 
   # The one check that stands for the tests: red when a shard or the race run is, skipped when the
   # change needs no test. proved and the branch rules name it, not the shards.
@@ -422,11 +452,49 @@ jobs:
         run: go tool -modfile=tools/task.mod task run IDS=licences
 
   # The one full proof of the merged tree, on a drain's pull request and in the merge queue (and on
-  # ci:full): what test and static leave out.
-  proof:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+  # ci:full): what test and static leave out. Its parts run side by side, and proof stands for them.
+  proof-build:
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
+    name: vet and build ${{ matrix.target }}
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [darwin/amd64, darwin/arm64, linux/amd64, linux/arm64, freebsd/amd64, freebsd/arm64, windows/amd64, windows/arm64]
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - name: vet and build for one system skein builds
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          status=0
+          GOOS=${TARGET%/*} GOARCH=${TARGET#*/} go vet ./... || status=1
+          GOOS=${TARGET%/*} GOARCH=${TARGET#*/} go build -o /dev/null ./cmd/skein || status=1
+          exit "$status"
+
+  # The page's DOM tests in one headless Chromium, at the version e2e/package.json pins. The
+  # browser is restored from the cache job's save, and the install is then nothing to do; the
+  # system libraries it loads are the runner image's own.
+  proof-page:
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     defaults:
       run:
         shell: bash
@@ -444,28 +512,65 @@ jobs:
 
       - uses: ./.github/actions/go-cache
 
-      - name: vet and build for every system skein builds
-        run: |
-          status=0
-          for target in darwin/amd64 darwin/arm64 linux/amd64 linux/arm64 freebsd/amd64 freebsd/arm64 windows/amd64 windows/arm64; do
-            echo "GOOS/GOARCH=$target"
-            GOOS=${target%/*} GOARCH=${target#*/} go vet ./... || status=1
-            GOOS=${target%/*} GOARCH=${target#*/} go build -o /dev/null ./cmd/skein || status=1
-          done
-          exit "$status"
-
-      # The page's DOM tests need the browser at the version e2e/package.json pins, and the system
-      # libraries it loads, which a runner does not hold.
-      - name: Chromium for the page's tests
+      - name: the browser's version
+        id: pw
         run: |
           v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
-          npx --yes "playwright@$v" install --with-deps --only-shell chromium
+          echo "version=$v" >> "$GITHUB_OUTPUT"
 
-      # The linked-TMPDIR run (B-670) and the page's DOM tests in one headless Chromium, each a
-      # member of the gate, judged by task run.
-      - name: linked TMPDIR and the page's tests
-        if: ${{ !cancelled() }}
-        run: go tool -modfile=tools/task.mod task run IDS="linked-tmp page-tests" TESTALL=1 FULL=1 SKEIN_VERIFY=all
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.pw.outputs.version }}
+
+      - name: Chromium for the page's tests
+        env:
+          V: ${{ steps.pw.outputs.version }}
+        run: npx --yes "playwright@$V" install --only-shell chromium
+
+      - name: the page's tests
+        run: go tool -modfile=tools/task.mod task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all
+
+  # The linked-TMPDIR run (B-670), a member of the gate, judged by task run.
+  proof-linked:
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # the gate reads the change against origin/main
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - name: linked TMPDIR
+        run: go tool -modfile=tools/task.mod task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all
+
+  # The one check that stands for the proof: red unless every part succeeded, so a part that was
+  # skipped or cancelled is not green.
+  proof:
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && always() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [changes, proof-build, proof-page, proof-linked]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every part of the proof
+        env:
+          RESULTS: ${{ needs.proof-build.result }} ${{ needs.proof-page.result }} ${{ needs.proof-linked.result }}
+        run: |
+          echo "vet and build, page, linked TMPDIR: $RESULTS"
+          [ "$RESULTS" = "success success success" ] || exit 1
 
   # The record that this tree was proved: an artifact named for the tree, uploaded only from a
   # drain's pull request or the merge queue whose test, static and proof all passed. verdict reads
@@ -543,7 +648,8 @@ jobs:
   # Every package under the race detector, on a drain labelled ci:race-all, or a pull request
   # labelled ci:full.
   race-all:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
+    needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 40
     defaults:
@@ -644,3 +750,20 @@ jobs:
       - uses: ./.github/actions/go-cache
         with:
           save: 'true'
+
+      # The browser proof-page restores.
+      - name: the browser's version
+        id: pw
+        run: |
+          v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Chromium for the page's tests
+        env:
+          V: ${{ steps.pw.outputs.version }}
+        run: npx --yes "playwright@$V" install --only-shell chromium
+
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-shell-${{ steps.pw.outputs.version }}

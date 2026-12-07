@@ -189,18 +189,22 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 	jobs := ciJobs(wf)
 	for job, want := range map[string]string{
-		"changes":  "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)",
-		"test":     "needs.changes.outputs.test == 'true'",
-		"shard":    "needs.changes.outputs.test == 'true'",
-		"race":     "needs.changes.outputs.test == 'true'",
-		"static":   "needs.changes.outputs.static == 'true'",
-		"docs":     "needs.changes.outputs.docs == 'true'",
-		"proof":    "startsWith(github.head_ref, 'drain-')",
-		"proved":   "startsWith(github.head_ref, 'drain-')",
-		"verdict":  "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')",
-		"os":       "'ci:os'",
-		"os-shard": "'ci:os'",
-		"race-all": "'ci:race-all'",
+		"changes":      "contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)",
+		"test":         "needs.changes.outputs.test == 'true'",
+		"shard":        "needs.changes.outputs.test == 'true'",
+		"race":         "needs.changes.outputs.test == 'true'",
+		"race-shard":   "needs.changes.outputs.test == 'true'",
+		"proof-build":  "startsWith(github.head_ref, 'drain-')",
+		"proof-page":   "startsWith(github.head_ref, 'drain-')",
+		"proof-linked": "startsWith(github.head_ref, 'drain-')",
+		"static":       "needs.changes.outputs.static == 'true'",
+		"docs":         "needs.changes.outputs.docs == 'true'",
+		"proof":        "startsWith(github.head_ref, 'drain-')",
+		"proved":       "startsWith(github.head_ref, 'drain-')",
+		"verdict":      "github.event_name == 'push' && startsWith(github.ref, 'refs/tags/')",
+		"os":           "'ci:os'",
+		"os-shard":     "'ci:os'",
+		"race-all":     "'ci:race-all'",
 	} {
 		lines, ok := jobs[job]
 		if !ok {
@@ -220,7 +224,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s runs on more than a label: %s", job, cond)
 		}
 	}
-	for _, job := range []string{"shard", "race", "static", "docs", "os-shard"} {
+	for _, job := range []string{"shard", "race-shard", "static", "docs", "os-shard"} {
 		if ciKey(jobs[job], "needs") != "[changes]" {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
@@ -256,8 +260,29 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if ciKey(jobs["test"], "needs") != "[changes, shard, race, hook-gate]" || !strings.Contains(ciKey(jobs["test"], "if"), "always()") {
 		t.Error("test.yml's test job does not stand for the shards and the race run, whatever they end in")
 	}
-	if race := strings.Join(jobs["race"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
+	if race := strings.Join(jobs["race-shard"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
 		t.Error("test.yml's race job does not run the race list alone under the race detector")
+	}
+	// race and proof stand for their parts as test does: they run when one fails or is cancelled,
+	// and pass on success alone.
+	for job, needs := range map[string]string{"race": "[changes, race-shard]", "proof": "[changes, proof-build, proof-page, proof-linked]"} {
+		if ciKey(jobs[job], "needs") != needs || !strings.Contains(ciKey(jobs[job], "if"), "always()") {
+			t.Errorf("test.yml's job %s does not stand for %s, whatever they end in", job, needs)
+		}
+	}
+	if !strings.Contains(strings.Join(jobs["race"], "\n"), `[ "$RESULTS" = success ] || exit 1`) ||
+		!strings.Contains(strings.Join(jobs["proof"], "\n"), `[ "$RESULTS" = "success success success" ] || exit 1`) {
+		t.Error("test.yml's race or proof passes on something other than every part's success")
+	}
+	// every check the proof ran as one job runs in a part of it
+	for job, want := range map[string]string{
+		"proof-build":  "target: [darwin/amd64, darwin/arm64, linux/amd64, linux/arm64, freebsd/amd64, freebsd/arm64, windows/amd64, windows/arm64]",
+		"proof-page":   "task run IDS=page-tests TESTALL=1 FULL=1 SKEIN_VERIFY=all",
+		"proof-linked": "task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all",
+	} {
+		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {
+			t.Errorf("test.yml's job %s lacks %q", job, want)
+		}
 	}
 	if ciKey(jobs["proved"], "needs") != "[test, static, proof]" {
 		t.Error("test.yml's proved does not wait on test, static and proof")
@@ -771,5 +796,47 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 	}
 	if want := "{{if and .CgoFiles (not .Standard)}}{{.ImportPath}} {{end}}"; format != want {
 		t.Errorf("after go-task's two passes the list's format is %q, want %q", format, want)
+	}
+}
+
+// test.yml's two race shards run, between them, every package the one race job ran, none twice:
+// the job's own script is run for each shard, with a go that only says what it was given.
+//
+// What it costs when this fails: a package of the race list is run by neither shard, and a data
+// race in it reaches main under a green race check.
+func TestTheRaceShardsHoldTheWholeRaceList(t *testing.T) {
+	t.Parallel()
+	_, script, found := strings.Cut(strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["race-shard"], "\n"), "SHARD: ${{ matrix.shard }}\n        run: |\n")
+	if !found {
+		t.Fatal("test.yml's race-shard has no script over its shard")
+	}
+	var list []string
+	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
+		if l = strings.TrimSpace(l); l != "" && !strings.HasPrefix(l, "#") {
+			list = append(list, "./"+l)
+		}
+	}
+	run := func(shard, full, reached string) []string {
+		out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "SHARD=" + shard, "FULL=" + full, "RACE=" + reached}, "",
+			"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\n"+script)
+		if code != 0 {
+			t.Fatalf("race shard %s: exit %d:\n%s", shard, code, out)
+		}
+		return slices.DeleteFunc(strings.Fields(out), func(w string) bool { return !strings.HasPrefix(w, "./") })
+	}
+	for name, c := range map[string]struct {
+		full, reached string
+		want          []string
+	}{
+		"the whole tree": {full: "true", want: list},
+		"a selection":    {full: "false", reached: "./internal/cli/cmd ./internal/index", want: []string{"./internal/cli/cmd", "./internal/index"}},
+		"nothing":        {full: "false"},
+	} {
+		got := append(run("1", c.full, c.reached), run("2", c.full, c.reached)...)
+		slices.Sort(got)
+		want := slices.Sorted(slices.Values(c.want))
+		if !slices.Equal(got, want) {
+			t.Errorf("%s: the two shards run %q, want %q", name, got, want)
+		}
 	}
 }
