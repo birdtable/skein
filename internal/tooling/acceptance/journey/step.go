@@ -3,6 +3,7 @@ package journey
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -295,12 +296,14 @@ func (j *Journey) put(e spool.Event) error {
 // again is the Engine's rows aged as age aged the lines: an Engine never
 // changes a row it holds, so it is stopped, the databases of the fleets the
 // day's events are of removed, and started again on the same state folder,
-// and each event put in again at its age. A day that wrote no event keeps
-// its Engine.
+// and each event put in again at its age. The fleet's database holds its
+// ledger too, so its lines are recorded again first, in order, and read
+// back as they were. A day that wrote no event keeps its Engine.
 func (j *Journey) again() error {
 	if len(j.events) == 0 {
 		return nil
 	}
+	ledger := j.Ledger()
 	j.stop()
 	d := paths.Dirs{State: j.State()}
 	for _, w := range j.events {
@@ -315,6 +318,9 @@ func (j *Journey) again() error {
 		}
 	}
 	j.stop = enginetest.Again(j.owner, j.Dir, j.Env)
+	if err := j.record(ledger); err != nil {
+		return err
+	}
 	for _, w := range j.events {
 		if err := j.put(w.event); err != nil {
 			return err
@@ -331,4 +337,37 @@ func appendTo(path string, line []byte) error {
 	}
 	_, err = f.Write(line)
 	return errors.Join(err, f.Close())
+}
+
+// record writes ledger's lines, as the Engine read them, to the journey's
+// fleet again: each without the place on the chain the Engine gives it, so
+// it seals each onto the same chain, and fails where the ledger then reads
+// other than it did.
+func (j *Journey) record(ledger string) error {
+	ctx, cancel := context.WithTimeout(j.t.Context(), 30*time.Second)
+	defer cancel()
+	c := engineclient.AtSocket(j.State())
+	for _, l := range strings.Split(strings.TrimSpace(ledger), "\n") {
+		if l == "" {
+			continue
+		}
+		members := map[string]json.RawMessage{}
+		if err := json.Unmarshal([]byte(l), &members); err != nil {
+			return fmt.Errorf("a ledger line the Engine sent: %w: %s", err, l)
+		}
+		for _, k := range []string{"seq", "payload_digest", "prev_hash", "hash"} {
+			delete(members, k)
+		}
+		line, err := json.Marshal(members)
+		if err != nil {
+			return err
+		}
+		if err := c.RecordLine(ctx, Project, line); err != nil {
+			return fmt.Errorf("record the ledger again: %w", err)
+		}
+	}
+	if got := j.Ledger(); got != ledger {
+		return fmt.Errorf("the ledger recorded again reads otherwise:\nwas:\n%s\nis:\n%s", ledger, got)
+	}
+	return nil
 }
