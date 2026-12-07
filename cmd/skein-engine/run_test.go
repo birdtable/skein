@@ -114,7 +114,7 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	if !listens(t, said, done) {
 		return
 	}
-	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
+	addr := listeningAt(said.String())
 	resolved, err := filepath.EvalSymlinks(home) // the door answers with its folder's real path
 	if err != nil {
 		t.Fatal(err)
@@ -270,4 +270,12 @@ func stopped(t *testing.T, done <-chan int, said *syncBuffer, addr string) {
 	if _, err := os.Lstat(addr); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the socket is still there: %v", err)
 	}
+}
+
+// listeningAt is the socket in what an engine said: the rest of its
+// "listening at" line alone, as it may say more before this is read.
+func listeningAt(said string) string {
+	_, after, _ := strings.Cut(said, "listening at ")
+	line, _, _ := strings.Cut(after, "\n")
+	return strings.TrimSpace(line)
 }
