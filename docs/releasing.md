@@ -88,7 +88,7 @@ script it names must exist, and every asset it lists must be one the release bui
    - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
      runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
      targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
-     build and once for rebuild, on runners of their own;
+     build and once for rebuild, on hosted runners of their own;
    - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
      joins the engine job's four `skein-engine`s, and makes the archives,
      the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
@@ -96,7 +96,7 @@ script it names must exist, and every asset it lists must be one the release bui
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
      carrying `skein-engine` and each Linux one to being static;
-   - **rebuild:** the same build again, on a runner of its own, with the engine's second pass. Each
+   - **rebuild:** the same build again, on a hosted runner of its own, with the engine's second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`, and `task release-times` before the packages, since the .rpm
      takes LICENSE's and skein-engine's time from disk), so two builds of a tag are the same byte
