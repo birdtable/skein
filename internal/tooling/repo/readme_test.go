@@ -73,8 +73,8 @@ func TestTheREADMEsRosterPassesCheck(t *testing.T) {
 	}
 }
 
-// The README's Permissions section
-// names the rules a night run's setup adds for a lead whose team's run log
+// The Permissions section of docs/configuration.md, where the README's
+// detail lives, names the rules a night run's setup adds for a lead whose team's run log
 // is in another repo's main clone: its folder, git -C on it, and the
 // brace a role card may ask for.
 //
@@ -82,14 +82,14 @@ func TestTheREADMEsRosterPassesCheck(t *testing.T) {
 // every stand-down, with nobody there to answer, as it did in the second
 // live trial.
 func TestTheREADMENamesTheRulesALeadInAnotherRepoNeeds(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "README.md"))
+	b, err := os.ReadFile(filepath.Join("..", "..", "..", "docs", "configuration.md"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	s := string(b)
 	i := strings.Index(s, "\n## Permissions\n")
 	if i < 0 {
-		t.Fatal("the README has no Permissions section")
+		t.Fatal("docs/configuration.md has no Permissions section")
 	}
 	sec := s[i+1:]
 	if j := strings.Index(sec[3:], "\n## "); j >= 0 {
