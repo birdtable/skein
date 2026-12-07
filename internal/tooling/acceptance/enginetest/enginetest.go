@@ -8,7 +8,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -106,7 +106,7 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if m := viewAddrLine.FindSubmatch(was); m != nil {
 		return string(m[1])
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	l, err := listen.Listen(ctx, "127.0.0.1:0", listen.LoopbackOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
