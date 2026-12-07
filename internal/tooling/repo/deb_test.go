@@ -25,7 +25,8 @@ func nfpmsStanza(cfg string) string {
 
 // debContentsFaults is what a package built from cfg would get wrong: not a deb and an rpm, not
 // for both Linux arches (the build's goarch, which nfpm packages once each), a file other than
-// /usr/bin/skein, /usr/bin/skein-hook and the licence, or anything under /etc or /lib/systemd.
+// /usr/bin/skein, /usr/bin/skein-hook, /usr/bin/skein-engine and the licence, or anything under
+// /etc or /lib/systemd.
 func debContentsFaults(cfg string) []string {
 	st := nfpmsStanza(cfg)
 	if st == "" {
@@ -43,21 +44,21 @@ func debContentsFaults(cfg string) []string {
 			out = append(out, "the skein build is not for linux on amd64 and arm64, so the packages are not")
 		}
 	}
-	dsts := map[string]bool{"/usr/bin/skein-hook": false}
+	dsts := map[string]bool{"/usr/bin/skein-hook": false, "/usr/bin/skein-engine": false}
 	for _, m := range regexp.MustCompile(`dst:\s*([^,}\s]+)`).FindAllStringSubmatch(st, -1) {
 		d := m[1]
 		switch {
 		case strings.HasPrefix(d, "/etc") || strings.HasPrefix(d, "/lib/systemd") || strings.HasPrefix(d, "/usr/lib/systemd"):
 			out = append(out, "nfpms puts "+d+" in the package: no unit or config, skein setup writes the user's (R6)")
-		case d == "/usr/bin/skein-hook":
+		case d == "/usr/bin/skein-hook" || d == "/usr/bin/skein-engine":
 			dsts[d] = true
 		case d == "/usr/share/doc/skein/LICENSE":
 			dsts[d] = true
 		default:
-			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook and the licence")
+			out = append(out, "nfpms puts "+d+" in the package, which holds only skein, skein-hook, skein-engine and the licence")
 		}
 	}
-	for _, want := range []string{"/usr/bin/skein-hook", "/usr/share/doc/skein/LICENSE"} {
+	for _, want := range []string{"/usr/bin/skein-hook", "/usr/bin/skein-engine", "/usr/share/doc/skein/LICENSE"} {
 		if !dsts[want] {
 			out = append(out, "nfpms does not put "+want+" in the package")
 		}
@@ -68,10 +69,11 @@ func debContentsFaults(cfg string) []string {
 	return out
 }
 
-// #2746: the release's Linux packages hold skein, skein-hook and the licence, for amd64 and arm64
-// in both formats, and no unit file or anything under /etc (R6). This holds the config as data;
-// that the built deb lists exactly these is what the release tier's snapshot proves. The plants: a
-// systemd unit added to the contents, the rpm taken out, and a config file under /etc.
+// #2746: the release's Linux packages hold skein, skein-hook, skein-engine and the licence, for
+// amd64 and arm64 in both formats, and no unit file or anything under /etc (R6). This holds the
+// config as data; that the built packages carry skein-engine is what task release-carries holds in
+// the release and its dry run. The plants: a systemd unit added to the contents, the rpm taken out,
+// a config file under /etc, the licence taken out, and skein-engine taken out.
 //
 // What it costs when this fails: a package installs a unit or a config as root, or leaves out the
 // hook binary or the licence a download must carry.
@@ -96,4 +98,6 @@ func TestDebContents(t *testing.T) {
 	plant("a config under /etc", unit, unit+"      - {src: skein.toml, dst: /etc/skein/skein.toml}\n", "/etc/skein")
 	plant("no rpm", "formats: [deb, rpm]", "formats: [deb]", "not deb and rpm")
 	plant("no licence", unit, "", "LICENSE")
+	engine := "      - {src: '.tools/engine/linux_{{ .Arch }}/skein-engine', dst: /usr/bin/skein-engine, file_info: {mode: 0755}}\n"
+	plant("no skein-engine", engine, "", "/usr/bin/skein-engine")
 }

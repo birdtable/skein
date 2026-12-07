@@ -38,8 +38,9 @@ mv ./skein ~/.local/bin/
 skein version
 ```
 
-The binaries are not signed or notarised; [docs/releasing.md](docs/releasing.md) says what a
-release holds and how it is made.
+Each archive also carries `skein-engine`, built with cgo for DuckDB's library. On macOS it needs
+macOS 15.0 or later; on Linux it is statically linked. The binaries are not signed or notarised;
+[docs/releasing.md](docs/releasing.md) says what a release holds and how it is made.
 
 Or build it from source with Go 1.27 or later:
 
@@ -417,7 +418,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## Systems
 
-macOS and Linux. Windows is not supported. The launchd agent is macOS only.
+macOS and Linux. Windows is not supported. The launchd agent is macOS only. A release's
+`skein-engine` needs macOS 15.0 or later.
 
 ## Stability
 

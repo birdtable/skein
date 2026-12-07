@@ -818,23 +818,30 @@ tasks:
         sh: >-
           c=$(git rev-parse --short=7 HEAD) && { git diff --quiet -- site internal/surfaces/view/web 2>/dev/null && echo "$c" || echo "$c+changes"; }
     cmds: ['{{.GATE}} parity-stamp write {{.COMPARISONS}} {{shellQuote .COMMIT}}']
+  # Each of the two programs a release carries, on each target: skein as it is built, without cgo,
+  # and skein-engine with cgo, as task release-engine builds it, so go-licenses reads the files that
+  # link DuckDB's library once the engine reaches them. What that library holds of other projects
+  # no module shows, so tools/notices-duckdb.txt, DuckDB's own licence files at the version go.mod
+  # links, is appended.
   licences:
-    desc: The licences of every module the binary links, on each target, against the list, and THIRD_PARTY_NOTICES
+    desc: The licences of every module skein and skein-engine link, on each target, against the list, and THIRD_PARTY_NOTICES
     vars:
       GOLICENSES: {sh: 'go -C {{.ROOT}} tool -n -modfile=tools/go-licenses.mod go-licenses'}
       ALLOWED: '{{default "Apache-2.0,MIT,BSD-2-Clause,BSD-3-Clause,ISC" .LICENCES_ALLOWED}}'
       TARGETS: darwin/amd64 darwin/arm64 linux/amd64 linux/arm64
+      PROGRAMS: CGO_ENABLED=0:./cmd/skein CGO_ENABLED=1:./cmd/skein-engine
     cmds:
       - task: member
         vars:
           ID: licences
           CMD: >-
-            {{range $t := splitArgs .TARGETS}}{{$o := splitList "/" $t}}{{$f := print $.OUT "/licences-" (index $o 0) "-" (index $o 1)}}{{$e := print
-            "GOOS=" (index $o 0) " GOARCH=" (index $o 1)}}{ {{$e}} {{$.GOLICENSES}} check ./cmd/skein --allowed_licenses={{$.ALLOWED}} --ignore github.com/birdtable ||
-            { echo "licences: a module the binary links on {{$t}} holds a licence off the list ({{$.ALLOWED}}), named above"; false; }; } &&
-            {{$e}} {{$.GOLICENSES}} report ./cmd/skein --ignore github.com/birdtable --template tools/notices.tpl > {{$f}} &&
-            {{$e}} {{$.GOLICENSES}} report ./cmd/skein --ignore github.com/birdtable --template tools/notices-files.tpl > {{$f}}.files &&
-            {{end}}{{.G}} notices {{.OUT}} {{.TARGETS}}
+            {{range $t := splitArgs .TARGETS}}{{$o := splitList "/" $t}}{{$f := print $.OUT "/licences-" (index $o 0) "-" (index $o 1)}}: > {{$f}} && : > {{$f}}.files &&
+            {{range $p := splitArgs $.PROGRAMS}}{{$q := splitList ":" $p}}{{$e := print "GOOS=" (index $o 0) " GOARCH=" (index $o 1) " " (index $q 0)}}{{$m := index $q 1}}{
+            {{$e}} {{$.GOLICENSES}} check {{$m}} --allowed_licenses={{$.ALLOWED}} --ignore github.com/birdtable ||
+            { echo "licences: a module {{$m}} links on {{$t}} holds a licence off the list ({{$.ALLOWED}}), named above"; false; }; } &&
+            {{$e}} {{$.GOLICENSES}} report {{$m}} --ignore github.com/birdtable --template tools/notices.tpl >> {{$f}} &&
+            {{$e}} {{$.GOLICENSES}} report {{$m}} --ignore github.com/birdtable --template tools/notices-files.tpl >> {{$f}}.files &&
+            {{end}}{{end}}{{.G}} notices {{.OUT}} {{.TARGETS}} --after=tools/notices-duckdb.txt
   goreleaser-bin:
     desc: GoReleaser at the version tools.yaml pins, in .tools/bin, checked by its sha256 (hatch tools)
     run: once
@@ -853,7 +860,7 @@ tasks:
           ID: smoke-install
           JSON: '1'
           CMD: >-
-            SKEIN_PAGE_BUILT=1 {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} release --snapshot --skip=publish --clean &&
+            SKEIN_PAGE_BUILT=1 {{.ROOT}}/.tools/bin/goreleaser{{exeExt}} release --snapshot --skip=publish,nfpm --clean &&
             a=$(echo {{.ROOT}}/dist/skein_*_{{OS}}_{{ARCH}}.tar.gz) && [ -f "$a" ] &&
             SKEIN_SMOKE_ARCHIVE=$a {{.HATCH}} tests --timeout 120s --red-when failed,none-ran,any-skipped --green-word ok --red-word FAIL
             --json {{.OUT}}/smoke-install.json -count=1 -run '^TestTheReleaseArchiveRunsInAFreshHome$' ./internal/tooling/acceptance
@@ -941,6 +948,36 @@ tasks:
         {{if .SKEIN_PAGE_BUILT}}echo "release-page: SKEIN_PAGE_BUILT is set and no page is at {{.PAGE}}: it is built
         before a token is in the git config, never beside one" >&2; exit 1{{else}}{{.G}} node "$({{.NODE}} --version 2>/dev/null || true)" &&
         {{.NPM}} ci --prefix site --no-audit --no-fund && {{.NPM}} --prefix site run build && {{.GATE}} overlay {{shellQuote .PAGE}}{{end}}
+
+  # skein-engine is built with cgo, for DuckDB's ready-built library, so each target is built on a runner
+  # of its own system: Linux on ubuntu for its arch, and both darwin targets on macOS, amd64 by clang's
+  # -arch. GoReleaser builds skein alone and carries what this writes, .tools/engine/<os>_<arch>,
+  # into each archive and package. Linux's is fully static, so the packages depend on no glibc or
+  # libstdc++; darwin's asks for macOS 15.0 or later, set here and not by the runner's own version.
+  # -trimpath, -s -w and the commit's own stamp make a build of the same tree the same bytes, which
+  # the release's rebuild holds it to.
+  release-engine:
+    desc: skein-engine for one release target (TARGET=linux_amd64), with cgo, on that system's runner, into .tools/engine
+    requires: {vars: [TARGET]}
+    dir: '{{.ROOT}}'
+    vars:
+      OS_: '{{index (splitList "_" .TARGET) 0}}'
+      ARCH_: '{{index (splitList "_" .TARGET) 1}}'
+    cmds:
+      - >-
+        CGO_ENABLED=1 GOOS={{.OS_}} GOARCH={{.ARCH_}}{{if eq .OS_ "darwin"}} MACOSX_DEPLOYMENT_TARGET=15.0
+        CC="clang -arch {{if eq .ARCH_ "amd64"}}x86_64{{else}}arm64{{end}}"{{end}}
+        go build -trimpath -ldflags "-s -w{{if eq .OS_ "linux"}} -linkmode external -extldflags -static{{end}}"
+        -o .tools/engine/{{.TARGET}}/skein-engine ./cmd/skein-engine
+
+  # What GoReleaser joined is what the engine jobs built: every archive in dist carries skein-engine
+  # beside skein, every .deb and .rpm puts it at /usr/bin/skein-engine, and each Linux engine is
+  # statically linked (gate carries, which reads the files and starts nothing).
+  release-carries:
+    desc: Every archive and Linux package in dist carries skein-engine, and Linux's is statically linked
+    deps: [gate-bin]
+    dir: '{{.ROOT}}'
+    cmds: ['{{.G}} carries dist']
 
   # A release (#3457): the tag, never pushed, its steps in order.
   release:

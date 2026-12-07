@@ -85,12 +85,18 @@ script it names must exist, and every asset it lists must be one the release bui
      the `proved-tree-<tree>` artifact a green drain run of
      `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
-   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds the archives,
+   - **engine:** `skein-engine` is built with cgo, for DuckDB's library, on each system's own
+     runner (`task release-engine`): Linux on ubuntu for each arch, fully static, and both darwin
+     targets on macOS 15, asking for macOS 15.0 or later. Each target is built twice, once for
+     build and once for rebuild, on runners of their own;
+   - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
+     joins the engine job's four `skein-engine`s, and makes the archives,
      the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
      v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
-     holds each archive and package to `checksums.txt`;
-   - **rebuild:** the same build again, on a runner of its own. Each
+     holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
+     carrying `skein-engine` and each Linux one to being static;
+   - **rebuild:** the same build again, on a runner of its own, with the engine's second pass. Each
      build takes the commit's time and no path of the runner (`-trimpath`, `mod_timestamp`, and
      every archive file's `mtime`), so two builds of a tag are the same byte for byte;
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
@@ -102,7 +108,7 @@ script it names must exist, and every asset it lists must be one the release bui
      release it made: named for the tag, a draft only for a test tag, and nine assets (the four
      archives, the four packages and `checksums.txt`).
 
-   The workflow's six jobs, each with a time limit, do this step: the tree must have its
+   The workflow's seven jobs, each with a time limit, do this step: the tree must have its
    drain's proof, the two builds must be the same, the Linux archive's `skein version` must
    print the tag, and each system's archive must run in a home of its own, before `gh release
    create` publishes.
@@ -157,12 +163,17 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
 - An archive for each system: `skein_<version>_darwin_amd64.tar.gz`,
   `skein_<version>_darwin_arm64.tar.gz`, `skein_<version>_linux_amd64.tar.gz` and
   `skein_<version>_linux_arm64.tar.gz`. `<version>` is the tag without its `v`. Each archive
-  holds the `skein` binary, which carries the view's page, `README.md`, `CHANGELOG.md`,
-  `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of every module the binary links.
+  holds the `skein` binary, which carries the view's page, `skein-engine`, `README.md`,
+  `CHANGELOG.md`, `LICENSE`, `NOTICE` and `THIRD_PARTY_NOTICES`. The last is the licence text of
+  every module the two binaries link, and DuckDB's own licence files, for DuckDB's library and
+  what it holds of other projects (`tools/notices-duckdb.txt`).
+- `skein-engine` is built with cgo. On macOS it needs macOS 15.0 or later. On Linux it is
+  statically linked and needs no glibc or C++ library of a given version.
 - A `.deb` and an `.rpm` for each Linux arch: `skein_<version>_linux_amd64.deb`,
   `skein_<version>_linux_arm64.deb`, `skein_<version>_linux_amd64.rpm` and
   `skein_<version>_linux_arm64.rpm`. Each holds `/usr/bin/skein`, `/usr/bin/skein-hook` (the
-  same binary under the hook command's name) and the licence, and no unit file or config:
+  same binary under the hook command's name), `/usr/bin/skein-engine` and the licence, and
+  depends on no other package; no unit file or config:
   `skein setup` writes the user's unit, not root. The release check holds each to its line in
   `checksums.txt`; it does not unpack them.
 - `checksums.txt`, the sha256 of each archive and package.

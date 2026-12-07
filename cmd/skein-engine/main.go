@@ -2,8 +2,9 @@
 // folder, answers "are you up" with the contract version it speaks, owns
 // the fleets it is told to own and lets them go, says which it owns, and
 // stops cleanly on Ctrl+C or SIGTERM, the socket removed. The fleets it
-// owns are held in memory, so a new process owns none. It is built with
-// every other package and not released, so nothing stamps it.
+// owns are held in memory, so a new process owns none. A release carries
+// it beside skein, built with cgo on each system's own runner (task
+// release-engine); nothing stamps it with the release's version.
 package main
 
 import (
