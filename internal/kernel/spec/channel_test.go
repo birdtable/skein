@@ -9,7 +9,7 @@ import (
 // A RemoteChannel runs only what Allowed passes: skein's read-only commands, and
 // never one that writes, an --apply, a shell or another program.
 //
-// What it costs when this fails: the controller's pull over ssh becomes a
+// What it costs when this fails: the Engine's pull over ssh becomes a
 // way to run anything on a remote, a write included, through
 // a port that promises a read.
 func TestChannelAllowed(t *testing.T) {
