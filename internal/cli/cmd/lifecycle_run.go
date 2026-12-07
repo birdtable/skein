@@ -37,7 +37,7 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 }
 
 // standDown is StandDown's act, here: where t holds, the agent is held
-// down from the watch first.
+// down before anything is read.
 func standDown(ctx context.Context, fl *crew, t Target) error {
 	if t.Hold {
 		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
