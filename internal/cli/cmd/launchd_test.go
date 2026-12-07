@@ -261,12 +261,16 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 
 // setup hands its roster's fleet, whose own watch unit from before the
 // Engine it finds, to the Engine, removes the unit and loads the Engine;
-// its dry run says each and does none. Another project's unit is left,
-// and said with the line that moves it from that fleet's own shell.
+// its dry run says each and does none. The unit is as an older skein wrote
+// it, running up --apply --watch --foreground, which this skein refuses.
+// Another project's unit is left, and said with the line that moves it
+// from that fleet's own shell.
 //
 // What it costs when this fails: an upgraded machine runs a fleet's watch
-// twice, once in its old unit and once in the Engine, or moves another
-// fleet onto this shell's config home and tmux.
+// twice, once in its old unit and once in the Engine; or keeps the old
+// unit, which ends at every start on the flag skein no longer takes, so
+// launchd starts it again and again; or moves another fleet onto this
+// shell's config home and tmux.
 func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
@@ -285,6 +289,18 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 <dict>
 	<key>Label</key>
 	<string>` + label + `</string>
+	<key>ProgramArguments</key>
+	<array>
+		<string>` + bin + `</string>
+		<string>up</string>
+		<string>--apply</string>
+		<string>--watch</string>
+		<string>--foreground</string>
+		<string>--file</string>
+		<string>` + p.file + `</string>
+	</array>
+	<key>KeepAlive</key>
+	<true/>
 </dict>
 </plist>
 `
