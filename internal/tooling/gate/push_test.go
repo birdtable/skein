@@ -255,9 +255,10 @@ func TestEachHookIsOneHatchLine(t *testing.T) {
 }
 
 // Test (#3450 fix 3b, e2e's red on drain 25g): a drain branch's push
-// (refs/heads/drain-*) runs gofmt over the module and the secrets scan alone,
-// as the old hook's scripts/check-drain did, since the drain's proof is its own
-// check. A branch ref runs the branch tier, and a drain pushed with main is
+// (refs/heads/drain-*) runs gofmt over the module, the secrets scan and the
+// merges' subjects alone, as the old hook's scripts/check-drain did with the
+// first two, since the drain's proof is its own check; a drain is where merges
+// are made, so their subjects are read there too. A branch ref runs the branch tier, and a drain pushed with main is
 // full: more, never less. The pre-push task's route is planted to say which
 // tier it ran; the control is the route with DRAIN taken out, under which the
 // drain runs the branch tier.
@@ -266,8 +267,8 @@ func TestEachHookIsOneHatchLine(t *testing.T) {
 // members at their 60 s budgets and is refused at load, with nothing failed.
 func TestADrainPushRunsOnlyGofmtAndTheSecretsScan(t *testing.T) {
 	t.Parallel()
-	if got := deps(t, "tier-drain"); strings.Join(got, " ") != "fmt secrets" {
-		t.Errorf("tier-drain runs %v, want fmt and secrets alone", got)
+	if got := deps(t, "tier-drain"); strings.Join(got, " ") != "fmt secrets merge-subjects" {
+		t.Errorf("tier-drain runs %v, want fmt, secrets and merge-subjects alone", got)
 	}
 	route := "RUN: '{{if .DRAIN}}tier-drain{{else}}tier-pre-push{{end}}'"
 	drain, branch, main := pushed("refs/heads/drain-2026-12-04-25g"), pushed("refs/heads/x"), pushed("refs/heads/main")

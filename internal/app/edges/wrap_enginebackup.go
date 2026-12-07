@@ -25,13 +25,7 @@ type engineBackupsEdge struct {
 
 // Held is spec.EngineBackups' Held, recorded.
 func (w engineBackupsEdge) Held(ctx context.Context) (spec.EngineFleets, error) {
-	var out spec.EngineFleets
-	err := w.r.CallContext(ctx, w.adapter, "fleets", "", func() (Sent, error) {
-		var err error
-		out, err = w.b.Held(ctx)
-		return Sent{}, err
-	})
-	return out, err
+	return fleetsCall(ctx, w.r, w.adapter, w.b.Held)
 }
 
 // Backup is spec.EngineBackups' Backup, recorded.

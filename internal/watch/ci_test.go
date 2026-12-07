@@ -12,7 +12,6 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/identity"
 	"github.com/birdtable/skein/internal/domain/identity/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -105,7 +104,7 @@ func TestACIRunsEndIsToldOnceToItsBuilderAndItsLead(t *testing.T) {
 	var posted []note
 	now := ended.Add(3 * time.Minute)
 	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
-		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
 			posted = append(posted, note{to, n.Text})
 			return nil
 		}}

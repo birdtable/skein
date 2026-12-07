@@ -22,15 +22,15 @@ func BackupLines(folder string, found []spec.DatabaseBackup, now time.Time) []st
 		case b.Taken.IsZero():
 			line += "none yet in " + folder
 		default:
-			line += age(now.Sub(b.Taken)) + " old, " + b.Path
+			line += Age(now.Sub(b.Taken)) + " old, " + b.Path
 		}
 		lines = append(lines, line)
 	}
 	return lines
 }
 
-// age is d in its largest whole unit: days, hours or minutes.
-func age(d time.Duration) string {
+// Age is d in its largest whole unit: days, hours or minutes.
+func Age(d time.Duration) string {
 	switch {
 	case d >= 48*time.Hour:
 		return strconv.Itoa(int(d/(24*time.Hour))) + " days"

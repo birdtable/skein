@@ -20,14 +20,21 @@ type fakeDoor struct {
 	upAt, ups   int
 	own, letGo  []string
 	ownErr, err error
+	owned       []spec.EngineFleet
 	// sent is each Command handed to it; applied, where set, is what its
-	// worker did with one, and with none set it has no worker.
-	sent    []spec.EngineCommand
-	applied func(spec.EngineCommand) (spec.EngineApplied, bool)
+	// worker did with one, and with none set it has no worker; applyErr is
+	// a Command sent whose answer failed.
+	sent     []spec.EngineCommand
+	applied  func(spec.EngineCommand) (spec.EngineApplied, bool)
+	applyErr error
 }
 
 func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
-	if f.applied == nil {
+	switch {
+	case f.applyErr != nil:
+		f.sent = append(f.sent, c)
+		return spec.EngineQueued{}, f.applyErr
+	case f.applied == nil:
 		return spec.EngineQueued{}, spec.ErrEngineNoWorker
 	}
 	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)
@@ -44,6 +51,13 @@ func (f *fakeDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.
 		}
 	}
 	return spec.EngineApplied{}, false, fmt.Errorf("no Command %s", id)
+}
+
+func (f *fakeDoor) Fleets(context.Context) (spec.EngineFleets, error) {
+	if f.upAt == 0 {
+		return spec.EngineFleets{}, spec.ErrEngineDown
+	}
+	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: f.owned}, nil
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -118,7 +132,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		engineHere(t, door, unit)
 		dryRun(t, dry)
 		var got spec.EngineDoor
-		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme"); return 0 })
+		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme", ownRound); return 0 })
 		return out, got
 	}
 	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test
@@ -134,7 +148,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got == nil || unit.starts != 1 || strings.Count(out, "\n") != 1 {
 			t.Errorf("a stopped Engine: door %v, %d starts, want one, said:\n%s", got, unit.starts, out)
 		}
-		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket")
+		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket, as skein engine start does")
 	})
 	t.Run("dry run", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
@@ -142,7 +156,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got != nil || unit.starts != 0 {
 			t.Errorf("a dry run: door %v, %d starts, want none", got, unit.starts)
 		}
-		says(t, "the dry run", out, "would start", "dev.skein.engine")
+		says(t, "the dry run", out, "would start", "dev.skein.engine", "as skein engine start does")
 	})
 	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{}

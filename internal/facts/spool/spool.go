@@ -41,35 +41,35 @@ const MaxLine = 8 << 10
 // needs no transcript), a queue's hold and admission, a resource
 // sample and a notification sent.
 const (
-	SessionStart  = "session.start"
+	SessionStart  = spec.SpoolSessionStart
 	SessionEnd    = spec.SpoolSessionEnd
-	TurnStart     = "turn.start"
-	TurnEnd       = "turn.end"
-	TurnError     = "turn.error"
-	ToolBefore    = "tool.before"
-	ToolAfter     = "tool.after"
-	ToolFailed    = "tool.failed"
-	Attention     = "attention"
-	CompactBefore = "compact.before"
-	CompactAfter  = "compact.after"
-	SubagentStart = "subagent.start"
-	SubagentEnd   = "subagent.end"
-	MessageSent   = "message.sent"
-	ModelSwitch   = "model.switch"
-	GuardDecision = "guard.decision"
-	GuardUnread   = "guard.unread"
+	TurnStart     = spec.SpoolTurnStart
+	TurnEnd       = spec.SpoolTurnEnd
+	TurnError     = spec.SpoolTurnError
+	ToolBefore    = spec.SpoolToolBefore
+	ToolAfter     = spec.SpoolToolAfter
+	ToolFailed    = spec.SpoolToolFailed
+	Attention     = spec.SpoolAttention
+	CompactBefore = spec.SpoolCompactBefore
+	CompactAfter  = spec.SpoolCompactAfter
+	SubagentStart = spec.SpoolSubagentStart
+	SubagentEnd   = spec.SpoolSubagentEnd
+	MessageSent   = spec.SpoolMessageSent
+	ModelSwitch   = spec.SpoolModelSwitch
+	GuardDecision = spec.SpoolGuardDecision
+	GuardUnread   = spec.SpoolGuardUnread
 	// ContractMismatch is an event a hook refused because its binary and the
 	// launching skein disagree on the contract version.
-	ContractMismatch = "contract.mismatch"
-	QueueHeld        = "queue.held"
-	QueueAdmitted    = "queue.admitted"
-	Sample           = "sample"
-	Notified         = "notified"
-	Native           = "native"
+	ContractMismatch = spec.SpoolContractMismatch
+	QueueHeld        = spec.SpoolQueueHeld
+	QueueAdmitted    = spec.SpoolQueueAdmitted
+	Sample           = spec.SpoolSample
+	Notified         = spec.SpoolNotified
+	Native           = spec.SpoolNative
 	// ForgeCall is a call an agent made of the forge's program through
 	// skein's shim, src SrcForge, its data the API it reached and whether
 	// it wrote (#3586).
-	ForgeCall = "forge.call"
+	ForgeCall = spec.SpoolForgeCall
 )
 
 // SrcForge is the src of a line the forge's shim wrote, and the data keys
@@ -214,6 +214,19 @@ func appendInContext(ctx context.Context, root, dir string, e Event) error {
 // of dir it goes to, made with dir and its parents up to the state folder
 // root; v, id and ts are filled when unset.
 func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
+	e = filled(e)
+	if line, err = Encode(e); err != nil {
+		return "", nil, err
+	}
+	if err := mkdirs(root, dir); err != nil {
+		return "", nil, err
+	}
+	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+}
+
+// filled is e with v, id, ts and machine set where it left them unset, its
+// time in UTC.
+func filled(e Event) Event {
 	if e.V == 0 {
 		e.V = Version
 	}
@@ -227,13 +240,7 @@ func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
 	if e.Machine == "" {
 		e.Machine = LocalMachine()
 	}
-	if line, err = Encode(e); err != nil {
-		return "", nil, err
-	}
-	if err := mkdirs(root, dir); err != nil {
-		return "", nil, err
-	}
-	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+	return e
 }
 
 // appendWait is how long an append waits for another process's append to
@@ -423,8 +430,8 @@ func scan(r *Read, in io.Reader, from, to time.Time) error {
 }
 
 // NewID is a ULID for t, oklog's: 48 bits of milliseconds, then 80
-// random, in Crockford's base32, so ids sort by time. A time before
-// 1970 takes the epoch's milliseconds.
+// random, in Crockford's base32, so ids sort by time. A time before 1970
+// takes the epoch's milliseconds.
 func NewID(t time.Time) string {
 	if t.Before(time.UnixMilli(0)) {
 		t = time.UnixMilli(0)
