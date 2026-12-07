@@ -181,7 +181,7 @@ idle = "60s"       # since the last keyboard or pointer input
 
 **Status is the runtime's own.** Whether an agent is working, idle or waiting on you comes
 from Claude Code itself: its hook events, then `claude agents --json`, then its session
-records. For a fleet skein-engine owns, a later hook event the Engine holds counts too.
+records. A later hook event skein-engine holds counts too.
 What skein can't read is shown as unread, never guessed.
 
 **Stopping is a stand-down.** `skein stop` asks the agent to finish, commit and push, and
