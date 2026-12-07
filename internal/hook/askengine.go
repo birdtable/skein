@@ -38,7 +38,7 @@ func engineOf(d paths.Dirs) spec.EngineHook {
 
 // hooksOwn is an event only the hook's own process answers (ErrHooksOwn).
 func hooksOwn(event, guard string) bool {
-	return event == EvSessionStart || (event == EvStop && guard == WaitAtStop)
+	return event == EvSessionStart || event == EvFileChanged || (event == EvStop && guard == WaitAtStop)
 }
 
 // notUp is what a refused tool call says. The command is the person's to

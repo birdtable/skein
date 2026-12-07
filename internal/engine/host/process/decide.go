@@ -1,8 +1,8 @@
 package process
 
-// A hook's question to a guard: the engine answers it for a fleet it owns
-// and writes the decision's row before the answer leaves, so it gives no
-// answer it has not recorded.
+// A hook's question: the engine answers it for a fleet it owns. A guard's
+// has the decision's row written before the answer leaves, so a guard gives
+// no answer it has not recorded.
 
 import (
 	"context"
@@ -37,19 +37,19 @@ const inTime = 5 * time.Second
 // errTooLate is an answer the hook may no longer take.
 var errTooLate = errors.New("the answer was ready too late for the hook, which refuses the call")
 
-// Decide answers ask when it is a guard's question of a fleet this engine
-// owns, and puts its row under the question's id, the events recorded in
-// answering it written beside it. Any other event is the hook's own. A row that
-// can't be written is an error and no answer. An answer ready within inTime of
-// when the hook gives up is not given, and its row says deny, as the hook
-// refused the call.
+// Decide answers ask of a fleet this engine owns, the events recorded in
+// answering it written into the fleet's database; which events are the hook's
+// own is decide's to say. A guard's question also gets a row under its id: one
+// that can't be written is an error and no answer, and an answer ready within
+// inTime of when the hook gives up is not given, its row saying deny, as the
+// hook refused the call.
 func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	var none spec.HookAnswer
-	if f.decide == nil || ask.Guard == "" {
+	if f.decide == nil {
 		return none, door.ErrHooksOwn
 	}
 	if ask.ID == "" {
-		return none, fmt.Errorf("%w: a guard's question has an id", door.ErrInvalid)
+		return none, fmt.Errorf("%w: a question has an id", door.ErrInvalid)
 	}
 	rows, err := f.Rows(ask.Caller.Project)
 	if err != nil {
@@ -64,14 +64,14 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		asked = f.now()
 	}
 	until := ctx
-	if !ask.By.IsZero() {
+	if !ask.By.IsZero() && ask.Guard != "" {
 		var cancel context.CancelFunc
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
 	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent)
-	if err != nil {
-		return none, err
+	if err != nil || ask.Guard == "" {
+		return a, err
 	}
 	outcome := spec.DecisionAllow
 	switch a.Decision {

@@ -143,6 +143,7 @@ func TestWhatIsNeverPutToTheEngine(t *testing.T) { //nolint:paralleltest // seri
 	e := &asked{}
 	x.d.Engine = e
 	x.run(EvSessionStart, "", `{"session_id":"s1"}`)
+	x.run(EvFileChanged, "", `{"session_id":"s1","file_path":"x"}`)
 	x.d.Env = Env{}
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
 	if len(e.asks) != 0 {
