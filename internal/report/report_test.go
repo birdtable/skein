@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -30,8 +29,8 @@ func init() { //nolint:gochecknoinits // as the binary does
 	spec.RegisterVerdicts(runlog.Reader)
 }
 
-func e(t time.Time, agent, kind string, data map[string]any) spool.Event {
-	return spool.Event{V: 1, TS: t, Project: "acme", Agent: agent, Kind: kind, Src: "hook", Data: data}
+func e(t time.Time, agent, kind string, data map[string]any) spec.SpoolEvent {
+	return spec.SpoolEvent{V: 1, TS: t, Project: "acme", Agent: agent, Kind: kind, Src: "hook", Data: data}
 }
 
 // night is a made-up night of the acme fleet: run logs, one E2E
@@ -63,27 +62,27 @@ func night(t *testing.T) Inputs {
 			"docs/runs/shop/2026-10-21.md": "- 03:12 E2E (e2e): proven shop#41 at 3f2a9c1 — checkout, 14 steps\nE2E (e2e): waiting shop#44 — needs the staging seed\n",
 			"docs/runs/2026-10-01.md":      "E2E (e2e): failed shop#1 at aaaaaaa — long ago\n",
 		},
-		Events: spool.Read{Events: []spool.Event{
-			e(at(0, 5), "builder-3", spool.SessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
-			e(at(0, 40), "builder-3", spool.TurnError, map[string]any{"error": "rate_limit"}),
-			e(at(1, 0), "builder-2", spool.SessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
-			e(at(1, 20), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
-			e(at(1, 25), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
-			e(at(1, 30), "builder-2", spool.GuardDecision, map[string]any{"guard": "gate", "decision": "allow"}),
-			e(at(2, 0), "builder-2", spool.SessionStart, map[string]any{"source": "compact", "config": "3f2a9c1d0e4b"}),
-			e(at(2, 10), "builder-2", spool.SessionStart, map[string]any{"source": "resume", "config": "9c1d044e7f21"}),
-			e(at(2, 40), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
-			e(at(2, 40), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "ntfy"}),
-			e(at(2, 50), "hub", spool.MessageSent, map[string]any{"to": "shop-lead [ref]", "text": "Not blocked: it is waiting on a build"}),
-			e(at(3, 30), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "y", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
-			e(at(3, 35), "hub", spool.MessageSent, map[string]any{"to": "shop-lead"}),
-			e(at(4, 30), "shop-lead", spool.Notified, map[string]any{"finding": "stalled", "since": "z", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
-			e(at(3, 0), "builder-3", spool.QueueHeld, map[string]any{"why": "cap 6 reached"}),
-			e(at(3, 1), "builder-3", spool.QueueHeld, nil),
-			e(at(3, 25), "builder-3", spool.QueueAdmitted, nil),
-			e(at(4, 0), "e2e", spool.QueueHeld, map[string]any{"why": "the heavy-test slot is held by builder-2"}),
-			e(at(4, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(400 << 20)}),
-			e(at(5, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(600 << 20)}),
+		Events: spec.SpoolRead{Events: []spec.SpoolEvent{
+			e(at(0, 5), "builder-3", spec.SpoolSessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
+			e(at(0, 40), "builder-3", spec.SpoolTurnError, map[string]any{"error": "rate_limit"}),
+			e(at(1, 0), "builder-2", spec.SpoolSessionStart, map[string]any{"source": "startup", "config": "3f2a9c1d0e4b"}),
+			e(at(1, 20), "builder-2", spec.SpoolGuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
+			e(at(1, 25), "builder-2", spec.SpoolGuardDecision, map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: the phase is paused (ruling 12)"}),
+			e(at(1, 30), "builder-2", spec.SpoolGuardDecision, map[string]any{"guard": "gate", "decision": "allow"}),
+			e(at(2, 0), "builder-2", spec.SpoolSessionStart, map[string]any{"source": "compact", "config": "3f2a9c1d0e4b"}),
+			e(at(2, 10), "builder-2", spec.SpoolSessionStart, map[string]any{"source": "resume", "config": "9c1d044e7f21"}),
+			e(at(2, 40), "shop-lead", spec.SpoolNotified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(2, 40), "shop-lead", spec.SpoolNotified, map[string]any{"finding": "stalled", "since": "x", "detail": "an instruction from hub, then no tool step and no message", "to": "ntfy"}),
+			e(at(2, 50), "hub", spec.SpoolMessageSent, map[string]any{"to": "shop-lead [ref]", "text": "Not blocked: it is waiting on a build"}),
+			e(at(3, 30), "shop-lead", spec.SpoolNotified, map[string]any{"finding": "stalled", "since": "y", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(3, 35), "hub", spec.SpoolMessageSent, map[string]any{"to": "shop-lead"}),
+			e(at(4, 30), "shop-lead", spec.SpoolNotified, map[string]any{"finding": "stalled", "since": "z", "detail": "an instruction from hub, then no tool step and no message", "to": "hub"}),
+			e(at(3, 0), "builder-3", spec.SpoolQueueHeld, map[string]any{"why": "cap 6 reached"}),
+			e(at(3, 1), "builder-3", spec.SpoolQueueHeld, nil),
+			e(at(3, 25), "builder-3", spec.SpoolQueueAdmitted, nil),
+			e(at(4, 0), "e2e", spec.SpoolQueueHeld, map[string]any{"why": "the heavy-test slot is held by builder-2"}),
+			e(at(4, 0), "e2e", spec.SpoolSample, map[string]any{"footprint": float64(400 << 20)}),
+			e(at(5, 0), "e2e", spec.SpoolSample, map[string]any{"footprint": float64(600 << 20)}),
 		}, Torn: 1},
 		Findings: []watch.Finding{{Agent: "builder-2", Kind: watch.WaitingPermission, Since: at(6, 48), Lead: "shop-lead", Operator: true, Detail: "permission prompt"}},
 		Fields: func(agent, _, _ string) []string {

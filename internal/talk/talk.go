@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The commands the operator types, the plugin's focus and unfocus skills.
@@ -146,6 +147,23 @@ func Of(events []spool.Event, agent string, now time.Time, def time.Duration) St
 	return State{With: true, Since: at, Until: at.Add(n)}
 }
 
+// turns is project's events over the last MaxFocus, from the build's event
+// source, the spool alone where none is wired. A source that reads rows by
+// kind is asked for the turns' starts only, since the hook reads this.
+func turns(d paths.Dirs, project string, now time.Time) (spool.Read, error) {
+	from := now.Add(-MaxFocus)
+	src, err := spec.WiredEvents(d.State)
+	if err != nil {
+		return spool.Between(d, project, from, now)
+	}
+	if k, ok := src.(interface {
+		OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
+	}); ok {
+		return k.OfKind(project, spool.TurnStart, from, now)
+	}
+	return src.Between(project, from, now)
+}
+
 // Read is agent's state at now, from the spool under d's last MaxFocus: a focus
 // older than that has lapsed whatever its length. A spool that cannot be
 // read holds the agent, and says so.
@@ -153,7 +171,7 @@ func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration)
 	if def <= 0 {
 		return State{}
 	}
-	r, err := spool.Between(d, project, now.Add(-MaxFocus), now)
+	r, err := turns(d, project, now)
 	switch {
 	case err != nil:
 		return State{With: true, Since: now, Until: now.Add(def), Unread: err.Error()}
@@ -169,7 +187,7 @@ func ReadAll(d paths.Dirs, project string, agents []string, now time.Time, def t
 	if def <= 0 {
 		return out
 	}
-	r, err := spool.Between(d, project, now.Add(-MaxFocus), now)
+	r, err := turns(d, project, now)
 	unread := ""
 	switch {
 	case err != nil:
