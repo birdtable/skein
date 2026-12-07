@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // copies backs up by saying so: it fails the database bad, and where gate is
@@ -39,7 +40,7 @@ func backed(t *testing.T, o *opened, c Copier, names ...string) *Fleets {
 	f := NewFleets(time.Now)
 	f.machine, f.copier = closer{o: o, name: "machine"}, c
 	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
-	roster := filepath.Join(t.TempDir(), "skein.toml")
+	roster := filepath.Join(isolate.TempDir(t), "skein.toml")
 	if err := os.WriteFile(roster, []byte("project = \"acme\"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
