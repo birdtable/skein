@@ -50,7 +50,7 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	if con.DryRun() || door == nil || act.Load() != nil {
 		return holdOwn(ctx, fl, a.Name, held), false
 	}
-	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{"step": stepAsk})
+	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepAsk})
 	switch handed {
 	case enginecmd.NoWorker:
 		con.Info("%s", con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself"))
@@ -84,7 +84,7 @@ func holdOwn(ctx context.Context, fl *crew, name string, held bool) int {
 func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, args map[string]string) (spec.EngineApplied, enginecmd.Handed, error) {
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
-		Plan: enginecmd.Digest(stopPlan(fl.Roster.Project, name, args["step"]))}
+		Plan: enginecmd.Digest(stopPlan(fl.Roster.Project, name, args[argStep]))}
 	return hand(ctx, door, c, 1)
 }
 
@@ -96,14 +96,6 @@ func stopNotAnswered(name string, err error) int {
 	}
 	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)))
 	return ending.Code(ending.NotReady)
-}
-
-// lastAction is the worker's last action, its words for how it ended.
-func lastAction(a spec.EngineApplied) spec.EngineAction {
-	if len(a.Actions) == 0 {
-		return spec.EngineAction{Action: fmt.Sprintf("the Engine's worker ended on %d", a.Code)}
-	}
-	return a.Actions[len(a.Actions)-1]
 }
 
 // stopSaid is stop's end in the worker's words.
@@ -161,7 +153,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 	if door == nil {
 		return stopNotAnswered(a.Name, nil)
 	}
-	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{"step": stepClose, "asked": words})
+	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepClose, "asked": words})
 	if handed != enginecmd.Done || done.Declined != "" {
 		heldSay(fl, a.Name, held, false)
 		return stopNotAnswered(a.Name, err)
@@ -179,6 +171,9 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if fl.read(ctx); fl.World.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
 	}
+	if args[argAgents] != "" {
+		return askTeam(ctx, fl, args)
+	}
 	a := plan.Named(fl.Agents, args["agent"])
 	if a.Name == "" {
 		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, args["agent"]))
@@ -186,7 +181,7 @@ func stopFromArgs(ctx context.Context, file string, args map[string]string) int 
 	if code := mayAct(fl, names.Stop, a.Name); code != 0 {
 		return code
 	}
-	if args["step"] == stepClose {
+	if args[argStep] == stepClose {
 		return closeAsked(ctx, fl, a, args["asked"])
 	}
 	if code := holdOwn(ctx, fl, a.Name, !a.Instance); code != 0 {
@@ -227,35 +222,36 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 		tell(spec.EngineActionDone, a.Name+" is closed: "+stopOutcome{}.Said(), "")
 		return 0
 	case stopOutside:
-		tell(spec.EngineActionRefused, outsideWhy(fl, a.Name), "")
+		tell(spec.EngineActionRefused, outsideWhy(fl, a.Name), outsideWhy(fl, a.Name))
 		return ending.Code(ending.Refused)
 	case stopFailed:
 		return code
 	case stopAsk:
 	}
 	if s.Session != asked.Session {
-		tell(spec.EngineActionRefused, fmt.Sprintf("%s now runs session %s, not %s, which was asked to stand down: nothing is closed", a.Name, short8(s.Session), short8(asked.Session)), "")
+		why := fmt.Sprintf("now runs session %s, not %s, which was asked to stand down: nothing is closed", short8(s.Session), short8(asked.Session))
+		tell(spec.EngineActionRefused, a.Name+" "+why, why)
 		return ending.Code(ending.Refused)
 	}
 	s.Request = asked.Request
 	if _, ok := fl.Settled(a.Name, s.Request); !ok {
-		tell(spec.EngineActionRefused, a.Name+" has not settled since it was asked: nothing is closed", "")
+		tell(spec.EngineActionRefused, a.Name+" has not settled since it was asked: nothing is closed", "has not settled since it was asked: nothing is closed")
 		return ending.Code(ending.NotReady)
 	}
 	out := fl.CloseStopped(ctx, s)
 	switch {
 	case out.Closed:
 		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
-		said := a.Name + " is closed: " + stopOutcome{}.Said()
+		said, stood := a.Name+" is closed: "+stopOutcome{}.Said(), ""
 		if out.Stood {
-			said = a.Name + " stood down clean, pushed, and is closed"
+			said, stood = a.Name+" stood down clean, pushed, and is closed", closeStood
 		}
-		tell(spec.EngineActionDone, said, "")
+		tell(spec.EngineActionDone, said, stood)
 		return 0
 	case out.Code == ending.Code(ending.Refused):
-		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), "")
+		tell(spec.EngineActionRefused, fmt.Sprintf("%s is left running: %s (R3)", a.Name, out.Why), "left running: "+out.Why+" (R3)")
 	default:
-		tell(spec.EngineActionFailed, out.Why, "")
+		tell(spec.EngineActionFailed, out.Why, out.Why)
 	}
 	return out.Code
 }

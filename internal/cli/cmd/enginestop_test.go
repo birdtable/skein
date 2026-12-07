@@ -23,7 +23,7 @@ builder = { kind = "builder", repo = "me/acme" }
 // done or not, and what the worker said.
 func stopDoor(asked string, closed func() (spec.EngineApplied, bool)) *fakeDoor {
 	return &fakeDoor{applied: func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		if c.Args["step"] == stepAsk {
+		if c.Args[argStep] == stepAsk {
 			return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "asked builder to stand down", Outcome: spec.EngineActionDone, Reason: asked}}}, true
 		}
 		return closed()
@@ -64,7 +64,7 @@ func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltes
 	if code != 0 || len(clean.sent) != 2 || !strings.Contains(out, "stood down clean, pushed, and is closed") {
 		t.Fatalf("a clean stop: exit %d, %d sent\n%s", code, len(clean.sent), out)
 	}
-	if c := clean.sent[1]; c.Command != names.Stop || c.Args["step"] != stepClose || c.Args["asked"] != asked {
+	if c := clean.sent[1]; c.Command != names.Stop || c.Args[argStep] != stepClose || c.Args["asked"] != asked {
 		t.Errorf("the close %+v names no session asked", c)
 	}
 	tick(t)
@@ -108,16 +108,16 @@ func TestTheWorkersCloseIsOnlyTheSessionAsked(t *testing.T) { //nolint:parallelt
 		})
 		return got
 	}
-	ask := do(map[string]string{"agent": "builder", "step": stepAsk})
+	ask := do(map[string]string{"agent": "builder", argStep: stepAsk})
 	words := lastAction(ask).Reason
 	if ask.Code != 0 || !strings.HasPrefix(words, askedIt+"\n11111111-1111-4111-8111-111111111110\n") {
 		t.Fatalf("the worker's ask: %+v", ask)
 	}
 	other := strings.Replace(words, "111111111110", "111111111119", 1)
-	if got := do(map[string]string{"agent": "builder", "step": stepClose, "asked": other}); got.Code != 5 || !strings.Contains(lastAction(got).Action, "now runs session 11111111, not 11111111") {
+	if got := do(map[string]string{"agent": "builder", argStep: stepClose, "asked": other}); got.Code != 5 || !strings.Contains(lastAction(got).Action, "now runs session 11111111, not 11111111") {
 		t.Errorf("a close of another session: %+v", got)
 	}
-	if got := do(map[string]string{"agent": "builder", "step": stepClose, "asked": words}); got.Code != 4 || !strings.Contains(lastAction(got).Action, "has not settled since it was asked") {
+	if got := do(map[string]string{"agent": "builder", argStep: stepClose, "asked": words}); got.Code != 4 || !strings.Contains(lastAction(got).Action, "has not settled since it was asked") {
 		t.Errorf("a close before the request was read: %+v", got)
 	}
 	for _, c := range p.fake.Calls {
