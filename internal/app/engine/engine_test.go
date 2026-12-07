@@ -31,6 +31,8 @@ func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
 	return s.jobs[label], s.stateErr
 }
 
+func (svc) UnitPath(skein, _ string, _ ...string) string { return filepath.Dir(skein) + ":/usr/bin" }
+
 // list is a FleetList that holds fleets.
 type list struct {
 	spec.FleetList
@@ -48,9 +50,11 @@ func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
 func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
-	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein-engine", map[string]string{"HOME": "/h"})
+	off := spec.ServiceRestart{Off: true}
+	path, u, err := Unit(h, "/s/skein", "/opt/b/skein", "/usr/local/bin/skein-engine", map[string]string{"HOME": "/h"}, off)
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
-		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" {
+		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
+		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/usr/bin" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
 	for skein, want := range map[string]string{
@@ -62,7 +66,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 			t.Errorf("Beside(%s) = %s, want %s", skein, got, want)
 		}
 	}
-	if _, _, err := Unit(h, "", "/usr/local/bin/skein", nil); err == nil {
+	if _, _, err := Unit(h, "", "/usr/local/bin/skein", "/usr/local/bin/skein-engine", nil, spec.ServiceRestart{}); err == nil {
 		t.Error("a unit with no state folder to log in")
 	}
 	if got, err := OldProjects(h, "dev.skein.view"); err != nil || !slices.Equal(got, []string{"acme", "tidy"}) {
@@ -135,6 +139,12 @@ func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein-engine, not /usr/local/bin/skein-engine beside the installed skein") {
 		t.Errorf("another skein: %q", w)
 	}
+	d.Program, d.Skein, d.Setup = "/usr/local/bin/skein", "/usr/local/bin/skein", "skein setup --apply"
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /usr/local/bin/skein, the installed skein, as engine run did") ||
+		!strings.HasSuffix(w[len(w)-1], "skein setup --apply moves it to /usr/local/bin/skein-engine") {
+		t.Errorf("the unit of engine run: %q", w)
+	}
+	d.Program = "/tmp/candidate/skein-engine"
 	d.Handed = false
 	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "acme is not handed to the Engine") {
 		t.Errorf("not handed: %q", w)

@@ -1,0 +1,101 @@
+//go:build cgo
+
+package store
+
+import (
+	"errors"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A decision is one row, found by its id: put twice it is still one row and
+// keeps the first answer, and every decision of a machine points at the one
+// source made for it.
+//
+// What it costs when this fails: a hook that asks again rewrites what it was
+// told, or a decision points at no source.
+func TestADecisionPutTwiceIsOneRow(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	deny := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Run: "r1", Rule: "gate", Hook: "PreToolUse",
+		Outcome: spec.DecisionDeny, Asked: at0(t), Decided: at0(t).Add(time.Millisecond)}
+	again := deny
+	again.Outcome = spec.DecisionAllow
+	waiting := spec.Decision{ID: "q2", Project: "acme", Machine: "box", Outcome: spec.DecisionUnread, Asked: at0(t)}
+	for _, d := range []spec.Decision{deny, again, waiting} {
+		if err := w.PutDecision(ctx, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	const row = `SELECT concat_ws(' ', kind, "by", run_id, rule_key, hook_name, outcome,
+		CASE WHEN decided_at IS NULL THEN 'waits' ELSE 'decided' END) FROM decisions WHERE id = ?`
+	for id, want := range map[string]string{
+		"q1": "guard skein r1 gate PreToolUse deny decided",
+		"q2": "guard skein unread waits", // concat_ws leaves a NULL out
+	} {
+		var got string
+		if err := w.s.db.QueryRowContext(ctx, row, id).Scan(&got); err != nil || got != want {
+			t.Errorf("%s reads back %q (%v), want %q", id, got, err, want)
+		}
+	}
+	var sources, pointed int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT count(*), (SELECT count(*) FROM decisions d JOIN sources s ON s.id = d.source_id) FROM sources`).
+		Scan(&sources, &pointed); err != nil || sources != 1 || pointed != 2 {
+		t.Errorf("%d sources and %d decisions pointing at one (%v), want 1 and 2", sources, pointed, err)
+	}
+}
+
+// An allow that was too late for its hook becomes a deny; any other row,
+// and an id with none, is left as it is.
+//
+// What it costs when this fails: the record says a refused call was allowed.
+func TestALateAllowIsDenied(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	for id, outcome := range map[string]string{"q1": spec.DecisionAllow, "q2": spec.DecisionUnread} {
+		if err := w.PutDecision(ctx, spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at0(t)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"q1", "q2", "q3"} {
+		if err := w.DenyDecision(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got string
+	if err := w.s.db.QueryRowContext(ctx, `SELECT string_agg(id || ' ' || outcome, ', ' ORDER BY id) FROM decisions`).Scan(&got); err != nil || got != "q1 deny, q2 unread" {
+		t.Errorf("%q (%v), want q1 deny, q2 unread", got, err)
+	}
+}
+
+// A decision that is not a whole row, or whose outcome the record does not
+// know, is refused and writes nothing, not even its source.
+//
+// What it costs when this fails: a row no reader can find again.
+func TestADecisionThatIsNotARowIsRefused(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	whole := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Outcome: spec.DecisionAllow, Asked: at0(t)}
+	for name, spoil := range map[string]func(*spec.Decision){
+		"no id":       func(d *spec.Decision) { d.ID = "" },
+		"no project":  func(d *spec.Decision) { d.Project = "" },
+		"no machine":  func(d *spec.Decision) { d.Machine = "" },
+		"no time":     func(d *spec.Decision) { d.Asked = time.Time{} },
+		"odd outcome": func(d *spec.Decision) { d.Outcome = "maybe" },
+	} {
+		d := whole
+		spoil(&d)
+		if err := w.PutDecision(ctx, d); !errors.Is(err, spec.ErrRefusedRow) {
+			t.Errorf("%s: %v, want a refused row", name, err)
+		}
+	}
+	var n int
+	if err := w.s.db.QueryRowContext(ctx, `SELECT (SELECT count(*) FROM decisions) + (SELECT count(*) FROM sources)`).Scan(&n); err != nil || n != 0 {
+		t.Errorf("the refusals left %d rows (%v), want none", n, err)
+	}
+}

@@ -29,7 +29,13 @@ type Effective struct {
 	Kind    string `json:"kind"`
 	Runtime string `json:"runtime"`
 	// Skein is the version the project pins.
-	Skein   string `json:"skein"`
+	Skein string `json:"skein"`
+
+	// Record is the project's [record], the same for every agent. Unset is
+	// left out of the hash, so a project that never set it keeps its
+	// configs' hashes.
+	Record *formation.Record `json:"record,omitempty"`
+
 	Summary string `json:"summary,omitempty"`
 
 	Model         string `json:"model,omitempty"`          // --model
@@ -222,6 +228,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		Runtime: runtime, Skein: t.Formation.Skein, Sources: map[string][]Source{},
 		Allow: []string{}, Deny: []string{}, MCPDeny: []string{}, AddDirs: []string{}, Plugins: []string{},
 		Instructions: []Instruction{},
+		Record:       t.Formation.Record,
 	}
 	got := map[string]any{}
 	for _, def := range keys {

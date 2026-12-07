@@ -3,18 +3,18 @@ package contract
 import (
 	"errors"
 	"fmt"
+
+	"github.com/birdtable/skein/internal/kernel/reasons"
 )
 
-// An Outcome is what a guard's decision came to, as the decisions table
-// records it (12.2): the call or start let through, refused, or refused
-// because a reading could not be taken.
-type Outcome string
+// An Outcome is what a guard's decision came to, as reasons.Outcome says.
+type Outcome = reasons.Outcome
 
 // A guard's three outcomes.
 const (
-	Allow  Outcome = "allow"
-	Deny   Outcome = "deny"
-	Unread Outcome = "unread"
+	Allow  = reasons.Allow
+	Deny   = reasons.Deny
+	Unread = reasons.Unread
 )
 
 // KindGuard is a Decision's kind for a guard's answer, the decisions table's
@@ -64,3 +64,8 @@ func (d Decision) Check() error {
 	}
 	return nil
 }
+
+// LimitMark begins the reason of a start an account's limit holds back,
+// "limit, until 14:40 today (5-hour window resets): ...", so what reads the
+// ledger can tell a limit's hold from the others' (the view's top-bar mark).
+const LimitMark = "limit, until "

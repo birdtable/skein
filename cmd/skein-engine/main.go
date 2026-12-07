@@ -1,4 +1,6 @@
-// Command skein-engine starts, opens the machine's database in skein's
+// Command skein-engine starts, takes the user's one engine lock in skein's
+// state folder, so a second skein-engine of the same user is refused,
+// naming the process that holds it, opens the machine's database in skein's
 // state folder, listens on a local socket there, answers "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
@@ -6,7 +8,8 @@
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. Its databases are DuckDB's, so a build without cgo refuses to
+// again. A hook of an owned fleet may put a guard's question to it, which it
+// answers and records. Its databases are DuckDB's, so a build without cgo refuses to
 // start. A release carries it beside skein, built with cgo on each system's
 // own runner (task release-engine); nothing stamps it with the release's
 // version.
@@ -14,9 +17,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	look "github.com/birdtable/go-console/ui"
 
@@ -24,13 +29,20 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // name is the program's name, as a person types it.
-const name = "skein-engine"
+const name = spec.EngineProgram
+
+// busy is the code of a start refused because another skein-engine runs
+// for this user: skein's busy, another run holds what this one needs.
+const busy = 3
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -54,7 +66,8 @@ func session() []look.SessionOption {
 
 // run is the program: no arguments, skein's folders read from getenv, and
 // what it says written to errw. It answers until ctx ends, and its code is
-// 0 after a clean stop, 1 when it could not start and 2 for an argument.
+// 0 after a clean stop, 1 when it could not start, 2 for an argument and 3
+// when another skein-engine runs for this user.
 func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer) int {
 	say := func(format string, a ...any) {
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
@@ -75,14 +88,22 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	}
 	skein := beside(exe) // a worker's end says it, where none is there
 	c := process.Config{
+		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(d.State),
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
+		Schedule:  backupSchedule(d),
+		Decide:    decide(d),
+		Machine:   spool.LocalMachine(),
 	}
-	if err := process.Run(ctx, c); err != nil {
+	switch err := process.Run(ctx, c); {
+	case errors.Is(err, process.ErrRunning):
+		say("%v", err)
+		return busy
+	case err != nil:
 		say("%v", err)
 		return 1
 	}

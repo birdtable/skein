@@ -1,9 +1,10 @@
 package hook
 
 // The hook's question to skein-engine: an answer is written out as it is,
-// and the hook itself then reads and writes nothing. With no answer a tool
-// call is refused and any other event is let pass, with nothing written and
-// nothing kept to send later (R9).
+// and the hook itself then reads and writes nothing. An engine that is up
+// and says the question is not its own leaves it with the hook. With no
+// answer a tool call is refused and any other event is let pass, with
+// nothing written and nothing kept to send later (R9).
 
 import (
 	"bytes"
@@ -12,8 +13,11 @@ import (
 	"fmt"
 	"io"
 	"path/filepath"
+	"strconv"
+	"sync"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -51,42 +55,76 @@ func asks(event, guard string, d Deps) bool {
 	return d.Engine != nil && d.Env.Skein() && !hooksOwn(event, guard)
 }
 
-// askEngine puts the event to d.Engine and writes its answer out, code the
-// exit status; with no answer it is unanswered's.
-func askEngine(runtime, event, guard string, d Deps) (code int) {
+// askEngine puts the event to d.Engine and is done when it has written the
+// answer out, or what unanswered says, code the exit status. It is not done
+// for a question the engine says is not its own, and d.In then holds again
+// all it held.
+func askEngine(runtime, event, guard string, d *Deps) (code int, done bool) {
 	payload, err := io.ReadAll(d.In)
 	if err != nil {
-		return unanswered(event, notUp, d)
+		return unanswered(event, "skein could not read the runtime's event, so this tool call is refused", *d), true
 	}
+	d.In = bytes.NewReader(payload)
 	ctx := d.ctx()
 	var limit time.Duration
-	if by, ok := ctx.Deadline(); ok {
-		limit = max(time.Until(by)-beforeTheDeadline, 0)
+	var by time.Time
+	if end, ok := ctx.Deadline(); ok {
+		by = end.Add(-beforeTheDeadline)
+		limit = max(time.Until(by), 0)
 		var cancel context.CancelFunc
-		ctx, cancel = context.WithTimeout(ctx, limit)
+		ctx, cancel = context.WithDeadline(ctx, by)
 		defer cancel()
 	}
 	e := d.Env
 	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
-		Contract: spec.ContractVersion, Runtime: runtime, Event: event, Guard: guard, Payload: bytes.Clone(payload), Started: d.Now(),
+		Contract: spec.ContractVersion, ID: spool.NewID(d.Now()), Runtime: runtime, Event: event, Guard: guard,
+		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
 		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
 			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,
 			PID: e.PID, Carried: e.Carried},
 	})
 	switch {
+	case errors.Is(err, spec.ErrEngineNotAsked):
+		return 0, false
 	case errors.Is(err, context.DeadlineExceeded):
-		return unanswered(event, late(limit), d)
+		return unanswered(event, late(limit), *d), true
+	case errors.Is(err, spec.ErrEngineDown):
+		return unanswered(event, notUp, *d), true
 	case err != nil:
-		return unanswered(event, notUp, d)
+		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), *d), true
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
-	return a.Exit
+	return a.Exit, true
 }
 
 // late is what a tool call refused for an answer that did not come says.
 func late(limit time.Duration) string {
 	return fmt.Sprintf("%s (no answer within %s)", notUp, limit.Round(100*time.Millisecond))
+}
+
+// answers has every line d records from here take its id from the question's,
+// the watchers' too: the lines of a kind are numbered in the order written, so
+// the same question answered again writes the same ids.
+func (d *Deps) answers(question string) {
+	record := d.Record
+	if question == "" || record == nil {
+		return
+	}
+	var mu sync.Mutex
+	written := map[string]int{}
+	d.Record = func(dirs paths.Dirs, e spool.Event) error {
+		if e.ID == "" {
+			mu.Lock()
+			written[e.Kind]++
+			e.ID = question + "." + e.Kind + "." + strconv.Itoa(written[e.Kind])
+			mu.Unlock()
+		}
+		return record(dirs, e)
+	}
+	if d.Says != nil {
+		*d = d.Told(d.Says)
+	}
 }
 
 // unanswered is the hook with no answer: a tool call is refused with why,

@@ -64,7 +64,7 @@ func TestEveryFolderIsListedWithTheRosterThatOwnsIt(t *testing.T) {
 	}
 	made(t, d.State, "acme/agents/builder", "acme/agents/scout-1a2b", "acme/agents/old-one", "_machine/events")
 	made(t, d.Data, "acme/agents/builder", "ghost/agents/x", "plugins/claude")
-	got, unread := Folders(d)
+	got, unread := Folders(registered{}, d)
 	if len(unread) != 0 {
 		t.Fatalf("not read: %v", unread)
 	}
@@ -111,7 +111,7 @@ func TestAnUnreadRosterJudgesNoFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	made(t, d.State, "acme/agents/builder")
-	got, unread := Folders(d)
+	got, unread := Folders(registered{}, d)
 	for _, f := range got {
 		if f.Orphan {
 			t.Errorf("%s is an orphan of a roster not read", f.Path)

@@ -1,0 +1,6 @@
+# name	type	nullable	key
+project	text	no	1
+scope_kind	text	no	2
+scope	text	no	3
+agent	text	no	0
+given_at	time	no	0

@@ -1,0 +1,97 @@
+package process
+
+// A hook's question to a guard: the engine answers it for a fleet it owns
+// and writes the decision's row before the answer leaves, so it gives no
+// answer it has not recorded.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// Decide answers one hook's question as the hook would.
+type Decide func(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error)
+
+// decisions is a fleet's database as it keeps a guard's answers.
+type decisions interface {
+	PutDecision(ctx context.Context, d spec.Decision) error
+	DenyDecision(ctx context.Context, id string) error
+}
+
+// inTime is what an answer needs to reach its hook: it is far under a
+// guard's budget, and far over what writing a row and a local socket take.
+const inTime = 5 * time.Second
+
+// errTooLate is an answer the hook may no longer take.
+var errTooLate = errors.New("the answer was ready too late for the hook, which refuses the call")
+
+// Decide answers ask when it is a guard's question of a fleet this engine
+// owns, and puts its row under the question's id. Any other event is the
+// hook's own. A row that can't be written is an error and no answer. An
+// answer ready within inTime of when the hook gives up is not given, and its
+// row says deny, as the hook refused the call.
+func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
+	var none spec.HookAnswer
+	if f.decide == nil || ask.Guard == "" {
+		return none, door.ErrHooksOwn
+	}
+	if ask.ID == "" {
+		return none, fmt.Errorf("%w: a guard's question has an id", door.ErrInvalid)
+	}
+	rows, err := f.Rows(ask.Caller.Project)
+	if err != nil {
+		return none, err
+	}
+	record, ok := rows.(decisions)
+	if !ok {
+		return none, errors.New("the fleet's database keeps no decisions")
+	}
+	asked := ask.Started
+	if asked.IsZero() {
+		asked = f.now()
+	}
+	until := ctx
+	if !ask.By.IsZero() {
+		var cancel context.CancelFunc
+		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
+		defer cancel()
+	}
+	a, err := f.decide(until, ask)
+	if err != nil {
+		return none, err
+	}
+	outcome := spec.DecisionAllow
+	switch a.Decision {
+	case spec.HookAllow:
+		if until.Err() != nil {
+			outcome = spec.DecisionDeny
+		}
+	case spec.HookRefuse:
+		outcome = spec.DecisionDeny
+	case spec.HookPrompt:
+		outcome = spec.DecisionUnread
+	}
+	// Written whether or not the hook still waits: a write given up on may
+	// still commit, and its row must be known to be corrected.
+	write := context.WithoutCancel(ctx)
+	if err := record.PutDecision(write, spec.Decision{
+		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Run: ask.Caller.Run,
+		Rule: ask.Guard, Hook: ask.Event, Outcome: outcome, Asked: asked, Decided: f.now(),
+	}); err != nil {
+		return none, fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
+	}
+	if until.Err() != nil {
+		if outcome == spec.DecisionAllow {
+			if err := record.DenyDecision(write, ask.ID); err != nil {
+				return none, fmt.Errorf("%w, and its row could not be corrected: %w", errTooLate, err)
+			}
+		}
+		return none, errTooLate
+	}
+	return a, nil
+}

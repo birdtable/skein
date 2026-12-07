@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind VARCHAR NOT NULL,
   receipt_pointer VARCHAR,
+  reason VARCHAR CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 
@@ -109,6 +110,18 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id)
 );
 
+CREATE TABLE ci_waits (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  repo VARCHAR NOT NULL,
+  run VARCHAR NOT NULL,
+  ref VARCHAR NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  until TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ,
+  PRIMARY KEY (project, agent, repo, run, ref)
+);
+
 CREATE TABLE claims (
   entity_kind VARCHAR NOT NULL,
   entity_id VARCHAR NOT NULL,
@@ -167,6 +180,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE content (
+  digest VARCHAR NOT NULL CHECK (digest GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+  bytes BLOB NOT NULL CHECK (octet_length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+);
+
 CREATE TABLE cost_lines (
   step_id VARCHAR NOT NULL,
   cause_kind VARCHAR NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
@@ -180,6 +199,8 @@ CREATE TABLE cost_lines (
   method VARCHAR NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis VARCHAR,
   vendor_units JSON,
+  price_version VARCHAR,
+  cost_usd DECIMAL(18, 9),
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
@@ -205,8 +226,9 @@ CREATE TABLE decisions (
 );
 
 CREATE TABLE events (
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  id VARCHAR NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   "at" TIMESTAMPTZ NOT NULL,
   session_id VARCHAR,
   step_id VARCHAR,
@@ -219,7 +241,27 @@ CREATE TABLE events (
   hook_name VARCHAR,
   fields JSON CHECK (length(fields) <= 8192),
   config_version_id VARCHAR,
-  PRIMARY KEY (source_id, at_offset)
+  machine VARCHAR,
+  cwd VARCHAR,
+  start_id VARCHAR,
+  instance_of VARCHAR,
+  runtime VARCHAR,
+  runtime_version VARCHAR,
+  pid BIGINT,
+  pid_start VARCHAR,
+  data_digest VARCHAR,
+  data_bytes BIGINT CHECK (data_bytes >= 0),
+  PRIMARY KEY (id)
+);
+
+CREATE TABLE facts (
+  seq BIGINT NOT NULL,
+  entity VARCHAR NOT NULL,
+  field VARCHAR NOT NULL,
+  value VARCHAR NOT NULL,
+  source VARCHAR NOT NULL,
+  read_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
 );
 
 CREATE TABLE failures (
@@ -242,6 +284,50 @@ CREATE TABLE fleet_orchestrator (
   handed_from VARCHAR,
   protocol_version BIGINT NOT NULL CHECK (protocol_version > 0),
   PRIMARY KEY (project)
+);
+
+CREATE TABLE given_approvals (
+  project VARCHAR NOT NULL,
+  decision_id VARCHAR NOT NULL,
+  outcome VARCHAR NOT NULL,
+  bound_to VARCHAR,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, decision_id)
+);
+
+CREATE TABLE given_config (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  config_version_id VARCHAR NOT NULL,
+  effective JSON NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent)
+);
+
+CREATE TABLE given_leases (
+  project VARCHAR NOT NULL,
+  scope_kind VARCHAR NOT NULL,
+  scope VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+);
+
+CREATE TABLE given_limits (
+  project VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, name)
+);
+
+CREATE TABLE given_scopes (
+  project VARCHAR NOT NULL,
+  pattern VARCHAR NOT NULL,
+  external_id VARCHAR NOT NULL,
+  scope JSON NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
 );
 
 CREATE TABLE incidents (
@@ -308,8 +394,8 @@ CREATE TABLE ledger (
   class VARCHAR DEFAULT 'full' NOT NULL CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region VARCHAR,
   tenant VARCHAR,
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
 
@@ -430,6 +516,7 @@ CREATE TABLE prices (
   per_mtok_in_long DECIMAL(18, 9),
   per_mtok_out_long DECIMAL(18, 9),
   per_search DECIMAL(18, 9),
+  version VARCHAR,
   PRIMARY KEY (model, from_day)
 );
 
@@ -498,6 +585,14 @@ CREATE TABLE runs (
   disputed BOOLEAN DEFAULT false NOT NULL,
   legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  receiver VARCHAR NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

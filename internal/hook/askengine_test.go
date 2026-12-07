@@ -2,9 +2,11 @@ package hook
 
 import (
 	"context"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -79,6 +81,56 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 			t.Errorf("%s: recorded %v and bound %d", name, x.kinds(), len(x.bindings))
 		}
 	}
+}
+
+// A question the engine says is not its own is the hook's: it records and
+// guards as it does with no engine.
+//
+// What it costs when this fails: with skein up, every tool call of a fleet
+// the engine does not own, or at an entry it does not answer, is refused.
+func TestAQuestionThatIsNotTheEnginesIsTheHooks(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "paused")
+	x.d.Engine = &asked{err: spec.ErrEngineNotAsked}
+	x.run(EvPreToolUse, GuardGate, bash("git push origin HEAD"))
+	if said := x.out.String() + x.err.String(); strings.Contains(said, "skein is not up") || !strings.Contains(said, `"deny"`) {
+		t.Errorf("%q, want the gate's own refusal", said)
+	}
+	if len(x.events) == 0 {
+		t.Error("the hook recorded nothing")
+	}
+}
+
+// The same question answered again writes its lines under the same ids, so a
+// record that keeps one row an id keeps the event once.
+//
+// What it costs when this fails: a question put twice counts a prompt or a
+// refusal twice.
+func TestAQuestionAnsweredAgainKeepsItsIDs(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	for name, ask := range map[string]spec.HookAsk{
+		"a prompt":          {Event: EvUserPromptSubmit, Payload: []byte(`{"session_id":"s1","prompt":"hello"}`)},
+		"a guard's refusal": {Event: EvPreToolUse, Guard: GuardGate, Payload: []byte(bash("git push origin HEAD"))},
+	} {
+		ask.ID, ask.Runtime = "q1", Runtime
+		ask.Caller = spec.HookCaller{Project: "acme", Agent: "builder-2"}
+		var written [2][]string
+		for i := range written {
+			x := newFixture(t, "builder-2", "paused")
+			if _, err := Answer(t.Context(), ask, x.d, nil); err != nil {
+				t.Fatalf("%s: %v", name, err)
+			}
+			written[i] = ids(x.events)
+		}
+		if len(written[0]) == 0 || !slices.Equal(written[0], written[1]) || len(slices.Compact(slices.Sorted(slices.Values(written[0])))) != len(written[0]) {
+			t.Errorf("%s: %q then %q; want the same ids, each once", name, written[0], written[1])
+		}
+	}
+}
+
+func ids(events []spool.Event) (out []string) {
+	for _, e := range events {
+		out = append(out, e.ID)
+	}
+	return out
 }
 
 // A session skein did not start, and an event of the hook's own process, are
