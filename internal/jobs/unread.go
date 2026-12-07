@@ -14,10 +14,14 @@ import (
 // it; <<< is a here-string, which starts none.
 var heredocStart = regexp.MustCompile(`(?:^|[^<])<<(-?)[ \t]*([\\"']?)([A-Za-z_][A-Za-z0-9_]*)`)
 
+// shellFed is a line that gives a heredoc to a shell with no script file
+// and no -c.
+var shellFed = regexp.MustCompile(`(?:^|[;&|(])[ \t]*(?:[^ \t;&|]*/)?(?:sh|bash|zsh|dash|ksh)(?:[ \t]+-[abefhkmnuvxils]+)*[ \t]*<<`)
+
 // withoutHeredocs is line without the bodies of its heredocs: they are
 // data, never a command of the line. A body stays where its delimiter is
-// unquoted and it holds a $( or a backquote, which the shell runs, and
-// where no line ends it.
+// unquoted and it holds a $( or a backquote, which the shell runs, where a
+// shell reads it as its script, and where no line ends it.
 func withoutHeredocs(line string) string {
 	lines := strings.Split(line, "\n")
 	var out []string
@@ -35,7 +39,8 @@ func withoutHeredocs(line string) string {
 				break
 			}
 			body := lines[i+1 : i+1+n]
-			if text := strings.Join(body, "\n"); !quoted && (strings.Contains(text, "$(") || strings.Contains(text, "`")) {
+			text := strings.Join(body, "\n")
+			if shellFed.MatchString(lines[i]) || (!quoted && (strings.Contains(text, "$(") || strings.Contains(text, "`"))) {
 				out = append(out, body...)
 			}
 			i += n + 1
