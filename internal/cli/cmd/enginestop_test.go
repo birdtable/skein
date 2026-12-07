@@ -60,7 +60,7 @@ func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // se
 					line.typed, dry, len(door.sent), unit.starts, stops, starts, code, out)
 			}
 			if line.stops > 0 {
-				for _, want := range []string{"runs acme  hub, builder", agentsRunOn} {
+				for _, want := range []string{"runs acme  hub, builder", "until the Engine is up again, every agent's tool call is refused"} {
 					if !strings.Contains(out, want) {
 						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
 					}
