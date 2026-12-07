@@ -2,13 +2,15 @@ package cmd
 
 // The Engine's worker's agent_state rows: each round, what the round read
 // of each agent, sent to skein-engine's socket for its one writer to
-// commit. A send that fails is said, and the round goes on (R9).
+// commit, and this machine's chain anchored. A failure of either is said,
+// and the rounds go on (R9).
 
 import (
 	"context"
 	"errors"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -28,28 +30,23 @@ func workerRows(fl *crew) *agentrows.Sender {
 	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
 }
 
-// rowsAfter is told each watch round's end: where the crew *fl has a
-// sender and the round applied its plan, it sends the rows as the round
-// read them. What failed is said when it changes, said as gone once every
-// send goes through, and the rounds go on.
+// rowsAfter is told each watch round's end. Where the crew *fl has a
+// sender, so in the Engine's worker, the chain is anchored when due, and
+// where the round applied its plan the rows are sent as it read them.
 func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
-	said := ""
+	var rows, chain ui.Told
 	return func(_ string, _ plan.Plan, err error) {
 		c := *fl
-		if c.Rows == nil || err != nil {
+		if c.Rows == nil {
 			return
 		}
-		now := ""
-		if failed := c.Rows.Round(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher)); failed != nil {
-			now = errors.Join(failed...).Error()
+		if ctx.Err() == nil {
+			failed := anchoring.Fleet{Record: c.Roster.Anchoring(), Project: c.Roster.Project, Machine: c.Rows.Machine, State: c.Dirs.State, Now: c.Now}.Run(ctx)
+			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
-		switch {
-		case now == said:
-		case now != "":
-			ui.Warn("the Engine was not sent the round's agent state, which the next round sends again: %s", now)
-		default:
-			con.Info("the Engine is sent the agent state again")
+		if err == nil {
+			failed := c.Rows.Round(ctx, c.Now(), agentrows.Sights(c.Agents, c.World.Observed, c.Roster.Launcher))
+			rows.Tell(con.Info, errors.Join(failed...), "the Engine was not sent the round's agent state, which the next round sends again: %s", "the Engine is sent the agent state again")
 		}
-		said = now
 	}
 }

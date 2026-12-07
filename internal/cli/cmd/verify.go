@@ -8,9 +8,9 @@ package cmd
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/birdtable/skein/internal/app/ledgercheck"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,13 +50,15 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		return ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err))
 	}
 	rep := ledgercheck.Summary(f.Project, chains)
-	if EngineAnchors != nil {
-		if err := ledgercheck.Anchored(ctx, EngineAnchors(d.State), rep, chains); err != nil {
+	if anchoring.Door != nil {
+		if err := ledgercheck.Anchored(ctx, anchoring.Door(d.State), rep, chains); err != nil {
 			return ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err))
 		}
 	}
 	if !o.JSON {
-		sayChains(rep)
+		for _, l := range rep.Said() {
+			con.Info("%s", []func(string) string{ledgercheck.Plain: asIs, ledgercheck.Whole: con.Good, ledgercheck.Broke: con.Bad, ledgercheck.Attention: con.Attn}[l.Mark](l.Text))
+		}
 	} else if c := printJSON(rep); c != 0 {
 		return c
 	}
@@ -66,33 +68,5 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	return 0
 }
 
-// sayChains says each chain in rep: whole with its lines and head, or the
-// line that breaks it.
-func sayChains(rep ledgercheck.Report) {
-	if len(rep.Chains) == 0 {
-		con.Info("%s's ledger in skein-engine holds no line", rep.Project)
-	}
-	for _, c := range rep.Chains {
-		if b := c.Breaks; b != nil {
-			con.Info("%s", con.Bad(fmt.Sprintf("%s on %s: the chain breaks at line %d, seq %d: its %s does not hold", rep.Project, c.Machine, b.Line, b.Seq, b.Kind)))
-		} else {
-			con.Info("%s", con.Good(fmt.Sprintf("%s on %s: %s, the chain whole, head %s", rep.Project, c.Machine, plural(c.Lines, "line", "lines"), shortHash(c.Head))))
-		}
-		sayAnchors(c.Anchors)
-	}
-}
-
-// sayAnchors says each anchor of a chain, and each gap with its reason.
-func sayAnchors(anchors []ledgercheck.Anchor) {
-	for _, a := range anchors {
-		at := a.At.UTC().Format("2006-01-02 15:04 UTC")
-		switch {
-		case !a.Holds:
-			con.Info("%s", con.Bad(fmt.Sprintf("  %s anchored line %d at %s, and the chain no longer holds it", at, a.Seq, shortHash(a.Hash))))
-		case a.Reason != "":
-			con.Info("%s", con.Attn(fmt.Sprintf("  %s gap at line %d (%s): %s", at, a.Seq, a.Kind, a.Reason)))
-		default:
-			con.Info("  %s anchored line %d (%s), receipt %s", at, a.Seq, a.Kind, a.Receipt)
-		}
-	}
-}
+// asIs is a plain line's colour: none.
+func asIs(s string) string { return s }
