@@ -56,7 +56,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/opt/b/skein", Engine: "/usr/local/bin/skein-engine", GitFolder: "/opt/g/bin"}, map[string]string{"HOME": "/h"}, off)
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
 		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
-		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Restart != off {
+		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Env[spec.EngineServiceEnv] != "1" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
 	for skein, want := range map[string]string{
