@@ -208,20 +208,33 @@ func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentSt
 }
 
 // EventsOfKind are the fleet project's event rows of kind from from to to,
-// oldest first: spec.ErrEngineNotOwned when it does not own the fleet.
+// oldest first, every page of them: spec.ErrEngineNotOwned when it does not
+// own the fleet.
 func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	body, err := json.Marshal(spec.EngineEventsAsk{Contract: spec.ContractVersion, Project: project, Kind: kind, From: from, To: to})
-	if err != nil {
-		return nil, err
+	ask := spec.EngineEventsAsk{Contract: spec.ContractVersion, Project: project, Kind: kind, From: from, To: to}
+	var out []spec.SpoolEvent
+	for {
+		body, err := json.Marshal(ask)
+		if err != nil {
+			return nil, err
+		}
+		var got spec.EngineEventRows
+		if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
+			return nil, err
+		}
+		if err := contract(got.Contract); err != nil {
+			return nil, err
+		}
+		out = append(out, got.Events...)
+		if !got.More {
+			return out, nil
+		}
+		if len(got.Events) == 0 {
+			return nil, fmt.Errorf("skein-engine says more of %s's events follow an empty page", project)
+		}
+		last := got.Events[len(got.Events)-1]
+		ask.After = &spec.EventCursor{At: last.TS, ID: last.ID}
 	}
-	var got spec.EngineEventRows
-	if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
-		return nil, err
-	}
-	if err := contract(got.Contract); err != nil {
-		return nil, err
-	}
-	return got.Events, nil
 }
 
 // MachineEventSums are the sums of the machine's events, those no fleet

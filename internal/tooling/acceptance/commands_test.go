@@ -5,13 +5,18 @@
 package acceptance
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -193,6 +198,15 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	}
 	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+	// acme's database is opened here, by a first row, so a guard's row has not
+	// that to wait for; the report reads the refusals from the Engine
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	opened := spool.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: spool.Version}
+	opened.ID = spool.NewID(opened.TS)
+	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
+		t.Fatalf("a first row: %v", err)
+	}
 	push := `{"tool_name":"Bash","cwd":"/nowhere","tool_input":{"command":"git push origin main"}}`
 	r := clitest.RunStdin(t, t.TempDir(), env, push, "hook", "claude", "PreToolUse", "gate")
 	if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "the phase could not be read") || strings.Count(r.Stdout, "\n") != 1 {

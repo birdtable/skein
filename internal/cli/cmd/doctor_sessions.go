@@ -84,10 +84,10 @@ func readContract(d paths.Dirs, file string, now time.Time, unread []string) ([]
 	}
 	rd, err := statusread.Wired(d, t.Formation.Project, now.Add(-contractWindow), now)
 	if err != nil {
-		return out, append(unread, "the spool: "+err.Error())
+		return out, append(unread, "the events: "+err.Error())
 	}
 	for _, u := range rd.Unread {
-		unread = append(unread, "the spool: "+u)
+		unread = append(unread, u)
 	}
 	latest := map[string]spool.Event{}
 	for _, e := range rd.Events { // oldest first, so the last wins

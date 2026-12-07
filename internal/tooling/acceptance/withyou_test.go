@@ -1,12 +1,14 @@
 package acceptance
 
 import (
+	"context"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
@@ -36,11 +38,16 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
+	// the turns are rows in the machine's Engine, which does not own the fleet
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	client := engineclient.AtSocket(stateOf(env))
 	turn := func(ago time.Duration, head string) {
 		t.Helper()
 		e := spool.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: spool.TurnStart, Src: "hook",
 			Data: map[string]any{"head": head}}
-		if err := appendSpoolIn(stateOf(env), e); err != nil {
+		e.V, e.ID = spool.Version, spool.NewID(e.TS)
+		if err := client.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)
 		}
 	}
