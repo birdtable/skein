@@ -15,8 +15,8 @@ import (
 
 // An Engine row stands only where it is later than the index's event: one at
 // the same millisecond, or earlier, keeps the index's, and an index behind
-// the spool stays unread whatever the rows say. A past moment asks the rows
-// up to that moment and takes only the roster's agents.
+// the spool stays unread whatever the rows say. With no index, a past moment
+// asks the rows up to that moment and takes only the roster's agents.
 //
 // What it costs when this fails: status shows an agent idle on an old turn's
 // end while it works, or reads a state while the hook events are unread.
@@ -63,9 +63,12 @@ func TestAnEngineRowStandsOnlyWhereItIsLaterThanTheIndexs(t *testing.T) {
 
 	at := day.Add(7 * time.Minute)
 	rows = []spec.LastHook{row("s2", "hub", day.Add(6*time.Minute)), row("x", "stranger", day.Add(6*time.Minute))}
-	past, err := HooksAt(ctx, hx, []string{dir}, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
-	if err != nil || len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
-		t.Errorf("a past moment: %+v %v, rows asked up to %s", past, err, upTo)
+	past := RowHooksAt(ctx, hx.Rows, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
+	if len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
+		t.Errorf("a past moment: %+v, rows asked up to %s", past, upTo)
+	}
+	if got := RowHooks(ctx, hx.Rows, since, []string{"s2"}); got["s2"] == nil || got["s2"].Kind != spool.TurnEnd {
+		t.Errorf("the rows alone: %+v", got)
 	}
 
 	appendEvent(t, path, spool.Event{V: spool.Version, ID: "b", TS: day.Add(10 * time.Minute), Project: "acme", Agent: "hub", Session: "s1", Kind: spool.TurnEnd, Src: "hook"})

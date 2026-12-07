@@ -1,8 +1,7 @@
 package read_test
 
 import (
-	"os"
-	"path/filepath"
+	"context"
 	"slices"
 	"strings"
 	"testing"
@@ -11,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -28,7 +27,7 @@ import (
 func TestAPastSnapshotIsEachAgentsHookEventsByThen(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	cfg.Hooks = pastIndex(t, filepath.Join(cfg.Dirs.State, "acme", "events"))
+	cfg.LastHooks = pastRows
 	r := read.New(cfg)
 	at := func(ago time.Duration) (api.Snapshot, map[string]api.Agent) {
 		t.Helper()
@@ -59,58 +58,29 @@ func TestAPastSnapshotIsEachAgentsHookEventsByThen(t *testing.T) {
 		t.Errorf("an hour ago, builder-2: %s from %q: %s", b.State, source(b), b.Why)
 	}
 	s, as = at(8 * 24 * time.Hour)
-	said := 0
-	for _, u := range s.Unread {
-		if u.What == "the hook events" && strings.Contains(u.Why, "the first moment the index holds the hook events of") {
-			said++
-		}
-	}
-	if hub := as["hub"]; said != 1 || hub.State != "unknown" || source(hub) != "" || slices.Contains(s.Sources, api.FromHook) {
-		t.Errorf("eight days ago: hub %s from %q, said %d times, sources %v", hub.State, source(hub), said, s.Sources)
+	if hub := as["hub"]; hub.State != "unknown" || source(hub) != "" || slices.Contains(s.Sources, api.FromHook) {
+		t.Errorf("eight days ago: hub %s from %q, sources %v", hub.State, source(hub), s.Sources)
 	}
 }
 
-// pastIndex is an index fed acme's spool in dir: hub began a turn three
-// hours before the fixtures' moment and asked for a permission two hours
-// before; shop-lead's session ended in between.
-func pastIndex(t *testing.T, dir string) observe.HookIndex {
-	t.Helper()
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var lines []byte
-	for i, e := range []struct {
-		agent, session, kind, why string
-		ago                       time.Duration
-	}{
-		{"hub", "11111111-1111-4111-8111-111111111111", spool.TurnStart, "", 3 * time.Hour},
-		{"shop-lead", "22222222-2222-4222-8222-222222222222", spool.SessionEnd, "", 150 * time.Minute},
-		{"hub", "11111111-1111-4111-8111-111111111111", spool.Attention, "permission", 2 * time.Hour},
-	} {
-		ev := spool.Event{V: spool.Version, ID: string(rune('a' + i)), TS: readtest.Now.Add(-e.ago), Project: "acme",
-			Agent: e.agent, Session: e.session, Kind: e.kind, Src: "hook"}
-		if e.why != "" {
-			ev.Data = map[string]any{"why": e.why}
+// pastRows are acme's rows: hub began a turn three hours before the
+// fixtures' moment and asked for a permission two hours before; shop-lead's
+// session ended in between.
+func pastRows(string) observe.HookRows {
+	return func(_ context.Context, _ []string, from, to time.Time) []spec.LastHook {
+		var out []spec.LastHook
+		for _, e := range []struct {
+			agent, session, kind, why string
+			ago                       time.Duration
+		}{
+			{"hub", "11111111-1111-4111-8111-111111111111", spool.TurnStart, "", 3 * time.Hour},
+			{"shop-lead", "22222222-2222-4222-8222-222222222222", spool.SessionEnd, "", 150 * time.Minute},
+			{"hub", "11111111-1111-4111-8111-111111111111", spool.Attention, "permission", 2 * time.Hour},
+		} {
+			if at := readtest.Now.Add(-e.ago); !at.Before(from) && !at.After(to) {
+				out = append(out, spec.LastHook{Agent: e.agent, Session: e.session, Kind: e.kind, Why: e.why, At: at})
+			}
 		}
-		b, err := spool.Encode(ev)
-		if err != nil {
-			t.Fatal(err)
-		}
-		lines = append(append(lines, b...), '\n')
+		return out
 	}
-	if err := os.WriteFile(spool.Day(dir, readtest.Now), lines, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	x, err := index.Open(bg, t.TempDir(), index.Options{Now: func() time.Time { return readtest.Now }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(x.Close)
-	if err := spool.Feed(bg, x.Feeder(), dir, readtest.Now.Add(-index.EventsKeep)); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := x.Feeder().Flush(bg, index.Budget{}); err != nil {
-		t.Fatal(err)
-	}
-	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read()), LatestAt: read.HookLatestAt(x.Read())}
 }
