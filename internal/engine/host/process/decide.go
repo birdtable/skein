@@ -14,8 +14,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Decide answers one hook's question as the hook would.
-type Decide func(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer, error)
+// Decide answers one hook's question as the hook would, reading what the
+// fleet's session reads with fleet's environment.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet) (spec.HookAnswer, error)
 
 // decisions is a fleet's database as it keeps a guard's answers.
 type decisions interface {
@@ -61,7 +62,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
-	a, err := f.decide(until, ask)
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project))
 	if err != nil {
 		return none, err
 	}
@@ -94,4 +95,11 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		return none, errTooLate
 	}
 	return a, nil
+}
+
+// fleet is the owned fleet name with the environment it was listed with.
+func (f *Fleets) fleet(name string) spec.Fleet {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return spec.Fleet{Name: name, File: f.owned[name].File, Env: f.env[name]}
 }

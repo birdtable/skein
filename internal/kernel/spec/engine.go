@@ -6,15 +6,19 @@ import (
 	"time"
 )
 
-// Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers: the
-// agent-state, seen and orchestrator paths are the writes of an owned
-// fleet's rows, and the agents path their read. EngineLockName is the
-// engine's lock, in skein's state folder itself.
+// Where skein-engine's socket is, in the folder EngineSocketFolder of the
+// sockets folder the Engine chose (the run folder, else its own temp folder
+// for skein), and the paths of the calls it answers: the agent-state, seen
+// and orchestrator paths are the writes of an owned fleet's rows, and the
+// agents path their read. Only the Engine chooses that folder: it writes
+// its socket's path to EngineSocketRecord, in the Engine's own folder of
+// skein's state folder (EngineSocketFolder), which every client reads.
+// EngineLockName is the engine's lock, in skein's state folder itself.
 const (
 	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
+	EngineSocketRecord     = "socket"
 	EngineUpPath           = "/up"
 	EngineFleetsPath       = "/fleets"
 	EngineOwnPath          = "/own"
@@ -24,6 +28,10 @@ const (
 	EngineAgentsPath       = "/agents"
 	EngineOrchestratorPath = "/orchestrator"
 )
+
+// EngineFleetQuery is the query key of a GET that names its fleet, as the
+// pending commands, the given copies and the ledger do.
+const EngineFleetQuery = "fleet"
 
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".
@@ -110,12 +118,16 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 // committed it. PutOrchestrator records the one place that orchestrates
 // the fleet, ErrRefusedRow where the record refuses it; PutAgentState
 // writes an agent_state row whole; SeeAgent moves an agent's last seen time
-// forward, and is ErrNoAgentState when the agent has no row on machine. A
-// socket that does not answer is ErrEngineDown.
+// forward, and is ErrNoAgentState when the agent has no row on machine.
+// PutQueued writes one row of the fleet's queue, and Queued reads its rows
+// not done; PutTimer sets one of its timers. A socket that does not answer
+// is ErrEngineDown.
 type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
 	PutOrchestrator(ctx context.Context, o Orchestrator) error
 	PutAgentState(ctx context.Context, a AgentState) error
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+	QueueRows
+	PutTimer(ctx context.Context, t Timer) error
 }
 
 // EngineAgentState puts an agent's agent_state row whole into the fleet of

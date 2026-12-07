@@ -1,3 +1,3 @@
-kind: Added
-body: "- While the installed Engine is down, skein status ends with when it was last up, how it stopped (stopped by you, out of memory or crashed), the last lines of its log and the line that starts it."
+kind: Changed
+body: "- skein backup, skein export and skein verify, run by a person while the Engine is stopped, start it through the service manager as skein up and skein start do, say so in one line, and go on. A dry run says it would and starts nothing, an agent's command starts nothing, and the hook never starts it. Where it can't be started, the line says why, and verify names skein engine start --apply."
 time: 2026-12-07T12:00:00.000000Z

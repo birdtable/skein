@@ -135,16 +135,15 @@ func rowOf(members map[string]jsontext.Value) (ledgerRow, error) {
 // links checks l's own hashes: payload_digest is sha256 of its payload, and
 // hash is sha256 of prev_hash's bytes and then the digest's.
 func (l sealedLine) links() error {
-	digest := sha256.Sum256(l.payload)
-	if l.digest != hex.EncodeToString(digest[:]) {
-		return fmt.Errorf("%w: a ledger line's payload_digest is not its payload's sha256", ErrRefusedLine)
-	}
 	prev, err := hex.DecodeString(l.prev)
 	if err != nil || len(prev) != sha256.Size || l.prev != hex.EncodeToString(prev) {
 		return fmt.Errorf("%w: a ledger line's prev_hash %q is not 32 bytes of lowercase hex", ErrRefusedLine, l.prev)
 	}
-	hash := sha256.Sum256(append(prev, digest[:]...))
-	if l.hash != hex.EncodeToString(hash[:]) {
+	digest, hash := sealOnto(prev, l.payload)
+	if l.digest != digest {
+		return fmt.Errorf("%w: a ledger line's payload_digest is not its payload's sha256", ErrRefusedLine)
+	}
+	if l.hash != hash {
 		return fmt.Errorf("%w: a ledger line's hash is not sha256 of its prev_hash and payload_digest", ErrRefusedLine)
 	}
 	return nil

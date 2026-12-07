@@ -1,11 +1,11 @@
 // Package process is skein-engine's life: it takes the user's one engine
 // lock, opens the machine's database, owns again the fleets its list names,
-// opens the engine's door, says where it listens, runs a worker for each
-// fleet it owns, follows the list at each of the workers' readings, owning a
-// fleet put on it and letting go one taken off, answers until it is told to
-// stop, and stops cleanly, every worker ended, the socket removed and every
-// database closed. Each fleet it owns has its database open and a worker of
-// its own, so a fault in one fleet's worker ends no other.
+// opens the engine's door, records where it listens, runs a worker for each
+// fleet it owns, follows the list at each of the workers' readings, owning
+// a fleet put on it and letting go one taken off, answers until it is told
+// to stop, and stops cleanly, every worker ended, the socket removed and
+// every database closed. Each fleet it owns has its database open and a
+// worker of its own, so a fault in one fleet's worker ends no other.
 package process
 
 import (
@@ -25,8 +25,13 @@ type Config struct {
 	// Lock is the user's one engine lock, LockName in skein's state folder,
 	// taken before anything opens; "" takes none.
 	Lock string
-	// Folder is the socket's folder, absolute: door.Dir of the state folder.
+	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
+	// folder.
 	Folder string
+	// Record, when not nil, writes the socket's path where clients read it
+	// (door.Record); one that fails closes the door, and the engine does
+	// not start, since no client could find it.
+	Record func(addr string) error
 	// Listening, when not nil, is told the socket's path once it answers.
 	Listening func(addr string)
 	// Now is the clock a fleet is owned from; time.Now when nil.
@@ -46,13 +51,23 @@ type Config struct {
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
-	// answers itself. Machine is the name its records give this machine.
-	Decide  Decide
-	Machine string
+	// answers itself.
+	Decide Decide
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
-	// can't be read, and each scheduled backup that failed.
+	// can't be read, each scheduled backup that failed, and what the Host's
+	// clock fires.
 	Say func(format string, a ...any)
+	// Machine, State and Inbox are the Host's: this machine's name, which a
+	// decision's record gives too, skein's state folder and the agents'
+	// inboxes in it. With all three and
+	// Databases set, the Host's clock fires the owned fleets' timers
+	// (clock.go), each kind by its handler in Timers, a delivery retry by
+	// the Host's delivery where Timers has none.
+	Machine string
+	State   string
+	Inbox   spec.Inbox
+	Timers  map[string]TimerHandler
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -102,9 +117,18 @@ func Run(ctx context.Context, c Config) (err error) {
 		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
 		fl.restore(listed, c.Say)
 	}
-	d, err := door.Open(ctx, c.Folder, fl)
+	cctx, endClock := context.WithCancel(ctx)
+	clocked := make(chan struct{})
+	startClock(cctx, c, fl, now, clocked)
+	defer func() { endClock(); <-clocked }() // before the databases close
+	d, err := door.Open(ctx, c.Folder, keeper(c, fl, now))
 	if err != nil {
 		return err
+	}
+	if c.Record != nil {
+		if err := c.Record(d.Addr()); err != nil {
+			return errors.Join(err, d.Close())
+		}
 	}
 	defer beating(c.Folder, now, c.Say)() // beat.go
 	if c.Listening != nil {

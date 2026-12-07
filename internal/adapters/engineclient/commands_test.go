@@ -34,6 +34,9 @@ func commandClient(t *testing.T) Client {
 	done := make(chan error, 1)
 	go func() { done <- d.Serve(ctx) }()
 	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
 	return AtSocket(state)
 }
 
