@@ -25,10 +25,14 @@
 #   on a drain's pull request; ci:full runs both. None of these is a required check. Windows,
 #   macOS, race on every package and the long runs are long-runs.yml's, every night.
 #
-# A drain still a draft takes no runner, so a drain being put together runs nothing until it is
-# marked ready, which starts its run; a pull request labelled ci:full runs, a draft or not.
-# Skipped checks count as passed on a pull request that is not a drain, so only drains land:
-# nothing else is merged, and a drain is merged at its proven head.
+# A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
+# and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
+# cannot filter drafts at the trigger). So a drain being put together runs nothing until it is
+# marked ready; a pull request labelled ci:full runs, a draft or not. The cost: after a push to a
+# ready drain, set it back to draft and ready again, or take a label off and give it again; on a
+# ci:full head, give the label again after the push; and a pull request opened ready runs nothing
+# until it is labelled. Until a run reports, the required checks wait and nothing can merge. Only
+# drains land, each merged at its proven head.
 #
 # It runs only once the repository is public: in a private one each job is skipped before it
 # takes a runner.
@@ -43,15 +47,15 @@ name: test
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled, ready_for_review]
+    types: [labeled, ready_for_review]
   merge_group:
   push:
     branches: [main]
     tags: ['v*']
 
-# A newer push to a builder's pull request cancels the run it supersedes, so its runners go back to
-# the pool. A drain's run is its proof and is never cancelled, nor is a push to main or a tag: each
-# is a group of its own.
+# A newer run on a builder's pull request (its label given again) cancels the one it supersedes, so
+# its runners go back to the pool; a push alone cancels nothing. A drain's run is its proof and is
+# never cancelled, nor is a push to main or a tag: each is a group of its own.
 concurrency:
   group: test-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' && !startsWith(github.head_ref, 'drain-') }}

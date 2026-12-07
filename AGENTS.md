@@ -224,7 +224,11 @@ secrets and the release dry run, which reports and never holds. `weekly-hunt.yml
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
+is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
+and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
+After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
+`ci:full` head give the label again after the push; a pull request opened ready runs nothing until
+labelled. A newer run on a ref cancels the `public-text.yml`
 or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a

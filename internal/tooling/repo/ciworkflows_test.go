@@ -168,16 +168,18 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
 // cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label.
+// every package, each only on its label. A pull request's run starts when it is labelled or marked
+// ready, never on an open or a push.
 //
-// What it costs when this fails: every pull request waits on Windows and macOS runners and every
+// What it costs when this fails: every draft fills the Actions list with a run that skips itself,
+// every pull request waits on Windows and macOS runners and every
 // package under race, a push to main tests the tree its drain already proved, or main gets a tree
 // nothing proved and nothing says so.
 func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [opened, synchronize, reopened, labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
