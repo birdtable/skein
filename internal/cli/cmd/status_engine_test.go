@@ -134,3 +134,22 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 		t.Errorf("a fleet on the list counts %q, want builder's one refusal", got)
 	}
 }
+
+// The morning report counts a refusal only skein-engine's rows hold.
+//
+// What it costs when this fails: the report of a night says nothing was
+// refused once the spool's files no longer hold it.
+func TestTheReportCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	reads := engineReads{events: []spec.SpoolEvent{{ID: "q.guard.decision.2", TS: time.Now().Add(-time.Minute), Project: "acme", Agent: "builder",
+		Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny"}}}}
+	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	out, code := capture(t, func() int { return MorningReport(envDirs(t), ReportOptions{File: p.file, Since: "12h"}) })
+	if code != 0 {
+		t.Fatalf("exit %d\n%s", code, out)
+	}
+	says(t, "the report", out, "gate, builder: 1 refusal")
+}
