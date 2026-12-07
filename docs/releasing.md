@@ -88,11 +88,11 @@ script it names must exist, and every asset it lists must be one the release bui
    - **build:** both programs for each target, on that target's own hosted runner, since `skein-engine`
      links DuckDB's C++ library through cgo and GoReleaser does not cross-build cgo: Linux on
      ubuntu 24.04 (Intel and arm), fully static, so it needs no glibc, and macOS on macOS 15
-     (Intel and arm), asking for macOS 15.0 or later. Each runner builds the view's page with
+     (Intel and arm), asking for macOS 15.0 or later. Each hosted runner builds the view's page with
      Node 24 (`task release-page`), then `task release-build`, GoReleaser's `build
      --single-target`, which hands the page to `skein` through go build's `-overlay` (B-719;
      v0.2.3's archives carried no page). Each target is built twice, a build pass and a rebuild
-     pass, on the same runner label, with the commit's time and no path of the runner
+     pass, on the same hosted runner label, with the commit's time and no path of the hosted runner
      (`-trimpath`, `mod_timestamp`);
    - **compare:** each program of each target, `skein` and `skein-engine`, held byte for byte to
      its second build; a difference fails, naming the target and the program;

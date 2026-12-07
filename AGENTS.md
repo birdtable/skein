@@ -219,7 +219,7 @@ version with no `.changes/<version>.md` or that is not changie's latest. verdict
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). build builds
 skein and `skein-engine`, with cgo, on each target's own hosted runner (`task release-build`, GoReleaser's
 `build --single-target` at the pinned version: Linux on ubuntu 24.04 for each arch, fully static;
-both darwin targets on macOS 15), twice on the same runner label, and compare holds each program
+both darwin targets on macOS 15), twice on the same hosted runner label, and compare holds each program
 to its second build. package then runs `task run IDS=licences`, which stops on a module whose
 licence is off the list and writes `THIRD_PARTY_NOTICES`, which every archive carries beside
 LICENSE and NOTICE, and `task release-package`: the four archives (`gate package`, which refuses
