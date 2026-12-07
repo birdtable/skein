@@ -1,0 +1,7 @@
+# name	type	nullable	key
+machine	text	no	1
+resource	text	no	2
+holder	text	no	3
+project	text	yes	0
+amount	integer	no	0
+since	time	no	0

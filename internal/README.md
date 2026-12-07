@@ -45,7 +45,11 @@ If you're looking for something, start here.
                  spool and the ledger, in SQLite, each read once; disposable. With
                  engine/store, the only importer of database/sql, and the only one of SQLite
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
-                 the download and autoload of extensions off; built with cgo alone
+                 the download and autoload of extensions off; built with cgo alone. One
+                 database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
+                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 opened with OpenWriter, its one writer: one goroutine that commits the writes
+                 waiting at once in one transaction, a failed write failing alone
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
@@ -175,8 +179,10 @@ same session.
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  skein's state folder's engine/, private (0700, the socket 0600), through
-                 go-socket's listen, answering GET /up with spec.EngineUp, the contract version;
-                 process/, its life: open the door, say where it listens, answer until stopped
+                 go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
+                 each carrying the contract version: GET /up, GET /fleets, POST /own and
+                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the door,
+                 say where it listens, answer until stopped, and Fleets, the Keeper, in memory
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

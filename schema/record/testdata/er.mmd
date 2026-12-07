@@ -43,3 +43,10 @@ erDiagram
     LEDGER ||--o{ TOMBSTONE : "records erasure"
     LEDGER }o--|| LEDGER : "prev_hash"
     PRICE }o--o{ API_CALL : "prices by model and day"
+    MACHINE |o--o{ FLEET_ORCH : orchestrates
+    MACHINE |o--o{ FLEET_ORCH : "handed over"
+    MACHINE |o--o{ QUEUE : "chosen for"
+    WORK_ITEM |o--o{ QUEUE : "queued for"
+    MACHINE ||--o{ AGENT_STATE : "hosts now"
+    SESSION |o--o| AGENT_STATE : "is the session of"
+    MACHINE ||--o{ MACHINE_ROOM : shares

@@ -104,10 +104,10 @@ func tableInfo(t *testing.T, db *sql.DB, table string) map[string]oracleColumn {
 }
 
 // sqliteWords are the record's types SQLite holds as another of its own:
-// JSON and a list as TEXT, a time and a bool as INTEGER, an amount as REAL.
+// JSON and a list as TEXT, a time, a length of time and a bool as INTEGER, an amount as REAL.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var sqliteWords = map[string]string{"json": "TEXT", "text[]": "TEXT", "time": "INTEGER", "bool": "INTEGER", "decimal": "REAL"}
+var sqliteWords = map[string]string{"json": "TEXT", "text[]": "TEXT", "time": "INTEGER", "duration": "INTEGER", "bool": "INTEGER", "decimal": "REAL"}
 
 // readOracles are the oracle files, by table, each column as SQLite
 // names it.

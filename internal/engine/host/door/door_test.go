@@ -23,7 +23,7 @@ import (
 func opened(t *testing.T) (*Door, string) {
 	t.Helper()
 	folder := filepath.Join(testkit.ShortDir(t), Folder)
-	d, err := Open(t.Context(), folder)
+	d, err := Open(t.Context(), folder, &keeper{})
 	if errors.Is(err, ErrNotHere) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
 	}
@@ -121,7 +121,7 @@ func TestASecondDoorAtALiveSocketIsRefused(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	go func() { _ = d.Serve(ctx) }()
-	if second, err := Open(t.Context(), folder); err == nil {
+	if second, err := Open(t.Context(), folder, &keeper{}); err == nil {
 		_ = second.Close()
 		t.Fatal("a second door opened at a live socket")
 	}
@@ -144,7 +144,7 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 	if err := os.Chmod(folder, 0o755); err != nil {
 		t.Fatal(err)
 	}
-	d, err := Open(t.Context(), folder)
+	d, err := Open(t.Context(), folder, &keeper{})
 	if errors.Is(err, ErrNotHere) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: as opened
 	}
@@ -158,7 +158,10 @@ func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
 	if _, err := os.Lstat(filepath.Join(folder, Name)); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("a socket was made in it: %v", err)
 	}
-	if _, err := Open(t.Context(), filepath.Join("relative", Folder)); err == nil {
+	if _, err := Open(t.Context(), filepath.Join("relative", Folder), &keeper{}); err == nil {
 		t.Error("a relative folder was taken")
+	}
+	if _, err := Open(t.Context(), folder, nil); err == nil {
+		t.Error("a door with no keeper was opened")
 	}
 }

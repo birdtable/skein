@@ -98,7 +98,7 @@ type (
 // (the process table, the machine's memory, the launcher's list) goes to <state>/_machine/events
 // through AppendMachine, with the same locking and one line per event. The name is
 // reserved: Dir and Append refuse a project called _machine, and so does the registry.
-const Machine = "_machine"
+const Machine = paths.MachineScope
 
 // ErrReserved is a project named for the machine scope.
 var ErrReserved = errors.New("_machine is the machine scope's spool, not a project's")

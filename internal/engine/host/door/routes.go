@@ -1,0 +1,131 @@
+package door
+
+// The calls the socket answers, each a JSON message of kernel/spec's
+// carrying the contract version, and each refusal a spec.EngineRefusal
+// with its status.
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net/http"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// The calls' paths.
+const (
+	UpPath     = "/up"
+	FleetsPath = "/fleets"
+	OwnPath    = "/own"
+	LetGoPath  = "/let-go"
+)
+
+// maxBody is the most bytes a request's body may hold: a name and a path.
+const maxBody = 64 << 10
+
+// The refusals a Keeper gives, each with its status: a request that is not
+// a fleet skein.toml allows (400), a name owned with another roster file
+// (409), and a let-go of a fleet not owned (404).
+var (
+	ErrInvalid  = errors.New("not a fleet skein-engine can own")
+	ErrHeld     = errors.New("owned with another roster file")
+	ErrNotOwned = errors.New("not owned")
+)
+
+// A Keeper holds the fleets the engine owns. Own and LetGo answer every
+// fleet owned after the call, by name; a refusal wraps one of the errors
+// above.
+type Keeper interface {
+	Own(name, file string) ([]spec.EngineFleet, error)
+	LetGo(name string) ([]spec.EngineFleet, error)
+	Owned() []spec.EngineFleet
+}
+
+// Handler answers the socket's calls, the fleets kept by k: GET UpPath and
+// FleetsPath, POST OwnPath and LetGoPath. Any other call is refused.
+func Handler(k Keeper) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
+		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.ContractVersion})
+	})
+	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
+		answer(w, http.StatusOK, fleets(k.Owned()))
+	})
+	mux.HandleFunc("POST "+OwnPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineOwn
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		kept(w)(k.Own(m.Name, m.File))
+	})
+	mux.HandleFunc("POST "+LetGoPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineLetGo
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		kept(w)(k.LetGo(m.Name))
+	})
+	return mux
+}
+
+// read decodes r's body, one JSON object of no field but m's, into m, and
+// holds its contract, read into contract, to the engine's. A body it can't
+// take is refused here, and read is false.
+func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(m); err != nil {
+		refuse(w, http.StatusBadRequest, fmt.Errorf("the request is not the message %s takes: %w", r.URL.Path, err))
+		return false
+	}
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		refuse(w, http.StatusBadRequest, fmt.Errorf("the request holds more than one message for %s", r.URL.Path))
+		return false
+	}
+	if *contract != spec.ContractVersion {
+		refuse(w, http.StatusConflict, fmt.Errorf("this engine speaks contract %d, and the request is contract %d", spec.ContractVersion, *contract))
+		return false
+	}
+	return true
+}
+
+// kept answers a Keeper's Own or LetGo: the fleets owned, or its refusal
+// with the status its error names.
+func kept(w http.ResponseWriter) func([]spec.EngineFleet, error) {
+	return func(owned []spec.EngineFleet, err error) {
+		switch {
+		case err == nil:
+			answer(w, http.StatusOK, fleets(owned))
+		case errors.Is(err, ErrInvalid):
+			refuse(w, http.StatusBadRequest, err)
+		case errors.Is(err, ErrHeld):
+			refuse(w, http.StatusConflict, err)
+		case errors.Is(err, ErrNotOwned):
+			refuse(w, http.StatusNotFound, err)
+		default:
+			refuse(w, http.StatusInternalServerError, err)
+		}
+	}
+}
+
+// fleets is the answer of owned, an empty list where none is owned.
+func fleets(owned []spec.EngineFleet) spec.EngineFleets {
+	if owned == nil {
+		owned = []spec.EngineFleet{}
+	}
+	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: owned}
+}
+
+// refuse answers err with status.
+func refuse(w http.ResponseWriter, status int, err error) {
+	answer(w, status, spec.EngineRefusal{Contract: spec.ContractVersion, Error: err.Error()})
+}
+
+// answer writes v as JSON with status.
+func answer(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	_ = json.NewEncoder(w).Encode(v) //nolint:errcheck // the status is sent; a write that fails has no one left to tell
+}

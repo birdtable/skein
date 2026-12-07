@@ -18,6 +18,10 @@ var ErrNoState = errors.New("skein's state folder is not known")
 // name from the environment cannot reach outside the state folder.
 var safeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
+// IsName is whether s is a project's or an agent's name as skein.toml
+// allows it.
+func IsName(s string) bool { return safeName.MatchString(s) }
+
 // BindingIn is the binding under the state folder state, as Dirs.Binding
 // has it. A state folder not read ("") is refused: a path under the working
 // folder is no one's binding.
@@ -29,4 +33,29 @@ func BindingIn(state, project, agent string) (string, error) {
 		return "", ErrNoState
 	}
 	return filepath.Join(state, project, "agents", agent, "session.json"), nil
+}
+
+// MachineScope is the folder under the state folder that is the machine's
+// and no project's: the spool and the registry name it through this.
+const MachineScope = "_machine"
+
+// FleetDatabase is fleet's own database, <state>/<fleet>/fleet.duckdb,
+// beside its ledger: one per fleet, so no read crosses fleets.
+func (d Dirs) FleetDatabase(fleet string) (string, error) {
+	if !safeName.MatchString(fleet) {
+		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
+	}
+	if d.State == "" {
+		return "", ErrNoState
+	}
+	return filepath.Join(d.State, fleet, "fleet.duckdb"), nil
+}
+
+// MachineDatabase is the machine's own database,
+// <state>/_machine/machine.duckdb, which holds no fleet's rows.
+func (d Dirs) MachineDatabase() (string, error) {
+	if d.State == "" {
+		return "", ErrNoState
+	}
+	return filepath.Join(d.State, MachineScope, "machine.duckdb"), nil
 }

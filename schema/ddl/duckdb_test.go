@@ -13,7 +13,8 @@ import (
 )
 
 // Render(DuckDB, ...) writes every table in DuckDB's own types: a time
-// TIMESTAMPTZ, a bool BOOLEAN with false or true for its default, an amount
+// TIMESTAMPTZ, a length of time INTERVAL, a bool BOOLEAN with false or true
+// for its default, an amount
 // DECIMAL, a list of ids VARCHAR[], a blob BLOB and a free-form field JSON;
 // the surrogate key from a sequence made before its table; every name
 // DuckDB reserves quoted, in a CHECK too; a CHECK with a number reading a
@@ -44,6 +45,7 @@ func TestDuckDBRenders(t *testing.T) {
 		"  ok BOOLEAN,",
 		"  cost_usd DECIMAL(18, 9),",
 		"  decision_ids VARCHAR[],",
+		"  every INTERVAL,",
 		"  state BLOB NOT NULL CHECK (octet_length(state) <= 262144),",
 		"  fields JSON CHECK (length(fields) <= 8192),",
 		`  "offset" BIGINT DEFAULT 0 NOT NULL CHECK ("offset" >= 0),`,

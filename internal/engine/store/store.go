@@ -1,13 +1,5 @@
 //go:build cgo
 
-// Package store is the Store port (spec.Store) on DuckDB, embedded: the
-// record kept in one database file, or in memory. DuckDB is a C library, so
-// with cgo off the package has no files and an importer's build says so.
-//
-// DuckDB fetches and loads an extension on first use unless told not to.
-// Open turns both off and locks the configuration, so nothing is downloaded
-// when skein runs; JSON and Parquet are built into the driver's libraries
-// and work with both off (the package's test holds it).
 package store
 
 import (
@@ -78,16 +70,10 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	// The driver reads its configuration from after a ? in the path, as a
-	// URL's query.
-	if strings.ContainsAny(path, "?#") {
-		return nil, fmt.Errorf("open the store at %q: a store's path holds no ? or #", path)
-	}
-	c, err := duckdb.NewConnector(path+offline, nil)
+	db, err := connect(path)
 	if err != nil {
-		return nil, fmt.Errorf("open the store at %q: %w", path, err)
+		return nil, err
 	}
-	db := sql.OpenDB(c)
 	for _, q := range schema() {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
@@ -99,45 +85,30 @@ func Open(ctx context.Context, path string) (*Store, error) {
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
+// connect opens the database at path under offline, "" one in memory.
+func connect(path string) (*sql.DB, error) {
+	// The driver reads its configuration from after a ? in the path, as a
+	// URL's query.
+	if strings.ContainsAny(path, "?#") {
+		return nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
+	}
+	c, err := duckdb.NewConnector(path+offline, nil)
+	if err != nil {
+		return nil, fmt.Errorf("open the database at %q: %w", path, err)
+	}
+	return sql.OpenDB(c), nil
+}
+
 // Put writes facts and source's cursor in one transaction: a fact with no
 // entity or field refuses the whole round, and a fact already held by its
 // natural key (entity, field, source, at) is skipped.
-func (s *Store) Put(ctx context.Context, facts []spec.Fact, source, cursor string) (err error) {
-	for i, f := range facts {
-		if f.Entity == "" || f.Field == "" {
-			return fmt.Errorf("fact %d of %d has no entity or no field: the round is refused", i+1, len(facts))
-		}
-	}
-	tx, err := s.db.BeginTx(ctx, nil)
-	if err != nil {
-		return err
-	}
-	defer func() {
-		if rerr := tx.Rollback(); !errors.Is(rerr, sql.ErrTxDone) {
-			err = errors.Join(err, rerr)
-		}
-	}()
-	for _, f := range facts {
-		if _, err := tx.ExecContext(ctx,
-			`INSERT INTO facts (entity, field, value, source, read_at) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
-			f.Entity, f.Field, f.Value, f.Source, f.At.UTC()); err != nil {
-			return fmt.Errorf("put a fact of %s: %w", f.Entity, err)
-		}
-	}
-	if _, err := tx.ExecContext(ctx,
-		`INSERT INTO cursors (source, cursor) VALUES (?, ?) ON CONFLICT (source) DO UPDATE SET cursor = excluded.cursor`,
-		source, cursor); err != nil {
-		return fmt.Errorf("put the cursor of %s: %w", source, err)
-	}
-	return tx.Commit()
+func (s *Store) Put(ctx context.Context, facts []spec.Fact, source, cursor string) error {
+	return s.commit(ctx, []write{putWrite(facts, source, cursor)})[0]
 }
 
 // Claim adds one claim row; a claim never updates another.
 func (s *Store) Claim(ctx context.Context, entity, field, value, source string, confidence spec.Confidence) error {
-	_, err := s.db.ExecContext(ctx,
-		`INSERT INTO claims (entity, field, value, source, confidence) VALUES (?, ?, ?, ?, ?)`,
-		entity, field, value, source, int(confidence))
-	return err
+	return s.commit(ctx, []write{claimWrite(entity, field, value, source, confidence)})[0]
 }
 
 // Head is the zero Head for every machine: no chain is kept here until
