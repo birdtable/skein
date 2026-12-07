@@ -27,6 +27,10 @@ const (
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
 
+// EngineStartWait is how long skein engine start waits, after it has the
+// service manager start the Engine, for its socket to answer "up".
+const EngineStartWait = 30 * time.Second
+
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, ContractVersion, the one number they carry: the engine refuses
 // a request of another contract.

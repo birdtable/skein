@@ -9,7 +9,9 @@ import (
 	"bytes"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
+	"time"
 
 	gp "github.com/birdtable/go-proc/service"
 
@@ -35,6 +37,7 @@ const systemdRestartSec = "60"
 // purpose, so a stopped one stays stopped; with nil Args it is a project's
 // watch, as units were before the Engine, and empty Args run the program
 // with none.
+// a.Restart turns the start again off, or sets its pause.
 // A user unit keeps running after logout only with lingering, which is the
 // person's to turn on: skein says the step and never runs it.
 func systemdUnit(a spec.ServiceUnit) []byte {
@@ -64,8 +67,20 @@ func systemdUnit(a spec.ServiceUnit) []byte {
 		fmt.Fprintf(&b, "Environment=%s\n", strings.ReplaceAll(q(k+"="+a.Env[k]), "$$", "$"))
 	}
 	fmt.Fprintf(&b, "StandardOutput=append:%s\nStandardError=append:%s\n", raw(a.Log), raw(a.Log))
-	b.WriteString("Restart=on-failure\nRestartSec=" + systemdRestartSec + "\n\n[Install]\nWantedBy=default.target\n")
+	restart := "Restart=on-failure\nRestartSec=" + pauseSeconds(a, systemdRestartSec)
+	if a.Restart.Off {
+		restart = "Restart=no"
+	}
+	b.WriteString(restart + "\n\n[Install]\nWantedBy=default.target\n")
 	return b.Bytes()
+}
+
+// pauseSeconds is a's own pause in whole seconds, or def where it has none.
+func pauseSeconds(a spec.ServiceUnit, def string) string {
+	if a.Restart.Pause <= 0 {
+		return def
+	}
+	return strconv.Itoa(int(a.Restart.Pause / time.Second))
 }
 
 // systemdProgram is the program the unit body runs: the first word of its
