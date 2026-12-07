@@ -41,6 +41,8 @@ type Rows interface {
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
+	// GivenCopies keeps what the fleet's Host was last given (given.go).
+	spec.GivenCopies
 	// LedgerLines writes the chain of machine, every machine's where
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
