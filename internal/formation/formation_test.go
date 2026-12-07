@@ -70,6 +70,8 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		base + builder + "idel_timeout = \"30m\"\n":                      "11: agent.idel_timeout is not a key skein knows. Did you mean idle_timeout?",
 		base + builder + "context_limit = 200_000\n":                     "11: agent.context_limit is not a key skein knows",
 		base + builder + "\n[teams.core]\nshare = 0.5\nlaed = \"hub\"\n": "14: teams.core.laed is not a key skein knows. Did you mean lead?",
+		// a misspelt table: the nearest is for the table, not the key under it
+		base + builder + "\n[teamz.core]\nshare = 0.5\n": "12: teamz.core is not a key skein knows. Did you mean teams?",
 	}
 	for src, want := range warned {
 		f, err := Parse("skein.toml", []byte(src))
@@ -84,6 +86,8 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 	refused := map[string]string{
 		base + builder + "\n[rules.irreversible]\ntagz = [\"x\"]\n": "rules.irreversible.tagz is not a key skein knows",
 		"protected_path = [\"x\"]\n" + base + builder:               "skein.toml:1: protected_path is not a key skein knows",
+		// a misspelt security table is refused as its keys are
+		base + builder + "\n[rulez.irreversible]\ntags = [\"x\"]\n": "skein.toml:12: rulez.irreversible is not a key skein knows. Did you mean rules?",
 	}
 	for src, want := range refused {
 		if _, err := Parse("skein.toml", []byte(src)); err == nil || !strings.Contains(err.Error(), want) {

@@ -40,6 +40,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind TEXT NOT NULL,
   receipt_pointer TEXT,
+  reason TEXT CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
@@ -385,8 +386,8 @@ CREATE TABLE ledger (
   class TEXT NOT NULL DEFAULT 'full' CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region TEXT,
   tenant TEXT,
-  source_id INTEGER NOT NULL,
-  at_offset INTEGER NOT NULL,
+  source_id INTEGER,
+  at_offset INTEGER,
   PRIMARY KEY (machine, seq),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED

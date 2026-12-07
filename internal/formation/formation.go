@@ -121,6 +121,8 @@ type Formation struct {
 	Phase           *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Notify is [notify]: who is told what, by which channel and when.
+	Notify *Notify `toml:"notify"`
 	// Lanes are [lanes]: the groups of agents that may message each other
 	// across teams (G-522). facts/roster/read checks each lane against the
 	// roster; send reads them there.
@@ -152,9 +154,13 @@ type Formation struct {
 	Teams    map[string]Team `toml:"teams"`
 	// Repos are [repos."owner/name"]: a repository's own settings, by the
 	// repo as the agents name it (#3482).
-	Repos  map[string]RepoSettings `toml:"repos"`
-	Agents []Agent                 `toml:"agent"`
-	Kinds  []Kind                  `toml:"kind"`
+	Repos map[string]RepoSettings `toml:"repos"`
+
+	// Record is [record], nil when the file has none (record.go).
+	Record *Record `toml:"record"`
+
+	Agents []Agent `toml:"agent"`
+	Kinds  []Kind  `toml:"kind"`
 	// Entries are [agents], the roster one line per agent:
 	// name, kind, team, reports_to and where it works. Parse appends
 	// each to Agents, in the file's order, so every reader sees one list.
@@ -588,7 +594,7 @@ func Parse(path string, b []byte) (*Formation, error) {
 		for _, e := range missing.Errors {
 			k := f.lines.keyAt(&e)
 			msg := strings.Join(k, ".") + " is not a key skein knows"
-			near := nearest.Name(k[len(k)-1], nearest.Keys(Formation{}, k[:len(k)-1]))
+			near := nearest.Key(Formation{}, k)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
@@ -733,6 +739,7 @@ func (f *Formation) Validate() error {
 	errs = append(errs, more...)
 	errs = append(errs, f.checkKinds(byName)...)
 	errs = append(errs, f.checkTeams(byName)...)
+	errs = append(errs, f.checkNotify(byName)...)
 	errs = append(errs, f.checkTree(byName)...)
 	return errors.Join(errs...)
 }
@@ -788,6 +795,7 @@ func (f *Formation) checkTop() []error {
 	errs = append(errs, f.checkPhases()...)
 	errs = append(errs, f.checkVerdicts()...)
 	errs = append(errs, f.checkRepos()...)
+	errs = append(errs, f.checkRecord()...)
 	return errs
 }
 

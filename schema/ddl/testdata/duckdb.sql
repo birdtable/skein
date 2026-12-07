@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind VARCHAR NOT NULL,
   receipt_pointer VARCHAR,
+  reason VARCHAR CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 
@@ -361,8 +362,8 @@ CREATE TABLE ledger (
   class VARCHAR DEFAULT 'full' NOT NULL CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region VARCHAR,
   tenant VARCHAR,
-  source_id BIGINT NOT NULL,
-  at_offset BIGINT NOT NULL,
+  source_id BIGINT,
+  at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
 

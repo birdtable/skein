@@ -56,10 +56,8 @@ type Account struct {
 // Name is "account".
 func (*Account) Name() string { return "account" }
 
-// LimitMark begins the reason of a start an account's limit holds back,
-// "limit, until 14:40 today (5-hour window resets): ...", so what reads the
-// ledger can tell a limit's hold from the others' (the view's top-bar mark).
-const LimitMark = "limit, until "
+// LimitMark is contract.LimitMark, which an account's refusal begins with.
+const LimitMark = contract.LimitMark
 
 func unreadV(format string, a ...any) contract.Verdict {
 	return contract.Verdict{Refused: true, Unread: true, Reason: fmt.Sprintf(format, a...)}

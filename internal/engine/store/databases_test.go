@@ -102,10 +102,12 @@ func allFacts(t *testing.T, s *Store) [][]string {
 }
 
 // A fleet's database holds the record's live tables of a fleet and its
-// events and messages, and the machine's database the machine's live tables, each with the record's columns in its
-// order, made once: a reopen makes nothing again and keeps the rows, and a
-// table's key is enforced. machine_room, keyed by machine and not by fleet,
-// and sends, which the record marks, are the machine's alone; neither database holds a table of the other's.
+// events and messages, and the machine's database the machine's live
+// tables, each with the record's columns in its order, made once: a reopen
+// makes nothing again and keeps the rows, and a table's key is enforced.
+// machine_room, keyed by machine and not by fleet, and sends, which the
+// record marks, are the machine's alone; neither database holds a table of
+// the other's.
 //
 // What it costs when this fails: the Engine writes an agent's state into a
 // fleet whose database has no table for it, two fleets each keep their own

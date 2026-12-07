@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -14,6 +13,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -78,13 +78,12 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 		}
 	}
 	until("listening", func(s string) bool { return strings.Contains(s, "listening at ") })
-	addr := strings.TrimSpace(strings.SplitN(strings.SplitN(said.String(), "listening at ", 2)[1], "\n", 2)[0])
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := own(t, addr, "tidy", file); code != http.StatusOK {
-		t.Fatalf("own tidy: %d", code)
+	if _, err := engineclient.AtSocket(d.State).Own(t.Context(), "tidy", file); err != nil {
+		t.Fatalf("own tidy: %v", err)
 	}
 	until("the timer fired", func(s string) bool { return strings.Contains(s, "builder-2's deliver_retry timer fired") })
 	if s := said.String(); !strings.Contains(s, "tidy: builder-2's deliver_retry timer fired 1h0m") ||
