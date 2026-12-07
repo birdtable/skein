@@ -5,6 +5,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
@@ -27,8 +28,10 @@ func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein s
 // them, and as getenv, this program's, does for the rest, and runs git with
 // the fleet's home and PATH, so a guard reads the roster, the phase and the
 // repo its session reads. A runtime this program has no reading of, or
-// folders that can't be read, leave the question with the hook.
-func decide(getenv func(string) string) process.Decide {
+// folders that can't be read, leave the question with the hook, as does an
+// event only the hook's own process answers. A refusal that names a command
+// names skein, the program by its full path, never the engine's own.
+func decide(getenv func(string) string, skein string) process.Decide {
 	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent) (spec.HookAnswer, error) {
 		if ask.Runtime != hook.Runtime {
 			return spec.HookAnswer{}, door.ErrHooksOwn
@@ -42,6 +45,12 @@ func decide(getenv func(string) string) process.Decide {
 		if err != nil {
 			return spec.HookAnswer{}, fmt.Errorf("%s's folders can't be read: %w", fleet.Name, err)
 		}
-		return hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, hook.Machine(d).RecordsInto(ctx, put), nil)
+		m := hook.Machine(d)
+		m.Jobs = hook.JobsAs(d, skein)
+		a, err := hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, m.RecordsInto(ctx, put), nil)
+		if errors.Is(err, hook.ErrHooksOwn) {
+			return spec.HookAnswer{}, door.ErrHooksOwn
+		}
+		return a, err
 	}
 }

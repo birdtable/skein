@@ -339,8 +339,8 @@ skein-engine. With no answer inside the entry's time limit, a tool call is refus
 what failed (an engine that is down: skein is not up, and `skein engine start`), and any
 other event passes: nothing is started, nothing is written and nothing is sent later. An
 answer ready too near that limit is not given, and its record never says allow. In what the
-hook answers itself (a session start, the wait at a stop, and what an engine that is up says
-is not its own) and what the engine runs, a hook that only records fails open: it exits 0
+hook answers itself (a session start, a watched file's change, the wait at a stop, and what
+an engine that is up says is not its own) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
 runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
 records what it could not read.

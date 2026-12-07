@@ -109,8 +109,9 @@ func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
 
 // A guard's question of an owned fleet is answered over the socket's own
 // handler, its row written before the answer leaves. Where the row can't be
-// written no answer is given, and an event that is no guard's question, or of
-// a fleet not owned, is left to the hook; none of those writes a row.
+// written no answer is given, and a fleet not owned is left to the hook. An
+// event that is no guard's question is answered with no decision's row, however
+// near the hook is to giving up. None of those writes a row.
 //
 // What it costs when this fails: a call is let through with nothing to show
 // who let it, or the engine answers for a fleet it does not keep.
@@ -190,7 +191,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 		change func(*spec.HookAsk)
 		status int
 	}{
-		{"an event with no guard", func(q *spec.HookAsk) { q.Guard = "" }, http.StatusNotFound},
+		{"an event with no guard", func(q *spec.HookAsk) { q.Guard, q.By = "", time.Now().Add(time.Second) }, http.StatusOK},
 		{"a fleet not owned", func(q *spec.HookAsk) { q.Caller.Project = "tidy" }, http.StatusNotFound},
 		{"a question with no id", func(q *spec.HookAsk) { q.ID = "" }, http.StatusBadRequest},
 		{"another contract", func(q *spec.HookAsk) { q.Contract++ }, http.StatusConflict},
