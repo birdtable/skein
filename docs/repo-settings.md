@@ -68,7 +68,7 @@ Named `main`, on the default branch, active, with no one to bypass it.
 - **Required checks** (`required_status_checks`). The branch must be up to date
   with main before it merges (`strict_required_status_checks_policy`), so the tree the checks
   proved is the tree main gets, and `verdict` finds its proof:
-  - `test`
+  - `test` (it waits on `shard`, `race` and, where the change can move the hook binary, `hook-gate`)
   - `static`
   - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed)
   - `public-text / public-text`

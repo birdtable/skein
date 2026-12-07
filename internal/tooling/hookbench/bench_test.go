@@ -1,9 +1,12 @@
 package main
 
 import (
+	"os"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 const trace = `init internal/bytealg @0.008 ms, 0 ms clock, 0 bytes, 0 allocs
@@ -89,5 +92,38 @@ func TestTheP99IsJudgedUnlessTheLoadIsAboveTheCPUs(t *testing.T) {
 		if code != c.code || !strings.Contains(line, c.says) {
 			t.Errorf("p99 %v at load %s: %d %q, want %d and %q", c.p99, c.load, code, line, c.code, c.says)
 		}
+	}
+}
+
+// The best start is judged whatever the load, and a start over the limit in every run is red.
+func TestTheBestStartIsJudgedAtAnyLoad(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		best float64
+		code int
+		says string
+	}{{3.2, 0, "within"}, {50, 0, "within"}, {50.5, 1, "over"}, {120, 1, "over"}} {
+		line, code := JudgeBest(Result{MinMS: c.best, Runs: 21}, 50*time.Millisecond)
+		if code != c.code || !strings.Contains(line, c.says) {
+			t.Errorf("best %v: %d %q, want %d and %q", c.best, code, line, c.code, c.says)
+		}
+	}
+}
+
+// The binary's size is held to its budget, and the line names the size and the limit.
+func TestTheSizeIsJudgedAndNamed(t *testing.T) {
+	t.Parallel()
+	bin := isolate.TempDir(t) + "/skein"
+	if err := os.WriteFile(bin, make([]byte, 1000), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if line, code := JudgeSize(bin, 1000); code != 0 || !strings.Contains(line, "within") {
+		t.Errorf("1000 bytes at 1000: %d %q", code, line)
+	}
+	if line, code := JudgeSize(bin, 999); code != 1 || !strings.Contains(line, "1000 bytes, over the 999 byte budget") {
+		t.Errorf("1000 bytes at 999: %d %q", code, line)
+	}
+	if _, code := JudgeSize(bin+"x", 999); code != 1 {
+		t.Errorf("a missing binary was judged %d, want 1", code)
 	}
 }

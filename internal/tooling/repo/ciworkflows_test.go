@@ -113,7 +113,7 @@ func holdCIWorkflow(t *testing.T, name, wf string) {
 		}
 	}
 	// each key on a line of its own, so setup-node's package-manager-cache is not counted as setup-go's
-	for want, key := range map[string]string{"actions/checkout@": "persist-credentials: false", "actions/setup-go@": "cache: false"} {
+	for want, key := range map[string]string{"actions/checkout@": "persist-credentials: false", "actions/setup-go@": "cache: false", "actions/setup-node@": "package-manager-cache: false"} {
 		if strings.Count(wf, "uses: "+want) != len(regexp.MustCompile(`(?m)^\s+`+key+`$`).FindAllString(wf, -1)) {
 			t.Errorf("%s: each %s step does not set %s", name, strings.TrimSuffix(want, "@"), key)
 		}
@@ -230,9 +230,9 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if !strings.Contains(strings.Join(jobs["shard"], "\n"), "fromJSON(needs.changes.outputs.shards)") {
 		t.Error("test.yml's shard job does not take its matrix from the changes job's shards")
 	}
-	// test stands for the shards and the race run: it runs when they fail, which a skipped check
+	// test stands for the shards, the race run and the hook gate: it runs when they fail, which a skipped check
 	// would pass, and it fails then.
-	if ciKey(jobs["test"], "needs") != "[changes, shard, race]" || !strings.Contains(ciKey(jobs["test"], "if"), "!cancelled()") {
+	if ciKey(jobs["test"], "needs") != "[changes, shard, race, hook-gate]" || !strings.Contains(ciKey(jobs["test"], "if"), "!cancelled()") {
 		t.Error("test.yml's test job does not stand for the shards and the race run, whatever they end in")
 	}
 	if race := strings.Join(jobs["race"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
@@ -276,6 +276,29 @@ func TestTheStaticJobDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
 	}
 	if strings.Contains(static, `go vet "${pkgs[@]}"`) || strings.Contains(static, `run "${pkgs[@]}"`) {
 		t.Error("test.yml's static job vets or lints the selection as named, not through gate lintdirs")
+	}
+}
+
+// test.yml's hook-gate job builds the hook binary with the release's page and runs the
+// Taskfile's member, and `test`, the one required check, waits on it: no second check name, and
+// a skipped gate (a change that cannot move the binary) does not fail `test`.
+//
+// What it costs when this fails: a C package, a size or a start time the hook gate would catch
+// reaches main because the hosted proof never ran it, or the branch rules need a new check.
+func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
+	t.Parallel()
+	jobs := ciJobs(readRepoFile(t, ".github/workflows/test.yml"))
+	gate := strings.Join(jobs["hook-gate"], "\n")
+	for _, want := range []string{"needs.changes.outputs.hookgate == 'true'", "task release-page", "task run IDS=hook-gate", "ubuntu-latest"} {
+		if !strings.Contains(gate, want) {
+			t.Errorf("test.yml's hook-gate job lacks %q", want)
+		}
+	}
+	if !strings.Contains(ciKey(jobs["test"], "needs"), "hook-gate") {
+		t.Error("test.yml's test job does not wait on hook-gate")
+	}
+	if !strings.Contains(strings.Join(jobs["test"], "\n"), "failure|cancelled) exit 1") {
+		t.Error("test.yml's test job does not fail on a red hook gate, or fails on a skipped one")
 	}
 }
 
