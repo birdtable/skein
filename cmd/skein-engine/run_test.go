@@ -146,6 +146,27 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	if want := filepath.Join(resolved, "r", "skein", door.Folder, door.Name); addr != want {
 		t.Errorf("it listens at %s, not in the run folder's %s", addr, want)
 	}
+	databasesOpen(t, getenv, home, addr)
+	backedUp(ctx, t, addr, standing, said)
+	cancel()
+	select {
+	case code := <-done:
+		if code != 0 || !strings.HasSuffix(said.String(), "stopped\n") {
+			t.Errorf("the stop: %d %q", code, said.String())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it did not stop within 10 s of its context ending")
+	}
+	if _, err := os.Lstat(addr); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the socket is still there: %v", err)
+	}
+}
+
+// databasesOpen holds that the engine at addr, run with getenv, has the
+// machine's database open in the state folder, and a fleet's there once it
+// owns it.
+func databasesOpen(t *testing.T, getenv func(string) string, home, addr string) {
+	t.Helper()
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
 		t.Fatal(err)
@@ -171,6 +192,13 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	if _, err := os.Stat(fleet); err != nil {
 		t.Errorf("acme's database is not open in the state folder: %v", err)
 	}
+}
+
+// backedUp holds that a backup asked of the engine at addr is one file for
+// each database held, that the socket says the folder holds those, and that
+// the machine file's schedule backs up into standing as the engine starts.
+func backedUp(ctx context.Context, t *testing.T, addr, standing string, said *syncBuffer) {
+	t.Helper()
 	// A backup asked of the socket is one file for each database held.
 	into := filepath.Join(isolate.TempDir(t), "backups") // not there yet
 	made, err := engineclient.New(addr, engineclient.Dial{}).Backup(ctx, into, 2)
@@ -201,17 +229,5 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 		case <-limit:
 			t.Fatalf("no scheduled backup of the machine's database within 10 s: %q", said.String())
 		}
-	}
-	cancel()
-	select {
-	case code := <-done:
-		if code != 0 || !strings.HasSuffix(said.String(), "stopped\n") {
-			t.Errorf("the stop: %d %q", code, said.String())
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("it did not stop within 10 s of its context ending")
-	}
-	if _, err := os.Lstat(addr); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the socket is still there: %v", err)
 	}
 }
