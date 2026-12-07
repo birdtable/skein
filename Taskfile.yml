@@ -468,8 +468,9 @@ tasks:
         vars:
           ID: lint
           CMD: >-
-            {{if .DIRS}}go vet {{.DIRS}} && { a=0; GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} {{.DIRS}} || a=$?;
-            b=0; GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} {{.DIRS}} || b=$?;
+            {{if .DIRS}}h=$({{.GATE}} lintdirs {{.DIRS}}) && l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
+            { [ -z "$h" ] || go vet $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $l || a=$?;
+            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners {{.SINCE}} $d || b=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)

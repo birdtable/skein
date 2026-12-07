@@ -131,19 +131,19 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 	// Lint's config is lint's alone: it lints every package, every line, and selects no test.
 	lint := p.change(t, "lint", ".golangci.yml", "version: \"2\"\n# stricter\n")
 	hasNot(t, lint, "internal/a", "internal/b", "internal/c", "cmd/skein")
-	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main"); code != 0 || !strings.Contains(out, "go vet ./... &&") || strings.Contains(out, "--new-from-rev") {
+	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main"); code != 0 || !strings.Contains(out, "lintdirs ./...)") || strings.Contains(out, "--new-from-rev") {
 		t.Errorf("a change to .golangci.yml: lint is not every package and every line (exit %d)\n%s", code, out)
 	}
 
 	// Lint vets only the changed packages the tree still holds: a branch that deletes internal/c
-	// whole and changes internal/b vets ./internal/b alone (#3450 B2, whose push deletes
+	// whole and changes internal/b lints ./internal/b alone (#3450 B2, whose push deletes
 	// testsel). The control is the same branch's CHANGED, which names internal/c.
 	p.git(t, "checkout", "-q", "-b", "gone", "main")
 	write(t, p.dir, "internal/b/b.go", "package b\n\nimport _ \""+mod+"/internal/a\"\n\n// more\n")
 	p.git(t, "rm", "-q", "internal/c/c.go")
 	p.git(t, "commit", "-q", "-am", "internal/c goes")
-	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main"); code != 0 || !strings.Contains(out, "go vet ./internal/b &&") {
-		t.Errorf("a branch deleting internal/c: lint does not vet ./internal/b alone (exit %d)\n%s", code, out)
+	if out, code := p.run(t, nil, "--dry", "--verbose", "lint", "BASE=main"); code != 0 || !strings.Contains(out, "lintdirs ./internal/b)") || strings.Contains(out, "./internal/c") {
+		t.Errorf("a branch deleting internal/c: lint does not lint ./internal/b alone (exit %d)\n%s", code, out)
 	}
 	if !strings.Contains(gitIn(t, p.dir, "diff", "--name-only", "main...HEAD"), "internal/c/c.go") {
 		t.Error("the control: the branch's diff does not name the deleted internal/c")
