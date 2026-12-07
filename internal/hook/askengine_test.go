@@ -2,6 +2,7 @@ package hook
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -47,29 +48,35 @@ func TestTheEnginesAnswerIsTheHooks(t *testing.T) { //nolint:paralleltest // ser
 	}
 }
 
-// With no engine, or one that does not answer in its share of the budget,
-// the hook answers as it does with none, over the whole payload.
+// With no engine, or one that does not answer inside the entry's time, a
+// tool call is refused with the line a person types, any other event passes,
+// and the hook records and binds nothing.
 //
-// What it costs when this fails: every machine without an engine loses its
-// guards, or an engine that hangs takes them with it.
-func TestWithNoAnswerTheHookAnswersItself(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+// What it costs when this fails: a tool runs with no guard asked, a person
+// can't type to their agent, or events pile up in files to be sent later.
+func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for name, c := range map[string]struct {
-		event, guard, payload string
-		engine                asked
+		event, guard, payload, says string
+		engine                      asked
 	}{
-		"no engine is up":          {event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD"), engine: asked{err: spec.ErrEngineDown}},
-		"the engine never answers": {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{held: true}},
+		"a guarded tool call, no engine":  {event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
+		"a recorded tool call, no engine": {event: EvPreToolUse, payload: bash("ls"), says: "skein engine start", engine: asked{err: spec.ErrEngineDown}},
+		"a tool call, an answer too late": {event: EvPreToolUse, payload: bash("ls"), says: "no answer within", engine: asked{held: true}},
+		"a prompt, no engine":             {event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, engine: asked{err: spec.ErrEngineDown}},
+		"a stop, no engine":               {event: EvStop, payload: `{"session_id":"s1"}`, engine: asked{err: spec.ErrEngineDown}},
 	} {
-		own := newFixture(t, "builder-2", "paused")
-		code := own.run(c.event, c.guard, c.payload)
-
-		x := newFixture(t, "builder-2", "paused")
+		x := newFixture(t, "builder-2", "building")
 		x.d.Engine = &c.engine
-		if got := x.run(c.event, c.guard, c.payload); got != code || x.out.String() != own.out.String() || x.err.String() != own.err.String() {
-			t.Errorf("%s: %d, %q, %q; with no engine it is %d, %q, %q", name, got, x.out.String(), x.err.String(), code, own.out.String(), own.err.String())
+		code := x.run(c.event, c.guard, c.payload)
+		said := x.out.String() + x.err.String()
+		if c.says == "" && (code != 0 || said != "") {
+			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
 		}
-		if len(x.events) != len(own.events) || len(own.events) == 0 {
-			t.Errorf("%s: recorded %v, with no engine %v", name, x.kinds(), own.kinds())
+		if c.says != "" && (!strings.Contains(said, "skein is not up") || !strings.Contains(said, c.says) || !strings.Contains(said, `"deny"`) && code != 2) {
+			t.Errorf("%s: %d, %q, want a refusal saying %q", name, code, said, c.says)
+		}
+		if len(x.events) != 0 || len(x.bindings) != 0 {
+			t.Errorf("%s: recorded %v and bound %d", name, x.kinds(), len(x.bindings))
 		}
 	}
 }

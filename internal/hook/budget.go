@@ -60,17 +60,19 @@ func Run(runtime, event, guard string, d Deps) int {
 	d.Ctx = ctx
 	done := make(chan int, 1)
 	go func() {
-		own := d
-		if code, answered := askEngine(runtime, event, guard, &own); answered {
-			done <- code
+		if asks(event, guard, d) {
+			done <- askEngine(runtime, event, guard, d)
 			return
 		}
-		done <- run(runtime, event, guard, own)
+		done <- run(runtime, event, guard, d)
 	}()
 	select {
 	case code := <-done:
 		return code
 	case <-ctx.Done():
+	}
+	if asks(event, guard, d) {
+		return unanswered(event, late(time.Duration(budget)*time.Second-margin), d)
 	}
 	if event == EvPreToolUse && guard != "" {
 		return refuse(d, fmt.Sprintf("skein: the %s guard could not finish in %d s, so it refuses", guard, budget))

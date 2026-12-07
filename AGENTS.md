@@ -321,10 +321,14 @@ that builds and runs skein itself and never reaches the binary. The layer test
 layer, the imports against the grain in `.golangci.yml`'s layer baseline, exclusions that only
 shrink, and depguard's rows, rendered from the same table (A-49), warning as the line is typed.
 
-**R9. Every guard says how it fails.** A hook that only records fails open: it exits 0
-within its budget, whatever went wrong. The push and deploy gate fails closed, through the
-runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
-records what it could not read.
+**R9. Every guard says how it fails.** A session skein started puts its hook events to
+skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
+skein is not up and naming `skein engine start`, and any other event passes: nothing is
+started, nothing is written and nothing is sent later. In what the hook answers itself (a
+session start, the wait at a stop) and what the engine runs, a hook that only records fails
+open: it exits 0 within its budget, whatever went wrong. The push and deploy gate fails
+closed, through the runtime's own switch, so a gate that can't run refuses. Every other guard
+fails open and records what it could not read.
 
 **R10. Claude first.** What the runtime already does, skein calls. skein builds only what
 the runtime doesn't do, and the view. A built-in that does part of the job is wrapped,
