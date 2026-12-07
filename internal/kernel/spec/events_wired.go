@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 )
 
 var (
@@ -66,4 +67,22 @@ func SpoolAppend(ctx context.Context, state string, events EngineEvents, e Spool
 		return fmt.Errorf("the spool's write: %w", ErrNotRegistered)
 	}
 	return appendTo(ctx, state, events, e)
+}
+
+// A KindSource is an EventSource that reads the rows beside its lines by
+// kind, for a reader of one kind over a long span.
+type KindSource interface { //nolint:iface // port: implemented and asserted outside this package
+	EventSource
+	// OfKind is Between with the rows of other kinds left out; the lines
+	// are of every kind either way.
+	OfKind(project, kind string, from, to time.Time) (SpoolRead, error)
+}
+
+// ReadKind is src's events of project from from to to for a reader of kind
+// alone, asked by kind where src can be.
+func ReadKind(src EventSource, project, kind string, from, to time.Time) (SpoolRead, error) {
+	if k, ok := src.(KindSource); ok {
+		return k.OfKind(project, kind, from, to)
+	}
+	return src.Between(project, from, to)
 }
