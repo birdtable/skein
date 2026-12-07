@@ -3,7 +3,7 @@ package cmd
 import (
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/view/read"
@@ -27,7 +27,7 @@ func (fl *crew) observeEnds(w *plan.World) {
 				o.Ended = plan.EndedOwn
 			}
 		}
-		o.Cleared = observe.Cleared(fl.Dirs, fl.Roster.Project, name)
+		o.Cleared = bound.Cleared(fl.Dirs, fl.Roster.Project, name)
 		w.Observed[name] = o
 	}
 	w.Context = fl.lastContext

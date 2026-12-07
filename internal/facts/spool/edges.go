@@ -1,18 +1,16 @@
-package edges
+package spool
 
 // The record of the outside calls, read back: every skein.edge event the
-// Recorder appended to the machine scope's spool in a window, as the edges
-// they are, for doctor --edges (#2509).
+// machine scope's spool holds in a window, as the edges they are, for
+// doctor --edges.
 
 import (
 	"encoding/json"
 	"fmt"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -22,11 +20,11 @@ import (
 // that would not open, its torn lines, an edge event whose data is not an
 // edge. Nothing recorded is none, never an error.
 func Called(d paths.Dirs, since, now time.Time) ([]spec.Edge, []string) {
-	dir, err := spool.MachineDir(d)
+	dir, err := MachineDir(d)
 	if err != nil {
 		return nil, []string{"the record: " + err.Error()}
 	}
-	days, err := spool.Days(dir)
+	days, err := Days(dir)
 	if err != nil {
 		return nil, []string{"the record: " + err.Error()}
 	}
@@ -37,7 +35,7 @@ func Called(d paths.Dirs, since, now time.Time) ([]spec.Edge, []string) {
 		if dayOf(day) < since.UTC().Format(time.DateOnly) {
 			continue
 		}
-		lines, _, err := spool.ReadFrom(day, 0)
+		lines, _, err := ReadFrom(day, 0)
 		if err != nil {
 			unread = append(unread, "the record's "+dayOf(day)+": "+err.Error())
 			continue
@@ -67,7 +65,7 @@ func Called(d paths.Dirs, since, now time.Time) ([]spec.Edge, []string) {
 }
 
 // edgeIn is ev's data as the edge it records, and false where it is none.
-func edgeIn(ev spool.Event) (spec.Edge, bool) {
+func edgeIn(ev Event) (spec.Edge, bool) {
 	b, err := json.Marshal(ev.Data)
 	if err != nil {
 		return spec.Edge{}, false
@@ -80,9 +78,4 @@ func edgeIn(ev spool.Event) (spec.Edge, bool) {
 		e.Start = ev.TS
 	}
 	return e, true
-}
-
-// dayOf is a day file's date.
-func dayOf(path string) string {
-	return strings.TrimSuffix(strings.TrimSuffix(filepath.Base(path), ".gz"), ".jsonl")
 }
