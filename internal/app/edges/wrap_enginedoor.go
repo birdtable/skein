@@ -229,3 +229,10 @@ func (w engineLedgerEdge) Ledger(ctx context.Context, project, machine string, o
 		return Sent{}, w.ledger.Ledger(ctx, project, machine, out)
 	})
 }
+
+// LedgerAfter is spec.EngineLedger's LedgerAfter, recorded.
+func (w engineLedgerEdge) LedgerAfter(ctx context.Context, project, machine string, after uint64, out io.Writer) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger", project, func() (Sent, error) {
+		return Sent{}, w.ledger.LedgerAfter(ctx, project, machine, after, out)
+	})
+}

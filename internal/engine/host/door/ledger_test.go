@@ -48,3 +48,18 @@ func TestTheLedgersReadSaysWhenItEndedWhole(t *testing.T) {
 		t.Errorf("a fault after a line: %d %q, end %q; want the line and no end", code, body, end)
 	}
 }
+
+// after is a place on one machine's chain: without the machine, or where it
+// is no number, the read is refused and no line is sent.
+//
+// What it costs when this fails: a reader is sent each chain from a seq
+// that belongs to one of them, and misses the others' lines.
+func TestTheLedgersAfterNeedsItsMachine(t *testing.T) {
+	t.Parallel()
+	h := Handler(&keeper{rows: fleetRows{ledger: []string{"box 1", "box 2"}}})
+	for _, query := range []string{"fleet=acme&after=1", "fleet=acme&machine=box&after=x"} {
+		if code, body, end := ledgerCall(t, h, query); code == http.StatusOK || end != "" {
+			t.Errorf("%s: %d %q, end %q; want a refusal", query, code, body, end)
+		}
+	}
+}

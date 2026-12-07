@@ -43,7 +43,7 @@ func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) 
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.
-func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (k *rowsKeeper) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	for _, l := range k.ledger {
 		if machine != "" && !strings.HasPrefix(l, machine+" ") {
 			continue

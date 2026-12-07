@@ -3,6 +3,7 @@
 package store
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"reflect"
@@ -116,5 +117,29 @@ func TestTheStoreRefusesALineItCannotSeal(t *testing.T) {
 	got := chainOf(t, w)
 	if len(got) != 1 || strings.Contains(got[0].Reason, token) {
 		t.Errorf("the chain holds %q, want the one line, its token taken out", said(got))
+	}
+}
+
+// A read after a seq of one machine's chain is the links past it, and
+// nothing once the reader holds the head.
+//
+// What it costs when this fails: a watch that asks what is new is sent the
+// whole ledger every time, or misses the line it waits for.
+func TestTheLedgerAfterASeqIsWhatFollowsIt(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	for _, reason := range []string{"one", "two", "three"} {
+		if err := w.RecordLine(t.Context(), "acme", []byte(`{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z","reason":"`+reason+`"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for after, want := range map[uint64]int{0: 3, 2: 1, 3: 0} {
+		var b bytes.Buffer
+		if err := w.LedgerAfter(t.Context(), "box", after, &b); err != nil {
+			t.Fatal(err)
+		}
+		if got := strings.Count(b.String(), "\n"); got != want || (want == 1 && !strings.Contains(b.String(), `"three"`)) {
+			t.Errorf("after %d: %d lines %q, want %d, the newest ones", after, got, b.String(), want)
+		}
 	}
 }

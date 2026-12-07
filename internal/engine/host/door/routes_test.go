@@ -87,7 +87,7 @@ func (r *fleetRows) RecordLine(_ context.Context, project string, line []byte) e
 	return nil
 }
 
-func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (r *fleetRows) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	sent := 0
 	for _, l := range r.ledger {
 		if r.fault != nil && sent == r.faultAfter {

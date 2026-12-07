@@ -95,3 +95,7 @@ func TestVerifySaysEachChainWholeOrWhereItBreaks(t *testing.T) { //nolint:parall
 		t.Errorf("--json: exit %d, %+v (%v) from %q; want failed, box broken at line 2 by its digest", code, rep, err, out)
 	}
 }
+
+func (e engineLedger) LedgerAfter(ctx context.Context, project, machine string, _ uint64, w io.Writer) error {
+	return e.Ledger(ctx, project, machine, w)
+}

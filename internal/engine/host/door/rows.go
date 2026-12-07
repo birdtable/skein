@@ -43,9 +43,10 @@ type Rows interface {
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
 	// GivenCopies keeps what the fleet's Host was last given (given.go).
 	spec.GivenCopies
-	// LedgerLines writes the chain of machine, every machine's where
-	// machine is "", to w as the ledger file holds its lines (ledger.go).
-	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	// LedgerAfter writes the chain of machine, every machine's where
+	// machine is "", from past seq after, to w as the ledger file holds its
+	// lines (ledger.go).
+	LedgerAfter(ctx context.Context, machine string, after uint64, w io.Writer) error
 	spec.LedgerRecorder // a command's or a hook's line (ledger.go)
 	spec.WaitRecord     // the CI waits kept (kept.go)
 }
