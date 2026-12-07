@@ -64,6 +64,15 @@ func (p *project) idleAt(t *testing.T, at time.Time) {
 	swap(t, &proc.StartOf, func(int) (string, error) { return "a", nil })
 }
 
+// startedFresh has the ledger say builder started fresh: only such an agent
+// with no ticket is stood down for being idle.
+func startedFresh(t *testing.T) {
+	t.Helper()
+	if err := ledger.Append(envDirs(t), ledger.Line{At: time.Now().Add(-time.Hour), Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"}); err != nil {
+		t.Fatal(err)
+	}
+}
+
 func asleepHold(t *testing.T) (plan.Stop, bool) {
 	t.Helper()
 	path, err := stoppedFile(envDirs(t), "acme")
@@ -93,6 +102,7 @@ func TestUpPutsAnIdleAgentToSleep(t *testing.T) {
 	p.fake.Hold("acme", "hub")
 	p.session(t, map[string]string{"builder": "idle", "hub": "idle"})
 	p.idleFor(t, 31*time.Minute)
+	startedFresh(t)
 	dryRun(t, false)
 	up := func(want string) string {
 		t.Helper()
@@ -168,6 +178,7 @@ func TestASleepRefusedOverUnsavedWorkIsNotAskedAgain(t *testing.T) {
 	p.fake.Hold("acme", "hub")
 	p.session(t, map[string]string{"builder": "idle", "hub": "idle"})
 	p.idleFor(t, 31*time.Minute)
+	startedFresh(t)
 	dryRun(t, false)
 	_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 
