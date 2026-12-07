@@ -61,3 +61,19 @@ func TestAnUnreadBootTimeIsSaid(t *testing.T) {
 		t.Errorf("boot %v, unread %q", w.Boot, w.BootUnread)
 	}
 }
+
+// A round that cannot read the ledger refuses every start and says why.
+//
+// What it costs when this fails: an agent a person stopped is started again,
+// or a queued start goes ahead with none of what it was asked with.
+func TestARoundWithAnUnreadLedgerStartsNothing(t *testing.T) {
+	t.Parallel()
+	c := &Crew{Agents: []plan.Agent{{Name: "builder"}}}
+	w := plan.World{Project: "acme", Observed: map[string]plan.Observed{}}
+	c.markFromLog(&w, host{err: errors.New("skein-engine is not up")})
+	w.Agents = c.Agents
+	p := plan.Make(t.Context(), w, nil, time.Time{})
+	if p.Unread != "" || len(p.Actions) != 1 || p.Actions[0].Do != plan.Refused || p.Actions[0].Reason != "the ledger is unread: skein-engine is not up" {
+		t.Errorf("unread %q, actions %+v; want the one start refused with why", p.Unread, p.Actions)
+	}
+}

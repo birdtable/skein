@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -70,8 +72,15 @@ func (r flagRow) run(t *testing.T, dir string) []string {
 			t.Fatal(err)
 		}
 	}
+	env := r.env
+	if r.engine {
+		if env = maps.Clone(r.env); env == nil {
+			env = map[string]string{}
+		}
+		enginetest.Start(t, dir, env)
+	}
 	before := tree(t, dir)
-	res := clitest.RunStdin(t, dir, r.env, r.stdin, r.args...)
+	res := clitest.RunStdin(t, dir, env, r.stdin, r.args...)
 	var out []string
 	if res.Code != r.code {
 		out = append(out, fmt.Sprintf("exit %d, want %d:\n%s", res.Code, r.code, res.Out()))

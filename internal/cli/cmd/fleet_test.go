@@ -606,10 +606,10 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 }
 
 // T-82 through up --apply --watch: a round at once, then one when
-// runs.jsonl changes, each logged as a watch line with its trigger, until
+// the ledger changes, each logged as a watch line with its trigger, until
 // the context ends; --watch without --apply is refused.
 //
-// What it costs when this fails: the watch misses a change to runs.jsonl, or
+// What it costs when this fails: the watch misses a change to the ledger, or
 // runs without --apply.
 func TestUpWatchesUntilInterrupted(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
@@ -656,7 +656,7 @@ func TestUpWatchesUntilInterrupted(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: ") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the ledger") {
 		t.Errorf("%s", got)
 	}
 }
@@ -1285,7 +1285,7 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		// The round that queued solo fires one more, for its own lines;
 		// the cap is raised once that one is over, and nothing else happens.
-		if !has("watch : changed: runs.jsonl") {
+		if !has("watch : changed: the ledger") {
 			t.Errorf("no round after the first: %v", lines(t))
 		}
 		_ = oneRound(t.Context(), envDirs(t), "acme").Release()

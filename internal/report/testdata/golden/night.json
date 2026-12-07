@@ -127,13 +127,6 @@
       "fields": [
         "context (restart, resume)"
       ]
-    },
-    {
-      "agent": "hub",
-      "at": "0001-01-01T00:00:00Z",
-      "source": "runs.jsonl",
-      "from": "0000000",
-      "to": "1111111"
     }
   ],
   "roles": [

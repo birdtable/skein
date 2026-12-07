@@ -1,9 +1,11 @@
 // Package enginetest runs a real skein-engine for a suite that drives the
-// real skein: a tool call is refused with no Engine, so a case that makes one,
-// or stops an agent, needs an Engine on its own state folder.
+// real skein: the ledger is the Engine's, and a tool call is refused with
+// no Engine, so a case that reads what a command recorded, makes a tool
+// call or stops an agent needs an Engine on its own state folder.
 package enginetest
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"io/fs"
@@ -69,6 +71,14 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
 	}
 	PageOfItsOwn(t.Context(), t, env)
+	return Again(t, dir, env)
+}
+
+// Again starts skein-engine on env as Start left it, its state folder and
+// its page's address kept, for a case that stopped the one Start gave it,
+// and returns once it answers. It is stopped as Start's is.
+func Again(t *testing.T, dir string, env map[string]string) (stop func()) {
+	t.Helper()
 	p := clitest.StartOther(t, Beside(t), dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -122,6 +132,19 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 		t.Fatal(err)
 	}
 	return addr
+}
+
+// Ledger is project's ledger on env's machine, a JSON line each, oldest
+// first, as the Engine sends it: empty where nothing was recorded.
+func Ledger(t *testing.T, env map[string]string, project string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var b bytes.Buffer
+	if err := client(env).Ledger(ctx, project, "", &b); err != nil {
+		t.Fatalf("%s's ledger: %v", project, err)
+	}
+	return b.String()
 }
 
 // client is the Engine's client for env's state folder.
