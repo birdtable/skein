@@ -1,10 +1,10 @@
 package hooks
 
 import (
-	"fmt"
 	"strconv"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -18,7 +18,7 @@ func (e Env) Mismatch() string {
 	if e.Contract == "" || e.Contract == want {
 		return ""
 	}
-	return fmt.Sprintf("skein: contract mismatch: the brief says %s, this hook is %s; update the plugin and skein on this host to one release", e.Contract, want)
+	return "skein: " + reasons.ContractMismatch(e.Contract, want)
 }
 
 // Env is who the session is, from the launch's environment, never

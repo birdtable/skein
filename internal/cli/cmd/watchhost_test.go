@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -34,7 +35,7 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	unit := filepath.Join(cfg, "systemd", "user", "skein-engine.service")
 	up := func() (string, int) {
@@ -62,7 +63,7 @@ func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
 			t.Errorf("up --apply --watch lacks %q: exit %d\n%s", want, code, out)
 		}
 	}
-	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), " engine run\n") ||
+	if b, err := os.ReadFile(unit); err != nil || !strings.Contains(string(b), "ExecStart="+engine.Beside(bin)+"\n") ||
 		!strings.Contains(string(b), watchUnitVar+"=skein-engine.service") {
 		t.Fatalf("the unit: %v\n%s", err, b)
 	}

@@ -23,8 +23,6 @@ type PlanOptions struct {
 	File  string
 	JSON  bool
 	Watch bool
-	// Foreground runs the watch in this process, not under launchd.
-	Foreground bool
 	// WatchBinary "this" has a binary that is not the installed skein load
 	// the watch under launchd all the same.
 	WatchBinary string
@@ -36,8 +34,6 @@ type PlanOptions struct {
 	// Account puts the agents up's rounds start on this account, a label or
 	// auto, in place of the roster's pin.
 	Account string
-	// Log is the watch's day log, which it writes and rotates itself (#3527).
-	Log string
 }
 
 // leftLine is start's word on an agent its plan leaves: "is" and its state
@@ -163,7 +159,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 	place(ctx, fl, &p)
 	p.Warnings = append(append(p.Warnings, fl.inbound()...), fl.homeWrites(ctx, p)...)
 	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), fl.runtimeNotes() //nolint:contextcheck // only the runtime is read here: nothing is woken
-	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.changes(&p)...)
+	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(&p)...)
 	return p, 0
 }
 
@@ -172,7 +168,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 // person reads goes through it: start and run printed "home  (account
 // unread)" while plan named both.
 func place(ctx context.Context, fl *crew, p *plan.Plan) {
-	fl.refuseNoAccount(p)
+	fl.RefuseNoAccount(p)
 	for i, a := range p.Actions {
 		if a.Do == plan.Leave || a.Do == plan.Sleep || a.Do == plan.Park {
 			continue
@@ -182,8 +178,8 @@ func place(ctx context.Context, fl *crew, p *plan.Plan) {
 			p.Actions[i].HomeUnread = accounts.Pathless(a.AcctErr)
 		}
 	}
-	signedIn(fl, p)
-	folders(ctx, fl, p)
+	fl.SignedIn(p)
+	fl.Folders(ctx, p)
 }
 
 // blindEnd is the ending of a plan that refused a start because what runs
@@ -238,7 +234,7 @@ const watchThis = "this"
 // dryWatch is up --watch without --apply: what --apply would write, and the
 // refusal it would make, then the refusal of the dry run itself.
 func dryWatch(d paths.Dirs, o PlanOptions) int {
-	con.Info("%s", con.Note(handNote(d)))
+	sayHand(d)
 	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
 		con.Info("%s", con.Attn("--apply would refuse: "+why))
 	}
@@ -252,8 +248,6 @@ func watchFlag(o PlanOptions) string {
 		return "--past-limit"
 	case o.Account != "":
 		return "--account"
-	case o.Log != "":
-		return "--log"
 	}
 	return ""
 }

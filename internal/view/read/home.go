@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/accounts"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -204,7 +205,7 @@ func (w *world) accountsUnread() []api.Unread {
 	var out []api.Unread
 	switch {
 	case errors.Is(w.acctsErr, accounts.ErrNoSwitcher):
-		out = append(out, unread("the accounts", api.FromAccounts, "no account switcher on this machine"))
+		out = append(out, unread("the accounts", api.FromAccounts, reasons.NoSwitcher))
 	case w.acctsErr != nil:
 		out = append(out, unread("the accounts", api.FromAccounts, accounts.Pathless(w.acctsErr)))
 	}

@@ -25,6 +25,10 @@
 #   request; ci:full runs both. None of these is a required check. Windows, macOS, race on every
 #   package and the long runs are long-runs.yml's, every night.
 #
+# A draft labelled ci:full runs as any pull request labelled ci:full does. A drain is never a draft.
+# Skipped checks count as passed on a pull request that is not a drain, so only drains land:
+# nothing else is merged, and a drain is merged at its proven head.
+#
 # It runs only once the repository is public: in a private one each job is skipped before it
 # takes a runner.
 #
@@ -38,7 +42,7 @@ name: test
 
 on:
   pull_request:
-    types: [opened, synchronize, reopened, labeled]
+    types: [opened, synchronize, reopened, labeled, ready_for_review]
   merge_group:
   push:
     branches: [main]
@@ -498,9 +502,10 @@ jobs:
         run: go mod tidy -diff
 
       # Every package in one job: four macOS runners for one drain held the org's queue for an
-      # hour, where the Linux shards took five minutes each.
+      # hour, where the Linux shards took five minutes each. -timeout is each package's, so a
+      # hung one ends in 20 minutes; the job's 60 bounds the whole.
       - name: go test
-        run: go test -count=1 -timeout 50m ./...
+        run: go test -count=1 -timeout 20m ./...
 
   # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for.
   os:

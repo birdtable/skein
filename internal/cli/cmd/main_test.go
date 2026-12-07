@@ -60,8 +60,10 @@ func TestMain(m *testing.M) {
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in (#781)
 	Service = service.New()
-	// the Engine's list and workers, as wire_engine.go hands them in
-	Engine = spec.Engine{List: worker.At, Run: worker.Run}
+	// whether a program is there, as wire_service.go hands it in
+	Runnable = machine.Runnable
+	// the Engine's list, as wire_worker.go hands it in
+	Engine = spec.Engine{List: worker.At}
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)

@@ -54,6 +54,9 @@ type Deps struct {
 	Runtime string
 	Now     func() time.Time
 	Ctx     context.Context
+	// Sends counts an agent's messages for the rate guard; nil counts none,
+	// which the guard lets through and records.
+	Sends spec.SendLog
 	// Load is the project's config tree.
 	Load func(project string) (*Project, error)
 	// Redaction is what f's roster clears from a tool's output (RedactionOf):
@@ -127,3 +130,6 @@ type Deps struct {
 
 // errNoLoad is a hook handed no reader of the project's config.
 var errNoLoad = errors.New("no reader of the project's config")
+
+// errNoSends is a hook handed no count of the messages sent.
+var errNoSends = errors.New("no count of the messages sent")

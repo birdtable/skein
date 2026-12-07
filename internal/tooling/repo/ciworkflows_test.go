@@ -8,6 +8,9 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"text/template"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // ciWorkflows are the public repo's workflows beside the release (#3574): the test cycle, the long
@@ -171,7 +174,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/test.yml")
 	on := wf[strings.Index(wf, "\non:\n"):strings.Index(wf, "\nconcurrency:")]
-	for _, want := range []string{"types: [opened, synchronize, reopened, labeled]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
+	for _, want := range []string{"types: [opened, synchronize, reopened, labeled, ready_for_review]", "merge_group:", "branches: [main]", "tags: ['v*']"} {
 		if !strings.Contains(on, want) {
 			t.Errorf("test.yml's triggers lack %q:\n%s", want, on)
 		}
@@ -224,7 +227,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		t.Error("test.yml's os job does not stand for the macOS job, whatever it ends in")
 	}
 	// macOS is one job over every package: four runners for one drain held the org's queue
-	if mac := strings.Join(jobs["os-shard"], "\n"); strings.Contains(mac, "matrix") || !strings.Contains(mac, "go test -count=1 -timeout 50m ./...") {
+	if mac := strings.Join(jobs["os-shard"], "\n"); strings.Contains(mac, "matrix") || !strings.Contains(mac, "go test -count=1 -timeout 20m ./...") {
 		t.Error("test.yml's macOS run is not one job over every package")
 	}
 	if osJob := strings.Join(jobs["os-shard"], "\n"); ciKey(jobs["os-shard"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
@@ -370,7 +373,11 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"schedule:", "workflow_dispatch:",
 		"os: [windows-latest, macos-latest, macos-26-intel]",
-		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long", "task e2e",
+		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
+		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
+		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
+		// a red journey leaves its trace behind
+		"path: e2e/test-results",
 		"govulncheck", "IDS=licences", "IDS=secrets-history",
 		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
 		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
@@ -436,6 +443,34 @@ func TestTheGoLiveInstallUsesNoCredential(t *testing.T) {
 	}
 }
 
+// module.yml and go-live.yml take the tags the release publishes, vX.Y.Z and a release
+// candidate of one, vX.Y.Z-rc.N, and refuse any other: each workflow's own check of its tag is
+// run in bash, as its step runs it.
+//
+// What it costs when this fails: release.yml publishes a release candidate, and the proxy's
+// fetch and the canary's install refuse its tag, so the candidate is never shown to install.
+func TestTheModuleAndGoLiveWorkflowsTakeAReleaseCandidate(t *testing.T) {
+	t.Parallel()
+	for _, wf := range []string{"module.yml", "go-live.yml"} {
+		var check string
+		for l := range strings.SplitSeq(readRepoFile(t, ".github/workflows/"+wf), "\n") {
+			if strings.Contains(l, `[[ "$TAG" =~ `) {
+				check = strings.TrimSpace(l)
+			}
+		}
+		if check == "" {
+			t.Errorf("%s checks no tag", wf)
+			continue
+		}
+		for tag, ok := range map[string]bool{"v0.4.0": true, "v0.4.0-rc.1": true, "v0.4.0-beta.1": false, "v0.4": false, "v0.4.0-rc.1-ci-test": false} {
+			_, code := isolate.Exec(t, isolate.TempDir(t), []string{"PATH=" + os.Getenv("PATH"), "TAG=" + tag}, "", "bash", "-c", "set -euo pipefail; "+check)
+			if (code == 0) != ok {
+				t.Errorf("%s: the tag %s: exit %d, want taken %v", wf, tag, code, ok)
+			}
+		}
+	}
+}
+
 // docs/repo-settings.md names as required checks the pull request's ubuntu jobs, the drain's proof
 // and public-text, and the Windows and macOS legs as not required (#3574).
 //
@@ -472,6 +507,46 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 			t.Errorf("docs/repo-settings.md does not set %s", want)
 		}
 	}
+}
+
+// A draft is held to what test.yml holds any pull request to (a builder's runs nothing there
+// without ci:full, TestTheTestWorkflowRunsForADrainNotABuildersPullRequest), so a draft labelled
+// ci:full runs, and marking a labelled one ready starts it; public-text runs on a draft all the
+// same, and a newer run on a ref cancels the public-text or long run it supersedes, but never a
+// drain's.
+//
+// What it costs when this fails: superseded runs hold the organisation's runners while the heads
+// to be proved wait, a ci:full head is never tested while it is a draft, a draft publishes text
+// nothing read, or a drain's check is cancelled.
+func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
+	t.Parallel()
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	if !regexp.MustCompile(`(?m)^    types: \[.*\bready_for_review\b.*\]$`).MatchString(wf) {
+		t.Error("test.yml does not start when a draft is marked ready")
+	}
+	if strings.Contains(wf, "pull_request.draft") {
+		t.Error("test.yml skips a draft: a draft labelled ci:full runs as any pull request so labelled")
+	}
+	text := readRepoFile(t, ".github/workflows/public-text.yml")
+	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
+		t.Error("public-text.yml skips a draft, whose text is public once pushed")
+	}
+	for _, name := range []string{"public-text", "long-runs"} {
+		want := "\nconcurrency:\n  group: " + name + "-${{ github.ref }}\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"
+		if !strings.Contains(readRepoFile(t, ".github/workflows/"+name+".yml"), want) {
+			t.Errorf("%s.yml lacks %q", name, want)
+		}
+	}
+}
+
+// ciSkipsADraft is whether job cannot run on a draft pull request: its if ends by saying so, or it
+// waits on a job that does.
+func ciSkipsADraft(jobs map[string][]string, job string) bool {
+	if strings.HasSuffix(ciKey(jobs[job], "if"), "&& github.event.pull_request.draft != true }}") {
+		return true
+	}
+	needs := strings.Trim(ciKey(jobs[job], "needs"), "[]")
+	return needs != "" && slices.ContainsFunc(strings.Split(needs, ", "), func(n string) bool { return ciSkipsADraft(jobs, n) })
 }
 
 // concurrentCode is what marks a package's own code as concurrent for the race list.
@@ -551,5 +626,46 @@ func TestEachShardRowNamesAPackage(t *testing.T) {
 	}
 	if rows == 0 {
 		t.Error("gate/shards.txt pins no package")
+	}
+}
+
+// The hook gate lists the C files of what cmd/skein links outside the standard library, with cgo
+// on whatever the host's default, builds with it off, and reads back from the binary that it was
+// off. A failed step ends the command: a bare `;` would drop the C-file check's exit status. The
+// list's format is templated twice, in the call to member and in member, so it is escaped twice:
+// escaped once it comes out empty, and go list then names every package.
+//
+// What it costs when this fails: the gate passes having checked nothing, or is red on every tree.
+func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
+	t.Parallel()
+	tasks := readRepoFile(t, "Taskfile.yml")
+	for _, want := range []string{
+		"CGO_ENABLED=0 go build -trimpath $o",
+		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}})",
+		`case "$v" in *CGO_ENABLED=0*)`,
+		"{ o=; [ ! -s {{shellQuote .PAGE}} ] || o=-overlay={{shellQuote .PAGE}}; } &&",
+	} {
+		if !strings.Contains(tasks, want) {
+			t.Errorf("Taskfile.yml's hook-gate lacks %q", want)
+		}
+	}
+	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein)")
+	if !found || !closed {
+		t.Fatal("Taskfile.yml's hook-gate does not list cmd/skein's dependencies with cgo on")
+	}
+	for pass := range 2 {
+		tmpl, err := template.New("format").Parse(format)
+		if err != nil {
+			t.Fatalf("pass %d of %q: %v", pass+1, format, err)
+		}
+		var out strings.Builder
+		if err := tmpl.Execute(&out, map[string]any{}); err != nil {
+			t.Fatalf("pass %d of %q: %v", pass+1, format, err)
+		}
+		format = out.String()
+	}
+	if want := "{{if and .CgoFiles (not .Standard)}}{{.ImportPath}} {{end}}"; format != want {
+		t.Errorf("after go-task's two passes the list's format is %q, want %q", format, want)
 	}
 }

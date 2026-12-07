@@ -5,12 +5,19 @@
 # below, so what it checks for changes only when the pin moves. A file of its own, so an edit to
 # the title or body runs this check again and nothing else. Never under pull_request_target.
 #
+# A newer event on the same pull request cancels the run it supersedes, but never a drain's. It
+# runs on a draft too: a draft's text is public once pushed.
+#
 # Like test.yml, it runs only once the repository is public: in a private one the job is skipped.
 name: public-text
 
 on:
   pull_request:
     types: [opened, edited, synchronize, reopened]
+
+concurrency:
+  group: public-text-${{ github.ref }}
+  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
 
 permissions:
   contents: read

@@ -16,10 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/logins"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/access"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // readAccess reads whether git reaches repo at its URL: gitread's, or a test's.
@@ -50,7 +50,7 @@ func rosterAccess(ctx context.Context, d paths.Dirs, file string, homes []logins
 	for _, d := range placed {
 		agents[d.Label] = d.Agents
 	}
-	n, out := doctor.Repos(ctx, f, readAccess, cloneURL)
+	n, out := doctor.Repos(ctx, f, readAccess, loop.CloneURL)
 	return n, append(out, doctor.Homes(f, ReadLogin, homes, agents)...)
 }
 
@@ -71,21 +71,3 @@ func printAccess(r DoctorReport) {
 // ReadLogin reads whether a config home is logged in: the runtime's, which
 // cmd/skein wires, or a test's. nil reads none.
 var ReadLogin logins.Login
-
-// signedIn blocks each start whose home the runtime is not signed in to,
-// with the line doctor prints for that home, ahead of its folder's steps:
-// a session started there would wait at the runtime's sign-in, which is a
-// person's (R6). Each home is read once.
-func signedIn(fl *crew, p *plan.Plan) {
-	homes, lines := map[string]logins.Home{}, doctor.NewLines(ReadLogin)
-	for _, h := range fl.Homes {
-		homes[h.Label] = logins.Home{Label: h.Label, Dir: h.Dir, Default: h.Default}
-	}
-	for i, act := range p.Actions {
-		if h, ok := homes[act.Home]; ok && act.Starts() {
-			if line, id := lines.Of(h); line != "" {
-				p.Actions[i].Do, p.Actions[i].Reason, p.Actions[i].Code, p.Actions[i].Dispatch, p.Actions[i].Finding = plan.Blocked, line, doctor.Blocked(), false, id
-			}
-		}
-	}
-}
