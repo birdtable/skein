@@ -194,7 +194,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	if err := f.OnCall("tidy", other, env); err == nil || !strings.Contains(err.Error(), "on call with another roster file") {
 		t.Errorf("tidy on call from another roster: %v", err)
 	}
-	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || !strings.Contains(err.Error(), "another environment") {
+	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || !strings.Contains(err.Error(), "another environment: run it again in a minute") {
 		t.Errorf("tidy on call for a caller in another environment: %v", err)
 	}
 	if err := f.OnCall("Tidy!", tidy, env); !errors.Is(err, door.ErrInvalid) {

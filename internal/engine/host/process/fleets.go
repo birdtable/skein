@@ -93,7 +93,7 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 		case c.file != file:
 			return fmt.Errorf("%s is on call with another roster file, %s", name, c.file)
 		case !maps.Equal(c.env, env):
-			return fmt.Errorf("%s is on call for a Command run with another environment, until its worker ends", name)
+			return fmt.Errorf("%s is on call for a Command run with another environment: run it again in a minute, once that worker has ended", name)
 		}
 	}
 	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}
