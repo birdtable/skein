@@ -5,17 +5,25 @@
 # below, so what it checks for changes only when the pin moves. A file of its own, so an edit to
 # the title or body runs this check again and nothing else. Never under pull_request_target.
 #
+# A newer event on the same pull request cancels the run it supersedes. A draft runs nothing and
+# marking it ready runs the check. The group is the pull request's number: two forks can share a
+# branch name.
+#
 # Like test.yml, it runs only once the repository is public: in a private one the job is skipped.
 name: public-text
 
 on:
   pull_request:
-    types: [opened, edited, synchronize, reopened]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+concurrency:
+  group: public-text-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
 
 jobs:
   public-text:
-    if: ${{ !github.event.repository.private }}
+    if: ${{ !github.event.repository.private && github.event.pull_request.draft != true }}
     uses: birdtable/.github/.github/workflows/public-text.yml@f9c34d10f9a720f8a2f5434712a67e752bc39940
