@@ -350,8 +350,8 @@ CREATE TABLE ledger (
   class TEXT NOT NULL DEFAULT 'full' CHECK (class IN ('full', 'redacted', 'hash', 'pointer')),
   region TEXT,
   tenant TEXT,
-  source_id INTEGER NOT NULL,
-  at_offset INTEGER NOT NULL,
+  source_id INTEGER,
+  at_offset INTEGER,
   PRIMARY KEY (machine, seq),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
