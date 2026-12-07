@@ -16,10 +16,10 @@ import (
 
 // The calls' paths.
 const (
-	UpPath     = "/up"
-	FleetsPath = "/fleets"
-	OwnPath    = "/own"
-	LetGoPath  = "/let-go"
+	UpPath     = spec.EngineUpPath
+	FleetsPath = spec.EngineFleetsPath
+	OwnPath    = spec.EngineOwnPath
+	LetGoPath  = spec.EngineLetGoPath
 )
 
 // maxBody is the most bytes a request's body may hold: a name and a path.
@@ -45,8 +45,8 @@ type Keeper interface {
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
-// FleetsPath, POST OwnPath and LetGoPath, and the writes of a fleet's rows
-// (rows.go). Any other call is refused.
+// FleetsPath, POST OwnPath and LetGoPath, and the writes and the read of a
+// fleet's rows (rows.go). Any other call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
