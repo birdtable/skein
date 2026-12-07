@@ -1,4 +1,4 @@
-package cmd
+package loop
 
 import (
 	"context"
@@ -16,10 +16,8 @@ import (
 // What it costs when this fails: an engineer that holds an open ticket reads
 // as one with nothing to do, and idle_timeout stands it down.
 func TestMarkTicketsReadsTheNewestTicketOfAnIdleAgent(t *testing.T) {
-	old := ticketState
-	t.Cleanup(func() { ticketState = old })
 	forge := map[string]string{"acme/shop#14": "open", "acme/shop#9": "closed|completed"}
-	ticketState = func(_ context.Context, ticket string) (string, error) {
+	state := func(_ context.Context, ticket string) (string, error) {
 		if s, ok := forge[ticket]; ok {
 			return s, nil
 		}
@@ -45,7 +43,7 @@ func TestMarkTicketsReadsTheNewestTicketOfAnIdleAgent(t *testing.T) {
 		{name: "ledger unread", err: errors.New("denied"), unreadSubstr: "the ledger: denied"},
 	} {
 		w := plan.World{Observed: map[string]plan.Observed{"builder-2": idle}}
-		(&crew{Agents: []plan.Agent{mk()}}).markTickets(&w, c.lines, c.err)
+		(&Crew{Agents: []plan.Agent{mk()}}).MarkTickets(context.Background(), &w, c.lines, c.err, state)
 		o := w.Observed["builder-2"]
 		if o.Ticket != c.ticket || o.TicketUnread != c.unreadSubstr {
 			t.Errorf("%s: ticket %q, unread %q", c.name, o.Ticket, o.TicketUnread)
