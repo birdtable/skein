@@ -38,6 +38,7 @@ type acting struct {
 	mu                     sync.Mutex
 	told                   []any
 	moved                  bool
+	args                   map[string]string
 }
 
 var (
@@ -78,9 +79,7 @@ func tee[L any](log func(L) error) func(L) error {
 // round takes the project's round lock for fl's command, kept where the
 // hand-off can let it go.
 func (fl *crew) round(ctx context.Context) interface{ Release() error } {
-	l := oneRound(ctx, fl.Dirs, fl.Roster.Project)
-	commandRound = l
-	return l
+	return oneRound(ctx, fl.Dirs, fl.Roster.Project)
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's
@@ -106,11 +105,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	}
 	c.Args[argConfig], c.Args[argClaudeHome] = fl.Dirs.Config, claudeHomeEnv()
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
-	done, handed, err := enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, func() {
-		if commandRound != nil {
-			_ = commandRound.Release() //nolint:errcheck // the lock goes with the process anyway
-		}
-	})
+	done, handed, err := enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, letRoundGo)
 	switch handed {
 	case enginecmd.NoWorker:
 		if err != nil {
@@ -195,11 +190,8 @@ func applied(a spec.EngineApplied) int {
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
 var commandRuns = map[string]func(file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
-	names.Start: func(file string, args map[string]string) int {
-		fresh, _ := strconv.ParseBool(args["fresh"])     //nolint:errcheck // absent is false
-		past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
-		return Start(StartOptions{File: file, Name: args["agent"], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args["account"]})
-	},
+	names.Start: startFromArgs,
+	names.Run:   runFromArgs,
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
@@ -217,7 +209,7 @@ func withCommands(ctx context.Context, fl *crew, file string) context.Context {
 	if EngineCommands == nil {
 		return ctx
 	}
-	cmds := EngineCommands(fl.Dirs.State)
+	cmds := serve(EngineCommands(fl.Dirs.State))
 	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(_ context.Context, c spec.EngineCommand) spec.EngineApplied {
 		if why := declined(c, fl.Dirs.Config); why != "" {
 			return spec.EngineApplied{Declined: why}
@@ -233,7 +225,7 @@ func doCommand(file string, c spec.EngineCommand) spec.EngineApplied {
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
 	}
-	a := &acting{agent: c.Caller, digest: c.Plan}
+	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args}
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
