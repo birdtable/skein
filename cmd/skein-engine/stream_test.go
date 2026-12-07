@@ -76,12 +76,18 @@ func TestTheEngineStreamsItsCommitsThroughTheSocket(t *testing.T) {
 	if err := p.Interrupt(); err != nil {
 		t.Fatal(err)
 	}
-	stopping := time.Now()
-	if r := p.Wait(); r.Code != 0 {
-		t.Fatalf("the stop: %d\n%s", r.Code, r.Out())
+	r, stopped := p.Wait, make(chan struct{})
+	var code int
+	var out string
+	go func() { defer close(stopped); w := r(); code, out = w.Code, w.Out() }()
+	select {
+	case <-stopped:
+	case <-time.After(4 * time.Second):
+		t.Errorf("the stop took more than 4s with two streams open: it waited on them")
+		<-stopped
 	}
-	if took := time.Since(stopping); took > 4*time.Second {
-		t.Errorf("the stop took %s with two streams open: it waited on them", took)
+	if code != 0 {
+		t.Fatalf("the stop: %d\n%s", code, out)
 	}
 	for _, s := range []<-chan spec.Moved{now, resumed} {
 		select {
