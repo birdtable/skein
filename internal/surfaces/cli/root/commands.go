@@ -376,8 +376,8 @@ one, since the Engine runs it again on its own.
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().BoolVar(&o.Foreground, "foreground", false, "With --watch, run the watch here, not in the Engine")
-	c.Flags().StringVar(&o.Log, "log", "", "With --watch --foreground, write the watch's lines to this file, a new one at midnight and seven kept")
+	c.Flags().BoolVar(&o.Foreground, "foreground", false, "Refused: the watch runs in the Engine, and engine worker runs one fleet's rounds in a terminal")
+	c.Flags().StringVar(&o.Log, "log", "", "Refused: the Engine's worker writes the fleet's lines to watch.log in its state folder")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
 	return c
@@ -995,6 +995,18 @@ func engineCmd() *cobra.Command {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
 		},
 	})
+	var w cmd.EngineWorkerOptions
+	worker := withApply(&cobra.Command{
+		Use:   names.Worker,
+		Short: "Run one fleet's rounds, as the Engine runs them in a process of their own",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineWorker(run.Context(), d, w) })
+		},
+	}, "Apply each round's plan: the Engine starts its workers with it")
+	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
+	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
+	c.AddCommand(worker)
 	return c
 }
 

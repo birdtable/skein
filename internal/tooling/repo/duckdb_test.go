@@ -11,6 +11,16 @@ import (
 // module (github.com/marcboeker/go-duckdb), which needs cgo.
 const duckdbMark = "duckdb"
 
+// engineStore is the module's own DuckDB package, named by its path: read
+// with cgo off it has no file and so no import, and the driver it links
+// with cgo on is not in the closure to find.
+const engineStore = "internal/engine/store"
+
+// isDuckDB is whether the import d, of module, is a DuckDB package.
+func isDuckDB(module, d string) bool {
+	return strings.Contains(strings.ToLower(d), duckdbMark) || d == module+"/"+engineStore
+}
+
 // duckdbFaults are the imports of closure that name a DuckDB package,
 // each with the chain of imports that links it from root. closure is
 // plainClosure's; imports are read for every package in it, so a driver
@@ -20,7 +30,7 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 	var out []string
 	for p := range closure {
 		for _, d := range imports[p] {
-			if !strings.Contains(strings.ToLower(d), duckdbMark) {
+			if !isDuckDB(module, d) {
 				continue
 			}
 			chain := []string{rel(d), rel(p)}
@@ -37,7 +47,9 @@ func duckdbFaults(module, root string, closure map[string]string, imports map[st
 
 // cmd/skein is built without cgo and its hook starts in a few
 // milliseconds, so no package it links may be a DuckDB one, whether the
-// module's own or the driver's. The release's CGO_ENABLED=0 build would
+// module's own or the driver's. The Engine's worker, skein engine worker,
+// is this binary: its rounds open no DuckDB file, and the Engine's own
+// program, cmd/skein-engine, is the one that does. The release's CGO_ENABLED=0 build would
 // fail on a cgo-only package too, but later and without the chain.
 //
 // What it costs when this fails: the hook's start time and the binary's
@@ -57,7 +69,8 @@ func TestSkeinLinksNoDuckDB(t *testing.T) {
 
 // The check against a planted package: a DuckDB package of the module and
 // the driver, two imports deep, are named with their chain, and with the
-// import gone nothing is found.
+// import gone nothing is found; the module's engine store is found by its
+// path, with no import of its own, as cgo off reads it.
 func TestDuckDBFaultsNameTheChain(t *testing.T) {
 	t.Parallel()
 	m := "example.com/acme"
@@ -84,5 +97,11 @@ func TestDuckDBFaultsNameTheChain(t *testing.T) {
 	imports[m+"/internal/cli/cmd"] = []string{m + "/internal/kernel/spec"}
 	if got := duckdbFaults(m, root, plainClosure(m, root, imports), imports); len(got) != 0 {
 		t.Errorf("faults %q with no DuckDB import", got)
+	}
+	// the module's store, read with cgo off: no file, no import, and still found
+	imports[m+"/internal/cli/cmd"] = []string{m + "/" + engineStore}
+	imports[m+"/"+engineStore] = nil
+	if got := duckdbFaults(m, root, plainClosure(m, root, imports), imports); len(got) != 1 || !strings.HasPrefix(got[0], engineStore+" is linked into cmd/skein, by cmd/skein -> internal/cli/cmd -> "+engineStore+": ") {
+		t.Errorf("the module's store with no import: faults %q", got)
 	}
 }

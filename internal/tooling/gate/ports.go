@@ -307,14 +307,26 @@ func beside(b *bytes.Buffer, files []licenceFile) error {
 // notices writes THIRD_PARTY_NOTICES at out from go-licenses' reports in dir,
 // licences-<os>-<arch> and its .files for each target: each module's licence
 // once, then every other notice or licence file beside it, as the Makefile's
-// licences did with awk and sort.
-func notices(dir string, targets []string, out string, o, e *lines) int {
+// licences did with awk and sort, then each file of after as it is: the
+// licences no module shows, as DuckDB's library holds.
+func notices(dir string, targets, after []string, out string, o, e *lines) int {
 	var b bytes.Buffer
-	b.WriteString("The modules skein's binary links on " + strings.Join(targets, " ") + ", each with its licence, as go-licenses read them at the release.\n")
+	b.WriteString("The modules skein and skein-engine link on " + strings.Join(targets, " ") + ", each with its licence, as go-licenses read them at the release.\n")
 	b.WriteString("skein's own licence is LICENSE, and its notice NOTICE.\n\n")
 	files, err := reports(&b, dir, targets)
 	if err == nil {
 		err = beside(&b, files)
+	}
+	counted := b.String()
+	for _, f := range after {
+		if err != nil {
+			break
+		}
+		var text []byte
+		if text, err = readFile(f); err == nil {
+			b.WriteString("\n")
+			b.Write(text)
+		}
 	}
 	if err == nil {
 		err = os.WriteFile(out, b.Bytes(), 0o644) //nolint:gosec // a file every archive carries
@@ -324,7 +336,7 @@ func notices(dir string, targets []string, out string, o, e *lines) int {
 		return 1
 	}
 	modules, more := 0, 0
-	for l := range strings.SplitSeq(b.String(), "\n") {
+	for l := range strings.SplitSeq(counted, "\n") {
 		switch {
 		case !strings.HasPrefix(l, "== "):
 		case strings.Contains(l, "(also "):
@@ -333,8 +345,8 @@ func notices(dir string, targets []string, out string, o, e *lines) int {
 			modules++
 		}
 	}
-	o.f("licences: every module on the list on %s; %s holds %d modules' licences and %d more notice and licence files\n",
-		strings.Join(targets, " "), out, modules, more)
+	o.f("licences: every module on the list on %s; %s holds %d modules' licences and %d more notice and licence files, then %d files as they are\n",
+		strings.Join(targets, " "), out, modules, more, len(after))
 	return 0
 }
 

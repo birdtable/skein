@@ -20,14 +20,17 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Up is the plan, and with --apply does it; with --watch, again on every
-// trigger until interrupted.
+// Up is the plan, and with --apply does it; with --watch it hands the fleet
+// to the Engine, whose worker makes its rounds, and starts no watch itself.
 func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs (#3455)
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	if flag := watchFlag(o); flag != "" && o.Watch && !watchHere(o.Foreground, "") {
-		return ending.As(ending.Usage, ui.Die("%s with --watch needs --foreground: %s's watch takes no flags", flag, hostName()))
+	if o.Watch && o.Foreground {
+		return ending.As(ending.Usage, ui.Die("--watch --foreground: the watch runs in the Engine, a worker for each fleet, and up starts none; --apply --watch hands the fleet to the Engine, and %s runs one fleet's rounds in this terminal", workerLine("<skein.toml>")))
+	}
+	if flag := watchFlag(o); flag != "" && o.Watch {
+		return ending.As(ending.Usage, ui.Die("%s with --watch: the Engine's worker takes no flags, so its rounds can't carry it; give it to up --apply without --watch, which makes one round", flag))
 	}
 	if o.Log != "" && !o.Watch {
 		return ending.As(ending.Usage, ui.Die("--log is the watch's log: it goes with --watch"))
@@ -47,13 +50,10 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
-	if o.Watch && !watchHere(o.Foreground, fl.Roster.Project) {
+	if o.Watch {
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
-	fl.PastLimit, fl.Account, fl.WatchLog = o.PastLimit, o.Account, o.Log
-	if o.Watch {
-		return watchFleet(ctx, fl)
-	}
+	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases = true
 	if !con.DryRun() {
 		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway

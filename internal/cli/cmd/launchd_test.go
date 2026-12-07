@@ -150,7 +150,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		!strings.HasPrefix(got[0].Env["PATH"], filepath.Dir(bin)+":"+tools+":/opt/node/bin:/usr/bin:/bin:") || got[0].Env["HOME"] != home {
 		t.Errorf("the Engine's list: %v", got)
 	}
-	if got := strings.Join(engineArgs(envDirs(t), spec.Fleet{Name: "acme", File: p.file}), " "); got != "up --apply --watch --foreground --file "+p.file+" --log "+filepath.Join(st, "acme", "watch.log") {
+	if got := strings.Join(engineArgs(envDirs(t), spec.Fleet{Name: "acme", File: p.file}), " "); got != "engine worker --apply --fleet "+p.file+" --log "+filepath.Join(st, "acme", "watch.log") {
 		t.Errorf("the worker runs %s", got)
 	}
 
@@ -314,44 +314,53 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 	}
 }
 
-// #138: the watch launchd runs is the watch, and so is --foreground's and
-// any where launchd runs none; an agent written before --foreground was on
-// its line, run by the new binary, does not load itself again, which would
-// boot out the process doing it.
-func TestTheWatchLaunchdRunsDoesNotLoadItself(t *testing.T) {
-	newProject(t, fmt.Sprintf(twoAgents, 2))
-	swap(t, &launchdHere, true)
-	onlyTheFake(t)
-	if watchHere(false, "acme") {
-		t.Error("a person's up --apply --watch runs the watch itself")
+// up --apply --watch starts no watch in its own process: --foreground is
+// refused, naming the Engine's worker's line, and so is a flag the
+// worker's rounds can't carry; where no login service runs the Engine, the
+// fleet is handed to its list, a dry run and --apply name engine run, no
+// watch lock is taken, and down takes the fleet back.
+//
+// What it costs when this fails: a terminal's up runs a second watch
+// beside the Engine's worker, or a fleet handed over where no login service
+// runs can't be taken back.
+func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere and takes the process's streams
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	// no login service, for the whole case: an up that went wrong reaches
+	// the Engine's list, never the machine's launchctl
+	swap(t, &launchdHere, false)
+	dryRun(t, false)
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true, Foreground: true}) })
+	if code != ending.Code(ending.Usage) || !strings.Contains(out, "up starts none") || !strings.Contains(out, "engine worker --apply --fleet") {
+		t.Errorf("up --apply --watch --foreground, exit %d:\n%s", code, out)
 	}
-	if !watchHere(true, "acme") {
-		t.Error("--foreground does not run the watch here")
+	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}, {Log: "/tmp/watch.log"}} {
+		o.File, o.Watch = p.file, true
+		out, code := capture(t, func() int { return Up(envDirs(t), o) })
+		if code != ending.Code(ending.Usage) || !strings.Contains(out, "the Engine's worker takes no flags") {
+			t.Errorf("%s with --watch, exit %d:\n%s", watchFlag(o), code, out)
+		}
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.other")
-	if watchHere(false, "acme") {
-		t.Error("another project's launchd job runs this project's watch")
+
+	dryRun(t, true)
+	out, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if !strings.Contains(out, "no login service runs here") || !strings.Contains(out, "engine run") || len(handed(t)) != 0 {
+		t.Errorf("the dry run where no login service runs: listed %v\n%s", handed(t), out)
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.acme")
-	if !watchHere(false, "acme") {
-		t.Error("launchd's own watch loads itself again")
+	dryRun(t, false)
+	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(out, "engine run in a terminal runs every fleet handed to it") {
+		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.engine")
-	if watchHere(false, "acme") {
-		t.Error("the Engine's own process runs a fleet's watch")
+	if _, held := watching(envDirs(t), "acme"); held {
+		t.Error("up --apply --watch took the watch lock: it ran a watch")
 	}
-	t.Setenv(engineFleetVar, "other")
-	if watchHere(false, "acme") {
-		t.Error("another fleet's worker runs this project's watch")
+	dryRun(t, true)
+	if out, _ := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); !strings.Contains(out, "acme off the Engine") || !strings.Contains(out, "dry run, nothing taken off") || len(handed(t)) != 1 {
+		t.Errorf("down's dry run: listed %v\n%s", handed(t), out)
 	}
-	launchdHere = false
-	if !watchHere(false, "acme") {
-		t.Error("where launchd runs no watch, up --apply --watch runs none")
-	}
-	launchdHere = true
-	t.Setenv(engineFleetVar, "acme")
-	if !watchHere(false, "acme") {
-		t.Error("the Engine's worker hands its own fleet to the Engine again")
+	dryRun(t, false)
+	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || len(handed(t)) != 0 {
+		t.Errorf("down --apply, exit %d, listed %v:\n%s", code, handed(t), out)
 	}
 }
 
