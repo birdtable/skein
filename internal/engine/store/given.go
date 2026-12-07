@@ -64,13 +64,20 @@ var (
 )
 
 // PutGiven writes g's kinds for project in one transaction: each kind that
-// is not nil replaces the rows held of it. A put that is not whole is
-// refused before the transaction (spec.Given's Check).
-func (w *Writer) PutGiven(ctx context.Context, project string, g spec.Given) error {
-	if err := g.Check(project); err != nil {
+// is not nil replaces the rows held of it. A put that is not whole, or names
+// no machine, is refused before the transaction (spec.Given's Check). Where
+// the put changes what the fleet holds, the times it was given aside, the
+// change is a line on machine's ledger chain in the same transaction
+// (givenChanged); a put of what the fleet already holds adds none.
+func (w *Writer) PutGiven(ctx context.Context, project, machine string, g spec.Given) error {
+	if err := g.Check(project, machine); err != nil {
 		return err
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		held, err := readGiven(ctx, tx, project)
+		if err != nil {
+			return err
+		}
 		for _, k := range givenKinds(g) {
 			if k.rows == nil {
 				continue
@@ -79,7 +86,12 @@ func (w *Writer) PutGiven(ctx context.Context, project string, g spec.Given) err
 				return fmt.Errorf("put what %s was given: %w", project, err)
 			}
 		}
-		return nil
+		e, changed := givenChanged(held, g)
+		if !changed {
+			return nil
+		}
+		e.Machine = machine
+		return chainWrite(ctx, tx, project, e)
 	})
 }
 
@@ -193,6 +205,12 @@ func (w *Writer) LastGiven(ctx context.Context, project string) (out spec.Given,
 		return spec.Given{}, fmt.Errorf("read what %s was given: %w", project, err)
 	}
 	defer func() { err = errors.Join(err, tx.Rollback()) }()
+	return readGiven(ctx, tx, project)
+}
+
+// readGiven is what project holds as tx reads it, each kind in the order
+// of its key, a kind with no rows nil.
+func readGiven(ctx context.Context, tx *sql.Tx, project string) (out spec.Given, err error) {
 	var errs [5]error
 	out.Config, errs[0] = collect(ctx, tx, `SELECT agent, config_version_id, CAST(effective AS VARCHAR), given_at
 		FROM given_config WHERE project = ? ORDER BY agent`, project, configRow)

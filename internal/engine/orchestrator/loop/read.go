@@ -9,7 +9,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -166,7 +165,7 @@ func (c *Crew) countHeld(ctx context.Context, w *plan.World, host Host, held []s
 		case hold.Is == spec.HoldHeld:
 			o.Held = true
 		default:
-			o.Dead, o.Exit, o.Kept = true, hold.Exit, lifecycle.Kept(c.Launcher, h.Launcher)
+			o.Dead, o.Exit, o.Kept = true, hold.Exit, kept(c.Launcher, h.Launcher)
 		}
 		w.Observed[h.Agent] = o
 		if o.Dead {
@@ -259,4 +258,21 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	if b, err := h.Bound(agent); err == nil && b.PID != nil {
 		o.OwnPID = *b.PID
 	}
+}
+
+// kept is the word of the launcher called name, among l's (a Router's
+// every launcher, or l itself), for what it keeps of a dead session: the
+// handle's own launcher, which wrote it, not the one the agent would start
+// on now. "" where none in use is called name.
+func kept(l spec.Launcher, name string) string {
+	each := []spec.Launcher{l}
+	if r, ok := spec.RoleOf[spec.Router](l); ok {
+		each = r.Each()
+	}
+	for _, one := range each {
+		if one.Name() == name {
+			return one.Capabilities().Kept
+		}
+	}
+	return ""
 }

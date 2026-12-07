@@ -34,19 +34,29 @@ func refusedRow(err error) error {
 }
 
 // PutOrchestrator records o as the fleet's Orchestrator, in place of the
-// one recorded before.
+// one recorded before. Where that moves the fleet's orchestration, to
+// another place or machine, the move is a line on the ledger chain in the
+// same transaction (orchestratorMoved); a round that writes the same place
+// again adds none.
 func (w *Writer) PutOrchestrator(ctx context.Context, o spec.Orchestrator) error {
 	if o.Project == "" {
 		return errNoProject
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
-		_, err := tx.ExecContext(ctx, `INSERT OR REPLACE INTO fleet_orchestrator
+		e, moved, err := orchestratorMoved(ctx, tx, o)
+		if err != nil {
+			return err
+		}
+		_, err = tx.ExecContext(ctx, `INSERT OR REPLACE INTO fleet_orchestrator
 			(project, place, machine, since, handed_from, protocol_version) VALUES (?, ?, ?, ?, ?, ?)`,
 			o.Project, o.Place, null(o.Machine), o.Since.UTC(), null(o.HandedFrom), o.Protocol)
 		if err != nil {
 			return fmt.Errorf("record %s's orchestrator: %w", o.Project, refusedRow(err))
 		}
-		return nil
+		if !moved {
+			return nil
+		}
+		return chainWrite(ctx, tx, o.Project, e)
 	})
 }
 

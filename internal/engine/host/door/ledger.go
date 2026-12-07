@@ -22,7 +22,7 @@ const LedgerPath = spec.EngineLedgerPath
 func ledgerRoutes(mux *http.ServeMux, k Keeper) {
 	mux.HandleFunc("GET "+LedgerPath, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		rows, err := k.Rows(q.Get("fleet"))
+		rows, err := k.Rows(q.Get(spec.EngineFleetQuery))
 		if err != nil {
 			refused(w, err)
 			return
