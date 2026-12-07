@@ -43,9 +43,13 @@ type Config struct {
 	// put on the list is owned and one taken off is let go. An empty
 	// Program runs no worker.
 	Workers spec.Workers
+	// Schedule, when not nil, is the machine's standing backup, read again
+	// every Tick (a minute when 0), so a change takes no restart.
+	Schedule func() (spec.BackupSchedule, error)
+	Tick     time.Duration
 	// Say, when not nil, is told each fleet the list names that could not
-	// be owned, each one owned or let go as the list changes, and a list
-	// that can't be read.
+	// be owned, each one owned or let go as the list changes, a list that
+	// can't be read, and each scheduled backup that failed.
 	Say func(format string, a ...any)
 }
 
@@ -79,6 +83,8 @@ func Run(ctx context.Context, c Config) (err error) {
 			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.machine = m
+		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
 		defer func() { err = errors.Join(err, fl.closeAll()) }()
 	}
@@ -110,8 +116,11 @@ func Run(ctx context.Context, c Config) (err error) {
 	} else {
 		ended <- nil
 	}
+	scheduled := make(chan struct{})
+	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	err = d.Serve(ctx)
 	endWorkers()
+	<-scheduled
 	return errors.Join(err, <-ended)
 }
 

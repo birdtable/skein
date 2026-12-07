@@ -8,16 +8,17 @@ import (
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
 // skein's state folder, and the paths of the calls it answers: the last
-// two are the writes of an owned fleet's rows.
+// three are the writes of an owned fleet's rows.
 const (
-	EngineSocketFolder   = "engine"
-	EngineSocketName     = "engine.sock"
-	EngineUpPath         = "/up"
-	EngineFleetsPath     = "/fleets"
-	EngineOwnPath        = "/own"
-	EngineLetGoPath      = "/let-go"
-	EngineAgentStatePath = "/agent-state"
-	EngineSeenPath       = "/seen"
+	EngineSocketFolder     = "engine"
+	EngineSocketName       = "engine.sock"
+	EngineUpPath           = "/up"
+	EngineFleetsPath       = "/fleets"
+	EngineOwnPath          = "/own"
+	EngineLetGoPath        = "/let-go"
+	EngineAgentStatePath   = "/agent-state"
+	EngineSeenPath         = "/seen"
+	EngineOrchestratorPath = "/orchestrator"
 )
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
@@ -87,11 +88,13 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 
 // EngineRows are the writes of a fleet's rows, as a worker sends them to
 // skein-engine's socket: each returns once the engine's one writer has
-// committed it. PutAgentState writes an agent_state row whole; SeeAgent
-// moves an agent's last seen time forward, and is ErrNoAgentState when the
-// agent has no row on machine. A socket that does not answer is
-// ErrEngineDown.
+// committed it. PutOrchestrator records the one place that orchestrates
+// the fleet, ErrRefusedRow where the record refuses it; PutAgentState
+// writes an agent_state row whole; SeeAgent moves an agent's last seen time
+// forward, and is ErrNoAgentState when the agent has no row on machine. A
+// socket that does not answer is ErrEngineDown.
 type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
+	PutOrchestrator(ctx context.Context, o Orchestrator) error
 	PutAgentState(ctx context.Context, a AgentState) error
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
 }

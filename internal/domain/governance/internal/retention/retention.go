@@ -6,18 +6,16 @@ package retention
 
 import (
 	"fmt"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/governance/contract"
+	"github.com/birdtable/skein/internal/kernel/retain"
 )
 
-// Day and Year are the spans skein.toml writes retention in. A year is 365
-// days, so "7y" is the same length on every machine.
+// Day and Year are the spans skein.toml writes retention in.
 const (
-	Day  = 24 * time.Hour
-	Year = 365 * Day
+	Day  = retain.Day
+	Year = retain.Year
 )
 
 // Config is the retention a project set: a span per class and a span per
@@ -62,19 +60,4 @@ func Retention(class contract.Class, source string, cfg Config) Result {
 }
 
 // ParseSpan reads a span written as a whole number and d or y: "90d", "7y".
-// Anything else, and a span of nothing, is refused.
-func ParseSpan(s string) (time.Duration, error) {
-	unit := Day
-	switch {
-	case strings.HasSuffix(s, "d"):
-	case strings.HasSuffix(s, "y"):
-		unit = Year
-	default:
-		return 0, fmt.Errorf("%q is not a span: a number and d or y, as 90d or 7y", s)
-	}
-	n, err := strconv.ParseInt(s[:len(s)-1], 10, 32)
-	if err != nil || n <= 0 {
-		return 0, fmt.Errorf("%q is not a span: a number above 0 and d or y, as 90d or 7y", s)
-	}
-	return time.Duration(n) * unit, nil
-}
+func ParseSpan(s string) (time.Duration, error) { return retain.ParseSpan(s) }
