@@ -29,6 +29,7 @@ const deferred = "DEFERRABLE INITIALLY DEFERRED"
 //nolint:gochecknoglobals // the schema's data, read only
 var Unenforced = map[string]string{
 	"runs(work_item) -> work_items(external_id)":      "an item's key is its pattern and external_id; external_id alone is not unique",
+	"queue(work_item) -> work_items(external_id)":     "an item's key is its pattern and external_id; external_id alone is not unique",
 	"links(entity_id) -> work_items(external_id)":     "entity_kind says which table entity_id names",
 	"links(entity_id) -> artifacts(id)":               "entity_kind says which table entity_id names",
 	"decisions(bound_to) -> artifacts(digest)":        "an approval is bound to a digest, which is not a key, and voided when it changes",

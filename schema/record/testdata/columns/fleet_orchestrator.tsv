@@ -1,0 +1,7 @@
+# name	type	nullable	key
+project	text	no	1
+place	text	no	0
+machine	text	yes	0
+since	time	no	0
+handed_from	text	yes	0
+protocol_version	integer	no	0
