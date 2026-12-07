@@ -33,7 +33,7 @@ type keeper struct {
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
 // and where the fleet is owned with another file.
-func (k *keeper) OnCall(name, file string) error {
+func (k *keeper) OnCall(name, file string, env map[string]string) error {
 	k.calls++
 	if k.fail != nil {
 		return k.fail
@@ -43,7 +43,7 @@ func (k *keeper) OnCall(name, file string) error {
 			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
 		}
 	}
-	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, OnCall: true})
+	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, Env: env, OnCall: true})
 	return nil
 }
 

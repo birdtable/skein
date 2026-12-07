@@ -144,11 +144,12 @@ func owns(k Keeper, fleet, file string) bool {
 func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
 	owned, called := owns(k, m.Fleet, m.File), false
 	if !owned && m.Fleet != "" && m.File != "" {
-		if err := k.OnCall(m.Fleet, m.File); err != nil {
+		if err := k.OnCall(m.Fleet, m.File, m.Env); err != nil {
 			return "", fmt.Errorf("%w: it does not own %s, and can't put it on call: %w", spec.ErrEngineNoWorker, m.Fleet, err)
 		}
 		owned, called = true, true
 	}
+	m.Env = nil // the worker's, not the Command's: never handed on
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()

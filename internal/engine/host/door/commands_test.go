@@ -192,8 +192,10 @@ func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
 }
 
 // A Command for a fleet the engine does not own, with the roster it was
-// planned from, puts that fleet on call and is held for its worker, which
-// asks only after: the Command is taken, not refused for want of a worker.
+// planned from, puts that fleet on call, its worker in the caller's
+// environment, and is held for that worker, which asks only after and is
+// handed the Command without the environment: the Command is taken, not
+// refused for want of a worker.
 // A fleet that can't be put on call is refused as no worker, saying why.
 //
 // What it costs when this fails: on a fleet never handed to the Engine,
@@ -208,17 +210,18 @@ func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
 	s := httptest.NewServer(mux)
 	t.Cleanup(s.Close)
 
-	tidy := spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d"}
+	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"}
+	tidy := spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
 	var q spec.EngineQueued
 	if got := served(t, s, http.MethodPost, ApplyPath, tidy, &q); got != http.StatusOK || q.ID == "" {
 		t.Fatalf("a Command for tidy, not owned: %d %+v, want it taken", got, q)
 	}
-	if want := []spec.Fleet{{Name: "tidy", File: "/box/tidy/skein.toml", OnCall: true}}; len(k.onCall) != 1 || !k.onCall[0].Same(want[0]) {
+	if want := []spec.Fleet{{Name: "tidy", File: "/box/tidy/skein.toml", Env: env, OnCall: true}}; len(k.onCall) != 1 || !k.onCall[0].Same(want[0]) {
 		t.Errorf("put on call: %+v, want %+v", k.onCall, want)
 	}
 	var got spec.EngineCommand
-	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, &got); code != http.StatusOK || got.ID != q.ID {
-		t.Errorf("tidy's worker on call asked: %d %+v, want the Command %s", code, got, q.ID)
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, &got); code != http.StatusOK || got.ID != q.ID || got.Env != nil {
+		t.Errorf("tidy's worker on call asked: %d %+v, want the Command %s, its environment the worker's and not handed on", code, got, q.ID)
 	}
 
 	k.fail = errors.New("the roster file can't be read")

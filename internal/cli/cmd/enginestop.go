@@ -85,7 +85,7 @@ func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, 
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: enginecmd.Digest(stopPlan(fl.Roster.Project, name, args[argStep]))}
-	return hand(ctx, door, c, 1)
+	return hand(ctx, door, fl, c, 1)
 }
 
 // stopNotAnswered is stop's end where the Engine took a step and did not

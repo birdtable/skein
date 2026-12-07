@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -70,5 +71,24 @@ func TestAWorkerOnCallAnswersAndMakesNoRound(t *testing.T) { //nolint:parallelte
 	}
 	if b := strings.Join(lines(t), "\n"); strings.Contains(b, "started hub") {
 		t.Errorf("the worker on call made a round, and started hub:\n%s", b)
+	}
+}
+
+// The Command a command hands on carries the environment a hand-over gives
+// the Engine: a launcher's setting set in the caller's shell, and a PATH
+// holding the caller's, for a worker on call to run in.
+//
+// What it costs when this fails: a worker on call starts a person's agent
+// in the login service's environment, on another tmux or with no claude.
+func TestTheCommandCarriesItsCallersEnvironment(t *testing.T) {
+	t.Setenv("SKEIN_TMUX", "/opt/acme/tmux")
+	t.Setenv("PATH", "/opt/acme/bin:/usr/bin:/bin")
+	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true }}
+	if code, _, out := handOff(t, door, ""); code != 0 || len(door.sent) != 1 {
+		t.Fatalf("ended %d, %d sent:\n%s", code, len(door.sent), out)
+	}
+	env := door.sent[0].Env
+	if env["SKEIN_TMUX"] != "/opt/acme/tmux" || !slices.Contains(filepath.SplitList(env["PATH"]), "/opt/acme/bin") {
+		t.Errorf("the Command's environment: %v, want the caller's SKEIN_TMUX and its PATH", env)
 	}
 }

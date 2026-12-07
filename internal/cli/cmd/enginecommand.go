@@ -105,7 +105,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
-	done, handed, err := hand(ctx, door, c, len(keep.Actions))
+	done, handed, err := hand(ctx, door, fl, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
 		if err != nil {

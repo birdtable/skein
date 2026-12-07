@@ -53,7 +53,7 @@ func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return ni
 func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
 
 // OnCall puts no fleet on call: this engine answers only for what it owns.
-func (k *rowsKeeper) OnCall(name, _ string) error {
+func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
 	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
 }
 

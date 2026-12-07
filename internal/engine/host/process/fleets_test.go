@@ -152,7 +152,9 @@ func TestFleetsFollowTheList(t *testing.T) {
 }
 
 // A fleet not owned is put on call by a Command: its worker is listed on
-// call, for the Command's bound from the last one, and then not. An owned
+// call, in the environment the Command's caller ran in, for the Command's
+// bound from the last one, and then not; a caller in another environment
+// is refused while it is on call. An owned
 // fleet's own worker answers its Commands, so it is never on call; another
 // roster under an owned name, or a name on call with another, is refused;
 // and a fleet owned once on call has its own worker in place of that one.
@@ -164,6 +166,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	f := NewFleets(func() time.Time { return at })
 	acme, tidy, other := roster(t, "skein.toml"), roster(t, "tidy.toml"), roster(t, "other.toml")
+	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"} // the caller's, as its Command carries it
 	if _, err := f.Own("acme", acme); err != nil {
 		t.Fatal(err)
 	}
@@ -175,28 +178,31 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 		}
 		return w
 	}
-	if err := f.OnCall("tidy", tidy); err != nil {
+	if err := f.OnCall("tidy", tidy, env); err != nil {
 		t.Fatalf("tidy on call: %v", err)
 	}
-	if err := f.OnCall("acme", acme); err != nil {
+	if err := f.OnCall("acme", acme, env); err != nil {
 		t.Errorf("acme, owned, on call: %v, want nothing to do", err)
 	}
-	want := []spec.Fleet{{Name: "acme", File: acme}, {Name: "tidy", File: tidy, OnCall: true}}
+	want := []spec.Fleet{{Name: "acme", File: acme}, {Name: "tidy", File: tidy, Env: env, OnCall: true}}
 	if w := workers(); len(w) != 2 || !w[0].Same(want[0]) || !w[1].Same(want[1]) {
 		t.Errorf("the workers: %+v, want %+v", w, want)
 	}
-	if err := f.OnCall("acme", other); !errors.Is(err, door.ErrHeld) {
+	if err := f.OnCall("acme", other, env); !errors.Is(err, door.ErrHeld) {
 		t.Errorf("acme on call from another roster: %v, want it held", err)
 	}
-	if err := f.OnCall("tidy", other); err == nil || !strings.Contains(err.Error(), "on call with another roster file") {
+	if err := f.OnCall("tidy", other, env); err == nil || !strings.Contains(err.Error(), "on call with another roster file") {
 		t.Errorf("tidy on call from another roster: %v", err)
 	}
-	if err := f.OnCall("Tidy!", tidy); !errors.Is(err, door.ErrInvalid) {
+	if err := f.OnCall("tidy", tidy, map[string]string{"PATH": "/usr/bin"}); err == nil || !strings.Contains(err.Error(), "another environment") {
+		t.Errorf("tidy on call for a caller in another environment: %v", err)
+	}
+	if err := f.OnCall("Tidy!", tidy, env); !errors.Is(err, door.ErrInvalid) {
 		t.Errorf("a name skein.toml does not allow: %v", err)
 	}
 
 	at = at.Add(spec.EngineCommandBound - time.Second)
-	if err := f.OnCall("tidy", tidy); err != nil { // the next Command renews it
+	if err := f.OnCall("tidy", tidy, env); err != nil { // the next Command renews it
 		t.Fatal(err)
 	}
 	at = at.Add(spec.EngineCommandBound - time.Second)
@@ -208,7 +214,7 @@ func TestAFleetNotOwnedIsOnCallForItsCommandsBound(t *testing.T) {
 		t.Errorf("past the last Command's bound: %+v, want acme alone", w)
 	}
 
-	if err := f.OnCall("tidy", tidy); err != nil {
+	if err := f.OnCall("tidy", tidy, env); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.Own("tidy", tidy); err != nil {

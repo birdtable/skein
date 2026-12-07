@@ -13,10 +13,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// hand is c, of actions planned actions, handed to the worker: the round
-// lock let go once the Engine took it, and one line where it applies past
-// the bound.
-func hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
+// hand is fl's c, of actions planned actions, handed on in a hand-over's
+// environment (launchdEnv): the round lock let go once taken, and a line past the bound.
+func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
+	c.Env = launchdEnv(fl.Dirs)
 	return enginecmd.Hand(ctx, door, c, fleetNow, actions, func(t enginecmd.Told) {
 		if t == enginecmd.Taken {
 			letRoundGo()

@@ -55,20 +55,22 @@ func NewFleets(now func() time.Time) *Fleets {
 		refused: map[string]string{}, onCall: map[string]called{}}
 }
 
-// called is a fleet on call: its roster, and until when its worker is
-// listed.
+// called is a fleet on call: its roster, its worker's environment, and
+// until when its worker is listed.
 type called struct {
 	file  string
+	env   map[string]string
 	until time.Time
 }
 
-// OnCall puts the fleet name, whose roster is file, on call: its worker is
-// listed for spec.EngineCommandBound from now, by when it has taken the
-// Command that put it there, answers its Commands alone and makes no round.
-// Each Command renews it. A fleet owned with file has its own worker, so
-// nothing changes; one owned, or on call, with another file is refused, as
-// is a name or file Own refuses.
-func (f *Fleets) OnCall(name, file string) error {
+// OnCall puts the fleet name, whose roster is file, on call: its worker,
+// run in env over the engine's own, is listed for spec.EngineCommandBound
+// from now, by when it has taken the Command that put it there, answers its
+// Commands alone and makes no round. Each Command renews it. A fleet owned
+// with file has its own worker, so nothing changes; one owned with another
+// file, or on call with another file or environment, is refused, as is a
+// name or file Own refuses.
+func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 	if err := ownable(name, file); err != nil {
 		return err
 	}
@@ -80,10 +82,15 @@ func (f *Fleets) OnCall(name, file string) error {
 		}
 		return nil
 	}
-	if c, ok := f.onCall[name]; ok && c.file != file && f.now().Before(c.until) {
-		return fmt.Errorf("%s is on call with another roster file, %s", name, c.file)
+	if c, ok := f.onCall[name]; ok && f.now().Before(c.until) {
+		switch {
+		case c.file != file:
+			return fmt.Errorf("%s is on call with another roster file, %s", name, c.file)
+		case !maps.Equal(c.env, env):
+			return fmt.Errorf("%s is on call for a Command run with another environment, until its worker ends", name)
+		}
 	}
-	f.onCall[name] = called{file: file, until: f.now().Add(spec.EngineCommandBound)}
+	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}
 	return nil
 }
 
@@ -261,7 +268,7 @@ func (f *Fleets) Workers() ([]spec.Fleet, error) {
 			delete(f.onCall, name)
 			continue
 		}
-		out = append(out, spec.Fleet{Name: name, File: c.file, OnCall: true})
+		out = append(out, spec.Fleet{Name: name, File: c.file, Env: maps.Clone(c.env), OnCall: true})
 	}
 	return out, nil
 }
