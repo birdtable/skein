@@ -187,9 +187,18 @@ func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltes
 		if err := os.Remove(path); err != nil {
 			t.Fatal(err)
 		}
-		time.Sleep(3 * workersEvery)
-		if code, _ := up(t, addr); code != http.StatusOK {
-			t.Errorf("%s not there for a moment: the engine answers %d, want it up", path, code)
+		// Three of its checks while the file is gone, the engine asked
+		// whether it is up all the while.
+		for window, ask := time.After(3*workersEvery), time.Tick(200*time.Millisecond); ; {
+			if code, _ := up(t, addr); code != http.StatusOK {
+				t.Fatalf("%s not there for a moment: the engine answers %d, want it up", path, code)
+			}
+			select {
+			case <-ask:
+				continue
+			case <-window:
+			}
+			break
 		}
 		next := path + ".new"
 		if err := os.WriteFile(next, body, 0o700); err != nil {
