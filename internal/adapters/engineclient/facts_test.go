@@ -12,8 +12,8 @@ import (
 )
 
 // The client over the socket keeps the facts' contract the fleet's
-// database keeps: a file's head crosses with it, so it is held where it
-// was, and a socket nothing listens on is ErrEngineDown on each call.
+// database keeps, and a socket nothing listens on is ErrEngineDown on each
+// call.
 //
 // What it costs when this fails: the view's transcripts are read again from
 // their start on every process, or a feeder takes a dead engine for an
