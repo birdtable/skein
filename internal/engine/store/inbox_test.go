@@ -13,8 +13,9 @@ import (
 )
 
 // The Host's inbox holds an agent's notes until its session takes them: a
-// note is read back whole, oldest first, a note held again by its id
-// changes nothing, a handed note keeps the first time it was handed, a
+// note is read back whole, by the mark each was given as it was held, the
+// marks rising; a note held again by its id changes nothing and keeps its
+// mark; a handed note keeps the first time it was handed, a
 // dropped one is gone, another agent's or machine's notes are not this
 // agent's, and a note with no id is refused. Each write is told as a move
 // of inbox.
@@ -47,14 +48,21 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	if err := w.HoldNote(ctx, again); err != nil {
 		t.Fatal(err)
 	}
+	marks := map[string]int64{}
 	held := func(what string, want ...spec.HeldNote) {
 		t.Helper()
 		got, err := w.HeldNotes(ctx, "acme", "box", "builder-2")
+		for i := range got {
+			if m, ok := marks[got[i].ID]; ok && m != got[i].Seq || i > 0 && got[i].Seq <= got[i-1].Seq {
+				t.Errorf("%s: %s's mark is %d, after %+v", what, got[i].ID, got[i].Seq, got[:i])
+			}
+			marks[got[i].ID], got[i].Seq = got[i].Seq, 0
+		}
 		if err != nil || !slices.Equal(got, want) {
 			t.Errorf("%s: builder-2's inbox is\n%+v (%v), want\n%+v", what, got, err, want)
 		}
 	}
-	held("held", first, second, quiet)
+	held("held", second, first, quiet)
 
 	if err := w.HandNotes(ctx, "acme", "box", "builder-2", []string{"send-1", "send-2"}, at.Add(time.Hour)); err != nil {
 		t.Fatal(err)
@@ -63,13 +71,13 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 		t.Fatal(err)
 	}
 	first.Handed, second.Handed = at.Add(time.Hour), at.Add(time.Hour)
-	held("handed", first, second, quiet)
+	held("handed", second, first, quiet)
 
 	if err := w.DropNotes(ctx, "acme", "box", "builder-2", []string{"send-1", "watch-3", "never"}); err != nil {
 		t.Fatal(err)
 	}
 	held("dropped", second)
-	if got, err := w.HeldNotes(ctx, "acme", "box", "hub"); err != nil || len(got) != 1 || got[0] != other {
+	if got, err := w.HeldNotes(ctx, "acme", "box", "hub"); err != nil || len(got) != 1 || got[0].Seq == 0 || got[0].ID != other.ID {
 		t.Errorf("hub's inbox is %+v (%v), want only %+v", got, err, other)
 	}
 

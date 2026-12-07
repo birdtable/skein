@@ -30,6 +30,9 @@ type keeper struct {
 	calls  int
 	rows   fleetRows
 	onCall []spec.Fleet // each fleet put on call, in order
+	// opened is each fleet opened by name to write, made where it had no
+	// database.
+	opened []string
 }
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
@@ -87,6 +90,7 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 		if !write {
 			return nil, nil
 		}
+		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
 	return k.Rows(fleet)

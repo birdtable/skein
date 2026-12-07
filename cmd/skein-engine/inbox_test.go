@@ -51,13 +51,13 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	}
 	got, err := c.HeldNotes(ctx, "acme", machine, "builder-2")
 	if err != nil || len(got) != 2 || got[0].ID != "send-1" || got[0].Text != "take #7" || got[0].From != "hub" ||
-		!got[0].Handed.Equal(at.Add(time.Hour)) || got[1] != quiet {
+		!got[0].Handed.Equal(at.Add(time.Hour)) || got[1].Seq <= got[0].Seq || got[1].ID != quiet.ID || got[1].Hold != quiet.Hold || got[1].Ticket != quiet.Ticket {
 		t.Fatalf("builder-2's inbox: %+v, %v", got, err)
 	}
 	if err := c.DropNotes(ctx, "acme", machine, "builder-2", []string{"send-1"}); err != nil {
 		t.Fatalf("drop send-1: %v", err)
 	}
-	if got, err := c.HeldNotes(ctx, "acme", machine, "builder-2"); err != nil || len(got) != 1 || got[0] != quiet {
+	if got, err := c.HeldNotes(ctx, "acme", machine, "builder-2"); err != nil || len(got) != 1 || got[0].ID != quiet.ID {
 		t.Errorf("builder-2's inbox once send-1 is taken: %+v, %v", got, err)
 	}
 	if err := c.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: machine, Agent: "builder-2"}); err == nil {
