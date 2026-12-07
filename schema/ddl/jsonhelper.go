@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+
+	"github.com/birdtable/skein/schema/record"
 )
 
 // The shared subset has no JSON function (12.3, ruling 69): SQLite reads a
@@ -39,16 +41,38 @@ var helper = regexp.MustCompile(`^\{(?:(json|jsonint|jsonbool):([A-Za-z_][A-Za-z
 // that does not hold one of the three, or one left open, is an error,
 // named with where it is; a brace in a string literal or a comment is
 // left as it is.
+//
+// For DuckDB it also quotes each lower-case word that is both a name DuckDB
+// reserves and a column of the record (at, end, offset): SQLite and
+// PostgreSQL take those names bare, DuckDB only quoted. The shared subset
+// writes its keywords in capitals, so no keyword is quoted.
 func RenderJSON(d Dialect, sql string) (string, error) {
 	write, err := jsonWriter(d)
 	if err != nil {
 		return "", err
+	}
+	var reserved map[string]bool
+	if _, ok := d.(duckdb); ok {
+		reserved = reservedColumns()
 	}
 	var b strings.Builder
 	for i := 0; i < len(sql); i++ {
 		if end := quoted(sql, i); end > i {
 			b.WriteString(sql[i:end])
 			i = end - 1
+			continue
+		}
+		if reserved != nil && isWordStart(sql, i) {
+			j := i
+			for j < len(sql) && isWordByte(sql[j]) {
+				j++
+			}
+			if w := sql[i:j]; reserved[w] {
+				b.WriteString(`"` + w + `"`)
+			} else {
+				b.WriteString(w)
+			}
+			i = j - 1
 			continue
 		}
 		if sql[i] != '{' {
@@ -165,4 +189,30 @@ func duckdbJSON(name, col, key string) string {
 		return "(CASE CAST(json_extract(" + col + ", " + path + ") AS VARCHAR) WHEN 'true' THEN 1 WHEN 'false' THEN 0 END)"
 	}
 	return "json_extract_string(" + col + ", " + path + ")"
+}
+
+// reservedColumns are the record's column names DuckDB reserves.
+func reservedColumns() map[string]bool {
+	out := map[string]bool{}
+	for _, t := range record.Tables() {
+		for _, c := range t.Columns {
+			if duckReserved[c.Name] {
+				out[c.Name] = true
+			}
+		}
+	}
+	return out
+}
+
+// isWordStart is whether a name starts at i in sql: a letter or _, not
+// following a letter, a digit, _ or a quote.
+func isWordStart(sql string, i int) bool {
+	c := sql[i]
+	letter := c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+	return letter && (i == 0 || !isWordByte(sql[i-1]) && sql[i-1] != '"')
+}
+
+// isWordByte is whether c may be part of a name.
+func isWordByte(c byte) bool {
+	return c == '_' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9'
 }
