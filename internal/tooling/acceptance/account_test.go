@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // twoHomes is fleetMachine with cswap's fixture as the switcher (account 2,

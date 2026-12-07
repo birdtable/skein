@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // heldAndDeclared is a fleet whose builder runs in the fake tmux and whose

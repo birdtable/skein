@@ -20,14 +20,13 @@ import (
 // engineless is oneBuilder's tidy fleet with no Engine running and no
 // Engine's unit loaded: the state folder short enough for the Engine's
 // socket, the service manager's fake holding no unit. With beside, skein is
-// clitest's, with skein-engine beside it as a release lays the two out;
+// clitest's, with skein-engine beside it as a release lays the two out and
+// a page port of the Engine's own;
 // without, a copy of skein alone in a folder, as go install leaves it.
 func engineless(t *testing.T, beside bool) (map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
-	if beside {
-		engineBesideSkein(t)
-	} else {
+	if !beside {
 		bin := filepath.Join(isolate.TempDir(t), "skein")
 		if err := os.Link(clitest.Binary(t), bin); err != nil {
 			t.Fatalf("a skein alone: %v", err)
@@ -45,6 +44,9 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if beside {
+		engineBesideSkein(t, env)
 	}
 	return env, run
 }

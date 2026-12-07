@@ -21,6 +21,8 @@ import (
 // each fleet owned has its database open, in dbs. Where keep and drop are
 // set, the fleets owned are kept in a list a new process owns again (Run).
 type Fleets struct {
+	traces spec.EngineTraces // nil reads no log (log.go)
+
 	mu    sync.Mutex
 	owned map[string]spec.EngineFleet
 	env   map[string]map[string]string

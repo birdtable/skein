@@ -197,11 +197,12 @@ func HeldSince(lines []Line, agent string) (time.Time, bool) {
 
 // ClosedSince is whether agent's last line in the log is a close: its pane
 // was closed after its process exited, and nothing has started, resumed or
-// adopted it since.
+// adopted it since. A guard's decision is passed over: it records an answer
+// to the agent, not what became of its run.
 func ClosedSince(lines []Line, agent string) bool {
 	closed := false
 	for _, l := range lines {
-		if l.Agent == agent {
+		if l.Agent == agent && l.Action != spec.LedgerDecision {
 			closed = l.Action == Closed
 		}
 	}
@@ -210,11 +211,11 @@ func ClosedSince(lines []Line, agent string) bool {
 
 // LastRan is when agent's last line in the log is a start, a resume or an
 // adoption, and zero when its last line is anything else or it has none: a
-// run that no line of skein's ended.
+// run that no line of skein's ended. A guard's decision is passed over.
 func LastRan(lines []Line, agent string) time.Time {
 	var at time.Time
 	for _, l := range lines {
-		if l.Agent != agent {
+		if l.Agent != agent || l.Action == spec.LedgerDecision {
 			continue
 		}
 		switch l.Action {

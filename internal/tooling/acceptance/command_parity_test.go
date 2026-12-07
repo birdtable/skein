@@ -11,8 +11,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // parityActions are ruling 80's eleven: every fleet action a form may take,
