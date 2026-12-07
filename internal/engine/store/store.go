@@ -1,13 +1,5 @@
 //go:build cgo
 
-// Package store is the Store port (spec.Store) on DuckDB, embedded: the
-// record kept in one database file, or in memory. DuckDB is a C library, so
-// with cgo off the package has no files and an importer's build says so.
-//
-// DuckDB fetches and loads an extension on first use unless told not to.
-// Open turns both off and locks the configuration, so nothing is downloaded
-// when skein runs; JSON and Parquet are built into the driver's libraries
-// and work with both off (the package's test holds it).
 package store
 
 import (
@@ -78,16 +70,10 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	// The driver reads its configuration from after a ? in the path, as a
-	// URL's query.
-	if strings.ContainsAny(path, "?#") {
-		return nil, fmt.Errorf("open the store at %q: a store's path holds no ? or #", path)
-	}
-	c, err := duckdb.NewConnector(path+offline, nil)
+	db, err := connect(path)
 	if err != nil {
-		return nil, fmt.Errorf("open the store at %q: %w", path, err)
+		return nil, err
 	}
-	db := sql.OpenDB(c)
 	for _, q := range schema() {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
@@ -98,6 +84,20 @@ func Open(ctx context.Context, path string) (*Store, error) {
 
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
+
+// connect opens the database at path under offline, "" one in memory.
+func connect(path string) (*sql.DB, error) {
+	// The driver reads its configuration from after a ? in the path, as a
+	// URL's query.
+	if strings.ContainsAny(path, "?#") {
+		return nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
+	}
+	c, err := duckdb.NewConnector(path+offline, nil)
+	if err != nil {
+		return nil, fmt.Errorf("open the database at %q: %w", path, err)
+	}
+	return sql.OpenDB(c), nil
+}
 
 // Put writes facts and source's cursor in one transaction: a fact with no
 // entity or field refuses the whole round, and a fact already held by its
