@@ -995,6 +995,18 @@ func engineCmd() *cobra.Command {
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
 		},
 	})
+	var w cmd.EngineWorkerOptions
+	worker := withApply(&cobra.Command{
+		Use:   names.Worker,
+		Short: "Run one fleet's rounds, as the Engine runs them in a process of their own",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineWorker(run.Context(), d, w) })
+		},
+	}, "Apply each round's plan: the Engine starts its workers with it")
+	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
+	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
+	c.AddCommand(worker)
 	return c
 }
 
