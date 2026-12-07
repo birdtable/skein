@@ -39,7 +39,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 // events is the events skein-engine's rows hold under state. A hook waits for the Engine no longer than hookWait, inside its
 // budget.
 func events(state string) spec.EventSource {
-	s := statusread.Events{State: state, Reads: cmd.EngineReads}
+	s := statusread.Events{State: state, List: cmd.Engine.List, Reads: cmd.EngineReads}
 	if isHook(os.Args[1:]) {
 		s.Deadline = hookWait
 	}

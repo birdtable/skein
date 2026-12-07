@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -140,9 +141,34 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 	return nil
 }
 
-func (k *rowsKeeper) EventsOfKind(_ context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+// manyRows is how many rows of 4 KiB the kind "many" holds, a hundred to a
+// page: together, more than a client reads of one answer.
+const manyRows = 600
+
+func (k *rowsKeeper) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	out, _, err := k.EventPage(ctx, project, kind, from, to, nil)
+	return out, err
+}
+
+func (k *rowsKeeper) EventPage(_ context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	if kind == "many" {
+		next := 0
+		if after != nil {
+			n, err := strconv.Atoi(after.ID)
+			if err != nil || !after.At.Equal(from) {
+				return nil, false, fmt.Errorf("a cursor of no row: %+v", *after)
+			}
+			next = n + 1
+		}
+		var page []spec.SpoolEvent
+		for ; next < manyRows && len(page) < 100; next++ {
+			page = append(page, spec.SpoolEvent{ID: strconv.Itoa(next), TS: from, Project: project, Kind: kind,
+				Data: map[string]any{"text": strings.Repeat("x", 4<<10)}})
+		}
+		return page, next < manyRows, nil
+	}
 	return []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: from, Project: project, Agent: "hub", Kind: kind, Src: "hook",
-		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, nil
+		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, false, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -275,6 +301,10 @@ func TestTheClientReadsAFleetsEventsOfAKind(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Kind != "guard.decision" || got[0].Project != "acme" || !got[0].TS.Equal(from) ||
 		got[0].Str("asked") != "2026-12-07T10:00:00Z" {
 		t.Errorf("EventsOfKind: %+v %v, want the row the keeper holds of the kind and span asked", got, err)
+	}
+	many, err := c.EventsOfKind(t.Context(), "acme", "many", from, from.Add(time.Hour))
+	if err != nil || len(many) != manyRows || many[manyRows-1].ID != strconv.Itoa(manyRows-1) {
+		t.Errorf("EventsOfKind past one answer: %d rows %v, want all %d", len(many), err, manyRows)
 	}
 	if _, err := c.EventsOfKind(t.Context(), "other", "guard.decision", from, from); !errors.Is(err, spec.ErrEngineNotOwned) {
 		t.Errorf("EventsOfKind of a fleet not owned: %v, want ErrEngineNotOwned", err)

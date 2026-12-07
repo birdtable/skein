@@ -9,9 +9,11 @@ package statusread
 import (
 	"context"
 	"fmt"
+	"os"
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -71,7 +73,12 @@ func ReadEngine(ctx context.Context, handed bool, read func(context.Context) ([]
 // inTime is read's answer, waited for EngineDeadline at most, though read
 // itself never returns.
 func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (T, error) {
-	ctx, cancel := context.WithTimeout(ctx, EngineDeadline)
+	return within(ctx, EngineDeadline, read)
+}
+
+// within is inTime with wait for the deadline.
+func within[T any](ctx context.Context, wait time.Duration, read func(context.Context) (T, error)) (T, error) {
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	type answer struct {
 		got T
@@ -87,7 +94,7 @@ func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (
 		return a.got, a.err
 	case <-ctx.Done():
 		var none T
-		return none, fmt.Errorf("no answer within %s", EngineDeadline)
+		return none, fmt.Errorf("no answer within %s", wait)
 	}
 }
 
@@ -102,4 +109,24 @@ func OnList(list func(state string) spec.FleetList, state, project string) (bool
 		return false, err
 	}
 	return slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == project }), nil
+}
+
+// asked is whether skein-engine is asked for project's event rows: it is on
+// the Engine's list, or it has a database in skein's state folder state,
+// where the Engine keeps the events of a fleet it does not own. A list that
+// can't be read puts no fleet on it: the read of the Engine's agent rows says
+// so.
+func asked(list func(state string) spec.FleetList, state, project string) bool {
+	if handed, err := OnList(list, state, project); err == nil && handed {
+		return true
+	}
+	if state == "" {
+		return false
+	}
+	db, err := paths.Dirs{State: state}.FleetDatabase(project)
+	if err != nil {
+		return false
+	}
+	_, err = os.Stat(db)
+	return err == nil
 }

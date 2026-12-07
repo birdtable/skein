@@ -2,7 +2,10 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -103,8 +106,9 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 }
 
 // A refusal skein-engine's rows hold is counted in status's denied, for a
-// fleet the Engine does not own as for one on its list; an Engine that does
-// not answer counts nothing and says so.
+// fleet the Engine does not own but has a database of, as for one on its
+// list, and in none for a fleet with neither; an Engine that does not answer
+// counts nothing and says so.
 //
 // What it costs when this fails: an agent the Engine refused all day reads
 // as one nothing was refused.
@@ -128,6 +132,16 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 			}
 		}
 		return strings.Join(out, "; ")
+	}
+	if got := denied(); got != "" {
+		t.Errorf("a fleet with no database and not on the list counts %q", got)
+	}
+	db, err := envDirs(t).FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(filepath.Dir(db), 0o700), os.WriteFile(db, nil, 0o600)); err != nil {
+		t.Fatal(err)
 	}
 	if got := denied(); got != "builder no-force 1" {
 		t.Errorf("a fleet the Engine does not own counts %q, want builder's one refusal", got)

@@ -1,23 +1,34 @@
 package main
 
 import (
+	"errors"
+	"os"
+	"path/filepath"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // The binary wires the event source the Orchestrator's round reads, which
 // reads skein-engine's rows alone, and the write its watch records each
-// notice with: with no Engine running, a line appended is not read back, and
-// the read says it is unread.
+// notice with: for a fleet with a database and no Engine running, a line
+// appended is not read back, and the read says it is unread.
 //
 // What it costs when this fails: a round takes a spool line for what the
 // Engine holds, or a stopped Engine reads as a fleet where nothing happened.
 func TestTheBinaryWiresTheSpool(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
+	db, err := paths.Dirs{State: state}.FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(filepath.Dir(db), 0o700), os.WriteFile(db, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	src, err := spec.WiredEvents(state)
 	if err != nil {
 		t.Fatalf("the spool is not wired: %v", err)
