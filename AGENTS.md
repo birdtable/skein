@@ -420,8 +420,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
                            its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; inbox/, notes to an agent, delivered by its
-                           FileChanged hook; runlog/, the run logs on the default
+                           project per day, and its feeder for the index, a source per day; inbox/, notes to an agent, kept by skein-engine
+                           in its fleet's inbox table and delivered by its FileChanged hook,
+                           which watches the agent's wake file; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)

@@ -6,15 +6,18 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // T-289. rename through the binary: builder-2 becomes fixer-1 with its
-// roster line, the reports_to that names it, its agents/ files and its
-// state folder. A dry run writes nothing (R1), check and plan are green
-// after, and a name in use is refused.
+// roster line, the reports_to that names it, its agents/ files, its state
+// folder and the notes held for it. A dry run writes nothing (R1), check
+// and plan are green after, and a name in use is refused.
 //
 // What it costs when this fails: a renamed agent is half renamed, and
 // start looks for a session and a config under a name that is gone.
@@ -40,10 +43,13 @@ func TestRenameMovesTheAgentAndEverythingThatNamesIt(t *testing.T) {
 	if now, _ := os.ReadFile(roster); string(now) != string(was) {
 		t.Error("a dry run wrote the roster")
 	}
-	for _, p := range append(files, filepath.Join(oldState, "inbox.jsonl")) {
+	for _, p := range append(files, filepath.Join(oldState, "wake")) {
 		if _, err := os.Stat(p); err != nil {
 			t.Errorf("a dry run moved %s", p)
 		}
+	}
+	if !strings.Contains(enginetest.Inbox(t, env, "acme", "builder-2"), heldForRename) {
+		t.Error("a dry run moved the note held for builder-2")
 	}
 
 	refusedRenames(t, run)
@@ -96,9 +102,10 @@ func seedRename(t *testing.T, dir string, env map[string]string) (roster string,
 	if err := os.WriteFile(filepath.Join(oldState, "session.json"), []byte(binding), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(oldState, "inbox.jsonl"), []byte("{}\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(oldState, "wake"), []byte(".\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	enginetest.Hold(t, env, "acme", "builder-2", spec.HeldNote{ID: "send-4e4a0001", At: time.Now().UTC(), From: "hub", Text: "take #7"})
 
 	return roster, files, oldState
 }
@@ -116,6 +123,10 @@ func refusedRenames(t *testing.T, run func(args ...string) clitest.Result) {
 		t.Errorf("an agent not there: exit %d:\n%s", r.Code, r.Out())
 	}
 }
+
+// heldForRename is the note seedRename holds for builder-2, as the inbox
+// lists it.
+const heldForRename = `"id":"send-4e4a0001"`
 
 // oldName is builder-2 as plan prints an agent's name, set off by spaces.
 var oldName = regexp.MustCompile(`(?m)(^|\s)builder-2(\s|$)`)
@@ -144,8 +155,12 @@ func renamed(t *testing.T, run func(args ...string) clitest.Result, roster strin
 	if b, err := os.ReadFile(filepath.Join(newState, "session.json")); err != nil || !strings.Contains(string(b), `"fixer-1"`) || !strings.Contains(string(b), "0c3e1d52") {
 		t.Errorf("the binding after: %s %v", b, err)
 	}
-	if _, err := os.Stat(filepath.Join(newState, "inbox.jsonl")); err != nil {
-		t.Error("the inbox did not follow")
+	if _, err := os.Stat(filepath.Join(newState, "wake")); err != nil {
+		t.Error("the wake file did not follow")
+	}
+	if !strings.Contains(enginetest.Inbox(t, env, "acme", "fixer-1"), heldForRename) || enginetest.Inbox(t, env, "acme", "builder-2") != "" {
+		t.Errorf("the held note did not follow: fixer-1 holds %q, builder-2 %q",
+			enginetest.Inbox(t, env, "acme", "fixer-1"), enginetest.Inbox(t, env, "acme", "builder-2"))
 	}
 	if _, err := os.Stat(oldState); err == nil {
 		t.Error("the old state folder stayed")

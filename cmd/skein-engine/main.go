@@ -38,7 +38,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -130,6 +129,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		}
 	}
 	go whenReplaced(ctx, runs, end)
+	machine := spool.LocalMachine()
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
@@ -142,9 +142,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Say:       say,
 		Schedule:  backupSchedule(d),
 		Decide:    decide(getenv),
-		Machine:   spool.LocalMachine(),
+		Machine:   machine,
 		State:     d.State,
-		Inbox:     inbox.Port{},
+		Inbox:     hostInbox(machine),
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, errReplaced) {

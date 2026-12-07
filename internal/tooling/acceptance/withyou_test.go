@@ -46,8 +46,7 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 		}
 	}
 	held := func() string {
-		raw, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl"))
-		return string(raw)
+		return enginetest.Inbox(t, env, "tidy", "builder")
 	}
 	if r := run("add", "scout", "--kind", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())

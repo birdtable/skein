@@ -17,7 +17,7 @@ type hosted struct {
 	*Fleets
 	machine string
 	state   string
-	inbox   spec.Inbox
+	inbox   func(held spec.InboxRows) spec.Inbox
 	now     func() time.Time
 }
 
@@ -38,9 +38,9 @@ func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage)
 	if !ok {
 		return m, fmt.Errorf("%s's database keeps no messages or Host's timers, so it takes no message", project)
 	}
-	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox, Messages: rows, Timers: rows, Now: h.now,
+	held, _ := db.(spec.InboxRows) //nolint:errcheck // a database with no inbox: its notes are refused by the inbox, by name
+	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox(held), Messages: rows, Timers: rows, Now: h.now,
 		Agents: func(ctx context.Context) ([]spec.AgentState, error) { return rows.AgentStates(ctx, project) }}
-	d.Held, _ = db.(spec.InboxRows) //nolint:errcheck // a database with no inbox keeps the note in the inbox file alone
 	return d.Deliver(ctx, m)
 }
 

@@ -9,7 +9,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // parkFlagRows are the rows that need no fleet: assign is declared and not built, so it refuses
@@ -27,22 +29,16 @@ func TestAssignIsRefusedAsItsRowSays(t *testing.T) {
 	runFlagRows(t, parkFlagRows)
 }
 
-// holdNotes appends notes to agent's inbox as held for it, in the order given, each a minute
-// after the one before: the order they arrived in, as send appends them.
+// holdNotes holds notes in agent's inbox, in the order given, each a minute after the one
+// before: the order they arrived in, as send holds them.
 func holdNotes(t *testing.T, env map[string]string, agent string, texts ...string) {
 	t.Helper()
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", agent, "inbox.jsonl")
-	if err := os.MkdirAll(filepath.Dir(inbox), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var b strings.Builder
+	notes := make([]spec.HeldNote, 0, len(texts))
 	for i, text := range texts {
-		at := time.Now().Add(-time.Duration(len(texts)-i) * time.Minute).UTC().Format(time.RFC3339)
-		fmt.Fprintf(&b, `{"id":"send-0000000%d","at":%q,"from":"hub","text":%q}`+"\n", i, at, text)
+		at := time.Now().Add(-time.Duration(len(texts)-i) * time.Minute).UTC()
+		notes = append(notes, spec.HeldNote{ID: fmt.Sprintf("send-0000000%d", i), At: at, From: "hub", Text: text})
 	}
-	if err := os.WriteFile(inbox, []byte(b.String()), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Hold(t, env, "tidy", agent, notes...)
 }
 
 // busy sets the fake runtime's list to say every session is working, not idle at its prompt.

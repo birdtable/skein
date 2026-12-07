@@ -155,7 +155,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &out); r.Code != 0 || r.Stderr != "" || err != nil || out.H.Event != "SessionStart" ||
 		!strings.Contains(out.H.Context, "you are          hub, orchestrator on core") ||
 		!strings.Contains(out.H.Context, "responsible for  Delivery: tickets in") || len(out.H.Watch) != 2 ||
-		!strings.HasSuffix(out.H.Watch[0], "inbox.jsonl") || !strings.HasSuffix(out.H.Watch[1], "standdown") {
+		!strings.HasSuffix(out.H.Watch[0], "/wake") || !strings.HasSuffix(out.H.Watch[1], "standdown") {
 		t.Errorf("exit %d (%v):\nstdout %q\nstderr %q", r.Code, err, r.Stdout, r.Stderr)
 	}
 	if strings.Count(r.Stdout, "\n") != 1 {

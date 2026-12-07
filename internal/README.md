@@ -131,7 +131,8 @@ same session.
 
     ledger/   every action taken or refused with its reason, kept by skein-engine
     spool/    every event, one line each, a file per project per day
-    inbox/    notes skein delivers to an agent without typing
+    inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
+              fleet's inbox table; on disk only the agent's wake file, which its hook watches
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git
 

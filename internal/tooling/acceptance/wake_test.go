@@ -47,11 +47,10 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if r := run("release", "builder"); r.Code != 0 || !strings.Contains(r.Out(), "nothing is held for builder") {
 		t.Fatalf("release with nothing held: exit %d:\n%s", r.Code, r.Out())
 	}
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")
 	if r := run("send", "builder", "ticket 41 is yours"); r.Code != 0 || !strings.Contains(r.Out(), "would post") || !strings.Contains(r.Out(), "builder") {
 		t.Fatalf("a dry send: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(inbox); err == nil || strings.Contains(calls(t, env), "new-session") {
+	if enginetest.Inbox(t, env, "tidy", "builder") != "" || strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry send changed something:\n%s", calls(t, env))
 	}
 

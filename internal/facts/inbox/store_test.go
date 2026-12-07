@@ -69,7 +69,7 @@ func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, ids []string
 }
 
 func rowsOver(in spec.InboxRows) Rows {
-	return Rows{Open: func(string) (spec.InboxRows, error) { return in, nil }, Machine: "box",
+	return Rows{Open: func(string, string) (spec.InboxRows, error) { return in, nil }, Machine: func() string { return "box" },
 		Now: func() time.Time { return time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC) }}
 }
 
@@ -77,8 +77,9 @@ func rowsOver(in spec.InboxRows) Rows {
 // hand marking what it read redelivered, a later note never taken by an
 // earlier mark, a read past a mark leaving out what it covers, a drop
 // withdrawing one note, and each note held, nudge and kick moving the file
-// the agent's hook watches. File is the inbox file, Rows the fleet's
-// table through the Engine, Memory the fake.
+// the agent's hook watches, and a move to another name taking every note
+// held, in order. File is the inbox file, Rows the fleet's table through
+// the Engine, Memory the fake.
 //
 // What it costs when this fails: moving the inbox onto the Engine's table
 // changes what a session is told: a note twice, a note lost, or one
@@ -155,6 +156,21 @@ func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 			if got, _, err := s.Held(d, "acme", "hub", 0); err != nil || len(got) != 0 {
 				t.Errorf("hub's notes: %v, %v", ids(got), err)
 			}
+			for _, id := range []string{"send-4", "send-5"} {
+				if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Handed(d, "acme", "builder-2", held("before the move", 0, "send-4", "send-5")); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := moveIn(s, d, "acme", "builder-2", "fixer-1"); n != 2 || err != nil {
+				t.Errorf("the move: %d, %v; want 2 moved", n, err)
+			}
+			held("after the move", 0)
+			if got, _, err := s.Held(d, "acme", "fixer-1", 0); err != nil || !slices.Equal(ids(got), []string{"send-4", "send-5"}) {
+				t.Errorf("fixer-1's notes after the move: %v, %v; want send-4 and send-5, not handed", ids(got), err)
+			}
 		})
 	}
 }
@@ -169,7 +185,7 @@ func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
 func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 	t.Parallel()
 	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	down := Rows{Open: func(string) (spec.InboxRows, error) { return nil, spec.ErrEngineDown }, Machine: "box"}
+	down := Rows{Open: func(string, string) (spec.InboxRows, error) { return nil, spec.ErrEngineDown }, Machine: func() string { return "box" }}
 	if err := down.Post(d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("a note with the Engine down: %v, want ErrEngineDown", err)
 	}

@@ -6,6 +6,7 @@ package enginetest
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io/fs"
 	"os"
@@ -20,6 +21,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -86,6 +89,43 @@ func Ledger(t *testing.T, env map[string]string, project string) string {
 		t.Fatalf("%s's ledger: %v", project, err)
 	}
 	return b.String()
+}
+
+// Inbox is the notes held for project's agent on env's machine, a JSON
+// line each, in the order the inbox delivers them, as the Engine keeps
+// them: empty where none is held.
+func Inbox(t *testing.T, env map[string]string, project, agent string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	notes, err := client(env).HeldNotes(ctx, project, spool.LocalMachine(), agent)
+	if err != nil {
+		t.Fatalf("%s's inbox in %s: %v", agent, project, err)
+	}
+	var b bytes.Buffer
+	for _, n := range notes {
+		line, err := json.Marshal(spec.NoteOf(n))
+		if err != nil {
+			t.Fatal(err)
+		}
+		b.Write(append(line, '\n'))
+	}
+	return b.String()
+}
+
+// Hold holds each of notes for project's agent on env's machine, in the
+// order given, as a note sent and not yet taken: the case's own notes, put
+// there before the command it runs.
+func Hold(t *testing.T, env map[string]string, project, agent string, notes ...spec.HeldNote) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	for _, n := range notes {
+		n.Project, n.Machine, n.Agent = project, spool.LocalMachine(), agent
+		if err := client(env).HoldNote(ctx, n); err != nil {
+			t.Fatalf("hold %s for %s in %s: %v", n.ID, agent, project, err)
+		}
+	}
 }
 
 // client is the Engine's client for env's state folder.

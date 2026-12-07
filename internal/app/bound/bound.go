@@ -6,7 +6,10 @@
 package bound
 
 import (
+	"fmt"
+
 	"github.com/birdtable/skein/internal/facts/binding"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -46,10 +49,16 @@ func ClearAccountBy(d paths.Dirs, project, agent string) error {
 	return binding.ClearAccountBy(d, project, agent)
 }
 
-// RenameAgent moves an agent's state folder to its new name and writes the
-// name into its binding.
+// RenameAgent moves an agent's state folder to its new name, writes the
+// name into its binding, and moves the notes held for it to the new name.
 func RenameAgent(d paths.Dirs, project, old, newName string) error {
-	return binding.RenameAgent(d, project, old, newName)
+	if err := binding.RenameAgent(d, project, old, newName); err != nil {
+		return err
+	}
+	if _, err := inbox.Move(d, project, old, newName); err != nil {
+		return fmt.Errorf("its folder moved, and the notes held for %s did not: %w", old, err)
+	}
+	return nil
 }
 
 // Cleared is whether agent's last SessionStart was a /clear, which minted a

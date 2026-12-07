@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -43,17 +45,10 @@ func TestASendReadsItsHeldNotesTicketsInOneCall(t *testing.T) {
 	if err := os.WriteFile(issue, []byte(`{"state":"open","milestone":{"title":"v1"}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "inbox.jsonl")
-	if err := os.MkdirAll(filepath.Dir(inbox), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var notes strings.Builder
-	at := time.Now().Add(-time.Minute).UTC().Format(time.RFC3339)
+	at := time.Now().Add(-time.Minute).UTC().Truncate(time.Second)
 	for i := range 10 {
-		fmt.Fprintf(&notes, `{"id":"send-bbbb%04d","at":%q,"from":"hub","text":"%d is yours","ticket":"me/tidy#%d","seen":"open|v1"}`+"\n", i, at, 70+i, 70+i)
-	}
-	if err := os.WriteFile(inbox, []byte(notes.String()), 0o600); err != nil {
-		t.Fatal(err)
+		enginetest.Hold(t, env, "tidy", "builder", spec.HeldNote{ID: fmt.Sprintf("send-bbbb%04d", i), At: at, From: "hub",
+			Text: fmt.Sprintf("%d is yours", 70+i), Ticket: fmt.Sprintf("me/tidy#%d", 70+i), Seen: "open|v1"})
 	}
 	count := func() int {
 		b, _ := os.ReadFile(calls) // no call yet is 0
