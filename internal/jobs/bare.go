@@ -48,7 +48,7 @@ func unseenShell(words []string) bool {
 			i += strings.Count(w, "o") + strings.Count(w, "O")
 		}
 	}
-	return stdin || i >= len(words) || slices.Contains([]string{"/dev/stdin", "/dev/fd/0", "/proc/self/fd/0"}, words[i])
+	return stdin || i >= len(words) || slices.Contains([]string{"/dev/stdin", "/dev/fd/0"}, words[i])
 }
 
 // lookup is `command -v name`, which runs nothing: go-shell takes command
