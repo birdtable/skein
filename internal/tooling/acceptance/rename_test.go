@@ -10,8 +10,8 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // T-289. rename through the binary: builder-2 becomes fixer-1 with its

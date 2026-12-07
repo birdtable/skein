@@ -295,3 +295,14 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 		}
 	}
 }
+
+func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+	}
+	return nil
+}

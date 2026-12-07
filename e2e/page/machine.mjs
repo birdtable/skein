@@ -11,11 +11,13 @@
 //
 //   const m = await machine('fleet' | 'empty' | 'cswap-unread' | 'cswap-past' | 'outside', port, env?); ...; m.stop()
 
-import { spawn } from 'node:child_process'
+import { execFile, spawn } from 'node:child_process'
 import fs from 'node:fs'
+import http from 'node:http'
 import net from 'node:net'
 import os from 'node:os'
 import path from 'node:path'
+import { promisify } from 'node:util'
 import { fakeClaude } from '../lib/fake-claude.mjs'
 import { outsideMachine } from './outside.mjs'
 
@@ -54,7 +56,8 @@ export async function machine(kind, port, extra = {}) {
     const out = kind === 'outside' ? outsideMachine(tmp, tmp) : null
     fs.writeFileSync(path.join(state, 'skein', 'projects.toml'), reg + (out ? out.projects : ''))
     if (kind !== 'empty') fs.copyFileSync(path.join(DATA, 'machine.toml'), path.join(config, 'skein', 'machine.toml'))
-    const cswap = kind.startsWith('cswap-') ? switcher(tmp, kind, state) : path.join(ROOT, 'internal/adapters/account/cswap/testdata/cswap')
+    const lines = []
+    const cswap = kind.startsWith('cswap-') ? switcher(tmp, kind, lines) : path.join(ROOT, 'internal/adapters/account/cswap/testdata/cswap')
     const env = {
         ...process.env,
         HOME: tmp,
@@ -68,6 +71,7 @@ export async function machine(kind, port, extra = {}) {
         SKEIN_CLAUDE: fakeClaude(),
         ...extra,
     }
+    const ledger = lines.length ? await engine(tmp, env, lines) : null
     const bin = spawn(path.join(ROOT, 'skein'), ['view', '--all', '--addr', `127.0.0.1:${port}`], {
         cwd: tmp,
         env,
@@ -89,12 +93,51 @@ export async function machine(kind, port, extra = {}) {
     return {
         url,
         home: tmp,
-        stop: () => (bin.kill(), out?.stop(), fs.rmSync(tmp, { recursive: true, force: true })),
+        stop: () => (bin.kill(), ledger?.stop(), out?.stop(), fs.rmSync(tmp, { recursive: true, force: true })),
     }
 }
 
+// The view reads the ledger from skein-engine, so a machine whose ledger holds a line runs
+// one on its own state folder and sends it each line. Its socket's folder is under /tmp,
+// where a socket's path is short enough.
+async function engine(tmp, env, lines) {
+    const bin = path.join(tmp, 'skein-engine')
+    await promisify(execFile)('go', ['build', '-o', bin, './cmd/skein-engine'], { cwd: ROOT, maxBuffer: 16 << 20 })
+    const run = fs.mkdtempSync('/tmp/skein-run-')
+    const p = spawn(bin, [], { cwd: tmp, env: { ...env, XDG_RUNTIME_DIR: run }, stdio: ['ignore', 'ignore', 'inherit'] })
+    // it owns no fleet, so it has no worker to end, and nothing of it outlasts the folder
+    const stop = () => (p.kill('SIGKILL'), fs.rmSync(run, { recursive: true, force: true }))
+    const record = path.join(env.XDG_STATE_HOME, 'skein', 'engine', 'socket')
+    const call = (method, route, body) =>
+        new Promise((resolve, reject) => {
+            const socketPath = fs.readFileSync(record, 'utf8').trim()
+            const req = http.request({ socketPath, method, path: route }, (res) => {
+                res.resume()
+                res.on('end', () => (res.statusCode === 200 ? resolve() : reject(new Error(`${route}: ${res.statusCode}`))))
+            })
+            req.on('error', reject)
+            req.end(body)
+        })
+    try {
+        for (let i = 0; ; i++) {
+            try {
+                await call('GET', '/up')
+                break
+            } catch (e) {
+                if (i === 150 || p.exitCode !== null) throw e
+                await new Promise((r) => setTimeout(r, 200))
+            }
+        }
+        for (const line of lines) await call('POST', '/ledger', JSON.stringify({ contract: 2, project: line.project, line }))
+    } catch (e) {
+        stop()
+        throw e
+    }
+    return { stop }
+}
+
 // the readers' switcher, copied, its usage file cut off or every account past the line
-function switcher(tmp, kind, state) {
+function switcher(tmp, kind, lines) {
     const dir = path.join(tmp, 'cswap')
     fs.cpSync(path.join(ROOT, 'internal/adapters/account/cswap/testdata/cswap'), dir, { recursive: true })
     const usage = path.join(dir, 'cache', 'usage.json')
@@ -119,10 +162,9 @@ function switcher(tmp, kind, state) {
         // the guard's words, with work's reset in the machine's own clock
         const until = new Date(Date.now() + 1.5 * 3600e3).toTimeString().slice(0, 5)
         const reason = `limit, until ${until} today (5-hour window resets): work is at 91% of its 5-hour limit, and every account is at or above account_reserve, 95%`
-        fs.writeFileSync(
-            path.join(state, 'skein', 'runs.jsonl'),
-            JSON.stringify({ schema: 1, at, project: 'acme', agent: 'builder-2', action: 'queued', reason }) + '\n',
-        )
+        // this machine's name as skein spells it: the view reads its own chain and no other
+        const here = os.hostname().split('.')[0].toLowerCase() || 'local'
+        lines.push({ schema: 2, at, machine: here, project: 'acme', agent: 'builder-2', action: 'queued', reason })
     }
     return dir
 }

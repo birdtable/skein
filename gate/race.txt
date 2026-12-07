@@ -28,6 +28,7 @@ internal/engine/orchestrator/loop
 internal/engine/store
 internal/facts/inbox
 internal/facts/ledger
+internal/facts/spool
 internal/hook
 internal/index
 internal/kernel/spec

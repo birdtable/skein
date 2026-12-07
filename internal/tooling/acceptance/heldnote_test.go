@@ -9,8 +9,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 

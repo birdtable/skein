@@ -8,9 +8,11 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
+
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/index"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // spoolBudget bounds one feed of every project's spool: on a first read,
@@ -19,7 +21,7 @@ const spoolBudget = 30 * time.Second
 
 // feedSpools hands each project's spool to the index, one feed at a time:
 // an answer while one is under way starts none, and the next reads on.
-func (r *Reader) feedSpools(projects []registry.Project) {
+func (r *Reader) feedSpools(projects []spec.OpenedProject[*formation.Formation]) {
 	if r.cfg.Store == nil {
 		return
 	}

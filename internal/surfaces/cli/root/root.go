@@ -317,9 +317,10 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
 	root.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
-		// The Engine's workers keep go-console's stop, their context ended
-		// by the stop's signal the Engine sends: a worker ends its rounds.
-		if c.Name() != names.Worker || c.Parent() == nil || c.Parent().Name() != names.Engine {
+		// The Engine's workers and Skein Web keep go-console's stop, their
+		// context ended by the stop's signal the Engine sends: a worker ends
+		// its rounds, and Skein Web stops serving.
+		if (c.Name() != names.Worker && c.Name() != names.Web) || c.Parent() == nil || c.Parent().Name() != names.Engine {
 			keepInterrupt()
 		}
 		for p := c; p != nil; p = p.Parent() {

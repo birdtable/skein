@@ -9,7 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/tooling/enginetest"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // Through the binary: an ordinary prompt, skein's brief and a
