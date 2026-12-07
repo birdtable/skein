@@ -107,6 +107,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
+	fl.saysDown(ctx, cmp.Or(c.Beat, c.Folder), c.Machine, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)

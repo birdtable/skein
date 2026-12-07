@@ -120,17 +120,8 @@ func writeGap(ctx context.Context, path, project string, taken time.Time) (err e
 	if err != nil {
 		return err
 	}
-	prev := head.Hash
-	if head.Seq == 0 {
-		prev = ledger.Genesis
-	}
-	line, err := ledger.Seal(prev, ledger.Line{Schema: ledger.Schema, Machine: machine, Seq: int64(head.Seq) + 1, //nolint:gosec // a chain of 2^63 lines is not reached
-		At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: "engine",
+	b, err := ledger.Next(head, ledger.Line{Machine: machine, At: time.Now().UTC(), Project: project, Action: ledger.Gap, By: "engine",
 		Reason: "restored from the backup of " + taken.UTC().Format(time.RFC3339) + ": what was written since is not in this record"})
-	if err != nil {
-		return err
-	}
-	b, err := line.MarshalJSON()
 	if err != nil {
 		return err
 	}
