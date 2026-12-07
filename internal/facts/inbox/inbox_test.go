@@ -8,6 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // Notes are delivered once each, in order, from many posters, the file
@@ -277,5 +279,23 @@ func TestAKickCarriesNoNoteAndIsWrittenOnce(t *testing.T) {
 	}
 	if raw, _ = os.ReadFile(p); strings.Count(string(raw), `{"kick"`) != 2 {
 		t.Errorf("a note after the kick did not allow another:\n%s", raw)
+	}
+}
+
+// The inbox's port carries a note's ticket both ways: posted through it,
+// and listed back.
+//
+// What it costs when this fails: a note posted through the port is not
+// dropped when its ticket closes, since the inbox never knew the ticket.
+func TestThePortCarriesTheNotesTicket(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	n := spec.InboxNote{ID: "n1", At: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC), From: "hub", Text: "look", Ticket: "me/acme#12"}
+	if err := (Port{}).Post(state, "acme", "builder-2", n); err != nil {
+		t.Fatal(err)
+	}
+	got, err := Port{}.Waiting(state, "acme", "builder-2")
+	if err != nil || len(got) != 1 || got[0].Ticket != n.Ticket || got[0].Text != n.Text {
+		t.Errorf("the port lists %+v (%v), want the note about %s", got, err, n.Ticket)
 	}
 }

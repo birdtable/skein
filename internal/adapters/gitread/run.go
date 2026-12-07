@@ -56,7 +56,7 @@ func gitOf(home string) (*gitrun.Git, error) {
 // cancel is its own error. A git that exited with a code other than 0 is
 // "git <what>: <what it printed on stderr>".
 func within[T any](parent context.Context, limit time.Duration, what string, f func(ctx context.Context, g *gitrun.Git) (T, error)) (T, error) {
-	g, err := Git()
+	g, err := gitFor(parent)
 	return withGit(parent, g, err, limit, what, f)
 }
 
@@ -203,13 +203,13 @@ const maxRead = 4 << 20
 func transports() []string { return []string{"file", "http", "https", "ssh"} }
 
 // loginEnv is what a fetch or an ls-remote of skein's is handed of
-// this process's environment besides gitrun's own: PATH, where git finds
+// ctx's environment (WithEnv), else this process's, besides gitrun's own: PATH, where git finds
 // ssh and a credential helper written as a command, the ssh agent's socket,
 // and the Git Credential Manager told never to ask a person.
-func loginEnv() []string {
+func loginEnv(ctx context.Context) []string {
 	env := []string{"GCM_INTERACTIVE=never"}
 	for _, k := range []string{"PATH", "SSH_AUTH_SOCK"} {
-		v, ok := os.LookupEnv(k) //nolint:forbidigo // the login's PATH and ssh agent, named one by one, since gitrun hands git none of this process's environment
+		v, ok := lookup(ctx, k)
 		if ok && !strings.ContainsRune(v, 0) {
 			env = append(env, k+"="+v)
 		}

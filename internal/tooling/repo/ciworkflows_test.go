@@ -17,7 +17,7 @@ import (
 // runs, the org's public-text check, the module's first fetch a person starts (#3575), and the
 // canary's install a person starts (#3576).
 func ciWorkflows() []string {
-	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml"}
+	return []string{"test.yml", "long-runs.yml", "public-text.yml", "module.yml", "go-live.yml", "weekly-hunt.yml", "flake-hunt.yml"}
 }
 
 // ciRunners are the standard runners the workflows may name, free on a public repo. skein-engine
@@ -31,6 +31,9 @@ func ciRunners() []string {
 // the repo's own visibility, and for a night's run, whose event carries no repository, the NIGHTLY
 // variable docs/repo-settings.md sets.
 func ciGuards(name string) []string {
+	if name == "weekly-hunt.yml" {
+		return weeklyGuards()
+	}
 	if name == "long-runs.yml" {
 		return []string{
 			"if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}",
@@ -394,6 +397,31 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)
 		}
+	}
+}
+
+// Every job of long-runs.yml that runs every package fills the module cache first:
+// TestRootModuleIsTidy runs go mod tidy offline, and a runner's cache holds only
+// what a build asked for.
+//
+// What it costs when this fails: that test is red every night, and a real failure
+// beside it is read as the same red.
+func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
+	t.Parallel()
+	all := 0
+	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
+		job := strings.Join(lines, "\n")
+		run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
+		if run == nil {
+			continue
+		}
+		all++
+		if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
+			t.Errorf("long-runs.yml's %s runs every package without filling the module cache first", name)
+		}
+	}
+	if all == 0 {
+		t.Error("long-runs.yml has no job that runs every package")
 	}
 }
 

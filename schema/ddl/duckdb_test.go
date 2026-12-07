@@ -37,7 +37,6 @@ func TestDuckDBRenders(t *testing.T) {
 		"CREATE SEQUENCE sources_id_seq;\nCREATE TABLE sources (\n  id BIGINT DEFAULT nextval('sources_id_seq') NOT NULL,",
 		`  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),`,
 		`  ended_at TIMESTAMPTZ CHECK (ended_at IS NULL OR ended_at >= "at"),`,
-		"  minute_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(minute_at) % 60000 = 0),",
 		"  disputed BOOLEAN DEFAULT false NOT NULL,",
 		"  ok BOOLEAN,",
 		"  cost_usd DECIMAL(18, 9),",
@@ -65,6 +64,7 @@ func TestDuckDBRenders(t *testing.T) {
 			{Name: "body", Type: record.Blob, Check: "length(body) < 9 AND length( body ) > 0"},
 			{Name: "n", Type: record.Real, Check: "n >= 0"},
 			{Name: "doc", Type: record.JSON, Nullable: true},
+			{Name: "minute_at", Type: record.Time, Check: "minute_at % 60000 = 0"},
 		},
 		Indexes: []record.Index{{Name: "zz_marks_end", Columns: []string{"end", "on"}, Unique: true}}}
 	got, err := ddl.Render(ddl.DuckDB, []record.Table{made})
@@ -81,6 +81,7 @@ func TestDuckDBRenders(t *testing.T) {
   body BLOB NOT NULL CHECK (octet_length(body) < 9 AND octet_length(body ) > 0),
   n DOUBLE NOT NULL CHECK (n >= 0),
   doc JSON,
+  minute_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(minute_at) % 60000 = 0),
   PRIMARY KEY (id, "at")
 );
 CREATE UNIQUE INDEX zz_marks_end ON zz_marks ("end", "on");
