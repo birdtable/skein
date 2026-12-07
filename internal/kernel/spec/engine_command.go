@@ -47,8 +47,11 @@ var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 // Caller is the agent that ran it, as SKEIN_AGENT named it, "" for a
 // person, so the worker applies it as that caller and not as itself. File
 // is the roster the caller planned from, by its full path: the engine
-// takes the Command only where it owns Fleet with that file. ID is the
-// engine's, set as it takes the Command.
+// takes the Command where it owns Fleet with that file, or puts Fleet on
+// call. Env is the environment a worker on call runs with, over the
+// engine's own: the caller's, as a hand-over carries it. The engine holds
+// it for the fleet's worker and hands the Command on without it, and it is
+// never logged. ID is the engine's, set as it takes the Command.
 type EngineCommand struct {
 	Contract int               `json:"contract"`
 	ID       string            `json:"id,omitempty"`
@@ -58,6 +61,7 @@ type EngineCommand struct {
 	Args     map[string]string `json:"args,omitempty"`
 	Plan     string            `json:"plan"`
 	Caller   string            `json:"caller"`
+	Env      map[string]string `json:"env,omitempty"`
 }
 
 // EngineQueued answers a Command the engine took, or one not done yet.

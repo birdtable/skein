@@ -196,3 +196,34 @@ func TestTheWorkerAnswersEachCommandItTakes(t *testing.T) {
 		t.Errorf("said %q, want the one refusal", said)
 	}
 }
+
+// A worker on call takes and answers its Commands as a fleet's worker
+// does, and returns of itself at the first wait that ends with none: a
+// Command after that is left for the next worker, never taken.
+//
+// What it costs when this fails: a worker on call that never ends, which
+// is a watch nobody asked for, or one that ends with a Command untaken.
+func TestAWorkerOnCallEndsOnceNoCommandWaits(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := &commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
+		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, errors.New("refused") },
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c7", Command: "start"}, true, nil
+		},
+		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, nil },
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
+		},
+	}}
+	Answer(ctx, c, "tidy", func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
+		return spec.EngineApplied{Replan: []string{m.Command}}
+	}, time.Millisecond, func(string, ...any) {})
+	if len(c.done) != 1 || c.done[0].ID != "c7" {
+		t.Errorf("answered %+v, want c7's alone", c.done)
+	}
+	if len(c.answers) != 1 || ctx.Err() != nil {
+		t.Errorf("%d of its asks left, the test's end %v: want it to return of itself before c8", len(c.answers), ctx.Err())
+	}
+}

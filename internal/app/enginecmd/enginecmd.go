@@ -119,6 +119,31 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 	}
 }
 
+// Answer is a worker on call, for a fleet the Engine does not own: it takes
+// the fleet's Commands as Serve does, and returns once a wait for the next
+// one ends with none. It makes no round of its own.
+func Answer(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(context.Context, spec.EngineCommand) spec.EngineApplied, retry time.Duration, say func(format string, a ...any)) {
+	ctx, idle := context.WithCancel(ctx)
+	defer idle()
+	Serve(ctx, endsIdle{cmds, idle}, fleet, do, retry, say)
+}
+
+// endsIdle is a worker's Commands that end its context at the first wait
+// that ends with none.
+type endsIdle struct {
+	spec.EngineCommands
+	idle context.CancelFunc
+}
+
+// Pending is the Commands' Pending, ending the worker where none came.
+func (e endsIdle) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+	c, ok, err := e.EngineCommands.Pending(ctx, fleet, wait)
+	if err == nil && !ok {
+		e.idle()
+	}
+	return c, ok, err
+}
+
 // Outcome is what a worker did, ending on code: each line its apply wrote
 // to the run log, the action it names done, or refused or failed with its
 // reason. A line is a ledger.Line, handed in as the run log's writer took

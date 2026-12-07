@@ -90,6 +90,9 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
 		t.Errorf("WorkerArgs with no log = %v", got)
 	}
+	if got := WorkerArgs(spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml", OnCall: true}, ""); !slices.Equal(got, []string{"engine", "worker", "--apply", "--fleet", "/srv/tidy/skein.toml", "--on-call"}) {
+		t.Errorf("WorkerArgs for a fleet on call = %v, want it on call", got)
+	}
 	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/h", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
 	if want := []string{"HOME=/h", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
 		t.Errorf("WorkerEnv = %v, want %v", env, want)
