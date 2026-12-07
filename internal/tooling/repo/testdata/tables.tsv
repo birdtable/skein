@@ -1,0 +1,56 @@
+# Every table defined in the tree, by the package that defines it, and the one role that
+# writes it. Orchestrator: a fleet's Orchestrator (who orchestrates it, its queue, its timers).
+# Host: the Host of the machine that hosts what the row is about. Ingest: what reads the
+# sources (transcripts, hook events, the ledger, run logs, prices) and writes what they said.
+# tables_test.go holds the file to the tree: a table in the tree has a row, a row names a
+# table in the tree, and a table has one writing role.
+package	table	writer
+schema/record	work_items	Ingest
+schema/record	runs	Ingest
+schema/record	meta	Ingest
+schema/record	tool_kinds	Ingest
+schema/record	session_totals	Ingest
+schema/record	received	Ingest
+schema/record	backgrounds	Ingest
+schema/record	starts	Ingest
+schema/record	job_takes	Ingest
+schema/record	now_lines	Ingest
+schema/record	now_work	Ingest
+schema/record	work	Ingest
+schema/record	outcomes	Ingest
+schema/record	api_calls	Ingest
+schema/record	tool_calls	Ingest
+schema/record	ledger	Ingest
+schema/record	anchors	Ingest
+schema/record	tombstones	Ingest
+schema/record	cost_lines	Ingest
+schema/record	decisions	Ingest
+schema/record	links	Ingest
+schema/record	events	Ingest
+schema/record	messages	Ingest
+schema/record	compactions	Ingest
+schema/record	failures	Ingest
+schema/record	incidents	Ingest
+schema/record	leases	Ingest
+schema/record	fleet_orchestrator	Orchestrator
+schema/record	queue	Orchestrator
+schema/record	timers	Orchestrator
+schema/record	agent_state	Host
+schema/record	machine_room	Host
+schema/record	artifacts	Ingest
+schema/record	proofs	Ingest
+schema/record	minutes	Ingest
+schema/record	prices	Ingest
+schema/record	sessions	Ingest
+schema/record	steps	Ingest
+schema/record	sources	Ingest
+schema/record	checkpoints	Ingest
+schema/record	claims	Ingest
+schema/record	source_precedence	Ingest
+schema/record	machines	Ingest
+schema/record	agent_versions	Ingest
+schema/record	config_versions	Ingest
+schema/record	config_parts	Ingest
+internal/engine/store	facts	Ingest
+internal/engine/store	claims	Ingest
+internal/engine/store	cursors	Ingest
