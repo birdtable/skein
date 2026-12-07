@@ -358,8 +358,7 @@ fleet over again when its file or settings changed, runs the Engine again
 when the binary is newer than the watch (make install, then {up} --apply
 --watch, is an upgrade), and leaves the rest alone. A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
---foreground runs the watch here instead, as the Engine does, its lines on
-this terminal, or in a day log with --log. {down} --apply stops it.
+{down} --apply takes the fleet off the Engine.
 
 An agent stop held down is left down, by the watch too. up --apply, without
 --watch, releases every hold first and starts them; the watch never releases
@@ -377,8 +376,6 @@ one, since the Engine runs it again on its own.
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().BoolVar(&o.Foreground, "foreground", false, "Refused: the watch runs in the Engine, and engine worker runs one fleet's rounds in a terminal")
-	c.Flags().StringVar(&o.Log, "log", "", "Refused: the Engine's worker writes the fleet's lines to watch.log in its state folder")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
 	return c
@@ -988,14 +985,6 @@ func engineCmd() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.NoArgs,
 	}
-	c.AddCommand(&cobra.Command{
-		Use:   names.Serve,
-		Short: "Run the Engine inside skein in the foreground; the login unit runs skein-engine",
-		Args:  cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
-		},
-	})
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,

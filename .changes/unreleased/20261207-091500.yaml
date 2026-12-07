@@ -1,0 +1,3 @@
+body: |-
+  - `skein engine run` is gone: the Engine is skein-engine, which the Engine's login unit runs from skein's own folder. After upgrading, run `skein setup --apply` once: it moves a login unit that still runs `skein engine run` to skein-engine. Until it is moved, that unit ends at every start and no fleet's rounds run, and `skein doctor` says so, naming `skein setup --apply`. `skein up` no longer takes `--foreground` or `--log`: `skein up --apply --watch` hands the fleet to the Engine, whose worker writes the fleet's lines to watch.log in its state folder.
+time: 2026-12-07T09:15:00.000000+01:00

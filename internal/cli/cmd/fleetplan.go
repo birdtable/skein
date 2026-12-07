@@ -23,8 +23,6 @@ type PlanOptions struct {
 	File  string
 	JSON  bool
 	Watch bool
-	// Foreground runs the watch in this process, not under launchd.
-	Foreground bool
 	// WatchBinary "this" has a binary that is not the installed skein load
 	// the watch under launchd all the same.
 	WatchBinary string
@@ -36,8 +34,6 @@ type PlanOptions struct {
 	// Account puts the agents up's rounds start on this account, a label or
 	// auto, in place of the roster's pin.
 	Account string
-	// Log is the watch's day log, which it writes and rotates itself (#3527).
-	Log string
 }
 
 // leftLine is start's word on an agent its plan leaves: "is" and its state
@@ -252,8 +248,6 @@ func watchFlag(o PlanOptions) string {
 		return "--past-limit"
 	case o.Account != "":
 		return "--account"
-	case o.Log != "":
-		return "--log"
 	}
 	return ""
 }
