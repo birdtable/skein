@@ -7,22 +7,29 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
 // downMachine is a tidy fleet up and handed to the Engine under launchd:
 // the Engine's plist written, the fake launchctl holding it loaded, and the
-// fake tmux holding the session of every agent the up started.
+// fake tmux holding the session of every agent the up started. The first up
+// has an Engine to read the ledger from, stopped after it: a running one
+// would run rounds of its own on the fleet handed to it.
 func downMachine(t *testing.T) (map[string]string, func(args ...string) string, string) {
 	t.Helper()
-	_, env, run := unkeptFleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
+	stop := enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
 	for _, args := range [][]string{{"setup", "--apply"}, {"up", "--apply"}, {"up", "--apply", "--watch"}} {
+		if args[len(args)-1] == "--watch" {
+			stop()
+		}
 		if r := run(args...); r.Code != 0 {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
