@@ -12,30 +12,34 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// unitFor is the made-up watch every unit test renders.
+// unitFor is the made-up Engine every unit test renders.
 func unitFor() spec.ServiceUnit {
-	return spec.ServiceUnit{Label: "skein-watch-acme.service", Skein: "/opt/my tools/skein", Dir: "/w/a b",
-		File: "/w/a b/skein.toml", Log: "/s/skein/acme/watch.crash.log", WatchLog: "/s/skein/acme/watch.log",
+	return spec.ServiceUnit{Label: "skein-engine.service", Skein: "/opt/my tools/skein", Dir: "/s/skein/engine",
+		Log: "/s/skein/engine/engine.log", Args: []string{"engine", "run"},
 		Env: map[string]string{"PATH": "/opt/my tools:/usr/bin", "XDG_STATE_HOME": "/s", "ODD": `50% "off" $HOME`}}
 }
 
-// The systemd user unit runs the watch in the foreground
-// with the roster's file, again when it fails, appends to the watch's log,
-// carries setup's environment quoted as systemd reads it back, and is
-// wanted at login; its first line is skein's marker; it is held to its
-// golden (SKEIN_GOLDEN=write writes it again), and the program it runs
+// The systemd user unit runs the Engine, again when it fails, appends to
+// its log, carries setup's environment quoted as systemd reads it back, and
+// is wanted at login; its first line is skein's marker, and a project's
+// watch unit from before the Engine is skein's by its own; it is held to
+// its golden (SKEIN_GOLDEN=write writes it again), and the program it runs
 // reads back from it.
 //
-// What it costs when this fails: on Linux the watch does not come back
-// after a reboot, or systemd runs a program split at a space.
+// What it costs when this fails: on Linux the Engine does not come back
+// after a reboot, or systemd runs a program split at a space, or skein
+// cannot remove a project's unit from before the Engine.
 func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	t.Parallel()
 	h := Host{GOOS: "linux"}
-	if got := h.Label("acme"); got != "skein-watch-acme.service" {
-		t.Errorf("the label: %s", got)
+	if got, old := h.EngineLabel(), h.Label("acme"); got != "skein-engine.service" || old != "skein-watch-acme.service" {
+		t.Errorf("the labels: %s, %s", got, old)
+	}
+	if !written([]byte(watchMarker + "\n[Unit]\n")) {
+		t.Error("a project's watch unit from before the Engine is not skein's")
 	}
 	b := h.Unit(unitFor())
-	golden := filepath.Join("testdata", "skein-watch.service")
+	golden := filepath.Join("testdata", "skein-engine.service")
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
 		if err := os.WriteFile(golden, b, 0o600); err != nil {
 			t.Fatal(err)
@@ -46,7 +50,7 @@ func TestTheSystemdUnitRunsTheWatchAndKeepsItAlive(t *testing.T) {
 		t.Fatal(err)
 	}
 	if string(b) != string(want) {
-		t.Errorf("the unit:\n%s\nwant testdata/skein-watch.service:\n%s", b, want)
+		t.Errorf("the unit:\n%s\nwant testdata/skein-engine.service:\n%s", b, want)
 	}
 	if !written(b) {
 		t.Error("the unit does not start with skein's marker")
@@ -136,8 +140,8 @@ func TestTheWatchIsAUserUnitOnLinux(t *testing.T) {
 	h := New()
 	u := unitFor()
 	u.Skein = "/usr/local/bin/skein"
-	logs := filepath.Join(t.TempDir(), "skein", "acme")
-	u.Log, u.WatchLog = filepath.Join(logs, "watch.crash.log"), filepath.Join(logs, "watch.log")
+	logs := filepath.Join(t.TempDir(), "skein", "engine")
+	u.Log = filepath.Join(logs, "engine.log")
 	before := logFolderAtLoad(t, &h, u.Log, "enable")
 	if err := h.Install(ctx, u); err != nil {
 		t.Fatal(err)

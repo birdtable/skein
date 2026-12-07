@@ -1,1 +1,1 @@
-internal/cli/cmd/launchd.go 5
+internal/cli/cmd/launchd.go 3

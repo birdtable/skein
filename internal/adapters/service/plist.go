@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// launchdThrottle is how many seconds launchd waits before it runs a watch
+// launchdThrottle is how many seconds launchd waits before it runs a unit
 // that died again, so one that cannot start retries once a minute.
 const launchdThrottle = "60"
 
@@ -43,11 +43,12 @@ func plistProgram(path string) (string, error) {
 	return v, nil
 }
 
-// plist is a's plist, the launchd agent that brings a project's watch back
-// after a reboot and keeps it running: skein up --apply --watch at login, and
-// again whenever it exits non-zero or dies. A watch exits 0 only when it is
+// plist is a's plist, the launchd agent that brings the Engine back after a
+// reboot and keeps it running: skein with a.Args at login, and again
+// whenever it exits non-zero or dies. The Engine exits 0 only when it is
 // stopped on purpose (^C, or launchctl's SIGTERM), so KeepAlive's
-// SuccessfulExit=false leaves a stopped watch stopped.
+// SuccessfulExit=false leaves a stopped Engine stopped. With no Args it is
+// a project's watch, as units were before the Engine.
 //
 // With a.Socket, launchd listens on it under the Sockets key "view" and
 // runs the unit when it is first asked, never at login, and not again when

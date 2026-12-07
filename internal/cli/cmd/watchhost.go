@@ -13,18 +13,18 @@ import (
 // systemdHere is whether the watch's host here is systemd's user manager.
 var systemdHere = goruntime.GOOS == "linux" //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
 
-// watchUnitVar names the watch's unit in the environment its systemd unit
-// gives it: launchd names a job's label to its process, systemd does not.
+// watchUnitVar names the unit in the environment its systemd unit gives
+// it: launchd names a job's label to its process, systemd does not.
 const watchUnitVar = "SKEIN_WATCH_UNIT"
 
 // underService is whether this process is project's watch as the login
-// service runs it: launchd names a job's label in XPC_SERVICE_NAME, and
-// skein's systemd unit names itself in watchUnitVar. An agent written
-// before --foreground was on its line is one too, and loading it again
-// from inside would boot out the process doing it.
+// service runs it: the Engine's worker for it (engineFleetVar), or its own
+// unit from before the Engine, named in XPC_SERVICE_NAME or watchUnitVar,
+// which loading again from inside would boot out.
 func underService(project string) bool {
-	label := watchLabel(project)
-	return os.Getenv("XPC_SERVICE_NAME") == label || os.Getenv(watchUnitVar) == label //nolint:forbidigo // what the login service told this process
+	label := oldLabel(project)
+	return project != "" && os.Getenv(engineFleetVar) == project || //nolint:forbidigo // what the Engine or the login service told this process
+		os.Getenv("XPC_SERVICE_NAME") == label || os.Getenv(watchUnitVar) == label //nolint:forbidigo // as above
 }
 
 // hostName is the watch's host, as a person reads it.
@@ -62,23 +62,22 @@ func noSession() string {
 		names.Expand(names.Tool+" {up} --apply --watch --foreground")
 }
 
-// lingerLine is the step a person takes so a systemd user unit outlives
-// their login: skein says it and never runs it, nor anything as root.
-func lingerLine(project string) string {
+// lingerLine is a person's step so a systemd user unit starts at boot:
+// skein says it and never runs it, nor anything as root.
+func lingerLine() string {
 	who := os.Getenv("USER") //nolint:forbidigo // the login name for the person's own step, which skein never runs
 	if who == "" {
 		who = "$USER"
 	}
-	return project + "'s watch is a systemd user unit: it starts at your login, and runs on after you log out only with lingering, which is yours to turn on: loginctl enable-linger " + who
+	return "the Engine is a systemd user unit: it starts at your login, and at boot with nobody logged in only with lingering, which is off until you turn it on: loginctl enable-linger " + who
 }
 
-// loginItemLine is what a watch under launchd cannot do, said once where it
-// is loaded and where doctor looks: skein runs as no root (R6), so
-// the watch is a user agent, and a user agent starts at login.
-func loginItemLine(project string) string {
+// loginItemLine is what the Engine cannot do as a user's unit, which skein
+// runs it as, never root (R6): start before a login.
+func loginItemLine() string {
 	if systemdHere {
-		return lingerLine(project)
+		return lingerLine()
 	}
-	return project + "'s watch is a login item: a reboot with nobody logged in leaves the fleet down until a login; " +
-		"auto-login, or a watch under a user that stays logged in, is the person's choice"
+	return "the Engine is a login item: a reboot with nobody logged in leaves every fleet down until a login; " +
+		"auto-login, or the Engine under a user that stays logged in, is the person's choice"
 }

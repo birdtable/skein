@@ -40,7 +40,7 @@ func analyzed(t *testing.T, tool, path string) (int, []string) {
 }
 
 // #2734: the systemd user unit skein writes is one systemd itself accepts.
-// The unit is rendered as testdata/skein-watch.service holds it, but with a
+// The unit is rendered as testdata/skein-engine.service holds it, but with a
 // program, a folder and a log that exist on this machine, and
 // systemd-analyze verify loads it: exit 0, and not a line about the file.
 // The same unit with a directive systemd does not know is red, so the
@@ -49,7 +49,7 @@ func analyzed(t *testing.T, tool, path string) (int, []string) {
 // box runs it.
 //
 // What it costs when this fails: a change to the unit's text that systemd
-// ignores or refuses goes out, and on Linux the watch never starts at login.
+// ignores or refuses goes out, and on Linux the Engine never starts at login.
 func TestTheSystemdUnitIsOneSystemdAnalyzeAccepts(t *testing.T) {
 	t.Parallel()
 	tool, err := exec.LookPath("systemd-analyze")
@@ -63,8 +63,7 @@ func TestTheSystemdUnitIsOneSystemdAnalyzeAccepts(t *testing.T) {
 	}
 	isolate.WriteProgram(t, skein, []byte("#!/bin/sh\nexit 0\n"), 0o700)
 	u := unitFor()
-	u.Skein, u.Dir, u.Log, u.WatchLog = skein, dir, filepath.Join(dir, "watch.crash.log"), filepath.Join(dir, "watch.log")
-	u.File = filepath.Join(dir, "skein.toml")
+	u.Skein, u.Dir, u.Log = skein, dir, filepath.Join(dir, "engine.log")
 	body := Host{GOOS: "linux"}.Unit(u)
 
 	write := func(name string, b []byte) string {
