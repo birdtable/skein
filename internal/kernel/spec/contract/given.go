@@ -66,7 +66,7 @@ var givenAt = time.Date(2026, 12, 7, 5, 0, 0, 0, time.UTC)
 func everyKind() spec.Given {
 	return spec.Given{
 		Config: []spec.GivenConfig{{Agent: "hub", Version: "v1", Effective: json.RawMessage(`{"model":"m"}`), At: givenAt}},
-		Leases: []spec.GivenLease{{ScopeKind: "path", Scope: folder, Agent: "builder-2", At: givenAt}},
+		Leases: []spec.GivenLease{{ScopeKind: "path", Scope: folder, Agent: "hub", At: givenAt}},
 		Limits: []spec.GivenLimit{{Name: agentsLimit, Amount: 5, At: givenAt}, {Name: "tokens", Amount: 0, At: givenAt}},
 		Approvals: []spec.GivenApproval{
 			{Decision: "d1", Outcome: "approved", BoundTo: "sha256:ab", At: givenAt},
