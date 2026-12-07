@@ -269,3 +269,7 @@ func TestWrapEngineLedger(t *testing.T) { //nolint:paralleltest // serial: fresh
 		t.Errorf("linked %+v, want engineclient once", l)
 	}
 }
+
+func (s stubEngineLedger) LedgerAfter(ctx context.Context, project, machine string, _ uint64, w io.Writer) error {
+	return s.Ledger(ctx, project, machine, w)
+}
