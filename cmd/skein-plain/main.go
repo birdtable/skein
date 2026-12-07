@@ -10,6 +10,7 @@ package main
 import (
 	"os"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/surfaces/cli/root"
 )
@@ -27,5 +28,6 @@ func main() {
 		panic(err) // rules New refuses are a bug, which every test meets
 	}
 	redact.Use(rules)
+	ledger.Use(ledger.File{})
 	os.Exit(root.Execute(version, commit))
 }

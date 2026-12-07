@@ -59,7 +59,7 @@ func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = again.Close() })
 	var out bytes.Buffer
-	if err := again.LedgerLines(t.Context(), machine, &out); err != nil {
+	if err := again.LedgerAfter(t.Context(), machine, 0, &out); err != nil {
 		t.Fatal(err)
 	}
 	report, err := ledger.Verify(bytes.NewReader(out.Bytes()))
