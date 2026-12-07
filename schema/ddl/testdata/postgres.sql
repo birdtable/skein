@@ -388,6 +388,8 @@ CREATE TABLE inbox (
   seq BIGINT NOT NULL,
   at BIGINT NOT NULL,
   handed_at BIGINT,
+  taken_at BIGINT,
+  dropped_why TEXT,
   PRIMARY KEY (project, machine, agent, id)
 );
 

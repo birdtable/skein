@@ -3,6 +3,7 @@ package inbox
 import (
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -21,6 +22,8 @@ type fakeRows struct {
 	mu    sync.Mutex
 	seq   int64
 	notes []spec.HeldNote
+	// let is each note let go: when, and why where it was dropped.
+	let map[string]string
 }
 
 func (f *fakeRows) HoldNote(_ context.Context, n spec.HeldNote) error {
@@ -61,10 +64,16 @@ func (f *fakeRows) HandNotes(_ context.Context, _, _, agent string, ids []string
 	return nil
 }
 
-func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, ids []string) error {
+func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, l spec.LetGo) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.notes = slices.DeleteFunc(f.notes, func(n spec.HeldNote) bool { return n.Agent == agent && slices.Contains(ids, n.ID) })
+	if f.let == nil {
+		f.let = map[string]string{}
+	}
+	for _, id := range l.IDs {
+		f.let[id] = l.At.Format(time.Kitchen) + " " + l.Why
+	}
+	f.notes = slices.DeleteFunc(f.notes, func(n spec.HeldNote) bool { return n.Agent == agent && slices.Contains(l.IDs, n.ID) })
 	return nil
 }
 
@@ -217,5 +226,40 @@ func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
 	}
 	if b, err := os.ReadFile(old); err != nil || string(b) != string(line) {
 		t.Errorf("the old inbox file was written: %q, %v", b, err)
+	}
+}
+
+// The tables' store tells the table when each note left the inbox and,
+// for a drop, why: a take at the store's clock, a drop at its own time or,
+// with none, the clock's, with the reason its caller gave.
+//
+// What it costs when this fails: the inbox keeps a taken or dropped note's
+// row with no mark of when it went, or a drop's reason only in the ledger.
+func TestTheTablesStoreMarksWhatLeftTheInbox(t *testing.T) {
+	t.Parallel()
+	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	f := &fakeRows{}
+	s := rowsOver(f)
+	for _, id := range []string{"send-1", "send-2", "send-3"} {
+		if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := s.Drop(d, "acme", "builder-2", "send-1", "withdrawn by hub", at.Add(30*time.Minute)); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Drop(d, "acme", "builder-2", "send-3", "its ticket moved on", time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	_, mark, err := s.Held(d, "acme", "builder-2", 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.TakeTo(d, "acme", "builder-2", mark); err != nil {
+		t.Fatal(err)
+	}
+	want := map[string]string{"send-1": "9:30AM withdrawn by hub", "send-2": "10:00AM ", "send-3": "10:00AM its ticket moved on"}
+	if !maps.Equal(f.let, want) {
+		t.Errorf("the notes let go: %v, want %v", f.let, want)
 	}
 }
