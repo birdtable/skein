@@ -91,6 +91,7 @@ var golden = map[ReasonCode][]string{
 		"skein: the roster denies Bash(killall:*): killall ends every process on the machine that answers to it, other agents' runs among them (G-523). skein job stop ends your own heavy runs, each by the slot it holds, and skein job stop <name> one job's; skein job lists every run and whose it is",
 	},
 	ReasonHeavySlotDeny: {
+		"skein: this line can't be read as a shell line (bash: line not parsed: 2:13: invalid parameter name), so its text is matched, and this in it is held for the machine's heavy-test slot (machine.toml [jobs.heavy-test]): make e2e. If the line runs that, run it under skein job heavy-test, as a command of its own; if it only names it, rewrite what can't be read",
 		"skein: make check takes the machine's slot itself. Run it bare, without skein job: wrapped, it holds a slot while its gates wait behind it for another (B-681)",
 		"skein: make e2e needs the machine's heavy-test slot (machine.toml [jobs.heavy-test]), and skein job check holds the machine's check slot (machine.toml [jobs.check]). Run it under its own wrapper: skein job heavy-test -- make e2e (#3342)",
 		"skein: make e2e needs the machine's heavy-test slot (machine.toml [jobs.heavy-test]); make fuzz needs a slot of the machine's cpu pool (machine.toml [pools.cpu], job fuzz). One wrapper holds one job's slot: run each part under its own skein job (#3342)",

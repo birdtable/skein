@@ -81,6 +81,7 @@ var wordings = slices.Concat(
 	worded(ReasonRateDeny, `^batch it: one message per checkpoint\. You sent .+ \d+ messages in the last `),
 	worded(ReasonKillDeny, `^skein: the roster denies Bash\(.+\): \S+ ends every process on the machine that answers to it`),
 	worded(ReasonHeavySlotDeny, `^skein: .+ takes the machine's slot itself\. Run it bare, without `,
+		`^skein: this line can't be read as a shell line \(.+\), so its text is matched, and this in it is held for `,
 		`^skein: .+ needs (?:the machine's \S+ slot \(machine\.toml \[jobs\.|a slot of the machine's \S+ pool \(machine\.toml \[pools\.)`),
 	worded(ReasonHolder, `^held: session \S+ is already held by `, `^who holds session \S+: .+$`),
 	worded(ReasonHeld, `^held for \S+[;:,] `),

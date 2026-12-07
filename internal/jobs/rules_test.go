@@ -103,7 +103,7 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"go test ./...", "cd x && npx vitest run", "make race", "FOO=1 go test -race ./... | tail -5",
 		// with its delimiter unquoted, the shell runs what a heredoc holds in backticks
 		"cat > review.md <<EOF\nRun `go test ./...` before it lands.\nEOF",
-		// a line that can't be read is matched as one string, its text too
+		// a heredoc no line ends is matched too: where it stops is unknown
 		"cat > review.md <<'EOF'\ngo test ./...\n",
 	} {
 		if !held(cmd) {
@@ -142,5 +142,53 @@ func TestAGoalThatTakesTheHeavySlotItselfIsNeverWrapped(t *testing.T) {
 	}
 	if _, held := decide("make e2e-webkit-run"); !held {
 		t.Error("a make goal not in HeavyTaking() went through bare")
+	}
+}
+
+// A line the hook can't read, as one with zsh's ${=r}, is matched as text.
+// A heredoc's body is not part of that text, and the deny says the line
+// could not be read and what in it matched, not that it needs the slot.
+//
+// What it costs when this fails: a draft written beside a zsh loop is
+// refused as a test run, and the agent is told to queue for a slot it has
+// no use for.
+func TestAnUnreadableLineIsMatchedWithoutItsHeredocs(t *testing.T) {
+	t.Parallel()
+	jobs := map[string]machine.Job{
+		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*./...*)", "Bash(*task* verify*)"}},
+	}
+	decide := func(cmd string) (string, bool) {
+		in := ToolUse{ToolName: "Bash"}
+		in.ToolInput.Command = cmd
+		b, ok := Decide(jobs, in, "skein", nil)
+		return string(b), ok
+	}
+	const (
+		loop  = "for r in \"acme 33\"; do set -- ${=r}; echo \"$1#$2: $(gh pr checks $2)\"; done"
+		draft = "cat > d.md <<'EOF'\nTaskfile.yml and help_golden_test.go: task verify and go test ./... are green.\nEOF"
+	)
+	for _, cmd := range []string{
+		loop,
+		draft + "\ngrep -c x d.md",
+		draft + "\ngrep -c x d.md\n" + loop,
+		"cat > d.md <<-EOF\n\tgo test ./...\n\tEOF\n" + loop,
+		"cat <<A <<\\B > d.md\ngo test ./...\nA\ntask verify\nB\n" + loop,
+	} {
+		if why, held := decide(cmd); held {
+			t.Errorf("%q was held: %s", cmd, why)
+		}
+	}
+	for _, cmd := range []string{
+		"go test ./...\n" + loop,
+		draft + "\ngo test ./...\n" + loop,
+		// a here-string starts no heredoc
+		"grep x <<<EOF\ngo test ./...\nEOF\n" + loop,
+		// the shell runs what an unquoted heredoc holds in $( )
+		"cat > d.md <<EOF\n$(go test ./...)\nEOF\n" + loop,
+	} {
+		why, held := decide(cmd)
+		if !held || !strings.Contains(why, "can't be read") || !strings.Contains(why, "go test ./...") || strings.Contains(why, "needs the machine's") {
+			t.Errorf("%q: held %v: %s", cmd, held, why)
+		}
 	}
 }
