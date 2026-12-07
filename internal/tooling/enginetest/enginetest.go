@@ -1,0 +1,94 @@
+// Package enginetest runs a real skein-engine for a suite that drives the
+// real skein: the ledger is the Engine's, so a case that reads what a
+// command recorded needs one on its own state folder.
+package enginetest
+
+import (
+	"bytes"
+	"context"
+	"errors"
+	"io/fs"
+	"os"
+	"path/filepath"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+)
+
+// Program is skein-engine as it is built, once for the process.
+var Program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
+
+// beside links skein-engine beside the skein at path, once for the process.
+// A shard's child finds the link its sibling made.
+var beside struct { //nolint:gochecknoglobals // one link per process, as the build is
+	once sync.Once
+	err  error
+}
+
+// Beside puts skein-engine beside the skein t's runs start, as a release
+// lays the two out, and is its path. A hard link in testkit's own folder, as
+// clitest's skein is, so its restore removes it too.
+func Beside(t *testing.T) string {
+	t.Helper()
+	to := engine.Beside(clitest.Binary(t))
+	beside.once.Do(func() {
+		p := Program.Path()
+		if p == "" {
+			beside.err = errors.New(Program.Run().Stderr)
+			return
+		}
+		if err := os.Link(p, to); !errors.Is(err, fs.ErrExist) {
+			beside.err = err
+		}
+	})
+	if beside.err != nil {
+		t.Fatalf("could not put skein-engine beside skein: %v", beside.err)
+	}
+	return to
+}
+
+// Start gives env a state folder short enough for a socket's path, starts
+// skein-engine on it in dir, and returns once it answers. The Engine is
+// stopped by its saved id when t ends. A system it can't start on, with no
+// Unix socket or no cgo, skips the test.
+func Start(t *testing.T, dir string, env map[string]string) {
+	t.Helper()
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t)
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)
+	p := clitest.StartOther(t, Beside(t), dir, env)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := client(env).Await(ctx, time.Now().Add(30*time.Second)); err != nil {
+		out := p.Out()
+		if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
+			t.Skipf("skein-engine can't start on this system, and said why: %s", out)
+		}
+		t.Fatalf("skein-engine did not answer: %v\n%s", err, out)
+	}
+}
+
+// Ledger is project's ledger on env's machine, a JSON line each, oldest
+// first, as the Engine sends it: empty where nothing was recorded.
+func Ledger(t *testing.T, env map[string]string, project string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	var b bytes.Buffer
+	if err := client(env).Ledger(ctx, project, "", &b); err != nil {
+		t.Fatalf("%s's ledger: %v", project, err)
+	}
+	return b.String()
+}
+
+// client is the Engine's client for env's state folder.
+func client(env map[string]string) engineclient.Client {
+	return engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+}

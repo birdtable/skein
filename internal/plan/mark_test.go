@@ -25,7 +25,7 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	dir := t.TempDir()
 	runs, holds := filepath.Join(dir, "runs.jsonl"), filepath.Join(dir, "stopped.json")
 	line := func(action string) {
-		b, _ := json.Marshal(ledger.Line{Project: "acme", Agent: "builder", Action: action, Reason: "x"})
+		b, _ := json.Marshal(ledger.Line{Schema: ledger.Schema, Project: "acme", Agent: "builder", Action: action, Reason: "x"})
 		f, err := os.OpenFile(runs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 		if err != nil {
 			t.Fatal(err)
@@ -35,8 +35,9 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	book := fileOf(dir)
 	line(ledger.Watch)
-	m := MarkNow(runs, holds)
+	m := MarkNow(book, holds)
 	if m.Moved() {
 		t.Fatal("a mark moved with nothing written")
 	}
@@ -48,14 +49,14 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	if !m.Moved() {
 		t.Error("another command's start did not move the mark")
 	}
-	m = MarkNow(runs, holds)
+	m = MarkNow(book, holds)
 	if err := os.WriteFile(holds, []byte(`{"builder":{}}`), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if !m.Moved() {
 		t.Error("a hold written did not move the mark")
 	}
-	m = MarkNow(runs, holds)
+	m = MarkNow(book, holds)
 	if err := os.WriteFile(runs, nil, 0o600); err != nil {
 		t.Fatal(err)
 	}

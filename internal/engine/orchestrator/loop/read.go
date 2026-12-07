@@ -133,12 +133,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.countHeld(ctx, &w, h, held, team)
 	c.CountMachine(ctx, &w)
 	c.observeStates(ctx, &w, h, listErr)
-	if log, err := h.Log(); err == nil {
-		w.Since = log.QueuedSince()
-		MarkClosed(&w, log)
-		MarkFresh(c.Agents, log)
-		MarkQueuedAccount(c.Agents, log)
-	}
+	c.markFromLog(&w, h)
 	c.MarkWithYou()
 	c.MarkPastLimit()
 	c.MarkAccount()
@@ -147,6 +142,21 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.World = w
 	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
 	c.observeCrash(&c.World, h)
+}
+
+// markFromLog marks w and the agents with what the ledger holds. It says who
+// a person stopped and what waits, so a round that cannot read it starts
+// nothing and says why (R4). What runs was still read.
+func (c *Crew) markFromLog(w *plan.World, h Records) {
+	log, err := h.Log()
+	if err != nil {
+		w.NoLedger = err.Error()
+		return
+	}
+	w.Since = log.QueuedSince()
+	MarkClosed(w, log)
+	MarkFresh(c.Agents, log)
+	MarkQueuedAccount(c.Agents, log)
 }
 
 // countHeld observes what the launcher holds, adds each running instance to

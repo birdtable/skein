@@ -22,7 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/fact"
-	"github.com/birdtable/skein/internal/kernel/paths"
+	kpaths "github.com/birdtable/skein/internal/kernel/paths"
 )
 
 var t0 = time.Date(2026, 10, 21, 13, 0, 0, 0, time.UTC)
@@ -552,7 +552,7 @@ func TestADispatchedRunsCallsAreItsTicketsOnce(t *testing.T) {
 	}
 	state := t.TempDir()
 	x := opened(t, state)
-	if err := ledger.Feed(context.Background(), x.Feeder(), lg); err != nil {
+	if err := ledger.Feed(context.Background(), x.Feeder(), kpaths.Dirs{State: filepath.Dir(lg)}, ""); err != nil {
 		t.Fatal(err)
 	}
 	c := transcript.NewCache().WithStore(x.Feeder())
@@ -627,7 +627,7 @@ func TestANowLineIsTheWorkOfTheAgentsSessionUntilTheNext(t *testing.T) {
 
 	state := t.TempDir()
 	x := opened(t, state)
-	if err := ledger.Feed(context.Background(), x.Feeder(), lg); err != nil {
+	if err := ledger.Feed(context.Background(), x.Feeder(), kpaths.Dirs{State: filepath.Dir(lg)}, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := runlog.FeedLogs(context.Background(), x.Feeder(), logs, reading); err != nil {
@@ -760,7 +760,7 @@ func TestJobTakesAreReadIntoTheNightsView(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	state := t.TempDir()
-	d := paths.Dirs{State: state}
+	d := kpaths.Dirs{State: state}
 	for _, h := range []time.Duration{0, time.Hour, 24 * time.Hour} {
 		start := t0.Add(h)
 		take := ledger.Take{Job: "check", Command: "make check", Start: start, End: start.Add(90 * time.Second), WaitedS: 5}
@@ -772,7 +772,7 @@ func TestJobTakesAreReadIntoTheNightsView(t *testing.T) {
 	x := opened(t, dir)
 	defer x.Close()
 	for range 2 {
-		if err := ledger.Feed(ctx, x.Feeder(), filepath.Join(state, ledger.FileName)); err != nil {
+		if err := ledger.Feed(ctx, x.Feeder(), kpaths.Dirs{State: state}, ""); err != nil {
 			t.Fatal(err)
 		}
 		x.Flush()

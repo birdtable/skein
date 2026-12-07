@@ -2,7 +2,6 @@ action apply
 run    skein up --apply
 exit   0
 --- stdout
-  the Engine is not installed, so it was not started: skein up --apply --watch installs it
 plan tidy: 0 to start, 1 queued, 0 left as they are
   queued 1st   builder             machine cap 0 reached (none counted)  · home default (account unread)
   warning: machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = "https://box.example.com/skein" under [notify]

@@ -311,6 +311,9 @@ type World struct {
 	// launcher holds is left, its state unread, and every start is refused:
 	// a session missing from the records may still run (R4, R5).
 	NoList string
+	// NoLedger is why the ledger could not be read. It says who a person
+	// stopped and what waits, so every start is refused (R4, R5).
+	NoLedger string
 	// Boot is when the machine booted, zero when it could not be read, and
 	// BootUnread says why: the plan then reads no process as a crash (R9).
 	Boot       time.Time
@@ -508,6 +511,10 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 		case w.NoList != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
 			act.Reason = "claude's session list is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "the ledger is unread: " + w.NoLedger
 			p.Actions = append(p.Actions, act)
 		case act.Starts():
 			cands = append(cands, act)

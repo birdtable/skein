@@ -38,7 +38,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
@@ -162,7 +162,7 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	root := filepath.Dir(env["SKEIN_FAKE_LAUNCHCTL_DIR"]) // every folder of this test's
@@ -277,7 +277,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	_, env, run := fleetMachine(t)
+	_, env, run := unkeptFleetMachine(t)
 	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {

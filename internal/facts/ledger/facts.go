@@ -18,6 +18,7 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/lines"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
 )
 
@@ -193,10 +194,23 @@ func first(a, b string) string {
 	return b
 }
 
-// Feed reads the log at path on from where store holds it, and notes what
-// its new whole lines say. A log not there is nothing to read; a torn last
-// line waits for its newline.
-func Feed(ctx context.Context, store Store, path string) error {
+// Feed notes in store what project's new lines in the wired Book say.
+func Feed(ctx context.Context, store Store, d paths.Dirs, project string) error {
+	b, err := book()
+	if err != nil {
+		return err
+	}
+	return b.Feed(ctx, store, d, project)
+}
+
+// Feed reads the log on from where store holds it, and notes what its new
+// whole lines say, every fleet's: the file is one for them all. A log not
+// there is nothing to read; a torn last line waits for its newline.
+func (File) Feed(ctx context.Context, store Store, d paths.Dirs, _ string) error {
+	path, err := Path(d)
+	if err != nil {
+		return err
+	}
 	f, err := os.Open(path) //nolint:gosec // skein's own state file
 	if errors.Is(err, os.ErrNotExist) {
 		return nil
@@ -231,7 +245,13 @@ func Feed(ctx context.Context, store Store, path string) error {
 	if from == st.Size() {
 		return nil
 	}
-	to, err := read(r, io.NewSectionReader(f, from, st.Size()-from), from)
+	return note(store, id, path, r, io.NewSectionReader(f, from, st.Size()-from), from)
+}
+
+// note has r read src, which starts at offset from of the source id, and
+// notes in store what its whole lines said.
+func note(store Store, id fact.FileID, path string, r *Reader, src io.Reader, from int64) error {
+	to, err := read(r, src, from)
 	if err != nil {
 		return err
 	}
