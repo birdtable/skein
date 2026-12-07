@@ -98,13 +98,10 @@ func Stop(o StopOptions) int {
 	if code := fl.talkRefuses(ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
-	held := !a.Instance
-	if held {
-		if code := holdStopped(ctx, fl, []string{a.Name}, names.Stop); code != 0 {
-			return code
-		}
+	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {
+		return code
 	}
-	return stopAgent(ctx, fl, *a, o, held)
+	return stopAgent(ctx, fl, *a, o, !a.Instance)
 }
 
 // stopAgent is the stand-down of a, which fl has read: stop's, and the

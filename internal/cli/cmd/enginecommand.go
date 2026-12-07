@@ -191,7 +191,7 @@ func applied(a spec.EngineApplied) int {
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
-	names.Run:   runFromArgs, names.Park: parkFromArgs,
+	names.Run:   runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose

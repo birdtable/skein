@@ -3,7 +3,6 @@ package cmd
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -35,7 +34,7 @@ func parkOff(t *testing.T, door *fakeDoor) (int, bool) {
 // What it costs when this fails: a park the command and the worker both
 // apply, or a park closed mid turn from a stale read.
 func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	tick(t, 20*time.Second)
+	tick(t)
 	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "parked hub", Outcome: spec.EngineActionDone}}}, true
 	}}

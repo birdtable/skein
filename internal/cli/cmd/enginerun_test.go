@@ -3,7 +3,6 @@ package cmd
 import (
 	"errors"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,7 +33,7 @@ func tryRun(t *testing.T, door *fakeDoor) (bool, string, bool, error) {
 // What it costs when this fails: run <kind> starts two instances, one the
 // worker's and one the command's, or waits on a start that happened.
 func TestRunHandsEachTryToTheWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	tick(t, 20*time.Second)
+	tick(t)
 	answer := func(a spec.EngineApplied) *fakeDoor {
 		return &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return a, true }}
 	}

@@ -38,9 +38,10 @@ func handOff(t *testing.T, door *fakeDoor, caller string) (int, int, string) {
 	return code, own, out
 }
 
-// tick is a clock for t that moves on by step at each read.
-func tick(t *testing.T, step time.Duration) {
+// tick is a clock for t that moves on by 20 s at each read.
+func tick(t *testing.T) {
 	t.Helper()
+	const step = 20 * time.Second
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	swap(t, &fleetNow, func() time.Time { now = now.Add(step); return now })
 }
@@ -75,7 +76,7 @@ func TestTheCommandSendsItsCaller(t *testing.T) { //nolint:paralleltest // seria
 // What it costs when this fails: run <kind> starts a second instance
 // beside the worker's, or a person is told it is done when it is not.
 func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	tick(t, 20*time.Second)
+	tick(t)
 	for name, door := range map[string]*fakeDoor{
 		"never answered":  {applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }},
 		"sent then error": {applyErr: errors.New("skein-engine's socket: read: connection reset by peer")},

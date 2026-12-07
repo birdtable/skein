@@ -104,10 +104,15 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 // Outcome is what a worker did, ending on code: each line its apply wrote
 // to the run log, the action it names done, or refused or failed with its
 // reason. A line is a ledger.Line, handed in as the run log's writer took
-// it; any other value is not one and is left out.
+// it, or a spec.EngineAction the worker's command said itself, kept as it
+// is; any other value is left out.
 func Outcome(told []any, code int) spec.EngineApplied {
 	out := spec.EngineApplied{Code: code, Actions: []spec.EngineAction{}}
 	for _, v := range told {
+		if a, ok := v.(spec.EngineAction); ok {
+			out.Actions = append(out.Actions, a)
+			continue
+		}
 		l, ok := v.(ledger.Line)
 		if !ok {
 			continue
