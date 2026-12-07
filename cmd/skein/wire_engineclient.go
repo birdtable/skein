@@ -1,13 +1,17 @@
 package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
-// Engine's worker sends its fleet's rows, as status reads them, and as a
-// person's backup and export ask it, each request recorded.
+// Engine's worker sends its fleet's rows, as status reads them, as a
+// person's backup and export ask it, and as a hook asks it, each request
+// recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/hook"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -15,6 +19,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	if err := edges.Register(edges.EngineDoorLink()); err != nil {
 		panic(err)
 	}
+	// Not recorded: an edge event is a file the hook would write for a
+	// question whose answer the engine records.
+	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		w, err := edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink())
 		if err != nil {
@@ -32,6 +39,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineLedger = func(state string) spec.EngineLedger {
 		w, err := edges.WrapEngineLedger(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
+	anchoring.Door = func(state string) spec.EngineAnchors {
+		w, err := edges.WrapEngineAnchors(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
 			panic(err) // registered above, the same row: Register takes it again
 		}

@@ -19,6 +19,8 @@ import (
 type Chain struct {
 	Machine string
 	Report  ledger.Report
+	// Hashes are the chain's lines' hashes by seq, as the Engine sent them.
+	Hashes map[uint64]string
 }
 
 // Check reads project's ledger from the Engine through door, machine's
@@ -33,18 +35,22 @@ func Check(ctx context.Context, door spec.EngineLedger, project, machine string)
 	var chains []Chain
 	var one bytes.Buffer
 	name, started := "", false
+	hashes := map[uint64]string{}
 	check := func() error {
 		rep, err := ledger.Verify(&one)
 		if err != nil {
 			return err
 		}
-		chains = append(chains, Chain{Machine: name, Report: rep})
+		chains = append(chains, Chain{Machine: name, Report: rep, Hashes: hashes})
 		one.Reset()
+		hashes = map[uint64]string{}
 		return nil
 	}
 	for line := range bytes.Lines(all.Bytes()) {
 		var m struct {
 			Machine string `json:"machine"`
+			Seq     uint64 `json:"seq"`
+			Hash    string `json:"hash"`
 		}
 		if json.Unmarshal(line, &m) != nil {
 			m.Machine = name
@@ -55,6 +61,7 @@ func Check(ctx context.Context, door spec.EngineLedger, project, machine string)
 			}
 		}
 		name, started = m.Machine, true
+		hashes[m.Seq] = m.Hash
 		one.Write(line)
 	}
 	if started {
@@ -80,6 +87,8 @@ type ChainReport struct {
 	Unchained int    `json:"unchained"`
 	Head      string `json:"head"`
 	Breaks    *Break `json:"breaks"`
+	// Anchors are the chain's anchors and gaps, oldest first (Anchored).
+	Anchors []Anchor `json:"anchors,omitempty"`
 }
 
 // A Break is the line that breaks a chain: its number from 1 in the
@@ -103,11 +112,17 @@ func Summary(project string, chains []Chain) Report {
 	return rep
 }
 
-// Broken is whether a chain in r breaks.
+// Broken is whether a chain in r breaks, or no longer holds a line it was
+// anchored at.
 func (r Report) Broken() bool {
 	for _, c := range r.Chains {
 		if c.Breaks != nil {
 			return true
+		}
+		for _, a := range c.Anchors {
+			if !a.Holds {
+				return true
+			}
 		}
 	}
 	return false

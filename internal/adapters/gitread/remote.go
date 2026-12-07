@@ -130,7 +130,7 @@ func fetchOnce(ctx context.Context, limit time.Duration, clone string) error {
 			vals = append(vals, val)
 		}
 	}
-	_, err := loginWrite(ctx, limit, clone, v, loginEnv(), vals...)
+	_, err := loginWrite(ctx, limit, clone, v, loginEnv(ctx), vals...)
 	return err
 }
 

@@ -54,13 +54,17 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Decide answers a hook's question; nil answers none, so each hook
+	// answers itself.
+	Decide Decide
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
 	// clock fires.
 	Say func(format string, a ...any)
-	// Machine, State and Inbox are the Host's: this machine's name, skein's
-	// state folder and the agents' inboxes in it. With all three and
+	// Machine, State and Inbox are the Host's: this machine's name, which a
+	// decision's record gives too, skein's state folder and the agents'
+	// inboxes in it. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
@@ -94,6 +98,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
+	fl.decide, fl.host = c.Decide, c.Machine
 	if c.Databases != nil {
 		m, merr := c.Databases.Machine(ctx)
 		if merr != nil {
