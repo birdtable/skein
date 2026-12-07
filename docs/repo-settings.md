@@ -11,12 +11,16 @@ Each test runs at the stage where it can find something:
 | Stage | What runs | Where |
 |---|---|---|
 | Commit and push | static checks of seconds, never a test | the hooks, on the machine that pushes |
-| A builder's pull request | `changes` reads the diff against the base; then `test`, one check over `shard` (go test in up to four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path: a tree-wide change runs all four, any other the shards that hold some of the packages it reaches (one package is one job; a change file adds the repo's own tests, which are another)) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and `public-text` and skips the rest | `test.yml`, ubuntu |
-| A drain's pull request | the same, and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when all three pass, `proved` records the tree | `test.yml`, ubuntu |
-| A push to main, a `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
+| A builder's head | the changed packages' tests (a named test in a heavy package) and lint of the changed folders, under `skein job` | the builder's machine |
+| A builder's pull request, a draft or not | only `public-text`; `test.yml` runs nothing unless the pull request is labelled `ci:full` (a change to `.github/`, packaging or OS-only code, given once at its final head), which runs the drain's jobs below | `public-text.yml` |
+| A drain's pull request once it is not a draft (marking it ready starts the run), or one labelled `ci:full`, a draft or not | `changes` reads the diff against the base; then `test`, one check over `shard` (go test in up to four shards, the slow packages pinned in `gate/shards.txt`, the rest by a checksum of the path: a tree-wide change runs all four, any other the shards that hold some of the packages it reaches (one package is one job; a change file adds the repo's own tests, which are another)) and `race` (the race list's share, `gate/race.txt`, under race, beside them); `static`: gofmt, vet and lint of those, and on a tree-wide change actionlint, the modules, and the vulnerabilities and licences when the modules change; a change to documents alone runs `docs` and skips the rest; `os-shard`, go test of every package on macOS in one job, under the one check `os`; and `proof`: vet and build for every system, the linked-TMPDIR run, the page's tests in Chromium; when test, static and proof pass on a drain, `proved` records the tree | `test.yml`, ubuntu and one macOS job |
+| A push to main | no test again: `cache` alone writes the Go caches the next drain reads | `test.yml` |
+| A `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
 | Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
-| On a pull request's label, and on a change to darwin code | `ci:os` macOS, whole in four shards (`os-shard`) under the one check `os` (it also runs on every drain and when the change touches darwin code), `ci:race-all` every package under race, `ci:full` both and `proof` | `test.yml` |
+| Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
+| By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
+| On a pull request's label | on a drain, `ci:os` the macOS job and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and both | `test.yml` |
 
 ## Merges
 
@@ -51,7 +55,7 @@ release sets `contents: write` for its own run alone.
 | `sha_pinning_required` | true |
 | `default_workflow_permissions` | `read` |
 | `can_approve_pull_request_reviews` | false |
-| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` runs only by hand |
+| Variable `NIGHTLY` | `on`: a night's run carries no repository in its event, so this is what lets the schedule run; unset, `long-runs.yml` and `weekly-hunt.yml` run only by hand |
 | Labels | `ci:os`, `ci:race-all`, `ci:full`; `nightly-long-runs` is made by the first night's report |
 
 Read back: `gh api repos/birdtable/skein/actions/permissions`,
@@ -70,10 +74,10 @@ Named `main`, on the default branch, active, with no one to bypass it.
   proved is the tree main gets, and `verdict` finds its proof:
   - `test` (it waits on `shard`, `race` and, where the change can move the hook binary, `hook-gate`)
   - `static`
-  - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed)
+  - `proof` (it runs on a drain's pull request; on a builder's it is skipped, which counts as passed, as `test` and `static` are without `ci:full`)
   - `public-text / public-text`
 - **Not required:** the macOS job (`os`) and
-  `race-all`, which run on a label, and the nightly. They find what the platform did not give us;
+  `race-all`, and the nightly. They find what the platform did not give us;
   they hold nothing.
 - **No merge queue:** a drain's pull request is the landing. `test.yml` also answers the merge
   queue's `merge_group` with the drain's checks, but `public-text.yml` runs on pull requests alone

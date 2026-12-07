@@ -1,0 +1,81 @@
+package door
+
+import (
+	"encoding/json"
+	"errors"
+	"fmt"
+	"net/http"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+func (k *keeper) Room() (spec.MachineRoom, error) { return &k.rows, nil }
+
+// roomless is a keeper whose engine opened no machine's database.
+type roomless struct{ keeper }
+
+func (*roomless) Room() (spec.MachineRoom, error) {
+	return nil, errors.New("no machine's database open")
+}
+
+// What the machine's agents and jobs hold reaches the machine's room with
+// no fleet owned: a holding kept, read back on its machine alone, released.
+// Each write answers done with the contract version, a holding the record
+// refuses is 400, and an engine with no machine's database 500, keeping
+// nothing.
+//
+// What it costs when this fails: a Host's holdings are lost at the door, so
+// it counts room its agents no longer hold, or none they do.
+func TestTheRoomReachesTheMachinesDatabase(t *testing.T) {
+	t.Parallel()
+	c := spec.ContractVersion
+	h := Handler(&keeper{})
+	post := func(h http.Handler, path, body string) (int, string) {
+		t.Helper()
+		code, out := call(t, h, http.MethodPost, path, fmt.Sprintf(`{"contract":%d,`, c)+body)
+		return code, strings.TrimSpace(out)
+	}
+	done := fmt.Sprintf(`{"contract":%d}`, c)
+	for _, body := range []string{
+		`"machine":"box","resource":"memory","holder":"builder-2","project":"acme","amount":681574400,"since":"2026-12-07T03:00:00Z"}`,
+		`"machine":"box","resource":"job_slot","holder":"check","amount":1,"since":"2026-12-07T02:59:00Z"}`,
+		`"machine":"other","resource":"login","holder":"hub","amount":1,"since":"2026-12-07T03:00:00Z"}`,
+	} {
+		if code, out := post(h, spec.EngineHoldRoomPath, body); code != http.StatusOK || out != done {
+			t.Fatalf("hold: %d %s", code, out)
+		}
+	}
+	held := func() []string {
+		t.Helper()
+		code, out := post(h, spec.EngineRoomHeldPath, `"machine":"box"}`)
+		var m spec.EngineRoom
+		if err := json.Unmarshal([]byte(out), &m); code != http.StatusOK || err != nil || m.Contract != c {
+			t.Fatalf("held: %d %s (%v)", code, out, err)
+		}
+		var got []string
+		for _, r := range m.Holdings {
+			got = append(got, fmt.Sprintf("%s %s %s %d %s", r.Resource, r.Holder, r.Project, r.Amount, r.Since.Format("15:04")))
+		}
+		return got
+	}
+	if got := strings.Join(held(), "; "); got != "job_slot check  1 02:59; memory builder-2 acme 681574400 03:00" {
+		t.Errorf("box holds %s", got)
+	}
+	if code, out := post(h, spec.EngineReleaseRoomPath, `"machine":"box","resource":"job_slot","holder":"check"}`); code != http.StatusOK || out != done {
+		t.Fatalf("release: %d %s", code, out)
+	}
+	if got := strings.Join(held(), "; "); got != "memory builder-2 acme 681574400 03:00" {
+		t.Errorf("box holds %s after the release", got)
+	}
+	if code, _ := post(h, spec.EngineHoldRoomPath, `"machine":"box","resource":"disk","holder":"x","amount":1,"since":"2026-12-07T03:00:00Z"}`); code != http.StatusBadRequest {
+		t.Errorf("a holding of disk: %d, want 400", code)
+	}
+	if code, _ := post(Handler(&roomless{}), spec.EngineHoldRoomPath, `"machine":"box","resource":"login","holder":"x","amount":1,"since":"2026-12-07T03:00:00Z"}`); code != http.StatusInternalServerError {
+		t.Errorf("an engine with no machine's database: %d, want 500", code)
+	}
+	if got := len(held()); got != 1 {
+		t.Errorf("box holds %d after the refusals, want 1", got)
+	}
+}

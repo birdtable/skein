@@ -17,7 +17,9 @@ import (
 
 	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,11 +52,49 @@ func listening(t *testing.T, b *testkit.Binary) (*testkit.Running, string) {
 }
 
 // built is the program run in a home of t's own, short enough for a socket's
-// path, and that home.
+// path, with a run folder of its own there, and that home.
 func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
+	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
+		"XDG_RUNTIME_DIR="+filepath.Join(home, "r")), home
+}
+
+// The Engine alone chooses its socket's folder, from its own environment,
+// and records the socket in the state folder: started with a temp folder
+// of its own and no run folder, it listens in that temp folder, and a
+// client in this process, whose temp folder is another, reaches it through
+// the state folder alone.
+//
+// What it costs when this fails: every skein agent has a temp folder of its
+// own, so an agent's command reads the Engine as down and starts it again,
+// and a unit written from an agent's shell keeps a folder prune may empty.
+func TestAClientWithAnotherTempFolderReachesTheEngine(t *testing.T) {
+	t.Parallel()
+	home := testkit.ShortDir(t)
+	tmp := filepath.Join(home, "t")
+	if err := os.Mkdir(tmp, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	b := program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c"),
+		"XDG_RUNTIME_DIR=", "TMPDIR="+tmp)
+	p, addr := listening(t, b)
+	resolved, err := filepath.EvalSymlinks(tmp) // the door answers with its folder's real path
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(addr, resolved+string(filepath.Separator)) {
+		t.Errorf("it listened at %s, not in its own temp folder %s", addr, resolved)
+	}
+	if err := engineclient.At(filepath.Join(home, "s", "skein")).Up(t.Context()); err != nil {
+		t.Errorf("a client with another temp folder: %v, want the Engine up", err)
+	}
+	if err := p.Interrupt(); err != nil {
+		t.Fatal(err)
+	}
+	if r := p.Wait(); r.Code != 0 {
+		t.Errorf("a signal: code %d, want 0:\n%s", r.Code, r.Out())
+	}
 }
 
 // The program as a person runs it, through main and go-console, where the
@@ -83,7 +123,7 @@ func TestTheProgramSaysWhatItDoesWhenRun(t *testing.T) {
 		t.Errorf("a signal: code %d, want 0 and its stopped line:\n%s", r.Code, r.Out())
 	}
 	if want := filepath.Join(door.Folder, door.Name); !strings.HasSuffix(addr, want) {
-		t.Errorf("it listened at %s, not at the state folder's %s", addr, want)
+		t.Errorf("it listened at %s, not at its run folder's %s", addr, want)
 	}
 	if _, err := os.Stat(addr); !errors.Is(err, fs.ErrNotExist) {
 		t.Errorf("the socket outlived the stop: %v", err)
@@ -159,5 +199,57 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	}
 	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, u)
+	}
+}
+
+// An engine whose program is replaced, as an upgrade puts a new
+// skein-engine where it was, or whose workers' skein beside it is, ends at
+// its next matching of its workers to the fleets, with 4 and the line that
+// names the file, not 0: its login unit starts it again only after a
+// failure, and so starts the new one, whose workers run the new skein.
+// While the file is not there, as between an install's remove and its
+// write, it goes on answering.
+//
+// What it costs when this fails: after an upgrade the Engine and every
+// fleet's worker run the old build until the machine restarts.
+func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltest // serial: it puts new files in the place of the built program and of the skein beside it, which every other test runs
+	standIn.Do(func() {
+		fake.Program(t, filepath.Dir(program.Path()), standInName(), fake.When("*ends-at-once*"), fake.Sleep(10*time.Minute))
+	})
+	for _, path := range []string{program.Path(), beside(program.Path())} {
+		b, _ := built(t)
+		p, addr := listening(t, b)
+		body, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Remove(path); err != nil {
+			t.Fatal(err)
+		}
+		// Three of its checks while the file is gone, the engine asked
+		// whether it is up all the while.
+		for window, ask := time.After(3*workersEvery), time.Tick(200*time.Millisecond); ; {
+			if code, _ := up(t, addr); code != http.StatusOK {
+				t.Fatalf("%s not there for a moment: the engine answers %d, want it up", path, code)
+			}
+			select {
+			case <-ask:
+				continue
+			case <-window:
+			}
+			break
+		}
+		next := path + ".new"
+		if err := os.WriteFile(next, body, 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(next, path); err != nil {
+			t.Fatal(err)
+		}
+		r := p.Wait()
+		if r.Code != replaced() || !strings.Contains(r.Stderr, "skein-engine: a program it runs was replaced: "+path+" was replaced at ") ||
+			!strings.Contains(r.Stderr, "it ends, and its login unit starts the new one") {
+			t.Errorf("%s replaced: code %d, want %d and its line:\n%s", path, r.Code, replaced(), r.Out())
+		}
 	}
 }

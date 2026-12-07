@@ -1,0 +1,3 @@
+kind: Added
+body: "- skein engine stop stops the Engine after showing the fleets and agents on the machine, and it stays stopped; skein engine restart stops and starts it. Both are a dry run without --apply, and an agent is refused."
+time: 2026-12-07T11:40:00.000000Z
