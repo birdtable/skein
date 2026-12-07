@@ -38,6 +38,6 @@ func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	if fl == nil {
 		return code
 	}
-	fl.WatchLog = o.Log
+	fl.WatchLog, fl.Rows = o.Log, workerRows(fl)
 	return watchFleet(ctx, fl)
 }
