@@ -308,6 +308,18 @@ CREATE TABLE fleet_orchestrator (
   FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 
+CREATE TABLE host_timers (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('wake', 'park_idle', 'ttl', 'deliver_retry', 'crash_pause', 'cut_off_hold')),
+  ref TEXT NOT NULL,
+  fires_at INTEGER NOT NULL,
+  set_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  PRIMARY KEY (project, machine, agent, kind, ref)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,

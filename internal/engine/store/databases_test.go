@@ -102,7 +102,7 @@ func allFacts(t *testing.T, s *Store) [][]string {
 }
 
 // A fleet's database holds the record's live tables of a fleet and its
-// events, and the machine's database the machine's live tables, each with the record's columns in its
+// events and messages, and the machine's database the machine's live tables, each with the record's columns in its
 // order, made once: a reopen makes nothing again and keeps the rows, and a
 // table's key is enforced. machine_room, keyed by machine and not by fleet,
 // and sends, which the record marks, are the machine's alone; neither database holds a table of the other's.
@@ -118,7 +118,7 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 	var fleets, machines []record.Table
 	for _, tb := range record.Tables() {
 		switch {
-		case tb.Name == "events": // a fact the Writer writes: the fleet's
+		case tb.Name == "events", tb.Name == "messages": // facts the Writer writes: the fleet's
 			fleets = append(fleets, tb)
 		case tb.Kind != record.Live:
 		case tb.Name == "machine_room", tb.Name == "sends":
@@ -127,8 +127,8 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 6 || len(machines) != 2 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 5 live ones with events, and machine_room and sends", len(fleets), len(machines))
+	if len(fleets) != 8 || len(machines) != 2 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 6 live ones with events and messages, and machine_room and sends", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")

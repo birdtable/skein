@@ -60,7 +60,7 @@ func scopeOf(t record.Table) scope {
 
 // written are the record's fact tables a fleet's database holds beside its
 // live tables: those the Writer has a write for.
-func written() []string { return []string{"events"} }
+func written() []string { return []string{"events", "messages"} }
 
 // liveTables are the CREATE TABLE statements of the record's live tables
 // (schema/record, kind live) of sc, and for a fleet of written's too, as schema/ddl renders them for DuckDB,
