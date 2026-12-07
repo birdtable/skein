@@ -7,6 +7,7 @@ package door
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -33,6 +34,9 @@ type Rows interface {
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
 	// GivenCopies keeps what the fleet's Host was last given (given.go).
 	spec.GivenCopies
+	// LedgerLines writes the chain of machine, every machine's where
+	// machine is "", to w as the ledger file holds its lines (ledger.go).
+	LedgerLines(ctx context.Context, machine string, w io.Writer) error
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
