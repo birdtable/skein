@@ -42,7 +42,7 @@ func LsRemote(ctx context.Context, repo, u string) access.Access {
 	}
 	v := gitrun.Verb{Name: "ls-remote", Args: append(words("ls-remote", "--"), gitrun.Slot(kind), gitrun.Word("HEAD")),
 		Max: maxRead, Writes: true, Transports: transports(), Login: true, Deadline: AccessTimeout}
-	_, err = loginWrite(ctx, AccessTimeout, os.TempDir(), v, loginEnv(), val)
+	_, err = loginWrite(ctx, AccessTimeout, os.TempDir(), v, loginEnv(ctx), val)
 	ex, exited := errors.AsType[*gitrun.Exited](err)
 	switch {
 	case errors.Is(err, context.DeadlineExceeded) && ctx.Err() == nil:

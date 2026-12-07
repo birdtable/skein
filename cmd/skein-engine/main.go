@@ -12,10 +12,12 @@
 // `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. When its own program or the skein beside it is replaced, as an
-// upgrade does, it ends so, not 0, and its login unit starts the new one,
-// whose workers run the new skein. Its databases are
-// DuckDB's, so a build without cgo refuses to start. A release carries it beside skein, built with cgo on each system's
+// again. A hook of an owned fleet may put a guard's question to it, which it
+// answers and records. When its own program or the skein beside it is
+// replaced, as an upgrade does, it ends so, not 0, and its login unit starts
+// the new one, whose workers run the new skein. Its databases are DuckDB's,
+// so a build without cgo refuses to start. A release carries it beside skein,
+// built with cgo on each system's
 // own runner (task release-engine); nothing stamps it with the release's
 // version.
 package main
@@ -132,6 +134,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
+		Beat:      door.Dir(d.State),
 		Record:    func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
@@ -140,6 +143,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Web:       web(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
+		Decide:    decide(getenv),
 		Machine:   spool.LocalMachine(),
 		State:     d.State,
 		Inbox:     inbox.Port{},

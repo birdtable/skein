@@ -8,9 +8,9 @@ package cmd
 import (
 	"context"
 	"errors"
-	"fmt"
 
 	"github.com/birdtable/skein/internal/app/ledgercheck"
+	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -32,8 +32,9 @@ type VerifyOptions struct {
 
 // Verify checks the fleet's ledger as skein-engine keeps it: a line a
 // machine, whole with its line count and head, or the line that breaks it.
-// Exits 0 when every chain holds, 1 when one breaks, and 4 when the Engine
-// could not be read.
+// Under each, every anchor and gap of the chain. Exits 0 when every chain
+// holds, 1 when one breaks or has lost a line it was anchored at, and 4 when
+// the Engine could not be read.
 func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	f, code := load(d, o.File)
 	if f == nil {
@@ -50,8 +51,13 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		return ending.As(ending.NotReady, ui.Die("%s's ledger could not be read from skein-engine: %v", f.Project, err))
 	}
 	rep := ledgercheck.Summary(f.Project, chains)
+	if anchoring.Door != nil {
+		if err := ledgercheck.Anchored(ctx, anchoring.Door(d.State), rep, chains); err != nil {
+			return ending.As(ending.NotReady, ui.Die("%s's anchors could not be read from skein-engine: %v", f.Project, err))
+		}
+	}
 	if !o.JSON {
-		sayChains(rep)
+		rep.Say(con.Info, con.Good, con.Bad, con.Attn)
 	} else if c := printJSON(rep); c != 0 {
 		return c
 	}
@@ -59,19 +65,4 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 		return ending.Code(ending.Failed)
 	}
 	return 0
-}
-
-// sayChains says each chain in rep: whole with its lines and head, or the
-// line that breaks it.
-func sayChains(rep ledgercheck.Report) {
-	if len(rep.Chains) == 0 {
-		con.Info("%s's ledger in skein-engine holds no line", rep.Project)
-	}
-	for _, c := range rep.Chains {
-		if b := c.Breaks; b != nil {
-			con.Info("%s", con.Bad(fmt.Sprintf("%s on %s: the chain breaks at line %d, seq %d: its %s does not hold", rep.Project, c.Machine, b.Line, b.Seq, b.Kind)))
-			continue
-		}
-		con.Info("%s", con.Good(fmt.Sprintf("%s on %s: %s, the chain whole, head %s", rep.Project, c.Machine, plural(c.Lines, "line", "lines"), shortHash(c.Head))))
-	}
 }

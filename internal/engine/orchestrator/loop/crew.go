@@ -42,6 +42,9 @@ type Crew struct {
 	// send and the rest plan without lifting one. PhaseRead is set once
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
+	// Handed is another's up applied here, by the Engine's worker: it lifts
+	// no hold, so a stop made since the hand-off stands.
+	Handed bool
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
 	Taken map[string]int
@@ -88,5 +91,7 @@ type Crew struct {
 // round's plan left it (QueueOf) and the round's timer, due after every.
 type RowSender interface {
 	Round(ctx context.Context, now time.Time, sights []spec.AgentSight) []error
+	// SentAs is the machine the rows are sent as.
+	SentAs() string
 	After(ctx context.Context, now time.Time, sights []spec.AgentSight, q spec.QueueRound, every time.Duration) []error
 }

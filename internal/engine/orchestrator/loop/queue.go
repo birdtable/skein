@@ -9,7 +9,7 @@ import (
 // each agent p's actions name, once, in their order, held back where an
 // action queues it or waits on it, started where one starts, resumes or
 // restarts it, and unread where p refused it; and whole where p read
-// Claude's list and everything else it reads.
+// the runtime's list and everything else it reads.
 func QueueOf(p plan.Plan) spec.QueueRound {
 	r := spec.QueueRound{Whole: p.Unread == "" && p.NoList == ""}
 	at := map[string]int{}

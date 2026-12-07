@@ -13,7 +13,9 @@ import (
 // agents path their read. Only the Engine chooses that folder: it writes
 // its socket's path to EngineSocketRecord, in the Engine's own folder of
 // skein's state folder (EngineSocketFolder), which every client reads.
+// EngineLockName is the engine's lock, in skein's state folder itself.
 const (
+	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
 	EngineSocketRecord     = "socket"
@@ -186,9 +188,12 @@ func AgentStates(a []AgentState) EngineAgents {
 }
 
 // EngineReads are the reads of a fleet's rows from skein-engine's socket.
-// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// AgentStates are the fleet project's agent_state rows, by agent, and
+// EventsOfKind its event rows of one kind, or of every kind when "", over a
+// span, oldest first. A socket
 // that does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned.
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
 }

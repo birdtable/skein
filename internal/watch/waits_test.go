@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -54,7 +53,7 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 	var posted []note
 	now := asked.Add(10 * time.Minute)
 	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
-		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
 			posted = append(posted, note{to, n.Text})
 			return nil
 		}}
@@ -151,7 +150,7 @@ func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 	f := waitFinding(w, spec.CIRun{ID: "77", SHA: "abc", Status: "completed", Conclusion: "failure", Ended: at.Add(time.Minute)})
 	fail, now := true, at
 	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
-		Post: func(paths.Dirs, string, string, inbox.Note) error {
+		Post: func(paths.Dirs, string, string, spec.InboxNote) error {
 			if fail {
 				return errors.New("disk full")
 			}

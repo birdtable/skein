@@ -32,7 +32,43 @@ type rowsKeeper struct {
 	// once they are sent.
 	ledger []string
 	cut    error
-	events []spec.EngineEvent
+	// head is every machine's chain head; anchors are the rows put.
+	head    spec.Head
+	anchors []spec.AnchorRow
+	events  []spec.EngineEvent
+}
+
+// AnchorState is head and the newest row of machine.
+func (k *rowsKeeper) AnchorState(_ context.Context, machine string) (spec.AnchorState, error) {
+	out := spec.AnchorState{Head: k.head}
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out.Last = &a
+		}
+	}
+	return out, nil
+}
+
+// PutAnchor keeps row, refusing one with no kind as the store does.
+func (k *rowsKeeper) PutAnchor(_ context.Context, row spec.AnchorRow) error {
+	if row.Kind == "" {
+		return fmt.Errorf("no kind: %w", spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.anchors = append(k.anchors, row)
+	return nil
+}
+
+// Anchors are machine's rows.
+func (k *rowsKeeper) Anchors(_ context.Context, machine string) ([]spec.AnchorRow, error) {
+	var out []spec.AnchorRow
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.
@@ -90,6 +126,11 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 	a.Seen = at
 	k.rows[agent+"@"+machine] = a
 	return nil
+}
+
+func (k *rowsKeeper) EventsOfKind(_ context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	return []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: from, Project: project, Agent: "hub", Kind: kind, Src: "hook",
+		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -190,5 +231,40 @@ func TestNoEngineTakesNoRows(t *testing.T) {
 	}
 	if _, err := c.AgentStates(t.Context(), "acme"); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("AgentStates with no engine: %v, want ErrEngineDown", err)
+	}
+}
+
+// The client reads a fleet's event rows of one kind over a span from the
+// engine's socket; a fleet it does not own is ErrEngineNotOwned.
+//
+// What it costs when this fails: status and report ask for another kind or
+// span, or read a fleet that is not the engine's as one with no refusals.
+func TestTheClientReadsAFleetsEventsOfAKind(t *testing.T) {
+	t.Parallel()
+	state := testkit.ShortDir(t)
+	d, err := door.Open(t.Context(), door.Dir(state), &rowsKeeper{rows: map[string]spec.AgentState{}})
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
+	c := AtSocket(state)
+	from := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+
+	got, err := c.EventsOfKind(t.Context(), "acme", "guard.decision", from, from.Add(time.Hour))
+	if err != nil || len(got) != 1 || got[0].Kind != "guard.decision" || got[0].Project != "acme" || !got[0].TS.Equal(from) ||
+		got[0].Str("asked") != "2026-12-07T10:00:00Z" {
+		t.Errorf("EventsOfKind: %+v %v, want the row the keeper holds of the kind and span asked", got, err)
+	}
+	if _, err := c.EventsOfKind(t.Context(), "other", "guard.decision", from, from); !errors.Is(err, spec.ErrEngineNotOwned) {
+		t.Errorf("EventsOfKind of a fleet not owned: %v, want ErrEngineNotOwned", err)
 	}
 }
