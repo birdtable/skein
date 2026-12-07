@@ -6,7 +6,8 @@ package record
 // milliseconds. A column that may be unread is nullable: NULL is unread,
 // never 0. compactions and failures are today's tables
 // (internal/index/sql.go) plus step_id and run_id; events gains its
-// fields, which today's index drops, and messages its sender, its channel,
+// fields, which today's index drops, and its own id as the key, so the same
+// event sent twice is one row and an event no file said has no source; and messages its sender, its channel,
 // its answer and its hold.
 
 // eventsFlagOff is these tables' default for a 0-or-1 flag.
@@ -19,11 +20,12 @@ var eventsFlagOff = "0"
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "events", Kind: Fact, PrimaryKey: []string{"source_id", "at_offset"},
+		Name: "events", Kind: Fact, PrimaryKey: []string{"id"},
 		Note: "one hook or custom event; today's events, with its fields kept",
 		Columns: []Column{
-			{Name: "source_id", Type: Integer},
-			{Name: "at_offset", Type: Integer},
+			{Name: "id", Type: Text, Note: "the event's own id, given by its writer"},
+			{Name: "source_id", Type: Integer, Nullable: true, Note: "NULL for an event no file said"},
+			{Name: "at_offset", Type: Integer, Nullable: true, Note: "NULL for an event no file said"},
 			{Name: "at", Type: Time},
 			{Name: "session_id", Type: Text, Nullable: true, Note: "NULL for an event no session wrote, a reconcile's"},
 			{Name: "step_id", Type: Text, Nullable: true},
@@ -37,6 +39,16 @@ func init() {
 			{Name: "fields", Type: JSON, Nullable: true, Check: "length(fields) <= 8192",
 				Note: "at most 8 KiB"},
 			{Name: "config_version_id", Type: Text, Nullable: true},
+			{Name: "machine", Type: Text, Nullable: true, Note: "the machine that wrote it"},
+			{Name: "cwd", Type: Text, Nullable: true},
+			{Name: "start_id", Type: Text, Nullable: true},
+			{Name: "instance_of", Type: Text, Nullable: true, Note: "the kind the agent is an instance of"},
+			{Name: "runtime", Type: Text, Nullable: true},
+			{Name: "runtime_version", Type: Text, Nullable: true},
+			{Name: "pid", Type: Integer, Nullable: true, Note: "the session's process"},
+			{Name: "pid_start", Type: Text, Nullable: true},
+			{Name: "data_digest", Type: Text, Nullable: true, Note: "the sha256 of data too large for fields"},
+			{Name: "data_bytes", Type: Integer, Nullable: true, Check: "data_bytes >= 0"},
 		},
 	})
 	Register(Table{

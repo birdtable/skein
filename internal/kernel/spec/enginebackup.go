@@ -1,6 +1,9 @@
 package spec
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // EngineBackupPath is the socket's call that backs the Engine's databases
 // up into a folder.
@@ -17,13 +20,16 @@ type EngineBackup struct {
 
 // A DatabaseBackup is one database's backup: the database, "machine" or
 // "fleet-<name>", and the file it was written to, or why there is none.
+// Where it answers what a folder holds, Path is the newest backup there and
+// Taken when it was taken, both zero for none.
 type DatabaseBackup struct {
-	Database string `json:"database"`
-	Path     string `json:"path,omitempty"`
-	Error    string `json:"error,omitempty"`
+	Database string    `json:"database"`
+	Path     string    `json:"path,omitempty"`
+	Error    string    `json:"error,omitempty"`
+	Taken    time.Time `json:"taken,omitzero"`
 }
 
-// EngineBackedUp answers a backup: one entry for each database the engine
+// EngineBackedUp answers a backup, and the question of what a folder holds: one entry for each database the engine
 // holds, the machine's first and then the fleets' by name.
 type EngineBackedUp struct {
 	Contract int              `json:"contract"`
@@ -34,8 +40,19 @@ type EngineBackedUp struct {
 // socket asks for it: Held is the fleets it owns, whose databases a backup
 // holds beside the machine's, and Backup makes one of each. A database that
 // could not be backed up is its entry's Error, and the others are made all
-// the same. A socket that does not answer is ErrEngineDown.
+// the same. Last writes nothing: it is each database's newest backup in
+// folder. A socket that does not answer is ErrEngineDown.
 type EngineBackups interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
 	Held(ctx context.Context) (EngineFleets, error)
 	Backup(ctx context.Context, folder string, keep int) ([]DatabaseBackup, error)
+	Last(ctx context.Context, folder string) ([]DatabaseBackup, error)
+}
+
+// BackupSchedule is the machine's standing backup: into To, each database
+// again once its newest is Every old, the newest Keep of each kept. An Every
+// of 0 is no schedule.
+type BackupSchedule struct {
+	To    string
+	Every time.Duration
+	Keep  int
 }

@@ -107,6 +107,17 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
 	}
+	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
+	if err := c.PutOrchestrator(t.Context(), o); err != nil {
+		t.Fatalf("PutOrchestrator: %v", err)
+	}
+	if len(k.orch) != 1 || k.orch[0].Project != o.Project || k.orch[0].Place != o.Place || k.orch[0].Machine != o.Machine || !k.orch[0].Since.Equal(o.Since) || k.orch[0].Protocol != o.Protocol {
+		t.Errorf("the engine holds the Orchestrator %+v, want %+v", k.orch, o)
+	}
+	o.Place = "moon"
+	if err := c.PutOrchestrator(t.Context(), o); !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), "moon") {
+		t.Errorf("PutOrchestrator of a place the record refuses: %v, want ErrRefusedRow in the engine's words", err)
+	}
 }
 
 // With no engine at the socket, a fleet's rows are ErrEngineDown.

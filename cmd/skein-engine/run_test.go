@@ -98,6 +98,16 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 		t.Errorf("an argument: %d %q", code, refused.String())
 	}
 
+	// A schedule in the machine file, so the engine backs up as it starts.
+	standing := filepath.Join(home, "standing")
+	conf := filepath.Join(home, ".config", "skein")
+	if err := os.MkdirAll(conf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), []byte("[backup]\nto = \"~/standing\"\nevery = \"24h\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
@@ -160,6 +170,26 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 	for _, b := range made {
 		if fi, err := os.Stat(b.Path); b.Error != "" || err != nil || fi.Size() == 0 || filepath.Dir(b.Path) != into {
 			t.Errorf("%s: %+v, %v", b.Database, b, err)
+		}
+	}
+	// And the socket says the folder holds those.
+	last, err := engineclient.New(addr, engineclient.Dial{}).Last(ctx, into)
+	if err != nil || len(last) != len(made) {
+		t.Fatalf("the newest backups: %+v, %v", last, err)
+	}
+	for i, b := range last {
+		if b.Path != made[i].Path || b.Taken.IsZero() || b.Error != "" {
+			t.Errorf("%s: newest %+v, made %+v", b.Database, b, made[i])
+		}
+	}
+	for limit, poll := time.After(10*time.Second), time.Tick(20*time.Millisecond); ; {
+		if found, err := filepath.Glob(filepath.Join(standing, "machine-*Z.duckdb")); err == nil && len(found) > 0 {
+			break
+		}
+		select {
+		case <-poll:
+		case <-limit:
+			t.Fatalf("no scheduled backup of the machine's database within 10 s: %q", said.String())
 		}
 	}
 	cancel()

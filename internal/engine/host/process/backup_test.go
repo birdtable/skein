@@ -34,6 +34,8 @@ func (c copies) Copy(_ context.Context, _ io.Closer, folder, name string, _ int)
 	return folder + "/" + name, nil
 }
 
+func (copies) Last(string, string) (string, time.Time, error) { return "", time.Time{}, nil }
+
 // backed is a keeper owning each fleet named, its databases opened by o.
 func backed(t *testing.T, o *opened, c Copier, names ...string) *Fleets {
 	t.Helper()
