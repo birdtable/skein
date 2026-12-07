@@ -80,7 +80,7 @@ func TestARoundsEndLetsTheLockGoFirst(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	var said lines
 	round := Lock(t.Context(), d, "acme", said.say, said.say)
-	End(round, d, "acme", Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}), func(string) string { return "" }, said.say)
+	End(round, d, "acme", Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}), map[string]int{}, func(string) string { return "" }, said.say)
 	l, _, ok := Within(t.Context(), d, "acme", 0, said.say)
 	if !ok || l == nil {
 		t.Errorf("the lock was still held after the round ended")
