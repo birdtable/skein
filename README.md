@@ -227,6 +227,7 @@ terminal and it offers them.
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein version` | this build |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
+| `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](docs/ledger-chain.md)) |
 
 **Exit codes** follow `sysexits`, so a script can tell a refusal from a blind spot:
 
