@@ -31,6 +31,10 @@ type Rows interface {
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
+	// The starts the Host holds, and the Orchestrator's queue rows of them
+	// (hostqueue.go).
+	spec.HostQueue
+	spec.HeldQueue
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.

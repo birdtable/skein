@@ -555,7 +555,7 @@ CREATE TABLE queue (
   work_item TEXT,
   machine TEXT,
   not_before INTEGER,
-  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at INTEGER NOT NULL,
   PRIMARY KEY (project, seq),

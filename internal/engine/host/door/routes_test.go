@@ -61,6 +61,8 @@ type fleetRows struct {
 	put  map[string]spec.AgentState
 	seen []string
 	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	held []spec.HostQueued   // the starts held, in the order written
+	said []string            // each queue row held or done, in order
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
