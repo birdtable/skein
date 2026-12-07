@@ -48,24 +48,19 @@ const crashFile = "watch.crash.log"
 // and remove it.
 func oldLabel(project string) string { return launchd().Label(project) }
 
-// watchHere is whether up --apply --watch runs project's watch in this
-// process: with --foreground, as the Engine's worker, or where no login
-// service runs the Engine. Otherwise it hands the fleet to the Engine and
-// returns.
-func watchHere(foreground bool, project string) bool {
-	return foreground || !launchdHere || underService(project)
-}
-
-// loadWatch is up --apply --watch from a person or an agent: the project's
-// own unit from before the Engine removed, the fleet handed to the Engine,
-// and the Engine's one unit installed through the host. A unit that
-// changed replaces the one the host holds; the label taken from another
-// file, as a plist made by hand, is removed first; an unchanged one is
-// left, and run again when the binary is newer than the watch it runs or
-// it does not run.
+// loadWatch is up --apply --watch from a person or an agent (watchReady
+// refuses it first): the project's own unit from before the Engine
+// removed, the fleet handed to the Engine, and the Engine's one unit
+// installed. A unit that changed replaces the one the host holds; the
+// label taken from another file, as a plist made by hand, is removed
+// first; an unchanged one is left, and run again when the binary is newer
+// than the watch it runs or it does not run.
 func loadWatch(ctx context.Context, fl *crew, this bool) int {
-	if code := watchBinary(fl.Dirs, this); code != 0 {
+	if code := watchReady(fl.Dirs, this); code != 0 {
 		return code
+	}
+	if !launchdHere {
+		return handHere(ctx, fl)
 	}
 	project := fl.Roster.Project
 	list, err := fleets(fl.Dirs)
@@ -166,7 +161,7 @@ func Down(d paths.Dirs, o DownOptions) int { //nolint:gocognit // one plan of up
 		return code
 	}
 	if !launchdHere {
-		return ui.End(ui.Done("no login service runs a watch here: stop the watch where it runs"))
+		return downHere(d, t.Formation.Project)
 	}
 	project := t.Formation.Project
 	ctx := context.Background()
@@ -259,7 +254,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	}
 	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.PID != 0 {
 		doc.Program = resolved(prog)
-		doc.Installed, doc.From = installedSkein(d)
+		doc.Installed, doc.From = installedEngine(d)
 	}
 	return doc.Warnings()
 }

@@ -52,8 +52,8 @@ var (
 	Report   = "report"   // the morning report: what needs you, what E2E proved, the night's failures
 	Proven   = "proven"   // whether E2E's run log says make verify ran on a tree: the pre-push hook asks it
 	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call (#3586)
-	Engine   = "engine"   //nolint:gochecknoglobals // hidden for now: the Engine, one per user, which the login unit runs as engine run
-	Serve    = "run"      //nolint:gochecknoglobals // engine run: the Engine in the foreground, as its login unit runs it
+	Engine   = "engine"   //nolint:gochecknoglobals // hidden for now: the Engine, one per user; the login unit runs skein-engine
+	Serve    = "run"      //nolint:gochecknoglobals // engine run: the Engine inside skein, in the foreground, by hand
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
 )
 

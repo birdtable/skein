@@ -6,15 +6,18 @@ import (
 	"os"
 	"path/filepath"
 	goruntime "runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // onlyTheFake fails t before anything runs unless launchctl is the fake
@@ -33,6 +36,16 @@ func onlyTheFake(t *testing.T) {
 	// the plist goes to ~/Library/LaunchAgents, the one folder
 	// go-proc/service writes it to: a home of the test's own
 	t.Setenv("HOME", t.TempDir())
+}
+
+// runsAs makes bin the skein this process runs as, with the Engine's
+// program beside it, as a release puts the two.
+func runsAs(t *testing.T, bin string) {
+	t.Helper()
+	swap(t, &skeinPath, func() string { return bin })
+	if err := os.WriteFile(engine.Beside(bin), []byte("#!/bin/sh\nexit 0\n"), 0o700); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // launchctlCalls is every call the fake launchctl was given, in order.
@@ -84,7 +97,7 @@ func handed(t *testing.T) []spec.Fleet {
 }
 
 // up --apply --watch hands its fleet to the Engine and writes the Engine's
-// one launchd agent, the installed skein's engine run with this shell's
+// one launchd agent, the skein-engine beside the installed skein, with this shell's
 // PATH and HOME, loads it and returns; again, unchanged, it touches
 // nothing; a plist that changed is booted out and loaded again; a binary
 // newer than the running watch runs the Engine again; the project's own
@@ -101,11 +114,11 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
-	bin := filepath.Join(t.TempDir(), "skein")
+	bin := filepath.Join(isolate.TempDir(t), "skein")
 	if err := os.WriteFile(bin, []byte("old"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	// a tmux and a claude of the test's own, found before the host's, so
 	// the PATH is the same on every machine (/usr/bin holds tmux on Linux)
 	tools := t.TempDir()
@@ -116,9 +129,8 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	}
 	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
 	t.Setenv("AWS_PROFILE", "a-profile")
-	tmp := os.Getenv("TMPDIR") // the test's own, as testkit.Main gives it
-	if tmp == "" {
-		t.Fatal("the test has no TMPDIR, which the Engine's unit carries")
+	if os.Getenv("TMPDIR") == "" { // the test's own, as testkit.Main gives it
+		t.Fatal("the test has no TMPDIR, which this shell's unit must not carry")
 	}
 	dryRun(t, false)
 	plist, _ := launchd().UnitFile("dev.skein.engine")
@@ -143,11 +155,15 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	up("hand acme to the Engine", "write", "load dev.skein.engine", "runs in the Engine's worker under launchd")
 	st := envDirs(t).State
 	home, _ := os.UserHomeDir()
-	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+bin+"</string>\n\t\t<string>engine</string>\n\t\t<string>run</string>\n\t</array>",
+	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string>\n\t</array>",
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
 		"<key>StandardErrorPath</key>\n\t<string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
-		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":/usr/bin:",
-		"<key>TMPDIR</key>\n\t\t<string>"+tmp+"</string>") // where the Engine's socket is when no run folder is
+		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":/usr/bin:")
+	// no TMPDIR of the shell that ran up, an agent's own among them, which
+	// prune may empty: launchd's own is the Engine's
+	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
+		t.Errorf("the Engine's unit carries the caller's TMPDIR (%v):\n%s", err, b)
+	}
 	if got := strings.Join(launchctlCalls(t), " "); got != "print print print print bootstrap print" {
 		t.Errorf("launchctl calls: %s", got)
 	}
@@ -267,7 +283,7 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
 	bin := aBinary(t)
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
 	dryRun(t, false)
 	for _, label := range []string{"dev.skein.acme", "dev.skein.stray"} {
@@ -319,44 +335,128 @@ func TestSetupMovesTheUnitsFromBeforeTheEngine(t *testing.T) { //nolint:parallel
 	}
 }
 
-// #138: the watch launchd runs is the watch, and so is --foreground's and
-// any where launchd runs none; an agent written before --foreground was on
-// its line, run by the new binary, does not load itself again, which would
-// boot out the process doing it.
-func TestTheWatchLaunchdRunsDoesNotLoadItself(t *testing.T) {
-	newProject(t, fmt.Sprintf(twoAgents, 2))
+// setup moves an Engine unit that runs skein's engine run to the Engine's
+// program beside skein, written again and loaded again; its dry run says
+// so and changes nothing, and a unit that runs it already is left alone.
+// Where skein-engine is not beside skein, as after go install, setup says
+// so by name and leaves the unit as it is, and up --apply --watch is
+// refused by name before it hands anything over.
+//
+// What it costs when this fails: an upgraded machine's login unit runs
+// the Engine inside skein while skein-engine sits unused beside it, or a
+// unit is pointed at a program that is not there and dies at every login.
+func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere, skeinPath and con.DryRun()
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
-	if watchHere(false, "acme") {
-		t.Error("a person's up --apply --watch runs the watch itself")
+	bin := aBinary(t)
+	runsAs(t, bin)
+	swap(t, &installedSkein, func(paths.Dirs) (string, string) { return bin, "the test" })
+	st := envDirs(t).State
+	old := spec.ServiceUnit{Label: "dev.skein.engine", Skein: bin, Dir: filepath.Join(st, "engine"), Log: filepath.Join(st, "engine", "engine.log"),
+		Args: []string{"engine", "run"}, Env: map[string]string{"HOME": os.Getenv("HOME")}}
+	if err := launchd().Install(t.Context(), old); err != nil {
+		t.Fatal(err)
 	}
-	if !watchHere(true, "acme") {
-		t.Error("--foreground does not run the watch here")
+	plist, _ := launchd().UnitFile("dev.skein.engine")
+	program := engine.Beside(bin)
+
+	dryRun(t, true)
+	out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	if flat := strings.Join(strings.Fields(out), " "); !strings.Contains(flat, "would write "+plist+" runs "+program+", the Engine's program beside skein") {
+		t.Errorf("setup's dry run does not say the move:\n%s", out)
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.other")
-	if watchHere(false, "acme") {
-		t.Error("another project's launchd job runs this project's watch")
+	plistHas(t, plist, "<string>"+bin+"</string>\n\t\t<string>engine</string>\n\t\t<string>run</string>")
+
+	con.SetDryRun(false)
+	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	plistHas(t, plist, "<string>"+program+"</string>\n\t</array>")
+	if b, _ := os.ReadFile(plist); strings.Contains(string(b), "<string>run</string>") {
+		t.Errorf("setup left the Engine's unit running engine run:\n%s\n%s", b, out)
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.acme")
-	if !watchHere(false, "acme") {
-		t.Error("launchd's own watch loads itself again")
+	if j, _ := launchd().State(t.Context(), "dev.skein.engine"); !j.Installed {
+		t.Error("setup did not load the Engine's unit again")
 	}
-	t.Setenv("XPC_SERVICE_NAME", "dev.skein.engine")
-	if watchHere(false, "acme") {
-		t.Error("the Engine's own process runs a fleet's watch")
+	calls := len(launchctlCalls(t))
+	if out, _ := capture(t, func() int { return Setup(SetupOptions{File: p.file}) }); strings.Contains(out, "dev.skein.engine") && strings.Contains(out, "write") {
+		t.Errorf("setup moved a unit that runs skein-engine already:\n%s", out)
 	}
-	t.Setenv(engineFleetVar, "other")
-	if watchHere(false, "acme") {
-		t.Error("another fleet's worker runs this project's watch")
+	if got := launchctlCalls(t)[calls:]; slices.Contains(got, "bootstrap") {
+		t.Errorf("setup loaded an unchanged Engine unit again: %v", got)
 	}
-	launchdHere = false
-	if !watchHere(false, "acme") {
-		t.Error("where launchd runs no watch, up --apply --watch runs none")
+
+	if err := os.Remove(program); err != nil {
+		t.Fatal(err)
 	}
-	launchdHere = true
-	t.Setenv(engineFleetVar, "acme")
-	if !watchHere(false, "acme") {
-		t.Error("the Engine's worker hands its own fleet to the Engine again")
+	moved, _ := os.ReadFile(plist)
+	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
+	flat := strings.Join(strings.Fields(out), " ")
+	if !strings.Contains(flat, "skein-engine is not at "+program+", beside this skein") || !strings.Contains(flat, "go install gives skein alone") ||
+		!strings.Contains(flat, "dev.skein.engine is left as it is") {
+		t.Errorf("setup with no skein-engine beside skein:\n%s", out)
+	}
+	if b, _ := os.ReadFile(plist); string(b) != string(moved) {
+		t.Errorf("setup changed the Engine's unit with no skein-engine to run:\n%s", b)
+	}
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if flat := strings.Join(strings.Fields(out), " "); code != ending.Code(ending.NotReady) || !strings.Contains(flat, "skein-engine is not at "+program) || len(handed(t)) != 0 {
+		t.Errorf("up --apply --watch with no skein-engine: exit %d, the list %v\n%s", code, handed(t), out)
+	}
+	dryRun(t, true)
+	if out, _ := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); !strings.Contains(strings.Join(strings.Fields(out), " "), "--apply would refuse: the Engine's program is not beside skein: skein-engine is not at "+program) {
+		t.Errorf("up --watch's dry run with no skein-engine:\n%s", out)
+	}
+}
+
+// up --apply --watch starts no watch in its own process: --foreground is
+// refused, naming the Engine's worker's line, and so is a flag the
+// worker's rounds can't carry; where no login service runs the Engine, the
+// fleet is handed to its list, a dry run and --apply name skein-engine, no
+// watch lock is taken, and down takes the fleet back.
+//
+// What it costs when this fails: a terminal's up runs a second watch
+// beside the Engine's worker, or a fleet handed over where no login service
+// runs can't be taken back.
+func TestUpStartsNoWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial: it swaps launchdHere and takes the process's streams
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	// no login service, for the whole case: an up that went wrong reaches
+	// the Engine's list, never the machine's launchctl
+	swap(t, &launchdHere, false)
+	bin := filepath.Join(isolate.TempDir(t), "skein")
+	runsAs(t, bin)
+	dryRun(t, false)
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true, Foreground: true}) })
+	if code != ending.Code(ending.Usage) || !strings.Contains(out, "up starts none") || !strings.Contains(out, "engine worker --apply --fleet") {
+		t.Errorf("up --apply --watch --foreground, exit %d:\n%s", code, out)
+	}
+	for _, o := range []PlanOptions{{PastLimit: true}, {Account: "work"}, {Log: "/tmp/watch.log"}} {
+		o.File, o.Watch = p.file, true
+		out, code := capture(t, func() int { return Up(envDirs(t), o) })
+		if code != ending.Code(ending.Usage) || !strings.Contains(out, "the Engine's worker takes no flags") {
+			t.Errorf("%s with --watch, exit %d:\n%s", watchFlag(o), code, out)
+		}
+	}
+
+	dryRun(t, true)
+	out, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if !strings.Contains(out, "no login service runs here") || !strings.Contains(out, engine.Beside(bin)+" in a terminal") || len(handed(t)) != 0 {
+		t.Errorf("the dry run where no login service runs: listed %v\n%s", handed(t), out)
+	}
+	dryRun(t, false)
+	out, code = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) })
+	if got := handed(t); code != 0 || len(got) != 1 || got[0].Name != "acme" || !strings.Contains(strings.Join(strings.Fields(out), " "), engine.Beside(bin)+" in a terminal runs every fleet handed to it") {
+		t.Errorf("up --apply --watch where no login service runs, exit %d, listed %v:\n%s", code, got, out)
+	}
+	if _, held := watching(envDirs(t), "acme"); held {
+		t.Error("up --apply --watch took the watch lock: it ran a watch")
+	}
+	dryRun(t, true)
+	if out, _ := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); !strings.Contains(out, "acme off the Engine") || !strings.Contains(out, "dry run, nothing taken off") || len(handed(t)) != 1 {
+		t.Errorf("down's dry run: listed %v\n%s", handed(t), out)
+	}
+	dryRun(t, false)
+	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || len(handed(t)) != 0 {
+		t.Errorf("down --apply, exit %d, listed %v:\n%s", code, handed(t), out)
 	}
 }
 
@@ -390,7 +490,7 @@ func TestACandidateRefusesToLoadTheWatch(t *testing.T) {
 	}
 	installed, candidate := filepath.Join(dirs["installed"], "skein"), filepath.Join(dirs["candidate"], "skein")
 	t.Setenv("PATH", dirs["installed"]+":/usr/bin:/bin")
-	swap(t, &skeinPath, func() string { return candidate })
+	runsAs(t, candidate)
 	plist, _ := launchd().UnitFile("dev.skein.engine")
 
 	// the dry run says the refusal before a person applies it
@@ -418,8 +518,8 @@ func TestACandidateRefusesToLoadTheWatch(t *testing.T) {
 	if code != 0 || !strings.Contains(flat, "the watch runs this binary, "+candidate+", not the installed skein "+installed) {
 		t.Fatalf("--watch-binary=this: exit %d\n%s", code, out)
 	}
-	plistHas(t, plist, "<string>"+candidate+"</string>")
-	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "runs "+candidate+", not the installed skein "+installed) {
+	plistHas(t, plist, "<string>"+engine.Beside(candidate)+"</string>")
+	if w := strings.Join(watchWarnings(context.Background(), envDirs(t), p.file), "\n"); !strings.Contains(w, "runs "+engine.Beside(candidate)+", not "+engine.Beside(installed)+" beside the installed skein") {
 		t.Errorf("doctor: %s", w)
 	}
 }
@@ -438,11 +538,11 @@ func TestAWatchRefusedByCodeSigningIsKickstartedOnceMore(t *testing.T) {
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
 	dryRun(t, false)
-	bin := filepath.Join(t.TempDir(), "skein")
+	bin := filepath.Join(isolate.TempDir(t), "skein")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
 		t.Fatal(err)
 	}
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != 0 {
 		t.Fatalf("load: %d", code)
@@ -490,11 +590,11 @@ func TestARunningWatchWithAnOldRefusalIsLeftAlone(t *testing.T) {
 	swap(t, &launchdHere, true)
 	onlyTheFake(t)
 	dryRun(t, false)
-	bin := filepath.Join(t.TempDir(), "skein")
+	bin := filepath.Join(isolate.TempDir(t), "skein")
 	if err := os.WriteFile(bin, []byte("#!/bin/sh\n"), 0o700); err != nil { //nolint:gosec // an executable stand-in
 		t.Fatal(err)
 	}
-	swap(t, &skeinPath, func() string { return bin })
+	runsAs(t, bin)
 	t.Setenv("PATH", "/usr/bin:/bin")
 	if _, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Watch: true}) }); code != 0 {
 		t.Fatalf("load: %d", code)

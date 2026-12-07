@@ -6,12 +6,16 @@ import (
 	"time"
 )
 
-// Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's sockets folder (the run folder, else this account's temp folder
-// for skein), and the paths of the calls it answers.
+// Where skein-engine's socket is, in the folder EngineSocketFolder of the
+// sockets folder the Engine chose (the run folder, else its own temp folder
+// for skein), and the paths of the calls it answers. Only the Engine
+// chooses that folder: it writes its socket's path to EngineSocketRecord,
+// in the Engine's own folder of skein's state folder (EngineSocketFolder),
+// which every client reads.
 const (
 	EngineSocketFolder = "engine"
 	EngineSocketName   = "engine.sock"
+	EngineSocketRecord = "socket"
 	EngineUpPath       = "/up"
 	EngineFleetsPath   = "/fleets"
 	EngineOwnPath      = "/own"

@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/birdtable/go-files/trust"
+	filewrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-socket/peer"
 
@@ -39,6 +40,31 @@ var ErrNotHere = fmt.Errorf("skein-engine's socket is a Unix socket, which this 
 
 // Dir is the socket's folder under skein's sockets folder sockets.
 func Dir(sockets string) string { return filepath.Join(sockets, Folder) }
+
+// RecordFile is the file in skein's state folder state that holds the
+// socket's path, where every client reads it: the Engine alone chose the
+// folder, from its own environment, which a client's need not share.
+func RecordFile(state string) string {
+	return filepath.Join(state, Folder, spec.EngineSocketRecord)
+}
+
+// Record writes the socket's path addr to RecordFile(state), 0600, in a
+// folder made private where it is not there and refused where another
+// account may enter it, so no other account can point a client elsewhere.
+func Record(state, addr string) error {
+	file := RecordFile(state)
+	root, err := trust.MkdirPrivate(filepath.Dir(file), trust.Who{})
+	if err != nil {
+		return fmt.Errorf("the folder of skein-engine's socket record %s: %w", filepath.Dir(file), err)
+	}
+	if err := root.Close(); err != nil {
+		return err
+	}
+	if err := filewrite.File(file, []byte(addr+"\n"), filewrite.Mode(Mode)); err != nil {
+		return fmt.Errorf("skein-engine's socket record %s: %w", file, err)
+	}
+	return nil
+}
 
 // A Door is the listening socket and the Keeper its calls reach.
 type Door struct {

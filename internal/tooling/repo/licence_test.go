@@ -17,7 +17,7 @@ const apacheText = "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc52
 
 // archiveFile is one entry of .goreleaser.yaml's archive files, each `{src: NAME, info: ...}`
 // on a line of its own, so that its time is the commit's (#3574).
-var archiveFile = regexp.MustCompile(`(?m)^[ \t]+- \{src: ([^,}]+)`)
+var archiveFile = regexp.MustCompile(`(?m)^[ \t]+- \{src: ('[^']*'|"[^"]*"|[^,}]+)`)
 
 // archiveFiles is the files .goreleaser.yaml's archives carry, in order, from its archives block.
 func archiveFiles(goreleaser []byte) []string {

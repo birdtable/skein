@@ -238,16 +238,14 @@ const watchThis = "this"
 // dryWatch is up --watch without --apply: what --apply would write, and the
 // refusal it would make, then the refusal of the dry run itself.
 func dryWatch(d paths.Dirs, o PlanOptions) int {
-	if !watchHere(o.Foreground, "") {
-		con.Info("%s", con.Note("--apply hands the fleet to the Engine and writes its "+watchUnitName()+": "+configHomeLine(launchdEnv(d))))
-		if why := watchRefusal(d); why != "" && o.WatchBinary != watchThis {
-			con.Info("%s", con.Attn("--apply would refuse: "+why))
-		}
+	sayHand(d)
+	if why := watchRefusal(d); launchdHere && why != "" && o.WatchBinary != watchThis {
+		con.Info("%s", con.Attn("--apply would refuse: "+why))
 	}
 	return ending.As(ending.Usage, ui.Die("--watch applies each round, so it needs --apply"))
 }
 
-// watchFlag is the flag of up the login service's watch cannot carry, "" for none.
+// watchFlag is the flag of up the Engine's worker cannot carry, "" for none.
 func watchFlag(o PlanOptions) string {
 	switch {
 	case o.PastLimit:

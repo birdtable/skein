@@ -1,23 +1,34 @@
 // Package process is skein-engine's life: it opens the machine's
-// database, opens the engine's door, says where it listens, answers until
-// it is told to stop, and stops cleanly, the socket removed and every
-// database closed. Fleets, the fleets it owns, are held in memory, so a new
-// process owns none, and each fleet it owns has its database open.
+// database, owns again the fleets its list names, opens the engine's door,
+// says where it listens, runs a worker for each fleet it owns, follows the
+// list at each of the workers' readings, owning a fleet put on it and
+// letting go one taken off, answers until it is told to stop, and stops
+// cleanly, every worker ended, the socket removed and every database
+// closed. Each fleet it owns has its database open and a worker of its
+// own, so a fault in one fleet's worker ends no other.
 package process
 
 import (
 	"context"
 	"errors"
 	"fmt"
+	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Config is what the program hands in.
 type Config struct {
-	// Folder is the socket's folder, absolute: door.Dir of the state folder.
+	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
+	// folder.
 	Folder string
+	// Record, when not nil, writes the socket's path where clients read it
+	// (door.Record); one that fails closes the door, and the engine does
+	// not start, since no client could find it.
+	Record func(addr string) error
 	// Listening, when not nil, is told the socket's path once it answers.
 	Listening func(addr string)
 	// Now is the clock a fleet is owned from; time.Now when nil.
@@ -25,14 +36,31 @@ type Config struct {
 	// Databases opens the machine's database and each owned fleet's; nil
 	// opens none.
 	Databases Databases
+	// List keeps the fleets owned, so a new process owns them again: Own
+	// puts a fleet on it and LetGo takes it off. nil keeps none.
+	List spec.FleetList
+	// Workers is how each owned fleet's worker runs: its program, line,
+	// environment, log and pauses. Its Fleets is the engine's own, the
+	// fleets it owns, matched to List at each of its readings, so a fleet
+	// put on the list is owned and one taken off is let go. An empty
+	// Program runs no worker.
+	Workers spec.Workers
+	// Say, when not nil, is told each fleet the list names that could not
+	// be owned, each one owned or let go as the list changes, and a list
+	// that can't be read.
+	Say func(format string, a ...any)
 }
 
-// Run opens the machine's database, then the door in c.Folder, and answers
-// on it until ctx ends; then it closes the door, each owned fleet's
-// database and the machine's. It returns nil after a clean stop, and the
-// refusal when the machine's database or the door could not open, before
-// it listens.
+// Run opens the machine's database, owns each fleet c.List names, opens
+// the door in c.Folder, runs a worker for each fleet owned, and answers on
+// the door until ctx ends; then it ends every worker, closes the door, each
+// owned fleet's database and the machine's. It returns nil after a clean
+// stop, and the refusal when the workers can't run, the machine's database
+// or the list can't be read, or the door could not open, before it listens.
 func Run(ctx context.Context, c Config) (err error) {
+	if w := c.Workers; w.Program != "" && (!filepath.IsAbs(w.Program) || w.Every <= 0 || w.Again <= 0) {
+		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.Program, w.Every, w.Again)
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now
@@ -47,12 +75,48 @@ func Run(ctx context.Context, c Config) (err error) {
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
 		defer func() { err = errors.Join(err, fl.closeAll()) }()
 	}
+	if c.List != nil {
+		listed, lerr := c.List.Read()
+		if lerr != nil {
+			return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", lerr)
+		}
+		fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
+		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+		fl.restore(listed, c.Say)
+	}
 	d, err := door.Open(ctx, c.Folder, fl)
 	if err != nil {
 		return err
 	}
+	if c.Record != nil {
+		if err := c.Record(d.Addr()); err != nil {
+			return errors.Join(err, d.Close())
+		}
+	}
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
-	return d.Serve(ctx)
+	wctx, endWorkers := context.WithCancel(ctx)
+	defer endWorkers()
+	ended := make(chan error, 1)
+	if w := c.Workers; w.Program != "" {
+		w.Fleets = fl.Workers
+		if c.List != nil {
+			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+		}
+		go func() { ended <- worker.Run(wctx, w) }()
+	} else {
+		ended <- nil
+	}
+	err = d.Serve(ctx)
+	endWorkers()
+	return errors.Join(err, <-ended)
+}
+
+// said is say, or one that says nothing where say is nil.
+func said(say func(format string, a ...any)) func(format string, a ...any) {
+	if say == nil {
+		return func(string, ...any) {}
+	}
+	return say
 }

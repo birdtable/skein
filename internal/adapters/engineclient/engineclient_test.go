@@ -16,17 +16,21 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// served is a client of a door, in a sockets folder of the test's own,
-// answered by the engine's own keeper until the test ends. A system with
-// no Unix socket refuses the door by name, and the test ends there.
+// served is a client of a door in a sockets folder of the test's own,
+// recorded in a state folder of its own, answered by the engine's own
+// keeper until the test ends. A system with no Unix socket refuses the door
+// by name, and the test ends there.
 func served(t *testing.T) (spec.EngineDoor, string) {
 	t.Helper()
-	state := testkit.ShortDir(t)
-	d, err := door.Open(t.Context(), door.Dir(state), process.NewFleets(time.Now))
+	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
+	d, err := door.Open(t.Context(), door.Dir(sockets), process.NewFleets(time.Now))
 	if errors.Is(err, door.ErrNotHere) {
 		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
 	}
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := door.Record(state, d.Addr()); err != nil {
 		t.Fatal(err)
 	}
 	ctx, cancel := context.WithCancel(context.Background())
@@ -36,7 +40,7 @@ func served(t *testing.T) (spec.EngineDoor, string) {
 	return At(state), state
 }
 
-// The client finds the door from skein's sockets folder alone, is answered "up"
+// The client finds the door from the state folder's record alone, is answered "up"
 // in this binary's contract, has a fleet owned and let go, and says the
 // engine's refusal in the engine's words.
 func TestTheClientAsksTheEnginesDoor(t *testing.T) {
@@ -68,21 +72,49 @@ func TestTheClientAsksTheEnginesDoor(t *testing.T) {
 	}
 }
 
-// With no engine at the socket, each call is ErrEngineDown, naming the
-// socket, and returns at once.
+// With no record of a socket, or a record of one nothing listens at, each
+// call is ErrEngineDown, naming the record or the socket, and returns at
+// once.
 func TestNoEngineIsDown(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
 	c := At(state)
-	for name, call := range map[string]func(context.Context) error{
-		"Up":    c.Up,
-		"Own":   func(ctx context.Context) error { _, err := c.Own(ctx, "acme", "/acme/skein.toml"); return err },
-		"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
+	gone := filepath.Join(testkit.ShortDir(t), door.Name)
+	for _, tc := range []struct{ what, names string }{
+		{"no record", door.RecordFile(state)},
+		{"a record of a socket gone", gone},
 	} {
-		err := call(t.Context())
-		if !errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), filepath.Join(door.Dir(state), door.Name)) {
-			t.Errorf("%s with no engine: %v, want ErrEngineDown naming the socket", name, err)
+		if tc.names == gone {
+			if err := door.Record(state, gone); err != nil {
+				t.Fatal(err)
+			}
 		}
+		for name, call := range map[string]func(context.Context) error{
+			"Up":    c.Up,
+			"Own":   func(ctx context.Context) error { _, err := c.Own(ctx, "acme", "/acme/skein.toml"); return err },
+			"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
+		} {
+			if err := call(t.Context()); !errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), tc.names) {
+				t.Errorf("%s with %s: %v, want ErrEngineDown naming %s", name, tc.what, err, tc.names)
+			}
+		}
+	}
+}
+
+// A record another account may write is not followed: the call is refused
+// naming the record, and is not ErrEngineDown, so no Engine is started for
+// it.
+//
+// What it costs when this fails: another account rewrites the record and a
+// person's commands hand their fleets to its socket.
+func TestARecordAnotherAccountMayWriteIsNotFollowed(t *testing.T) {
+	t.Parallel()
+	c, state := served(t)
+	if err := os.Chmod(door.RecordFile(state), 0o622); err != nil {
+		t.Fatal(err)
+	}
+	if err := c.Up(t.Context()); err == nil || errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), door.RecordFile(state)) {
+		t.Errorf("Up with a record others may write: %v, want it refused naming the record", err)
 	}
 }
 
@@ -95,25 +127,5 @@ func TestAnotherContractIsRefused(t *testing.T) {
 	err := contract(spec.ContractVersion + 1)
 	if err == nil || !strings.Contains(err.Error(), "contract") {
 		t.Errorf("another contract: %v, want it refused by name", err)
-	}
-}
-
-// A client with no socket to ask answers each call with why, and is not
-// down: the command says the reason, and starts no Engine for it.
-//
-// What it costs when this fails: a person's command starts the Engine's
-// unit over and over where its socket can have no folder, or says nothing.
-func TestARefusedClientAnswersEachCallWithWhy(t *testing.T) {
-	t.Parallel()
-	why := errors.New("the temp folder is another account's")
-	c := Ask("/s", why)
-	for name, call := range map[string]func(context.Context) error{
-		"Up":    c.Up,
-		"Own":   func(ctx context.Context) error { _, err := c.Own(ctx, "acme", "/acme/skein.toml"); return err },
-		"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
-	} {
-		if err := call(t.Context()); !errors.Is(err, why) || errors.Is(err, spec.ErrEngineDown) {
-			t.Errorf("%s: %v, want %v and not down", name, err, why)
-		}
 	}
 }

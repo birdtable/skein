@@ -169,10 +169,11 @@ same session.
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
     adapters/engineclient/   spec.EngineDoor: a client of skein-engine's socket, one request a
-                 call (Up, Own, LetGo), each carrying the contract version; a socket that does
-                 not answer is spec.ErrEngineDown. cmd/skein wires it in, through edges'
-                 WrapEngineDoor, as cmd.EngineDoor, at dirs.Sockets as skein-engine listens,
-                 which a person's up and start ask
+                 call (Up, Own, LetGo), each carrying the contract version, at the socket
+                 skein-engine recorded in the state folder (engine/socket, this account's
+                 own, read through go-files' trust); no record, or a socket that does
+                 not answer, is spec.ErrEngineDown. cmd/skein wires it in, through edges'
+                 WrapEngineDoor, as cmd.EngineDoor, which a person's up and start ask
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
@@ -185,15 +186,19 @@ same session.
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
-                 folder, else this account's temp folder for skein, short enough for a socket's
-                 path), private (0700, the socket 0600), through go-socket's listen, and
-                 another account's connection closed before a byte is read, through its peer;
+                 folder, else the Engine's own temp folder for skein, short enough for a
+                 socket's path), private (0700, the socket 0600), through go-socket's listen,
+                 another account's connection closed before a byte is read, through its peer,
+                 and its path recorded in the state folder's engine/socket (Record), since
+                 only the Engine chooses the folder;
                  routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: open the
                  machine's database and the door, say where it listens, answer until stopped,
-                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
-                 its database open (Databases, which the program hands in from engine/store)
+                 close every database, and Fleets, the Keeper, a fleet owned with its
+                 database open (Databases, which the program hands in from engine/store) and
+                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
+                 new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

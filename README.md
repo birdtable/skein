@@ -25,7 +25,7 @@ who it is, and stands an agent down only once its work is pushed.
 
 Download an archive for macOS or Linux (amd64 and arm64) from the
 [releases page](https://github.com/birdtable/skein/releases), check it against
-`checksums.txt`, and put `skein` on your `PATH`:
+`checksums.txt`, and put `skein` and `skein-engine` on your `PATH`, side by side:
 
 ```bash
 VERSION=v0.2.2                                       # the release you picked
@@ -33,13 +33,16 @@ ARCH=darwin_arm64                                    # or darwin_amd64, linux_am
 gh release download "$VERSION" -R birdtable/skein \
   --pattern "skein_${VERSION#v}_${ARCH}.tar.gz" --pattern checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt      # sha256sum on Linux; must say OK
-tar -xzf "skein_${VERSION#v}_${ARCH}.tar.gz" skein
-mv ./skein ~/.local/bin/
+tar -xzf "skein_${VERSION#v}_${ARCH}.tar.gz" skein-engine skein
+mv ./skein ./skein-engine ~/.local/bin/
 skein version
 ```
 
-The binaries are not signed or notarised; [docs/releasing.md](docs/releasing.md) says what a
-release holds and how it is made.
+Each archive also carries `skein-engine`, built with cgo for DuckDB's library. On macOS it needs
+macOS 15.0 or later; on Linux it is statically linked. The Engine's login unit runs the
+`skein-engine` in the folder `skein` is in, and never looks for it on `PATH`; where it is not
+there, `skein setup` and `skein up --apply --watch` say so by name. The binaries are not signed or notarised;
+[docs/releasing.md](docs/releasing.md) says what a release holds and how it is made.
 
 Or build it from source with Go 1.27 or later:
 
@@ -51,7 +54,9 @@ go tool -modfile=tools/task.mod task install   # into $GOBIN, or ~/go/bin
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` works too, but that build carries
-no page for `skein view`, and says so when you open it.
+no page for `skein view`, and says so when you open it. Neither gives `skein-engine`, which the
+watch needs beside `skein`: build it there with cgo, `go build -o "$(dirname "$(command -v skein)")/skein-engine" ./cmd/skein-engine`
+from the clone.
 
 On Windows, install in a WSL distro: [docs/wsl.md](docs/wsl.md) says where the files go and how
 to reach the page.
@@ -417,7 +422,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 ## Systems
 
-macOS and Linux. Windows is not supported. The launchd agents are macOS only; on Linux the Engine is a systemd user unit.
+macOS and Linux. Windows is not supported. The launchd agents are macOS only; on Linux the Engine is a systemd user unit. A release's
+`skein-engine` needs macOS 15.0 or later.
 
 ## Stability
 

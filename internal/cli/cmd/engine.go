@@ -1,8 +1,9 @@
 package cmd
 
-// The Engine, one per user on a machine: the one login unit runs skein
-// engine run, which runs a worker for each fleet up --apply --watch handed
-// it. Each worker is that fleet's rounds, skein engine worker --apply
+// The Engine, one per user on a machine: the one login unit runs
+// skein-engine, beside this skein, never from PATH, which runs a worker for
+// each fleet it owns; skein engine run is the Engine inside skein, run by
+// hand. Each worker is that fleet's rounds, skein engine worker --apply
 // --fleet on its roster (EngineWorker), in a process of its own, so a fault
 // in one fleet's ends no other's; the Engine runs it again after a pause
 // while the fleet is listed, and the service manager brings the Engine
@@ -53,7 +54,7 @@ func fleets(d paths.Dirs) (spec.FleetList, error) {
 // stdout and stderr are appended to: a crash's trace.
 func crashLog(d paths.Dirs, f spec.Fleet) (string, error) { return projectFile(d, f.Name, crashFile) }
 
-// EngineRun is skein engine run, as the Engine's unit runs it: a worker
+// EngineRun is skein engine run, the Engine inside skein, by hand: a worker
 // for each fleet handed to the Engine, until ctx ends, as a stop's SIGTERM
 // or ^C ends the command's, when every worker is ended and it exits 0, so
 // the service manager leaves it stopped. What it says goes to the unit's
@@ -91,19 +92,6 @@ func engineArgs(d paths.Dirs, f spec.Fleet) []string {
 	return engine.WorkerArgs(f, log)
 }
 
-// engineUnit is the Engine's unit file and unit: this binary's engine run,
-// with skein's folders and its own folder on PATH. A fleet's settings, its
-// PATH and config home among them, are its worker's (launchdEnv, handed
-// over with the fleet), so one fleet's up never moves another's watch.
-func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
-	env := engine.Env(d.Home, os.Environ(), "TMPDIR") //nolint:forbidigo // skein's folders as this shell has them, and TMPDIR, where the socket is with no run folder
-	env["PATH"] = launchd().UnitPath(skeinPath(), "")
-	if systemdHere {
-		env[watchUnitVar] = launchd().EngineLabel()
-	}
-	return engine.Unit(launchd(), d.State, skeinPath(), env)
-}
-
 // configHomeLine says which runtime config home a watch with env runs
 // with. The Engine outlives the shell that handed the fleet over, so a
 // shell on another config home is said where the fleet is handed, never
@@ -121,7 +109,7 @@ func configHomeLine(env map[string]string) string {
 func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	path, unit, err := engineUnit(d)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not tell where the Engine's unit goes: %v", err))
+		return unitFailed(err)
 	}
 	l := launchd()
 	label := unit.Label

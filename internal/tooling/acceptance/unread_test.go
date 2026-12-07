@@ -86,7 +86,7 @@ func TestTheWatchWaitsOutAnUnreadList(t *testing.T) {
 	dir, env, _ := heldAndDeclared(t)
 	mode := filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-mode")
 	_ = os.WriteFile(mode, []byte("fail"), 0o600)
-	w := clitest.Start(t, dir, env, "up", "--apply", "--watch", "--foreground")
+	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
 	until := func(what string, ok func() bool) {
 		t.Helper()
 		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(100 * time.Millisecond) {

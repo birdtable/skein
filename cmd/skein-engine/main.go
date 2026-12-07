@@ -1,12 +1,18 @@
 // Command skein-engine starts, opens the machine's database in skein's
 // state folder, listens on a local socket in skein's sockets folder (the
-// run folder, else this account's temp folder for skein), answers "are you up" with
+// run folder, else its own temp folder for skein), writes the socket's path
+// to the state folder's engine/socket, where every client reads it, answers
+// "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open, and lets them go, says which it owns, and stops
-// cleanly on Ctrl+C or SIGTERM, the socket removed and every database
-// closed. The fleets it owns are held in memory, so a new process owns none.
-// Its databases are DuckDB's, so a build without cgo refuses to start. It is
-// built with every other package and not released, so nothing stamps it.
+// with its database open and a worker of its own, the skein beside it as
+// `skein engine worker --apply --fleet <roster>`, and lets them go, says
+// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// ended, the socket removed and every database closed. The fleets it owns
+// are kept in the engine folder's fleets.json, so a new process owns them
+// again. Its databases are DuckDB's, so a build without cgo refuses to
+// start. A release carries it beside skein, built with cgo on each system's
+// own runner (task release-engine); nothing stamps it with the release's
+// version.
 package main
 
 import (
@@ -20,7 +26,10 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // name is the program's name, as a person types it.
@@ -29,7 +38,21 @@ const name = "skein-engine"
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
 		return run(ctx, args, os.Getenv, os.Stderr)
-	}, look.Brand{Name: names.Tool}))
+	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
+}
+
+// session is what go-console's session needs before it runs anything:
+// skein's words and its table of endings. Without them it refuses to run
+// and says nothing, so the program would end 1 in silence; run says what
+// it has to say itself.
+func session() []look.SessionOption {
+	return []look.SessionOption{
+		look.WithMessages(skeinui.Words()),
+		look.Endings(ending.Table(), look.EndKinds{
+			Failed: ending.Failed, Usage: ending.Usage, Declined: ending.Declined,
+			Busy: ending.Busy, NotReady: ending.NotReady, Refused: ending.Refused,
+		}),
+	}
 }
 
 // run is the program: no arguments, skein's folders read from getenv, and
@@ -53,10 +76,20 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("could not make the folder skein's sockets go in: %v", err)
 		return 1
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		say("could not find its own program, beside which skein is: %v", err)
+		return 1
+	}
+	skein := beside(exe) // a worker's end says it, where none is there
 	c := process.Config{
 		Folder:    door.Dir(sockets),
+		Record:    func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
+		List:      worker.At(d.State),
+		Workers:   workers(d, skein, os.Environ(), say),
+		Say:       say,
 	}
 	if err := process.Run(ctx, c); err != nil {
 		say("%v", err)
