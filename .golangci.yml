@@ -719,6 +719,16 @@ linters:
             - github.com/birdtable/skein/internal/adapters/source
             - github.com/birdtable/skein/internal/kernel
             - github.com/birdtable/skein/schema
+        adapter-store:
+          list-mode: lax
+          files: ["**/internal/engine/store/*.go", "!$test"]
+          deny:
+            - pkg: github.com/birdtable/skein
+              desc: "L1 adapter: it imports the kernel, the record schema and itself; another adapter's type comes through kernel/spec"
+          allow:
+            - github.com/birdtable/skein/internal/engine/store$
+            - github.com/birdtable/skein/internal/kernel
+            - github.com/birdtable/skein/schema
         adapter-template:
           list-mode: lax
           files: ["**/internal/adapters/template/**", "!$test"]
