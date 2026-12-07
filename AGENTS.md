@@ -213,19 +213,26 @@ the drain's. A builder's pull request, draft or not, runs no `test.yml` job unle
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
 shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), go test of every package on macOS in one
-job, and `proof` (vet and build for every system, the linked-TMPDIR run, the page's tests in
-Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
+the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
-Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
-and Windows, macOS and race in
+A drain is proven on Linux: go test of every package on macOS, in one job, runs on a drain labelled
+`ci:os`, and race on every package on one labelled `ci:race-all`; a pull request labelled `ci:full`
+runs both. Windows, macOS and race are also in
 `long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
-or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
+is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
+and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
+After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
+`ci:full` head give the label again after the push; a pull request opened ready runs nothing until
+labelled. A newer run cancels the `public-text.yml` run before it; an edit
+that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
+run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
