@@ -182,6 +182,8 @@ jobs:
           go-version-file: go.mod
           cache: false
 
+      - uses: ./.github/actions/go-cache
+
       - name: fill the module cache
         run: go mod tidy -diff
 
