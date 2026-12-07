@@ -168,6 +168,19 @@ func (a Agent) OnAccount(acct string) Agent {
 	return a
 }
 
+// QueuedOn is a on the account its queued start was asked for with, for the
+// start that runs it.
+func (a Agent) QueuedOn(acct string) Agent {
+	a.Account, a.AccountBy, a.AccountBound = acct, bound.AccountByCommand, false
+	return a
+}
+
+// HeldIdle is whether a launcher holds the session and it is idle.
+func (o Observed) HeldIdle() bool { return o.Held && o.State == statecontract.Idle }
+
+// HeldUnread is whether a launcher holds a session whose state is unknown.
+func (o Observed) HeldUnread() bool { return o.Held && o.State == statecontract.Unknown }
+
 // Pin is the account the agent's next start is pinned to: a command's, else
 // the roster's.
 func (a Agent) Pin() string {

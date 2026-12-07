@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -15,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -49,7 +49,7 @@ func (fl *crew) read(ctx context.Context) {
 	if err := fl.holdStopped(); err != nil {
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
-	held, listErr := fl.held(ctx)
+	held, listErr := fl.Held(ctx)
 	if listErr != nil {
 		w.Unread = fmt.Sprintf("the %s launcher could not list what it holds: %v", fl.Launcher.Name(), listErr)
 	}
@@ -57,8 +57,8 @@ func (fl *crew) read(ctx context.Context) {
 	for _, a := range fl.Agents {
 		roster[a.Name] = true
 	}
-	for i, s := range fl.states(ctx, held) {
-		h, hold, err := held[i], s.hold, s.err
+	for i, s := range fl.States(ctx, held) {
+		h, hold, err := held[i], s.Hold, s.Err
 		o := plan.Observed{Handle: h}
 		switch {
 		case err != nil || hold.Is == spec.HoldUnread:
@@ -94,29 +94,22 @@ func (fl *crew) read(ctx context.Context) {
 			w.Fleet.ByTeam[tm]++
 		}
 	}
-	fl.countMachine(ctx, &w)
+	fl.CountMachine(ctx, &w)
 	fl.observeStates(ctx, &w, listErr)
 	if lines, _, err := ledger.Read(fl.Dirs, f.Project); err == nil {
 		w.Since = ledger.QueuedSince(lines)
-		markClosed(&w, lines)
-		markFresh(fl.Agents, lines)
-		markQueuedAccount(fl.Agents, lines)
+		loop.MarkClosed(&w, logLines(lines))
+		loop.MarkFresh(fl.Agents, logLines(lines))
+		loop.MarkQueuedAccount(fl.Agents, logLines(lines))
 	}
 	fl.MarkWithYou()
-	fl.markPastLimit()
-	fl.markAccount()
+	fl.MarkPastLimit()
+	fl.MarkAccount()
 	w.Agents = fl.Agents
 	w.Pick = fl.found.Account
 	fl.World = w
-	fl.observeEnds(&fl.World) //nolint:contextcheck // the tickets' states are read under their own context, as they always were
+	fl.observeEnds(context.WithoutCancel(ctx), &fl.World) // a cancelled read still reads the tickets' states, as it always did
 	fl.observeCrash(&fl.World)
-}
-
-// markPastLimit marks each agent with this command's --past-limit.
-func (fl *crew) markPastLimit() {
-	for i := range fl.Agents {
-		fl.Agents[i].PastLimit = fl.PastLimit
-	}
 }
 
 // commandBound is ag on the home a command put it on, while its binding b (read
@@ -126,81 +119,6 @@ func commandBound(ag plan.Agent, b bound.Binding, err error) plan.Agent {
 		ag.Account, ag.AccountBy, ag.AccountBound = b.Home, bound.AccountByCommand, true
 	}
 	return ag
-}
-
-// markAccount marks each roster agent with this command's --account, which
-// replaces whatever the roster, the binding or the queue held.
-func (fl *crew) markAccount() {
-	if fl.Account == "" {
-		return
-	}
-	for i := range fl.Agents {
-		if !fl.Agents[i].Instance {
-			fl.Agents[i] = fl.Agents[i].OnAccount(fl.Account)
-		}
-	}
-}
-
-// markQueuedAccount puts each agent whose start was queued with --account on
-// it for the start that runs it, as markFresh does --fresh.
-func markQueuedAccount(agents []plan.Agent, lines []ledger.Line) {
-	for i := range agents {
-		if acct := ledger.AccountAsked(lines, agents[i].Name); acct != "" {
-			agents[i].Account, agents[i].AccountBy, agents[i].AccountBound = acct, bound.AccountByCommand, false
-		}
-	}
-}
-
-// markFresh marks each agent whose start was queued with --fresh, so it is
-// fresh when its room comes.
-func markFresh(agents []plan.Agent, lines []ledger.Line) {
-	for i := range agents {
-		agents[i].Fresh = agents[i].Fresh || ledger.FreshAsked(lines, agents[i].Name)
-	}
-}
-
-// markClosed marks each exited session whose last line in the log is its
-// close, so the plan does not close it again.
-func markClosed(w *plan.World, lines []ledger.Line) {
-	for name, o := range w.Observed {
-		if o.Dead && ledger.ClosedSince(lines, name) {
-			o.Closed = true
-			w.Observed[name] = o
-		}
-	}
-}
-
-// held is what fl's launcher holds. A launcher this build does not run
-// (Superset, claude) has started nothing, so it holds nothing: what
-// runs by hand is in Claude's own list, which the plan leaves, and each start
-// says the command it would have run.
-func (fl *crew) held(ctx context.Context) ([]spec.Handle, error) {
-	h, err := fl.Launcher.List(ctx, fl.Roster.Project)
-	if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
-		return nil, nil
-	}
-	return h, err
-}
-
-// countMachine counts every project's skein sessions, for the machine cap.
-func (fl *crew) countMachine(ctx context.Context, w *plan.World) {
-	al, ok := spec.RoleOf[spec.AllLister](fl.Launcher)
-	if !ok {
-		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", fl.Launcher.Name())
-		return
-	}
-	all, err := al.ListAll(ctx)
-	if err != nil {
-		w.Fleet.MachineUnread = err.Error()
-		return
-	}
-	for _, s := range all {
-		if o, mine := w.Observed[s.Handle.Agent]; s.Project == fl.Roster.Project && mine && o.Dead {
-			continue
-		}
-		w.Fleet.Machine++
-		w.Fleet.MachineBy[s.Project]++
-	}
 }
 
 // observeStates puts Claude's own state on each agent, and the session a
@@ -218,7 +136,7 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 		}
 	}
 	for _, a := range panesToRead(&r) {
-		hold, err := paneOf(w.Observed[a.Name], listErr)
+		hold, err := loop.PaneOf(w.Observed[a.Name], listErr)
 		markPane(a, hold, err)
 	}
 	w.NoList = strings.Join(l.NoList, "; ")
@@ -241,8 +159,8 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 			o.Session = s
 		}
 		if o.Session != "" {
-			o.Conversation = fl.conversation(a.Name, o.Session, tx)
-			o.InHome = fl.inHome(a.Name, o.Session)
+			o.Conversation = fl.Conversation(a.Name, o.Session, tx)
+			o.InHome = fl.InHome(a.Name, o.Session)
 			o.BoundSize = fl.sizeIn(o.Home, o.Session)
 			var unread []string
 			o.Holding, unread = state.HoldersRead(l.Reads, o.Session, proc.Alive)
@@ -261,51 +179,26 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 		if !o.Held && !o.Dead && o.State.Running() {
 			// A session no launcher of skein's holds still takes a seat:
 			// the plan leaves it, and the cap counts it.
-			fl.countOutside(w, a.Name)
+			fl.CountOutside(w, a.Name)
 		}
 	}
 }
 
-// paneOf is what the launcher said of an agent's pane, as read observed
-// it: held, gone with its exit, or gone where it holds nothing of it.
-func paneOf(o plan.Observed, listErr error) (spec.Holding, error) {
-	switch {
-	case listErr != nil:
-		return spec.Holding{}, listErr
-	case o.Held && o.State == contract.Unknown:
-		return spec.Holding{}, errors.New(o.Why)
-	case o.Held:
-		return spec.Holding{Is: spec.HoldHeld}, nil
-	}
-	return spec.Holding{Is: spec.HoldGone, Exit: o.Exit}, nil
-}
+// logLines is the ledger as read, as the loop asks of it.
+type logLines []ledger.Line
 
-// standingDown reads agent's stand-down request into o: settled,
-// idle at its prompt with the request delivered; or refused over unsaved
-// work since it last went idle, so it is not asked again until it works.
+func (l logLines) Closed(agent string) bool    { return ledger.ClosedSince(l, agent) }
+func (l logLines) Fresh(agent string) bool     { return ledger.FreshAsked(l, agent) }
+func (l logLines) Account(agent string) string { return ledger.AccountAsked(l, agent) }
+
+// standingDown reads agent's stand-down request and puts it on o.
 func (fl *crew) standingDown(o *plan.Observed, agent string) {
 	r, err := standdown.Read(fl.Dirs, fl.Roster.Project, agent)
 	if err != nil {
 		return
 	}
-	o.Settled = o.Held && o.State == contract.Idle && standdown.Delivered(fl.Dirs, fl.Roster.Project, agent, r)
-	if at := standdown.RefusedAt(fl.Dirs, fl.Roster.Project, agent, r); !at.IsZero() {
-		o.Refusal = true
-		o.StoodDownRefused = o.IdleSince.IsZero() || !at.Before(o.IdleSince)
-	}
-}
-
-// countOutside counts agent, running outside the launcher, against the
-// project's cap, its kind's max and its team's share.
-func (fl *crew) countOutside(w *plan.World, agent string) {
-	w.Fleet.Running++
-	for _, a := range fl.Agents {
-		if a.Name != agent {
-			continue
-		}
-		w.Fleet.ByKind[a.Kind]++
-		if a.Team != "" {
-			w.Fleet.ByTeam[a.Team]++
-		}
-	}
+	fl.StandingDown(o, loop.StandDown{
+		Delivered: func() bool { return standdown.Delivered(fl.Dirs, fl.Roster.Project, agent, r) },
+		RefusedAt: standdown.RefusedAt(fl.Dirs, fl.Roster.Project, agent, r),
+	})
 }
