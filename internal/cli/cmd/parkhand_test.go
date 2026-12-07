@@ -17,7 +17,7 @@ func parkOff(t *testing.T, door *fakeDoor) (int, bool) {
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
 	var ended bool
 	_, code := capture(t, func() int {
-		c, e := parkHanded(t.Context(), fl, "hub")
+		c, e := parkHanded(t.Context(), fl, "hub", false)
 		ended = e
 		return c
 	})
@@ -58,7 +58,7 @@ func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // s
 	fl, _ := handFleet(t)
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return dry })
 	dryRun(t, true)
-	if capture(t, func() int { _, _ = parkHanded(t.Context(), fl, "hub"); return 0 }); len(dry.sent) != 0 {
+	if capture(t, func() int { _, _ = parkHanded(t.Context(), fl, "hub", false); return 0 }); len(dry.sent) != 0 {
 		t.Errorf("a dry run sent %v (R1)", dry.sent)
 	}
 }

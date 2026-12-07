@@ -24,7 +24,7 @@ func parkPlan(project, name string) plan.Plan {
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park; false where the command parks name itself,
 // in the worker or where the Engine took nothing.
-func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
+func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bool) {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
 	}
@@ -59,7 +59,7 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 		con.Info("%s", con.Note("the Engine's worker took nothing: "+done.Declined+", so this command parks "+name+" itself"))
 		return 0, false
 	}
-	return applied(done), true
+	return quietApplied(quiet, done), true
 }
 
 // parkFromArgs is park's options from a Command's args.
