@@ -14,6 +14,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"io"
 	"os"
 	"path/filepath"
 	"testing"
@@ -55,7 +56,8 @@ func killHere(t *testing.T, step string) {
 // Writer there, commits committedFacts with cursor "3", and then, as the
 // step says, prints killMarker at once (after-commit), or inside a write
 // that has put openRows facts of source b and b's cursor and not committed
-// (in-a-write). Then it waits to be killed.
+// (in-a-write), or inside a backup beside the database, part of its file
+// written (in-a-backup). Then it waits to be killed.
 func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 	t.Parallel()
 	args, ok := testkit.Helper()
@@ -91,6 +93,10 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 			return ctx.Err()
 		})
 		t.Fatalf("the write the child is killed in returned: %v", err)
+	case "in-a-backup":
+		w.reading = func(r io.Reader) io.Reader { return &stopInside{t: t, r: r} }
+		err = w.Backup(ctx, backupBeside(args[1]))
+		t.Fatalf("the backup the child is killed in returned: %v", err)
 	default:
 		t.Fatalf("no step %q", args[0])
 	}
