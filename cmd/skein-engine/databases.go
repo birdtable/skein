@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"path/filepath"
 	"slices"
 	"time"
 
@@ -52,6 +53,23 @@ func (databases) Last(folder, name string) (string, time.Time, error) {
 		return "", time.Time{}, err
 	}
 	return found[0].Path, found[0].At, nil
+}
+
+// Restore puts backup, which must be one of the fleet name's own, in the
+// place of its closed database.
+func (b databases) Restore(ctx context.Context, name, backup string) (string, error) {
+	found, err := store.Backups(filepath.Dir(backup), "fleet-"+name)
+	if err != nil {
+		return "", err
+	}
+	if !slices.ContainsFunc(found, func(f store.BackupFile) bool { return f.Path == backup }) {
+		return "", fmt.Errorf("%s is no backup of the fleet %s", backup, name)
+	}
+	path, err := b.dirs.FleetDatabase(name)
+	if err != nil {
+		return "", err
+	}
+	return store.Restore(ctx, backup, path, time.Now())
 }
 
 // exporter is a database that exports itself to Parquet: a fleet's writer.
