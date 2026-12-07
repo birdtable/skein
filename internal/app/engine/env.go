@@ -51,9 +51,21 @@ func NoAgentEnv(environ []string) []string {
 	})
 }
 
+// Unset is env with each of keys it has no value for named "": a worker
+// handed it runs without that variable, as its caller did, and not with the
+// Engine's own (WorkerEnv).
+func Unset(env map[string]string, keys ...string) map[string]string {
+	for _, k := range keys {
+		if _, ok := env[k]; !ok {
+			env[k] = ""
+		}
+	}
+	return env
+}
+
 // WorkerEnv is f's worker's environment: environ, the Engine's own, under
 // f's, which the up that handed f over had, and the fleet it is, named in
-// fleetVar.
+// fleetVar. A variable f names "" is not set.
 func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 	env := slices.DeleteFunc(slices.Clone(environ), func(kv string) bool {
 		k, _, _ := strings.Cut(kv, "=")
@@ -61,7 +73,9 @@ func WorkerEnv(environ []string, f spec.Fleet, fleetVar string) []string {
 		return own || k == fleetVar
 	})
 	for _, k := range slices.Sorted(maps.Keys(f.Env)) {
-		env = append(env, k+"="+f.Env[k])
+		if f.Env[k] != "" {
+			env = append(env, k+"="+f.Env[k])
+		}
 	}
 	return NoAgentEnv(append(env, fleetVar+"="+f.Name))
 }

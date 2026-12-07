@@ -14,6 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -22,8 +23,9 @@ import (
 // launcher, which plays an idle Claude session for every start.
 func fleetMachine(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
-	dir, env, _ := grown(t)
-	return withTmux(t, dir, env)
+	dir, env, run := unkeptFleetMachine(t)
+	enginetest.Start(t, dir, env) // after the fake tmux, which its worker reads too
+	return dir, env, run
 }
 
 // unkeptFleetMachine is fleetMachine with no Engine, for a case that starts

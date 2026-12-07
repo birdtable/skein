@@ -56,7 +56,7 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 	if c := door.sent[0]; c.Command != names.Up || c.Caller != "" || c.Fleet != "acme" {
 		t.Errorf("sent %+v", c)
 	}
-	says(t, "up", out, "the Engine's worker applied it")
+	says(t, "up", out, "the Engine's worker applied it", "the roster runs")
 }
 
 // A stop made after up handed its plan on stands: the worker lifts no
