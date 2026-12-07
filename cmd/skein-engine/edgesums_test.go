@@ -4,7 +4,6 @@ package main
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -60,8 +59,8 @@ func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 			}
 		}
 	}
-	if b, err := json.Marshal(spec.EngineEventRows{Events: all}); err != nil || len(b) <= 1<<20 {
-		t.Fatalf("the calls as rows are %d bytes, %v; want more than one answer of 1 MiB holds", len(b), err)
+	if n := calls * len(target); n <= 1<<20 { // the rows hold their targets at least
+		t.Fatalf("the calls' targets are %d bytes; want more than one answer of 1 MiB holds", n)
 	}
 	// put in the machine's database before the engine opens it, as a week
 	// of the recorder's batches would leave it

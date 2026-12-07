@@ -2,6 +2,8 @@ package doctor
 
 import (
 	"context"
+	"os"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -89,5 +91,31 @@ func TestTheCallsAreTheLinesWithTheEnginesSumsBeyondThem(t *testing.T) {
 	}
 	if got, unread = CalledFrom(context.Background(), d, nil, since, now); count(got) != 2 || len(unread) != 0 {
 		t.Errorf("no read wired: %d calls, unread %v; want the lines alone", count(got), unread)
+	}
+}
+
+// The Engine is asked only on a machine that has its database: with none it
+// never held a call here, and the spool's lines are the whole record.
+//
+// What it costs when this fails: doctor --edges says skein-engine unread
+// and exits failed on every machine that never ran it.
+func TestTheEngineIsAskedOnlyWhereItsDatabaseIs(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	if engineHolds(d) {
+		t.Errorf("no machine database: the Engine would be asked")
+	}
+	p, err := d.MachineDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !engineHolds(d) {
+		t.Errorf("a machine database at %s: the Engine would not be asked", p)
 	}
 }
