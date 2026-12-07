@@ -47,8 +47,8 @@ func TestAnAnswersLinesAreRowsToo(t *testing.T) { //nolint:paralleltest // seria
 	}
 }
 
-// takesEvents is an engine that answers no question and takes events, each
-// send ending as err says.
+// takesEvents is an engine that leaves every question to the hook and takes
+// events, each send ending as err says.
 type takesEvents struct {
 	err  error
 	rows []spec.SpoolEvent
@@ -57,7 +57,7 @@ type takesEvents struct {
 
 func (e *takesEvents) AskHook(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
 	e.ids = append(e.ids, ask.ID)
-	return spec.HookAnswer{}, spec.ErrEngineDown
+	return spec.HookAnswer{}, spec.ErrEngineNotAsked
 }
 
 func (e *takesEvents) PutEvent(_ context.Context, ev spec.SpoolEvent, _ []byte) error {
@@ -65,7 +65,7 @@ func (e *takesEvents) PutEvent(_ context.Context, ev spec.SpoolEvent, _ []byte) 
 	return e.err
 }
 
-// A hook that gets no answer records as it did, and sends each line to the
+// A hook left its own question records as it did, and sends each line to the
 // engine as a row under the question's ids; once a send fails it sends no
 // more, and a row the engine refuses does not end them.
 //

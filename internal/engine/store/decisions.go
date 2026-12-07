@@ -67,6 +67,19 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 	})
 }
 
+// DenyDecision turns the allow in the row id into a deny: the answer was
+// ready too late for its hook, which refused the call. Any other row, and an
+// id with none, is left as it is.
+func (w *Writer) DenyDecision(ctx context.Context, id string) error {
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := tx.ExecContext(ctx, `UPDATE decisions SET outcome = ? WHERE id = ? AND outcome = ?`,
+			spec.DecisionDeny, id, spec.DecisionAllow); err != nil {
+			return fmt.Errorf("deny the decision %s: %w", id, err)
+		}
+		return nil
+	})
+}
+
 // hookSource is the id of the source row of d's machine's hook decisions,
 // made where there is none.
 func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
