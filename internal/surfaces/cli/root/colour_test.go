@@ -10,7 +10,7 @@ import (
 //
 // What it costs when this fails: a script that captures skein's output reads
 // escape codes between the words, or a person's NO_COLOR does nothing.
-func TestColourIsForATerminalAloneAndNeverUnderNoColor(t *testing.T) {
+func TestColourIsForATerminalAloneAndNeverUnderNoColor(t *testing.T) { //nolint:paralleltest // sets the environment and swaps the process's streams
 	pictureTerminal(t) // sets CLICOLOR_FORCE=1 and clears NO_COLOR and CI
 	r, w, err := os.Pipe()
 	if err != nil {
