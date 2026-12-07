@@ -49,7 +49,7 @@ func (s *stopInside) Read(p []byte) (int, error) {
 // that is not there.
 func shape(t *testing.T, path string) []string {
 	t.Helper()
-	db, err := connect(path)
+	db, err := connect(t.Context(), path)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,7 +240,7 @@ func TestABackupWhileWritesGoOnHoldsWholeWritesAlone(t *testing.T) {
 	if err := errors.Join(berr, <-stopped); err != nil {
 		t.Fatal(err)
 	}
-	db, err := connect(copied)
+	db, err := connect(t.Context(), copied)
 	if err != nil {
 		t.Fatal(err)
 	}
