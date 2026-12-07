@@ -76,7 +76,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	ask := func(change func(*spec.HookAsk)) (int, spec.HookAnswer) {
 		t.Helper()
 		q := spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "gate",
-			Caller: spec.HookCaller{Project: "acme", Run: "r1"}, Payload: []byte(strings.Repeat("x", 100<<10)), Started: asked}
+			Caller: spec.HookCaller{Project: "acme", Agent: "hub", Run: "r1"}, Payload: []byte(strings.Repeat("x", 100<<10)), Started: asked}
 		change(&q)
 		b, err := json.Marshal(q)
 		if err != nil {
@@ -99,7 +99,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	}{{spec.HookAllow, spec.DecisionAllow}, {spec.HookRefuse, spec.DecisionDeny}, {spec.HookPrompt, spec.DecisionUnread}} {
 		answers = c.said
 		code, a := ask(func(*spec.HookAsk) {})
-		want := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Run: "r1", Rule: "gate", Hook: "PreToolUse",
+		want := spec.Decision{ID: "q1", Project: "acme", Machine: "box", Agent: "hub", Run: "r1", Rule: "gate", Hook: "PreToolUse",
 			Outcome: c.outcome, Asked: asked, Decided: now}
 		if code != http.StatusOK || a.Decision != c.said || a.Exit != 2 {
 			t.Fatalf("%s: %d %+v", c.said, code, a)
