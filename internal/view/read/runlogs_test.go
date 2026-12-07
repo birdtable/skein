@@ -2,15 +2,12 @@ package read_test
 
 import (
 	"context"
-	"os"
-	"path/filepath"
-	"slices"
 	"sync"
 	"testing"
-	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/registry"
@@ -56,11 +53,11 @@ func TestTheViewFeedsTheRunLogsToTheIndexOnceAMinute(t *testing.T) {
 	}
 	var mu sync.Mutex
 	opened := 0
-	cfg.RunLogs = func(*formation.Formation, formation.Runs) (runlog.Source, error) {
+	cfg.RunLogs = func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) {
 		mu.Lock()
 		defer mu.Unlock()
 		opened++
-		return runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "NOW (hub): hq#12\n"}, At: readtest.Now}, nil
+		return runlog.FeedOf(f, at.Repo, runlog.Fake{Logs: map[string]string{"docs/runs/2026-10-21.md": "NOW (hub): hq#12\n"}, At: readtest.Now}), nil
 	}
 	r := read.New(cfg)
 	for range 2 {
@@ -71,70 +68,5 @@ func TestTheViewFeedsTheRunLogsToTheIndexOnceAMinute(t *testing.T) {
 	r.Close()
 	if opened != 1 || len(s.nows) != 1 || s.nows[0].Agent != "hub" || s.nows[0].Ticket != "acme/hq#12" {
 		t.Errorf("opened the logs %d times; noted %+v", opened, s.nows)
-	}
-}
-
-// eventStore keeps the hook events noted, and resumes nothing.
-type eventStore struct {
-	mu     sync.Mutex
-	events []fact.Event
-}
-
-func (s *eventStore) Resume(context.Context, fact.FileID) (fact.Held, bool, error) {
-	return fact.Held{}, false, nil
-}
-func (s *eventStore) Note(_ fact.FileID, _ string, _, _ int64, _ []byte, f fact.Facts) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.events = append(s.events, f.Events...)
-}
-func (*eventStore) Refused(fact.FileID) bool { return false }
-
-// S2: the view hands each project's spool to the index behind its
-// answer, the days the index keeps, so the index has each session's hook
-// events without an answer waiting on a day's first read.
-//
-// What it costs when this fails: the index never holds a hook event, and
-// no state can be read from one.
-func TestTheViewFeedsEachProjectsSpoolToTheIndex(t *testing.T) {
-	s := &eventStore{}
-	cfg := readtest.Config(t)
-	cfg.Store, cfg.Dirs.State = s, t.TempDir()
-	ps, err := cfg.Projects()
-	if err != nil {
-		t.Fatal(err)
-	}
-	var want []string
-	for _, p := range ps {
-		if p.Formation == nil {
-			continue
-		}
-		dir := filepath.Join(cfg.Dirs.State, p.Formation.Project, "events")
-		if err := os.MkdirAll(dir, 0o700); err != nil {
-			t.Fatal(err)
-		}
-		b, err := spool.Encode(spool.Event{V: spool.Version, ID: "1", TS: readtest.Now.Add(-time.Minute), Project: p.Formation.Project,
-			Agent: "hub", Session: p.Formation.Project + "-s1", Kind: spool.TurnStart, Src: "hook"})
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(spool.Day(dir, readtest.Now), append(b, '\n'), 0o600); err != nil {
-			t.Fatal(err)
-		}
-		want = append(want, p.Formation.Project+"-s1")
-	}
-	r := read.New(cfg)
-	if _, err := r.Home(bg); err != nil {
-		t.Fatal(err)
-	}
-	r.Close()
-	var got []string
-	for _, e := range s.events {
-		got = append(got, e.Session)
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if len(want) == 0 || !slices.Equal(got, want) {
-		t.Errorf("noted the sessions %q, of %q", got, want)
 	}
 }

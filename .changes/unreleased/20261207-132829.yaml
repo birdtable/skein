@@ -1,0 +1,3 @@
+kind: Added
+body: "- skein engine log prints the last lines of the Engine's log, whether the Engine is up or down, and starts nothing."
+time: 2026-12-07T13:15:00.000000Z

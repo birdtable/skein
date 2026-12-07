@@ -18,8 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/phase"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // ErrNotServed is a project the view does not serve, or one whose roster
@@ -116,7 +114,7 @@ func (p *project) phase(live bool) (*api.Phase, []api.Unread) {
 
 // phaseOf is a reading in the contract's shape, as the brief and the guards
 // take it.
-func phaseOf(r phase.Reading) (*api.Phase, []api.Unread) {
+func phaseOf(r spec.PhaseSight) (*api.Phase, []api.Unread) {
 	switch {
 	case !r.Configured:
 		// A project with no [phase] is always building.
@@ -124,7 +122,7 @@ func phaseOf(r phase.Reading) (*api.Phase, []api.Unread) {
 	case r.Err != nil:
 		return nil, []api.Unread{unread("the phase", api.FromGit, r.Err.Error())}
 	}
-	out := &api.Phase{Name: r.File.Phase, Since: dateOf(r.File.Since), Source: api.FromGit}
+	out := &api.Phase{Name: r.Name, Since: dateOf(r.Since), Source: api.FromGit}
 	if r.Stale {
 		return out, []api.Unread{unread("the phase", api.FromGit, "as of the clone's last fetch: the cached read is older than max_age, and the view does not fetch")}
 	}
@@ -767,7 +765,7 @@ func sorted(m map[string]bool) []string {
 }
 
 // served are the projects a reader serves, for the server's routes.
-func (r *Reader) served() ([]registry.Project, error) {
+func (r *Reader) served() ([]spec.OpenedProject[*formation.Formation], error) {
 	if r.cfg.Projects == nil {
 		return nil, nil
 	}

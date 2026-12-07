@@ -208,8 +208,8 @@ func TestMessagesAreJoinedFromBothEnds(t *testing.T) {
 
 func ptr[T any](v T) *T { return &v }
 
-// A past moment's state is its hook events' alone: a project
-// with no spool has none, so every agent is unknown, saying so, with the
+// A past moment's state is its hook events' alone: with none in
+// skein-engine's rows every agent is unknown, saying so, with the
 // transcripts' part as it stood then.
 func TestAPastMomentIsUnknownWithItsTranscripts(t *testing.T) {
 	r := read.New(readtest.Config(t))
@@ -218,7 +218,7 @@ func TestAPastMomentIsUnknownWithItsTranscripts(t *testing.T) {
 		t.Fatal(err)
 	}
 	hub := agents(t, s)["hub"]
-	if s.Live || hub.State != "unknown" || !strings.Contains(hub.Why, "no spool") || hub.StateSource != nil || hub.Context == nil || *hub.Context.Used != 61105 ||
+	if s.Live || hub.State != "unknown" || !strings.Contains(hub.Why, "no hook event of it read from skein-engine") || hub.StateSource != nil || hub.Context == nil || *hub.Context.Used != 61105 ||
 		hub.Doing != nil || hub.Usage != nil || hub.Account != nil || hub.Git != nil {
 		t.Errorf("%+v", hub)
 	}

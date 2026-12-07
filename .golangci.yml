@@ -1490,10 +1490,6 @@ linters:
       - path: (^|/)internal/view/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # view/read -> accounts
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/accounts' is not allowed
       # view/read -> adapters/gitread
       - path: (^|/)internal/view/read/[^/]+\.go$
         linters: [depguard]

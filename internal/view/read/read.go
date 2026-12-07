@@ -20,22 +20,17 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
-	"github.com/birdtable/skein/internal/registry"
 
 	"golang.org/x/sync/singleflight"
 )
@@ -71,11 +66,11 @@ type Config struct {
 	// Homes are every Claude config home on the machine, by label:
 	// their projects/ are read for transcripts and their accounts named.
 	// Nil is ClaudeDir alone.
-	Homes []accounts.Home
+	Homes []spec.ConfigHome
 	// FindHomes, where it is set, is asked for the homes in Homes's place
 	// on every request, so a home made while the view runs is read (a
 	// HomeFinder's, homes.go).
-	FindHomes func() []accounts.Home
+	FindHomes func() []spec.ConfigHome
 	// Sessions is the session list across Homes, Claude's own list first
 	// (the reader's Lister, cached and shared by every request). Nil reads
 	// ClaudeDir's record files alone.
@@ -88,6 +83,10 @@ type Config struct {
 	// CswapDir is the account switcher's folder, and ClaudeHome the config
 	// home it rewrites the login of.
 	CswapDir, ClaudeHome string
+	// ReadAccounts reads the switcher at CswapDir, and Binding an agent's
+	// binding.
+	ReadAccounts func(dir string) (spec.SwitcherSight, error)
+	Binding      spec.BindingRead
 	// Dirs is skein's folders, as the command read them once at its start:
 	// the state folder, for the spool, the bindings and the index, and the
 	// home, for ~ (#3455).
@@ -103,7 +102,7 @@ type Config struct {
 	// the one place the view reads them; nil reads none.
 	LastHooks func(project string) observe.HookRows
 	// RunLogs opens a project's run logs for the index; nil feeds none.
-	RunLogs func(*formation.Formation, formation.Runs) (runlog.Source, error)
+	RunLogs func(*formation.Formation, formation.RunLog) (spec.RunLogFeed, error)
 	Sweep   func(seen []index.FileID, under []string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
@@ -113,7 +112,7 @@ type Config struct {
 	IndexErr   error
 	// Projects is what the view serves: the registry's, and the project the
 	// command found when it is not registered.
-	Projects func() ([]registry.Project, error)
+	Projects func() ([]spec.OpenedProject[*formation.Formation], error)
 
 	Now       func() time.Time
 	Procs     func() (proc.Table, error)
@@ -125,7 +124,7 @@ type Config struct {
 	Untrusted func(ctx context.Context, dir string) string
 	Machine   func() machine.Info
 	// Phase is a project's phase now. Nil reads none, and says so.
-	Phase func(ctx context.Context, f *formation.Formation) phase.Reading
+	Phase func(ctx context.Context, f *formation.Formation) spec.PhaseSight
 
 	// ProcTTL and GitTTL are how long one sample of the process table and
 	// one worktree's status answer for: a page polling every second costs
@@ -149,7 +148,15 @@ func Default(d paths.Dirs) (Config, error) {
 	if claude == "" {
 		claude = filepath.Join(d.Home, ".claude")
 	}
-	cswap, err := accounts.Dir()
+	accts, err := spec.WiredViewAccounts()
+	if err != nil {
+		return Config{}, err
+	}
+	binding, err := spec.WiredBindingRead()
+	if err != nil {
+		return Config{}, err
+	}
+	cswap, err := accts.Dir()
 	if err != nil {
 		return Config{}, err
 	}
@@ -165,20 +172,32 @@ func Default(d paths.Dirs) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
+	projects, err := spec.WiredProjectOpener[*formation.Formation]()
+	if err != nil {
+		return Config{}, err
+	}
+	phase, err := spec.WiredPhaseSeer[*formation.Formation]()
+	if err != nil {
+		return Config{}, err
+	}
+	runLogs, err := spec.WiredRunLogOpener[*formation.Formation, formation.RunLog]()
+	if err != nil {
+		return Config{}, err
+	}
 	var store spec.TranscriptStore
 	var sweep func([]index.FileID, []string)
 	x, ixErr := openIndex(d)
 	if ixErr == nil {
 		store, sweep = x.Feeder(), x.Feeder().Sweep
 	}
-	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []accounts.Home {
-		var extra []accounts.Extra
+	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
+		var extra []spec.ExtraHome
 		if cfg, err := machine.ReadConfig(mf); err == nil {
 			for _, h := range cfg.Accounts.Homes {
-				extra = append(extra, accounts.Extra{Label: h.Label, Dir: h.Dir, Account: h.Account})
+				extra = append(extra, spec.ExtraHome{Label: h.Label, Dir: h.Dir, Account: h.Account})
 			}
 		}
-		return accounts.OnMachine(d, cswap, extra, def).Homes
+		return accts.Homes(d, cswap, extra, def)
 	}}
 	homes := func() []spec.Home { h, _ := files.HomesOf(finder.Homes()); return h }
 	list := files.Lister(proc.Alive, homes, 2*time.Second)
@@ -188,9 +207,9 @@ func Default(d paths.Dirs) (Config, error) {
 		l.Unread = append(append([]string(nil), unreadHomes...), l.Unread...)
 		return l
 	}
-	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, RunLogs: runlog.SourceWith(d, gitread.DefaultBranch{}), Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]registry.Project, error) { return registry.Projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
-		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: readPhase(d), ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
+	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
+		MachineFile: mf, Store: store, RunLogs: func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) { return runLogs(d, f, at) }, Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
 		}}, nil
@@ -222,20 +241,6 @@ func onceIndex(open func(paths.Dirs) (*index.Index, error)) func(paths.Dirs) (*i
 	return func(d paths.Dirs) (*index.Index, error) {
 		once.Do(func() { x, err = open(d) })
 		return x, err
-	}
-}
-
-// readPhase is f's phase as the brief reads it, without the fetch: the view
-// changes nothing, not even a clone's remote-tracking refs, so past the
-// cache's max_age it takes the clone's last fetch and marks it stale. Its
-// clone and its cache are where d places them.
-func readPhase(d paths.Dirs) func(ctx context.Context, f *formation.Formation) phase.Reading {
-	return func(ctx context.Context, f *formation.Formation) phase.Reading {
-		src, err := phase.SourceOf(d, f)
-		if err != nil {
-			return phase.Reading{Configured: true, Err: err}
-		}
-		return phase.Read(ctx, f, src, phase.Options{TakeStale: true, Dirs: d})
 	}
 }
 
@@ -294,10 +299,10 @@ type trustEntry struct {
 
 type phaseEntry struct {
 	at time.Time
-	r  phase.Reading
+	r  spec.PhaseSight
 	// good is the last reading that read, and goodAt when: a read that
 	// fails after one keeps it, with its age
-	good   *phase.Reading
+	good   *spec.PhaseSight
 	goodAt time.Time
 }
 
@@ -393,7 +398,7 @@ func (r *Reader) untrusted(ctx context.Context, dir string) string {
 // one that read answers with the last good one and when it was read, the
 // failure beside it: a timed-out git show is no reason to blank a
 // phase the view has.
-func (r *Reader) phase(ctx context.Context, f *formation.Formation) (phase.Reading, time.Time, error) {
+func (r *Reader) phase(ctx context.Context, f *formation.Formation) (spec.PhaseSight, time.Time, error) {
 	r.mu.Lock()
 	e, ok := r.phases.get(f.Project)
 	now := r.cfg.Now()
@@ -429,9 +434,9 @@ type world struct {
 	listed     bool
 	table      proc.Table
 	tableErr   error
-	accts      accounts.Report
+	accts      spec.SwitcherSight
 	acctsErr   error
-	projects   []registry.Project
+	projects   []spec.OpenedProject[*formation.Formation]
 	projErr    error
 	foot       map[int]*int64
 
@@ -468,7 +473,7 @@ func (r *Reader) world(ctx context.Context) *world {
 	w.table, w.tableErr = r.table()
 	end()
 	end = span(ctx, "accounts")
-	w.accts, w.acctsErr = accounts.Read(r.cfg.CswapDir)
+	w.accts, w.acctsErr = r.cfg.ReadAccounts(r.cfg.CswapDir)
 	end()
 	if r.cfg.Store != nil {
 		// the ledger's new lines into the index: the view reads its
@@ -512,13 +517,13 @@ func (w *world) footprint(pid int) *int64 {
 }
 
 // project is the served project called name.
-func (w *world) project(name string) (registry.Project, bool) {
+func (w *world) project(name string) (spec.OpenedProject[*formation.Formation], bool) {
 	for _, p := range w.projects {
 		if p.Name == name {
 			return p, true
 		}
 	}
-	return registry.Project{}, false
+	return spec.OpenedProject[*formation.Formation]{}, false
 }
 
 // alive is whether a record's process still runs, from the one table.
@@ -645,7 +650,7 @@ func cleanupDays(dir string) int {
 // its binding holds, nil where the binding names none or the view does not
 // know the home: its caller then reads ClaudeDir.
 func (r *Reader) agentHome(project, agent string) []string {
-	b, err := bound.Read(r.dirs(), project, agent)
+	b, err := r.cfg.Binding(r.dirs(), project, agent)
 	if err != nil || b.Home == "" {
 		return nil
 	}
@@ -710,7 +715,7 @@ func (r *Reader) spool(project string) (*time.Time, bool) {
 
 // agentDirs are the folders a declared agent's transcripts can be in,
 // under every config home the view reads (transcriptDirs).
-func (w *world) agentDirs(dir string, b *bound.Binding) []string {
+func (w *world) agentDirs(dir string, b *spec.Binding) []string {
 	return transcriptDirs(w.r.cfg.claudeDirs(), dir, b)
 }
 
@@ -721,8 +726,8 @@ func unread(what string, src api.Source, why string) api.Unread {
 
 // formationOf is p's roster, for a project whose file reads: a registered
 // one, or the one the command found and the registry does not hold yet.
-func formationOf(p registry.Project) *formation.Formation {
-	if p.Status == registry.OK || p.Status == registry.Unregistered {
+func formationOf(p spec.OpenedProject[*formation.Formation]) *formation.Formation {
+	if p.Status == spec.ProjectOK || p.Status == spec.ProjectUnregistered {
 		return p.Formation
 	}
 	return nil

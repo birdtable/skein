@@ -3,7 +3,7 @@ package door
 // The write of a fleet's events, a write as rows.go's are, with a body that
 // may be larger: an event brings the data too large for its row. As the
 // ledger's, it needs no owned fleet: an event is kept for a fleet no watch
-// runs. And the write of the machine's events, which no fleet holds.
+// runs. And the write of the machine's events.
 
 import (
 	"context"
