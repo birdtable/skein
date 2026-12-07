@@ -60,11 +60,13 @@ func (c Client) anchorGet(ctx context.Context, path, project, machine string, ou
 	if err != nil {
 		return err
 	}
-	hc := *c.http
-	hc.Timeout = LedgerTimeout
+	hc, addr, err := c.client(LedgerTimeout)
+	if err != nil {
+		return err
+	}
 	resp, err := hc.Do(req)
 	if err != nil {
-		return c.dialErr(err)
+		return dialErr(addr, err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
 	if resp.StatusCode != http.StatusOK {
