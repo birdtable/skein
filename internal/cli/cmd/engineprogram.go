@@ -30,7 +30,7 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
 
 // watchReady is 0 where up --apply --watch may go on: under a login
-// service this binary is the one the Engine's worker runs (watchBinary), and the
+// service this binary is the one the Engine runs (watchBinary), and the
 // Engine's program is beside it. Its refusal comes before anything changes.
 func watchReady(d paths.Dirs, this bool) int {
 	if launchdHere {
