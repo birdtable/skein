@@ -6,7 +6,7 @@ package cmd
 // for what was done. The worker runs the same command again, as the
 // caller, under the round lock, and applies only where its plan is the
 // one the caller was shown. Where an Engine answered and took nothing, the
-// command refuses; with none running it applies its own round.
+// command refuses; with none, it starts one or refuses.
 
 import (
 	"context"
@@ -86,7 +86,7 @@ func (fl *crew) round(ctx context.Context) interface{ Release() error } {
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's
-// worker, or with apply where no Engine runs; in the worker it is apply,
+// worker, or with apply where the binary has no Engine socket; in the worker it is apply,
 // where keep is the plan its caller was shown.
 func handOrApply(ctx context.Context, fl *crew, command string, args map[string]string, keep plan.Plan, apply func() int) int {
 	return handAs(ctx, fl, spec.EngineCommand{Command: command, Args: args, Caller: agentEnv()}, keep, apply)
@@ -108,12 +108,12 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
-	done, handed, err := hand(ctx, door, fl, c, len(keep.Actions))
+	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.Untaken:
 		return tookNone(err)
 	case enginecmd.NoWorker:
-		return apply()
+		return engineDown(err)
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

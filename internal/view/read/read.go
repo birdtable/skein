@@ -475,18 +475,20 @@ func (r *Reader) world(ctx context.Context) *world {
 	end = span(ctx, "accounts")
 	w.accts, w.acctsErr = accounts.Read(r.cfg.CswapDir)
 	end()
+	if r.cfg.Projects != nil {
+		w.projects, w.projErr = r.cfg.Projects()
+	}
 	if r.cfg.Store != nil {
-		// the ledger's new lines into the index: the view reads its
+		// each fleet's new ledger lines into the index: the view reads its
 		// own copy below, project by project, so one the index can't take
 		// costs this answer nothing
 		end = span(ctx, "index")
-		if path, err := ledger.Path(r.dirs()); err == nil {
-			_ = ledger.Feed(ctx, r.cfg.Store, path) //nolint:errcheck // the next answer reads it again
+		for _, p := range w.projects {
+			if p.Formation != nil {
+				_ = ledger.Feed(ctx, r.cfg.Store, r.dirs(), p.Formation.Project) //nolint:errcheck // the next answer reads it again
+			}
 		}
 		end()
-	}
-	if r.cfg.Projects != nil {
-		w.projects, w.projErr = r.cfg.Projects()
 	}
 	r.feedSpools(w.projects)
 	return w

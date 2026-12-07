@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -123,9 +124,10 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 // against the trigger that fired on any change of the file.
 func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		path := t.TempDir() + "/runs.jsonl"
+		dir := t.TempDir()
+		path := dir + "/runs.jsonl"
 		appendLine := func(action string) {
-			b, _ := json.Marshal(ledger.Line{Project: "acme", Action: action, Reason: "x"})
+			b, _ := json.Marshal(ledger.Line{Schema: ledger.Schema, Project: "acme", Action: action, Reason: "x"})
 			f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
 			if err != nil {
 				t.Fatal(err)
@@ -137,7 +139,7 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		}
 		rounds := make(chan string, 16)
 		w := &Watcher{Floor: time.Hour,
-			Triggers: []Trigger{RunsChanged(time.Second, path)},
+			Triggers: []Trigger{RunsChanged(time.Second, fileOf(dir))},
 			Round: func(_ context.Context, why string) (Plan, error) {
 				appendLine(ledger.Watch)
 				rounds <- why
@@ -159,8 +161,8 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		pass(time.Second)
 		select {
 		case why := <-rounds:
-			if why != "changed: runs.jsonl" {
-				t.Errorf("the stand-down's round says %q, want the file's name alone", why)
+			if why != "changed: the ledger" {
+				t.Errorf("the stand-down's round says %q, want the ledger named", why)
 			}
 		default:
 			t.Fatal("a stand-down's line ran no round")
@@ -215,4 +217,9 @@ func writeFile(p, s string) error { return os.WriteFile(p, []byte(s), 0o600) }
 func pass(d time.Duration) {
 	<-time.After(d)
 	synctest.Wait()
+}
+
+// fileOf is acme's ledger in the file under state, the Book of these tests.
+func fileOf(state string) Ledger {
+	return func() ([]ledger.Line, int, error) { return ledger.File{}.Lines(paths.Dirs{State: state}, "acme") }
 }

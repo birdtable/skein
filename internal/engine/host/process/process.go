@@ -155,6 +155,7 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+	fl.has = c.Databases.Has
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 

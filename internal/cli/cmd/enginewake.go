@@ -17,6 +17,8 @@ const ownRound = "this command runs its own round"
 // found the Engine up or had it started (wakeEngine): otherwise is what is
 // said where it is not, what the command does without it.
 func woke[T any](ctx context.Context, d paths.Dirs, project, otherwise string, client T) T {
-	wakeEngine(ctx, d, project, otherwise)
+	if _, _, down := wakeEngine(ctx, d, project, otherwise); down != nil {
+		con.Info("%s", con.Attn(down.Error()+", so "+otherwise))
+	}
 	return client
 }

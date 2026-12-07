@@ -40,7 +40,8 @@ var (
 
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
-// its one writer commits them; Sends is the machine's count of the messages
+// its one writer commits them; Ledger is the rows a
+// fleet's ledger is kept in, owned or not (ledger.go); Sends is the machine's count of the messages
 // its agents send, whichever fleet they are of, and Room what its agents and
 // jobs hold of the things it shares (room.go). OnCall has a worker answer
 // the Commands of a fleet not owned, whose roster is file, in env over the
@@ -52,6 +53,7 @@ type Keeper interface {
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
+	Ledger(fleet string, write bool) (Rows, error)
 	Sends() (spec.SendLog, error)
 	Room() (spec.MachineRoom, error)
 }

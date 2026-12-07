@@ -67,7 +67,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down until skein up --apply") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// the closes are runs.jsonl lines, each a trigger: rounds that see all three closed
+	// the closes are ledger lines, each a trigger: rounds that see all three closed
 	until("a round with all three held", func() bool {
 		return strings.Count(w.Out(), "held down by skein stop --all") >= 3
 	})

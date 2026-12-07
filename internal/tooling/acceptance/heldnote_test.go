@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -81,8 +82,8 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 	}
 	r = run("release", "builder", "--apply")
 	dropped(r.Out(), "send-aaaa0001")
-	if led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")); !strings.Contains(string(led), `"action":"dropped"`) ||
-		!strings.Contains(string(led), "me/tidy#62") || strings.Contains(string(led), "62 is yours") {
+	if led := enginetest.Ledger(t, env, "tidy"); !strings.Contains(led, `"action":"dropped"`) ||
+		!strings.Contains(led, "me/tidy#62") || strings.Contains(led, "62 is yours") {
 		t.Errorf("the ledger holds no dropped line for the ticket, or holds the text:\n%s", led)
 	}
 

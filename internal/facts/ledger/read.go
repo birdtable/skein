@@ -14,11 +14,20 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Read is every line of the log for project, oldest first. A line that
+// Read is every line of the wired Book for project, oldest first.
+func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
+	b, err := book()
+	if err != nil {
+		return nil, 0, err
+	}
+	return b.Lines(d, project)
+}
+
+// Lines is every line of the file for project, oldest first. A line that
 // does not parse is skipped and counted in bad: the log is skein's, and a
 // torn last line from a crash must not hide the rest. A line past MaxLine
 // is passed over and counted in bad too, and the read goes on past it.
-func Read(d paths.Dirs, project string) (out []Line, bad int, err error) {
+func (File) Lines(d paths.Dirs, project string) (out []Line, bad int, err error) {
 	p, err := Path(d)
 	if err != nil {
 		return nil, 0, err

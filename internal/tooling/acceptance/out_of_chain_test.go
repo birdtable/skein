@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/enginetest"
 )
 
 // outOfChainSend runs skein send --apply from sender to agent in the
@@ -31,8 +32,8 @@ func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", agent))
 	env["SKEIN_AGENT"] = sender
 	r := run("send", agent, "see https://github.com/me/tidy/issues/1", "--apply")
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	n := strings.Count(string(led), `"out-of-chain"`)
+	led := enginetest.Ledger(t, env, "tidy")
+	n := strings.Count(led, `"out-of-chain"`)
 	return r, n
 }
 

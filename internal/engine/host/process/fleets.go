@@ -26,6 +26,7 @@ type Fleets struct {
 	env   map[string]map[string]string
 	now   func() time.Time
 	open  func(name string) (FleetDatabase, error)
+	has   func(name string) (bool, error)
 	dbs   map[string]FleetDatabase
 	sends spec.SendLog // the machine's database, under mu: a restore changes it
 	// openMachine opens the machine's database again after a restore.
@@ -158,7 +159,7 @@ func ownable(name, file string) error {
 // or that can't be put on the list, is not owned, and its database is
 // closed again.
 func (f *Fleets) take(fl spec.Fleet, listing bool) error {
-	if f.open != nil {
+	if _, ok := f.dbs[fl.Name]; !ok && f.open != nil { // its ledger's calls may have opened it
 		db, err := f.open(fl.Name)
 		if err != nil {
 			return fmt.Errorf("%s's database can't be opened, so this engine does not own it: %w", fl.Name, err)
@@ -350,6 +351,40 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 	return db, nil
 }
 
+// Ledger is the database the fleet name's ledger is kept in, the fleet owned
+// or not: the one open, or one opened by name and held until the engine
+// stops or lets the fleet go, with no entry on the list and no worker. A
+// read (write false) of a fleet that has no database is nil and no error,
+// and makes none. A name skein.toml does not allow is refused.
+func (f *Fleets) Ledger(name string, write bool) (door.Rows, error) {
+	if !paths.IsName(name) {
+		return nil, fmt.Errorf("%w: %q is not a name skein.toml allows a project", door.ErrInvalid, name)
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if db, ok := f.dbs[name]; ok {
+		return db, nil
+	}
+	if f.open == nil || f.has == nil {
+		return nil, fmt.Errorf("this engine opens no database, so %s's ledger is not kept", name)
+	}
+	if !write {
+		has, err := f.has(name)
+		if err != nil {
+			return nil, fmt.Errorf("whether %s has a database can't be read: %w", name, err)
+		}
+		if !has {
+			return nil, nil
+		}
+	}
+	db, err := f.open(name)
+	if err != nil {
+		return nil, fmt.Errorf("%s's database can't be opened: %w", name, err)
+	}
+	f.dbs[name] = db
+	return db, nil
+}
+
 // Sends is the machine's count of sends, refused where the engine opened no
 // database.
 func (f *Fleets) Sends() (spec.SendLog, error) {
@@ -361,7 +396,7 @@ func (f *Fleets) Sends() (spec.SendLog, error) {
 	return f.sends, nil
 }
 
-// closeAll closes every owned fleet's database, as the engine stops.
+// closeAll closes every fleet's database still open, as the engine stops.
 func (f *Fleets) closeAll() error {
 	f.copying.Lock()
 	defer f.copying.Unlock()

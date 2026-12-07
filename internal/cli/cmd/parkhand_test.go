@@ -54,8 +54,8 @@ func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // s
 	if code, ended := parkOff(t, &fakeDoor{}); code != 4 || !ended {
 		t.Errorf("no worker: %d, ended %v, want a refusal, 4, and no close of the command's", code, ended)
 	}
-	if _, ended := parkOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}); ended {
-		t.Error("no Engine: the command did not park it itself")
+	if code, ended := parkOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}); code != 4 || !ended {
+		t.Errorf("no Engine, none that can be started: %d, ended %v, want a refusal, 4", code, ended)
 	}
 	dry := &fakeDoor{applied: door.applied}
 	fl, _ := handFleet(t)

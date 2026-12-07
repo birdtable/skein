@@ -24,6 +24,8 @@ func (databases) Machine(context.Context) (process.MachineDatabase, error) {
 	return nil, errNoCgo
 }
 
+func (databases) Has(string) (bool, error) { return false, errNoCgo }
+
 func (databases) Fleet(context.Context, string) (process.FleetDatabase, error) {
 	return nil, errNoCgo
 }

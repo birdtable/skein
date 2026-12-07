@@ -13,19 +13,17 @@ package cmd
 import (
 	"context"
 	"errors"
-	"time"
 
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // EngineDoor is the client of skein-engine's socket in a state folder, as
 // cmd/skein wires it; nil asks no engine.
 var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
-
-// How long the socket is waited for after the service started the Engine.
-const engineAnswerWait = 2 * time.Second
 
 // upsFleet is up's fleet, opened as openFleetOn opens it. A person's up
 // that plans a round, not a watch and not the plan's JSON, finds the
@@ -33,7 +31,7 @@ const engineAnswerWait = 2 * time.Second
 func upsFleet(o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		_, fl.Unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(fl)
 	}
 	return fl, code
 }
@@ -43,9 +41,20 @@ func upsFleet(o PlanOptions) (*crew, int) {
 func startsFleet(o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.JSON {
-		_, fl.Unread = wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+		return woken(fl)
 	}
 	return fl, code
+}
+
+// woken is fl once the Engine answers it (wakeEngine), and a refusal, not
+// ready, where it is down and could not be started.
+func woken(fl *crew) (*crew, int) {
+	_, unread, down := wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+	if down != nil {
+		return nil, ending.As(ending.NotReady, ui.End(ui.Refused("nothing was done: "+down.Error())))
+	}
+	fl.Unread = unread
+	return fl, 0
 }
 
 // stopsFleet is stop --all's or --team's fleet, opened as startFleet opens
@@ -74,53 +83,31 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 	return EngineDoor(d.State)
 }
 
-// wakeEngine is the Engine's client once it answers: where it does not,
-// the service starts its unit, said in one line, or what kept it from
-// starting is said, with otherwise, what the command does without it. nil
-// where it does not answer, and unread where its answer could not be read.
-func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool) {
+// wakeEngine is the Engine's client once it answers: where it does not, it
+// is started (bringUp), which a dry run says it would do. down is why it is
+// not up, a refusal's words; otherwise, what the command does without it, is
+// said where its answer could not be read, and that is unread. nil where it
+// does not answer.
+func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_ spec.EngineDoor, unread bool, down error) {
 	door := personsDoor(d, project)
 	if door == nil {
-		return nil, false
+		return nil, false, nil
 	}
 	err := door.Up(ctx)
-	if err == nil {
-		return door, false
-	}
-	if !errors.Is(err, spec.ErrEngineDown) {
-		con.Info("%s", con.Attn("the Engine could not be read, so "+otherwise+": "+err.Error()))
-		return nil, true
-	}
-	l := launchd()
-	if l == nil {
-		return nil, false
-	}
-	label := l.EngineLabel()
-	job, err := l.State(ctx, label)
 	switch {
-	case err != nil:
-		con.Info("%s", con.Attn("the Engine does not answer, and whether "+label+" is loaded could not be read ("+err.Error()+"), so "+otherwise))
-		return nil, false
-	case !job.Installed:
-		con.Info("%s", con.Note("the Engine is not installed, so it was not started: "+upWatchLine()+" installs it"))
-		return nil, false
-	case job.Phase == spec.PhaseRunning:
-		con.Info("%s", con.Note(label+" runs, and the Engine does not answer on its socket yet: "+otherwise))
-		return nil, false
+	case err == nil:
+		return door, false, nil
+	case !errors.Is(err, spec.ErrEngineDown):
+		con.Info("%s", con.Attn("the Engine could not be read, so "+otherwise+": "+err.Error()))
+		return nil, true, nil
+	case con.DryRun():
+		con.Change("start the Engine  it does not answer on its socket, as %s does", names.Expand(names.Tool+" engine {start}"))
+		return nil, false, nil
 	}
-	con.Change("start %s  the Engine, which does not answer on its socket, as %s does", label, names.Expand(names.Tool+" engine {start}"))
-	if con.DryRun() {
-		return nil, false
+	if err := bringUp(ctx, d, door); err != nil {
+		return nil, false, err
 	}
-	if err := l.Start(ctx, label); err != nil {
-		con.Info("%s", con.Attn("the Engine could not be started ("+err.Error()+"), so "+otherwise))
-		return nil, false
-	}
-	if door.Await(ctx, time.Now().Add(engineAnswerWait)) == nil {
-		return door, false
-	}
-	con.Info("%s", con.Note("the Engine does not answer on its socket yet: "+otherwise))
-	return nil, false
+	return door, false, nil
 }
 
 // letFleetGo has the Engine let project go, where it answers and owns it:

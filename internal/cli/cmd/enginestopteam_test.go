@@ -66,8 +66,8 @@ func TestAFleetStopAsksOnceAndClosesThroughTheWorker(t *testing.T) { //nolint:pa
 		t.Errorf("no worker: exit %d, want a refusal\n%s", code, out)
 	}
 	out, code = stop(&fakeDoor{applyErr: spec.ErrEngineDown})
-	if code != 0 || !strings.Contains(out, "0 stood down clean, 0 refused, 2 not running") {
-		t.Errorf("no Engine: exit %d\n%s", code, out)
+	if code != 4 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine, none that can be started: exit %d, want a refusal\n%s", code, out)
 	}
 	for _, c := range p.fake.Calls {
 		if strings.HasPrefix(c, "close") {
