@@ -72,7 +72,7 @@ var givenAt = time.Date(2026, 12, 7, 5, 0, 0, 0, time.UTC)
 // everyKind is a put holding every kind, each in the order of its key.
 func everyKind() spec.Given {
 	return spec.Given{
-		Config: []spec.GivenConfig{{Agent: "hub", Version: "v1", Effective: json.RawMessage(`{"model":"m"}`), At: givenAt}},
+		Config: []spec.GivenConfig{{Agent: hub, Version: "v1", Effective: json.RawMessage(`{"model":"m"}`), At: givenAt}},
 		Leases: []spec.GivenLease{{ScopeKind: "path", Scope: folder, Agent: builder, At: givenAt}},
 		Limits: []spec.GivenLimit{{Name: agentsLimit, Amount: 5, At: givenAt}, {Name: "tokens", Amount: 0, At: givenAt}},
 		Approvals: []spec.GivenApproval{

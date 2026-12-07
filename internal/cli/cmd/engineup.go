@@ -20,11 +20,6 @@ import (
 // engineLine runs the Engine in a terminal: skein-engine beside this skein.
 func engineLine() string { return EngineBeside(skeinPath()) }
 
-// workerLine is the line that runs file's fleet's rounds in a terminal.
-func workerLine(file string) string {
-	return names.Expand(names.Tool+" {engine} "+names.Worker+" --apply --fleet ") + file
-}
-
 // handNote is what up --watch's dry run says --apply would do with the
 // fleet: hand it to the Engine, and write its unit where a login service
 // runs it, or name the line that runs it where none does.
