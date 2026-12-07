@@ -49,7 +49,7 @@ func TestAnUnownedFleetRecordsAndReadsItsLedger(t *testing.T) {
 			t.Fatalf("it did not listen within 10 s: %q", said.String())
 		}
 	}
-	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
+	addr := listeningAt(said.String())
 
 	line := fmt.Sprintf(`{"contract":%d,"project":"acme","line":{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z","reason":"one"}}`, spec.ContractVersion)
 	if code, body := post(t, addr, door.LedgerPath, line); code != http.StatusOK {
