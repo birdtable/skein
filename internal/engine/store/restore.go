@@ -4,9 +4,11 @@ package store
 
 // A restore puts a backup in a database's place. The database must be closed:
 // only the process that holds it may call this, after closing it. The backup
-// is copied beside the database and opened there before anything is moved, so
-// a file that is no database changes nothing and the backup is never written
-// to. The replaced database is kept, with its log, under a name of its own.
+// is copied beside the database and opened there before anything moves, so a
+// file that is no database changes nothing and the backup is never written to.
+// The database's own log is then folded into it, and the checked copy is moved
+// to its name, which takes no room on the disk. So a stop or a failure at any
+// moment leaves the old database or the new one whole under that name.
 
 import (
 	"context"
@@ -29,8 +31,18 @@ const (
 
 // Restore puts the backup file in the place of the closed database at path,
 // as of at. kept is where the replaced database went, "" where there was
-// none. The new database takes the old one's name in one step.
-func Restore(ctx context.Context, backup, path string, at time.Time) (kept string, err error) {
+// none or the restore failed.
+func Restore(ctx context.Context, backup, path string, at time.Time) (string, error) {
+	return restore(ctx, backup, path, at, move)
+}
+
+// move gives the file at from the name to, over what is there.
+func move(from, to string) error {
+	return os.Rename(from, to) //nolint:forbidigo // a move of a file already whole, not a write: go-files has none
+}
+
+// restore is Restore, into being the last step: the tests make it fail.
+func restore(ctx context.Context, backup, path string, at time.Time, into func(from, to string) error) (kept string, err error) {
 	part := path + restorePart
 	if err := removePart(part); err != nil {
 		return "", err
@@ -39,19 +51,30 @@ func Restore(ctx context.Context, backup, path string, at time.Time) (kept strin
 	if err := checkedCopy(ctx, backup, part); err != nil {
 		return "", fmt.Errorf("restore %s from %s: %w", path, backup, err)
 	}
-	if kept, err = keepAside(path, at); err != nil {
+	fold(ctx, path)
+	aside := path + replaced + at.UTC().Format("20060102T150405Z")
+	had, logged, err := keepAside(path, aside)
+	if err != nil {
 		return "", err
 	}
-	if err := replaceWhole(path, part, atomicfile.Mode(0o600)); err != nil {
-		return kept, fmt.Errorf("restore %s: %w", path, err)
+	if err := into(part, path); err != nil {
+		return "", errors.Join(fmt.Errorf("restore %s: %w", path, err), putBack(path, aside, had, logged))
 	}
-	return kept, nil
+	if had {
+		return aside, nil
+	}
+	return "", nil
 }
 
 // checkedCopy copies backup to part and opens and closes it as a database,
 // which gives it any table added since the backup was made.
-func checkedCopy(ctx context.Context, backup, part string) error {
-	if err := replaceWhole(part, backup, atomicfile.NoReplace(), atomicfile.Mode(0o600)); err != nil {
+func checkedCopy(ctx context.Context, backup, part string) (err error) {
+	f, err := os.Open(filepath.Clean(backup))
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, f.Close()) }()
+	if err := atomicfile.FileFrom(part, f, atomicfile.NoReplace(), atomicfile.Mode(0o600)); err != nil {
 		return err
 	}
 	s, err := Open(ctx, part)
@@ -61,36 +84,47 @@ func checkedCopy(ctx context.Context, backup, part string) error {
 	return s.Close()
 }
 
-// replaceWhole writes what from holds to the name to, whole or not at all.
-func replaceWhole(to, from string, how ...atomicfile.Option) (err error) {
-	f, err := os.Open(filepath.Clean(from))
-	if err != nil {
-		return err
+// fold opens and closes the database at path where it has a log, which moves
+// the log's writes into its file. One that does not open is left as it is,
+// for keepAside: it may be why it is being restored.
+func fold(ctx context.Context, path string) {
+	if _, err := os.Lstat(path + ".wal"); err != nil {
+		return
 	}
-	defer func() { err = errors.Join(err, f.Close()) }()
-	return atomicfile.FileFrom(to, f, how...)
+	if s, err := Open(ctx, path); err == nil {
+		_ = s.Close() //nolint:errcheck // a log that stays is moved aside with the database
+	}
 }
 
-// keepAside gives the database at path a second name and moves its log to go
-// with it: a log left behind would be replayed onto the restored file.
-func keepAside(path string, at time.Time) (string, error) {
-	kept := path + replaced + at.UTC().Format("20060102T150405Z")
-	linked := os.Link(path, kept)
+// keepAside gives the database at path the second name aside, and moves a log
+// still there to go with it: left behind, it would be replayed onto the
+// restored file. had and logged are which of the two there were.
+func keepAside(path, aside string) (had, logged bool, err error) {
+	linked := os.Link(path, aside)
 	if linked != nil && !errors.Is(linked, fs.ErrNotExist) {
-		return "", fmt.Errorf("keep the database %s a restore replaces: %w", path, linked)
+		return false, false, fmt.Errorf("keep the database %s a restore replaces: %w", path, linked)
 	}
-	if linked != nil {
-		kept = ""
+	had = linked == nil
+	moved := move(path+".wal", aside+".wal")
+	if moved != nil && !errors.Is(moved, fs.ErrNotExist) {
+		return false, false, errors.Join(fmt.Errorf("keep the log of the database %s: %w", path, moved), putBack(path, aside, had, false))
 	}
-	log := path + ".wal"
-	switch err := replaceWhole(path+replaced+at.UTC().Format("20060102T150405Z")+".wal", log, atomicfile.NoReplace(), atomicfile.Mode(0o600)); {
-	case errors.Is(err, fs.ErrNotExist):
-		return kept, nil
-	case err != nil:
-		return kept, fmt.Errorf("keep the log of the database %s: %w", path, err)
+	return had, moved == nil, nil
+}
+
+// putBack undoes keepAside: the log goes back to the database, and its second
+// name goes.
+func putBack(path, aside string, had, logged bool) error {
+	var errs []error
+	if logged {
+		if err := move(aside+".wal", path+".wal"); err != nil {
+			errs = append(errs, fmt.Errorf("the log of %s stays at %s.wal: %w", path, aside, err))
+		}
 	}
-	if err := os.Remove(log); err != nil {
-		return kept, fmt.Errorf("remove the log of the database %s: %w", path, err)
+	if had {
+		if err := os.Remove(aside); err != nil {
+			errs = append(errs, fmt.Errorf("remove the second name of %s: %w", path, err))
+		}
 	}
-	return kept, nil
+	return errors.Join(errs...)
 }

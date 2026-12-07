@@ -83,3 +83,68 @@ func TestARestoreFromNoDatabaseChangesNothing(t *testing.T) {
 		t.Errorf("the database is %q, %v", got, err)
 	}
 }
+
+// failing is a restore's last step on a full disk.
+func failing(string, string) error { return errors.New("no room") }
+
+// copyOpen copies a file of an open database, as a hard stop would leave it.
+func copyOpen(t *testing.T, from, to string) {
+	t.Helper()
+	b, err := os.ReadFile(from)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(to, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// What it costs when this fails: a restore that did not happen, and the old
+// database back without its latest writes.
+func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
+	t.Parallel()
+	dir, stopped := isolate.TempDir(t), isolate.TempDir(t)
+	live, backup := filepath.Join(dir, "live.duckdb"), filepath.Join(dir, "backup.duckdb")
+	w, err := OpenWriter(t.Context(), live)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Backup(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Claim(t.Context(), "since", "field", "value", "test", spec.Unknown); err != nil {
+		t.Fatal(err)
+	}
+	database := filepath.Join(stopped, "fleet.duckdb")
+	copyOpen(t, live, database)
+	copyOpen(t, live+".wal", database+".wal")
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+
+	if kept, err := restore(t.Context(), backup, database, time.Unix(0, 0), failing); err == nil || kept != "" {
+		t.Fatalf("a restore whose last step failed: kept %q, %v", kept, err)
+	}
+	if got, want := shape(t, database), shape(t, live); !slices.Equal(got, want) {
+		t.Errorf("the database lost writes:\n%v\nwant\n%v", got, want)
+	}
+	if got := names(t, stopped); !slices.Equal(got, []string{"fleet.duckdb"}) {
+		t.Errorf("the folder holds %v", got)
+	}
+
+	// One that does not open keeps its log beside it, as it was.
+	for path, text := range map[string]string{database: "damaged", database + ".wal": "its log"} {
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := restore(t.Context(), backup, database, time.Unix(0, 0), failing); err == nil {
+		t.Fatal("a restore whose last step failed said it did not")
+	}
+	if got, err := os.ReadFile(database + ".wal"); err != nil || string(got) != "its log" {
+		t.Errorf("the log is %q, %v", got, err)
+	}
+	if got := names(t, stopped); !slices.Equal(got, []string{"fleet.duckdb", "fleet.duckdb.wal"}) {
+		t.Errorf("the folder holds %v", got)
+	}
+}
