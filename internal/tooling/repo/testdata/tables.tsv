@@ -22,7 +22,7 @@ schema/record	outcomes	Host	HOST-9
 schema/record	api_calls	Host	HOST-9
 schema/record	tool_calls	Host	HOST-9
 schema/record	ledger	Host	HOST-9
-schema/record	anchors	Host	HOST-9
+schema/record	anchors	Orchestrator	ORCH-7
 schema/record	tombstones	Host	HOST-9
 schema/record	cost_lines	Host	HOST-9
 schema/record	decisions	Host	HOST-9

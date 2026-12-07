@@ -40,6 +40,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind TEXT NOT NULL,
   receipt_pointer TEXT,
+  reason TEXT CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at),
   FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;

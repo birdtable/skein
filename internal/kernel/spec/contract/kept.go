@@ -29,7 +29,7 @@ func SendLog(t *testing.T, factory func(*testing.T) spec.SendLog) {
 	count("acme", "hub", "lead", 0, 0)
 	count("acme", "hub", "lead", time.Minute, 1)
 	count("acme", "hub", "lead", 2*time.Minute, 2) // at the limit, so not recorded
-	count("acme", "hub", "builder-2", 2*time.Minute, 0)
+	count("acme", "hub", builder, 2*time.Minute, 0)
 	count("acme", "lead", "hub", 2*time.Minute, 0)
 	count("tidy", "hub", "lead", 2*time.Minute, 0)
 	count("acme", "hub", "lead", 10*time.Minute, 1) // the first has left the window
@@ -41,7 +41,7 @@ func SendLog(t *testing.T, factory func(*testing.T) spec.SendLog) {
 func WaitRecord(t *testing.T, factory func(*testing.T) spec.WaitRecord) {
 	t.Helper()
 	r, ctx := factory(t), t.Context()
-	at, who := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), "builder-2"
+	at, who := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC), builder
 	run := spec.Wait{Agent: who, Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(4 * time.Hour), Created: at.Add(-time.Hour)}
 	ref := spec.Wait{Agent: who, Repo: "acme/shop", Ref: "v0.3.0", Since: at.Add(-time.Minute), Until: at.Add(time.Hour)}
 	held := func(project string, want ...spec.Wait) {

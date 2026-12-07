@@ -468,6 +468,14 @@ func StartBinary(t *testing.T, bin, dir string, args ...string) *Process {
 	return start(t, bin, dir, runEnvFor(t, filepath.Dir(bin), nil), args...)
 }
 
+// StartOther is Start for bin, another program of skein's built for the
+// test (skein-engine), in the confinement Start gives skein with env: the
+// same homes as t's runs of skein, and bin's folder first on PATH.
+func StartOther(t *testing.T, bin, dir string, env map[string]string, args ...string) *Process {
+	t.Helper()
+	return start(t, bin, dir, runEnvFor(t, filepath.Dir(bin), env), args...)
+}
+
 // start runs bin in dir with env without waiting, and stops it when the test
 // ends.
 func start(t *testing.T, bin, dir string, env []string, args ...string) *Process {
