@@ -44,6 +44,23 @@ func (w engineDoorEdge) Up(ctx context.Context) error {
 	})
 }
 
+// Fleets is spec.EngineDoor's Fleets, recorded.
+func (w engineDoorEdge) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	return fleetsCall(ctx, w.r, w.adapter, w.d.Fleets)
+}
+
+// fleetsCall is the read of the engine's fleets, recorded, for each port
+// that asks it.
+func fleetsCall(ctx context.Context, r *Recorder, adapter string, read func(context.Context) (spec.EngineFleets, error)) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := r.CallContext(ctx, adapter, "fleets", "", func() (Sent, error) {
+		var err error
+		out, err = read(ctx)
+		return Sent{}, err
+	})
+	return out, err
+}
+
 // Await is spec.EngineDoor's Await, recorded.
 func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
@@ -173,6 +190,29 @@ func (w engineRowsEdge) PutAgentState(ctx context.Context, a spec.AgentState) er
 func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
 	return w.r.CallContext(ctx, w.adapter, "seen", project, func() (Sent, error) {
 		return Sent{}, w.rows.SeeAgent(ctx, project, machine, agent, at)
+	})
+}
+
+// PutQueued is spec.EngineRows' PutQueued, recorded.
+func (w engineRowsEdge) PutQueued(ctx context.Context, q spec.Queued) error {
+	return w.r.CallContext(ctx, w.adapter, "queue", q.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutQueued(ctx, q)
+	})
+}
+
+// Queued is spec.EngineRows' Queued, recorded.
+func (w engineRowsEdge) Queued(ctx context.Context, project string) (out []spec.Queued, err error) {
+	err = w.r.CallContext(ctx, w.adapter, "queue-open", project, func() (Sent, error) {
+		out, err = w.rows.Queued(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// PutTimer is spec.EngineRows' PutTimer, recorded.
+func (w engineRowsEdge) PutTimer(ctx context.Context, t spec.Timer) error {
+	return w.r.CallContext(ctx, w.adapter, "timer", t.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutTimer(ctx, t)
 	})
 }
 

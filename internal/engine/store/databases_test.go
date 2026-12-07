@@ -120,7 +120,7 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 	var fleets, machines []record.Table
 	for _, tb := range record.Tables() {
 		switch {
-		case tb.Name == "events", tb.Name == "messages": // facts the Writer writes: the fleet's
+		case tb.Name == "events", tb.Name == "decisions", tb.Name == "messages", tb.Name == "sources": // what the Writer writes: the fleet's
 			fleets = append(fleets, tb)
 		case tb.Kind != record.Live:
 		case tb.Name == "machine_room", tb.Name == "sends":
@@ -129,8 +129,8 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 16 || len(machines) != 2 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 14 live ones with events and messages, and machine_room and sends", len(fleets), len(machines))
+	if len(fleets) != 18 || len(machines) != 2 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 14 live ones with events, decisions, messages and sources, and machine_room and sends", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")

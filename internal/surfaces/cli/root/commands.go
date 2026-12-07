@@ -3,6 +3,7 @@ package root
 // skein's commands, each named from package names.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"strings"
@@ -432,9 +433,9 @@ func downCmd() *cobra.Command {
 		Use:   names.Down,
 		Short: "Stop the project's watch in the Engine, and keep it from coming back at login",
 		Long: names.Expand(`Takes the project off the Engine's list, which ends its watch, and removes the
-project's own watch unit from before the Engine where there is one. With no
-fleet left, it boots the Engine's unit out and removes it, so a login does
-not load it again. It stops no agent: {stop} --all stands them down. {up}
+project's own watch unit from before the Engine where there is one. The Engine
+runs on, with a fleet left or none, and its unit stays.
+It stops no agent: {stop} --all stands them down. {up}
 --apply --watch brings the watch back.
 
   skein {down}
@@ -1028,6 +1029,19 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	return c
 }
 
+// engineVerb is one of a person's `skein engine` commands that acts on the
+// Engine's program: a dry run, asking ask at a terminal, without --apply.
+func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) int) *cobra.Command {
+	return withApply(&cobra.Command{
+		Use:   use,
+		Short: short,
+		Args:  cobra.NoArgs,
+		RunE: func(c *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return run(c.Context(), d) })
+		},
+	}, ask)
+}
+
 // engineCmd is the Engine, one per user on the machine: hidden from help,
 // since a person needs it only where the Engine is down.
 func engineCmd() *cobra.Command {
@@ -1037,14 +1051,9 @@ func engineCmd() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.NoArgs,
 	}
-	c.AddCommand(withApply(&cobra.Command{
-		Use:   names.Start,
-		Short: "Start the Engine through the service manager, and list the fleets it resumes",
-		Args:  cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineStart(run.Context(), d) })
-		},
-	}, "Start the Engine"))
+	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
+	c.AddCommand(engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", cmd.EngineStop))
+	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,
