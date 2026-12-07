@@ -1,0 +1,65 @@
+package edges
+
+import (
+	"context"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// EngineDoorLink is how the edges' table lists skein-engine's socket, as
+// a person's up, start and stop ask it.
+func EngineDoorLink() Link {
+	return Link{
+		Adapter:   "engineclient",
+		Direction: "out, local socket",
+		Protocol:  "HTTP over skein-engine's Unix socket in skein's state folder",
+		R9:        "open: an engine that does not answer is said, and the command runs its own round",
+	}
+}
+
+// WrapEngineDoor returns a spec.EngineDoor that calls d through r, one
+// edge event per request, its target the fleet where the request names
+// one, and l, its row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineDoor(d spec.EngineDoor, r *Recorder, l Link) (spec.EngineDoor, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineDoorEdge{d: d, r: r, adapter: l.Adapter}, nil
+}
+
+type engineDoorEdge struct {
+	d       spec.EngineDoor
+	r       *Recorder
+	adapter string
+}
+
+// Up is spec.EngineDoor's Up, recorded.
+func (w engineDoorEdge) Up(ctx context.Context) error {
+	return w.r.CallContext(ctx, w.adapter, "up", "", func() (Sent, error) {
+		return Sent{}, w.d.Up(ctx)
+	})
+}
+
+// Own is spec.EngineDoor's Own, recorded.
+func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := w.r.CallContext(ctx, w.adapter, "own", name, func() (Sent, error) {
+		var err error
+		out, err = w.d.Own(ctx, name, file)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// LetGo is spec.EngineDoor's LetGo, recorded.
+func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	var out spec.EngineFleets
+	err := w.r.CallContext(ctx, w.adapter, "let-go", name, func() (Sent, error) {
+		var err error
+		out, err = w.d.LetGo(ctx, name)
+		return Sent{}, err
+	})
+	return out, err
+}
