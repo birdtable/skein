@@ -79,4 +79,11 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		}
 		return w
 	}
+	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
+		w, err := edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 }
