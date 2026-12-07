@@ -48,23 +48,23 @@ func TestTheClientKeepsWhatAHostWasGiven(t *testing.T) {
 		Scopes: []spec.GivenScope{{Pattern: "ticket", ExternalID: "acme#7", Scope: json.RawMessage(`{"files":["a.go"]}`), At: at}},
 		Limits: []spec.GivenLimit{},
 	}
-	if err := c.PutGiven(t.Context(), "acme", g); err != nil {
+	if err := c.PutGiven(t.Context(), "acme", "box", g); err != nil {
 		t.Fatalf("PutGiven: %v", err)
 	}
 	got, err := c.LastGiven(t.Context(), "acme")
 	if want := (spec.Given{Config: g.Config, Scopes: g.Scopes}); err != nil || !reflect.DeepEqual(got, want) {
 		t.Errorf("LastGiven: %+v (%v), want %+v, the empty and unput kinds nil", got, err, want)
 	}
-	if err := c.PutGiven(t.Context(), "acme", spec.Given{Scopes: []spec.GivenScope{}}); err != nil {
+	if err := c.PutGiven(t.Context(), "acme", "box", spec.Given{Scopes: []spec.GivenScope{}}); err != nil {
 		t.Fatalf("PutGiven of no scopes: %v", err)
 	}
 	if got, err := c.LastGiven(t.Context(), "acme"); err != nil || got.Scopes != nil || !reflect.DeepEqual(got.Config, g.Config) {
 		t.Errorf("after clearing the scopes: %+v (%v), want the configuration kept and no scopes", got, err)
 	}
-	if err := c.PutGiven(t.Context(), "acme", spec.Given{Limits: []spec.GivenLimit{{Name: "cap", Amount: -1, At: at}}}); err == nil {
+	if err := c.PutGiven(t.Context(), "acme", "box", spec.Given{Limits: []spec.GivenLimit{{Name: "cap", Amount: -1, At: at}}}); err == nil {
 		t.Error("PutGiven of a limit below 0 was taken")
 	}
-	if err := c.PutGiven(t.Context(), "tidy", g); err == nil || !strings.Contains(err.Error(), "not owned") {
+	if err := c.PutGiven(t.Context(), "tidy", "box", g); err == nil || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("PutGiven to a fleet not owned: %v, want the engine's refusal", err)
 	}
 	if _, err := c.LastGiven(t.Context(), "tidy"); err == nil || !strings.Contains(err.Error(), "not owned") {

@@ -14,10 +14,12 @@ const EngineGivenPath = "/given"
 // carries it, each kind as Given's. In a put, a null kind is left as it is
 // and a list, an empty one too, replaces what the fleet holds of it. In an
 // answer, a kind the fleet holds no row of is null: unread, which says
-// nothing of when, or whether, it was given.
+// nothing of when, or whether, it was given. Machine is a put's, the
+// machine whose Host was given it; an answer names none.
 type EngineGiven struct {
 	Contract  int                   `json:"contract"`
 	Project   string                `json:"project"`
+	Machine   string                `json:"machine,omitempty"`
 	Config    []EngineGivenConfig   `json:"config"`
 	Leases    []EngineGivenLease    `json:"leases"`
 	Limits    []EngineGivenLimit    `json:"limits"`

@@ -12,7 +12,7 @@ import (
 
 // A Host's given copies go to the fleet's one writer through the door and
 // come back, a kind the fleet holds no row of null, even where the rows
-// give it as an empty list; a put that is not whole
+// give it as an empty list; a put that is not whole, or names no machine,
 // is refused and writes nothing, and a fleet not owned is refused both ways.
 //
 // What it costs when this fails: the Engine keeps a copy no Host could
@@ -21,7 +21,7 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 	t.Parallel()
 	k := &keeper{rows: fleetRows{emptyKinds: true}}
 	h := Handler(k)
-	put := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","limits":[{"name":"cap","amount":4,"at":"2026-12-07T09:00:00Z"}],"leases":[]}`
+	put := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":4,"at":"2026-12-07T09:00:00Z"}],"leases":[]}`
 	if code, body := call(t, h, http.MethodPost, GivenPath, put); code != http.StatusOK {
 		t.Fatalf("a whole put: %d %s", code, body)
 	}
@@ -38,12 +38,15 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 			t.Errorf("the read %s says no %s: a kind with no rows is unread", body, kind)
 		}
 	}
-	notWhole := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","limits":[{"name":"cap","amount":-1,"at":"2026-12-07T09:00:00Z"}]}`
+	notWhole := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":-1,"at":"2026-12-07T09:00:00Z"}]}`
 	if code, body := call(t, h, http.MethodPost, GivenPath, notWhole); code != http.StatusBadRequest {
 		t.Errorf("a limit below 0: %d %s, want 400", code, body)
 	}
+	if code, body := call(t, h, http.MethodPost, GivenPath, strings.Replace(put, `"machine":"box",`, "", 1)); code != http.StatusBadRequest {
+		t.Errorf("a put that names no machine: %d %s, want 400", code, body)
+	}
 	if got, _ := k.rows.LastGiven(t.Context(), "acme"); len(got.Limits) != 1 || got.Limits[0].Amount != 4 {
-		t.Errorf("after the refused put acme holds %+v, want its limit of 4", got.Limits)
+		t.Errorf("after the refused puts acme holds %+v, want its limit of 4", got.Limits)
 	}
 	other := strings.Replace(put, `"acme"`, `"tidy"`, 1)
 	if code, body := call(t, h, http.MethodPost, GivenPath, other); code != http.StatusNotFound {

@@ -1,8 +1,9 @@
 package door
 
 // What a Host was last given for a fleet, kept by the fleet's one writer:
-// POST GivenPath puts a spec.EngineGiven, its kinds held to spec.Given's
-// Check before the write (a put that is not whole is refused, 400), and
+// POST GivenPath puts a spec.EngineGiven, its kinds and its machine held to
+// spec.Given's Check before the write (a put that is not whole, or names no
+// machine, is refused, 400), and
 // GET GivenPath?fleet=<project> answers what the fleet holds, a kind it
 // holds no row of null, unread.
 
@@ -39,11 +40,12 @@ func givenRoutes(mux *http.ServeMux, k Keeper) {
 // givenHead is where a put holds its contract, and the fleet it names.
 func givenHead(m *spec.EngineGiven) (*int, string) { return &m.Contract, m.Project }
 
-// putGiven writes m's kinds for its fleet, refusing one that is not whole.
+// putGiven writes m's kinds for its fleet as given on its machine, refusing
+// a put that is not whole or names no machine.
 func putGiven(ctx context.Context, r Rows, m *spec.EngineGiven) error {
 	g := m.Given()
-	if err := g.Check(m.Project); err != nil {
+	if err := g.Check(m.Project, m.Machine); err != nil {
 		return fmt.Errorf("%w: %w", ErrInvalid, err)
 	}
-	return r.PutGiven(ctx, m.Project, g)
+	return r.PutGiven(ctx, m.Project, m.Machine, g)
 }
