@@ -20,9 +20,9 @@ import (
 const lifeLift = "lift-holds"
 
 // liftHolds releases agents' stop holds, every person's stop when nil,
-// through the Engine's worker, or here where no Engine runs. Nothing is
-// handed on where no hold would go, and the worker's own start and up
-// release none: their caller did.
+// through the Engine's worker, started where it is down, or here where the
+// project has no Engine. Nothing is handed on where no hold would go, and
+// the worker's own start and up release none: their caller did.
 func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if act.Load() != nil {
 		return 0
@@ -44,12 +44,12 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	c := spec.EngineCommand{Command: lifeLift, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
-	done, handed, err := hand(ctx, door, fl, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
 		return tookNone(err)
 	case enginecmd.NoWorker:
-		return liftOwn(ctx, fl, agents)
+		return engineDown(err)
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
@@ -67,7 +67,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 }
 
 // liftOwn is releaseStopped between rounds: the worker's, and the
-// command's with no Engine.
+// command's where the project has no Engine.
 func liftOwn(ctx context.Context, fl *crew, agents []string) int {
 	round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
 	defer round.Release() //nolint:errcheck // the lock goes with the process anyway

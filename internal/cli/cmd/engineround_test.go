@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -62,8 +63,8 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 }
 
 // start --apply's release of a stop's hold is the worker's: with an Engine
-// that takes nothing the command is refused and the hold stands, and a
-// worker's own start releases none.
+// that takes nothing, or one down that can't be started, the command is
+// refused and the hold stands, and a worker's own start releases none.
 //
 // What it costs when this fails: a command writes the holds beside the
 // worker that owns them, with no lock between the two.
@@ -93,7 +94,13 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 	if code != 4 || !still() || len(p.starts()) != 0 {
 		t.Errorf("no worker: exit %d, held %v, starts %v, want 4, held and none\n%s", code, still(), p.starts(), out)
 	}
-	door.applied, door.sent = take, nil
+	engineHere(t, door, &fakeEngineUnit{}) // no unit, and no program beside the test
+	door.applied, door.applyErr = take, spec.ErrEngineDown
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || !still() || len(p.starts()) != 0 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine: exit %d, held %v, starts %v, want 4, held, none and how to start it\n%s", code, still(), p.starts(), out)
+	}
+	door.applyErr, door.sent = nil, nil
 	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
 	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || len(p.starts()) != 1 {
 		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
