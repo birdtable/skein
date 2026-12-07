@@ -108,11 +108,10 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
-	done, handed, err := hand(ctx, door, c, len(keep.Actions))
+	done, handed, err := handUp(ctx, fl.Dirs, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
-		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
-		return apply()
+		return alone(err, "the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round", apply)
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

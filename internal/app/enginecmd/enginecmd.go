@@ -16,21 +16,13 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Alone says note, that the command acts itself, where an Engine answered
-// and took nothing; with none running there is nothing to say.
-func Alone(err error, say func(string, ...any), note any) {
-	if !errors.Is(err, spec.ErrEngineDown) {
-		say("%s", note)
-	}
-}
-
 // Handed is what came of a Command handed on.
 type Handed int
 
 const (
-	// NoWorker is a Command the Engine had no worker for, or an Engine that
-	// is down, its error spec.ErrEngineDown: nothing was handed on, and the
-	// command applies its own round.
+	// NoWorker is a Command the Engine had no worker for, and the command
+	// applies its own round; or an Engine that is down, its error
+	// spec.ErrEngineDown, which a person's command refuses on.
 	NoWorker Handed = iota
 	// Done is a Command the worker said it did, its answer what it did.
 	Done

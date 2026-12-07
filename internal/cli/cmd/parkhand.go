@@ -7,6 +7,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 
 	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -42,11 +43,10 @@ func parkHanded(ctx context.Context, fl *crew, name string) (int, bool) {
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
-	done, handed, err := hand(ctx, door, c, 1)
+	done, handed, err := handUp(ctx, fl.Dirs, door, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
-		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself"))
-		return 0, false
+		return alone(err, "the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself", func() int { return 0 }), errors.Is(err, spec.ErrEngineDown)
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

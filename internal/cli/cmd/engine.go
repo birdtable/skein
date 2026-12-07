@@ -79,6 +79,9 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	}
 	switch why := stale(job); {
 	case !job.Installed || changed:
+		if code := stopLoose(ctx, d, job.Installed); code != 0 {
+			return code
+		}
 		con.Change("load %s  at login, and now", label)
 		con.Info("%s", con.Note(loginItemLine()))
 		if err := l.Install(ctx, unit); err != nil {

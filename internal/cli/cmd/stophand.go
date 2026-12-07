@@ -10,6 +10,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -43,7 +44,8 @@ func tell(outcome, action, reason string) {
 
 // stopHanded is stop's end where the Engine's worker applied it, true; or
 // the hold of a, where held, as stop takes it before its own stand-down,
-// false, where the Engine took nothing and the command stops a itself.
+// false, where the Engine took nothing and the command stops a itself; a
+// refusal, true, where the Engine is down and could not be started.
 func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int, bool) {
 	held := !a.Instance
 	door := commandDoor(fl)
@@ -53,8 +55,8 @@ func stopHanded(ctx context.Context, fl *crew, a plan.Agent, o StopOptions) (int
 	done, handed, err := handStop(ctx, fl, door, a.Name, map[string]string{argStep: stepAsk})
 	switch handed {
 	case enginecmd.NoWorker:
-		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself"))
-		return holdOwn(ctx, fl, a.Name, held), false
+		return alone(err, "the Engine runs no worker for "+fl.Roster.Project+", so this command stops "+a.Name+" itself",
+			func() int { return holdOwn(ctx, fl, a.Name, held) }), errors.Is(err, spec.ErrEngineDown)
 	case enginecmd.NotAnswered:
 		return stopNotAnswered(a.Name, err), true
 	case enginecmd.Done:
@@ -85,7 +87,7 @@ func handStop(ctx context.Context, fl *crew, door spec.EngineDoor, name string, 
 	args["agent"], args[argConfig], args[argRuntimeHome] = name, fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c := spec.EngineCommand{Command: names.Stop, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster), Args: args,
 		Plan: stopPlan(fl.Roster.Project, name, args[argStep]).Digest()}
-	return hand(ctx, door, c, 1)
+	return handUp(ctx, fl.Dirs, door, c, 1)
 }
 
 // stopNotAnswered is stop's end where the Engine took a step and did not
