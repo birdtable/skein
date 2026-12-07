@@ -1,13 +1,15 @@
 package record
 
 // What is so now, for one fleet or one machine: who orchestrates the
-// fleet, what it still has to do and when, each agent's state, and who
-// holds the machine's shared room. A row is written over as it changes;
+// fleet, what it still has to do and when, each agent's state, the messages
+// it sent of late and the runs it waits on, and who holds the machine's
+// shared room. The sends and the room are the machine's, the rest a
+// fleet's. A row is written over as it changes;
 // no source line stands behind it. project is the fleet's name, as the
 // roster gives it; no table of fleets is kept.
 
-// init registers fleet_orchestrator, queue, timers, agent_state and
-// machine_room, as registry.go asks of each table's file. Their column
+// init registers fleet_orchestrator, queue, timers, agent_state, sends,
+// ci_waits and machine_room, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -66,6 +68,51 @@ func init() {
 			{Name: "since", Type: Time, Note: "when it came to this state"},
 			{Name: "seen_at", Type: Time, Note: "the last time it was seen alive"},
 			{Name: "wake_at", Type: Time, Nullable: true, Note: "when to wake it"},
+		},
+	})
+	Register(Table{
+		Name: "sends", Kind: Live, Machine: true, PrimaryKey: []string{"project", "agent", "receiver", "sent_at"},
+		Note: "one message an agent sent, kept while it counts against the rate limit",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text, Note: "who sent it"},
+			{Name: "receiver", Type: Text, Note: "who it was sent to, as the sender named it"},
+			{Name: "sent_at", Type: Time},
+		},
+	})
+	Register(Table{
+		Name: "ci_waits", Kind: Live, PrimaryKey: []string{"project", "agent", "repo", "run", "ref"},
+		Note: "one agent's ask to be told once when a CI run ends",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text, Note: "who is told"},
+			{Name: "repo", Type: Text, Note: "owner/name"},
+			{Name: "run", Type: Text, Note: "the forge's id of the run; empty for a wait on a ref"},
+			{Name: "ref", Type: Text, Note: "a branch or tag; empty for a wait on a run"},
+			{Name: "since", Type: Time, Note: "when it was asked, or from when a run on the ref counts"},
+			{Name: "until", Type: Time, Note: "when it is given up"},
+			{Name: "created_at", Type: Time, Nullable: true, Note: "when the forge made the run"},
+		},
+	})
+	Register(Table{
+		Name: "notices", Kind: Live, PrimaryKey: []string{"project", "ask", "step", "channel", "recipient"},
+		Note: "one notice: an ask told to one person on one channel at one escalation step, once",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "ask", Type: Text, Note: "what it is about: one episode of one agent's finding"},
+			{Name: "step", Type: Integer, Check: "step >= 1", Note: "the escalation step, from 1"},
+			{Name: "channel", Type: Text, Note: "inbox, push and others"},
+			{Name: "recipient", Type: Text, Note: "the operator or an agent"},
+			{Name: "kind", Type: Text, Check: "kind IN ('info', 'ask', 'approval')"},
+			{Name: "agent", Type: Text, Note: "the agent the ask is about"},
+			{Name: "line", Type: Text, Note: "the line that tells of it, redacted"},
+			{Name: "state", Type: Text, Check: "state IN ('held', 'sent', 'failed', 'closed')"},
+			{Name: "due_at", Type: Time, Note: "when a held or failed notice goes"},
+			{Name: "sent_at", Type: Time, Nullable: true},
+			{Name: "closed_at", Type: Time, Nullable: true, Note: "when its ask was answered or gone"},
+			{Name: "created_at", Type: Time},
+			{Name: "attempts", Type: Integer, Check: "attempts >= 0", Note: "the sends tried"},
+			{Name: "last_error", Type: Text, Nullable: true, Note: "the last send's failure, redacted"},
 		},
 	})
 	Register(Table{

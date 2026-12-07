@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/fixtures"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -39,6 +40,7 @@ func newMsgWorld(t *testing.T) *msgWorld {
 		Dirs:   paths.Dirs{State: isolate.TempDir(t), Data: isolate.TempDir(t)},
 		Now:    func() time.Time { return time.Date(2026, 12, 6, 2, 14, 0, 0, time.UTC) },
 		Load:   func(string) (*hooks.Project, error) { return &hooks.Project{Tree: tr}, nil },
+		Sends:  &contract.Kept{},
 		Bound:  func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, bound.ErrNone },
 		Holds:  func(string) (map[string]plan.Stop, error) { return nil, nil },
 		Record: func(_ paths.Dirs, e spool.Event) error { w.events = append(w.events, e); return nil },

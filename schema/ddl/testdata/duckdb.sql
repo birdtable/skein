@@ -109,6 +109,18 @@ CREATE TABLE checkpoints (
   PRIMARY KEY (source_id)
 );
 
+CREATE TABLE ci_waits (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  repo VARCHAR NOT NULL,
+  run VARCHAR NOT NULL,
+  ref VARCHAR NOT NULL,
+  since TIMESTAMPTZ NOT NULL,
+  until TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ,
+  PRIMARY KEY (project, agent, repo, run, ref)
+);
+
 CREATE TABLE claims (
   entity_kind VARCHAR NOT NULL,
   entity_id VARCHAR NOT NULL,
@@ -403,6 +415,25 @@ CREATE TABLE minutes (
   PRIMARY KEY (session_id, minute_at, model)
 );
 
+CREATE TABLE notices (
+  project VARCHAR NOT NULL,
+  ask VARCHAR NOT NULL,
+  step BIGINT NOT NULL CHECK (step >= 1),
+  channel VARCHAR NOT NULL,
+  recipient VARCHAR NOT NULL,
+  kind VARCHAR NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent VARCHAR NOT NULL,
+  line VARCHAR NOT NULL,
+  state VARCHAR NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at TIMESTAMPTZ NOT NULL,
+  sent_at TIMESTAMPTZ,
+  closed_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL,
+  attempts BIGINT NOT NULL CHECK (attempts >= 0),
+  last_error VARCHAR,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+);
+
 CREATE TABLE now_lines (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -517,6 +548,14 @@ CREATE TABLE runs (
   disputed BOOLEAN DEFAULT false NOT NULL,
   legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
+);
+
+CREATE TABLE sends (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  receiver VARCHAR NOT NULL,
+  sent_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
 );
 
 CREATE TABLE session_totals (

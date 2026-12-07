@@ -1,0 +1,303 @@
+// Package notice is the one place that decides a person is told once: who,
+// through which channel and when, from skein.toml's [notify] routes. A
+// round reads the open notice rows, the memory of what was sent, closes
+// those whose ask is gone, adds the rows a new ask or an escalation needs,
+// one per channel, and sends each row whose time has come: an info notice
+// held for the digest span goes out with the others of that span as one,
+// and inside the quiet span a kind that is not urgent waits for its end.
+// A second row for an ask, step and channel is refused by the store, so an
+// ask raised in two rounds is one row and one send.
+package notice
+
+import (
+	"cmp"
+	"context"
+	"crypto/sha256"
+	"encoding/hex"
+	"errors"
+	"fmt"
+	"maps"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/governance/contract"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/redact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// An Ask is something open this round that a person may be told of: its
+// key, the agent it is about and that agent's lead ("" for none), its
+// notice kind (info, ask or approval) and the line that tells of it.
+type Ask struct {
+	Key, Agent, Lead, Kind, Text string
+}
+
+// A Sender sends text, the notice's line as its channel may carry it, to
+// n.To through n.Channel.
+type Sender func(ctx context.Context, n spec.Notice, text string) error
+
+// A Round is one round's input: the fleet, its [notify], the time, read in
+// the location its quiet span is, the asks open now, the rows and the
+// sender.
+type Round struct {
+	Project string
+	Notify  *formation.Notify
+	Now     time.Time
+	Asks    []Ask
+	Store   spec.Notices
+	Send    Sender
+}
+
+// A Result is what a round did: rows added, sends made (a digest is one),
+// rows closed, and what went wrong without stopping it.
+type Result struct {
+	Added, Sent, Closed int
+	Errs                []error
+}
+
+// Run runs the round. Rows that can't be read stop it before anything is
+// sent: with no memory of what went, a send could be a second one.
+func (r Round) Run(ctx context.Context) (Result, error) {
+	var res Result
+	open, err := r.Store.OpenNotices(ctx, r.Project)
+	if err != nil {
+		return res, fmt.Errorf("the notices can't be read, so none is sent: %w", err)
+	}
+	live := map[string]bool{}
+	for _, a := range r.Asks {
+		live[a.Key] = true
+	}
+	var rows []spec.Notice
+	for _, n := range open {
+		if live[n.Ask] {
+			rows = append(rows, n)
+			continue
+		}
+		n.State, n.Closed = spec.NoticeClosed, r.Now
+		if err := r.Store.PutNotice(ctx, n); err != nil {
+			res.Errs = append(res.Errs, err)
+			continue
+		}
+		res.Closed++
+	}
+	for _, a := range r.Asks {
+		added, errs := r.add(ctx, a, rows)
+		rows = append(rows, added...)
+		res.Added += len(added)
+		res.Errs = append(res.Errs, errs...)
+	}
+	sent, errs := r.sendDue(ctx, rows)
+	res.Sent += sent
+	res.Errs = append(res.Errs, errs...)
+	return res, nil
+}
+
+// routes are the routes that carry kind, in the roster's order: its steps.
+func (r Round) routes(kind string) []formation.NotifyRoute {
+	if r.Notify == nil {
+		return nil
+	}
+	var out []formation.NotifyRoute
+	for _, rt := range r.Notify.Routes {
+		if slices.Contains(rt.Kinds, kind) {
+			out = append(out, rt)
+		}
+	}
+	return out
+}
+
+// add adds a's rows for its next step: step 1 when it has none, and the
+// step after its latest once that step's escalate has passed.
+func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
+	routes := r.routes(a.Kind)
+	step, since := 0, time.Time{}
+	for _, n := range rows {
+		if n.Ask == a.Key && n.Step >= step {
+			if n.Step > step {
+				since = n.Created
+			}
+			step = n.Step
+		}
+	}
+	switch {
+	case len(routes) == 0 || step >= len(routes):
+		return nil, nil
+	case step > 0:
+		esc, ok := formation.ParseDuration(routes[step-1].Escalate)
+		if !ok || r.Now.Before(since.Add(esc)) {
+			return nil, nil
+		}
+	}
+	rt := routes[step]
+	to := rt.To
+	if to == formation.ToLead {
+		to = a.Lead
+	}
+	if to == "" {
+		return nil, []error{fmt.Errorf("%s: %s has no lead to tell", a.Key, a.Agent)}
+	}
+	var added []spec.Notice
+	var errs []error
+	for _, ch := range rt.Channels {
+		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: step + 1, Channel: ch, Kind: a.Kind, To: to,
+			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.due(a.Kind), Created: r.Now}
+		switch err := r.Store.AddNotice(ctx, n); {
+		case errors.Is(err, spec.ErrNoticeExists):
+		case err != nil:
+			errs = append(errs, err)
+		default:
+			added = append(added, n)
+		}
+	}
+	return added, errs
+}
+
+// due is when a notice of kind raised now goes: now, the end of its digest
+// span for info, and no earlier than the quiet span's end for a kind that
+// is not urgent inside it.
+func (r Round) due(kind string) time.Time {
+	n := r.Notify
+	at := r.Now
+	if d, ok := formation.ParseDuration(n.Digest); ok && kind == formation.NoticeInfo {
+		at = r.Now.Truncate(d).Add(d)
+	}
+	if end, quiet := quietEnd(n.Quiet, r.Now); quiet && !slices.Contains(n.UrgentKinds(), kind) && end.After(at) {
+		at = end
+	}
+	return at
+}
+
+// quietEnd is when the quiet span now is inside ends, and whether now is
+// inside it.
+func quietEnd(span string, now time.Time) (time.Time, bool) {
+	from, to, ok := formation.ParseQuiet(span)
+	if !ok {
+		return time.Time{}, false
+	}
+	midnight := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	tod := now.Sub(midnight)
+	inside := from <= tod && tod < to
+	if from > to {
+		inside = tod >= from || tod < to
+	}
+	if !inside {
+		return time.Time{}, false
+	}
+	end := midnight.Add(to)
+	if !end.After(now) {
+		end = end.AddDate(0, 0, 1)
+	}
+	return end, true
+}
+
+// sendDue sends every row held or failed whose time has come: the info
+// rows for one recipient on one channel as one digest, every other row on
+// its own. A failed send is tried again after a wait that doubles.
+func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
+	sent := 0
+	var errs []error
+	for _, b := range r.batches(rows) {
+		text, err := r.text(b)
+		if err == nil {
+			err = r.Send(ctx, b[0], text)
+		}
+		for _, n := range b {
+			n.Attempts++
+			if err != nil {
+				n.State, n.Err, n.Due = spec.NoticeFailed, err.Error(), r.Now.Add(time.Minute<<min(n.Attempts-1, 6))
+			} else {
+				n.State, n.Err, n.Sent = spec.NoticeSent, "", r.Now
+			}
+			if perr := r.Store.PutNotice(ctx, n); perr != nil {
+				errs = append(errs, perr)
+			}
+		}
+		if err != nil {
+			errs = append(errs, fmt.Errorf("%s to %s through %s: %w", b[0].Ask, b[0].To, b[0].Channel, err))
+			continue
+		}
+		sent++
+	}
+	return sent, errs
+}
+
+// batches are the rows whose time has come, as sends: each row but info on
+// its own, then the info rows for one recipient on one channel together.
+func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
+	type group struct{ to, channel string }
+	digests := map[group][]spec.Notice{}
+	var out [][]spec.Notice
+	for _, n := range rows {
+		switch {
+		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now):
+		case n.Kind == formation.NoticeInfo:
+			g := group{n.To, n.Channel}
+			digests[g] = append(digests[g], n)
+		default:
+			out = append(out, []spec.Notice{n})
+		}
+	}
+	for _, g := range slices.SortedFunc(maps.Keys(digests), func(a, b group) int {
+		return cmp.Or(cmp.Compare(a.to, b.to), cmp.Compare(a.channel, b.channel))
+	}) {
+		out = append(out, digests[g])
+	}
+	return out
+}
+
+// text is what b's channel carries of b's lines, one per line, as its
+// [notify.channel] content allows: the line itself (full), with what must
+// not leave taken out (redacted), a digest of it (hash), or only that
+// there is a notice about the agent (pointer).
+func (r Round) text(b []spec.Notice) (string, error) {
+	class := contract.Full
+	if c, ok := r.channel(b[0].Channel); ok && c.Content != "" {
+		var err error
+		if class, err = contract.ParseClass(c.Content); err != nil {
+			return "", fmt.Errorf("[notify.channel.%s] content: %w", b[0].Channel, err)
+		}
+	}
+	lines := make([]string, 0, len(b))
+	for _, n := range b {
+		switch class {
+		case contract.Redacted:
+			lines = append(lines, redact.Shapes().String(n.Text))
+		case contract.Hash:
+			sum := sha256.Sum256([]byte(n.Text))
+			lines = append(lines, n.Agent+" "+n.Kind+" "+hex.EncodeToString(sum[:6]))
+		case contract.Pointer:
+			lines = append(lines, "a notice about "+n.Agent+": skein status says more")
+		default:
+			lines = append(lines, n.Text)
+		}
+	}
+	return strings.Join(lines, "\n"), nil
+}
+
+// Check is what is wrong with [notify] that only the notice package reads:
+// each channel's content, a content class.
+func Check(n *formation.Notify) []error {
+	if n == nil {
+		return nil
+	}
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(n.Channels)) {
+		if c := n.Channels[name].Content; c != "" {
+			if _, err := contract.ParseClass(c); err != nil {
+				errs = append(errs, fmt.Errorf("[notify.channel.%s] content %w", name, err))
+			}
+		}
+	}
+	return errs
+}
+
+// channel is [notify.channel.<name>], and whether the roster sets it.
+func (r Round) channel(name string) (formation.NotifyChannel, bool) {
+	if r.Notify == nil {
+		return formation.NotifyChannel{}, false
+	}
+	c, ok := r.Notify.Channels[name]
+	return c, ok
+}
