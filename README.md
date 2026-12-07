@@ -448,6 +448,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
   session, the session starts anyway and its start event says the machine may sleep.
+- **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
+  holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
+  file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the
+  newest `keep` copies of each database stay (7 when unset). Nothing runs it on a schedule,
+  and restoring from a copy is not built.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).

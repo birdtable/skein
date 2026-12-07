@@ -75,6 +75,8 @@ func Run(ctx context.Context, c Config) (err error) {
 			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.machine = m
+		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
 		defer func() { err = errors.Join(err, fl.closeAll()) }()
 	}
