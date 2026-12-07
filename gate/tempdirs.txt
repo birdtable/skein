@@ -369,7 +369,6 @@
 2 internal/view/read/machinefile_test.go
 1 internal/view/read/past_test.go
 4 internal/view/read/read_test.go
-1 internal/view/read/runlogs_test.go
 1 internal/view/read/start_test.go
 3 internal/view/read/unwired_test.go
 5 internal/view/server_test.go
