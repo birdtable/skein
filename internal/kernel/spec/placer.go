@@ -2,7 +2,7 @@ package spec
 
 // The Placer slot (review H6): which host a run goes to. The core
 // calls it and compiles without a filler; domain/placement fills it through the seam, and
-// without one the default stands, which is this controller. Interface only: no adapter.
+// without one the default stands, which is this Engine. Interface only: no adapter.
 
 // A Run is what a placer is asked to place: the agent's name in its project and the kind it
 // is an instance of. Nothing about how it will run, which is the launcher's.
