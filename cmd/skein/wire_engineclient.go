@@ -65,6 +65,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		}
 		return w
 	}
+	cmd.EngineGiven = func(state string) spec.GivenCopies {
+		w, err := edges.WrapGivenCopies(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 	cmd.EngineRows = func(state string) spec.EngineRows {
 		w, err := edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {

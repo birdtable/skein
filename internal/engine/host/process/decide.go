@@ -13,9 +13,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Decide answers one hook's question as the hook would, giving put each
-// event it records in doing so.
-type Decide func(ctx context.Context, ask spec.HookAsk, put PutEvent) (spec.HookAnswer, error)
+// Decide answers one hook's question as the hook would, reading what the
+// fleet's session reads with fleet's environment, and giving put each event
+// it records in doing so.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error)
 
 // PutEvent writes one event and its payload into the asked fleet's database.
 type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
@@ -52,7 +53,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 	if asked.IsZero() {
 		asked = f.now()
 	}
-	a, err := f.decide(ctx, ask, record.PutEvent)
+	a, err := f.decide(ctx, ask, f.fleet(ask.Caller.Project), record.PutEvent)
 	if err != nil {
 		return none, err
 	}
@@ -71,4 +72,11 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		return none, fmt.Errorf("the decision was not recorded, so it is not given: %w", err)
 	}
 	return a, nil
+}
+
+// fleet is the owned fleet name with the environment it was listed with.
+func (f *Fleets) fleet(name string) spec.Fleet {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return spec.Fleet{Name: name, File: f.owned[name].File, Env: f.env[name]}
 }
