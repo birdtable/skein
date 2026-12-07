@@ -14,8 +14,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/birdtable/skein/internal/app/doctor"
-	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
@@ -56,12 +54,12 @@ func (c *Crew) Folders(ctx context.Context, p *plan.Plan) {
 	clone := func(act plan.Action, cl *workspace.Clone) {
 		if cl != nil && !cloning[cl.Dir] {
 			cloning[cl.Dir] = true
-			out = append(out, plan.Action{Do: plan.Clone, Agent: act.Agent, Kind: act.Kind, Reason: lifecycle.CloneLine(*cl, home), Clone: cl})
+			out = append(out, plan.Action{Do: plan.Clone, Agent: act.Agent, Kind: act.Kind, Reason: c.Words.CloneLine(*cl, home), Clone: cl})
 		}
 	}
-	logins := doctor.NewReach(c.ReadRepo)
+	logins := c.Logins.Reach()
 	for _, act := range p.Actions {
-		if act.Starts() && lifecycle.Remote(c.Launcher, act.Agent) {
+		if act.Starts() && c.remote(act.Agent) {
 			out = append(out, c.remoteFolder(act)...)
 			continue
 		}
@@ -81,7 +79,7 @@ func (c *Crew) Folders(ctx context.Context, p *plan.Plan) {
 		for _, cl := range cs {
 			clone(act, cl)
 		}
-		out = append(out, folderSteps(act, n)...)
+		out = append(out, c.folderSteps(act, n)...)
 		if n.Unread != "" {
 			p.Warnings = append(p.Warnings, n.Unread)
 		}
@@ -92,15 +90,21 @@ func (c *Crew) Folders(ctx context.Context, p *plan.Plan) {
 
 // folderSteps is the worktree n adds ahead of act and the ignored files
 // copied into it, either or neither.
-func folderSteps(act plan.Action, n lifecycle.Need) []plan.Action {
+func (c *Crew) folderSteps(act plan.Action, n Need) []plan.Action {
 	var out []plan.Action
 	if n.Make != nil {
-		out = append(out, plan.Action{Do: plan.Worktree, Agent: act.Agent, Kind: act.Kind, Reason: lifecycle.Line(*n.Make), Workspace: n.Make})
+		out = append(out, plan.Action{Do: plan.Worktree, Agent: act.Agent, Kind: act.Kind, Reason: c.Words.WorktreeLine(*n.Make), Workspace: n.Make})
 	}
 	if n.Include != nil {
-		out = append(out, plan.Action{Do: plan.Include, Agent: act.Agent, Kind: act.Kind, Reason: lifecycle.IncludeLine(*n.Include), Include: n.Include})
+		out = append(out, plan.Action{Do: plan.Include, Agent: act.Agent, Kind: act.Kind, Reason: c.Words.IncludeLine(*n.Include), Include: n.Include})
 	}
 	return out
+}
+
+// remote is whether agent's folder is made on its launcher's own machine.
+func (c *Crew) remote(agent string) bool {
+	_, remote := c.Host.Remote(agent)
+	return remote
 }
 
 // remoteFolder is the steps ahead of a start on a launcher that makes the
@@ -112,9 +116,9 @@ func (c *Crew) remoteFolder(act plan.Action) []plan.Action {
 	if !ok {
 		return []plan.Action{act}
 	}
-	on := lifecycle.OnWhich(c.Launcher, act.Agent)
+	on, _ := c.Host.Remote(act.Agent)
 	w := workspace.Workspace{Project: c.Roster.Project, Agent: ag.Name, Repo: ag.Repo, Branch: ag.Branch()}
-	reason := fmt.Sprintf("%s makes %s's folder from %s on %s when it starts", on.Name(), ag.Name, ag.Repo, w.Branch)
+	reason := fmt.Sprintf("%s makes %s's folder from %s on %s when it starts", on, ag.Name, ag.Repo, w.Branch)
 	return []plan.Action{{Do: plan.Worktree, Agent: act.Agent, Kind: act.Kind, Reason: reason, Workspace: &w}, act}
 }
 
@@ -135,7 +139,7 @@ func (c *Crew) addDirClones(act plan.Action, home string) []*workspace.Clone {
 			if err != nil || repo == "" {
 				continue
 			}
-			if cl, err := lifecycle.CloneNeed(c.FolderReads, repo, CloneURL(repo), p); err == nil && cl != nil {
+			if cl, err := c.Host.CloneNeed(repo, CloneURL(repo), p); err == nil && cl != nil {
 				out = append(out, cl)
 			}
 		}
@@ -145,30 +149,30 @@ func (c *Crew) addDirClones(act plan.Action, home string) []*workspace.Clone {
 
 // folder is what act's agent's folder needs, nothing for an action that is
 // not a start.
-func (c *Crew) folder(ctx context.Context, act plan.Action, agents string) lifecycle.Need {
+func (c *Crew) folder(ctx context.Context, act plan.Action, agents string) Need {
 	ag, ok := c.Roster.Agent(act.Agent)
 	if !act.Starts() || !ok {
-		return lifecycle.Need{}
+		return Need{}
 	}
-	w := lifecycle.Want{Project: c.Roster.Project, Agent: ag.Name, Repo: ag.Repo, Branch: ag.Branch(), Agents: agents, Adopted: ag.Dir != "", URL: CloneURL(ag.Repo)}
+	w := Want{Project: c.Roster.Project, Agent: ag.Name, Repo: ag.Repo, Branch: ag.Branch(), Agents: agents, Adopted: ag.Dir != "", URL: CloneURL(ag.Repo)}
 	var err error
 	if w.Dir, err = c.Roster.AgentDir(c.Dirs, ag); err != nil {
-		return lifecycle.Need{}
+		return Need{}
 	}
 	if ag.Repo != "" {
 		if w.Main, err = c.Roster.CloneDir(c.Dirs, ag.Repo); err != nil {
-			return lifecycle.Need{}
+			return Need{}
 		}
 	}
-	return lifecycle.Decide(ctx, c.FolderReads, w, c.Now())
+	return c.Host.Decide(ctx, w, c.Now())
 }
 
 // Provide makes w: by the agent's launcher where its Caps make the folder,
 // else as a git worktree. A w planned before its clone was there is
 // decided again now that it is.
 func (c *Crew) Provide(ctx context.Context, w workspace.Workspace) error {
-	if w.Base.Name == "" && !lifecycle.Remote(c.Launcher, w.Agent) {
-		n := lifecycle.Decide(ctx, c.FolderReads, lifecycle.Want{Project: w.Project, Agent: w.Agent, Repo: w.Repo, Main: w.Main, Dir: w.Dir,
+	if w.Base.Name == "" && !c.remote(w.Agent) {
+		n := c.Host.Decide(ctx, Want{Project: w.Project, Agent: w.Agent, Repo: w.Repo, Main: w.Main, Dir: w.Dir,
 			Branch: w.Branch, Agents: filepath.Dir(w.Dir)}, c.Now())
 		switch {
 		case n.Blocked != "":
@@ -178,7 +182,7 @@ func (c *Crew) Provide(ctx context.Context, w workspace.Workspace) error {
 		}
 		w = *n.Make
 	}
-	if _, err := lifecycle.Provide(ctx, c.Launcher, w); !errors.Is(err, spec.ErrNotSupported) {
+	if err := c.Host.Provide(ctx, w); !errors.Is(err, spec.ErrNotSupported) {
 		return err
 	}
 	if c.GitWrite == nil {
@@ -194,11 +198,11 @@ func (c *Crew) Include(ctx context.Context, in workspace.Include) ([]string, err
 		return nil, errors.New("this build copies no ignored files")
 	}
 	if in.Files == nil {
-		files, err := c.FolderReads.Included(ctx, in.Main)
+		files, err := c.Host.Included(ctx, in.Main)
 		if err != nil {
 			return nil, err
 		}
-		in.Files = c.FolderReads.Absent(in.Dir, files)
+		in.Files = c.Host.Absent(in.Dir, files)
 	}
 	return c.GitWrite.Include(ctx, in.Main, in.Dir, in.Files)
 }
