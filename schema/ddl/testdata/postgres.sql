@@ -241,6 +241,16 @@ CREATE TABLE events (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE facts (
+  seq BIGINT NOT NULL,
+  entity TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL,
+  read_at BIGINT NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
+);
+
 CREATE TABLE failures (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,

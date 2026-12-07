@@ -10,10 +10,8 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/schema/ddl"
 	"github.com/birdtable/skein/schema/record"
 )
 
@@ -78,16 +76,11 @@ func liveTables(sc scope) ([]string, error) {
 		if !live && (sc != fleetScope || !slices.Contains(written(), t.Name)) {
 			continue
 		}
-		s, err := ddl.Render(ddl.DuckDB, []record.Table{t})
+		s, err := recordTable(t.Name)
 		if err != nil {
 			return nil, err
 		}
-		s = strings.TrimSpace(s)
-		head := "CREATE TABLE " + t.Name + " ("
-		if !strings.HasPrefix(s, head) || strings.Count(s, "CREATE ") != 1 {
-			return nil, fmt.Errorf("the live table %s renders as more than one CREATE TABLE: %.60q", t.Name, s)
-		}
-		out = append(out, "CREATE TABLE IF NOT EXISTS "+strings.TrimPrefix(s, "CREATE TABLE "))
+		out = append(out, s)
 	}
 	if len(out) == 0 {
 		return nil, fmt.Errorf("the record holds no live table of the %s", map[scope]string{fleetScope: "fleet", machineScope: "machine"}[sc])

@@ -261,6 +261,16 @@ CREATE TABLE events (
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 
+CREATE TABLE facts (
+  seq INTEGER NOT NULL,
+  entity TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL,
+  read_at INTEGER NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE failures (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,

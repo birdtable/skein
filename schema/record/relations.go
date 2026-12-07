@@ -160,6 +160,7 @@ var PrimaryKeys = map[string][]string{
 	"cost_lines":         {"step_id", "cause_kind", "cause_ref"},
 	"decisions":          {"id"},
 	"events":             {"id"},
+	"facts":              {"entity", "field", "source", "read_at"},
 	"failures":           {"source_id", "at_offset"},
 	"fleet_orchestrator": {"project"},
 	"incidents":          {"id"},
