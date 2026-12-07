@@ -428,11 +428,16 @@ jobs:
   # macOS on a pull request labelled ci:os or ci:full; never required. Windows is not a system
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
   # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
-  os:
+  os-shard:
     if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
     needs: [changes]
+    name: go test macOS ${{ matrix.shard }}
     runs-on: macos-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
     defaults:
       run:
         shell: bash
@@ -450,8 +455,29 @@ jobs:
       - name: fill the module cache
         run: go mod tidy -diff
 
+      # The same four shards as the Linux run (.github/scripts/shard.sh over the whole module): the
+      # macOS run is not selected, whatever the change, so it is whole in every shard.
       - name: go test
-        run: go test -count=1 -timeout 20m ./...
+        env:
+          SHARD: ${{ matrix.shard }}
+        run: |
+          mapfile -t pkgs < <(bash .github/scripts/shard.sh)
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package in this shard"; exit 0; }
+          go test -count=1 -timeout 20m "${pkgs[@]}"
+
+  # The one check that stands for macOS: red when a shard is, skipped when macOS is not asked for.
+  os:
+    if: ${{ !github.event.repository.private && !cancelled() && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full') || needs.changes.outputs.os == 'true') }}
+    needs: [changes, os-shard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: every shard
+        env:
+          RESULTS: ${{ needs.os-shard.result }}
+        run: |
+          echo "macOS shards: $RESULTS"
+          [ "$RESULTS" = success ] || exit 1
 
   # Every package under the race detector, on a pull request labelled ci:race-all or ci:full.
   race-all:
