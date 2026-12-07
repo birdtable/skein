@@ -317,8 +317,12 @@ func namesAFleet(path string) bool {
 
 // dialErr is err from the socket at addr: spec.ErrEngineDown where
 // nothing listens on it, and otherwise err itself, a permission refused or
-// the context's end among them, naming the socket.
+// the context's end among them, naming the socket. A socket not shown to be
+// the engine's is spec.ErrEngineDown too, with why.
 func dialErr(addr string, err error) error {
+	if errors.Is(err, ErrNotTheEngine) {
+		return fmt.Errorf("%w: %s: %w", spec.ErrEngineDown, addr, err)
+	}
 	if errors.Is(err, ErrNotRunning) {
 		return fmt.Errorf("%w: %s", spec.ErrEngineDown, addr)
 	}
