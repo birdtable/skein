@@ -27,7 +27,7 @@ type HeldState struct {
 
 // States is the launcher's word on each of held, in held's order, asked
 // statesAtOnce at a time.
-func (fl *Crew) States(ctx context.Context, held []spec.Handle) []HeldState {
+func (c *Crew) States(ctx context.Context, held []spec.Handle) []HeldState {
 	out := make([]HeldState, len(held))
 	room := make(chan struct{}, statesAtOnce)
 	var wg sync.WaitGroup
@@ -35,19 +35,19 @@ func (fl *Crew) States(ctx context.Context, held []spec.Handle) []HeldState {
 		room <- struct{}{}
 		wg.Go(func() {
 			defer func() { <-room }()
-			out[i].Hold, _, out[i].Err = fl.Launcher.State(ctx, h)
+			out[i].Hold, _, out[i].Err = c.Launcher.State(ctx, h)
 		})
 	}
 	wg.Wait()
 	return out
 }
 
-// Held is what fl's launcher holds. A launcher this build does not run has
+// Held is what c's launcher holds. A launcher this build does not run has
 // started nothing, so it holds nothing: what runs by hand is in the runtime's
 // own list, which the plan leaves, and each start says the command it would
 // have run.
-func (fl *Crew) Held(ctx context.Context) ([]spec.Handle, error) {
-	h, err := fl.Launcher.List(ctx, fl.Roster.Project)
+func (c *Crew) Held(ctx context.Context) ([]spec.Handle, error) {
+	h, err := c.Launcher.List(ctx, c.Roster.Project)
 	if errors.Is(err, spec.ErrNotRun) || errors.Is(err, spec.ErrNotBuilt) {
 		return nil, nil
 	}
@@ -69,10 +69,10 @@ func PaneOf(o plan.Observed, listErr error) (spec.Holding, error) {
 }
 
 // CountMachine counts every project's skein sessions, for the machine cap.
-func (fl *Crew) CountMachine(ctx context.Context, w *plan.World) {
-	al, ok := spec.RoleOf[spec.AllLister](fl.Launcher)
+func (c *Crew) CountMachine(ctx context.Context, w *plan.World) {
+	al, ok := spec.RoleOf[spec.AllLister](c.Launcher)
 	if !ok {
-		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", fl.Launcher.Name())
+		w.Fleet.MachineUnread = fmt.Sprintf("the %s launcher cannot list other projects' sessions", c.Launcher.Name())
 		return
 	}
 	all, err := al.ListAll(ctx)
@@ -81,7 +81,7 @@ func (fl *Crew) CountMachine(ctx context.Context, w *plan.World) {
 		return
 	}
 	for _, s := range all {
-		if o, mine := w.Observed[s.Handle.Agent]; s.Project == fl.Roster.Project && mine && o.Dead {
+		if o, mine := w.Observed[s.Handle.Agent]; s.Project == c.Roster.Project && mine && o.Dead {
 			continue
 		}
 		w.Fleet.Machine++
@@ -91,9 +91,9 @@ func (fl *Crew) CountMachine(ctx context.Context, w *plan.World) {
 
 // CountOutside counts agent, running outside the launcher, against the
 // project's cap, its kind's max and its team's share.
-func (fl *Crew) CountOutside(w *plan.World, agent string) {
+func (c *Crew) CountOutside(w *plan.World, agent string) {
 	w.Fleet.Running++
-	for _, a := range fl.Agents {
+	for _, a := range c.Agents {
 		if a.Name != agent {
 			continue
 		}

@@ -15,21 +15,21 @@ import (
 )
 
 // MarkPastLimit marks each agent with this command's --past-limit.
-func (fl *Crew) MarkPastLimit() {
-	for i := range fl.Agents {
-		fl.Agents[i].PastLimit = fl.PastLimit
+func (c *Crew) MarkPastLimit() {
+	for i := range c.Agents {
+		c.Agents[i].PastLimit = c.PastLimit
 	}
 }
 
 // MarkAccount marks each roster agent with this command's --account, which
 // replaces whatever the roster, the binding or the queue held.
-func (fl *Crew) MarkAccount() {
-	if fl.Account == "" {
+func (c *Crew) MarkAccount() {
+	if c.Account == "" {
 		return
 	}
-	for i := range fl.Agents {
-		if !fl.Agents[i].Instance {
-			fl.Agents[i] = fl.Agents[i].OnAccount(fl.Account)
+	for i := range c.Agents {
+		if !c.Agents[i].Instance {
+			c.Agents[i] = c.Agents[i].OnAccount(c.Account)
 		}
 	}
 }
@@ -66,13 +66,13 @@ func MarkClosed(w *plan.World, lines []ledger.Line) {
 // StandingDown reads agent's stand-down request into o: settled,
 // idle at its prompt with the request delivered; or refused over unsaved
 // work since it last went idle, so it is not asked again until it works.
-func (fl *Crew) StandingDown(o *plan.Observed, agent string) {
-	r, err := standdown.Read(fl.Dirs, fl.Roster.Project, agent)
+func (c *Crew) StandingDown(o *plan.Observed, agent string) {
+	r, err := standdown.Read(c.Dirs, c.Roster.Project, agent)
 	if err != nil {
 		return
 	}
-	o.Settled = o.Held && o.State == contract.Idle && standdown.Delivered(fl.Dirs, fl.Roster.Project, agent, r)
-	if at := standdown.RefusedAt(fl.Dirs, fl.Roster.Project, agent, r); !at.IsZero() {
+	o.Settled = o.Held && o.State == contract.Idle && standdown.Delivered(c.Dirs, c.Roster.Project, agent, r)
+	if at := standdown.RefusedAt(c.Dirs, c.Roster.Project, agent, r); !at.IsZero() {
 		o.Refusal = true
 		o.StoodDownRefused = o.IdleSince.IsZero() || !at.Before(o.IdleSince)
 	}
@@ -81,9 +81,9 @@ func (fl *Crew) StandingDown(o *plan.Observed, agent string) {
 // MarkTickets puts the open ticket of each held, idle agent the idle rule
 // could stand down on its observation, as
 // state reads each.
-func (fl *Crew) MarkTickets(ctx context.Context, w *plan.World, lines []ledger.Line, readErr error, state func(context.Context, string) (string, error)) {
+func (c *Crew) MarkTickets(ctx context.Context, w *plan.World, lines []ledger.Line, readErr error, state func(context.Context, string) (string, error)) {
 	var idle []string
-	for _, a := range fl.Agents {
+	for _, a := range c.Agents {
 		o := w.Observed[a.Name]
 		if o.Held && !o.Dead && a.Effective.IdleTimeout != "" {
 			idle = append(idle, a.Name)
