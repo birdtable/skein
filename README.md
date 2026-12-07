@@ -517,6 +517,9 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   Engine puts it in the database's place, keeps the replaced one beside it, writes one
   `gap` line in the restored ledger naming the backup's time, and checks the ledger's
   chain. Only a person applies it.
+- **Restoring the machine's database.** `skein restore --machine` does the same for the
+  machine's own database, which holds no ledger, so there is no `gap` line and no chain to
+  check.
 - **Backing up the Engine's databases.** `skein backup` shows which databases `skein-engine`
   holds, the machine's and each owned fleet's, and with `--apply` has it copy each into one
   file while agents run. The folder is `--to`, or `to` under `[backup]` in machine.toml; the

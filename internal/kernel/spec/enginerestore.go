@@ -3,11 +3,12 @@ package spec
 import "context"
 
 // EngineRestorePath is the socket's call that restores an owned fleet's
-// database from one of its backups.
+// database, or the machine's, from one of its backups.
 const EngineRestorePath = "/restore"
 
 // EngineRestore asks the engine to put Backup, an absolute path of one of
-// the fleet Name's own backups, in the place of that fleet's database.
+// the fleet Name's own backups, in the place of that fleet's database. The
+// Name "" is the machine's database.
 type EngineRestore struct {
 	Contract int    `json:"contract"`
 	Name     string `json:"name"`

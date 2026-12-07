@@ -77,6 +77,13 @@ func TestRestorePlansThenAsksTheEngine(t *testing.T) {
 		t.Fatalf("--apply asked %v:\n%s", engine.asked, out)
 	}
 	says(t, "the restore", out, "/state/replaced")
+	engine.asked, backups.made = nil, []spec.DatabaseBackup{{Database: "machine", Path: "/b/machine", Taken: taken}}
+	out, code = run(RestoreOptions{Machine: true})
+	if code != 0 || !slices.Equal(engine.asked, []string{" /b/machine"}) {
+		t.Fatalf("the machine's database: code %d, asked %q:\n%s", code, engine.asked, out)
+	}
+	says(t, "the machine's restore", out, "restored the machine's database")
+	engine.asked, backups.made = []string{"acme /b/new"}, []spec.DatabaseBackup{{Database: "fleet-acme", Path: "/b/new", Taken: taken}}
 	engine.fails = errors.New("restored, but the ledger has no line for the gap")
 	out, code = run(RestoreOptions{})
 	if code == 0 || strings.Contains(out, "not restored") {

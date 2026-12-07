@@ -4,6 +4,7 @@ package main
 
 import (
 	"bytes"
+	"io"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -100,5 +101,48 @@ func TestAFleetIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
 	}
 	if kept, err := b.Restore(t.Context(), "acme", made["acme"]); err != nil || kept == "" {
 		t.Errorf("from its own: %q, %v", kept, err)
+	}
+}
+
+// What it costs when this fails: a fleet's record, or a stray file, put in the
+// place of the machine's database.
+func TestTheMachinesDatabaseIsRestoredOnlyFromItsOwnBackup(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	b := databases{dirs: paths.Dirs{State: filepath.Join(dir, "state")}}
+	folder := filepath.Join(dir, "backups")
+	machine, err := b.Machine(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	fleet, err := b.Fleet(t.Context(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	made := map[string]string{}
+	for name, db := range map[string]io.Closer{"machine": machine, "fleet-acme": fleet} {
+		w, ok := db.(store.Backer)
+		if !ok {
+			t.Fatalf("%s's database %T is not backed up", name, db)
+		}
+		if made[name], err = store.BackupInto(t.Context(), w, folder, name, time.Now(), 1); err != nil {
+			t.Fatal(err)
+		}
+		if err := db.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := b.Restore(t.Context(), "", made["fleet-acme"]); err == nil || !strings.Contains(err.Error(), "no backup of the machine") {
+		t.Errorf("from a fleet's backup: %v", err)
+	}
+	if kept, err := b.Restore(t.Context(), "", made["machine"]); err != nil || kept == "" {
+		t.Errorf("from its own: %q, %v", kept, err)
+	}
+	again, err := b.Machine(t.Context())
+	if err != nil {
+		t.Fatalf("the restored database does not open: %v", err)
+	}
+	if err := again.Close(); err != nil {
+		t.Error(err)
 	}
 }
