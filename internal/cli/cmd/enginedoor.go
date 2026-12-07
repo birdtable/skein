@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// EngineDoor is the client of skein-engine's socket in a state folder, as
-// cmd/skein wires it; nil asks no engine.
-var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
+// EngineDoor is the client of skein-engine's socket for skein's folders d,
+// as cmd/skein wires it; nil asks no engine.
+var EngineDoor func(d paths.Dirs) spec.EngineDoor //nolint:gochecknoglobals // the binary's wiring, as Service
 
 // How long, and how often, the socket is asked again after the service
 // started the Engine.
@@ -60,7 +60,7 @@ func doorFor(d paths.Dirs, project, agent string) spec.EngineDoor {
 	if EngineDoor == nil || d.State == "" || agent != "" || underService(project) {
 		return nil
 	}
-	return EngineDoor(d.State)
+	return EngineDoor(d)
 }
 
 // wakeEngine is the Engine's client once it answers: where it does not,

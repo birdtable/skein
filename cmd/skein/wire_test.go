@@ -61,6 +61,7 @@ var unwrapped = map[string]string{
 	"wire_transcript.go: transcript.Reader":         "reads the transcripts' files on this machine; it calls nothing outside skein",
 	"wire_disk.go: disk.Disk":                       "doctor's walk of the worktrees on this machine, a folder's entries and a link's text (#1831, #909); it calls nothing outside skein",
 	"wire_dirs.go: dirs.ReadHere":                   "names skein's folders from the environment it is handed (#3455); it calls nothing outside skein",
+	"wire_dirs.go: dirs.Sockets":                    "names the folder skein's sockets go in from skein's folders, the run folder or this account's private temp folder for skein; it calls nothing outside skein",
 	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state (#3527); it calls nothing outside skein",
 }
 

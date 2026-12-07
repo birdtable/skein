@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's socket is in a short private folder: `$XDG_RUNTIME_DIR/skein/engine` where the system gives one, and otherwise `skein-<uid>/engine` in your temp folder, made readable by you alone. Before, it was under skein's state folder, and a deep state folder could make the socket's path too long to listen on (104 bytes on macOS). The Engine's service carries your `TMPDIR`, so the Engine and your commands find the same folder. A connection to the socket from any other account is closed before the Engine reads a byte of it.
+time: 2026-12-07T08:24:20.000000+01:00

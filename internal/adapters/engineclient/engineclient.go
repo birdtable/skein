@@ -36,9 +36,29 @@ type Client struct {
 
 var _ spec.EngineDoor = Client{}
 
-// At is the client of the engine whose state folder is state.
-func At(state string) spec.EngineDoor {
-	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName))
+// At is the client of the engine whose socket is in skein's sockets folder
+// sockets (dirs.Sockets).
+func At(sockets string) spec.EngineDoor {
+	return New(filepath.Join(sockets, spec.EngineSocketFolder, spec.EngineSocketName))
+}
+
+// Ask is At(sockets), or, where err says why skein's sockets folder could
+// not be had, a client with no socket to ask: each call is err.
+func Ask(sockets string, err error) spec.EngineDoor {
+	if err != nil {
+		return refused{err}
+	}
+	return At(sockets)
+}
+
+type refused struct{ err error }
+
+func (r refused) Up(context.Context) error { return r.err }
+func (r refused) Own(context.Context, string, string) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, r.err
+}
+func (r refused) LetGo(context.Context, string) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, r.err
 }
 
 // New is the client of the socket at addr.

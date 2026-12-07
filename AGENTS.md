@@ -353,7 +353,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
 
     cmd/skein/             main
     cmd/skein-engine/      a second program: opens the machine's database, listens on a
-                           socket in skein's state folder, answers "are you up" with the
+                           socket in skein's sockets folder (the run folder, else this
+                           account's temp folder for skein), to this account alone,
+                           answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer, and says which,
                            stops on a signal, every database closed

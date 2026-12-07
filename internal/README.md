@@ -171,7 +171,8 @@ same session.
     adapters/engineclient/   spec.EngineDoor: a client of skein-engine's socket, one request a
                  call (Up, Own, LetGo), each carrying the contract version; a socket that does
                  not answer is spec.ErrEngineDown. cmd/skein wires it in, through edges'
-                 WrapEngineDoor, as cmd.EngineDoor, which a person's up and start ask
+                 WrapEngineDoor, as cmd.EngineDoor, at dirs.Sockets as skein-engine listens,
+                 which a person's up and start ask
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
@@ -183,8 +184,11 @@ same session.
                  facts.go, the facts it emits for the index;
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
-                 skein's state folder's engine/, private (0700, the socket 0600), through
-                 go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
+                 the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
+                 folder, else this account's temp folder for skein, short enough for a socket's
+                 path), private (0700, the socket 0600), through go-socket's listen, and
+                 another account's connection closed before a byte is read, through its peer;
+                 routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: open the
                  machine's database and the door, say where it listens, answer until stopped,

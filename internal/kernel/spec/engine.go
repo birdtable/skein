@@ -7,7 +7,8 @@ import (
 )
 
 // Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers.
+// skein's sockets folder (the run folder, else this account's temp folder
+// for skein), and the paths of the calls it answers.
 const (
 	EngineSocketFolder = "engine"
 	EngineSocketName   = "engine.sock"

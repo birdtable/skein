@@ -77,18 +77,24 @@ func own(t *testing.T, addr, name, file string) int {
 }
 
 // skein-engine opens the machine's database in skein's state folder,
-// listens in its engine folder, says where, opens a fleet's database there
-// as it owns the fleet, and on a stop says so and exits 0, the socket gone;
-// an argument is refused with 2, and nothing listens. Built without cgo it
-// has no database, and refuses to start with 1, saying why.
+// listens in the engine folder of skein's sockets folder, the run folder,
+// even where the state folder is too deep for a socket's path, says where,
+// opens a fleet's database in the state folder as it owns the fleet, and
+// on a stop says so and exits 0, the socket gone; an argument is refused
+// with 2, and nothing listens. Built without cgo it has no database, and
+// refuses to start with 1, saying why.
 //
 // What it costs when this fails: the engine listens somewhere skein does
-// not look, keeps its databases somewhere skein does not, or a stop leaves
-// a socket behind.
-func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
+// not look, never listens where the state folder is deep, keeps its
+// databases somewhere skein does not, or a stop leaves a socket behind.
+func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	deep := filepath.Join(home, strings.Repeat("a-folder-deep-under-the-home/", 4))
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": deep, "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
+	if n := len(filepath.Join(deep, "skein", door.Folder, door.Name)); n <= 108 {
+		t.Fatalf("the state folder is %d bytes with the socket's name, short enough for a socket's path", n)
+	}
 	getenv := func(k string) string { return env[k] }
 
 	var refused bytes.Buffer
@@ -121,8 +127,12 @@ func TestTheEngineListensInTheStateFolderAndStops(t *testing.T) {
 		}
 	}
 	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
-	if want := filepath.Join("skein", door.Folder, door.Name); !strings.HasSuffix(addr, want) {
-		t.Errorf("it listens at %s, not under the state folder's %s", addr, want)
+	resolved, err := filepath.EvalSymlinks(home) // the door answers with its folder's real path
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := filepath.Join(resolved, "r", "skein", door.Folder, door.Name); addr != want {
+		t.Errorf("it listens at %s, not in the run folder's %s", addr, want)
 	}
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {

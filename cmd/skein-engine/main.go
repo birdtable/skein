@@ -1,5 +1,6 @@
 // Command skein-engine starts, opens the machine's database in skein's
-// state folder, listens on a local socket there, answers "are you up" with
+// state folder, listens on a local socket in skein's sockets folder (the
+// run folder, else this account's temp folder for skein), answers "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open, and lets them go, says which it owns, and stops
 // cleanly on Ctrl+C or SIGTERM, the socket removed and every database
@@ -47,8 +48,13 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("could not read skein's folders: %v", err)
 		return 1
 	}
+	sockets, err := dirs.Sockets(d)
+	if err != nil {
+		say("could not make the folder skein's sockets go in: %v", err)
+		return 1
+	}
 	c := process.Config{
-		Folder:    door.Dir(d.State),
+		Folder:    door.Dir(sockets),
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 	}

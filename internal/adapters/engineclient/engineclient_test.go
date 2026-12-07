@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// served is a client of a door, in a state folder of the test's own,
+// served is a client of a door, in a sockets folder of the test's own,
 // answered by the engine's own keeper until the test ends. A system with
 // no Unix socket refuses the door by name, and the test ends there.
 func served(t *testing.T) (spec.EngineDoor, string) {
@@ -36,7 +36,7 @@ func served(t *testing.T) (spec.EngineDoor, string) {
 	return At(state), state
 }
 
-// The client finds the door from the state folder alone, is answered "up"
+// The client finds the door from skein's sockets folder alone, is answered "up"
 // in this binary's contract, has a fleet owned and let go, and says the
 // engine's refusal in the engine's words.
 func TestTheClientAsksTheEnginesDoor(t *testing.T) {
@@ -95,5 +95,25 @@ func TestAnotherContractIsRefused(t *testing.T) {
 	err := contract(spec.ContractVersion + 1)
 	if err == nil || !strings.Contains(err.Error(), "contract") {
 		t.Errorf("another contract: %v, want it refused by name", err)
+	}
+}
+
+// A client with no socket to ask answers each call with why, and is not
+// down: the command says the reason, and starts no Engine for it.
+//
+// What it costs when this fails: a person's command starts the Engine's
+// unit over and over where its socket can have no folder, or says nothing.
+func TestARefusedClientAnswersEachCallWithWhy(t *testing.T) {
+	t.Parallel()
+	why := errors.New("the temp folder is another account's")
+	c := Ask("/s", why)
+	for name, call := range map[string]func(context.Context) error{
+		"Up":    c.Up,
+		"Own":   func(ctx context.Context) error { _, err := c.Own(ctx, "acme", "/acme/skein.toml"); return err },
+		"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
+	} {
+		if err := call(t.Context()); !errors.Is(err, why) || errors.Is(err, spec.ErrEngineDown) {
+			t.Errorf("%s: %v, want %v and not down", name, err, why)
+		}
 	}
 }

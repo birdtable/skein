@@ -66,7 +66,7 @@ func (f *fakeEngineUnit) Start(context.Context, string) error {
 func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
 	t.Helper()
 	unit.door = door
-	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
+	swap(t, &EngineDoor, func(paths.Dirs) spec.EngineDoor { return door })
 	swap(t, &launchd, func() spec.Service { return unit })
 }
 

@@ -17,6 +17,11 @@ func readDirs() (paths.Dirs, error) {
 	return dirs.ReadHere(getenv)
 }
 
+// sockets is the folder skein's sockets go in for skein's folders d, as
+// skein-engine's own main finds it: the run folder, else this account's
+// temp folder for skein.
+func sockets(d paths.Dirs) (string, error) { return dirs.Sockets(d) }
+
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.ReadDirs = readDirs
 }

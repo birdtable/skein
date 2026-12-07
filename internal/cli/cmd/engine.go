@@ -96,7 +96,7 @@ func engineArgs(d paths.Dirs, f spec.Fleet) []string {
 // PATH and config home among them, are its worker's (launchdEnv, handed
 // over with the fleet), so one fleet's up never moves another's watch.
 func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
-	env := engine.Env(d.Home, os.Environ()) //nolint:forbidigo // where skein's folders are, as this shell has them, which the Engine's unit carries
+	env := engine.Env(d.Home, os.Environ(), "TMPDIR") //nolint:forbidigo // skein's folders as this shell has them, and TMPDIR, where the socket is with no run folder
 	env["PATH"] = launchd().UnitPath(skeinPath(), "")
 	if systemdHere {
 		env[watchUnitVar] = launchd().EngineLabel()
