@@ -167,8 +167,8 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // test.yml is the stage plan's drain, main and tag (#3574): a drain's pull request, the merge
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
-// cache job, and a tag's only verdict, which reads the record; macOS runs in one job, and race on
-// every package only on its label.
+// cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
+// every package, each only on its label.
 //
 // What it costs when this fails: every pull request waits on Windows and macOS runners and every
 // package under race, a push to main tests the tree its drain already proved, or main gets a tree
@@ -212,8 +212,11 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s is not ubuntu's alone: %s", job, ciKey(lines, "runs-on"))
 		}
 	}
-	if !strings.Contains(ciKey(jobs["os-shard"], "if"), "needs.changes.outputs.os == 'true'") || !strings.Contains(ciKey(jobs["os"], "if"), "needs.changes.outputs.os == 'true'") {
-		t.Error("test.yml's os job does not run on a change to darwin code, only by label")
+	// A drain is proven on Linux: macOS takes a runner only by a label, and every night.
+	for _, job := range []string{"os", "os-shard"} {
+		if cond := ciKey(jobs[job], "if"); strings.Contains(cond, "needs.changes.outputs.") || strings.Contains(cond, "head_ref") {
+			t.Errorf("test.yml's job %s runs on more than a label: %s", job, cond)
+		}
 	}
 	for _, job := range []string{"shard", "race", "static", "docs", "os-shard"} {
 		if ciKey(jobs[job], "needs") != "[changes]" {
