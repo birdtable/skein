@@ -332,6 +332,23 @@ manager's install. `up` plans the arm ahead of a repo's first start; `check` and
 hooks; `status` says the same from git's config alone. A machine without hatch is a warning
 and a red line in `doctor`, never a refused start (R9).
 
+## What the record keeps
+
+`skein.toml` says how much of each kind of content is kept, and for how long:
+
+```
+# skein.toml
+[record]
+classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
+retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
+```
+
+The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
+`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
+required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
+written, and both keys are part of each agent's configuration version. Nothing deletes or
+rewrites content by them yet.
+
 ## Permissions
 
 Seven keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of

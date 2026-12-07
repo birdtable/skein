@@ -47,10 +47,10 @@ func TestOnlyTheSecurityClassIsRefused(t *testing.T) {
 // The class is the ticket's list, each name once: the roster's, the
 // machine's and the codex runtime's, plugins_enabled (#2635),
 // claude_ai_skills (#2656), and machine.toml's [forge] (#3586) and
-// [launcher] (#4422).
+// [launcher] (#4422), and the roster's [record] classes and retention.
 func TestTheSecurityClassIsTheTicketsList(t *testing.T) {
 	t.Parallel()
-	want := []string{"accounts", "allow", "approval_policy", "claude_ai_skills", "deny", "forge", "guards", "launcher", "locked", "mcp_deny", "plugins_enabled", "protected_paths", "rules", "sandbox_mode", "scope"}
+	want := []string{"accounts", "allow", "approval_policy", "classes", "claude_ai_skills", "deny", "forge", "guards", "launcher", "locked", "mcp_deny", "plugins_enabled", "protected_paths", "retention", "rules", "sandbox_mode", "scope"}
 	got := slices.Sorted(slices.Values(Security()))
 	if !slices.Equal(got, want) {
 		t.Errorf("Security() = %q, want %q", got, want)
