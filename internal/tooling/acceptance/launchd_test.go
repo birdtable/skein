@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -22,7 +23,8 @@ import (
 // is not handed over. With the unit loaded and its Engine stopped, nothing
 // at its socket, a dry up says it would start dev.skein.engine and has
 // launchd start nothing (R1), and up --apply has launchd kickstart it and
-// says so in one line before its round. down --apply, the last fleet gone,
+// says so in one line before its round; stopped again, the hook's events in
+// an agent's session call launchd not once. down --apply, the last fleet gone,
 // boots the Engine out and takes the plist away.
 //
 // What it costs when this fails: after a reboot no watch comes back, and
@@ -34,7 +36,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	_, env, run := fleetMachine(t)
+	dir, env, run := fleetMachine(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -75,11 +77,32 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Errorf("a dry up had launchd start the Engine:\n%s", calls)
 	}
 	before = since()
-	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "dev.skein.engine") || !strings.Contains(r.Out(), "the Engine, which does not answer on its socket") {
-		t.Errorf("up --apply: exit %d, want it to say it starts the Engine:\n%s", r.Code, r.Out())
+	if r := run("up", "--apply"); !strings.Contains(r.Out(), "start      dev.skein.engine  the Engine, which does not answer on its socket") {
+		t.Errorf("up --apply: exit %d, want it to say it starts the Engine:\n%s", r.Code, r.Out()) // its exit is its round's: builder has no remote here
 	}
 	if calls := strings.TrimPrefix(since(), before); !strings.Contains(calls, "kickstart") || !strings.Contains(calls, "/dev.skein.engine") {
 		t.Errorf("up --apply did not have launchd start the Engine:\n%s", calls)
+	}
+	if err := os.WriteFile(job, []byte(unit+"\n0\n"), 0o600); err != nil { // stopped again
+		t.Fatal(err)
+	}
+	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	maps.Copy(agent, env)
+	before = since()
+	const session = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110"`
+	for _, h := range []struct{ event, payload string }{
+		{"SessionStart", `{` + session + `,"source":"startup"}`},
+		{"UserPromptSubmit", `{` + session + `,"prompt":"go on"}`},
+		{"PostToolUse", `{` + session + `,"tool_name":"Bash","tool_input":{"command":"true"}}`},
+		{"Stop", `{` + session + `}`},
+		{"SessionEnd", `{` + session + `,"reason":"exit"}`},
+	} {
+		if r := clitest.RunStdin(t, dir, agent, h.payload, "hook", "claude", h.event); r.Code != 0 {
+			t.Errorf("hook claude %s: exit %d:\n%s", h.event, r.Code, r.Out())
+		}
+	}
+	if calls := strings.TrimPrefix(since(), before); calls != "" {
+		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
 	if r := run("down", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "watch is down") {
 		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
