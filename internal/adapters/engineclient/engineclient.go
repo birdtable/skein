@@ -1,0 +1,134 @@
+// Package engineclient is a client of skein-engine's socket, the door's: it asks
+// "are you up", asks the engine to own a fleet and to let one go, each one
+// request of kernel/spec's messages, carrying the contract version. A
+// socket that is not there or takes no call is spec.ErrEngineDown; an
+// answer of another contract, or a refusal, is said in the engine's words;
+// a let-go of a fleet not owned is spec.ErrEngineNotOwned.
+package engineclient
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"net"
+	"net/http"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// Timeout is the longest one call may take: the engine answers from
+// memory, so a call that takes longer has no engine behind it to wait for.
+const Timeout = 3 * time.Second
+
+// maxAnswer is the most bytes an answer may hold: the fleets, by name.
+const maxAnswer = 1 << 20
+
+// A Client asks the socket at Addr.
+type Client struct {
+	Addr string
+	http *http.Client
+}
+
+var _ spec.EngineDoor = Client{}
+
+// At is the client of the engine whose state folder is state.
+func At(state string) spec.EngineDoor {
+	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName))
+}
+
+// New is the client of the socket at addr.
+func New(addr string) Client {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	}
+	return Client{Addr: addr, http: &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}}
+}
+
+// Up asks the engine "are you up": nil when it answers with the contract
+// this binary speaks.
+func (c Client) Up(ctx context.Context) error {
+	var up spec.EngineUp
+	if err := c.call(ctx, http.MethodGet, spec.EngineUpPath, nil, &up); err != nil {
+		return err
+	}
+	return contract(up.Contract)
+}
+
+// Own asks the engine to own the fleet name, its roster file, an absolute
+// path.
+func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
+	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.ContractVersion, Name: name, File: file})
+}
+
+// LetGo asks the engine to let the fleet name go.
+func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
+}
+
+// fleets posts m to path and reads the fleets the engine owns after it.
+func (c Client) fleets(ctx context.Context, path string, m any) (spec.EngineFleets, error) {
+	body, err := json.Marshal(m)
+	if err != nil {
+		return spec.EngineFleets{}, err
+	}
+	var out spec.EngineFleets
+	if err := c.call(ctx, http.MethodPost, path, body, &out); err != nil {
+		return spec.EngineFleets{}, err
+	}
+	return out, contract(out.Contract)
+}
+
+// call sends one request and decodes a 200's answer into out; any other
+// status is the engine's refusal.
+func (c Client) call(ctx context.Context, method, path string, body []byte, out any) error {
+	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
+	if err != nil {
+		return err
+	}
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	resp, err := c.http.Do(req)
+	if err != nil {
+		if dialed(err) {
+			return fmt.Errorf("%w: %s", spec.ErrEngineDown, c.Addr)
+		}
+		return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
+	}
+	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
+	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
+	if resp.StatusCode != http.StatusOK {
+		var r spec.EngineRefusal
+		if err := dec.Decode(&r); err != nil || r.Error == "" {
+			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
+		}
+		if path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound {
+			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
+		}
+		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
+	}
+	if err := dec.Decode(out); err != nil {
+		return fmt.Errorf("skein-engine's answer to %s is not its message: %w", path, err)
+	}
+	return nil
+}
+
+// dialed is whether err is the socket not taking the call: not there, or
+// nothing listening.
+func dialed(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+// contract refuses an answer of another contract than this binary's.
+func contract(got int) error {
+	if got != spec.ContractVersion {
+		return fmt.Errorf("skein-engine speaks contract %d, and this skein speaks %d: run the skein-engine beside this skein", got, spec.ContractVersion)
+	}
+	return nil
+}
