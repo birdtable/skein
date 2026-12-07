@@ -167,6 +167,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE content (
+  digest TEXT NOT NULL CHECK (digest ~ '^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$'),
+  bytes BYTEA NOT NULL CHECK (length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+);
+
 CREATE TABLE cost_lines (
   step_id TEXT NOT NULL,
   cause_kind TEXT NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
@@ -222,6 +228,16 @@ CREATE TABLE events (
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
   PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE facts (
+  seq BIGINT NOT NULL,
+  entity TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL,
+  read_at BIGINT NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
 );
 
 CREATE TABLE failures (

@@ -180,6 +180,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 ) STRICT;
 
+CREATE TABLE content (
+  digest TEXT NOT NULL CHECK (digest GLOB '[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]'),
+  bytes BLOB NOT NULL CHECK (length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+) STRICT;
+
 CREATE TABLE cost_lines (
   step_id TEXT NOT NULL,
   cause_kind TEXT NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
@@ -242,6 +248,16 @@ CREATE TABLE events (
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
+CREATE TABLE facts (
+  seq INTEGER NOT NULL,
+  entity TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL,
+  read_at INTEGER NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE failures (

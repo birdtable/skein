@@ -132,6 +132,17 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 	}
 	defer func() { _ = c.Close() }()
 
+	configLocked(t, other, c, out)
+	installsRefused(t, c, in)
+	jsonAndParquetInside(t, c, in, out)
+	nothingFetched(t, c)
+}
+
+// configLocked holds that each of conns reads the lockdown's settings off
+// and takes no SET of them, nor of the folders it may use.
+func configLocked(t *testing.T, other, c *sql.Conn, out string) {
+	t.Helper()
+	ctx := t.Context()
 	for _, name := range []string{"enable_external_access", "autoinstall_known_extensions", "autoload_known_extensions", "allow_community_extensions"} {
 		for _, conn := range []*sql.Conn{other, c} {
 			var on bool
@@ -146,9 +157,14 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 	if _, err := c.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
 		t.Error("SET allowed_directories was taken: the configuration is not locked")
 	}
+}
 
-	// The first row names no extension there is, so a fetch it makes can
-	// only fail; the others name real ones.
+// installsRefused holds that every INSTALL and LOAD on c is refused by the
+// configuration before it reaches the network: the first row names no
+// extension there is, so a fetch it makes can only fail; the others name
+// real ones, and a file in the database's folder in.
+func installsRefused(t *testing.T, c *sql.Conn, in string) {
+	t.Helper()
 	ext := filepath.Join(in, "x.duckdb_extension")
 	if err := os.WriteFile(ext, []byte("not an extension"), 0o600); err != nil {
 		t.Fatal(err)
@@ -162,7 +178,7 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 		"LOAD httpfs",
 		"LOAD '" + ext + "'",
 	} {
-		_, err := c.ExecContext(ctx, q)
+		_, err := c.ExecContext(t.Context(), q)
 		if err == nil || !strings.Contains(err.Error(), "disabled") || !strings.Contains(err.Error(), "configuration") {
 			t.Errorf("%s answered %v, want it refused by the configuration", q, err)
 		}
@@ -170,7 +186,14 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 			t.Errorf("%s reached the network: %v", q, err)
 		}
 	}
+}
 
+// jsonAndParquetInside holds that JSON and Parquet work on c inside the
+// database's folder in, a JSON column, a table out to Parquet and both
+// files read back, and that the same files in out are refused.
+func jsonAndParquetInside(t *testing.T, c *sql.Conn, in, out string) {
+	t.Helper()
+	ctx := t.Context()
 	if _, err := c.ExecContext(ctx, `CREATE TABLE notes (doc JSON)`); err != nil {
 		t.Fatalf("a JSON column: %v", err)
 	}
@@ -210,8 +233,14 @@ func TestTheStoreFetchesNothingAndStillReadsJSONAndWritesParquet(t *testing.T) {
 			t.Errorf("%s outside the database's folder answered %v, want it refused", r.read, err)
 		}
 	}
+}
 
-	_, err = c.ExecContext(ctx, `SELECT * FROM read_csv('https://example.com/a.csv')`)
+// nothingFetched holds that a read over https on c is refused before the
+// network, and that nothing was installed: the extensions' folder in the
+// test's own HOME was never made.
+func nothingFetched(t *testing.T, c *sql.Conn) {
+	t.Helper()
+	_, err := c.ExecContext(t.Context(), `SELECT * FROM read_csv('https://example.com/a.csv')`)
 	if err == nil || strings.Contains(err.Error(), "HTTP") {
 		t.Errorf("a read over https answered %v, want it refused before the network", err)
 	}
