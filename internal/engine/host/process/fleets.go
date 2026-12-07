@@ -27,6 +27,11 @@ type Fleets struct {
 	dbs   map[string]FleetDatabase
 	keep  func(spec.Fleet) error
 	drop  func(name string) error
+
+	// What exports a fleet's database; exporting holds every database open
+	// while an export runs.
+	exports   Exports
+	exporting sync.RWMutex
 }
 
 // NewFleets is a keeper that owns no fleet, now telling it the time a fleet
@@ -145,6 +150,8 @@ func (f *Fleets) closeOne(name string) error {
 // list. A fleet not owned is refused. A database that fails to close, or a
 // list it can't be taken off, is said, and the fleet is let go all the same.
 func (f *Fleets) LetGo(name string) ([]spec.EngineFleet, error) {
+	f.exporting.Lock()
+	defer f.exporting.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if _, ok := f.owned[name]; !ok {
@@ -188,6 +195,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 
 // closeAll closes every owned fleet's database, as the engine stops.
 func (f *Fleets) closeAll() error {
+	f.exporting.Lock()
+	defer f.exporting.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	var errs []error

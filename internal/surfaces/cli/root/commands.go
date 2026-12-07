@@ -31,6 +31,7 @@ func addCommands(root *cobra.Command, version, commit string) {
 	}
 	root.AddCommand(forgeCmd())  // hidden, in no group of help's
 	root.AddCommand(engineCmd()) // hidden, in no group of help's
+	root.AddCommand(exportCmd()) // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -976,6 +977,31 @@ func forgeCmd() *cobra.Command {
 			return exitErr(cmd.Forge(cmd.ForgeOptions{Args: args})) // its folders unread, the call still runs (R9)
 		},
 	}
+}
+
+// exportCmd writes a fleet's database to Parquet through the Engine:
+// hidden, as the Engine is.
+func exportCmd() *cobra.Command {
+	var o cmd.ExportOptions
+	c := withApply(&cobra.Command{
+		Use:    names.Export + " <fleet>",
+		Short:  "Export a fleet's database to Parquet",
+		Hidden: true,
+		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
+own, in a new folder beside the database, with a manifest of the rows and a sum
+of the files, and checks the folder before it answers. --name names the folder;
+the time in UTC when unset, which the --apply line repeats.
+
+  skein {export} acme
+  skein {export} acme --name before-move --apply`),
+		Args: cobra.ExactArgs(1),
+		RunE: func(run *cobra.Command, args []string) error {
+			o.Fleet = args[0]
+			return withDirs(func(d paths.Dirs) int { return cmd.Export(run.Context(), d, o) })
+		},
+	}, "Write it (default: say what would be written)")
+	c.Flags().StringVar(&o.Name, "name", "", "The export's folder name")
+	return c
 }
 
 // engineCmd is the Engine, one per user on the machine: hidden, since its
