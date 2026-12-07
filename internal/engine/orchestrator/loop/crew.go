@@ -64,4 +64,6 @@ type Crew struct {
 	TicketState func(context.Context, string) (string, error)
 	// Mail is the notes held for the agents.
 	Mail Mail
+	// Start is what a start takes from the machine.
+	Start Starter
 }
