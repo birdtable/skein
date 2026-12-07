@@ -38,7 +38,7 @@ const EngineCommandHeld = 15 * time.Minute
 // ErrEngineNoWorker is a Command the engine did not take: a fleet it does
 // not own, one whose worker is not asking, another contract, a Command it
 // could not read, or an engine that does not serve the call. Nothing was
-// handed on, so the command runs its own round.
+// handed on, so the command refuses.
 var ErrEngineNoWorker = errors.New("skein-engine has no worker for that fleet")
 
 // EngineCommand is one acting command of a person or an agent, for the

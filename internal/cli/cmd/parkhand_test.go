@@ -27,7 +27,7 @@ func parkOff(t *testing.T, door *fakeDoor) (int, bool) {
 // A park hands its close of hub to the fleet's worker, which parks it as
 // the caller and re-reads it idle at its prompt there; a park the Engine
 // took and never answered ends not ready, and the command never closes
-// the session itself after that. With no worker the command parks it,
+// the session itself after that. With no Engine the command parks it, with no worker it refuses,
 // and a dry run sends nothing.
 //
 // What it costs when this fails: a park the command and the worker both
@@ -51,8 +51,11 @@ func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // s
 			t.Errorf("%s: %d, ended %v, want not ready, 4, and no close of the command's", name, code, ended)
 		}
 	}
-	if _, ended := parkOff(t, &fakeDoor{}); ended {
-		t.Error("no worker: the command did not park it itself")
+	if code, ended := parkOff(t, &fakeDoor{}); code != 4 || !ended {
+		t.Errorf("no worker: %d, ended %v, want a refusal, 4, and no close of the command's", code, ended)
+	}
+	if _, ended := parkOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}); ended {
+		t.Error("no Engine: the command did not park it itself")
 	}
 	dry := &fakeDoor{applied: door.applied}
 	fl, _ := handFleet(t)

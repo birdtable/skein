@@ -116,7 +116,7 @@ func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 }
 
 // handLife does do, command's act with args, through the Engine's worker, or
-// here where the Engine took nothing.
+// here where no Engine runs.
 func handLife(ctx context.Context, fl *crew, command string, args map[string]string, do func() error) error {
 	var err error
 	agent := args[argAgent]
