@@ -222,9 +222,10 @@ shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint,
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
 the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
-A drain is proven on Linux: go test of every package on macOS, in one job, runs on a drain labelled
-`ci:os`, and race on every package on one labelled `ci:race-all`; a pull request labelled `ci:full`
-runs both. Windows, macOS and race are also in
+A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
+`ci:os` (on a drain, or beside `ci:full`), and race on every package on a drain labelled
+`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree: race on every package too,
+and no macOS. Windows, macOS and race are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,

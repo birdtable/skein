@@ -21,9 +21,10 @@
 # - A push to main runs only the cache job, which writes the caches the next drain reads: no test
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
-# - ci:os runs go test on macOS in one job and ci:race-all every package under the race detector,
-#   on a drain's pull request; ci:full runs both. None of these is a required check. Windows,
-#   macOS, race on every package and the long runs are long-runs.yml's, every night.
+# - ci:os runs go test on macOS in one job, on a drain's pull request or beside ci:full, and
+#   ci:race-all every package under the race detector on a drain's. ci:full is the Linux whole tree:
+#   race on every package too, and never macOS. Neither job is a required check. Windows, macOS,
+#   race on every package and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
 # and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
@@ -492,11 +493,11 @@ jobs:
           path: ${{ runner.temp }}/tree.txt
           retention-days: 90
 
-  # macOS, in one job: on a pull request labelled ci:os or ci:full; never required. Windows is not a system
+  # macOS, in one job: on a pull request labelled ci:os; never required. Windows is not a system
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
   # build and vet for windows/amd64 and windows/arm64 in the proof job's targets keep it compiling.
   os-shard:
-    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ !github.event.repository.private && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
     needs: [changes]
     name: go test macOS
     runs-on: macos-latest
@@ -527,7 +528,7 @@ jobs:
   # The one check that stands for macOS: red when its job is, skipped when macOS is not asked for
   # or changes did not run (a builder's pull request labelled ci:os alone).
   os:
-    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:os') || contains(github.event.pull_request.labels.*.name, 'ci:full')) }}
+    if: ${{ !github.event.repository.private && !cancelled() && needs.changes.result == 'success' && github.event_name == 'pull_request' && contains(github.event.pull_request.labels.*.name, 'ci:os') }}
     needs: [changes, os-shard]
     runs-on: ubuntu-latest
     timeout-minutes: 5

@@ -168,7 +168,7 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
 // cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label. A pull request's run starts when it is labelled or marked
+// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled or marked
 // ready, never on an open or a push.
 //
 // What it costs when this fails: every draft fills the Actions list with a run that skips itself,
@@ -225,9 +225,15 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
 	}
-	for _, job := range []string{"proof", "os", "os-shard", "race-all"} {
+	for _, job := range []string{"proof", "race-all"} {
 		if !strings.Contains(ciKey(jobs[job], "if"), "'ci:full'") {
 			t.Errorf("test.yml's job %s does not run on ci:full", job)
+		}
+	}
+	// ci:full is the Linux whole tree: macOS is asked for by its own label
+	for _, job := range []string{"os", "os-shard"} {
+		if cond := ciKey(jobs[job], "if"); strings.Contains(cond, "'ci:full'") {
+			t.Errorf("test.yml's job %s runs on ci:full, which is Linux alone: %s", job, cond)
 		}
 	}
 	// os stands for the macOS job as test does for the Linux shards: it runs when that fails.
