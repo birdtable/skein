@@ -285,6 +285,13 @@ func (w engineLedgerEdge) Ledger(ctx context.Context, project, machine string, o
 	})
 }
 
+// LedgerAfter is spec.EngineLedger's LedgerAfter, recorded.
+func (w engineLedgerEdge) LedgerAfter(ctx context.Context, project, machine string, after uint64, out io.Writer) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger", project, func() (Sent, error) {
+		return Sent{}, w.ledger.LedgerAfter(ctx, project, machine, after, out)
+	})
+}
+
 // WrapEngineAnchors returns a spec.EngineAnchors that calls anchors through
 // r, one edge event per request, its target the fleet, and l, the engine
 // door's row, registered in Linked; it is an error only where Register
