@@ -1024,6 +1024,13 @@ tasks:
             say "changie proposes $v, the patch after the last version batched. VERSION=vX.Y.Z says another"
           fi
           {{.G}} version "$v"
+          # A release candidate's batch keeps the change files, and its tag's notes are its batch;
+          # the release's own batch takes them all and drops the candidates' notes, so vX.Y.Z's
+          # notes hold every change since the last release (changie --keep, --remove-prereleases).
+          case $v in
+            *-rc.*) keep=--keep; clear=: ;;
+            *) keep=--remove-prereleases; clear='{{.G}} clear-none' ;;
+          esac
           # main, or a detached HEAD at the commit origin/main holds after a fetch (#453, B-619).
           # On main, hatch tag holds the clone to origin's main and the version to no tag here or
           # there; --dir is the clone's absolute path, as go-gitrun refuses a relative one (#3827).
@@ -1084,7 +1091,7 @@ tasks:
                 say "$d carries $v's entry. Merge nothing onto it after: its proof is the proof of the tag's tree. Push it: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there (git tag -a $v, or task release VERSION=$v for the Mac's tiers first)"
                 exit 0 ;;
               batch)
-                {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+                {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
                 say "batched $v into .changes/$v.md and CHANGELOG.md on $d. Read it, write its opening in plain words if it needs one, and commit it as the drain's last commit; then push the drain: its pull request's hosted test.yml run is the proof of the tag's tree. Land it on main and tag $v there"
                 exit 1 ;;
             esac
@@ -1095,7 +1102,7 @@ tasks:
               say "main carries $v's entry and change files that came after its batch, which its notes leave out: $f. Merge them into the batch on the release's last drain (task release VERSION=$v there), prove that drain and land it; nothing is tagged"
               exit 1 ;;
             batch)
-              {{.CHANGIE}} batch "$v" && {{.CHANGIE}} merge && {{.G}} clear-none
+              {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
               say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead (#3841)"
               exit 1 ;;
             none) say "no change file under .changes/unreleased for $v: write one in plain words (changie new), commit it, and run task release VERSION=$v again"; exit 1 ;;

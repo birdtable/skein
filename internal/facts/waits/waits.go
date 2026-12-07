@@ -15,46 +15,36 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
-	"time"
 
 	"github.com/birdtable/go-files/lock"
 	fwrite "github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // File is the record's name in the project's folder of the state.
 const File = "waits.json"
 
-// A Wait is an agent's ask to be told once when a CI run of Repo ends: run
-// Run, or the first run on branch or tag Ref made at or after Since. It is
-// given up at Until, told as unseen.
-type Wait struct {
-	Agent string `json:"agent"`
-	Repo  string `json:"repo"`
-	// Run is the forge's id of the run waited on, "" for a wait on Ref.
-	Run string `json:"run,omitempty"`
-	Ref string `json:"ref,omitempty"`
-	// Since is when the wait was asked.
-	Since time.Time `json:"since"`
-	Until time.Time `json:"until"`
-	// Created is when the forge made the run a Run wait names, which may be
-	// long before Since: a read of the runs made since Since misses it.
-	Created time.Time `json:"created,omitzero"`
+// A Wait is spec's.
+type Wait = spec.Wait
+
+// Record is spec.WaitRecord on each project's file under Dirs.
+type Record struct{ Dirs paths.Dirs }
+
+// PutWait is Put.
+func (r Record) PutWait(ctx context.Context, project string, w Wait) error {
+	return Put(ctx, r.Dirs, project, w)
 }
 
-// Same is whether w and o ask for the same thing.
-func (w Wait) Same(o Wait) bool {
-	return w.Agent == o.Agent && w.Repo == o.Repo && w.Run == o.Run && w.Ref == o.Ref
+// RemoveWait is Remove.
+func (r Record) RemoveWait(ctx context.Context, project string, w Wait) error {
+	return Remove(ctx, r.Dirs, project, w)
 }
 
-// From is the time a read of the runs must reach back to for w to find its
-// run: the run's own creation time for a wait on a run, else Since.
-func (w Wait) From() time.Time {
-	if w.Run != "" && !w.Created.IsZero() {
-		return w.Created
-	}
-	return w.Since
+// Waits is List.
+func (r Record) Waits(_ context.Context, project string) ([]Wait, error) {
+	return List(r.Dirs, project)
 }
 
 // Path is project's record under d's state folder.
@@ -68,8 +58,8 @@ func Path(d paths.Dirs, project string) (string, error) {
 
 // Put records w, replacing the wait that asks for the same thing.
 func Put(ctx context.Context, d paths.Dirs, project string, w Wait) error {
-	if w.Agent == "" || w.Repo == "" || (w.Run == "") == (w.Ref == "") || w.Since.IsZero() || !w.Until.After(w.Since) {
-		return fmt.Errorf("a wait names an agent, a repo, a run or a ref and a span of time: %+v", w)
+	if err := w.Check(); err != nil {
+		return err
 	}
 	return change(ctx, d, project, func(all []Wait) []Wait {
 		all = slices.DeleteFunc(all, w.Same)

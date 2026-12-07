@@ -37,6 +37,8 @@ schema/record	fleet_orchestrator	Orchestrator	ORCH-12
 schema/record	queue	Orchestrator	ORCH-2
 schema/record	timers	Orchestrator	ORCH-2
 schema/record	agent_state	Host	HOST-9
+schema/record	sends	Host	HOST-8
+schema/record	ci_waits	Host	HOST-8
 schema/record	machine_room	Host	HOST-9
 schema/record	artifacts	Host	HOST-9
 schema/record	proofs	Host	HOST-9
