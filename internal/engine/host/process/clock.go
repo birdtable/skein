@@ -144,7 +144,8 @@ func (f *Fleets) databases() map[string]FleetDatabase {
 }
 
 // startClock runs the Host's clock over fl until ctx ends, where c hands
-// in the machine, an inbox and the databases it fires from, and says so;
+// in the machine, an inbox and the databases it fires from, saying nothing
+// as it starts, so the socket's line is still the program's first;
 // done closes once it has stopped, or at once where it does not run.
 func startClock(ctx context.Context, c Config, fl *Fleets, now func() time.Time, done chan<- struct{}) {
 	if c.Databases == nil || c.Machine == "" || c.Inbox == nil {
@@ -156,7 +157,6 @@ func startClock(ctx context.Context, c Config, fl *Fleets, now func() time.Time,
 		say = func(string, ...any) {}
 	}
 	k := &clock{machine: c.Machine, state: c.State, inbox: c.Inbox, now: now, say: say, said: map[string]bool{}, told: map[string]bool{}, tells: map[string]bool{}, fires: maps.Clone(c.Timers)}
-	say("the Host's timers on %s fire every %s", c.Machine, clockEvery)
 	go func() {
 		defer close(done)
 		k.run(ctx, fl)
