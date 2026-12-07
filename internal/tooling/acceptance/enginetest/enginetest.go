@@ -1,5 +1,6 @@
 // Package enginetest runs a real skein-engine for a suite that drives the
-// real skein: the ledger is the Engine's, so a case that reads what a
+// real skein: a tool call is refused with no Engine and the ledger is the
+// Engine's, so a case that makes a call, stops an agent or reads what a
 // command recorded needs one on its own state folder.
 package enginetest
 
@@ -8,7 +9,6 @@ import (
 	"context"
 	"errors"
 	"io/fs"
-	"net"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -17,6 +17,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -106,7 +107,9 @@ func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) stri
 	if m := viewAddrLine.FindSubmatch(was); m != nil {
 		return string(m[1])
 	}
-	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	bind, cancel := context.WithTimeout(ctx, 2*time.Second) // Listen refuses a context with no deadline
+	defer cancel()
+	l, err := listen.Listen(bind, "127.0.0.1:0", listen.LoopbackOnly())
 	if err != nil {
 		t.Fatal(err)
 	}
