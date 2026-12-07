@@ -71,6 +71,17 @@ func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, 
 	return start(ctx, s), nil
 }
 
+// OpenMachineWriter opens the machine's database as OpenMachine does, its
+// live tables made where missing, and starts its one writer: the way the
+// machine's rows are written.
+func OpenMachineWriter(ctx context.Context, d paths.Dirs) (*Writer, error) {
+	m, err := OpenMachine(ctx, d)
+	if err != nil {
+		return nil, err
+	}
+	return start(ctx, &Store{db: m.db}), nil
+}
+
 // start is the one writer of s, its goroutine running.
 func start(ctx context.Context, s *Store) *Writer {
 	w := newWriter(context.WithoutCancel(ctx), s)
