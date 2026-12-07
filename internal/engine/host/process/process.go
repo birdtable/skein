@@ -72,6 +72,10 @@ type Config struct {
 	State   string
 	Inbox   spec.Inbox
 	Timers  map[string]TimerHandler
+	// StartedBy is who started this run, spec.EngineStartedByService or
+	// ByHand; by hand when "". Each run is kept in the machine's database
+	// (runs.go) under Machine.
+	StartedBy string
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -104,6 +108,8 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeDatabases()) }()
+	seen, stopped := fl.recordsRun(ctx, c, now)
+	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
@@ -120,7 +126,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}

@@ -236,6 +236,16 @@ CREATE TABLE deliveries (
   PRIMARY KEY (project, action_id, to_agent)
 );
 
+CREATE TABLE engine_runs (
+  machine VARCHAR NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL,
+  started_by VARCHAR NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at TIMESTAMPTZ NOT NULL,
+  stopped_at TIMESTAMPTZ,
+  stop_reason VARCHAR CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at)
+);
+
 CREATE TABLE events (
   id VARCHAR NOT NULL,
   source_id BIGINT,

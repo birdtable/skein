@@ -71,7 +71,8 @@ func Moving(ctx context.Context, svc spec.Service, path string, unit spec.Servic
 // Unit is the Engine's unit, and the file svc holds it in: program, the
 // Engine's program by its full path, with no argument, in the Engine's
 // folder of skein's state folder state, logging there, with env and a PATH
-// that starts at the folder of skein, started again as restart says.
+// that starts at the folder of skein, and the variable by which the Engine
+// knows its unit started it, started again as restart says.
 func Unit(svc spec.Service, state, skein, program string, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
@@ -83,6 +84,7 @@ func Unit(svc spec.Service, state, skein, program string, env map[string]string,
 	}
 	dir := filepath.Join(state, names.Engine)
 	env["PATH"] = svc.UnitPath(skein, "")
+	env[spec.EngineServiceEnv] = "1"
 	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
 		Args: []string{}, Restart: restart}, nil
 }

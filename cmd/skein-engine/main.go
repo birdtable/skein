@@ -28,6 +28,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
@@ -59,10 +61,6 @@ const busy = 3
 // skein its workers run, was replaced: not 0, since its login unit starts
 // it again only after a failure, and not 1, since nothing failed.
 func replaced() int { return ending.Code(ending.NotReady) }
-
-// errReplaced is the cause of an engine's end when its program, or the
-// skein its workers run, was replaced.
-var errReplaced = errors.New("a program it runs was replaced")
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -138,7 +136,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
-		Workers:   workers(d, skein, os.Environ(), say),
+		Workers:   workers(d, skein, withoutUnit(os.Environ()), say),
+		StartedBy: startedBy(getenv),
 		Say:       say,
 		Schedule:  backupSchedule(d),
 		Decide:    decide(getenv),
@@ -147,7 +146,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Inbox:     inbox.Port{},
 	}
 	err = process.Run(ctx, c)
-	if why := context.Cause(ctx); errors.Is(why, errReplaced) {
+	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {
 		say("%v: it ends, and its login unit starts the new one", why)
 		return replaced()
 	}
@@ -163,7 +162,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	return 0
 }
 
-// whenReplaced ends ctx, with errReplaced naming how, once one of runs is
+// whenReplaced ends ctx, with spec.ErrEngineReplaced naming how, once one of runs is
 // another file than the one read as the engine started, read at each
 // matching of the workers to the fleets.
 func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.CancelCauseFunc) {
@@ -177,9 +176,24 @@ func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.Can
 		}
 		for _, r := range runs {
 			if why := r.Changed(); why != "" {
-				end(fmt.Errorf("%w: %s", errReplaced, why))
+				end(fmt.Errorf("%w: %s", spec.ErrEngineReplaced, why))
 				return
 			}
 		}
 	}
+}
+
+// startedBy is who started this engine: its login unit where the unit's
+// variable is set, a person otherwise.
+func startedBy(getenv func(string) string) string {
+	if getenv(spec.EngineServiceEnv) != "" {
+		return spec.EngineStartedByService
+	}
+	return spec.EngineStartedByHand
+}
+
+// withoutUnit is environ without the unit's variable, so an engine run by
+// hand from something a worker started is not taken for the unit's.
+func withoutUnit(environ []string) []string {
+	return slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") })
 }

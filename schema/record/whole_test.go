@@ -34,7 +34,7 @@ var auxiliary = []string{
 // Host's outbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "host_queue", "machine_room",
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "host_timers", "host_queue", "machine_room", "engine_runs",
 	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes",
 	"fleet_hosts", "deliveries", "outbox"}
 
