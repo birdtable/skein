@@ -244,7 +244,7 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		log = "the watch's log"
 	}
 	doc := engine.Doctor{OldLabel: oldLabel(project), Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why"}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, l, list, project)
@@ -252,9 +252,9 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 	if doc.ListErr = err; err == nil && doc.Handed { // the Engine is asked only about a fleet handed to it
 		doc.EngineJob, doc.EngineErr = l.State(ctx, doc.Engine)
 	}
-	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.PID != 0 {
+	if prog, err := l.UnitProgram(doc.EngineJob.Path); err == nil && doc.EngineJob.Installed {
 		doc.Program = resolved(prog)
-		doc.Installed, doc.From = installedEngine(d)
+		doc.Installed, doc.Skein, doc.From = installedEngine(d)
 	}
 	return doc.Warnings()
 }

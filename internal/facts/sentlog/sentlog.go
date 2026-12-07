@@ -30,11 +30,11 @@ type log map[string][]time.Time
 // two Adds count both, and the file is replaced whole by write.File, so a
 // reader never meets half of it. A file that does not decode is read
 // as empty and written again.
-func Add(path, to string, now time.Time, window time.Duration, limit int) (int, error) {
+func Add(ctx context.Context, path, to string, now time.Time, window time.Duration, limit int) (int, error) {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return 0, err
 	}
-	held, err := lock.Wait(context.Background(), path+".lock", "")
+	held, err := lock.Wait(ctx, path+".lock", "")
 	if err != nil {
 		return 0, err
 	}

@@ -3,10 +3,13 @@ package door
 // The writes of an owned fleet's rows: each a POST of one message of
 // kernel/spec's that names its fleet, committed through that fleet's one
 // writer before it is answered with spec.EngineDone. A route is one call of
-// write in rowRoutes, and its write one method of Rows.
+// write in rowRoutes, and its write one method of Rows. The read of its
+// agent_state rows is a POST of spec.EngineAgentsAsk, held as the writes
+// are, answered with what has committed.
 
 import (
 	"context"
+	"io"
 	"net/http"
 	"time"
 
@@ -17,6 +20,7 @@ import (
 const (
 	AgentStatePath = spec.EngineAgentStatePath
 	SeenPath       = spec.EngineSeenPath
+	AgentsPath     = spec.EngineAgentsPath
 )
 
 // Rows are a fleet's rows, as its one writer commits them: each call
@@ -27,10 +31,17 @@ type Rows interface {
 	// SeeAgent moves an agent's last seen time forward to at, and is
 	// spec.ErrNoAgentState when the agent has no row on machine.
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+	// AgentStates are the fleet project's agent_state rows, by agent, as
+	// they have committed.
+	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
+	// LedgerLines writes the chain of machine, every machine's where
+	// machine is "", to w as the ledger file holds its lines (ledger.go).
+	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	spec.WaitRecord // the CI waits kept (kept.go)
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
@@ -43,7 +54,24 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		func(ctx context.Context, r Rows, m *spec.EngineSeen) error {
 			return r.SeeAgent(ctx, m.Project, m.Machine, m.Agent, m.At)
 		})
+	mux.HandleFunc("POST "+AgentsPath, func(w http.ResponseWriter, r *http.Request) {
+		var m spec.EngineAgentsAsk
+		if !read(w, r, &m, &m.Contract) {
+			return
+		}
+		rows, err := k.Rows(m.Project)
+		var got []spec.AgentState
+		if err == nil {
+			got, err = rows.AgentStates(r.Context(), m.Project)
+		}
+		if err != nil {
+			refused(w, err)
+			return
+		}
+		answer(w, http.StatusOK, spec.AgentStates(got))
+	})
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
+	keptRoutes(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the
