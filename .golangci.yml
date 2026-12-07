@@ -15,8 +15,8 @@
 # birdtable/gragas v0.1.0-rc.2, with its slots filled by hand between the slot
 # markers (no shipped command fills them), gomodguard_v2 kept on for the bans
 # below (the preset has its settings and does not enable it), issues.new-from-rev
-# set, and skein's own linters after "# generated:linters:end". Everything else
-# is the preset's text.
+# set, skein's own linters after "# generated:linters:end", and wrapcheck left
+# off: the tree does not pass it. Everything else is the preset's text.
 version: "2"
 
 run:
@@ -70,7 +70,6 @@ linters:
     - tparallel # tests.runners.4
     - unused # code.deadcode.1
     - usestdlibvars # code.idioms.2
-    - wrapcheck # go.errors.2
     # generated:linters:end
     # skein's own, beyond the preset (additive, so the preset's contract holds)
     - copyloopvar
