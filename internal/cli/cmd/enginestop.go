@@ -95,7 +95,8 @@ func stopNotAnswered(name string, err error) int {
 	if err != nil {
 		ui.Warn("the Engine: %v", err)
 	}
-	return ending.As(ending.NotReady, ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name))))
+	ui.End(ui.StoppedAt("the Engine took this and has not said it is done; nothing more is asked of "+name+" here", stopLine(name)))
+	return ending.Code(ending.NotReady)
 }
 
 // lastAction is the worker's last action, its words for how it ended.
