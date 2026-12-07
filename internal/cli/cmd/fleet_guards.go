@@ -27,7 +27,7 @@ func (fl *crew) guards() *guard.Registry {
 		MustAdd(guard.NameShare, guard.Share{Cap: f.Cap, Shares: shares}).
 		MustAdd(guard.NameKind, guard.KindMax{}).
 		MustAdd(guard.NamePhase, ph).
-		MustAdd(guard.NameMachine, guard.Machine{Cap: m.Cap}).
+		MustAdd(guard.NameMachine, guard.Machine{Sharing: m.Sharing()}).
 		MustAdd(guard.NameMemory, guard.Memory{Limits: m.Memory.Limits(), Read: func() spec.MemoryReading { return machineInfo(fl.Dirs.State).Reading() }}).
 		MustAdd(lifecycle.DiskGuard(m.DiskLimits(), func() spec.DiskReading { return machineInfo(fl.Dirs.State).Disk })).
 		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.Switcher, func() []spec.ConfigHome { return fl.found.Homes }),

@@ -154,8 +154,10 @@ func configLocked(t *testing.T, other, c *sql.Conn, out string) {
 			}
 		}
 	}
-	if _, err := c.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
-		t.Error("SET allowed_directories was taken: the configuration is not locked")
+	for _, conn := range []*sql.Conn{other, c} {
+		if _, err := conn.ExecContext(ctx, "SET allowed_directories = ['"+out+"']"); err == nil {
+			t.Error("SET allowed_directories was taken: the configuration is not locked")
+		}
 	}
 }
 

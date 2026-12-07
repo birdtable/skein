@@ -20,11 +20,12 @@ import (
 // machine.toml's locked, its [guards] and its [accounts] thresholds, and
 // its [forge], whose share bounds each agent's calls of the forge (#3586),
 // and its [launcher], the ssh launcher only the machine's owner chooses
-// (#4422); and the codex runtime's sandbox_mode and approval_policy. Every other
+// (#4422); the codex runtime's sandbox_mode and approval_policy; and the
+// roster's [record] classes and retention, which say what content is kept. Every other
 // unknown key is a warning, so a file written for a newer skein still
 // reads in this one.
 func Security() []string {
-	return []string{"deny", "mcp_deny", "allow", "scope", "rules", "protected_paths", "plugins_enabled", "claude_ai_skills", "locked", "guards", "accounts", "forge", "launcher", "sandbox_mode", "approval_policy"}
+	return []string{"deny", "mcp_deny", "allow", "scope", "rules", "protected_paths", "plugins_enabled", "claude_ai_skills", "locked", "guards", "accounts", "forge", "launcher", "sandbox_mode", "approval_policy", "classes", "retention"}
 }
 
 // Refused is whether an unknown key is refused rather than warned: one of

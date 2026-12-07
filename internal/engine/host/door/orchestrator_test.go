@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"net/http"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -57,7 +59,7 @@ func TestTheOrchestratorReachesTheFleetsWriter(t *testing.T) {
 		"a place the record does not know": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"cloud","since":"2026-12-07T06:00:00Z","protocol":1}`, c),
 			http.StatusBadRequest, spec.ErrRefusedRow.Error(), true},
 		"another contract": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","since":"2026-12-07T06:00:00Z","protocol":1}`, c+1),
-			http.StatusConflict, fmt.Sprintf("the request is contract %d", c+1), false},
+			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
 		"a field the message has not": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","term":2}`, c),
 			http.StatusBadRequest, `unknown field "term"`, false},
 	} {

@@ -119,7 +119,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.byName[a.Name] = ag
 		members = append(members, observe.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := observe.Candidates(w.r.dirs(), f.Project, members)
+	cands, unbound := observe.Candidates(bound.Read, w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {

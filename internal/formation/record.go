@@ -1,77 +1,83 @@
 package formation
 
+// [record]: how much of each kind of content the record keeps, and for how
+// long.
+
 import (
-	"net/url"
-	"path/filepath"
-	"time"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/retain"
 )
 
-// A Record is the roster's [record] table.
+// Record is [record]. A kind of content with no class, and a class with no
+// retention, has none set: what is kept is never deleted by default.
 type Record struct {
+	// Classes is the class each kind of content is kept at, by the kind's
+	// name (ContentKinds).
+	Classes map[string]string `toml:"classes" json:"classes,omitempty"`
+	// Retention is how long what is kept at a class stays so, by the class's
+	// name.
+	Retention map[string]Retention `toml:"retention" json:"retention,omitempty"`
 	// Anchor is where the head of the fleet's chain is sent, and how often;
 	// nil sends it nowhere.
 	Anchor *Anchoring `toml:"anchor" json:"anchor,omitempty"`
 }
 
-// An Anchoring is [record] anchor = { to = "...", every = "1h" }.
-type Anchoring struct {
-	// To is a time stamp service's http or https address, or the full path
-	// of a folder each receipt is written to once.
-	To string `toml:"to" json:"to"`
-	// Every is how long between sends, "" for DefaultAnchorEvery.
-	Every string `toml:"every" json:"every,omitempty"`
+// A Retention is one class's: after For, a span like 400d or 7y, only Then
+// is kept. Both are set, so nothing is dropped by a default.
+type Retention struct {
+	For string `toml:"for" json:"for"`
+	// Then is a class that keeps less than the one it follows, or
+	// ThenNothing.
+	Then string `toml:"then" json:"then"`
 }
 
-// The anchor_kind of each thing To may name.
-const (
-	AnchorService = "tsa"
-	AnchorFolder  = "file"
-)
+// ThenNothing is the then of a retention after which no form of the content
+// is kept.
+const ThenNothing = "nothing"
 
-// DefaultAnchorEvery is every unset.
-const DefaultAnchorEvery = time.Hour
+// ContentKinds are the kinds of content [record] classes names.
+func ContentKinds() []string { return []string{"prompts", "tool_inputs", "transcripts"} }
 
-// Kind is which anchor To names, "" where it names neither. An address that
-// holds a user, a password, a query or a fragment names neither: skein
-// holds no credential.
-func (a Anchoring) Kind() string {
-	if filepath.IsAbs(a.To) {
-		return AnchorFolder
-	}
-	u, err := url.Parse(a.To)
-	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" ||
-		u.User != nil || u.RawQuery != "" || u.Fragment != "" {
-		return ""
-	}
-	return AnchorService
-}
-
-// Interval is how long between sends.
-func (a Anchoring) Interval() time.Duration {
-	if d, ok := ParseDuration(a.Every); ok {
-		return d
-	}
-	return DefaultAnchorEvery
-}
-
-// Anchoring is the roster's [record] anchor, nil where it names none.
-func (f *Formation) Anchoring() *Anchoring {
+// checkRecord is what is wrong with [record].
+func (f *Formation) checkRecord() []error {
 	if f.Record == nil {
 		return nil
 	}
-	return f.Record.Anchor
+	var errs []error
+	bad := func(key, format string, a ...any) {
+		errs = append(errs, f.errAt(f.line(key), "[record] "+format, a...))
+	}
+	for _, kind := range sortedKeys(f.Record.Classes) {
+		key := "record.classes." + kind
+		if !slices.Contains(ContentKinds(), kind) {
+			bad(key, "classes: %q is not a kind of content: one of %s", kind, strings.Join(ContentKinds(), ", "))
+		}
+		if err := retain.CheckClass(f.Record.Classes[kind]); err != nil {
+			bad(key, "classes.%s: %v", kind, err)
+		}
+	}
+	for _, name := range sortedKeys(f.Record.Retention) {
+		key, r := "record.retention."+name, f.Record.Retention[name]
+		if err := retain.CheckClass(name); err != nil {
+			bad(key, "retention: %v", err)
+			continue
+		}
+		if _, err := retain.ParseSpan(r.For); err != nil {
+			bad(key, "retention.%s: for: %v", name, err)
+		}
+		if then := lessThan(name); !slices.Contains(then, r.Then) {
+			bad(key, "retention.%s: then %q does not keep less than %s: one of %s", name, r.Then, name, strings.Join(then, ", "))
+		}
+	}
+	f.checkAnchor(bad)
+	return errs
 }
 
-// checkAnchor refuses a [record] anchor that would send nowhere.
-func (f *Formation) checkAnchor(bad func(int, string, ...any)) {
-	a := f.Anchoring()
-	if a == nil {
-		return
-	}
-	if a.Kind() == "" {
-		bad(f.line("record.anchor"), "[record] anchor to is a time stamp service's http or https address, with no user, password or query, or the full path of a folder")
-	}
-	if _, ok := ParseDuration(a.Every); a.Every != "" && !ok {
-		bad(f.line("record.anchor"), "[record] anchor every %q is not a time like 30m or 2h", a.Every)
-	}
+// lessThan are the words a then of class may be: each class that keeps less
+// than it, and ThenNothing.
+func lessThan(class string) []string {
+	all := retain.Classes()
+	return append(all[slices.Index(all, class)+1:], ThenNothing)
 }

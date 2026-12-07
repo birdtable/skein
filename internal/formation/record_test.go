@@ -3,45 +3,55 @@ package formation
 import (
 	"strings"
 	"testing"
-	"time"
 )
 
-// [record] anchor names a time stamp service or a folder, with how often;
-// anything else is refused, and a roster without it anchors nowhere.
-func TestRecordAnchor(t *testing.T) {
+const recordBase = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n"
+
+// [record] is read as written, and a roster without it sets nothing.
+func TestTheRecordKeysAreRead(t *testing.T) {
 	t.Parallel()
-	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n"
-	for line, want := range map[string]struct {
-		kind  string
-		every time.Duration
-		bad   string
-	}{
-		"": {},
-		`anchor = { to = "https://tsa.example.com/stamp" }`:  {kind: AnchorService, every: time.Hour},
-		`anchor = { to = "/srv/receipts", every = "15m" }`:   {kind: AnchorFolder, every: 15 * time.Minute},
-		`anchor = { to = "receipts" }`:                       {bad: "[record] anchor to"},
-		`anchor = { to = "https://u:p@tsa.example.com" }`:    {bad: "[record] anchor to"},
-		`anchor = { to = "https://tsa.example.com?key=1" }`:  {bad: "[record] anchor to"},
-		`anchor = { to = "/srv/receipts", every = "never" }`: {bad: "anchor every"},
+	f, err := Parse("skein.toml", []byte(recordBase+`
+[record]
+classes = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
+retention = { full = { for = "400d", then = "redacted" }, pointer = { for = "7y", then = "nothing" } }
+`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := f.Record.Classes["tool_inputs"]; got != "redacted" {
+		t.Errorf("classes.tool_inputs = %q", got)
+	}
+	if got := f.Record.Retention["full"]; got != (Retention{For: "400d", Then: "redacted"}) {
+		t.Errorf("retention.full = %+v", got)
+	}
+	f, err = Parse("skein.toml", []byte(recordBase))
+	if err != nil || f.Record != nil {
+		t.Errorf("a roster without [record] reads %+v, %v", f.Record, err)
+	}
+}
+
+// A [record] skein cannot apply as written is refused, naming what is wrong.
+//
+// What it costs when this fails: content is kept longer, or dropped sooner,
+// than the owner wrote.
+func TestARecordKeySkeinCannotApplyIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ record, want string }{
+		{`classes = { prompt = "hash" }`, `"prompt" is not a kind of content`},
+		{`classes = { prompts = "none" }`, `classes.prompts: "none" is not a class`},
+		{`retention = { ful = { for = "1d", then = "nothing" } }`, `"ful" is not a class`},
+		{`retention = { full = { then = "nothing" } }`, `retention.full: for:`},
+		{`retention = { full = { for = "400d" } }`, `retention.full: then "" does not keep less than full`},
+		{`retention = { full = { for = "2w", then = "hash" } }`, `retention.full: for: "2w" is not a span`},
+		{`retention = { hash = { for = "1y", then = "redacted" } }`, `then "redacted" does not keep less than hash: one of pointer, nothing`},
+		{`retention = { full = { for = "1y", then = "full" } }`, `then "full" does not keep less than full`},
+		{`retention = { pointer = { for = "1y", then = "pointer" } }`, `does not keep less than pointer: one of nothing`},
+		{`retention = { full = { for = "1y", then = "digest" } }`, `then "digest" does not keep less`},
+		{`retenton = { full = { for = "1y", then = "nothing" } }`, `record.retenton is not a key skein knows`},
 	} {
-		src := base
-		if line != "" {
-			src += "[record]\n" + line + "\n"
-		}
-		f, err := Parse("skein.toml", []byte(src))
-		if want.bad != "" {
-			if err == nil || !strings.Contains(err.Error(), want.bad) {
-				t.Errorf("%s: %v, want %q", line, err, want.bad)
-			}
-			continue
-		}
-		if err != nil {
-			t.Errorf("%s: %v", line, err)
-			continue
-		}
-		a := f.Anchoring()
-		if (a == nil) != (want.kind == "") || a != nil && (a.Kind() != want.kind || a.Interval() != want.every) {
-			t.Errorf("%s: read as %+v", line, a)
+		_, err := Parse("skein.toml", []byte(recordBase+"[record]\n"+c.record+"\n"))
+		if err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: got %v, want %q", c.record, err, c.want)
 		}
 	}
 }
