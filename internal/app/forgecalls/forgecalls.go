@@ -213,6 +213,28 @@ func (s Spend) Calls() int { return s.REST + s.GraphQL }
 // quotas are an hour's.
 const Window = time.Hour
 
+// Wired is where the calls under d are counted from: the build's wired
+// events, which read the spool's lines of the kind alone with skein-engine's
+// rows of it beside them for a fleet on its list, or the spool's forge.call
+// lines alone where none is wired. The shim counts on every call, and a busy
+// day's spool is tens of megabytes, so no other line is decoded.
+func Wired(d paths.Dirs) Source {
+	if src, err := spec.WiredEvents(d.State); err == nil {
+		if k, ok := src.(Source); ok {
+			return k
+		}
+	}
+	return kindLines{spool.KindSource{Dirs: d, Kind: spool.ForgeCall}}
+}
+
+// kindLines is an event source of one kind's lines read as a Source.
+type kindLines struct{ spec.EventSource }
+
+// OfKind is the source's events of project from from to to.
+func (s kindLines) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead, error) {
+	return s.Between(project, from, to)
+}
+
 // A Source reads a project's events over a span, those of kind with the
 // rest: statusread.Events is one, the spool's lines with skein-engine's
 // rows beside them for a fleet on its list, each event once.

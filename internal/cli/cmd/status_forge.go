@@ -4,8 +4,6 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
-	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -18,14 +16,6 @@ const forgeTop = 3
 type ForgeSpender struct {
 	Agent         string
 	REST, GraphQL int
-}
-
-// forgeEvents is where the forge's calls under d are counted from: the
-// spool's forge.call lines, each day's other lines passed over before they
-// are decoded, since the shim reads it on every counted call, with
-// skein-engine's rows of the kind beside them for a fleet on its list.
-func forgeEvents(d paths.Dirs) forgecalls.Source {
-	return statusread.Events{State: d.State, Lines: spool.KindSource{Dirs: d, Kind: spool.ForgeCall}, List: Engine.List, Reads: EngineReads}
 }
 
 // readForge is the project's top spenders of the forge's quota in the last
@@ -48,7 +38,7 @@ func readForge(deps forgecalls.Deps, project string) ([]ForgeSpender, string) {
 // shared quota most in the last hour, or what could not be read of them.
 func printMachine(d paths.Dirs, project string) {
 	printEach(con.Note, "disk ", diskLines(d, project))
-	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgeEvents(d)}, project)
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, project)
 	printEach(con.Note, "spends ", forgeLines(spent))
 	if unread != "" {
 		printEach(con.Note, "not read: ", []string{unread})

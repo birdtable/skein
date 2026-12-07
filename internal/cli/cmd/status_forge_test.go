@@ -56,7 +56,7 @@ func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 	if _, err := forgecalls.Run(context.Background(), deps, forgecalls.Caller{}, args); err != nil {
 		t.Fatal(err)
 	}
-	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgeEvents(d)}, "looper")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, "looper")
 	if unread != "" {
 		t.Fatalf("unread: %s", unread)
 	}
@@ -86,7 +86,7 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	cli := &loopingCLI{}
 	var warn bytes.Buffer
-	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Calls: forgeEvents(d), Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
+	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Calls: forgecalls.Wired(d), Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
 	who, args := forgecalls.Caller{Project: "sharer", Agent: "builder-2"}, []string{"api", "repos/acme/app/actions/runs/1"}
 	codes := make([]int, 0, 4)
 	for range 4 {
@@ -105,7 +105,7 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	if !strings.Contains(warn.String(), "refused") || !strings.Contains(warn.String(), "[forge] share in machine.toml is 3") {
 		t.Errorf("stderr = %q, want the refusal naming the share", warn.String())
 	}
-	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgeEvents(d)}, "sharer")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: forgecalls.Wired(d)}, "sharer")
 	if unread != "" || len(spent) != 1 || spent[0] != (ForgeSpender{Agent: "builder-2", REST: 3}) {
 		t.Fatalf("spenders = %+v (%s), want builder-2 with its 3 calls", spent, unread)
 	}
