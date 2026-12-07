@@ -1,9 +1,9 @@
 package cmd
 
-// A repo's hooks, armed in its main clone ahead of the first start that
-// needs it and read by doctor and check (#3482): lifecycle's arm, over the
-// reads and the armer cmd/skein wires into spec.Wired: gitread's and hatch's.
-// No reads arms and reads nothing.
+// A repo's hooks, armed in its main clone by the apply and read by doctor,
+// check and status: lifecycle's arm, over the reads and the armer
+// cmd/skein wires into spec.Wired: gitread's and hatch's. No reads arms and
+// reads nothing. The plan's arm step is loop's.
 
 import (
 	"context"
@@ -14,35 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
-	"github.com/birdtable/skein/internal/plan"
 )
-
-// arms puts an arm step ahead of the first start of each repo in out whose
-// main clone is not armed, and what could not be read into p's warnings.
-// A folder a launcher makes on its own machine is not armed here.
-func (fl *crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []plan.Action {
-	reads, armer := spec.Wired.Arming()
-	if reads == nil {
-		return out
-	}
-	done, with := map[string]bool{}, make([]plan.Action, 0, len(out))
-	for _, act := range out {
-		ag, ok := fl.Roster.Agent(act.Agent)
-		if act.Starts() && ok && ag.Repo != "" && ag.Dir == "" && !done[ag.Repo] && !lifecycle.Remote(fl.Launcher, act.Agent) {
-			done[ag.Repo] = true
-			main, err := fl.Roster.CloneDir(fl.Dirs, ag.Repo)
-			a, warn := lifecycle.ArmStep(ctx, reads, armer, ag.Repo, main, fl.Roster.RepoHooks(ag.Repo))
-			if err == nil && a != nil {
-				with = append(with, plan.Action{Do: plan.Arm, Agent: act.Agent, Kind: act.Kind, Reason: lifecycle.ArmLine(*a), Arm: a})
-			}
-			if err == nil && warn != "" {
-				p.Warnings = append(p.Warnings, warn)
-			}
-		}
-		with = append(with, act)
-	}
-	return with
-}
 
 // armClone is the apply's arm of a's clone.
 func armClone(ctx context.Context, a workspace.Arm) error {

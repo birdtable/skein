@@ -175,8 +175,8 @@ same session.
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
     adapters/engineclient/   spec.EngineDoor and spec.EngineRows: a client of skein-engine's socket,
                  one request a call (Up, Own, LetGo, Await, the wait after a start,
-                 PutAgentState, SeeAgent), each carrying the contract version, dialed through
-                 its LocalDialer port (dial.go): a socket nothing listens on is
+                 PutAgentState and SeeAgent), each carrying the contract version, dialed
+                 through its LocalDialer port (dial.go): a socket nothing listens on is
                  spec.ErrEngineDown, a permission refused or the context's end is not.
                  cmd/skein wires it in, through edges' WrapEngineDoor and WrapEngineRows, as
                  cmd.EngineDoor, which a person's up, start and stop --all ask, and
@@ -195,7 +195,8 @@ same session.
                  skein's state folder's engine/, private (0700, the socket 0600), through
                  go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
-                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the
+                 POST /let-go, the fleets kept by a Keeper; process/, its life: take the
+                 user's one engine lock (lock.go, go-files' lock), open the
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and

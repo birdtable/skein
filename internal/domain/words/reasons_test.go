@@ -39,6 +39,8 @@ var golden = map[ReasonCode][]string{
 		"the machine's sessions were not counted",
 		"the machine's sessions could not be counted: ps: exit status 1",
 		"machine cap 12 reached (acme 9, tidy 3)",
+		"the machine's cap could not be derived: machine.toml: no such file",
+		"machine cap 12: other fleets' floors keep 4 of its places, and 3 are free (acme 9)",
 	},
 	ReasonMemory: {
 		"the machine's memory reader is missing",
