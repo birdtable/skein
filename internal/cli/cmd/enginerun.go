@@ -53,7 +53,7 @@ func handRun(ctx context.Context, fl *crew, o RunOptions, name string, one plan.
 		argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home),
 	}}
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), one.Digest()
-	done, handed, err := hand(ctx, door, c, 1)
+	done, handed, err := hand(ctx, door, fl, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
 		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))

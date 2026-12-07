@@ -44,10 +44,13 @@ var (
 // in, owned or not (ledger.go); MachineEvents the write of the events no
 // fleet holds; Sends is the machine's count of the messages
 // its agents send, whichever fleet they are of, and Room what its agents and
-// jobs hold of the things it shares (room.go). A refusal wraps one of the
+// jobs hold of the things it shares (room.go). OnCall has a worker answer
+// the Commands of a fleet not owned, whose roster is file, in env over the
+// engine's own, and makes no round for it. A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
+	OnCall(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)

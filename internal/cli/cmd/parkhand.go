@@ -42,7 +42,7 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bo
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
-	done, handed, err := hand(ctx, door, c, 1)
+	done, handed, err := hand(ctx, door, fl, c, 1)
 	switch handed {
 	case enginecmd.NoWorker:
 		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command parks "+name+" itself"))

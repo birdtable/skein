@@ -108,7 +108,7 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
-	done, handed, err := hand(ctx, door, c, len(keep.Actions))
+	done, handed, err := hand(ctx, door, fl, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
 		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
@@ -178,6 +178,12 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
 	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
+	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
+		return lifeRun(ctx, lifeStandDown, file, args)
+	},
+	lifeStart: func(ctx context.Context, file string, args map[string]string) int {
+		return lifeRun(ctx, lifeStart, file, args)
+	},
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
@@ -198,16 +204,9 @@ func upArgs(o PlanOptions) map[string]string {
 // withCommands starts the worker's Commands for fl beside its rounds, with the
 // roster at file, and is ctx: nothing where the binary has no socket.
 func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands == nil {
-		return ctx
+	if EngineCommands != nil {
+		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
 	}
-	cmds := serve(EngineCommands(fl.Dirs.State))
-	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
-		if why := declined(c, fl.Dirs); why != "" {
-			return spec.EngineApplied{Declined: why}
-		}
-		return doCommand(ctx, file, c)
-	}, statusPoll, func(format string, a ...any) { ui.Warn(format, a...) })
 	return ctx
 }
 

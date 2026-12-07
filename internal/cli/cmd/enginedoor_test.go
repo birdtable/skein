@@ -101,6 +101,10 @@ func (f *fakeEngineUnit) EngineLabel() string { return "dev.skein.engine" }
 
 func (f *fakeEngineUnit) Label(project string) string { return "dev.skein." + project }
 
+// UnitPath is path as it is: a hand-over's environment reads it for every
+// Command, and the fake unit adds no folder to it.
+func (f *fakeEngineUnit) UnitPath(_, path string, _ ...string) string { return path }
+
 func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error) {
 	return f.job, f.stateErr
 }
