@@ -373,10 +373,12 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
     internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of database/sql and the driver; Open, Identify, Reader, Round
+                           importer of the SQLite driver; Open, Identify, Reader, Round
                            under its version's lock, a savepoint per source, one file per schema
                            version, an older one's copied, never written (#375); sql.go holds every statement;
                            Feeder, the feeders' store: Resume, Note, and Flush as one round
+    internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
+                           autoload off; with internal/index, the only importer of database/sql
     internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
                            an L0 leaf, so the parser and the index never import each other
     internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
