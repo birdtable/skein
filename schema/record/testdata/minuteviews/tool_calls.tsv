@@ -1,0 +1,5 @@
+id	api_call_id	session_id	at	tool	ok	source_id	at_offset
+a1	c1	s1	1795132802000	Bash	1	1	11
+a2	c1	s1	1795132803000	Bash	0	1	12
+a3	c3	s1	1795132862000	Read	NULL	1	13
+a4	NULL	s1	1795132804000	Read	1	1	14

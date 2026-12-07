@@ -1,0 +1,7 @@
+session_id	minute_at	model	tokens_in	tokens_out	thinking	cache_read	cache_write	prompts	calls	actions	errors	compactions	context_max	engine_tokens	team_tokens
+s1	1795132800000		7	3	0	0	0	1	1	0	0	0	7	0	0
+s1	1795132800000	opus	300	30	5	3000	50	0	2	2	1	0	2200	0	0
+s1	1795132860000		0	0	0	0	0	1	0	0	0	1	0	0	0
+s1	1795132860000	haiku	10	1	0	0	0	0	1	1	0	0	10	0	0
+s1	1795132920000		0	0	0	0	0	0	0	0	0	1	0	0	0
+s2	1795132800000	opus	1	1	0	0	0	0	1	0	0	0	1	0	0
