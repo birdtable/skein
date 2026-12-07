@@ -118,18 +118,23 @@ func TestTheOneWriterCheckFindsAPlantedOpen(t *testing.T) {
 }
 
 // A roleTable is a table of the record that one role's code alone writes:
-// the methods that write it, and the folder that role's code is in.
+// the methods that write it, the folder that role's code is in, and the
+// folders of wrappers that only pass a write on.
 type roleTable struct {
 	table  string
 	writes []string
 	within string
+	passes []string
 }
 
 // roleTables are the tables held to their writer's code. The store, which
 // keeps each method, is outside the check.
 func roleTables() []roleTable {
 	return []roleTable{
-		{table: "host_queue", writes: []string{"HoldStart", "DropStart"}, within: "internal/engine/host/"},
+		// internal/app/edges records each call across a boundary and hands
+		// it on: it decides on no start
+		{table: "host_queue", writes: []string{"HoldStart", "DropStart"}, within: "internal/engine/host/",
+			passes: []string{"internal/app/edges/"}},
 	}
 }
 
@@ -145,7 +150,8 @@ func writesOutside(fset *token.FileSet, files []*ast.File, rel string, rows []ro
 				return true
 			}
 			for _, row := range rows {
-				if slices.Contains(row.writes, sel.Sel.Name) && !strings.HasPrefix(rel+"/", row.within) {
+				in := func(folder string) bool { return strings.HasPrefix(rel+"/", folder) }
+				if slices.Contains(row.writes, sel.Sel.Name) && !in(row.within) && !slices.ContainsFunc(row.passes, in) {
 					out = append(out, fmt.Sprintf("%s writes %s with %s: only code under %s writes it", fset.Position(sel.Pos()), row.table, sel.Sel.Name, row.within))
 				}
 			}
@@ -205,7 +211,9 @@ func TestTheRoleWriteCheckFindsAPlantedWrite(t *testing.T) {
 	if len(got) != 1 || !strings.HasPrefix(got[0], "a.go:4:") || !strings.Contains(got[0], "host_queue") {
 		t.Errorf("found %q, want the DropStart on line 4 alone", got)
 	}
-	if got := writesOutside(fset, []*ast.File{f}, "internal/engine/host/door", roleTables()); len(got) != 0 {
-		t.Errorf("inside the Host's folder: found %q", got)
+	for _, rel := range []string{"internal/engine/host/door", "internal/app/edges"} {
+		if got := writesOutside(fset, []*ast.File{f}, rel, roleTables()); len(got) != 0 {
+			t.Errorf("in %s: found %q", rel, got)
+		}
 	}
 }
