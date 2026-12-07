@@ -349,8 +349,9 @@ With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine (#138): up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
-writes the Engine's own unit, which runs {engine} run from this skein, loads
-it and returns. The Engine runs at every login and again if it dies, and
+writes the Engine's own unit, which runs skein-engine from this skein's
+folder, never from PATH, loads it and returns; where skein-engine is not
+there, as after go install, it says so and changes nothing. The Engine runs at every login and again if it dies, and
 runs each listed fleet's watch as a worker of its own, so a fault in one
 fleet's watch ends no other's, and a worker that ends runs again within ten
 seconds. The watch writes its lines to watch.log in the project's state
@@ -360,8 +361,7 @@ fleet over again when its file or settings changed, runs the Engine again
 when the binary is newer than the watch (make install, then {up} --apply
 --watch, is an upgrade), and leaves the rest alone. A project's own watch
 unit from before the Engine is removed as its fleet is handed over.
---foreground and --log are refused: {engine} worker --apply --fleet runs one
-fleet's rounds in a terminal. {down} --apply stops the watch.
+{down} --apply takes the fleet off the Engine.
 
 An agent stop held down is left down, by the watch too. up --apply, without
 --watch, releases every hold first and starts them; the watch never releases
@@ -379,8 +379,6 @@ one, since the Engine runs it again on its own.
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp+" (first round only)")
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp+", for every agent the rounds start until it is stopped")
 	c.Flags().BoolVar(&o.Watch, "watch", false, "Plan and apply again on every stand-down, freed memory and limit reset, until interrupted")
-	c.Flags().BoolVar(&o.Foreground, "foreground", false, "Refused: the watch runs in the Engine, and engine worker runs one fleet's rounds in a terminal")
-	c.Flags().StringVar(&o.Log, "log", "", "Refused: the Engine's worker writes the fleet's lines to watch.log in its state folder")
 	c.Flags().StringVar(&o.WatchBinary, "watch-binary", "", "With --watch, \"this\": have launchd run this binary for the watch, though it is not the installed skein")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the plan in its machine-readable form (dry run only)")
 	return c
@@ -1006,8 +1004,8 @@ the time in UTC when unset, which the --apply line repeats.
 	return c
 }
 
-// engineCmd is the Engine, one per user on the machine: hidden, since its
-// login unit runs it and a person never types it yet.
+// backupCmd copies the Engine's databases into a folder: hidden, as the
+// Engine is.
 func backupCmd() *cobra.Command {
 	var o cmd.BackupOptions
 	c := withApply(&cobra.Command{
@@ -1030,6 +1028,8 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	return c
 }
 
+// engineCmd is the Engine, one per user on the machine: hidden from help,
+// since a person needs it only where the Engine is down.
 func engineCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,
@@ -1037,14 +1037,14 @@ func engineCmd() *cobra.Command {
 		Hidden: true,
 		Args:   cobra.NoArgs,
 	}
-	c.AddCommand(&cobra.Command{
-		Use:   names.Serve,
-		Short: "Run the Engine in the foreground, as its login unit does",
+	c.AddCommand(withApply(&cobra.Command{
+		Use:   names.Start,
+		Short: "Start the Engine through the service manager, and list the fleets it resumes",
 		Args:  cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineRun(run.Context(), d) })
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineStart(run.Context(), d) })
 		},
-	})
+	}, "Start the Engine"))
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,

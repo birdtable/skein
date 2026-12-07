@@ -57,9 +57,7 @@ type Workers struct {
 }
 
 // Engine is the Engine's host half, as cmd/skein wires it: the list of
-// fleets in a state folder, and the run of a worker per fleet until ctx
-// ends.
+// fleets in a state folder, which up and down hand fleets on and off.
 type Engine struct {
 	List func(state string) FleetList
-	Run  func(ctx context.Context, w Workers) error
 }

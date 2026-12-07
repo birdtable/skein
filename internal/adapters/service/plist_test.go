@@ -12,8 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// The plist runs the Engine, at login and again when it dies, logs under
-// the state folder and carries setup's environment; it is well formed with
+// The plist runs the Engine, skein-engine with no argument, at login and
+// again when it dies, logs under the state folder and carries setup's
+// environment; it is well formed with
 // a name XML reads specially, and is held to its golden (SKEIN_GOLDEN=write
 // writes it again).
 func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
@@ -21,8 +22,8 @@ func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	if got := (Host{}).EngineLabel(); got != "dev.skein.engine" {
 		t.Errorf("the Engine's label: %s", got)
 	}
-	b := Host{}.Unit(spec.ServiceUnit{Label: "dev.skein.engine", Skein: "/usr/local/bin/skein", Dir: "/s/a&b/engine",
-		Log: "/s/a&b/engine/engine.log", Args: []string{"engine", "run"},
+	b := Host{}.Unit(spec.ServiceUnit{Label: "dev.skein.engine", Skein: "/usr/local/bin/skein-engine", Dir: "/s/a&b/engine",
+		Log: "/s/a&b/engine/engine.log", Args: []string{},
 		Env: map[string]string{"PATH": "/usr/local/bin:/usr/bin", "XDG_STATE_HOME": "/s/a&b"}})
 	if os.Getenv("SKEIN_GOLDEN") == "write" {
 		if err := os.WriteFile(filepath.Join("testdata", "launchd.plist"), b, 0o600); err != nil {

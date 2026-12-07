@@ -2,8 +2,11 @@ package process
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -87,5 +90,63 @@ func TestFleetsRefusesAFleetItCannotOwn(t *testing.T) {
 	}
 	if o := f.Owned(); len(o) != 0 {
 		t.Errorf("owned after the refusals: %v", o)
+	}
+}
+
+// The keeper follows the list: a fleet put on it is owned with its listed
+// environment, a new environment is taken, one taken off or listed with
+// another roster is let go, its database closed; a list that can't be read
+// changes nothing, and it and a fleet that can't be owned are each said
+// once, not at every reading.
+//
+// What it costs when this fails: up hands a fleet to a running Engine and
+// it runs no worker until a restart, or down takes one off and its worker
+// runs on; or a list that can't be read fills the log every two seconds.
+func TestFleetsFollowTheList(t *testing.T) {
+	t.Parallel()
+	o := &opened{}
+	f := NewFleets(time.Now)
+	f.open = func(name string) (FleetDatabase, error) { return o.Fleet(t.Context(), name) }
+	var said []string
+	say := func(format string, a ...any) { said = append(said, fmt.Sprintf(format, a...)) }
+	acme, other := roster(t, "skein.toml"), roster(t, "other.toml")
+	var listed []spec.Fleet
+	var unread error
+	read := func() ([]spec.Fleet, error) { return listed, unread }
+
+	listed = []spec.Fleet{{Name: "acme", File: acme, Env: map[string]string{"A": "1"}}}
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 1 || w[0].File != acme || w[0].Env["A"] != "1" || !slices.Contains(o.said(), "open acme") {
+		t.Fatalf("a fleet put on the list: %v, %v", w, o.said())
+	}
+	listed[0].Env = map[string]string{"A": "2"}
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 1 || w[0].Env["A"] != "2" {
+		t.Errorf("a new environment on the list: %v", w)
+	}
+	listed[0].File = other
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 1 || w[0].File != other || !slices.Contains(o.said(), "close acme") {
+		t.Errorf("a fleet listed with another roster: %v, %v", w, o.said())
+	}
+
+	unread = errors.New("the disk is gone")
+	listed = nil
+	f.follow(read, say)
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 1 || strings.Count(strings.Join(said, "\n"), "the disk is gone") != 1 {
+		t.Errorf("a list that can't be read: %v, said %q", w, said)
+	}
+	unread = nil
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 0 || o.said()[len(o.said())-1] != "close acme" {
+		t.Errorf("a fleet taken off the list: %v, %v", w, o.said())
+	}
+
+	listed = []spec.Fleet{{Name: "tidy", File: filepath.Join(filepath.Dir(acme), "gone.toml")}}
+	f.follow(read, say)
+	f.follow(read, say)
+	if w, _ := f.Workers(); len(w) != 0 || strings.Count(strings.Join(said, "\n"), "tidy is on the list of fleets this engine owns, and is not owned") != 1 {
+		t.Errorf("a listed fleet that can't be owned: %v, said %q", w, said)
 	}
 }
