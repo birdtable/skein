@@ -181,8 +181,10 @@ same session.
                  skein's state folder's engine/, private (0700, the socket 0600), through
                  go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
-                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the door,
-                 say where it listens, answer until stopped, and Fleets, the Keeper, in memory
+                 POST /let-go, the fleets kept by a Keeper; process/, its life: open the
+                 machine's database and the door, say where it listens, answer until stopped,
+                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
+                 its database open (Databases, which the program hands in from engine/store)
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

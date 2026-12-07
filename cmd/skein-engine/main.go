@@ -1,9 +1,11 @@
-// Command skein-engine starts, listens on a local socket in skein's state
-// folder, answers "are you up" with the contract version it speaks, owns
-// the fleets it is told to own and lets them go, says which it owns, and
-// stops cleanly on Ctrl+C or SIGTERM, the socket removed. The fleets it
-// owns are held in memory, so a new process owns none. It is built with
-// every other package and not released, so nothing stamps it.
+// Command skein-engine starts, opens the machine's database in skein's
+// state folder, listens on a local socket there, answers "are you up" with
+// the contract version it speaks, owns the fleets it is told to own, each
+// with its database open, and lets them go, says which it owns, and stops
+// cleanly on Ctrl+C or SIGTERM, the socket removed and every database
+// closed. The fleets it owns are held in memory, so a new process owns none.
+// Its databases are DuckDB's, so a build without cgo refuses to start. It is
+// built with every other package and not released, so nothing stamps it.
 package main
 
 import (
@@ -48,6 +50,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	c := process.Config{
 		Folder:    door.Dir(d.State),
 		Listening: func(addr string) { say("listening at %s", addr) },
+		Databases: databases{dirs: d},
 	}
 	if err := process.Run(ctx, c); err != nil {
 		say("%v", err)
