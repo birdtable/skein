@@ -319,3 +319,31 @@ func TestAnAsksAgentsAreToldOnceWhateverTheRoutes(t *testing.T) {
 		t.Errorf("kept rows %+v (closed %d, then %d): want the three, sent and open", res.Rows, res.Closed, again.Closed)
 	}
 }
+
+// An ask that closed and came back is told again, as a new episode; one
+// that was info and became an ask climbs the ask's routes from the first,
+// with a row it was told as info not told twice.
+//
+// What it costs when this fails: a fault that clears and returns is never
+// told again, or a wait that crosses its threshold never reaches the
+// person its kind is routed to, or the lead is told it twice.
+func TestAnAskThatComesBackOrGrowsUrgentIsToldAgain(t *testing.T) {
+	t.Parallel()
+	f := newFleet()
+	n := &formation.Notify{Routes: []formation.NotifyRoute{toLead(formation.NoticeInfo, formation.NoticeAsk), toOperator("", formation.NoticeAsk)}}
+	n.Routes[0].Escalate = "1m"
+	info := waiting()
+	info.Kind = formation.NoticeInfo
+	f.round(t, n, noon(), info)
+	f.round(t, n, noon().Add(time.Minute), waiting())
+	f.round(t, n, noon().Add(2*time.Minute), waiting())
+	want := []sent{{"shop-lead", formation.ChannelInbox, info.Text}, {formation.ToOperator, formation.ChannelPush, info.Text}}
+	if !slices.Equal(f.sends, want) {
+		t.Errorf("info then ask: sent %+v, want %+v", f.sends, want)
+	}
+	f.round(t, n, noon().Add(3*time.Minute))
+	f.round(t, n, noon().Add(4*time.Minute), info)
+	if len(f.sends) != 3 || f.sends[2] != want[0] {
+		t.Errorf("an ask that came back: sent %+v, want the lead told again", f.sends)
+	}
+}

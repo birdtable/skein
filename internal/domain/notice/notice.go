@@ -137,13 +137,11 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 		if have[keyOf(n)] {
 			continue
 		}
-		switch err := r.Store.AddNotice(ctx, n); {
-		case errors.Is(err, spec.ErrNoticeExists):
-		case err != nil:
+		if err := r.put(ctx, n); err != nil {
 			errs = append(errs, err)
-		default:
-			added = append(added, n)
+			continue
 		}
+		added = append(added, n)
 	}
 	return added, errs
 }
@@ -162,50 +160,89 @@ func (r Round) routes(kind string) []formation.NotifyRoute {
 	return out
 }
 
-// add adds a's rows for its next step: step 1 when it has none, and the
-// step after its latest once that step's escalate has passed.
+// add adds a's rows for its next step: step 1 when it has none of its
+// kind, and the step after its latest once that step's escalate has
+// passed. An ask that was info and is now an ask climbs the ask's routes
+// from the first, skipping a row it was told as info.
 func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	routes := r.routes(a.Kind)
 	step, since := 0, time.Time{}
+	have := map[noticeKey]spec.Notice{}
 	for _, n := range rows {
-		if n.Ask == a.Key && n.Step >= step {
+		have[keyOf(n)] = n
+		if n.Ask == a.Key && n.Kind == a.Kind && n.Step >= step {
 			if n.Step > step {
 				since = n.Created
 			}
 			step = n.Step
 		}
 	}
-	switch {
-	case len(routes) == 0 || step >= len(routes):
-		return nil, nil
-	case step > 0:
-		esc, ok := formation.ParseDuration(routes[step-1].Escalate)
-		if !ok || r.Now.Before(since.Add(esc)) {
-			return nil, nil
+	for step < len(routes) {
+		if step > 0 {
+			esc, ok := formation.ParseDuration(routes[step-1].Escalate)
+			if !ok || r.Now.Before(since.Add(esc)) {
+				return nil, nil
+			}
 		}
+		rows, told, err := r.step(a, step, routes[step], have)
+		if err != nil {
+			return nil, []error{err}
+		}
+		step++
+		if len(rows) == 0 {
+			since = told // every row of this step was told while the ask was of another kind
+			continue
+		}
+		var added []spec.Notice
+		var errs []error
+		for _, n := range rows {
+			if err := r.put(ctx, n); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			added = append(added, n)
+		}
+		return added, errs
 	}
-	rt := routes[step]
+	return nil, nil
+}
+
+// step is a's rows for routes' step (from 0) through rt that have holds
+// none of, and, where it holds them all, when the latest was made.
+func (r Round) step(a Ask, step int, rt formation.NotifyRoute, have map[noticeKey]spec.Notice) ([]spec.Notice, time.Time, error) {
 	to := rt.To
 	if to == formation.ToLead {
 		to = a.Lead
 	}
 	if to == "" {
-		return nil, []error{fmt.Errorf("%s: %s has no lead to tell", a.Key, a.Agent)}
+		return nil, time.Time{}, fmt.Errorf("%s: %s has no lead to tell", a.Key, a.Agent)
 	}
-	var added []spec.Notice
-	var errs []error
+	var out []spec.Notice
+	var told time.Time
 	for _, ch := range rt.Channels {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: step + 1, Channel: ch, Kind: a.Kind, To: to,
 			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.due(a.Kind), Created: r.Now}
-		switch err := r.Store.AddNotice(ctx, n); {
-		case errors.Is(err, spec.ErrNoticeExists):
-		case err != nil:
-			errs = append(errs, err)
-		default:
-			added = append(added, n)
+		if old, ok := have[keyOf(n)]; ok {
+			if old.Created.After(told) {
+				told = old.Created
+			}
+			continue
 		}
+		out = append(out, n)
 	}
-	return added, errs
+	return out, told, nil
+}
+
+// put adds n, a row no open row holds the key of. Where a closed row holds
+// it, the ask closed and came back, a new episode, so that row is opened
+// again as n; it keeps its first line and time, and so a step after it
+// escalates from when the ask was first told.
+func (r Round) put(ctx context.Context, n spec.Notice) error {
+	err := r.Store.AddNotice(ctx, n)
+	if errors.Is(err, spec.ErrNoticeExists) {
+		return r.Store.PutNotice(ctx, n)
+	}
+	return err
 }
 
 // due is when a notice of kind raised now goes: now, the end of its digest
