@@ -76,6 +76,8 @@ func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFlee
 }
 
 // Apply is spec.EngineDoor's Apply, recorded, its target the fleet.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineDoorEdge) Apply(ctx context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
 	var out spec.EngineQueued
 	err := w.r.CallContext(ctx, w.adapter, "apply", c.Fleet, func() (Sent, error) {
