@@ -51,7 +51,7 @@ func TestEachCloneLintsWithItsOwnLock(t *testing.T) {
 }
 
 // The push hook's lint holds itself to a share of the machine: each golangci-lint run is given
-// --concurrency 4 and go vet -p 2, since the hook runs outside any slot.
+// --concurrency 2, the two running side by side, and go vet -p 2, since the hook runs outside any slot.
 //
 // What it costs when this fails: every builder's push lints on every core at once, and a machine
 // its builders share stalls at a load past its cores, timing out their tests.
@@ -65,12 +65,12 @@ func TestThePushLintHoldsItselfToAShareOfTheMachine(t *testing.T) {
 	for stmt := range strings.SplitSeq(block, ";") {
 		if _, after, ok := strings.Cut(stmt, "{{.GOLANGCI}} run"); ok {
 			runs++
-			if !strings.Contains(after, " --concurrency 4 ") {
-				t.Errorf("golangci-lint run is not given --concurrency 4: %q", strings.TrimSpace(stmt))
+			if !strings.Contains(after, " --concurrency 2 ") {
+				t.Errorf("golangci-lint run is not given --concurrency 2: %q", strings.TrimSpace(stmt))
 			}
 		}
 	}
-	if runs < 2 {
+	if runs != 2 {
 		t.Errorf("task lint runs golangci-lint %d times, want one for each of linux and darwin", runs)
 	}
 	if vet := regexp.MustCompile(`go vet( -p \d+)? \$h`).FindString(block); vet != "go vet -p 2 $h" {

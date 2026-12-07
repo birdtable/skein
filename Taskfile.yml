@@ -471,8 +471,8 @@ tasks:
     # golangci-lint keeps the account's one cache, which every worktree and a push's throwaway tree
     # share: it keys a file by its path in the module, so a tree no run has seen is not a cold one.
     # Its lock is this clone's own: by default it locks a file in the temp folder, and a second
-    # checkout's run beside it exits "parallel golangci-lint is running" (B-334). It holds itself
-    # to 4 cores, and go vet to 2 packages at once: the push hook runs outside any slot, and
+    # checkout's run beside it exits "parallel golangci-lint is running" (B-334). The linux and darwin
+    # runs go side by side, 2 cores each, so it holds itself to 4, and go vet to 2 packages at once: the push hook runs outside any slot, and
     # unbounded each took every core of a machine its builders share. A branch push runs no go vet
     # of its own: golangci-lint's govet reads the same packages, and the drain's proof runs go vet.
     vars: *select
@@ -482,8 +482,9 @@ tasks:
           ID: lint
           CMD: >-
             {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
-            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $l || a=$?; exit $a; } & p=$!;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $d || b=$?;
+            a=0; wait $p || a=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)
