@@ -205,7 +205,7 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 
 	// A drain: the base commit is on origin, so only what follows it is read, though BASE is HEAD.
 	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/main", base)
-	drain := pushEnv(filepath.Join(t.TempDir(), "no-skein"), "HATCH_HOOK_FULL=0", pushed("refs/heads/drain-2026-12-04-25g"))
+	drain := pushEnv(filepath.Join(isolate.TempDir(t), "no-skein"), "HATCH_HOOK_FULL=0", pushed("refs/heads/drain-2026-12-04-25g"))
 	out, _ = p.run(t, drain, "names", "BASE=HEAD", "R7LIST="+list)
 	if rc := strings.TrimSpace(p.result("names.rc")); rc != "0" {
 		t.Errorf("a drain whose new messages are clean: exit %q, want 0\n%s", rc, out)
