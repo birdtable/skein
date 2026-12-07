@@ -39,9 +39,7 @@ type Config struct {
 	List spec.FleetList
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns, matched to List at each of its readings, so a fleet
-	// put on the list is owned and one taken off is let go. An empty
-	// Program runs no worker.
+	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
@@ -111,9 +109,6 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := make(chan error, 1)
 	if w := c.Workers; w.Program != "" {
 		w.Fleets = fl.Workers
-		if c.List != nil {
-			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
-		}
 		go func() { ended <- worker.Run(wctx, w) }()
 	} else {
 		ended <- nil
@@ -124,12 +119,4 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	return errors.Join(err, <-ended)
-}
-
-// said is say, or one that says nothing where say is nil.
-func said(say func(format string, a ...any)) func(format string, a ...any) {
-	if say == nil {
-		return func(string, ...any) {}
-	}
-	return say
 }
