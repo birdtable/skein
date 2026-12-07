@@ -287,7 +287,7 @@ func stoppedFile(d paths.Dirs, p string) (string, error) { return projectFile(d,
 // running up --apply --watch leaves them stopped until up --apply or
 // start releases them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
-func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
+func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
 	}
@@ -295,16 +295,14 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 		con.Info("%s", con.Note("would hold "+strings.Join(agents, ", ")+" down until "+releaseLine()+": a running watch would leave "+them(agents)))
 		return 0
 	}
-	// A watch's round reads the holds and then what runs: a hold written
-	// between the two, and a close landing before the second, read as an
-	// agent down and not held, which the round starts again. The round
-	// lock keeps the hold out of any round under way.
-	round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
+	// The hold is written before the close, which the Engine's worker makes
+	// between two of its rounds: a round under way reads the agent running,
+	// and the next reads it held. The holds file's own lock keeps two stops
+	// at once from writing over each other.
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
 		err = plan.HoldStopped(path, agents, by, fleetNow())
 	}
-	_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}

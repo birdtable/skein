@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - **Two stops at once keep both holds.** Stops, parks and releases made at the same moment each keep what they hold down: the file of holds has a short lock of its own, so no stop writes over another's, and a stop no longer waits for the fleet's round to write its hold.
+time: 2026-12-07T16:45:00.000000+00:00

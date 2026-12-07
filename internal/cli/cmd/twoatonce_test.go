@@ -29,15 +29,13 @@ func TestARoundAndACommandStartAnAgentOnce(t *testing.T) { //nolint:paralleltest
 	)
 	p, door := engined(t, func() {
 		release := fleetTurn(context.Background(), envDirs(t), "acme") // the worker's round, under way
-		round.Add(1)
-		go func() {
-			defer round.Done()
+		round.Go(func() {
 			<-held
 			if _, err := p.fake.Start(context.Background(), "acme", "builder", spec.Command{}); err != nil {
 				t.Errorf("the round's start of builder: %v", err)
 			}
 			release()
-		}()
+		})
 	})
 	done := make(chan int, 1)
 	go func() {
