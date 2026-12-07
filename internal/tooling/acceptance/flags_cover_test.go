@@ -16,9 +16,9 @@ import (
 )
 
 // firstHalfCommands are the commands whose every flag a row names: the ones that
-// change what runs, and the root's own flags beside them, and prune, which deletes, and tui,
-// which came after the pending list closed and so is owed its rows.
-var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "tui"} //nolint:gochecknoglobals // a fixed list the tests read
+// change what runs, and the root's own flags beside them, and prune, which deletes, and tui
+// and verify, which came after the pending list closed and so are owed their rows.
+var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "tui", "verify"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
@@ -94,7 +94,7 @@ func TestThePendingListIsTheSecondHalf(t *testing.T) {
 // allFlagRows is every flagRow slice of the package, by name, so a new slice is
 // one more line here. readsFlagRows is the reads (status, report), pending commands.
 func allFlagRows() []flagRow {
-	return slices.Concat(flagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows)
+	return slices.Concat(flagRows, initFlagRows, parkFlagRows, setupFlagRows, stopFlagRows, upFlagRows, sendFlagRows, planFlagRows(), readsFlagRows, tuiFlagRows, verifyFlagRows)
 }
 
 // rootFlags are the root's own flags, which every command inherits and its help lists: they are

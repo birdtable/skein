@@ -10,4 +10,5 @@ func TestKeptKeepsBothContracts(t *testing.T) {
 	t.Parallel()
 	SendLog(t, func(*testing.T) spec.SendLog { return &Kept{} })
 	WaitRecord(t, func(*testing.T) spec.WaitRecord { return &Kept{} })
+	MachineRoom(t, func(*testing.T) spec.MachineRoom { return &Kept{} })
 }

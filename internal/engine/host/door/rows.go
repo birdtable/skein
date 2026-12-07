@@ -28,6 +28,9 @@ const (
 type Rows interface {
 	// PutAgentState writes an agent_state row whole.
 	PutAgentState(ctx context.Context, a spec.AgentState) error
+	// PutEvent writes e as one row found by its id, with the payload it
+	// names, and is spec.ErrRefusedRow for an event the record refuses.
+	PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error
 	// SeeAgent moves an agent's last seen time forward to at, and is
 	// spec.ErrNoAgentState when the agent has no row on machine.
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
@@ -76,6 +79,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	})
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 	keptRoutes(mux, k)
+	eventRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the
@@ -83,10 +87,15 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 // do's write committed there, or refused with the status its error names.
 // head gives where M holds its contract, and the fleet it names.
 func write[M any](mux *http.ServeMux, k Keeper, path string, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
+	writeUpTo(mux, k, path, maxBody, head, do)
+}
+
+// writeUpTo is write of a message of at most limit bytes.
+func writeUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) error) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
 		var m M
 		contract, _ := head(&m)
-		if !read(w, r, &m, contract) {
+		if !readUpTo(w, r, limit, &m, contract) {
 			return
 		}
 		_, fleet := head(&m) // read since the body was
