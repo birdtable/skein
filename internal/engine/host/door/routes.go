@@ -116,7 +116,7 @@ func refused(w http.ResponseWriter, err error) {
 	switch {
 	case errors.Is(err, ErrInvalid), errors.Is(err, spec.ErrRefusedRow):
 		refuse(w, http.StatusBadRequest, err)
-	case errors.Is(err, ErrHeld):
+	case errors.Is(err, ErrHeld), errors.Is(err, spec.ErrNoticeExists):
 		refuse(w, http.StatusConflict, err)
 	case errors.Is(err, ErrNotOwned), errors.Is(err, spec.ErrNoAgentState):
 		refuse(w, http.StatusNotFound, err)

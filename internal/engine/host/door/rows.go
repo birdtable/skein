@@ -31,6 +31,8 @@ type Rows interface {
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
+	// Notices are the fleet's notice rows (notices.go).
+	spec.Notices
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
@@ -44,6 +46,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 			return r.SeeAgent(ctx, m.Project, m.Machine, m.Agent, m.At)
 		})
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
+	noticeRoutes(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the

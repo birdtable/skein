@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -18,7 +19,8 @@ import (
 // rowsKeeper owns the one fleet acme, its rows kept in memory as the
 // fleet's writer would commit them.
 type rowsKeeper struct {
-	mu   sync.Mutex
+	mu sync.Mutex
+	*fake.Notices
 	rows map[string]spec.AgentState
 	orch []spec.Orchestrator
 }

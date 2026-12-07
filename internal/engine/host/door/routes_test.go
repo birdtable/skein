@@ -60,9 +60,10 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
-	put  map[string]spec.AgentState
-	seen []string
-	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	spec.Notices // the notices' calls are engineclient's test, end to end
+	put          map[string]spec.AgentState
+	seen         []string
+	orch         []spec.Orchestrator // each Orchestrator recorded, in order
 }
 
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
