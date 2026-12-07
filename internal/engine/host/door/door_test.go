@@ -1,0 +1,164 @@
+package door
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net"
+	"net/http"
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// opened is a door in a folder of the test's own, short enough for a
+// socket's path on every system, closed when the test ends. A system with
+// no Unix socket refuses it by name, and the test ends there.
+func opened(t *testing.T) (*Door, string) {
+	t.Helper()
+	folder := filepath.Join(testkit.ShortDir(t), Folder)
+	d, err := Open(t.Context(), folder)
+	if errors.Is(err, ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = d.Close() })
+	return d, folder
+}
+
+// up asks the socket at addr "are you up".
+func up(ctx context.Context, addr string) (spec.EngineUp, int, error) {
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
+	}
+	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, "http://engine"+UpPath, nil)
+	if err != nil {
+		return spec.EngineUp{}, 0, err
+	}
+	resp, err := client.Do(req)
+	if err != nil {
+		return spec.EngineUp{}, 0, err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	var got spec.EngineUp
+	if resp.StatusCode == http.StatusOK {
+		err = json.NewDecoder(resp.Body).Decode(&got)
+	}
+	return got, resp.StatusCode, err
+}
+
+// The door makes its folder 0700 and its socket 0600, answers "are you
+// up" with the contract version and nothing else, and once its context
+// ends it stops, the socket gone from the folder.
+//
+// What it costs when this fails: another account on the machine reaches
+// the engine, a caller reads a version the hooks and the brief do not
+// speak, or a stopped engine leaves a socket that refuses the next start.
+func TestTheDoorAnswersAreYouUpAndStopsCleanly(t *testing.T) {
+	t.Parallel()
+	d, folder := opened(t)
+	if filepath.Base(d.Addr()) != Name {
+		t.Errorf("the socket's path: %s", d.Addr())
+	}
+	for path, want := range map[string]fs.FileMode{folder: FolderMode, d.Addr(): Mode} {
+		fi, err := os.Stat(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if fi.Mode().Perm() != want {
+			t.Errorf("%s is %o, want %o", path, fi.Mode().Perm(), want)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+
+	got, code, err := up(t.Context(), d.Addr())
+	if err != nil || code != http.StatusOK || got.Contract != spec.ContractVersion {
+		t.Errorf("are you up: %+v %d %v, want contract %d", got, code, err, spec.ContractVersion)
+	}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+UpPath, nil)
+	client := &http.Client{Transport: &http.Transport{DialContext: func(ctx context.Context, _, _ string) (net.Conn, error) {
+		return (&net.Dialer{}).DialContext(ctx, "unix", d.Addr())
+	}}, Timeout: 10 * time.Second}
+	if resp, err := client.Do(req); err != nil || resp.StatusCode == http.StatusOK {
+		t.Errorf("a POST was answered: %v %v", resp, err)
+	} else {
+		_ = resp.Body.Close()
+	}
+
+	cancel()
+	select {
+	case err := <-done:
+		if err != nil {
+			t.Errorf("the stop: %v", err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("the door did not stop within 10 s of its context ending")
+	}
+	if _, err := os.Lstat(d.Addr()); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the socket is still there after the stop: %v", err)
+	}
+}
+
+// A second door at a live one's socket is refused, and the first still
+// answers.
+//
+// What it costs when this fails: a second engine takes the first one's
+// socket, and callers reach whichever bound last.
+func TestASecondDoorAtALiveSocketIsRefused(t *testing.T) {
+	t.Parallel()
+	d, folder := opened(t)
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	go func() { _ = d.Serve(ctx) }()
+	if second, err := Open(t.Context(), folder); err == nil {
+		_ = second.Close()
+		t.Fatal("a second door opened at a live socket")
+	}
+	if got, _, err := up(t.Context(), d.Addr()); err != nil || got.Contract != spec.ContractVersion {
+		t.Errorf("the first door after the refusal: %+v %v", got, err)
+	}
+}
+
+// A folder another account may enter is refused and left as it is, and so
+// is a folder named by a relative path.
+//
+// What it costs when this fails: the engine listens where another account
+// on the machine can reach or replace its socket.
+func TestAFolderOthersMayEnterIsRefused(t *testing.T) {
+	t.Parallel()
+	folder := filepath.Join(testkit.ShortDir(t), Folder)
+	if err := os.Mkdir(folder, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Chmod(folder, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	d, err := Open(t.Context(), folder)
+	if errors.Is(err, ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // tests.admission.5: as opened
+	}
+	if err == nil {
+		_ = d.Close()
+		t.Fatal("a door opened in a folder others may enter")
+	}
+	if fi, err := os.Stat(folder); err != nil || fi.Mode().Perm() != 0o755 {
+		t.Errorf("the folder was changed: %v %v", fi, err)
+	}
+	if _, err := os.Lstat(filepath.Join(folder, Name)); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("a socket was made in it: %v", err)
+	}
+	if _, err := Open(t.Context(), filepath.Join("relative", Folder)); err == nil {
+		t.Error("a relative folder was taken")
+	}
+}
