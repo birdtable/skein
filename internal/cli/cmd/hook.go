@@ -31,7 +31,7 @@ func Hook(runtime, event, guard string) int {
 	// and the hook fails as it says (R9)
 	dirs, _ := FoldersOrUnread()
 	d := hook.Machine(dirs).Told(spec.Wired.Runtime(runtime).StandDown)
-	d.Now = hookNow
+	d.Now, d.Sends = hookNow, engineKept(dirs.State)
 	if hookIn != nil {
 		d.In = hookIn
 	}

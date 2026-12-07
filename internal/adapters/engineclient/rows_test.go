@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	noticefake "github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -24,6 +25,7 @@ import (
 type rowsKeeper struct {
 	kepttest.Kept
 	heldRows
+	*noticefake.Notices
 	fake.Queue        // the fleet's queue; the tests call it one at a time
 	factfake.FactRows // the fleet's facts
 	mu                sync.Mutex

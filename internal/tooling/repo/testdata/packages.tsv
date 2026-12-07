@@ -161,9 +161,7 @@ internal/facts/ledger	HOST-9
 internal/facts/roster/read	ORCH-1
 internal/facts/roster/read/fuzz	ORCH-1
 internal/facts/runlog	HOST-11
-internal/facts/sentlog	HOST-8
 internal/facts/spool	HOST-9
-internal/facts/waits	HOST-15
 internal/formation	ORCH-1
 internal/hook	HOOK-1
 internal/index	ORCH-7

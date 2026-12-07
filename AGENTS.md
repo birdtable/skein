@@ -451,8 +451,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
-    internal/watch/        waiting and stalled agents, told to the lead and the operator, and a
-                           fleet pull request's ended CI run, told to who pushed it and their lead
+    internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
+                           [notify] routes it, and a fleet pull request's ended CI run, told to who
+                           pushed it and their lead, once each as the fleet's notice rows remember
     internal/notify/       the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:

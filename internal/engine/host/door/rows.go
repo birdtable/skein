@@ -50,6 +50,9 @@ type Rows interface {
 	ChainRows
 	// HostRows are what the fleet's Host keeps there.
 	HostRows
+	// Notices are the fleet's notice rows, the watch's memory of who was
+	// told what (notices.go).
+	spec.Notices
 }
 
 // ChainRows are a fleet's chains, a machine's each, and their anchors.
@@ -88,6 +91,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		})
 	reads(mux, k, AgentsPath, agentsHead, agentStates)
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
+	noticeRoutes(mux, k)
 	keptRoutes(mux, k)
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)
