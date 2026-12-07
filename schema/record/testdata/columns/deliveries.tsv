@@ -1,0 +1,8 @@
+# name	type	nullable	key
+project	text	no	1
+action_id	text	no	2
+to_agent	text	no	3
+to_machine	text	yes	0
+state	text	no	0
+attempts	integer	no	0
+next_try_at	time	yes	0

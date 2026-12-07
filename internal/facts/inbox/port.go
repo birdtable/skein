@@ -15,9 +15,9 @@ var (
 	_ spec.InboxNudger = Port{}
 )
 
-// Post is Post under the state folder state, with the note's four fields.
+// Post is Post under the state folder state, with the note's five fields.
 func (Port) Post(state, project, agent string, n spec.InboxNote) error {
-	return Post(paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text})
+	return Post(paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
 }
 
 // Pending is Pending under the state folder state.
@@ -40,7 +40,7 @@ func (Port) Waiting(state, project, agent string) ([]spec.InboxNote, error) {
 	out := make([]spec.InboxNote, 0, len(notes))
 	for _, n := range notes {
 		if !n.Quiet {
-			out = append(out, spec.InboxNote{ID: n.ID, At: n.At, From: n.From, Text: n.Text})
+			out = append(out, n.Spec())
 		}
 	}
 	return out, nil
@@ -48,3 +48,8 @@ func (Port) Waiting(state, project, agent string) ([]spec.InboxNote, error) {
 
 // Register wires the inbox as the build's.
 func Register() func() { return spec.RegisterInbox(Port{}) }
+
+// Spec is n as the spec.Inbox port carries it.
+func (n Note) Spec() spec.InboxNote {
+	return spec.InboxNote{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket}
+}

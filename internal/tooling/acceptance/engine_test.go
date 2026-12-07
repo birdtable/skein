@@ -48,6 +48,7 @@ func installedEngine(t *testing.T, worker func(folder string)) string {
 // skips the test.
 func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[string]string) (*clitest.Process, engineclient.Client) {
 	t.Helper()
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil {
@@ -64,13 +65,15 @@ func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[str
 // and claude: a person's up --apply starts builder in its one round, the
 // running skein-engine is told to own the fleet, as up --apply --watch's
 // hand-over has it, the Engine runs the fleet's worker, the skein beside
-// it, whose round reads builder running and sends its row over the socket, and the
-// Engine's one writer commits it into the fleet's database, where it is
-// read once the Engine has stopped.
+// it, whose round reads builder running and sends its row over the socket,
+// with the fleet's Orchestrator row, this machine, before it, and the
+// Engine's one writer commits both into the fleet's database, where they
+// are read once the Engine has stopped.
 //
 // What it costs when this fails: every piece passes its own test, and the
-// fleet's database still holds no agent, because one hand-over between the
-// worker, the client, the socket and the writer is not made.
+// fleet's database still holds no agent, or no Orchestrator, because one
+// hand-over between the worker, the client, the socket and the writer is
+// not made.
 func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	t.Parallel()
 	dir, env, run := fleetMachine(t)
@@ -135,6 +138,17 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	}
 	if g := rows[0]; g.Agent != "builder" || g.Machine != machine || g.State != spec.AgentRunning || g.Session == "" || g.Launcher != "tmux" || g.Seen.IsZero() {
 		t.Errorf("builder's row: %+v, want it running on %s under tmux, in its session, seen", g, machine)
+	}
+	orchestratedHere(t, db, machine)
+}
+
+// orchestratedHere is tidy's Orchestrator in db: machine, since the
+// worker's first round, speaking a protocol, handed from no one.
+func orchestratedHere(t *testing.T, db *store.Writer, machine string) {
+	t.Helper()
+	o, ok, err := db.Orchestrator(t.Context(), "tidy")
+	if err != nil || !ok || o.Place != spec.PlaceMachine || o.Machine != machine || o.Since.IsZero() || o.Protocol <= 0 || o.HandedFrom != "" {
+		t.Errorf("tidy's Orchestrator: %+v, recorded %v, %v; want this machine, %s, since the worker's first round, speaking a protocol", o, ok, err, machine)
 	}
 }
 

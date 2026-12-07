@@ -225,6 +225,17 @@ CREATE TABLE decisions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE deliveries (
+  project TEXT NOT NULL,
+  action_id TEXT NOT NULL,
+  to_agent TEXT NOT NULL,
+  to_machine TEXT,
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'delivered', 'held')),
+  attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
+  next_try_at BIGINT,
+  PRIMARY KEY (project, action_id, to_agent)
+);
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id BIGINT,
@@ -274,6 +285,17 @@ CREATE TABLE failures (
   step_id TEXT,
   run_id TEXT,
   PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE fleet_hosts (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('orchestrates', 'hosts')),
+  skein_version TEXT NOT NULL,
+  protocol_version BIGINT NOT NULL CHECK (protocol_version > 0),
+  link TEXT NOT NULL CHECK (link IN ('ssh', 'tailnet', 'server')),
+  last_seen_at BIGINT NOT NULL,
+  PRIMARY KEY (project, machine)
 );
 
 CREATE TABLE fleet_orchestrator (
@@ -328,6 +350,16 @@ CREATE TABLE given_scopes (
   scope TEXT NOT NULL,
   given_at BIGINT NOT NULL,
   PRIMARY KEY (project, pattern, external_id)
+);
+
+CREATE TABLE host_queue (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  waits_for TEXT NOT NULL CHECK (waits_for IN ('place', 'memory', 'login')),
+  reason TEXT NOT NULL,
+  since BIGINT NOT NULL,
+  PRIMARY KEY (project, machine, agent)
 );
 
 CREATE TABLE host_timers (
@@ -463,26 +495,6 @@ CREATE TABLE meta (
   PRIMARY KEY (key)
 );
 
-CREATE TABLE minutes (
-  session_id TEXT NOT NULL,
-  minute_at BIGINT NOT NULL CHECK (minute_at % 60000 = 0),
-  model TEXT NOT NULL DEFAULT '',
-  tokens_in BIGINT NOT NULL DEFAULT 0,
-  tokens_out BIGINT NOT NULL DEFAULT 0,
-  thinking BIGINT NOT NULL DEFAULT 0,
-  cache_read BIGINT NOT NULL DEFAULT 0,
-  cache_write BIGINT NOT NULL DEFAULT 0,
-  prompts BIGINT NOT NULL DEFAULT 0,
-  calls BIGINT NOT NULL DEFAULT 0,
-  actions BIGINT NOT NULL DEFAULT 0,
-  errors BIGINT NOT NULL DEFAULT 0,
-  compactions BIGINT NOT NULL DEFAULT 0,
-  context_max BIGINT NOT NULL DEFAULT 0,
-  engine_tokens BIGINT NOT NULL DEFAULT 0,
-  team_tokens BIGINT NOT NULL DEFAULT 0,
-  PRIMARY KEY (session_id, minute_at, model)
-);
-
 CREATE TABLE now_lines (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -503,6 +515,19 @@ CREATE TABLE now_work (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
   PRIMARY KEY (session_id, source_id, at_offset)
+);
+
+CREATE TABLE outbox (
+  project TEXT NOT NULL,
+  id TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  to_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  thread TEXT,
+  ticket TEXT,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, id)
 );
 
 CREATE TABLE outcomes (
@@ -558,7 +583,7 @@ CREATE TABLE queue (
   work_item TEXT,
   machine TEXT,
   not_before BIGINT,
-  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at BIGINT NOT NULL,
   PRIMARY KEY (project, seq)
@@ -830,3 +855,7 @@ ALTER TABLE queue ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERR
 ALTER TABLE agent_state ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE agent_state ADD FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE machine_room ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE fleet_hosts ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE deliveries ADD FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE deliveries ADD FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE outbox ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;

@@ -6,13 +6,19 @@ import (
 	"time"
 )
 
-// Where skein-engine's socket is, in the folder EngineSocketFolder of
-// skein's state folder, and the paths of the calls it answers: the
-// agent-state, seen and orchestrator paths are the writes of an owned
-// fleet's rows, and the agents path their read.
+// Where skein-engine's socket is, in the folder EngineSocketFolder of the
+// sockets folder the Engine chose (the run folder, else its own temp folder
+// for skein), and the paths of the calls it answers: the agent-state, seen
+// and orchestrator paths are the writes of an owned fleet's rows, and the
+// agents path their read. Only the Engine chooses that folder: it writes
+// its socket's path to EngineSocketRecord, in the Engine's own folder of
+// skein's state folder (EngineSocketFolder), which every client reads.
+// EngineLockName is the engine's lock, in skein's state folder itself.
 const (
+	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
+	EngineSocketRecord     = "socket"
 	EngineUpPath           = "/up"
 	EngineFleetsPath       = "/fleets"
 	EngineOwnPath          = "/own"
@@ -85,7 +91,8 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 // An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
 // it. Each call is one request: Up asks "are you up" and holds the answer
 // to ContractVersion, Own asks the engine to own a fleet and LetGo to let
-// one go, each answering every fleet it owns after the call. Await waits,
+// one go, each answering every fleet it owns after the call, as Fleets
+// does with no change. Await waits,
 // until by, for the socket to take a call, then asks Up. Apply hands a
 // Command to the fleet's worker through the engine, ErrEngineNoWorker
 // where it has none, and Applied waits up to wait for what was done with
@@ -94,6 +101,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 // ErrEngineNotOwned, and any other refusal is the engine's words.
 type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Up(ctx context.Context) error
+	Fleets(ctx context.Context) (EngineFleets, error)
 	Own(ctx context.Context, name, file string) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 	Await(ctx context.Context, by time.Time) error
@@ -106,12 +114,16 @@ type EngineDoor interface { //nolint:iface // port: the engine's client implemen
 // committed it. PutOrchestrator records the one place that orchestrates
 // the fleet, ErrRefusedRow where the record refuses it; PutAgentState
 // writes an agent_state row whole; SeeAgent moves an agent's last seen time
-// forward, and is ErrNoAgentState when the agent has no row on machine. A
-// socket that does not answer is ErrEngineDown.
+// forward, and is ErrNoAgentState when the agent has no row on machine.
+// PutQueued writes one row of the fleet's queue, and Queued reads its rows
+// not done; PutTimer sets one of its timers. A socket that does not answer
+// is ErrEngineDown.
 type EngineRows interface { //nolint:iface // port: the engine's client implements it and the worker calls it, outside this package
 	PutOrchestrator(ctx context.Context, o Orchestrator) error
 	PutAgentState(ctx context.Context, a AgentState) error
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+	QueueRows
+	PutTimer(ctx context.Context, t Timer) error
 }
 
 // EngineAgentState puts an agent's agent_state row whole into the fleet of
@@ -176,9 +188,11 @@ func AgentStates(a []AgentState) EngineAgents {
 }
 
 // EngineReads are the reads of a fleet's rows from skein-engine's socket.
-// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// AgentStates are the fleet project's agent_state rows, by agent, and
+// EventsOfKind its event rows of one kind over a span, oldest first. A socket
 // that does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned.
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
 }

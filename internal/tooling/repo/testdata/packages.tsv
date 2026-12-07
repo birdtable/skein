@@ -102,7 +102,6 @@ internal/domain/budget	ORCH-8
 internal/domain/budget/contract	contract
 internal/domain/gate	HOST-7
 internal/domain/gate/dir	HOST-7
-internal/domain/gate/tags	HOST-7
 internal/domain/governance/contract	contract
 internal/domain/governance/internal/apply	HOST-9
 internal/domain/governance/internal/persons	ORCH-7
@@ -136,6 +135,7 @@ internal/domain/roster/internal/resolve/strictest	ORCH-1
 internal/domain/roster/internal/version	ORCH-1
 internal/domain/roster/internal/version/ids	ORCH-1
 internal/domain/roster/internal/version/instr	ORCH-1
+internal/domain/roster/tags	ORCH-1
 internal/domain/state	HOST-3
 internal/domain/state/contract	contract
 internal/domain/words	contract
@@ -172,6 +172,7 @@ internal/kernel/buildname	contract
 internal/kernel/clock	CLI-7
 internal/kernel/ending	CLI-7
 internal/kernel/fact	HOST-11
+internal/kernel/gaterule	HOST-7
 internal/kernel/keyclass	ORCH-1
 internal/kernel/layout	HOST-11
 internal/kernel/lines	HOST-11
@@ -189,6 +190,7 @@ internal/kernel/spec	HOST-11
 internal/kernel/spec/contract	contract
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
+internal/kernel/spec/heldfake	HOST-2
 internal/kernel/spec/hookrunner	HOST-11
 internal/kernel/spec/permission	HOST-11
 internal/kernel/tickets	ORCH-12
