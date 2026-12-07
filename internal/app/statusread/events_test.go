@@ -1,0 +1,72 @@
+package statusread
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+type spooled []spec.SpoolEvent
+
+func (s spooled) Between(string, time.Time, time.Time) (spec.SpoolRead, error) {
+	return spec.SpoolRead{Events: s}, nil
+}
+
+type rowed struct {
+	spec.EngineReads
+	events []spec.SpoolEvent
+	err    error
+	kinds  *[]string
+}
+
+func (r rowed) EventsOfKind(_ context.Context, _, kind string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	*r.kinds = append(*r.kinds, kind)
+	return r.events, r.err
+}
+
+type listed []spec.Fleet
+
+func (l listed) Read() ([]spec.Fleet, error)                    { return l, nil }
+func (l listed) Hand(context.Context, spec.Fleet) (bool, error) { return false, nil }
+func (l listed) Take(context.Context, string) (bool, error)     { return false, nil }
+
+// An event only a row holds is read with the spool's, once, and an Engine
+// that does not answer leaves the spool read, said in Behind and not in
+// Unread, which would hold every note of a fleet whose Engine is down.
+func TestEventsAreTheSpoolsWithTheRowsBeside(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+	line := spec.SpoolEvent{ID: "a", TS: at}
+	row := spec.SpoolEvent{ID: "b", TS: at.Add(-time.Minute)}
+	var kinds []string
+	read := rowed{events: []spec.SpoolEvent{line, row}, kinds: &kinds}
+	s := Events{
+		Lines: spooled{line},
+		List:  func(string) spec.FleetList { return listed{{Name: "acme"}} },
+		Reads: func(string) spec.EngineReads { return read },
+	}
+	ids := func(rd spec.SpoolRead) (out []string) {
+		for _, e := range rd.Events {
+			out = append(out, e.ID)
+		}
+		return out
+	}
+	rd, err := s.Between("acme", at.Add(-time.Hour), at)
+	if err != nil || !slices.Equal(ids(rd), []string{"b", "a"}) || len(rd.Behind) != 0 {
+		t.Errorf("an owned fleet: %v %+v %v", ids(rd), rd.Behind, err)
+	}
+	if rd, _ = s.OfKind("tidy", "turn.start", at.Add(-time.Hour), at); !slices.Equal(ids(rd), []string{"a"}) {
+		t.Errorf("a fleet not on the list: %v", ids(rd))
+	}
+	read.err = errors.New("refused")
+	if rd, _ = s.OfKind("acme", "turn.start", at.Add(-time.Hour), at); !slices.Equal(ids(rd), []string{"a"}) || len(rd.Unread) != 0 || len(rd.Behind) != 1 {
+		t.Errorf("an Engine that does not answer: %v unread %v behind %v", ids(rd), rd.Unread, rd.Behind)
+	}
+	if !slices.Equal(kinds, []string{"", "turn.start"}) {
+		t.Errorf("the rows were asked for %q", kinds)
+	}
+}

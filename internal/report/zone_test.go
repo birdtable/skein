@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 func amsterdam(t *testing.T) *time.Location {
@@ -36,9 +36,9 @@ func TestTheReportReadsOneZoneAcrossTheClockChange(t *testing.T) {
 	second := time.Date(2026, 10, 25, 1, 30, 0, 0, time.UTC) // 02:30 CET
 	r := Build(Inputs{Project: "acme", Since: since, Now: now,
 		Agents: []Agent{{Name: "builder", Kind: "builder", State: contract.Idle, TranscriptErr: "no binding"}},
-		Events: spool.Read{Events: []spool.Event{
-			e(first, "builder", spool.QueueHeld, map[string]any{"why": "cap 1 reached"}),
-			e(second, "builder-2", spool.QueueHeld, map[string]any{"why": "cap 1 reached"}),
+		Events: spec.SpoolRead{Events: []spec.SpoolEvent{
+			e(first, "builder", spec.SpoolQueueHeld, map[string]any{"why": "cap 1 reached"}),
+			e(second, "builder-2", spec.SpoolQueueHeld, map[string]any{"why": "cap 1 reached"}),
 		}}})
 	md := Markdown(r)
 	if !strings.HasPrefix(md, "# acme, 24 Oct 18:00 +02:00 to 25 Oct 07:30 +01:00\n") {
@@ -73,8 +73,8 @@ func TestASpanWithOneOffsetPrintsItOnce(t *testing.T) {
 	loc := amsterdam(t)
 	since := time.Date(2026, 10, 20, 18, 0, 0, 0, loc)
 	now := time.Date(2026, 10, 21, 7, 30, 0, 0, loc)
-	r := Build(Inputs{Project: "acme", Since: since, Now: now, Events: spool.Read{Events: []spool.Event{
-		e(time.Date(2026, 10, 21, 1, 0, 0, 0, time.UTC), "builder", spool.QueueHeld, nil),
+	r := Build(Inputs{Project: "acme", Since: since, Now: now, Events: spec.SpoolRead{Events: []spec.SpoolEvent{
+		e(time.Date(2026, 10, 21, 1, 0, 0, 0, time.UTC), "builder", spec.SpoolQueueHeld, nil),
 	}}})
 	md := Markdown(r)
 	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +02:00 to 21 Oct 07:30 +02:00\n") || !strings.Contains(md, "- builder queued at 03:00, still queued") {

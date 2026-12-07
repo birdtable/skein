@@ -4,8 +4,8 @@ package door
 // kernel/spec's that names its fleet, committed through that fleet's one
 // writer before it is answered with spec.EngineDone. A route is one call of
 // write in rowRoutes, and its write one method of Rows. The read of its
-// agent_state rows is a POST of spec.EngineAgentsAsk, held as the writes
-// are, answered with what has committed.
+// agent_state rows is a POST of spec.EngineAgentsAsk, and of its event
+// rows one of spec.EngineEventsAsk, held as the writes are, answered with what has committed.
 
 import (
 	"context"
@@ -37,16 +37,43 @@ type Rows interface {
 	// AgentStates are the fleet project's agent_state rows, by agent, as
 	// they have committed.
 	AgentStates(ctx context.Context, project string) ([]spec.AgentState, error)
+	// EventsOfKind are the fleet project's event rows of kind from from to
+	// to, inclusive, oldest first, as they have committed.
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error)
 	// PutOrchestrator records the one place that orchestrates the fleet, in
 	// place of the one recorded before, and is spec.ErrRefusedRow for a
 	// row the record does not allow.
 	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
-	// GivenCopies keeps what the fleet's Host was last given (given.go).
-	spec.GivenCopies
+	// QueueRows writes and reads the fleet's queue (queue.go), and
+	// PutTimer sets one of its timers.
+	spec.QueueRows
+	PutTimer(ctx context.Context, t spec.Timer) error
+	// ChainRows reads the fleet's chains and keeps their anchors.
+	ChainRows
+	// HostRows are what the fleet's Host keeps there.
+	HostRows
+}
+
+// ChainRows are a fleet's chains, a machine's each, and their anchors.
+type ChainRows interface {
 	// LedgerLines writes the chain of machine, every machine's where
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
+	// AnchorState, PutAnchor and Anchors are spec.AnchorRecord's reads and
+	// write, and every anchor and gap of machine (anchors.go).
+	spec.AnchorRecord
+	Anchors(ctx context.Context, machine string) ([]spec.AnchorRow, error)
+}
+
+// HostRows are what a fleet's Host keeps in the fleet's database.
+type HostRows interface {
+	// GivenCopies keeps what the Host was last given (given.go).
+	spec.GivenCopies
 	spec.WaitRecord // the CI waits kept (kept.go)
+	// The starts the Host holds, and the Orchestrator's queue rows of them
+	// (hostqueue.go).
+	spec.HostQueue
+	spec.HeldQueue
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
@@ -59,25 +86,11 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		func(ctx context.Context, r Rows, m *spec.EngineSeen) error {
 			return r.SeeAgent(ctx, m.Project, m.Machine, m.Agent, m.At)
 		})
-	mux.HandleFunc("POST "+AgentsPath, func(w http.ResponseWriter, r *http.Request) {
-		var m spec.EngineAgentsAsk
-		if !read(w, r, &m, &m.Contract) {
-			return
-		}
-		rows, err := k.Rows(m.Project)
-		var got []spec.AgentState
-		if err == nil {
-			got, err = rows.AgentStates(r.Context(), m.Project)
-		}
-		if err != nil {
-			refused(w, err)
-			return
-		}
-		answer(w, http.StatusOK, spec.AgentStates(got))
-	})
+	reads(mux, k, AgentsPath, agentsHead, agentStates)
 	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 	keptRoutes(mux, k)
 	eventRoute(mux, k)
+	eventsOfKindRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the
@@ -107,4 +120,12 @@ func writeUpTo[M any](mux *http.ServeMux, k Keeper, path string, limit int64, he
 		}
 		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.ContractVersion})
 	})
+}
+
+func agentsHead(m *spec.EngineAgentsAsk) (contract *int, fleet string) { return &m.Contract, m.Project }
+
+// agentStates is the fleet's agent_state rows, as the door answers them.
+func agentStates(ctx context.Context, r Rows, project string) (any, error) {
+	got, err := r.AgentStates(ctx, project)
+	return spec.AgentStates(got), err
 }

@@ -142,6 +142,9 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	}
 	t.Setenv("PATH", "/opt/node/bin:"+tools+":/usr/bin:/bin")
 	t.Setenv("AWS_PROFILE", "a-profile")
+	if os.Getenv("TMPDIR") == "" { // the test's own, as testkit.Main gives it
+		t.Fatal("the test has no TMPDIR, which this shell's unit must not carry")
+	}
 	dryRun(t, false)
 	plist, _ := launchd().UnitFile("dev.skein.engine")
 	up := func(want ...string) string {
@@ -169,6 +172,11 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
 		"<key>StandardErrorPath</key>\n\t<string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
 		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":/usr/bin:")
+	// no TMPDIR of the shell that ran up, an agent's own among them, which
+	// prune may empty: launchd's own is the Engine's
+	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
+		t.Errorf("the Engine's unit carries the caller's TMPDIR (%v):\n%s", err, b)
+	}
 	if got := strings.Join(launchctlCalls(t), " "); got != "print print print print bootstrap print" {
 		t.Errorf("launchctl calls: %s", got)
 	}
@@ -238,17 +246,17 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 		t.Error("down booted the Engine out while another fleet is handed to it")
 	}
 
-	// down of the last fleet: the Engine and its plist go too.
+	// down of the last fleet: the Engine and its plist stay.
 	up("hand acme to the Engine")
 	if _, err := worker.Take(t.Context(), worker.ListFile(st), "tidy"); err != nil {
 		t.Fatal(err)
 	}
-	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || exists(plist) ||
-		!strings.Contains(strings.Join(strings.Fields(out), " "), "unload dev.skein.engine no fleet is left for it") {
+	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !exists(plist) ||
+		strings.Contains(out, "unload") || len(handed(t)) != 0 {
 		t.Fatalf("down, the last fleet: exit %d\n%s", code, out)
 	}
-	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); j.Installed {
-		t.Error("down left the Engine loaded with no fleet")
+	if j, _ := launchd().State(context.Background(), "dev.skein.engine"); !j.Installed {
+		t.Error("down booted the Engine out with no fleet left")
 	}
 	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !strings.Contains(out, "acme is not handed to the Engine") {
 		t.Errorf("down again: exit %d\n%s", code, out)

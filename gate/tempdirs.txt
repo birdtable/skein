@@ -124,7 +124,7 @@
 2 internal/app/lifecycle/settings_test.go
 4 internal/app/observe/hooks_test.go
 2 internal/app/observe/resume_unread_test.go
-2 internal/app/outchain/outchain_test.go
+1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
 2 internal/app/prune/measure_test.go
