@@ -37,7 +37,7 @@ type heldSource struct {
 
 // FactsHeld is spec.FactRows' FactsHeld: one read of the file's source, its
 // checkpoint and, for a transcript, the Past of its rows, at one snapshot.
-func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (transcriptfact.Held, bool, error) {
+func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (_ transcriptfact.Held, _ bool, err error) {
 	if project == "" {
 		return transcriptfact.Held{}, false, errNoProject
 	}
@@ -48,7 +48,7 @@ func (w *Writer) FactsHeld(ctx context.Context, project string, id transcriptfac
 	if err != nil {
 		return transcriptfact.Held{}, false, err
 	}
-	defer func() { _ = tx.Rollback() }()
+	defer func() { err = errors.Join(err, tx.Rollback()) }()
 	var src heldSource
 	var format sql.NullInt64
 	var state []byte
@@ -209,8 +209,7 @@ func sweep(ctx context.Context, tx *sql.Tx, s spec.FactSweep) error {
 		var path sql.NullString
 		var read time.Time
 		if err := rows.Scan(&id, &dev, &ino, &path, &read); err != nil {
-			_ = rows.Close()
-			return err
+			return errors.Join(err, rows.Close())
 		}
 		if !keep[[2]uint64{uint64(dev), uint64(ino)}] && within(path.String, s.Under) && read.Before(s.At) { //nolint:gosec // stored from uint64
 			gone = append(gone, id)

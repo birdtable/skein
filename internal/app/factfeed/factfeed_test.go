@@ -11,7 +11,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 )
 
-var read = spec.FactRead{Format: 2, Steps: 10, Messages: 10}
+// read is how the suite's parser goes on from a file's rows.
+func read() spec.FactRead { return spec.FactRead{Format: 2, Steps: 10, Messages: 10} }
 
 // sessions are who the suite's sessions are: s1 builder-2's in acme, s2
 // shop-lead's in tidy, s3 in no fleet; any other is not known yet.
@@ -21,9 +22,10 @@ func sessions() map[string][2]string {
 
 // feeder is a Feeder of rows over acme and tidy, flushed only by hand,
 // who its sessions are.
-func feeder(rows spec.FactRows, cap int64, who map[string][2]string) *Feeder {
-	return New(Options{Rows: rows, Fleets: func() []string { return []string{"acme", "tidy"} }, Read: read, Machine: "box",
-		After: time.Hour, Cap: cap, Resolve: func(s string) (string, string, bool) {
+func feeder(t *testing.T, rows spec.FactRows, capBytes int64, who map[string][2]string) *Feeder {
+	t.Helper()
+	return New(t.Context(), Options{Rows: rows, Fleets: func() []string { return []string{"acme", "tidy"} }, Read: read(), Machine: "box",
+		After: time.Hour, Cap: capBytes, Resolve: func(s string) (string, string, bool) {
 			w, ok := who[s]
 			return w[0], w[1], ok
 		}})
@@ -64,7 +66,7 @@ func said(session string, lines ...int64) transcriptfact.Facts {
 func TestAFileIsPutInItsSessionsFleetAndResumesAtItsEnd(t *testing.T) {
 	t.Parallel()
 	rows := &factfake.FactRows{}
-	f := feeder(rows, PutCap, sessions())
+	f := feeder(t, rows, PutCap, sessions())
 	a, none := file("/h/.claude/projects/a/s1.jsonl"), file("/h/.claude/projects/b/s3.jsonl")
 	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("one"), said("s1", 0))
 	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 100, 200, []byte("two"), said("s1", 100))
@@ -75,13 +77,13 @@ func TestAFileIsPutInItsSessionsFleetAndResumesAtItsEnd(t *testing.T) {
 	if rows.Puts["acme"] != 1 || rows.Puts["tidy"] != 0 || rows.Puts[""] != 0 {
 		t.Errorf("puts by fleet %v, want acme's one", rows.Puts)
 	}
-	held, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), a)
+	held, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), a)
 	if err != nil || !ok || held.Offset != 200 || string(held.State) != "two" {
 		t.Fatalf("s1's file resumes at %d with %q (%v, %v), want 200 with two", held.Offset, held.State, ok, err)
 	}
 	all := said("s1", 0).And(said("s1", 100))
 	all.Sessions[0].Project, all.Sessions[0].Agent = "acme", "builder-2"
-	if want := transcriptfact.Fold(all, read.Steps, read.Messages); !reflect.DeepEqual(held.Past, want) {
+	if want := transcriptfact.Fold(all, read().Steps, read().Messages); !reflect.DeepEqual(held.Past, want) {
 		t.Errorf("s1's past is %+v, want %+v", held.Past, want)
 	}
 	if _, ok, err := f.Resume(t.Context(), none); err != nil || ok {
@@ -99,7 +101,7 @@ func TestAFileOfASessionNotKnownYetIsReadAgainOnceItIs(t *testing.T) {
 	t.Parallel()
 	rows := &factfake.FactRows{}
 	who := sessions()
-	f := feeder(rows, PutCap, who)
+	f := feeder(t, rows, PutCap, who)
 	id := file("/h/.claude/projects/a/s9.jsonl")
 	f.Note(id, "/h/.claude/projects/a/s9.jsonl", 0, 100, []byte("one"), said("s9", 0))
 	if err := f.Flush(t.Context()); err != nil {
@@ -142,7 +144,7 @@ func TestAFileOfASessionNotKnownYetIsReadAgainOnceItIs(t *testing.T) {
 func TestAHeavyNoteIsCutIntoPutsAndASweepReachesEveryFleet(t *testing.T) {
 	t.Parallel()
 	rows := &factfake.FactRows{}
-	f := feeder(rows, 1500, sessions())
+	f := feeder(t, rows, 1500, sessions())
 	id := file("/h/.claude/projects/a/s1.jsonl")
 	f.Note(id, "/h/.claude/projects/a/s1.jsonl", 0, 900, []byte("end"), said("s1", 0, 100, 200, 300, 400, 500, 600, 700, 800))
 	if err := f.Flush(t.Context()); err != nil {
@@ -164,10 +166,10 @@ func TestAHeavyNoteIsCutIntoPutsAndASweepReachesEveryFleet(t *testing.T) {
 	if err := f.Flush(t.Context()); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
+	if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
 		t.Errorf("a file the sweep did not see, in acme, still resumes (%v, %v)", ok, err)
 	}
-	if _, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), tidy); err != nil || !ok {
+	if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), tidy); err != nil || !ok {
 		t.Errorf("a file the sweep saw no longer resumes (%v, %v)", ok, err)
 	}
 }

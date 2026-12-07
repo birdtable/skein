@@ -16,8 +16,10 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
-// read is how the view's parser goes on from a file's rows.
-var read = spec.FactRead{Format: transcript.CheckpointVersion, Steps: transcript.MaxSteps, Messages: transcript.MaxMessages}
+// viewRead is how the view's parser goes on from a file's rows.
+func viewRead() spec.FactRead {
+	return spec.FactRead{Format: transcript.CheckpointVersion, Steps: transcript.MaxSteps, Messages: transcript.MaxMessages}
+}
 
 // fed is one transcript the view's tests hold, parsed whole: its note, as
 // the cache gives it, from its start to its checkpoint.
@@ -41,7 +43,7 @@ func transcripts(t *testing.T) []fed {
 		}
 		p := transcript.NewParser(path)
 		p.Emit()
-		_ = p.Feed(bytes.NewReader(b)) //nolint:errcheck // a bytes.Reader does not fail
+		_ = p.Feed(bytes.NewReader(b))
 		facts := p.Facts()
 		state, at, err := p.Checkpoint()
 		if err != nil {
@@ -49,7 +51,7 @@ func transcripts(t *testing.T) []fed {
 		}
 		id := transcriptfact.Named("", path, int64(len(b)), b)
 		id.Machine = "box"
-		out = append(out, fed{path, spec.FactNote{ID: id, Path: path, To: at, State: state, Format: read.Format, Facts: facts}, facts})
+		out = append(out, fed{path, spec.FactNote{ID: id, Path: path, To: at, State: state, Format: viewRead().Format, Facts: facts}, facts})
 	}
 	if len(out) < 3 {
 		t.Fatalf("%d fixture transcripts", len(out))
@@ -109,12 +111,12 @@ func TestTranscriptsFedTwiceAreOneSetOfRowsAndReadBackAsTheirFold(t *testing.T) 
 		t.Errorf("the same notes again moved the rows: %v, then %v", first, again)
 	}
 	for _, f := range files {
-		held, ok, err := w.FactsHeld(t.Context(), "acme", f.note.ID, read)
+		held, ok, err := w.FactsHeld(t.Context(), "acme", f.note.ID, viewRead())
 		if err != nil || !ok || held.Offset != f.note.To || !bytes.Equal(held.State, f.note.State) {
 			t.Errorf("%s is held at %d (%v, %v), want its checkpoint at %d", f.path, held.Offset, ok, err, f.note.To)
 			continue
 		}
-		if want := transcriptfact.Fold(f.facts, read.Steps, read.Messages); !reflect.DeepEqual(held.Past, want) {
+		if want := transcriptfact.Fold(f.facts, viewRead().Steps, viewRead().Messages); !reflect.DeepEqual(held.Past, want) {
 			t.Errorf("%s's past reads back\n%+v\nwant its fold\n%+v", f.path, held.Past, want)
 		}
 	}
@@ -142,7 +144,7 @@ func TestANoteFromPastWhereTheFileIsHeldIsRefused(t *testing.T) {
 	if _, err := w.PutFacts(t.Context(), "acme", []spec.FactNote{f.note}, nil); err != nil {
 		t.Fatal(err)
 	}
-	other := read
+	other := viewRead()
 	other.Format++
 	if _, ok, err := w.FactsHeld(t.Context(), "acme", f.note.ID, other); err != nil || ok {
 		t.Errorf("a checkpoint of another format is held (%v, %v), want none", ok, err)
@@ -169,11 +171,11 @@ func TestASweepMarksAFileGoneAndKeepsItsFacts(t *testing.T) {
 		Under: []string{under}, At: time.Now().Add(time.Minute)}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, ok, err := w.FactsHeld(t.Context(), "acme", swept.note.ID, read); err != nil || ok {
+	if _, ok, err := w.FactsHeld(t.Context(), "acme", swept.note.ID, viewRead()); err != nil || ok {
 		t.Errorf("a swept file is still held (%v, %v)", ok, err)
 	}
 	if filepath.Dir(kept.path) == under {
-		if _, ok, err := w.FactsHeld(t.Context(), "acme", kept.note.ID, read); err != nil || !ok {
+		if _, ok, err := w.FactsHeld(t.Context(), "acme", kept.note.ID, viewRead()); err != nil || !ok {
 			t.Errorf("a file the walk saw is no longer held (%v, %v)", ok, err)
 		}
 	}

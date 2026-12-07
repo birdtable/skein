@@ -201,7 +201,7 @@ func (w factWrite) jobTakesOf(f transcriptfact.Facts) error {
 
 // nowWorkView is now_work_v's query as DuckDB reads it: the rule now_work
 // holds the rows of, which the fleet's database keeps no view of.
-var nowWorkView = sync.OnceValues(func() (string, error) {
+var nowWorkView = sync.OnceValues(func() (string, error) { //nolint:gochecknoglobals // the record's query, rendered once and read only
 	i := slices.IndexFunc(record.Views(), func(v record.View) bool { return v.Name == "now_work_v" })
 	if i < 0 {
 		return "", errors.New("the record holds no view now_work_v")

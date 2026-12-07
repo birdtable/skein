@@ -10,6 +10,7 @@ package store
 import (
 	"context"
 	"database/sql"
+	"errors"
 	"fmt"
 	"time"
 
@@ -101,12 +102,12 @@ func limitOf(n int) int64 {
 	return int64(n)
 }
 
-func pastRows(ctx context.Context, tx *sql.Tx, st string, args []any, scan func(*sql.Rows) error) error {
+func pastRows(ctx context.Context, tx *sql.Tx, st string, args []any, scan func(*sql.Rows) error) (err error) {
 	rows, err := tx.QueryContext(ctx, st, args...)
 	if err != nil {
 		return err
 	}
-	defer func() { _ = rows.Close() }()
+	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		if err := scan(rows); err != nil {
 			return err

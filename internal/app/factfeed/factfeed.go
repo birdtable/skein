@@ -35,7 +35,8 @@ type Resolve func(session string) (project, agent string, known bool)
 // Options are a Feeder's: its record, the fleets it reads, how its sessions
 // are resolved, how its parser goes on from a file's rows, and the machine
 // its sweeps walk. After is how long a note waits for a Flush its owner
-// does not make, and Cap the most a put carries.
+// does not make, and Cap the most a put carries; Warn is told when such a
+// flush fails, nil for no one: its notes wait for the next.
 type Options struct {
 	Rows    spec.FactRows
 	Fleets  func() []string
@@ -44,6 +45,7 @@ type Options struct {
 	Machine string
 	After   time.Duration // FlushAfter when zero
 	Cap     int64         // PutCap when zero
+	Warn    func(error)
 }
 
 // FlushAfter is how long a note waits for its put, and PutCap the most of
@@ -57,7 +59,8 @@ const (
 // spec.TranscriptStore, and the sweeps of its walks.
 type Feeder struct {
 	o      Options
-	flush  sync.Mutex // one Flush at a time
+	ctx    context.Context // the owner's, for the flushes no owner makes
+	flush  sync.Mutex      // one Flush at a time
 	mu     sync.Mutex
 	notes  map[key]*note
 	sweeps []spec.FactSweep
@@ -89,10 +92,11 @@ type note struct {
 	facts    transcriptfact.Facts
 }
 
-// New is a Feeder of o.
-func New(o Options) *Feeder {
+// New is a Feeder of o, whose flushes no owner makes run under ctx's values
+// and outlive its end.
+func New(ctx context.Context, o Options) *Feeder {
 	o.After, o.Cap = cmp.Or(o.After, FlushAfter), cmp.Or(o.Cap, PutCap)
-	return &Feeder{o: o, notes: map[key]*note{}, fleet: map[key]string{}, refused: map[key]int64{}, told: map[key]bool{}}
+	return &Feeder{o: o, ctx: context.WithoutCancel(ctx), notes: map[key]*note{}, fleet: map[key]string{}, refused: map[key]int64{}, told: map[key]bool{}}
 }
 
 // Resume is where a fleet's record stopped reading the file, the parser's
@@ -168,7 +172,14 @@ func (f *Feeder) Sweep(seen []transcriptfact.FileID, under []string) {
 // holds f.mu.
 func (f *Feeder) arm() {
 	if f.timer == nil && !f.closed && len(f.notes) > 0 {
-		f.timer = time.AfterFunc(f.o.After, func() { _ = f.Flush(context.Background()) })
+		f.timer = time.AfterFunc(f.o.After, f.flushLater)
+	}
+}
+
+// flushLater is the flush of a note no owner flushed.
+func (f *Feeder) flushLater() {
+	if err := f.Flush(f.ctx); err != nil && f.o.Warn != nil {
+		f.o.Warn(err)
 	}
 }
 
@@ -342,9 +353,9 @@ func (f *Feeder) requeue(notes []*note, sweeps []spec.FactSweep) {
 }
 
 // Close puts what f holds and stops its timer for good: what it could not
-// put is read again by the next process.
-func (f *Feeder) Close() {
-	_ = f.Flush(context.Background())
+// put, its error, is read again by the next process.
+func (f *Feeder) Close(ctx context.Context) error {
+	err := f.Flush(ctx)
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.closed = true
@@ -352,6 +363,7 @@ func (f *Feeder) Close() {
 		f.timer.Stop()
 		f.timer = nil
 	}
+	return err
 }
 
 // sortedNotes is notes in the order of their files.

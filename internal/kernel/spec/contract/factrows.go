@@ -27,7 +27,7 @@ func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 					t.Errorf("the note's round is %+v, want it written", round)
 				}
 			}
-			heldAt(t, r, factRead, factEnd)
+			heldAt(t, r, factRead(), factEnd)
 		}},
 		{"a note from past where the file is held is refused", func(t *testing.T, r spec.FactRows) {
 			t.Helper()
@@ -36,12 +36,12 @@ func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 			if len(round.Refused) != 1 || round.Refused[0].At != factEnd || len(round.Written) != 0 {
 				t.Errorf("a note from %d: %+v, want refused at %d", factEnd+10, round, factEnd)
 			}
-			heldAt(t, r, factRead, factEnd)
+			heldAt(t, r, factRead(), factEnd)
 		}},
 		{"a checkpoint of another format is none", func(t *testing.T, r spec.FactRows) {
 			t.Helper()
 			putFacts(t, r, []spec.FactNote{factNote(0, factEnd)}, nil)
-			other := factRead
+			other := factRead()
 			other.Format++
 			heldAt(t, r, other, -1)
 		}},
@@ -49,7 +49,7 @@ func FactRows(t *testing.T, factory func(*testing.T) spec.FactRows) {
 			t.Helper()
 			putFacts(t, r, []spec.FactNote{factNote(0, factEnd)}, nil)
 			putFacts(t, r, nil, []spec.FactSweep{{Machine: queuedOn, Under: []string{"/home/acme/.claude"}, At: time.Now().Add(time.Hour)}})
-			heldAt(t, r, factRead, -1)
+			heldAt(t, r, factRead(), -1)
 		}},
 	})
 }
@@ -60,15 +60,17 @@ const (
 	factEnd  = 120
 )
 
-var (
-	factRead  = spec.FactRead{Format: 3, Steps: 10, Messages: 10}
-	factState = []byte(`{"v":3}`)
-	factHead  = bytes.Repeat([]byte("{}\n"), 40)
-)
+// factRead is how the suite's parser goes on from a file's rows, factState
+// its state, and factHead the file's bytes.
+func factRead() spec.FactRead { return spec.FactRead{Format: 3, Steps: 10, Messages: 10} }
+
+func factState() []byte { return []byte(`{"v":3}`) }
+
+func factHead() []byte { return bytes.Repeat([]byte("{}\n"), 40) }
 
 // factID is the suite's file, read on box.
 func factID() transcriptfact.FileID {
-	id := transcriptfact.Named("", factPath, int64(len(factHead)), factHead)
+	id := transcriptfact.Named("", factPath, int64(len(factHead())), factHead())
 	id.Machine = queuedOn
 	return id
 }
@@ -77,7 +79,7 @@ func factID() transcriptfact.FileID {
 // builder-2's, its prompt and its call.
 func factNote(from, to int64) spec.FactNote {
 	at := queuedAt
-	return spec.FactNote{ID: factID(), Path: factPath, From: from, To: to, State: factState, Format: factRead.Format,
+	return spec.FactNote{ID: factID(), Path: factPath, From: from, To: to, State: factState(), Format: factRead().Format,
 		Facts: transcriptfact.Facts{
 			Sessions: []transcriptfact.Session{{ID: "s1", Kind: transcriptfact.Main, Project: fleet, Agent: builder, StartedAt: at}},
 			Prompts:  []transcriptfact.Prompt{{ID: "p1", Session: "s1", Origin: "user", At: at, Offset: from}},
@@ -105,7 +107,7 @@ func heldAt(t *testing.T, r spec.FactRows, read spec.FactRead, offset int64) {
 		t.Fatalf("FactsHeld: %v", err)
 	case offset < 0 && ok:
 		t.Errorf("the file is held at %d, want it not held", held.Offset)
-	case offset >= 0 && (!ok || held.Offset != offset || !bytes.Equal(held.State, factState)):
-		t.Errorf("the file is held at %d (%v) with %q, want at %d with %q", held.Offset, ok, held.State, offset, factState)
+	case offset >= 0 && (!ok || held.Offset != offset || !bytes.Equal(held.State, factState())):
+		t.Errorf("the file is held at %d (%v) with %q, want at %d with %q", held.Offset, ok, held.State, offset, factState())
 	}
 }
