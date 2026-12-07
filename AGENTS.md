@@ -219,7 +219,7 @@ Chromium), and `proved` records its tree; a push to main runs only `cache`, whic
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
 Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
 and Windows, macOS and race in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's

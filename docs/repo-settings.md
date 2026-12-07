@@ -17,7 +17,7 @@ Each test runs at the stage where it can find something:
 | A push to main | no test again: `cache` alone writes the Go caches the next drain reads | `test.yml` |
 | A `v*` tag | no test again: `verdict` finds the green proof of that tree, and is red without one | `test.yml` |
 | The release, by hand at a tag | the guard; `verdict`, the tree's drain proof; `build` and `rebuild`, compared byte for byte; `install` on Linux and macOS; then `publish` | `release.yml` |
-| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
+| Every night, and by hand | Windows and macOS (arm and Intel), race on every package, the store's writer for five minutes, the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, vulnerabilities, licences, every commit's secrets, the release dry run; it reports on the issue labelled `nightly-long-runs` and never holds | `long-runs.yml` |
 | Every Sunday, and by hand | the tests that failed and then passed on a rerun that week, each 200 times plain and 200 under race on Linux and macOS, and every fuzz target for ten minutes; the run's summary names what failed, and it never holds | `weekly-hunt.yml` |
 | By hand | one test, many times, on one system at one commit | `flake-hunt.yml` |
 | On a pull request's label | on a drain, `ci:os` the macOS job and `ci:race-all` every package under race; `ci:full` on any pull request runs the drain's jobs and both | `test.yml` |

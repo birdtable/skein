@@ -371,10 +371,10 @@ func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
 }
 
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
-// Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
-// the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets
-// and the release dry run, skein-engine built on each system's runner and joined, twice, and the
-// two passes compared, reported on the standing issue.
+// Windows and macOS, arm and Intel, race on every package, the store's writer for five minutes,
+// the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, the vulnerabilities,
+// the licences, every commit's secrets and the release dry run, skein-engine built on each
+// system's runner and joined, twice, and the two passes compared, reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a Windows or macOS break waits for a user to find it.
@@ -385,6 +385,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"schedule:", "workflow_dispatch:",
 		"os: [windows-latest, macos-latest, macos-26-intel]",
 		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
+		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
 		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
 		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 		// a red journey leaves its trace behind
@@ -392,7 +393,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"govulncheck", "IDS=licences", "IDS=secrets-history",
 		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
 		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
-		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
+		"needs: [os, race, store-long-run, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)
