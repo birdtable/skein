@@ -25,8 +25,6 @@
 name: long-runs
 
 on:
-  pull_request:
-    branches: [release-native-build]
   schedule:
     - cron: '23 2 * * *'
   workflow_dispatch:
@@ -111,7 +109,7 @@ jobs:
   # opened again between them. go test exits 0 when -run matches nothing and when the test skips,
   # so the step holds the log to the test's own PASS line.
   store-long-run:
-    if: ${{ github.event_name == 'pull_request' || (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
+    if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private && !inputs.dry_run_only) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     defaults:
