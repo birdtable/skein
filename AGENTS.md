@@ -311,7 +311,7 @@ first, from skein-engine's rows alone, the fleet owned by the Engine or not; the
 then the records, then the ledger for an agent no live record speaks for (B-115),
 and name the source; the view's past snapshot takes each state from the hook events alone,
 the last one by then (G-636). A session with an event that has no row yet has none of its
-rows read, and an agent none from before such an event. With an Engine that does not answer,
+rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
 `status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
