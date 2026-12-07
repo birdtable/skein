@@ -4,9 +4,9 @@ import (
 	"fmt"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // forgeTop is how many of the forge's spenders status names.
@@ -21,17 +21,11 @@ type ForgeSpender struct {
 }
 
 // forgeEvents is where the forge's calls under d are counted from: the
-// build's wired events, the spool's lines with skein-engine's rows beside
-// them for a fleet on its list, or the spool's alone where none is wired.
+// spool's forge.call lines, each day's other lines passed over before they
+// are decoded, since the shim reads it on every counted call, with
+// skein-engine's rows of the kind beside them for a fleet on its list.
 func forgeEvents(d paths.Dirs) forgecalls.Source {
-	src, err := spec.WiredEvents(d.State)
-	if err != nil {
-		src = spool.Source{Dirs: d}
-	}
-	if k, ok := src.(forgecalls.Source); ok {
-		return k
-	}
-	return forgecalls.Every{EventSource: src}
+	return statusread.Events{State: d.State, Lines: spool.KindSource{Dirs: d, Kind: spool.ForgeCall}, List: Engine.List, Reads: EngineReads}
 }
 
 // readForge is the project's top spenders of the forge's quota in the last

@@ -89,6 +89,3 @@ func TestTheSpendersAreTheHoursCallsCountedByAgent(t *testing.T) {
 		t.Error("a source that failed gave no error")
 	}
 }
-
-// Every reads an event source of every kind as a Source.
-var _ forgecalls.Source = forgecalls.Every{EventSource: spool.Source{}}

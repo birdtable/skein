@@ -220,14 +220,6 @@ type Source interface {
 	OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
 }
 
-// Every is an event source read as a Source: its events of every kind.
-type Every struct{ spec.EventSource }
-
-// OfKind is s's events of project from from to to, of every kind.
-func (s Every) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead, error) {
-	return s.Between(project, from, to)
-}
-
 // Spenders are the agents of project that called the forge's program most
 // in the Window before now, at most n of them (0: every one), most calls
 // first, then by agent: the forge.call events src reads, counted. A call
