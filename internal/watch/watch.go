@@ -423,6 +423,16 @@ type Deps struct {
 	Record func(d paths.Dirs, e spool.Event) error
 }
 
+// Delivering is d with the fleet's own delivery: a finding's note posted
+// to its lead's inbox and its line appended to the spool, and given to events
+// as well, nil giving it none. The Orchestrator's watch step takes it here and
+// imports no inbox.
+func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
+	d.Post = inbox.Post
+	d.Record = func(d paths.Dirs, e spool.Event) error { return spool.AppendSent(ctx, events, d, e) }
+	return d
+}
+
 // A Sent is one notice a round delivered, or failed to.
 type Sent struct {
 	Finding Finding `json:"finding"`
