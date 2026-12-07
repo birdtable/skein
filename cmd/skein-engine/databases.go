@@ -35,6 +35,11 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 	return store.OpenFleetWriter(ctx, b.dirs, name)
 }
 
+// Has is whether name's database was made.
+func (b databases) Has(name string) (bool, error) {
+	return store.HasFleet(b.dirs, name)
+}
+
 // restoreMachine is Restore of the machine's database.
 func (b databases) restoreMachine(ctx context.Context, backup string) (string, error) {
 	found, err := store.Backups(filepath.Dir(backup), "machine")

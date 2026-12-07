@@ -15,6 +15,21 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
+// HasFleet is whether fleet has a database under d. It creates nothing.
+func HasFleet(d paths.Dirs, fleet string) (bool, error) {
+	p, err := d.FleetDatabase(fleet)
+	if err != nil {
+		return false, err
+	}
+	if _, err := os.Stat(p); err != nil {
+		if errors.Is(err, os.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	return true, nil
+}
+
 // OpenFleet opens fleet's own store, at paths.Dirs.FleetDatabase, making
 // its folder where it is missing. Each fleet's record is its own file, and
 // every table of a fleet sits in it, whichever role writes the table: a
