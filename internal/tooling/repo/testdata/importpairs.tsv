@@ -1,0 +1,51 @@
+# Which numbered domain calls which, caller to callee, for the import test alone
+# (importpairs_test.go): testdata/domain gives each package a D number. testdata/packages.tsv
+# replaces this file. Mechanism: 1 a call through a contract, 2 a fact read from the record,
+# 3 an event, 4 an API; "1,2" is both. D1 and D5, and D1 and D28, resolve as D1 calls D5 and
+# D28 (1); D5 and D28 read nothing from D1.
+caller	callee	mechanism	sync	what crosses
+D1	D2	1	sync	`Effective` per agent, `ConfigVersion`
+D1	D3	1	sync	`Observation`, `Command` request and argv, through `spec.Runtime` (slot)
+D1	D4	1	sync	`Handle`, start and close requests, through `spec.Launcher` (slot)
+D1	D5	1	sync	a `Verdict` with a reason code, in R4's order
+D1	D6	1	sync	a `Verdict` with a reason code, in R4's order
+D1	D27	1	sync	a `Verdict` with a reason code, in R4's order
+D1	D28	1	sync	a `Verdict` with a reason code, in R4's order; `lease.Take` and `lease.Release` with the run as an argument
+D1	D10	1,2	sync append, async index	`Run`, `Session`, `AgentVersion`, a ledger line (`ledger.Append` is 1, the feeder is 2)
+D2	D3	1	sync	version, capability set (`Probe`, `Caps`)
+D2	D23	1	sync	folder, digest, through `spec.Template` (slot)
+D2	D18	1	sync	a missing or unread access as `words.Of`'s one `contract.Finding`, with its fix (#2414)
+D5	D10	2	async	live sessions per label, from `agent_versions` (not from D1)
+D6	D2	1	sync	rules and hooks in force
+D6	D29	2	async, read at the call	scope, acceptance ids from `work_items`
+D6	D28	1	sync	`Lease` held?
+D6	D10	2,3	async	`decisions`, `cost_lines`, `events`
+D7	D3	1	sync	values in, a check verdict out (`Floor`, a slot)
+D8	D2	2	async	names, sessions, versions for the statement
+D8	D10	2	async	names, sessions, versions for the statement
+D9	D10	2	async	proofs, the bound decision
+D9	D2	1	sync	the level's required checks (`authority`)
+D11	D10	2	async	rows by natural key with `source_id` (feeder)
+D12	D10	2	async	`api_calls`, `prices` in; `cost_lines`, views out
+D12	D2	1	sync	budgets
+D13	D2	1	sync	classes, tags, residency rules
+D13	D10	2	async	class and tag on rows, tombstones
+D25	D2	1	sync render	the brief and what was dropped; a brief ledger line
+D25	D29	2	sync render	the work item, for the brief
+D25	D10	2	sync render	the inbox and run log, for the brief
+D27	D12	2	async	`attention_v`
+D27	D6	1	sync	a wait read from the record and removed once its run is told (#3591)
+D28	D29	2	async	the scope
+D29	D11	1	sync per cursor	`WorkItem`s, through `spec.Source` (slot)
+D14	D10	2	async	`events`, `decisions`, `failures`
+D15	D10	4	sync read, async stream	every view, every event
+D18	D23	1	sync	template, service units (slot)
+D19	D10	2	async	the bundle's rows
+D19	D2	2	async	the bundle's rows
+D19	D13	2	async	the bundle's rows
+D20	D12	2	async	`config_compare_v`, `outcome_v`, `cause_v`
+D24	D2	1	sync	a note's sender and receiver, in the chain or a lane (G-522, #1904)
+D24	D10	1	sync	an out-of-chain note counted as one ledger line (G-522, #1904)
+D24	D3	3	async	needs-input, guard and approval events
+D24	D6	3	async	needs-input, guard and approval events
+D24	D9	3	async	needs-input, guard and approval events
