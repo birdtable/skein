@@ -76,6 +76,9 @@ func tee[L any](log func(L) error) func(L) error {
 	}
 }
 
+// told keeps line among what the worker's Command did, with nothing written.
+func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
+
 // round takes the project's round lock for fl's command, kept where the
 // hand-off can let it go.
 func (fl *crew) round(ctx context.Context) interface{ Release() error } {
@@ -166,7 +169,18 @@ func applied(a spec.EngineApplied) int {
 // args against the roster at file.
 var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
-	names.Run:   runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
+	names.Release: func(_ context.Context, file string, args map[string]string) int {
+		return Release(ReleaseOptions{File: file, Name: args[argAgent]})
+	},
+	names.Up: func(_ context.Context, file string, args map[string]string) int {
+		d, code := ReadFolders()
+		if code != 0 {
+			return code
+		}
+		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
+		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
+	},
+	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
@@ -175,7 +189,13 @@ func startArgs(o StartOptions) map[string]string {
 	if o.JSON {
 		return nil
 	}
-	return map[string]string{"agent": o.Name, "branch": o.Branch, "fresh": strconv.FormatBool(o.Fresh), "past-limit": strconv.FormatBool(o.PastLimit), "account": o.Account}
+	return map[string]string{argAgent: o.Name, "branch": o.Branch, "fresh": strconv.FormatBool(o.Fresh), argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
+}
+
+// upArgs is one up round's Command args; its --json is a dry run's, which
+// hands nothing on.
+func upArgs(o PlanOptions) map[string]string {
+	return map[string]string{argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
 // withCommands starts the worker's Commands for fl beside its rounds, with the

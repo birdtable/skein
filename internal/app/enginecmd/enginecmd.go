@@ -160,3 +160,17 @@ func Outcome(told []any, code int) spec.EngineApplied {
 	}
 	return out
 }
+
+// Nudged is a release's nudge that was made. It and the two below are lines
+// Actions reads: told to the caller, never written to the run log.
+func Nudged(agent, why string) any { return ledger.Line{Action: "nudged", Agent: agent, Reason: why} }
+
+// NudgeFailed is a nudge that could not be made.
+func NudgeFailed(agent, why string) any {
+	return ledger.Line{Action: ledger.FailedAction, Agent: agent, Reason: why}
+}
+
+// NudgeRefused is a nudge the session's hook did not take.
+func NudgeRefused(agent, why string) any {
+	return ledger.Line{Action: ledger.Refused, Agent: agent, Reason: why}
+}

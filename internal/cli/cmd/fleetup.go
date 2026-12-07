@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
@@ -15,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -48,11 +50,13 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases = true
+	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
-		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
-		if code := releaseStopped(fl, nil); code != 0 {
-			return code
+		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
+		if act.Load() == nil {        // the Engine's worker lifts no hold: its caller did
+			if code := releaseStopped(fl, nil); code != 0 {
+				return code
+			}
 		}
 	}
 	p, code := planFor(ctx, fl)
@@ -80,11 +84,25 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
 	}
-	// The idle agents' old workspaces go first, so a start makes the new one.
-	for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
-		con.Info("%s", con.Attn(why))
+	return handOrApply(ctx, fl, names.Up, upArgs(o), withMoves(p, moves), func() int {
+		// The idle agents' old workspaces go first, so a start makes the new one.
+		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
+			con.Info("%s", con.Attn(why))
+		}
+		return applyPlan(ctx, fl, p, nil)
+	})
+}
+
+// withMoves is p with an action for each workspace move up would apply, so
+// the digest the Engine's worker is held to covers the moves shown too.
+func withMoves(p plan.Plan, moves []spec.Move) plan.Plan {
+	p.Actions = slices.Clone(p.Actions)
+	for _, m := range moves {
+		if !m.Live {
+			p.Actions = append(p.Actions, plan.Action{Agent: m.Agent, Do: "move"})
+		}
 	}
-	return applyPlan(ctx, fl, p, nil)
+	return p
 }
 
 // oneRound holds the project's round lock while it plans and applies, so a

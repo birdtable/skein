@@ -95,7 +95,7 @@ func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project st
 type Outside struct {
 	Notifier spec.Notifier
 	Waits    spec.WaitRecord
-	// Events is given each line the watch records, as well as the spool;
+	// Events is given each line a round's notices record, as well as the spool;
 	// nil gives it none.
 	Events spec.EngineEvents
 }
