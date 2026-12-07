@@ -18,6 +18,7 @@ type stubService struct {
 }
 
 func (stubService) Label(project string) string { return "dev.skein." + project }
+func (stubService) EngineLabel() string         { return "dev.skein.engine" }
 
 func (s stubService) Install(_ context.Context, u spec.ServiceUnit) error {
 	*s.asked = append(*s.asked, "install "+u.Label+" "+u.Skein)
@@ -45,6 +46,8 @@ func (s stubService) State(_ context.Context, label string) (spec.ServiceJob, er
 }
 
 func (stubService) Unit(u spec.ServiceUnit) []byte { return []byte("unit " + u.Label) }
+func (stubService) Units() ([]string, error)       { return nil, nil }
+
 func (stubService) UnitFile(label string) (string, error) {
 	return "/box/" + label + ".plist", nil
 }

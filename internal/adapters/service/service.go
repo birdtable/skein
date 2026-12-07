@@ -11,10 +11,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 
@@ -39,6 +41,15 @@ func New() Host { return Host{Run: Exec, GOOS: runtime.GOOS} } //nolint:forbidig
 
 // linux is whether h writes systemd user units.
 func (h Host) linux() bool { return h.GOOS == "linux" }
+
+// EngineLabel is the Engine's one unit as the system names it, one per
+// user: dev.skein.engine to launchd, skein-engine.service to systemd.
+func (h Host) EngineLabel() string {
+	if h.linux() {
+		return "skein-engine.service"
+	}
+	return "dev.skein.engine"
+}
 
 // Label is project's watch as the system names it: dev.skein.<project> to
 // launchd, skein-watch-<project>.service to systemd (go-proc/service takes
@@ -65,6 +76,34 @@ func (h Host) UnitFile(label string) (string, error) {
 		return filepath.Join(dirs[0], label), nil
 	}
 	return filepath.Join(dirs[0], label+".plist"), nil
+}
+
+// Units are the labels of every unit file in the user's unit folder, by
+// UnitFile's naming, none when the folder is not there.
+func (h Host) Units() ([]string, error) {
+	path, err := h.UnitFile(h.EngineLabel())
+	if err != nil {
+		return nil, err
+	}
+	entries, err := os.ReadDir(filepath.Dir(path))
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, e := range entries {
+		name := e.Name()
+		if !h.linux() {
+			var ok bool
+			if name, ok = strings.CutSuffix(name, ".plist"); !ok {
+				continue
+			}
+		}
+		out = append(out, name)
+	}
+	return out, nil
 }
 
 // Unit is u's unit file as the system reads it.
