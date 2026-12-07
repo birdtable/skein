@@ -75,7 +75,7 @@ func TestDoctorWarnsWhenRunsJsonlGrowsFasterThanAWatchWrites(t *testing.T) {
 	plantRuns(t, 700, ledger.Closed, "closed: its process had exited; left down until skein start", []string{"svc-0", "svc-1", "svc-2", "svc-3"}, 15*time.Minute, now)
 	w := strings.Join(ReadDoctor(ctx, clock, p.file).Warnings, "\n")
 	for _, want := range []string{
-		"runs.jsonl grew by 765 lines in the last hour",
+		"the ledger grew by 765 lines in the last hour",
 		"700 × closed: closed: its process had exited; left down until skein start",
 		"svc-0 175",
 		"60 × watch: the floor timer",
@@ -115,7 +115,7 @@ func TestTheRunsLimitIsTheRostersAndTheReadingIsAlwaysInTheJSON(t *testing.T) {
 	plantRuns(t, 90, ledger.Closed, "closed: stood down clean", []string{"hub", "builder"}, 5*time.Minute, now)
 	r = ReadDoctor(ctx, clock, low.file)
 	w := strings.Join(r.Warnings, "\n")
-	if r.Runs.Limit != 50 || !strings.Contains(w, "runs.jsonl grew by 90 lines in the last hour") || !strings.Contains(w, "doctor warns above 50") || !strings.Contains(w, "(builder 45, hub 45)") {
+	if r.Runs.Limit != 50 || !strings.Contains(w, "the ledger grew by 90 lines in the last hour") || !strings.Contains(w, "doctor warns above 50") || !strings.Contains(w, "(builder 45, hub 45)") {
 		t.Errorf("a roster limit of 50: %+v\n%s", r.Runs, w)
 	}
 

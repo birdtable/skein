@@ -71,7 +71,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if p.Blind() {
-		// Nothing starts. Applied, the refusals go in runs.jsonl.
+		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil))
 		}
@@ -162,7 +162,7 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in runs.jsonl", failed, len(res))))
+		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set

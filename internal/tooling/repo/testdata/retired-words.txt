@@ -153,7 +153,6 @@ internal/kernel/spec/contract/simple_test.go	the watch	1
 internal/plan/asleep_test.go	the watch	1
 internal/plan/inbound.go	the watch	1
 internal/plan/mark_test.go	the watch	1
-internal/plan/newlines_test.go	the watch	2
 internal/plan/plan.go	the watch	2
 internal/plan/plan_reconcile_test.go	the watch	2
 internal/plan/plan_test.go	the watch	1

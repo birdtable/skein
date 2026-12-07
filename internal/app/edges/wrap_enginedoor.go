@@ -236,3 +236,62 @@ func (w engineLedgerEdge) LedgerAfter(ctx context.Context, project, machine stri
 		return Sent{}, w.ledger.LedgerAfter(ctx, project, machine, after, out)
 	})
 }
+
+// WrapEngineLedgerPolled is WrapEngineLedger for a reader that asks over and
+// over, as a watch does: an edge event for each read that fails and none for
+// one that answers, which would otherwise be most of the spool.
+func WrapEngineLedgerPolled(ledger spec.EngineLedger, r *Recorder, l Link) (spec.EngineLedger, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return polledLedgerEdge{ledger: ledger, r: r, adapter: l.Adapter}, nil
+}
+
+type polledLedgerEdge struct {
+	ledger  spec.EngineLedger
+	r       *Recorder
+	adapter string
+}
+
+// Ledger is spec.EngineLedger's Ledger, recorded where it fails.
+func (w polledLedgerEdge) Ledger(ctx context.Context, project, machine string, out io.Writer) error {
+	return w.read(project, func() error { return w.ledger.Ledger(ctx, project, machine, out) })
+}
+
+// LedgerAfter is spec.EngineLedger's LedgerAfter, recorded where it fails.
+func (w polledLedgerEdge) LedgerAfter(ctx context.Context, project, machine string, after uint64, out io.Writer) error {
+	return w.read(project, func() error { return w.ledger.LedgerAfter(ctx, project, machine, after, out) })
+}
+
+func (w polledLedgerEdge) read(project string, call func() error) error {
+	e, err := w.r.run(w.adapter, "ledger", project, func() (Sent, error) { return Sent{}, call() })
+	if err != nil {
+		w.r.record(e)
+	}
+	return err
+}
+
+// WrapLedgerRecorder returns a spec.LedgerRecorder that sends each line to
+// rec through r, one edge event per line, its target the fleet, and l, the
+// engine door's row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapLedgerRecorder(rec spec.LedgerRecorder, r *Recorder, l Link) (spec.LedgerRecorder, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return ledgerRecorderEdge{rec: rec, r: r, adapter: l.Adapter}, nil
+}
+
+type ledgerRecorderEdge struct {
+	rec     spec.LedgerRecorder
+	r       *Recorder
+	adapter string
+}
+
+// RecordLine is spec.LedgerRecorder's RecordLine, recorded.
+func (w ledgerRecorderEdge) RecordLine(ctx context.Context, project string, line []byte) error {
+	return w.r.CallContext(ctx, w.adapter, "ledger.record", project, func() (Sent, error) {
+		return Sent{}, w.rec.RecordLine(ctx, project, line)
+	})
+}

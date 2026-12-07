@@ -58,3 +58,22 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		return w
 	}
 }
+
+// ledgerRecords sends the ledger's lines, each one recorded.
+func ledgerRecords(state string) spec.LedgerRecorder {
+	w, err := edges.WrapLedgerRecorder(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+	if err != nil {
+		panic(err) // the engine door's row, which Register takes again
+	}
+	return w
+}
+
+// ledgerReads reads the ledger, recorded where a read fails: a watch reads
+// every two seconds.
+func ledgerReads(state string) spec.EngineLedger {
+	w, err := edges.WrapEngineLedgerPolled(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+	if err != nil {
+		panic(err) // the engine door's row, which Register takes again
+	}
+	return w
+}

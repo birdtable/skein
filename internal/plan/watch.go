@@ -7,17 +7,13 @@ package plan
 // (^C) is a person's.
 
 import (
-	"bytes"
 	"context"
-	"encoding/json"
-	"io"
 	"os"
-	"path/filepath"
 	"sync"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/lines"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -30,7 +26,7 @@ type Trigger func(ctx context.Context, ch chan<- string)
 const Floor = 60 * time.Second
 
 // Gap is the least time between a round's end and the next one a trigger
-// starts: the fleet's agents write runs.jsonl all the time, and a round
+// starts: the fleet's agents write the ledger all the time, and a round
 // started by each line ran rounds back to back, holding the round lock
 // that send and park wait on. Triggers within it are one round.
 const Gap = 5 * time.Second
@@ -114,8 +110,7 @@ func (w *Watcher) gap(ctx context.Context, ch <-chan string, ended time.Time) bo
 }
 
 // Changed is a trigger that fires when any of paths changes size or time:
-// runs.jsonl after a close or a session's end, the state folder's
-// bindings. It reads by stat alone, as the view's events do.
+// the roster, the state folder's bindings. It reads by stat alone, as the view's events do.
 func Changed(poll time.Duration, paths ...string) Trigger {
 	return func(ctx context.Context, ch chan<- string) {
 		last := stats(paths)
@@ -137,68 +132,68 @@ func Changed(poll time.Duration, paths ...string) Trigger {
 	}
 }
 
-// RunsChanged is the watch's trigger on runs.jsonl: it fires when a line
+// A Ledger reads a fleet's ledger as it stands.
+type Ledger func() ([]ledger.Line, int, error)
+
+// LedgerOf is project's ledger under d.
+func LedgerOf(d paths.Dirs, project string) Ledger {
+	return func() ([]ledger.Line, int, error) { return ledger.Read(d, project) }
+}
+
+// where is how far a ledger had got at one read: its lines, those that did
+// not parse, and the error where it was not read.
+type where struct {
+	lines, bad int
+	err        error
+}
+
+// since is what read holds past was, and whether another command applied
+// something in it: a line that is not a watch's own, a ledger cut short or a
+// line that does not read.
+func since(read Ledger, was where) (where, bool) {
+	lines, bad, err := read()
+	if err != nil {
+		return where{err: err}, false
+	}
+	now := where{lines: len(lines), bad: bad}
+	if len(lines) < was.lines || bad > was.bad {
+		return now, true
+	}
+	for _, l := range lines[was.lines:] {
+		if l.Action != ledger.Watch {
+			return now, true
+		}
+	}
+	return now, false
+}
+
+// RunsChanged is the watch's trigger on the ledger: it fires when a line
 // lands that is not a watch line. Each round writes a watch line, its
 // trigger, and a trigger that fired on any change ran the next round at
 // once for that line, and the next: a round every poll for as long as the
 // watch ran, seen in the first live trial. What a round starts or
 // queues still fires one more round, which writes only its watch line, so
-// the watch settles. A file that shrank or a line that is not JSON fires.
-func RunsChanged(poll time.Duration, path string) Trigger {
+// the watch settles. A ledger that cannot be read fires nothing.
+func RunsChanged(poll time.Duration, read Ledger) Trigger {
 	return func(ctx context.Context, ch chan<- string) {
-		off := size(path)
+		last, _ := since(read, where{})
 		for {
 			select {
 			case <-ctx.Done():
 				return
 			case <-time.After(poll):
 			}
-			now := size(path)
-			switch {
-			case now == off:
-				continue
-			case now < off:
-				off = now
-				send(ctx, ch, "changed: "+filepath.Base(path))
+			now, moved := since(read, last)
+			if now.err != nil {
 				continue
 			}
-			lines, read := newLines(path, off, now)
-			off += read
-			for _, l := range lines {
-				var line ledger.Line
-				if json.Unmarshal(l, &line) != nil || line.Action != ledger.Watch {
-					send(ctx, ch, "changed: "+filepath.Base(path))
-					break
-				}
+			// after a first read that failed, anything may have landed
+			if moved || last.err != nil {
+				send(ctx, ch, "changed: the ledger")
 			}
+			last = now
 		}
 	}
-}
-
-func size(path string) int64 {
-	if st, err := os.Stat(path); err == nil {
-		return st.Size()
-	}
-	return 0
-}
-
-// newLines is the whole lines of path between from and to, at most 1 MiB
-// of them, and how many bytes they took: a line still being written waits
-// for the next look, and one past ledger.MaxLine is passed over.
-func newLines(path string, from, to int64) ([][]byte, int64) {
-	f, err := os.Open(path) //nolint:gosec // skein's own runs.jsonl
-	if err != nil {
-		return nil, 0
-	}
-	defer f.Close() //nolint:errcheck // read-only
-	var out [][]byte
-	next, _, _ := lines.From( //nolint:errcheck // a read that fails gives what came before it
-		io.NewSectionReader(f, from, min(to-from, 1<<20)), from, ledger.MaxLine, func(l []byte, _ int64) {
-			if len(bytes.TrimSpace(l)) > 0 {
-				out = append(out, append([]byte(nil), l...))
-			}
-		})
-	return out, next - from
 }
 
 type stat struct {

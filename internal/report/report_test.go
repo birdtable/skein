@@ -85,7 +85,6 @@ func night(t *testing.T) Inputs {
 			e(at(4, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(400 << 20)}),
 			e(at(5, 0), "e2e", spool.Sample, map[string]any{"footprint": float64(600 << 20)}),
 		}, Torn: 1},
-		Runs:     []string{`{"ts":"2026-10-21T02:10:00Z","text":"restarted builder-2: config 3f2a9c1 → 9c1d044 (context 300,000 → 400,000), resumed"}`, `{"text":"restarted hub: config 0000000 → 1111111"}`},
 		Findings: []watch.Finding{{Agent: "builder-2", Kind: watch.WaitingPermission, Since: at(6, 48), Lead: "shop-lead", Operator: true, Detail: "permission prompt"}},
 		Fields: func(agent, _, _ string) []string {
 			if agent == "builder-2" {
@@ -123,7 +122,7 @@ func TestGoldenMorningReport(t *testing.T) {
 	if len(r.E2E.Waiting) != 1 || r.E2E.Waiting[0].Subject != "shop#44" {
 		t.Errorf("waiting: %+v", r.E2E.Waiting)
 	}
-	if len(r.Restarts) != 2 || r.Restarts[0].From != "3f2a9c1d0e4b" || r.Restarts[0].To != "9c1d044e7f21" || r.Restarts[1].Agent != "hub" {
+	if len(r.Restarts) != 1 || r.Restarts[0].From != "3f2a9c1d0e4b" || r.Restarts[0].To != "9c1d044e7f21" {
 		t.Errorf("restarts: %+v", r.Restarts)
 	}
 	if len(r.Refusals) != 1 || r.Refusals[0].Count != 2 {
