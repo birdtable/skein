@@ -14,8 +14,8 @@ import (
 // Each exit code a command ends on is what a script was told it is, through
 // the binary: 0 for a run that did what it could, a dry run that waits for a
 // person included; 1 for a check that does not pass; 2 for a command line
-// misread; 3 while another run holds the watch; 4 for a roster that won't
-// load; 5 for a guard that held. The numbers are written out here on purpose:
+// misread; 3 while another run holds up --watch's lock; 4 for a roster that
+// won't load; 5 for a guard that held. The numbers are written out here on purpose:
 // a script reads the number, not the name.
 //
 // What it costs when this fails: a script or an agent takes a refusal for a
