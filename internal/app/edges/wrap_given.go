@@ -22,9 +22,11 @@ type givenCopiesEdge struct {
 }
 
 // PutGiven is spec.GivenCopies' PutGiven, recorded.
-func (w givenCopiesEdge) PutGiven(ctx context.Context, project string, g spec.Given) error {
+//
+//nolint:dupl // one wrapper per port method, as the door's are
+func (w givenCopiesEdge) PutGiven(ctx context.Context, project, machine string, g spec.Given) error {
 	return w.r.CallContext(ctx, w.adapter, "given-put", project, func() (Sent, error) {
-		return Sent{}, w.copies.PutGiven(ctx, project, g)
+		return Sent{}, w.copies.PutGiven(ctx, project, machine, g)
 	})
 }
 

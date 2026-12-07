@@ -23,13 +23,13 @@ const (
 	EngineOrchestratorPath = "/orchestrator"
 )
 
-// EngineStartWait is how long skein engine start waits, after it has the
-// service manager start the Engine, for its socket to answer "up".
-const EngineStartWait = 30 * time.Second
-
 // EngineFleetQuery is the query key of a GET that names its fleet, as the
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
+
+// EngineStartWait is how long skein engine start waits, after it has the
+// service manager start the Engine, for its socket to answer "up".
+const EngineStartWait = 30 * time.Second
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, ContractVersion, the one number they carry: the engine refuses
@@ -85,7 +85,8 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 // An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
 // it. Each call is one request: Up asks "are you up" and holds the answer
 // to ContractVersion, Own asks the engine to own a fleet and LetGo to let
-// one go, each answering every fleet it owns after the call. Await waits,
+// one go, each answering every fleet it owns after the call, as Fleets
+// does with no change. Await waits,
 // until by, for the socket to take a call, then asks Up. Apply hands a
 // Command to the fleet's worker through the engine, ErrEngineNoWorker
 // where it has none, and Applied waits up to wait for what was done with
@@ -94,6 +95,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 // ErrEngineNotOwned, and any other refusal is the engine's words.
 type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Up(ctx context.Context) error
+	Fleets(ctx context.Context) (EngineFleets, error)
 	Own(ctx context.Context, name, file string) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 	Await(ctx context.Context, by time.Time) error

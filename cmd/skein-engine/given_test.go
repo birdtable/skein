@@ -3,6 +3,7 @@
 package main
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"net/http"
@@ -18,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -64,11 +66,14 @@ func engineUp(t *testing.T) (string, func(string) string, func() int) {
 
 // What a Host was given, put through the engine's client, is committed
 // into the database of the fleet it names and read back through the
-// socket, a kind never given unread; once the engine has stopped, the
-// fleet's database holds it.
+// socket, a kind never given unread. The put is one line on the ledger
+// chain of the machine it was given on, which the socket gives back whole,
+// and the same copies given again add none. Once the engine has stopped,
+// the fleet's database holds what was put.
 //
 // What it costs when this fails: a Host's copies are taken by the socket
-// and kept nowhere, or kept where its guard cannot read them.
+// and kept nowhere, or kept where its guard cannot read them, or change
+// with nothing on the chain to say so.
 func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 	t.Parallel()
 	addr, getenv, stop := engineUp(t)
@@ -81,7 +86,7 @@ func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 		Config: []spec.GivenConfig{{Agent: "builder-2", Version: "v3", Effective: json.RawMessage(`{"cap":2}`), At: at}},
 		Limits: []spec.GivenLimit{{Name: "agents", Amount: 4, At: at}},
 	}
-	if err := c.PutGiven(t.Context(), "acme", g); err != nil {
+	if err := c.PutGiven(t.Context(), "acme", "box", g); err != nil {
 		t.Fatalf("PutGiven: %v", err)
 	}
 	holds := func(where string, got spec.Given, err error) {
@@ -93,6 +98,18 @@ func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 	}
 	got, err := c.LastGiven(t.Context(), "acme")
 	holds("the socket", got, err)
+	if err := c.PutGiven(t.Context(), "acme", "box", g); err != nil {
+		t.Fatalf("the same copies again: %v", err)
+	}
+	var lines bytes.Buffer
+	if err := c.Ledger(t.Context(), "acme", "box", &lines); err != nil {
+		t.Fatalf("acme's ledger: %v", err)
+	}
+	text := lines.String()
+	if rep, err := ledger.Verify(&lines); err != nil || rep.First != nil || rep.Lines != 1 ||
+		!strings.Contains(text, `"action":"given"`) || !strings.Contains(text, `"reason":"config 1, limits 1"`) {
+		t.Errorf("acme's ledger on box is %+v (%v):\n%s\nwant one whole line of the put that changed it", rep, err, text)
+	}
 	if _, err := c.LastGiven(t.Context(), "tidy"); err == nil || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("tidy, not owned: %v, want the engine's refusal", err)
 	}

@@ -20,7 +20,7 @@ func TestWrapGivenCopies(t *testing.T) { //nolint:paralleltest // serial: freshL
 		t.Fatal(err)
 	}
 	ctx := context.Background()
-	if err := w.PutGiven(ctx, "acme", spec.Given{}); err != nil {
+	if err := w.PutGiven(ctx, "acme", "box", spec.Given{}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := w.LastGiven(ctx, "acme"); err != nil {

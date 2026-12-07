@@ -16,6 +16,7 @@ import (
 func downMachine(t *testing.T) (map[string]string, func(args ...string) string, string) {
 	t.Helper()
 	_, env, run := fleetMachine(t)
+	engineBesideSkein(t)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -37,8 +38,8 @@ func downMachine(t *testing.T) (map[string]string, func(args ...string) string, 
 	return env, runOut, plist
 }
 
-// A dry run of down says it would take the fleet off the Engine and unload
-// the Engine, the last fleet gone, and changes nothing: the plist stays,
+// A dry run of down says it would take the fleet off the Engine, says
+// nothing of unloading it, and changes nothing: the plist stays,
 // launchctl is not called to boot anything out, the folder the plists live
 // in is as it was, and the Engine's list still names the fleet (R1).
 //
@@ -57,7 +58,10 @@ func TestADryDownLeavesTheWatchAndItsPlist(t *testing.T) {
 		t.Fatalf("up --apply --watch did not hand tidy to the Engine: %v\n%s", err, listed)
 	}
 	out := strings.Join(strings.Fields(run("down")), " ")
-	for _, want := range []string{"would take tidy off the Engine", "would unload", "dev.skein.engine", "dry run, nothing booted out", "down --apply"} {
+	if strings.Contains(out, "unload") {
+		t.Errorf("down's dry run would unload the Engine:\n%s", out)
+	}
+	for _, want := range []string{"would take tidy off the Engine", "dry run, nothing booted out", "down --apply"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("down's dry run does not say %q:\n%s", want, out)
 		}
@@ -81,20 +85,25 @@ func TestADryDownLeavesTheWatchAndItsPlist(t *testing.T) {
 	}
 }
 
-// down --apply takes the fleet off the Engine, and with no fleet left boots
-// the Engine out and removes its plist; a second one says nothing is handed
-// or loaded and exits as clean, and neither touches an agent: the
-// fake tmux is called no more than before the first (R3: stop --all stands
-// the agents down).
+// down --apply takes the fleet off the Engine and leaves the Engine and its
+// plist, with no fleet left too; a second one says nothing is handed or
+// loaded and exits as clean, and neither touches an agent: the fake tmux is
+// called no more than before the first (R3: stop --all stands the agents
+// down).
 //
 // What it costs when this fails: down kills the agents it was only to
 // leave running, with their work unsaved, or a second down fails a script.
-func TestDownAppliedBootsTheWatchOutAndStopsNoAgent(t *testing.T) {
+func TestDownAppliedLeavesTheEngineAndStopsNoAgent(t *testing.T) {
 	t.Parallel()
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
 	env, run, plist := downMachine(t)
+	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
+	loaded, err := os.ReadFile(launchctl)
+	if err != nil {
+		t.Fatal(err)
+	}
 	sessions := calls(t, env)
 	if !strings.Contains(sessions, "new-session") {
 		t.Fatalf("the up started no session, so there is nothing to leave running:\n%s", sessions)
@@ -104,12 +113,12 @@ func TestDownAppliedBootsTheWatchOutAndStopsNoAgent(t *testing.T) {
 	if !strings.HasPrefix(out, "0|") || !strings.Contains(out, "watch is down") {
 		t.Errorf("down --apply: want exit 0 and the watch down:\n%s", out)
 	}
-	if _, err := os.Stat(plist); err == nil {
-		t.Error("down --apply left the plist to load at login")
+	if _, err := os.Stat(plist); err != nil {
+		t.Errorf("down --apply took the Engine's plist: %v", err)
 	}
-	b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log"))
-	if !strings.Contains(string(b), "bootout gui/") {
-		t.Errorf("down --apply did not boot the watch out:\n%s", b)
+	b, _ := os.ReadFile(launchctl)
+	if since := strings.TrimPrefix(string(b), string(loaded)); strings.Contains(since, "bootout") {
+		t.Errorf("down --apply booted the Engine out:\n%s", since)
 	}
 	if after := calls(t, env); after != sessions {
 		t.Errorf("down touched the agents' sessions:\nbefore:\n%s\nafter:\n%s", sessions, after)
