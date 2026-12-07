@@ -12,7 +12,7 @@ import (
 // them, and rt's own command lines.
 func (fl *crew) launchCheck(ctx context.Context, rt spec.Runtime, name, dir, session string) (string, error) {
 	list := func(ctx context.Context) spec.SessionListing {
-		return spec.Wired.Runtime("").Sessions.List(ctx, liveness, fl.homes)
+		return spec.Wired.Runtime("").Sessions.List(ctx, liveness, fl.Homes)
 	}
 	return lifecycle.LaunchCheck(ctx, lifecycle.Launch{List: list, Alive: liveness, Runtime: rt, Name: name, Dir: dir, Session: session})
 }

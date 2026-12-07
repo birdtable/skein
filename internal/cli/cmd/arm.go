@@ -27,11 +27,11 @@ func (fl *crew) arms(ctx context.Context, out []plan.Action, p *plan.Plan) []pla
 	}
 	done, with := map[string]bool{}, make([]plan.Action, 0, len(out))
 	for _, act := range out {
-		ag, ok := fl.f.Agent(act.Agent)
-		if act.Starts() && ok && ag.Repo != "" && ag.Dir == "" && !done[ag.Repo] && !lifecycle.Remote(fl.l, act.Agent) {
+		ag, ok := fl.Roster.Agent(act.Agent)
+		if act.Starts() && ok && ag.Repo != "" && ag.Dir == "" && !done[ag.Repo] && !lifecycle.Remote(fl.Launcher, act.Agent) {
 			done[ag.Repo] = true
-			main, err := fl.f.CloneDir(fl.dirs, ag.Repo)
-			a, warn := lifecycle.ArmStep(ctx, reads, armer, ag.Repo, main, fl.f.RepoHooks(ag.Repo))
+			main, err := fl.Roster.CloneDir(fl.Dirs, ag.Repo)
+			a, warn := lifecycle.ArmStep(ctx, reads, armer, ag.Repo, main, fl.Roster.RepoHooks(ag.Repo))
 			if err == nil && a != nil {
 				with = append(with, plan.Action{Do: plan.Arm, Agent: act.Agent, Kind: act.Kind, Reason: lifecycle.ArmLine(*a), Arm: a})
 			}

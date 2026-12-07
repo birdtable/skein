@@ -17,21 +17,21 @@ import (
 
 // guards are R4's, in the order R4 lists them.
 func (fl *crew) guards() *guard.Registry {
-	f, m := fl.f, fl.tree.Machine
+	f, m := fl.Roster, fl.Tree.Machine
 	shares := map[string]float64{}
 	for n, tm := range f.Teams {
 		shares[n] = tm.Share
 	}
-	ph := lifecycle.PhaseGuard(f, fl.dirs, fl.now, &fl.releases, &fl.phaseRead, phaseSource)
+	ph := lifecycle.PhaseGuard(f, fl.Dirs, fl.Now, &fl.Releases, &fl.PhaseRead, phaseSource)
 	return new(guard.Registry).MustAdd(guard.NameCap, guard.Cap{Max: f.Cap}).
 		MustAdd(guard.NameShare, guard.Share{Cap: f.Cap, Shares: shares}).
 		MustAdd(guard.NameKind, guard.KindMax{}).
 		MustAdd(guard.NamePhase, ph).
 		MustAdd(guard.NameMachine, guard.Machine{Cap: m.Cap}).
-		MustAdd(guard.NameMemory, guard.Memory{Limits: m.Memory.Limits(), Read: func() spec.MemoryReading { return machineInfo(fl.dirs.State).Reading() }}).
-		MustAdd(lifecycle.DiskGuard(m.DiskLimits(), func() spec.DiskReading { return machineInfo(fl.dirs.State).Disk })).
-		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.cswap, func() []spec.ConfigHome { return fl.found.Homes }),
-			On: m.Guards.AccountGuard(), Reserve: m.Guards.AccountReserve, Scoped: m.Accounts.Scoped, Now: fl.now}).
+		MustAdd(guard.NameMemory, guard.Memory{Limits: m.Memory.Limits(), Read: func() spec.MemoryReading { return machineInfo(fl.Dirs.State).Reading() }}).
+		MustAdd(lifecycle.DiskGuard(m.DiskLimits(), func() spec.DiskReading { return machineInfo(fl.Dirs.State).Disk })).
+		MustAdd(guard.NameAccount, &guard.Account{Accounts: accountsAt(fl.Switcher, func() []spec.ConfigHome { return fl.found.Homes }),
+			On: m.Guards.AccountGuard(), Reserve: m.Guards.AccountReserve, Scoped: m.Accounts.Scoped, Now: fl.Now}).
 		MustAdd(guard.NameHolder, guard.Holder{})
 }
 
@@ -49,11 +49,11 @@ func pluginDir(d paths.Dirs) (string, error) {
 // winning a name both define.
 func (fl *crew) mcpDefs() (map[string]json.RawMessage, error) {
 	defs := map[string]json.RawMessage{}
-	mp, err := machine.ConfigPath(fl.dirs)
+	mp, err := machine.ConfigPath(fl.Dirs)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range []string{filepath.Join(filepath.Dir(mp), "mcp.json"), filepath.Join(fl.tree.Dir(), "mcp.json")} {
+	for _, p := range []string{filepath.Join(filepath.Dir(mp), "mcp.json"), filepath.Join(fl.Tree.Dir(), "mcp.json")} {
 		b, err := os.ReadFile(p) //nolint:gosec // the person's and the project's own files
 		if errors.Is(err, fs.ErrNotExist) {
 			continue
@@ -61,7 +61,7 @@ func (fl *crew) mcpDefs() (map[string]json.RawMessage, error) {
 		if err != nil {
 			return nil, err
 		}
-		d, err := spec.Wired.Runtime(fl.f.RuntimeOf("")).MCP.ParseMCPDefs(b)
+		d, err := spec.Wired.Runtime(fl.Roster.RuntimeOf("")).MCP.ParseMCPDefs(b)
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", p, err)
 		}

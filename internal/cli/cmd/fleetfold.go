@@ -26,17 +26,17 @@ func pastLimitFor(asked bool) int {
 // starts one agent, and the others' turns are theirs. Starting an adopted
 // agent by its name is the one way it starts.
 func only(fl *crew, name string) {
-	for i := range fl.agents {
-		if fl.agents[i].Name != name {
+	for i := range fl.Agents {
+		if fl.Agents[i].Name != name {
 			// left as it is: a note held for another wakes it in the watch's
 			// round, not in this command's
-			fl.agents[i].OnDemand, fl.agents[i].Held = true, 0
+			fl.Agents[i].OnDemand, fl.Agents[i].Held = true, 0
 		} else {
-			fl.agents[i].OnDemand = false
+			fl.Agents[i].OnDemand = false
 		}
-		fl.agents[i].Adopted = fl.agents[i].Adopted && fl.agents[i].Name != name
+		fl.Agents[i].Adopted = fl.Agents[i].Adopted && fl.Agents[i].Name != name
 	}
-	fl.world.Agents = fl.agents
+	fl.World.Agents = fl.Agents
 }
 
 // actionFor is name's action in p: its start, queue, refusal or leave, not

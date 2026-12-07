@@ -20,7 +20,7 @@ import (
 // deps are Apply's, for this fleet.
 func (fl *crew) deps(prompts map[string]string) plan.Deps {
 	last := map[string]string{}
-	if lines, _, err := ledger.Read(fl.dirs, fl.f.Project); err == nil {
+	if lines, _, err := ledger.Read(fl.Dirs, fl.Roster.Project); err == nil {
 		for _, l := range lines {
 			switch l.Action {
 			case ledger.Queued:
@@ -30,34 +30,34 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 		}
 	}
-	return plan.Deps{Launcher: fl.l, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.homes, GitRead),
+	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead),
 		Provide: fl.provide, Running: fl.launchCheck,
 		Clone: cloneRepo, Include: include, Arm: armClone,
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.spec(a, prompts[a.Name]) },
-		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.f.Path()).Record, Dirs: fl.dirs,
+		Record: lifecycle.NewRecorder(spec.Wired).WithRoster(GitRead, fl.Roster.Path()).Record, Dirs: fl.Dirs,
 		Launched: func(a plan.Agent, s string) error {
-			err := writeLaunched(fl.dirs, fl.f.Project, a.Name, s)
-			if mark, ok := fl.taken[a.Name]; ok {
-				delete(fl.taken, a.Name)
-				if terr := inbox.TakeTo(fl.dirs, fl.f.Project, a.Name, mark); terr != nil {
+			err := writeLaunched(fl.Dirs, fl.Roster.Project, a.Name, s)
+			if mark, ok := fl.Taken[a.Name]; ok {
+				delete(fl.Taken, a.Name)
+				if terr := inbox.TakeTo(fl.Dirs, fl.Roster.Project, a.Name, mark); terr != nil {
 					err = errors.Join(err, fmt.Errorf("its inbox: marking the notes it started with taken: %w", terr))
 				}
 			}
 			return err
 		},
-		Log: plan.LedgerLog(fl.dirs), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
+		Log: plan.LedgerLog(fl.Dirs), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
 		Queue: func(agent, why string, admitted bool) {
 			kind := spool.QueueHeld
 			if admitted {
 				kind = spool.QueueAdmitted
 			}
-			_ = spool.Append(fl.dirs, spool.Event{TS: fleetNow(), Project: fl.f.Project, Agent: agent, Kind: kind, Src: "reconcile", //nolint:errcheck // the run log holds it too
+			_ = spool.Append(fl.Dirs, spool.Event{TS: fleetNow(), Project: fl.Roster.Project, Agent: agent, Kind: kind, Src: "reconcile", //nolint:errcheck // the run log holds it too
 				Data: map[string]any{"why": why}})
 		},
-		Sleep: fl.sleep, Tell: plan.InboxTell(fl.dirs, fl.f.Project, fleetNow),
+		Sleep: fl.sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.park,
 		Woke: func(a plan.Agent) error {
-			path, err := stoppedFile(fl.dirs, fl.f.Project)
+			path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 			if err == nil {
 				err = plan.LetGo(path, a.Name)
 			}
@@ -71,13 +71,13 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 // over unsaved work lets the hold go, so it runs on as it was. A pane whose
 // process has ended, asleep or on-demand, is closed: that ends nothing.
 func (fl *crew) sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
 		return "", err
 	}
 	switch {
 	case o.Dead:
-		if err := fl.l.Close(ctx, o.Handle, time.Second); err != nil {
+		if err := fl.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
 			return "", fmt.Errorf("closing its pane: %w", err)
 		}
 		logStopExit(fl, a.Name, ledger.Closed, "closed: its process had exited; left down until skein start", o.Exit)
@@ -87,7 +87,7 @@ func (fl *crew) sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan
 		// a refusal leaves it running and held down, as the stop's
 		// own did, and marks the request, so it is tried once more only
 		// after it has worked and gone idle again.
-		r, err := standdown.Read(fl.dirs, fl.f.Project, a.Name)
+		r, err := standdown.Read(fl.Dirs, fl.Roster.Project, a.Name)
 		if err != nil {
 			return "", fmt.Errorf("reading its stand-down request: %w", err)
 		}
@@ -104,7 +104,7 @@ func (fl *crew) sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan
 		if session == "" {
 			return "", fmt.Errorf("no session id is known for %s, so nothing can be asked of it", a.Name)
 		}
-		r, err := standdown.Ask(fl.dirs, fl.f.Project, a.Name, session, caller(), fleetNow())
+		r, err := standdown.Ask(fl.Dirs, fl.Roster.Project, a.Name, session, caller(), fleetNow())
 		if err != nil {
 			return "", fmt.Errorf("writing the stand-down request: %w", err)
 		}
@@ -114,7 +114,7 @@ func (fl *crew) sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan
 		logStop(fl, a.Name, ledger.Requested, "asked by "+r.By+": "+act.Reason)
 		return "asked to stand down, held asleep", nil
 	}
-	r, err := standdown.Read(fl.dirs, fl.f.Project, a.Name)
+	r, err := standdown.Read(fl.Dirs, fl.Roster.Project, a.Name)
 	if err != nil {
 		return "", fmt.Errorf("reading its stand-down request: %w", err)
 	}

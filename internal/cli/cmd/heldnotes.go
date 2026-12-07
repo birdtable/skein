@@ -38,7 +38,7 @@ func (fl *crew) counted(a plan.Agent) plan.Agent {
 	if !a.OnDemand {
 		return a
 	}
-	if fl.sweepOnly != "" && a.Name != fl.sweepOnly {
+	if fl.SweepOnly != "" && a.Name != fl.SweepOnly {
 		return a // a send's plan counts no other agent's notes (only)
 	}
 	_, n, err := fl.sweep(a.Name)
@@ -55,11 +55,11 @@ func (fl *crew) counted(a plan.Agent) plan.Agent {
 // wake it: those an agent or a person sent. Under a dry run it says which it
 // would drop, writes nothing, and counts them gone.
 func (fl *crew) sweep(agent string) (gone, waking int, err error) {
-	notes, _, err := inbox.Held(fl.dirs, fl.f.Project, agent)
+	notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, agent)
 	if err != nil {
 		return 0, 0, err
 	}
-	ttl, limited := fl.f.HeldNoteLimit()
+	ttl, limited := fl.Roster.HeldNoteLimit()
 	now := fleetNow()
 	states, serr := heldStates(notes)
 	for _, n := range notes {
@@ -105,11 +105,11 @@ func (fl *crew) dropHeld(agent string, n inbox.Note, why, by string) bool {
 		return true
 	}
 	at := fleetNow()
-	if err := inbox.Drop(fl.dirs, fl.f.Project, agent, n.ID, why, at); err != nil {
+	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, agent, n.ID, why, at); err != nil {
 		con.Info("could not drop the note %s held for %s: %v", n.ID, agent, err)
 		return false
 	}
-	_ = ledger.Append(fl.dirs, ledger.DropLine(at, fl.f.Project, agent, n.ID, n.From, n.Ticket, why, by)) //nolint:errcheck // the note is out; the ledger line is its record
+	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, agent, n.ID, n.From, n.Ticket, why, by)) //nolint:errcheck // the note is out; the ledger line is its record
 	con.Info("dropped the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 	fl.tellSender(agent, n, why)
 	return true
@@ -122,10 +122,10 @@ func (fl *crew) tellSender(agent string, n inbox.Note, why string) {
 	if n.From == agent {
 		return
 	}
-	if _, ok := fl.f.Agent(n.From); !ok || n.From == formation.Operator {
+	if _, ok := fl.Roster.Agent(n.From); !ok || n.From == formation.Operator {
 		return
 	}
 	at := fleetNow()
-	_ = inbox.Post(fl.dirs, fl.f.Project, n.From, inbox.Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
+	_ = inbox.Post(fl.Dirs, fl.Roster.Project, n.From, inbox.Note{ID: "dropped-" + n.ID, At: at.UTC(), From: skeinSender, Quiet: true, //nolint:errcheck // the drop is logged either way
 		Text: fmt.Sprintf("your note %s to %s was dropped unread: %s", n.ID, agent, why)})
 }

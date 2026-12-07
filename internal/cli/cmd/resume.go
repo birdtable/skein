@@ -15,7 +15,7 @@ import (
 // binding's last SessionStart. A ledger that can't be read says nothing of
 // how it ended, so it resumes (R5).
 func (fl *crew) observeEnds(w *plan.World) {
-	lines, _, err := ledger.Read(fl.dirs, fl.f.Project)
+	lines, _, err := ledger.Read(fl.Dirs, fl.Roster.Project)
 	fl.markTickets(w, lines, err)
 	for name, o := range w.Observed {
 		if err == nil {
@@ -27,7 +27,7 @@ func (fl *crew) observeEnds(w *plan.World) {
 				o.Ended = plan.EndedOwn
 			}
 		}
-		o.Cleared = observe.Cleared(fl.dirs, fl.f.Project, name)
+		o.Cleared = observe.Cleared(fl.Dirs, fl.Roster.Project, name)
 		w.Observed[name] = o
 	}
 	w.Context = fl.lastContext
@@ -36,12 +36,12 @@ func (fl *crew) observeEnds(w *plan.World) {
 // lastContext is the context agent's session had at its last reply, from
 // the transcripts the view reads, asked only of an agent about to resume.
 func (fl *crew) lastContext(agent string) (int64, bool) {
-	dirs := make([]string, 0, len(fl.homes))
-	for _, h := range fl.homes {
+	dirs := make([]string, 0, len(fl.Homes))
+	for _, h := range fl.Homes {
 		dirs = append(dirs, h.Dir)
 	}
-	cands, _ := candidates(fl.dirs, fl.f)
-	session := fl.world.Observed[agent].Session
+	cands, _ := candidates(fl.Dirs, fl.Roster)
+	session := fl.World.Observed[agent].Session
 	for _, c := range cands {
 		if c.Agent == agent && c.Dir != "" {
 			if used := read.ContextNow(dirs, c.Dir, c.Binding, session, othersSessions(&fl.report, cands, agent), time.Now()); used != nil {

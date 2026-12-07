@@ -22,7 +22,7 @@ func TestACrewReadsTheClockItsCommandWasHanded(t *testing.T) { //nolint:parallel
 	if fl == nil {
 		t.Fatal(code)
 	}
-	if got := fl.now(); !got.Equal(at) {
+	if got := fl.Now(); !got.Equal(at) {
 		t.Errorf("the crew reads %v, want the swapped func's %v", got, at)
 	}
 }

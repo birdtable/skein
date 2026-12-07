@@ -232,13 +232,13 @@ func TestAWatchClosesAStopHeldAgentThatSettlesClean(t *testing.T) {
 			if fl == nil {
 				return code
 			}
-			fl.watching = true
+			fl.Watching = true
 			pl, code := planFor(context.Background(), fl)
 			if code != 0 {
 				return code
 			}
 			printPlan(pl)
-			plan.Apply(context.Background(), pl, fl.agents, fl.world.Observed, fl.deps(nil))
+			plan.Apply(context.Background(), pl, fl.Agents, fl.World.Observed, fl.deps(nil))
 			return 0
 		})
 		return out

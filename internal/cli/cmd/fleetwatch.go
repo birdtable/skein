@@ -22,36 +22,36 @@ import (
 // watch is up --apply --watch: a round now, then one on each trigger, and
 // only one watch per project.
 func watchFleet(ctx context.Context, fl *crew) int {
-	fl.watching = true
-	runsFile, err := ledger.Path(fl.dirs)
+	fl.Watching = true
+	runsFile, err := ledger.Path(fl.Dirs)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not tell where runs.jsonl is: %v", err))
 	}
-	lockFile, err := projectFile(fl.dirs, fl.f.Project, "watch.lock")
-	holds, herr := stoppedFile(fl.dirs, fl.f.Project)
+	lockFile, err := projectFile(fl.Dirs, fl.Roster.Project, "watch.lock")
+	holds, herr := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err = cmp.Or(err, herr); err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))
 	}
-	lock, held, err := plan.LockWatchAs(ctx, lockFile, fl.now(), thisWatch(fl.f.Project))
+	lock, held, err := plan.LockWatchAs(ctx, lockFile, fl.Now(), thisWatch(fl.Roster.Project))
 	switch {
 	case errors.Is(err, plan.ErrWatched):
 		who := "another process"
 		if held.PID > 0 {
 			who = fmt.Sprintf("pid %d, since %s", held.PID, held.Since.Local().Format("2006-01-02 15:04"))
 		}
-		return ending.As(ending.Busy, ui.End(ui.Refused(fmt.Sprintf("%s's watch runs already (%s): stop it before starting another", fl.f.Project, who))))
+		return ending.As(ending.Busy, ui.End(ui.Refused(fmt.Sprintf("%s's watch runs already (%s): stop it before starting another", fl.Roster.Project, who))))
 	case err != nil:
 		return ending.As(ending.Failed, ui.Die("could not take %s: %v", lockFile, err))
 	}
 	defer lock.Release() //nolint:errcheck // the lock goes with the process anyway
 	// --log's day log, taken under the lock: its file has one writer (#3527)
-	defer WatchLog(fl.watchLog)()
+	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
-	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, runsFile), plan.Changed(statusPoll, fl.f.Path())}
-	if m := fl.tree.Machine.Memory; m != nil && m.Available != "" {
+	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, runsFile), plan.Changed(statusPoll, fl.Roster.Path())}
+	if m := fl.Tree.Machine.Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
-			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.dirs.State, floor))
+			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))
 		}
 	}
 	// the lines the round before printed, which this one does not print again
@@ -66,18 +66,18 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the lock, and again under it only when another
 			// command applied something meanwhile
-			applied, line, unread := rosterCurrent(ctx, fl.dirs, fl.f)
+			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster)
 			mark := plan.MarkNow(runsFile, holds)
 			fl = reread(fl)
 			p, code := planFor(ctx, fl)
 			// The round's line is written under its lock, so one that holds
 			// the lock after reading the line holds it after the round.
-			round := oneRound(ctx, fl.dirs, fl.f.Project)
+			round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
 			if code == 0 && mark.Moved() {
 				fl = reread(fl)
 				p, code = planFor(ctx, fl)
 			}
-			_ = ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Action: ledger.Watch, Reason: why, By: caller()}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: caller()}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
 				con.Change("%s", applied)
 			}
@@ -92,7 +92,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				}
 				lag = line + unread
 			}
-			if now := watchStaleLine(fl.dirs, fl.f.Project, held); now != stale {
+			if now := watchStaleLine(fl.Dirs, fl.Roster.Project, held); now != stale {
 				if now != "" {
 					ui.Warn("%s", now)
 				} else {
@@ -105,17 +105,17 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				return p, fmt.Errorf("exit %d", code)
 			}
 			con.Log("")
-			con.Log("%s", con.Note(clock.Stamp(fl.now())+" "+why))
+			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
-			plan.Apply(ctx, p, fl.agents, fl.world.Observed, fl.deps(nil))
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 			endRound(round, fl)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
-			markDrift(fl.f, &st)
-			if _, err := watchRound(ctx, fl.f, st, true, spec.Channel.Notifier(fl.tree.Machine.NotifyURL()), fl.now(), slices.Concat(outsideHolds(p, fl.agents), hostFindings(ctx), ci.round(ctx, fl))); err != nil {
+			markDrift(fl.Roster, &st)
+			if _, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl))); err != nil {
 				ui.Warn("the watch's stall and wait round: %v", err)
 			}
 			return p, nil
@@ -143,15 +143,15 @@ func printQueued(a plan.Action, told func(string) bool) {
 // the next watch, with --past-limit and --account kept. A
 // roster that does not read, or names another project, leaves fl as it was.
 func reread(fl *crew) *crew {
-	nfl, _ := openFleet(fl.dirs, fl.f.Path())
+	nfl, _ := openFleet(fl.Dirs, fl.Roster.Path())
 	switch {
 	case nfl == nil:
-		ui.Warn("%s does not read: the watch keeps the roster it last read", fl.f.Path())
+		ui.Warn("%s does not read: the watch keeps the roster it last read", fl.Roster.Path())
 		return fl
-	case nfl.f.Project != fl.f.Project:
-		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.f.Path(), nfl.f.Project, fl.f.Project)
+	case nfl.Roster.Project != fl.Roster.Project:
+		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.watching, nfl.taken, nfl.pastLimit, nfl.account = fl.watching, fl.taken, fl.pastLimit, fl.account
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account = fl.Watching, fl.Taken, fl.PastLimit, fl.Account
 	return nfl
 }

@@ -25,7 +25,7 @@ func newCIWatch() *ciWatch { return &ciWatch{reads: &watch.CIReads{Every: ciEver
 // round is this round's CI findings, which watch.Round tells once each, and
 // prints what the reads say, once.
 func (c *ciWatch) round(ctx context.Context, fl *crew) []watch.Finding {
-	found, line, warn := c.reads.Round(ctx, ciForge(), fl.f, watch.FolderBranch(fl.dirs, fl.f, GitRead), fl.dirs, fl.now())
+	found, line, warn := c.reads.Round(ctx, ciForge(), fl.Roster, watch.FolderBranch(fl.Dirs, fl.Roster, GitRead), fl.Dirs, fl.Now())
 	switch {
 	case warn:
 		ui.Warn("%s", line)

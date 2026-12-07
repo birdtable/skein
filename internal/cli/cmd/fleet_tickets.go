@@ -12,7 +12,7 @@ import (
 // could stand down on its observation.
 func (fl *crew) markTickets(w *plan.World, lines []ledger.Line, readErr error) {
 	var idle []string
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		o := w.Observed[a.Name]
 		if o.Held && !o.Dead && a.Effective.IdleTimeout != "" {
 			idle = append(idle, a.Name)

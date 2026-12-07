@@ -16,16 +16,16 @@ func startPlan(ctx context.Context, fl *crew, o StartOptions, parked bool) (plan
 	fl.read(ctx)
 	only(fl, o.Name)
 	// start names its agent: a stop's hold is the watch's to honour, not this
-	for i := range fl.agents {
-		if fl.agents[i].Name == o.Name {
-			fl.agents[i].Stopped = ""
-			fl.agents[i].Named = true
+	for i := range fl.Agents {
+		if fl.Agents[i].Name == o.Name {
+			fl.Agents[i].Stopped = ""
+			fl.Agents[i].Named = true
 			// a --fresh it was queued with stands
-			fl.agents[i].Fresh = o.Fresh || fl.agents[i].Fresh
-			fl.agents[i].Parked = fl.agents[i].Parked || parked
+			fl.Agents[i].Fresh = o.Fresh || fl.Agents[i].Fresh
+			fl.Agents[i].Parked = fl.Agents[i].Parked || parked
 		}
 	}
-	p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
 		return p, plan.Action{}, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}

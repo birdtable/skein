@@ -156,14 +156,14 @@ func where(a plan.Action) string {
 // queued one; an unread plan has been printed, failed.
 func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 	fl.read(ctx)
-	p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
 		return p, ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}
 	place(ctx, fl, &p)
 	p.Warnings = append(append(p.Warnings, fl.inbound()...), fl.homeWrites(ctx, p)...)
 	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), fl.runtimeNotes() //nolint:contextcheck // only the runtime is read here: nothing is woken
-	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.dirs, p)...), fl.changes(&p)...)
+	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.changes(&p)...)
 	return p, 0
 }
 
@@ -205,7 +205,7 @@ func Plan(d paths.Dirs, o PlanOptions) int {
 	if fl == nil {
 		return code
 	}
-	fl.releases = true
+	fl.Releases = true
 	p, code := planFor(context.Background(), fl)
 	if code != 0 {
 		return code
