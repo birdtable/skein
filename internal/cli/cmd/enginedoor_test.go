@@ -167,7 +167,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got != nil || down != nil || unit.starts != 0 {
 			t.Errorf("a dry run: door %v, down %v, %d starts, want none", got, down, unit.starts)
 		}
-		says(t, "the dry run", out, "would start", "the Engine", "as skein engine start does")
+		says(t, "the dry run", out, "would start", "dev.skein.engine", "the Engine, which does not answer on its socket") // the unit --apply starts it through
 	})
 	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		door, unit := &fakeDoor{}, &fakeEngineUnit{}
