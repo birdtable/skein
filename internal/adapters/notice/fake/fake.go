@@ -23,28 +23,28 @@ var _ spec.Notices = (*Notices)(nil)
 
 // key is a row's primary key.
 type key struct {
-	project, ask, channel string
-	step                  int
+	project, ask, channel, to string
+	step                      int
 }
 
-func keyOf(n spec.Notice) key { return key{n.Project, n.Ask, n.Channel, n.Step} }
+func keyOf(n spec.Notice) key { return key{n.Project, n.Ask, n.Channel, n.To, n.Step} }
 
 // New is an empty store.
 func New() *Notices { return &Notices{rows: map[key]spec.Notice{}} }
 
-// Add adds n, or refuses it where a row has its key.
-func (s *Notices) Add(_ context.Context, n spec.Notice) error {
+// AddNotice adds n, or refuses it where a row has its key.
+func (s *Notices) AddNotice(_ context.Context, n spec.Notice) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.rows[keyOf(n)]; ok {
-		return fmt.Errorf("%w: %s step %d on %s", spec.ErrNoticeExists, n.Ask, n.Step, n.Channel)
+		return fmt.Errorf("%w: %s step %d to %s on %s", spec.ErrNoticeExists, n.Ask, n.Step, n.To, n.Channel)
 	}
 	s.rows[keyOf(n)] = n
 	return nil
 }
 
-// Put writes n over its row; a row that is not there is refused.
-func (s *Notices) Put(_ context.Context, n spec.Notice) error {
+// PutNotice writes n over its row; a row that is not there is refused.
+func (s *Notices) PutNotice(_ context.Context, n spec.Notice) error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	if _, ok := s.rows[keyOf(n)]; !ok {
@@ -54,8 +54,8 @@ func (s *Notices) Put(_ context.Context, n spec.Notice) error {
 	return nil
 }
 
-// Open is project's rows that are not closed, by ask, step and channel.
-func (s *Notices) Open(_ context.Context, project string) ([]spec.Notice, error) {
+// OpenNotices is project's rows that are not closed, by ask, step, channel and recipient.
+func (s *Notices) OpenNotices(_ context.Context, project string) ([]spec.Notice, error) {
 	var out []spec.Notice
 	for _, n := range s.All() {
 		if n.Project == project && n.State != spec.NoticeClosed {
@@ -65,8 +65,8 @@ func (s *Notices) Open(_ context.Context, project string) ([]spec.Notice, error)
 	return out, nil
 }
 
-// All is every row, closed ones among them, by project, ask, step and
-// channel.
+// All is every row, closed ones among them, by project, ask, step,
+// channel and recipient.
 func (s *Notices) All() []spec.Notice {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -75,7 +75,7 @@ func (s *Notices) All() []spec.Notice {
 		out = append(out, n)
 	}
 	slices.SortFunc(out, func(a, b spec.Notice) int {
-		return cmp.Or(cmp.Compare(a.Project, b.Project), cmp.Compare(a.Ask, b.Ask), cmp.Compare(a.Step, b.Step), cmp.Compare(a.Channel, b.Channel))
+		return cmp.Or(cmp.Compare(a.Project, b.Project), cmp.Compare(a.Ask, b.Ask), cmp.Compare(a.Step, b.Step), cmp.Compare(a.Channel, b.Channel), cmp.Compare(a.To, b.To))
 	})
 	return out
 }

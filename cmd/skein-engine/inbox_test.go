@@ -1,0 +1,66 @@
+//go:build cgo
+
+package main
+
+import (
+	"os"
+	"path/filepath"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// The program as it is built holds an agent's notes in the fleet's
+// database: a message the Host puts into builder-2's inbox is held there,
+// and a note held, handed out and dropped through the socket reads back,
+// every field, as the fleet's one writer committed it.
+//
+// What it costs when this fails: a note waits only in the inbox file, so
+// the file can't go, or the hook reads an inbox the Host never wrote.
+func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
+	t.Parallel()
+	b, home := built(t)
+	_, addr := listening(t, b)
+	file := filepath.Join(home, "skein.toml")
+	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	c := engineclient.New(addr, engineclient.Dial{})
+	ctx := t.Context()
+	if _, err := c.Own(ctx, "acme", file); err != nil {
+		t.Fatalf("own acme: %v", err)
+	}
+	machine, at := spool.LocalMachine(), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	if err := c.PutAgentState(ctx, spec.AgentState{Project: "acme", Agent: "builder-2", Machine: machine, State: spec.AgentRunning,
+		Session: "s-1", Launcher: "tmux", Since: at, Seen: at}); err != nil {
+		t.Fatalf("builder-2's row: %v", err)
+	}
+	if _, err := c.Send(ctx, spec.HostMessage{ID: "send-1", Project: "acme", From: "hub", To: "builder-2", Text: "take #7", At: at}); err != nil {
+		t.Fatalf("a message for builder-2: %v", err)
+	}
+	quiet := spec.HeldNote{Project: "acme", Machine: machine, Agent: "builder-2", Quiet: true, Seen: "open", Hold: "30m0s",
+		ID: "watch-2", At: at.Add(time.Minute), From: "skein", Text: "ci passed", Ticket: "acme/app#7"}
+	if err := c.HoldNote(ctx, quiet); err != nil {
+		t.Fatalf("hold a quiet note: %v", err)
+	}
+	if err := c.HandNotes(ctx, "acme", machine, "builder-2", []string{"send-1"}, at.Add(time.Hour)); err != nil {
+		t.Fatalf("hand send-1 out: %v", err)
+	}
+	got, err := c.HeldNotes(ctx, "acme", machine, "builder-2")
+	if err != nil || len(got) != 2 || got[0].ID != "send-1" || got[0].Text != "take #7" || got[0].From != "hub" ||
+		!got[0].Handed.Equal(at.Add(time.Hour)) || got[1].Seq <= got[0].Seq || got[1].ID != quiet.ID || got[1].Hold != quiet.Hold || got[1].Ticket != quiet.Ticket {
+		t.Fatalf("builder-2's inbox: %+v, %v", got, err)
+	}
+	if err := c.DropNotes(ctx, "acme", machine, "builder-2", []string{"send-1"}); err != nil {
+		t.Fatalf("drop send-1: %v", err)
+	}
+	if got, err := c.HeldNotes(ctx, "acme", machine, "builder-2"); err != nil || len(got) != 1 || got[0].ID != quiet.ID {
+		t.Errorf("builder-2's inbox once send-1 is taken: %+v, %v", got, err)
+	}
+	if err := c.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: machine, Agent: "builder-2"}); err == nil {
+		t.Error("a note with no id was held")
+	}
+}

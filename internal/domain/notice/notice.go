@@ -30,17 +30,30 @@ import (
 // An Ask is something open this round that a person may be told of: its
 // key, the agent it is about and that agent's lead ("" for none), its
 // notice kind (info, ask or approval) and the line that tells of it.
+//
+// Agents are the agents it is posted to as a message, whatever the routes
+// say, since telling an agent is not telling a person: each gets a row at
+// step 0, through its inbox, due at once. Record keeps it as a row at step
+// 0 posted to no one (ChannelRecord), so the sender records it once.
 type Ask struct {
 	Key, Agent, Lead, Kind, Text string
+	Agents                       []string
+	Record                       bool
 }
 
-// A Sender sends text, the notice's line as its channel may carry it, to
-// n.To through n.Channel.
-type Sender func(ctx context.Context, n spec.Notice, text string) error
+// ChannelRecord is the channel of an ask kept as a record and posted to no
+// one: its sender writes the record and sends nothing.
+const ChannelRecord = "record"
+
+// A Sender sends text, the rows' lines as their channel may carry them, to
+// their To through their Channel: one row, or an info digest's several,
+// which share both.
+type Sender func(ctx context.Context, rows []spec.Notice, text string) error
 
 // A Round is one round's input: the fleet, its [notify], the time, read in
 // the location its quiet span is, the asks open now, the rows and the
-// sender.
+// sender. Keep, where set, keeps a row open though its ask is gone this
+// round: an ask whose finding comes and goes within one episode.
 type Round struct {
 	Project string
 	Notify  *formation.Notify
@@ -48,20 +61,23 @@ type Round struct {
 	Asks    []Ask
 	Store   spec.Notices
 	Send    Sender
+	Keep    func(spec.Notice) bool
 }
 
 // A Result is what a round did: rows added, sends made (a digest is one),
-// rows closed, and what went wrong without stopping it.
+// rows closed, what went wrong without stopping it, and the rows left open,
+// as the round wrote them.
 type Result struct {
 	Added, Sent, Closed int
 	Errs                []error
+	Rows                []spec.Notice
 }
 
 // Run runs the round. Rows that can't be read stop it before anything is
 // sent: with no memory of what went, a send could be a second one.
 func (r Round) Run(ctx context.Context) (Result, error) {
 	var res Result
-	open, err := r.Store.Open(ctx, r.Project)
+	open, err := r.Store.OpenNotices(ctx, r.Project)
 	if err != nil {
 		return res, fmt.Errorf("the notices can't be read, so none is sent: %w", err)
 	}
@@ -71,27 +87,63 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	}
 	var rows []spec.Notice
 	for _, n := range open {
-		if live[n.Ask] {
+		if live[n.Ask] || r.Keep != nil && r.Keep(n) {
 			rows = append(rows, n)
 			continue
 		}
 		n.State, n.Closed = spec.NoticeClosed, r.Now
-		if err := r.Store.Put(ctx, n); err != nil {
+		if err := r.Store.PutNotice(ctx, n); err != nil {
 			res.Errs = append(res.Errs, err)
 			continue
 		}
 		res.Closed++
 	}
 	for _, a := range r.Asks {
-		added, errs := r.add(ctx, a, rows)
-		rows = append(rows, added...)
-		res.Added += len(added)
-		res.Errs = append(res.Errs, errs...)
+		for _, add := range []func(context.Context, Ask, []spec.Notice) ([]spec.Notice, []error){r.messages, r.add} {
+			added, errs := add(ctx, a, rows)
+			rows = append(rows, added...)
+			res.Added += len(added)
+			res.Errs = append(res.Errs, errs...)
+		}
 	}
 	sent, errs := r.sendDue(ctx, rows)
 	res.Sent += sent
 	res.Errs = append(res.Errs, errs...)
+	res.Rows = rows
 	return res, nil
+}
+
+// messages adds a's rows at step 0 that rows lacks: one per agent it is
+// posted to, through its inbox, and its record. Quiet and digest are a
+// person's, so they are due at once.
+func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
+	have := map[noticeKey]bool{}
+	for _, n := range rows {
+		have[keyOf(n)] = true
+	}
+	type to struct{ who, channel string }
+	var tos []to
+	for _, ag := range a.Agents {
+		tos = append(tos, to{ag, formation.ChannelInbox})
+	}
+	if a.Record {
+		tos = append(tos, to{ChannelRecord, ChannelRecord})
+	}
+	var added []spec.Notice
+	var errs []error
+	for _, t := range tos {
+		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: 0, Channel: t.channel, Kind: a.Kind, To: t.who,
+			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
+		if have[keyOf(n)] {
+			continue
+		}
+		if err := r.put(ctx, n); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		added = append(added, n)
+	}
+	return added, errs
 }
 
 // routes are the routes that carry kind, in the roster's order: its steps.
@@ -108,50 +160,89 @@ func (r Round) routes(kind string) []formation.NotifyRoute {
 	return out
 }
 
-// add adds a's rows for its next step: step 1 when it has none, and the
-// step after its latest once that step's escalate has passed.
+// add adds a's rows for its next step: step 1 when it has none of its
+// kind, and the step after its latest once that step's escalate has
+// passed. An ask that was info and is now an ask climbs the ask's routes
+// from the first, skipping a row it was told as info.
 func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	routes := r.routes(a.Kind)
 	step, since := 0, time.Time{}
+	have := map[noticeKey]spec.Notice{}
 	for _, n := range rows {
-		if n.Ask == a.Key && n.Step >= step {
+		have[keyOf(n)] = n
+		if n.Ask == a.Key && n.Kind == a.Kind && n.Step >= step {
 			if n.Step > step {
 				since = n.Created
 			}
 			step = n.Step
 		}
 	}
-	switch {
-	case len(routes) == 0 || step >= len(routes):
-		return nil, nil
-	case step > 0:
-		esc, ok := formation.ParseDuration(routes[step-1].Escalate)
-		if !ok || r.Now.Before(since.Add(esc)) {
-			return nil, nil
+	for step < len(routes) {
+		if step > 0 {
+			esc, ok := formation.ParseDuration(routes[step-1].Escalate)
+			if !ok || r.Now.Before(since.Add(esc)) {
+				return nil, nil
+			}
 		}
+		rows, told, err := r.step(a, step, routes[step], have)
+		if err != nil {
+			return nil, []error{err}
+		}
+		step++
+		if len(rows) == 0 {
+			since = told // every row of this step was told while the ask was of another kind
+			continue
+		}
+		var added []spec.Notice
+		var errs []error
+		for _, n := range rows {
+			if err := r.put(ctx, n); err != nil {
+				errs = append(errs, err)
+				continue
+			}
+			added = append(added, n)
+		}
+		return added, errs
 	}
-	rt := routes[step]
+	return nil, nil
+}
+
+// step is a's rows for routes' step (from 0) through rt that have holds
+// none of, and, where it holds them all, when the latest was made.
+func (r Round) step(a Ask, step int, rt formation.NotifyRoute, have map[noticeKey]spec.Notice) ([]spec.Notice, time.Time, error) {
 	to := rt.To
 	if to == formation.ToLead {
 		to = a.Lead
 	}
 	if to == "" {
-		return nil, []error{fmt.Errorf("%s: %s has no lead to tell", a.Key, a.Agent)}
+		return nil, time.Time{}, fmt.Errorf("%s: %s has no lead to tell", a.Key, a.Agent)
 	}
-	var added []spec.Notice
-	var errs []error
+	var out []spec.Notice
+	var told time.Time
 	for _, ch := range rt.Channels {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: step + 1, Channel: ch, Kind: a.Kind, To: to,
 			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.due(a.Kind), Created: r.Now}
-		switch err := r.Store.Add(ctx, n); {
-		case errors.Is(err, spec.ErrNoticeExists):
-		case err != nil:
-			errs = append(errs, err)
-		default:
-			added = append(added, n)
+		if old, ok := have[keyOf(n)]; ok {
+			if old.Created.After(told) {
+				told = old.Created
+			}
+			continue
 		}
+		out = append(out, n)
 	}
-	return added, errs
+	return out, told, nil
+}
+
+// put adds n, a row no open row holds the key of. Where a closed row holds
+// it, the ask closed and came back, a new episode, so that row is opened
+// again as n; it keeps its first line and time, and so a step after it
+// escalates from when the ask was first told.
+func (r Round) put(ctx context.Context, n spec.Notice) error {
+	err := r.Store.AddNotice(ctx, n)
+	if errors.Is(err, spec.ErrNoticeExists) {
+		return r.Store.PutNotice(ctx, n)
+	}
+	return err
 }
 
 // due is when a notice of kind raised now goes: now, the end of its digest
@@ -198,10 +289,14 @@ func quietEnd(span string, now time.Time) (time.Time, bool) {
 func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 	sent := 0
 	var errs []error
+	at := map[noticeKey]int{}
+	for i, n := range rows {
+		at[keyOf(n)] = i
+	}
 	for _, b := range r.batches(rows) {
 		text, err := r.text(b)
 		if err == nil {
-			err = r.Send(ctx, b[0], text)
+			err = r.Send(ctx, b, text)
 		}
 		for _, n := range b {
 			n.Attempts++
@@ -210,9 +305,11 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 			} else {
 				n.State, n.Err, n.Sent = spec.NoticeSent, "", r.Now
 			}
-			if perr := r.Store.Put(ctx, n); perr != nil {
+			if perr := r.Store.PutNotice(ctx, n); perr != nil {
 				errs = append(errs, perr)
+				continue
 			}
+			rows[at[keyOf(n)]] = n
 		}
 		if err != nil {
 			errs = append(errs, fmt.Errorf("%s to %s through %s: %w", b[0].Ask, b[0].To, b[0].Channel, err))
@@ -223,8 +320,9 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 	return sent, errs
 }
 
-// batches are the rows whose time has come, as sends: each row but info on
-// its own, then the info rows for one recipient on one channel together.
+// batches are the rows whose time has come, as sends: each row but a
+// route's info on its own, then a route's info rows for one recipient on
+// one channel together. A message to an agent is never a digest.
 func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	type group struct{ to, channel string }
 	digests := map[group][]spec.Notice{}
@@ -232,7 +330,7 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	for _, n := range rows {
 		switch {
 		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now):
-		case n.Kind == formation.NoticeInfo:
+		case n.Kind == formation.NoticeInfo && n.Step > 0:
 			g := group{n.To, n.Channel}
 			digests[g] = append(digests[g], n)
 		default:
@@ -275,6 +373,14 @@ func (r Round) text(b []spec.Notice) (string, error) {
 	}
 	return strings.Join(lines, "\n"), nil
 }
+
+// noticeKey is a row's key in the store.
+type noticeKey struct {
+	ask, channel, to string
+	step             int
+}
+
+func keyOf(n spec.Notice) noticeKey { return noticeKey{n.Ask, n.Channel, n.To, n.Step} }
 
 // Check is what is wrong with [notify] that only the notice package reads:
 // each channel's content, a content class.

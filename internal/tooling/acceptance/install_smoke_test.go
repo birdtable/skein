@@ -93,13 +93,13 @@ func smoke(t *testing.T, archive string) error {
 	return nil
 }
 
-// servesItsPage runs the archive's skein view in project on a free loopback port, and is nil
+// servesItsPage runs the archive's Skein Web (skein engine web) in project on a free loopback port, and is nil
 // when / answers 200 with the page (B-719): v0.2.3's archives were built without it, and their
 // view answered 404, "this skein was built without its page".
 func servesItsPage(t *testing.T, bin, project string) error {
 	t.Helper()
 	addr := freeAddr(t)
-	p := clitest.StartBinary(t, bin, project, "view", "--addr", addr)
+	p := clitest.StartBinary(t, bin, project, "engine", "web", "--addr", addr) // Skein Web, as the Engine serves it
 	defer p.Stop()
 	for end := time.Now().Add(30 * time.Second); ; time.Sleep(100 * time.Millisecond) { //nolint:forbidigo // sleep-polls: a real child's port, which signals nothing
 		resp, err := http.Get("http://" + addr + "/") //nolint:noctx // the archive's binary, on loopback

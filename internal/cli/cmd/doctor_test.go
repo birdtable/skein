@@ -168,6 +168,38 @@ func TestPlanAndDoctorWarnWhenMachineTomlHasNoNotify(t *testing.T) {
 	}
 }
 
+// plan and doctor each say once that nothing is sent where machine.toml
+// sets [notify] ntfy and skein.toml has no [[notify.route]], and nothing
+// once the roster has a route.
+//
+// What it costs when this fails: a person who set a channel waits for
+// notices that no route sends, and nothing says why.
+func TestPlanAndDoctorSayNothingIsSentWithNoRoute(t *testing.T) { //nolint:paralleltest // newProject sets the environment
+	const warn = "skein.toml has no [[notify.route]], so nothing is sent"
+	route := "\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"operator\"\nchannels = [\"push\"]\n"
+	for _, c := range []struct {
+		name, roster string
+		want         int
+	}{{"no route", fmt.Sprintf(twoAgents, 2), 1}, {"a route", fmt.Sprintf(twoAgents, 2) + route, 0}} {
+		p := newProject(t, c.roster)
+		mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml") // newProject's
+		if err := os.MkdirAll(filepath.Dir(mt), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(mt, []byte("cap = 4\n[notify]\nntfy = \"https://box.example.com/skein\"\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		plan, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+		doc, _ := capture(t, func() int { return Doctor(DoctorOptions{File: p.file}) })
+		if n := strings.Count(plan, warn); n != c.want {
+			t.Errorf("plan with %s says it %d times, want %d:\n%s", c.name, n, c.want, plan)
+		}
+		if n := strings.Count(doc, warn); n != c.want {
+			t.Errorf("doctor with %s says it %d times, want %d:\n%s", c.name, n, c.want, doc)
+		}
+	}
+}
+
 // plan says, before anything starts, which of its starts would sit
 // at Claude's trust dialog, and only those. Trust is once per clone, and a
 // person's: the line says so.

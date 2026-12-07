@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	noticefake "github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -24,6 +25,7 @@ import (
 type rowsKeeper struct {
 	kepttest.Kept
 	heldRows
+	*noticefake.Notices
 	fake.Queue        // the fleet's queue; the tests call it one at a time
 	factfake.FactRows // the fleet's facts
 	mu                sync.Mutex
@@ -104,6 +106,11 @@ func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return ni
 func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
 func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
 
+// OnCall puts no fleet on call: this engine answers only for what it owns.
+func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
+	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
+}
+
 func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
@@ -145,6 +152,11 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 func (k *rowsKeeper) EventsOfKind(_ context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
 	return []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: from, Project: project, Agent: "hub", Kind: kind, Src: "hook",
 		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, nil
+}
+
+// LastHooks echoes what was asked in the row it answers with.
+func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {

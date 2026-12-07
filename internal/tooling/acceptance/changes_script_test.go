@@ -40,15 +40,13 @@ func changesRun(t *testing.T, edit []string, env ...string) map[string]string {
 	git("init", "-q", "-b", "main")
 	git("config", "user.email", "a@example.com")
 	git("config", "user.name", "a")
-	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/a/a_darwin.go", "internal/b/b.go", "internal/os/x.go", "go.mod", "gate/race.txt", "gate/exemptions.yaml", "gate/shards.txt"} {
+	for _, f := range []string{"docs/a.md", "internal/a/a.go", "internal/b/b.go", "go.mod", "gate/race.txt", "gate/shards.txt"} {
 		body := "x\n"
 		switch f {
 		case "gate/race.txt":
 			body = "internal/a\n"
 		case "gate/shards.txt":
 			body = "1 internal/a\n1 internal/b\n2 internal/tooling/repo\n"
-		case "gate/exemptions.yaml":
-			body = "  - id: x\n    path: internal/os/x.go\n"
 		}
 		write(f, body)
 	}
@@ -85,11 +83,10 @@ func changesRun(t *testing.T, edit []string, env ...string) map[string]string {
 
 // A pull request runs only what its change needs: documents alone run the docs job, a Go change
 // the selected packages and the race list's share of them, a change to what every package builds
-// from, a drain and a label of ci:full the whole tree, and macOS runs on a drain, a label and a
-// change to darwin code, never on a Go change that does not touch it.
+// from, a drain and a label of ci:full the whole tree.
 //
 // What it costs when this fails: a documents-only pull request waits on the whole tree, or a Go
-// change is merged having run nothing, or macOS breaks unseen until the night.
+// change is merged having run nothing.
 func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {
@@ -99,9 +96,9 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		want map[string]string
 	}{
 		{"documents alone", []string{"docs/a.md"}, nil,
-			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "os": "false", "shards": "[]"}},
+			map[string]string{"full": "false", "docs": "true", "test": "false", "static": "false", "shards": "[]"}},
 		{"a Go change", []string{"internal/b/b.go"}, nil,
-			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "os": "false", "pkgs": "./internal/a ./internal/b", "race": "./internal/a", "shards": "[1]"}},
+			map[string]string{"full": "false", "docs": "false", "test": "true", "static": "true", "pkgs": "./internal/a ./internal/b", "race": "./internal/a", "shards": "[1]"}},
 		{"a Go change that reaches the repo's own tests", []string{"internal/b/b.go"},
 			[]string{"SELECT=printf '[select] %s\\n' github.com/birdtable/skein/internal/b github.com/birdtable/skein/internal/tooling/repo"},
 			map[string]string{"full": "false", "test": "true", "pkgs": "./internal/b ./internal/tooling/repo", "shards": "[1,2]"}},
@@ -113,22 +110,16 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 			map[string]string{"hookgate": "false"}},
 		{"a drain runs the hook gate", []string{"docs/a.md"}, []string{"HEAD_REF=drain-27a"},
 			map[string]string{"hookgate": "true"}},
-		{"a darwin file", []string{"internal/a/a_darwin.go"}, nil,
-			map[string]string{"full": "false", "test": "true", "os": "true"}},
-		{"a file the exemptions name", []string{"internal/os/x.go"}, nil,
-			map[string]string{"full": "false", "os": "true"}},
 		{"go.mod", []string{"go.mod"}, nil,
-			map[string]string{"full": "true", "test": "true", "static": "true", "os": "true", "shards": "[1,2,3,4]"}},
+			map[string]string{"full": "true", "test": "true", "static": "true", "shards": "[1,2,3,4]"}},
 		{"the gate", []string{"gate/race.txt"}, nil,
-			map[string]string{"full": "true", "os": "true"}},
+			map[string]string{"full": "true"}},
 		{"a drain", []string{"docs/a.md"}, []string{"HEAD_REF=drain-27a"},
-			map[string]string{"full": "true", "docs": "false", "test": "true", "os": "true"}},
+			map[string]string{"full": "true", "docs": "false", "test": "true"}},
 		{"the merge queue", []string{"docs/a.md"}, []string{"EVENT=merge_group"},
-			map[string]string{"full": "true", "os": "true"}},
+			map[string]string{"full": "true"}},
 		{"ci:full", []string{"docs/a.md"}, []string{"LABELS=bug,ci:full"},
-			map[string]string{"full": "true", "os": "true"}},
-		{"ci:os", []string{"docs/a.md"}, []string{"LABELS=ci:os"},
-			map[string]string{"full": "false", "docs": "true", "os": "true"}},
+			map[string]string{"full": "true"}},
 		{"a selection that cannot be read", []string{"internal/b/b.go"}, []string{"SELECT=false"},
 			map[string]string{"full": "true", "test": "true", "static": "true"}},
 	} {
