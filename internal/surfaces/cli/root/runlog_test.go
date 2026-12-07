@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/app/runrecord"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/facts/clirun"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -106,8 +105,7 @@ func TestTheRunLogKeepsTheRunsThatChangeSomething(t *testing.T) {
 	}
 }
 
-// runLogPath is the run log's file under the test's state folder, held apart from the
-// ledger's.
+// runLogPath is the run log's file under the test's state folder.
 func runLogPath(t *testing.T) string {
 	t.Helper()
 	d, err := cmd.ReadDirs()
@@ -117,9 +115,6 @@ func runLogPath(t *testing.T) string {
 	path, err := clirun.Path(d)
 	if err != nil {
 		t.Fatal(err)
-	}
-	if l, err := ledger.Path(d); err != nil || l == path {
-		t.Fatalf("the run log is the ledger's file: %s %v", path, err)
 	}
 	return path
 }

@@ -7,7 +7,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"reflect"
 	"strings"
 	"testing"
@@ -54,22 +53,20 @@ func fixture(t *testing.T) []byte {
 	return b
 }
 
-// fed is what a store holds after the log at path is fed once.
-func fed(t *testing.T, s *memStore, path string) {
+// fed is what a store holds after the book's chain for d is fed once.
+func fed(t *testing.T, s *memStore, d paths.Dirs) {
 	t.Helper()
-	if err := Feed(context.Background(), s, paths.Dirs{State: filepath.Dir(path)}, ""); err != nil {
+	if err := Feed(context.Background(), s, d, ""); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func cold(t *testing.T, b []byte) fact.Facts {
 	t.Helper()
-	path := filepath.Join(t.TempDir(), FileName)
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	d := paths.Dirs{State: t.TempDir()}
+	plant(t, d, b)
 	s := &memStore{}
-	fed(t, s, path)
+	fed(t, s, d)
 	return s.f
 }
 
@@ -194,37 +191,30 @@ func TestALedgerReadOnFromItsStateReadsAsOneThatNeverStopped(t *testing.T) {
 	}
 }
 
-// Feed goes on from the store's offset: a log fed half written, then
-// whole, notes what one feed of the whole log notes.
+// Feed goes on from the store's offset: a chain fed half written, then
+// whole, notes what one feed of the whole chain notes.
 func TestALedgerFedTwiceNotesWhatOneFeedNotes(t *testing.T) {
 	b := fixture(t)
-	path := filepath.Join(t.TempDir(), FileName)
-	if err := os.WriteFile(path, b[:len(b)/2], 0o600); err != nil {
-		t.Fatal(err)
-	}
+	d := paths.Dirs{State: t.TempDir()}
+	plant(t, d, b[:len(b)/2])
 	s := &memStore{}
-	fed(t, s, path)
-	if err := os.WriteFile(path, b, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	fed(t, s, path)
+	fed(t, s, d)
+	plant(t, d, b)
+	fed(t, s, d)
 	if !reflect.DeepEqual(s.f, cold(t, b)) || s.notes != 2 || s.at != int64(len(b)) {
 		t.Errorf("fed twice, %d notes to %d:\n%+v", s.notes, s.at, s.f)
 	}
 }
 
-// A log not there yet is nothing to note, and one read to its end is not
-// noted again.
+// A chain with no line yet is nothing to note, and one read to its end is
+// not noted again.
 func TestALedgerWithNothingNewIsNotNoted(t *testing.T) {
-	dir := t.TempDir()
+	d := paths.Dirs{State: t.TempDir()}
 	s := &memStore{}
-	fed(t, s, filepath.Join(dir, FileName))
-	path := filepath.Join(dir, FileName)
-	if err := os.WriteFile(path, fixture(t), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	fed(t, s, path)
-	fed(t, s, path)
+	fed(t, s, d)
+	plant(t, d, fixture(t))
+	fed(t, s, d)
+	fed(t, s, d)
 	if s.notes != 1 {
 		t.Errorf("%d notes of one log read once", s.notes)
 	}
@@ -334,17 +324,15 @@ func TestTicketOf(t *testing.T) {
 // What it costs when this fails: an index read that times out reads the
 // whole ledger again as new, every time.
 func TestEveryFeederPassesAResumeErrorUp(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "runs.jsonl")
-	if err := os.WriteFile(path, fixture(t), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	d := paths.Dirs{State: t.TempDir()}
+	plant(t, d, fixture(t))
 	failed := errors.New("the index: context deadline exceeded")
 	s := &memStore{err: failed}
-	if err := Feed(context.Background(), s, paths.Dirs{State: filepath.Dir(path)}, ""); !errors.Is(err, failed) || s.notes != 0 {
+	if err := Feed(context.Background(), s, d, ""); !errors.Is(err, failed) || s.notes != 0 {
 		t.Errorf("the ledger's feed over a failed read: %v, %d notes; want the read's error and none", err, s.notes)
 	}
 	s.err = nil
-	fed(t, s, path)
+	fed(t, s, d)
 	if s.notes != 1 {
 		t.Errorf("the read whole again noted %d", s.notes)
 	}
