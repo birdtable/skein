@@ -493,3 +493,25 @@ func TestEachShardRowNamesAPackage(t *testing.T) {
 		t.Error("gate/shards.txt pins no package")
 	}
 }
+
+// The hook gate lists cmd/skein's C files with cgo on, whatever the host's default, builds with it
+// off, and reads back from the binary that it was off. A failed step ends the command: a bare `;`
+// would drop the C-file check's exit status and let the build go on.
+//
+// What it costs when this fails: on a host with cgo off the listing names no C file and the gate
+// passes having checked nothing.
+func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
+	t.Parallel()
+	tasks := readRepoFile(t, "Taskfile.yml")
+	for _, want := range []string{
+		"c=$(CGO_ENABLED=1 go list -deps -f '{{`{{if .CgoFiles}}",
+		"CGO_ENABLED=0 go build -trimpath $o",
+		"v=$(go version -m {{.OUT}}/hook-gate{{exeExt}})",
+		`case "$v" in *CGO_ENABLED=0*)`,
+		"{ o=; [ ! -s {{shellQuote .PAGE}} ] || o=-overlay={{shellQuote .PAGE}}; } &&",
+	} {
+		if !strings.Contains(tasks, want) {
+			t.Errorf("Taskfile.yml's hook-gate lacks %q", want)
+		}
+	}
+}
