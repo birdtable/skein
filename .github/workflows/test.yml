@@ -566,13 +566,17 @@ jobs:
           go-version-file: go.mod
           cache: false
 
-      # Fill both caches: every module, then every package and test binary built once.
+      # Fill both caches: every module, then every package and test binary built once, and the
+      # programs the changes job runs.
       - name: fill the caches
         run: |
           go mod download
           go build ./...
           go vet ./...
           go test -count=1 -run '^$' ./...
+          # the selection's own programs (changes job): built here so a pull request restores them
+          go tool -n -modfile=tools/task.mod task
+          go tool -n -modfile=tools/gta.mod gta
 
       - uses: ./.github/actions/go-cache
         with:
