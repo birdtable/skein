@@ -193,9 +193,10 @@ func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
 
 // A Command for a fleet the engine does not own, with the roster it was
 // planned from, puts that fleet on call, its worker in the caller's
-// environment, and is held for that worker, which asks only after and is
-// handed the Command without the environment: the Command is taken, not
-// refused for want of a worker.
+// environment, and is held for that worker alone, which asks only after and
+// is handed the Command without the environment: the Command is taken, not
+// refused for want of a worker, and the fleet's own worker, let go and
+// ending, is handed nothing it would not live to answer.
 // A fleet that can't be put on call is refused as no worker, saying why.
 //
 // What it costs when this fails: on a fleet never handed to the Engine,
@@ -220,7 +221,10 @@ func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
 		t.Errorf("put on call: %+v, want %+v", k.onCall, want)
 	}
 	var got spec.EngineCommand
-	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, &got); code != http.StatusOK || got.ID != q.ID || got.Env != nil {
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet=tidy", nil, &got); code != http.StatusNoContent {
+		t.Errorf("tidy's own worker, let go and ending, asked: %d %+v, want nothing: it would not live to answer", code, got)
+	}
+	if code := served(t, s, http.MethodGet, PendingPath+"?fleet="+spec.OnCallQueue("tidy"), nil, &got); code != http.StatusOK || got.ID != q.ID || got.Env != nil {
 		t.Errorf("tidy's worker on call asked: %d %+v, want the Command %s, its environment the worker's and not handed on", code, got, q.ID)
 	}
 
