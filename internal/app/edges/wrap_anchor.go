@@ -29,6 +29,8 @@ type anchorEdge struct {
 }
 
 // Anchor is the adapter's, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w anchorEdge) Anchor(ctx context.Context, head spec.Head) (spec.Receipt, error) {
 	var out spec.Receipt
 	err := w.rec.CallContext(ctx, w.adapter, "anchor", w.to, func() (Sent, error) {
