@@ -1,6 +1,6 @@
 package process
 
-// When the engine was last up: a file in its folder, which a command reads
+// When the engine was last up: a file in its state, which a command reads
 // once the engine is down.
 
 import (

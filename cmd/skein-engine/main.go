@@ -133,6 +133,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
+		Beat:      door.Dir(d.State),
 		Record:    func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
