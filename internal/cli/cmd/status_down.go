@@ -39,7 +39,7 @@ func printEngineDown(ctx context.Context, d paths.Dirs) {
 		return
 	}
 	con.Log("")
-	con.Info("%s", con.Attn("the Engine is down"))
+	con.Info("%s", con.Attn("the Engine is down: "+toolCallsRefused))
 	printEach(con.Note, "", s.Lines())
 	con.Info("%s", reasons.StartIt())
 }

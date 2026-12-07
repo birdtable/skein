@@ -3,6 +3,7 @@ package hook
 import (
 	"context"
 	"fmt"
+	"sync/atomic"
 	"time"
 )
 
@@ -59,21 +60,29 @@ func Run(runtime, event, guard string, d Deps) int {
 	defer cancel()
 	d.Ctx = ctx
 	done := make(chan int, 1)
+	var own atomic.Bool // the hook answers this one itself
+	own.Store(!asks(event, guard, d))
 	go func() {
-		own := d
+		mine := d
 		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
-			own = d.sendsRows() // before askEngine, whose ids a row takes
+			mine = d.sendsRows() // before askEngine, whose ids a row takes
 		}
-		if code, answered := askEngine(runtime, event, guard, &own); answered {
-			done <- code
-			return
+		if !own.Load() {
+			if code, answered := askEngine(runtime, event, guard, &mine); answered {
+				done <- code
+				return
+			}
+			own.Store(true)
 		}
-		done <- run(runtime, event, guard, own)
+		done <- run(runtime, event, guard, mine)
 	}()
 	select {
 	case code := <-done:
 		return code
 	case <-ctx.Done():
+	}
+	if !own.Load() {
+		return unanswered(event, late(time.Duration(budget)*time.Second-margin), d)
 	}
 	if event == EvPreToolUse && guard != "" {
 		return refuse(d, fmt.Sprintf("skein: the %s guard could not finish in %d s, so it refuses", guard, budget))
