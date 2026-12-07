@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -54,9 +55,10 @@ var tmuxOps = map[string]struct {
 // cannot show.
 func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	posts := ntfyFake(t)
 	env["FAKE_CLAUDE_LOG"] = filepath.Join(t.TempDir(), "claude.log")
+	enginetest.Start(t, dir, env) // after the log, so its worker's claude calls are logged too
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
