@@ -51,6 +51,7 @@ schema/record	machines	Host
 schema/record	agent_versions	Host
 schema/record	config_versions	Host
 schema/record	config_parts	Host
-internal/engine/store	facts	Host
+schema/record	content	Host
+schema/record	facts	Host
 internal/engine/store	claims	Host
 internal/engine/store	cursors	Host
