@@ -22,12 +22,15 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/factfeed"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/index"
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -93,18 +96,24 @@ type Config struct {
 	Dirs paths.Dirs
 	// MachineFile is machine.toml.
 	MachineFile string
-	// Store keeps what the transcripts said between processes, the index.
-	// Nil parses every transcript from its start, as a reader
-	// did before it; IndexErr says why Default left it nil. Sweep, with
-	// it, retires the files a whole listing of the folders no longer holds.
-	Store spec.TranscriptStore
+	// Store keeps what the transcripts said between processes: each
+	// fleet's record, through skein-engine. Nil parses every transcript
+	// from its start, as a reader did before it. Sweep, with it, retires
+	// the files a whole listing of the folders no longer holds, and Owners
+	// is whose each session listed is, which the store asks.
+	Store  spec.TranscriptStore
+	Owners *SessionOwners
+	// Feed is where the ledger, the run logs and the spools are fed behind
+	// the answers, the index; nil feeds none. IndexErr says why Default
+	// left it nil.
+	Feed spec.TranscriptStore
 	// Hooks reads each session's last hook event from the index, which
 	// feedSpools feeds behind the answers; its zero value reads
 	// none, and the list and the records decide.
 	Hooks observe.HookIndex
 	// RunLogs opens a project's run logs for the index; nil feeds none.
 	RunLogs func(*formation.Formation, formation.RunLog) (spec.RunLogFeed, error)
-	Sweep   func(seen []index.FileID, under []string)
+	Sweep   func(seen []transcriptfact.FileID, under []string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
 	// left to finish in the cache and its agent's part of the answer is
@@ -185,13 +194,26 @@ func Default(d paths.Dirs) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	var store spec.TranscriptStore
-	var sweep func([]index.FileID, []string)
+	var feed spec.TranscriptStore
 	var hooks observe.HookIndex
 	x, ixErr := openIndex(d)
 	if ixErr == nil {
-		store, sweep = x.Feeder(), x.Feeder().Sweep
+		feed = x.Feeder()
 		hooks = observe.HookIndex{Held: x.Feeder(), Latest: HookLatest(x.Read()), LatestAt: HookLatestAt(x.Read())}
+	}
+	owners := NewSessionOwners()
+	var store spec.TranscriptStore
+	var sweep func([]transcriptfact.FileID, []string)
+	if FactRows != nil {
+		rd, err := spec.WiredTranscripts()
+		if err != nil {
+			return Config{}, err
+		}
+		open := func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }
+		f := factfeed.New(context.Background(), factfeed.Options{Rows: FactRows(d.State), Fleets: fleetsOf(open, time.Now), //nolint:forbidigo // the view's store outlives every answer
+			Resolve: owners.Resolve, Machine: spool.LocalMachine(),
+			Read: spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}})
+		store, sweep = f, f.Sweep
 	}
 	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
 		var extra []spec.ExtraHome
@@ -211,11 +233,41 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, Hooks: hooks, RunLogs: func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) { return runLogs(d, f, at) }, Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		MachineFile: mf, Store: store, Owners: owners, Feed: feed, Hooks: hooks, RunLogs: func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) { return runLogs(d, f, at) }, Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
 		}}, nil
+}
+
+// FactRows is a fleet's facts through skein-engine's socket under the state
+// folder, which cmd/skein registers; nil keeps no transcript between
+// processes, and each is read from its start.
+var FactRows func(state string) spec.FactRows //nolint:gochecknoglobals // the binary's wiring, as cmd.EngineReads
+
+// fleetsTTL is how long the store's fleets are read once for.
+const fleetsTTL = 30 * time.Second
+
+// fleetsOf is the names of the projects open lists, read again once
+// fleetsTTL has passed: the fleets a file's record may be in.
+func fleetsOf(open func() ([]spec.OpenedProject[*formation.Formation], error), now func() time.Time) func() []string {
+	var mu sync.Mutex
+	var names []string
+	var read time.Time
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		if t := now(); read.IsZero() || t.Sub(read) >= fleetsTTL {
+			ps, err := open()
+			if err == nil {
+				names, read = names[:0], t
+				for _, p := range ps {
+					names = append(names, p.Name)
+				}
+			}
+		}
+		return slices.Clone(names)
+	}
 }
 
 // ReadBudget is Default's: the first answer on a cold machine is under a
@@ -480,13 +532,13 @@ func (r *Reader) world(ctx context.Context) *world {
 	end = span(ctx, "accounts")
 	w.accts, w.acctsErr = r.cfg.ReadAccounts(r.cfg.CswapDir)
 	end()
-	if r.cfg.Store != nil {
+	if r.cfg.Feed != nil {
 		// the ledger's new lines into the index: the view reads its
 		// own copy below, project by project, so one the index can't take
 		// costs this answer nothing
 		end = span(ctx, "index")
 		if path, err := ledger.Path(r.dirs()); err == nil {
-			_ = ledger.Feed(ctx, r.cfg.Store, path) //nolint:errcheck // the next answer reads it again
+			_ = ledger.Feed(ctx, r.cfg.Feed, path) //nolint:errcheck // the next answer reads it again
 		}
 		end()
 	}

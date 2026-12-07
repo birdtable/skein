@@ -45,7 +45,7 @@ func (*nowStore) Refused(fact.FileID) bool { return false }
 func TestTheViewFeedsTheRunLogsToTheIndexOnceAMinute(t *testing.T) {
 	s := &nowStore{}
 	cfg := readtest.Config(t)
-	cfg.Store = s
+	cfg.Feed = s
 	projects := cfg.Projects
 	cfg.Projects = func() ([]registry.Project, error) {
 		ps, err := projects()
@@ -101,7 +101,7 @@ func (*eventStore) Refused(fact.FileID) bool { return false }
 func TestTheViewFeedsEachProjectsSpoolToTheIndex(t *testing.T) {
 	s := &eventStore{}
 	cfg := readtest.Config(t)
-	cfg.Store, cfg.Dirs.State = s, t.TempDir()
+	cfg.Feed, cfg.Dirs.State = s, t.TempDir()
 	ps, err := cfg.Projects()
 	if err != nil {
 		t.Fatal(err)

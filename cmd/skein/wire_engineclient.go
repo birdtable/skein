@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // machineEvents is where the recorder's own events go. Not recorded: the
@@ -71,6 +72,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineRoom = func(state string) spec.MachineRoom {
 		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	read.FactRows = func(state string) spec.FactRows {
+		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 }
 

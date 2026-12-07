@@ -90,7 +90,7 @@ func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 	}
 	cfg.Projects = func() ([]registry.Project, error) { return served(d, scope) }
 	if cfg.IndexErr != nil {
-		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
+		ui.Warn("%s", con.Note("the index did not open, so the ledger, the run logs and the spools are not fed to it (R9): "+cfg.IndexErr.Error()))
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()

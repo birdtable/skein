@@ -1,0 +1,3 @@
+body: |-
+  - `skein view` keeps what it has read of each transcript in the fleet's record that skein-engine holds, not in a file of its own, and the next `skein view` goes on from there. A transcript of a fleet skein-engine doesn't hold, or with skein-engine down, is read from its start, as before.
+time: 2026-12-07T17:05:00+00:00

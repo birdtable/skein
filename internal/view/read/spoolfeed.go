@@ -22,7 +22,7 @@ const spoolBudget = 30 * time.Second
 // feedSpools hands each project's spool to the index, one feed at a time:
 // an answer while one is under way starts none, and the next reads on.
 func (r *Reader) feedSpools(projects []spec.OpenedProject[*formation.Formation]) {
-	if r.cfg.Store == nil {
+	if r.cfg.Feed == nil {
 		return
 	}
 	var dirs []string
@@ -63,7 +63,7 @@ func (r *Reader) feedSpools(projects []spec.OpenedProject[*formation.Formation])
 		ctx, cancel := context.WithTimeout(context.Background(), spoolBudget)
 		defer cancel()
 		for _, dir := range dirs {
-			_ = spool.Feed(ctx, r.cfg.Store, dir, since) //nolint:errcheck // read on the next time
+			_ = spool.Feed(ctx, r.cfg.Feed, dir, since) //nolint:errcheck // read on the next time
 		}
 	}()
 }
