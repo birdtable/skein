@@ -22,7 +22,7 @@ const (
 // socket that does not answer is ErrEngineDown. A wait of a fleet the
 // engine does not own is ErrEngineNotOwned; a send is counted whichever
 // fleets it owns.
-type EngineKept interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
+type EngineKept interface {
 	SendLog
 	WaitRecord
 }
