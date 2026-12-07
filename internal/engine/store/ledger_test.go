@@ -6,7 +6,9 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -20,10 +22,16 @@ import (
 // holds them.
 func sealed(t *testing.T, project string, seq int64, action, prev string) []byte {
 	t.Helper()
+	return sealedOn(t, "box", project, seq, action, prev)
+}
+
+// sealedOn is sealed, on machine.
+func sealedOn(t *testing.T, machine, project string, seq int64, action, prev string) []byte {
+	t.Helper()
 	l, err := ledger.Seal(prev, ledger.Line{
 		Schema: ledger.Schema, At: time.Date(2026, 12, 7, 9, 0, int(seq), 123456789, time.UTC),
 		Project: project, Agent: "builder-2", Action: action, Reason: "on the roster",
-		Machine: "box", Seq: seq,
+		Machine: machine, Seq: seq,
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -174,5 +182,50 @@ func TestTheChainCheckNamesAChangedRow(t *testing.T) {
 				t.Errorf("the check reads %+v, first %+v; want row 2 named by its digest", rep, rep.First)
 			}
 		})
+	}
+}
+
+// With no machine named, the rows of every machine's chain come back, each
+// machine's in seq order and one machine's after another's, so a reader
+// checks each chain on its own.
+//
+// What it costs when this fails: a fleet's check reads one machine's chain
+// and says nothing of another's, or reads two as one.
+func TestEveryMachinesChainComesBackWhole(t *testing.T) {
+	t.Parallel()
+	w, err := OpenWriter(t.Context(), "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() {
+		if err := w.Close(); err != nil {
+			t.Error(err)
+		}
+	}()
+	prev := map[string]string{"box": ledger.Genesis, "box-2": ledger.Genesis}
+	for _, step := range []struct {
+		machine string
+		seq     int64
+	}{{"box-2", 1}, {"box", 1}, {"box-2", 2}, {"box", 2}, {"box", 3}} {
+		h, err := w.Append(t.Context(), sealedOn(t, step.machine, "acme", step.seq, "start", prev[step.machine]))
+		if err != nil {
+			t.Fatalf("%s's line %d: %v", step.machine, step.seq, err)
+		}
+		prev[step.machine] = h.Hash
+	}
+	var lines bytes.Buffer
+	if err := w.LedgerLines(t.Context(), "", &lines); err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for line := range bytes.SplitSeq(bytes.TrimSpace(lines.Bytes()), []byte("\n")) {
+		var l ledger.Line
+		if err := json.Unmarshal(line, &l); err != nil {
+			t.Fatal(err)
+		}
+		got = append(got, fmt.Sprintf("%s %d", l.Machine, l.Seq))
+	}
+	if want := []string{"box 1", "box 2", "box 3", "box-2 1", "box-2 2"}; !slices.Equal(got, want) {
+		t.Errorf("every machine's rows came back as %v, want %v", got, want)
 	}
 }

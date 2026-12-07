@@ -20,7 +20,7 @@ type SendCount struct {
 }
 
 // SendLog counts the messages an agent sends each receiver.
-type SendLog interface { //nolint:iface // a port: implemented and called outside this package
+type SendLog interface {
 	// CountSend says how many sends from c's agent to c's receiver lie in
 	// the window before this one, and records this one only when that is
 	// under the limit, in one step: two counted at once count each other.
@@ -67,7 +67,7 @@ func (w Wait) Check() error {
 }
 
 // WaitRecord holds each project's waits.
-type WaitRecord interface { //nolint:iface // a port: implemented and called outside this package
+type WaitRecord interface {
 	// PutWait records w, replacing the wait that asks for the same thing.
 	// A wait that fails Check is refused.
 	PutWait(ctx context.Context, project string, w Wait) error

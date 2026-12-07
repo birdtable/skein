@@ -36,6 +36,7 @@ CREATE TABLE anchors (
   hash BLOB NOT NULL,
   anchor_kind VARCHAR NOT NULL,
   receipt_pointer VARCHAR,
+  reason VARCHAR CHECK ((reason IS NULL) = (receipt_pointer IS NOT NULL)),
   PRIMARY KEY (machine, anchored_at)
 );
 
@@ -283,6 +284,50 @@ CREATE TABLE fleet_orchestrator (
   handed_from VARCHAR,
   protocol_version BIGINT NOT NULL CHECK (protocol_version > 0),
   PRIMARY KEY (project)
+);
+
+CREATE TABLE given_approvals (
+  project VARCHAR NOT NULL,
+  decision_id VARCHAR NOT NULL,
+  outcome VARCHAR NOT NULL,
+  bound_to VARCHAR,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, decision_id)
+);
+
+CREATE TABLE given_config (
+  project VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  config_version_id VARCHAR NOT NULL,
+  effective JSON NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, agent)
+);
+
+CREATE TABLE given_leases (
+  project VARCHAR NOT NULL,
+  scope_kind VARCHAR NOT NULL,
+  scope VARCHAR NOT NULL,
+  agent VARCHAR NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, scope_kind, scope)
+);
+
+CREATE TABLE given_limits (
+  project VARCHAR NOT NULL,
+  name VARCHAR NOT NULL,
+  amount BIGINT NOT NULL CHECK (amount >= 0),
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, name)
+);
+
+CREATE TABLE given_scopes (
+  project VARCHAR NOT NULL,
+  pattern VARCHAR NOT NULL,
+  external_id VARCHAR NOT NULL,
+  scope JSON NOT NULL,
+  given_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (project, pattern, external_id)
 );
 
 CREATE TABLE incidents (

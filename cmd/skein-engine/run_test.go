@@ -50,15 +50,15 @@ func (s *syncBuffer) String() string {
 	return s.b.String()
 }
 
-// own asks the engine at addr to own the fleet name, its roster file, and
-// gives the answer's status.
-func own(t *testing.T, addr, name, file string) int {
+// ownAcme asks the engine at addr to own the fleet acme, its roster file,
+// and gives the answer's status.
+func ownAcme(t *testing.T, addr, file string) int {
 	t.Helper()
 	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
 		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
 	}
 	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
-	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.ContractVersion, name, file)
+	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.ContractVersion, "acme", file)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+door.OwnPath, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)
@@ -70,10 +70,10 @@ func own(t *testing.T, addr, name, file string) int {
 	defer func() { _ = resp.Body.Close() }()
 	var v json.RawMessage
 	if err := json.NewDecoder(resp.Body).Decode(&v); err != nil {
-		t.Fatalf("own %s: %v", name, err)
+		t.Fatalf("own acme: %v", err)
 	}
 	if resp.StatusCode != http.StatusOK {
-		t.Logf("own %s: %s", name, v)
+		t.Logf("own acme: %s", v)
 	}
 	return resp.StatusCode
 }
@@ -104,39 +104,15 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 		t.Errorf("an argument: %d %q", code, refused.String())
 	}
 
-	// A schedule in the machine file, so the engine backs up as it starts.
-	standing := filepath.Join(home, "standing")
-	conf := filepath.Join(home, ".config", "skein")
-	if err := os.MkdirAll(conf, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), []byte("[backup]\nto = \"~/standing\"\nevery = \"24h\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	standing := scheduleIn(t, home)
 
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	said := &syncBuffer{wrote: make(chan struct{}, 1)}
 	done := make(chan int, 1)
 	go func() { done <- run(ctx, nil, getenv, said) }()
-	limit := time.After(10 * time.Second)
-	for !strings.Contains(said.String(), "listening at ") {
-		select {
-		case <-said.wrote:
-		case code := <-done:
-			if !hasDatabase {
-				if code != 1 || !strings.Contains(said.String(), "built without cgo") {
-					t.Errorf("without cgo: %d %q", code, said.String())
-				}
-				return
-			}
-			if strings.Contains(said.String(), door.ErrNotHere.Error()) {
-				t.Skip("this system has no Unix socket, and the engine says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
-			}
-			t.Fatalf("it exited %d before it listened: %q", code, said.String())
-		case <-limit:
-			t.Fatalf("it did not listen within 10 s: %q", said.String())
-		}
+	if !listens(t, said, done) {
+		return
 	}
 	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
 	resolved, err := filepath.EvalSymlinks(home) // the door answers with its folder's real path
@@ -146,26 +122,56 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	if want := filepath.Join(resolved, "r", "skein", door.Folder, door.Name); addr != want {
 		t.Errorf("it listens at %s, not in the run folder's %s", addr, want)
 	}
-	databasesOpen(t, getenv, home, addr)
-	backedUp(ctx, t, addr, standing, said)
+	ownsItsDatabases(t, getenv, addr, home)
+	backsUp(ctx, t, addr)
+	standsBy(t, standing, said)
 	cancel()
-	select {
-	case code := <-done:
-		if code != 0 || !strings.HasSuffix(said.String(), "stopped\n") {
-			t.Errorf("the stop: %d %q", code, said.String())
-		}
-	case <-time.After(10 * time.Second):
-		t.Fatal("it did not stop within 10 s of its context ending")
-	}
-	if _, err := os.Lstat(addr); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the socket is still there: %v", err)
-	}
+	stopped(t, done, said, addr)
 }
 
-// databasesOpen holds that the engine at addr, run with getenv, has the
-// machine's database open in the state folder, and a fleet's there once it
-// owns it.
-func databasesOpen(t *testing.T, getenv func(string) string, home, addr string) {
+// scheduleIn writes home's machine file a schedule, so the engine backs up as
+// it starts, and gives the folder it backs up into.
+func scheduleIn(t *testing.T, home string) string {
+	t.Helper()
+	conf := filepath.Join(home, ".config", "skein")
+	if err := os.MkdirAll(conf, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), []byte("[backup]\nto = \"~/standing\"\nevery = \"24h\"\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return filepath.Join(home, "standing")
+}
+
+// listens waits for the engine to say where it listens. It is false where the
+// engine, built without cgo, refused to start as it should.
+func listens(t *testing.T, said *syncBuffer, done <-chan int) bool {
+	t.Helper()
+	limit := time.After(10 * time.Second)
+	for !strings.Contains(said.String(), "listening at ") {
+		select {
+		case <-said.wrote:
+		case code := <-done:
+			if !hasDatabase {
+				if code != 1 || !strings.Contains(said.String(), "built without cgo") {
+					t.Errorf("without cgo: %d %q", code, said.String())
+				}
+				return false
+			}
+			if strings.Contains(said.String(), door.ErrNotHere.Error()) {
+				t.Skip("this system has no Unix socket, and the engine says so") //nolint:forbidigo // tests.admission.5: Windows has no Unix socket; the refusal is what it gives
+			}
+			t.Fatalf("it exited %d before it listened: %q", code, said.String())
+		case <-limit:
+			t.Fatalf("it did not listen within 10 s: %q", said.String())
+		}
+	}
+	return true
+}
+
+// ownsItsDatabases is the machine's database open in the state folder, and
+// acme's once the engine at addr owns it.
+func ownsItsDatabases(t *testing.T, getenv func(string) string, addr, home string) {
 	t.Helper()
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
@@ -182,7 +188,7 @@ func databasesOpen(t *testing.T, getenv func(string) string, home, addr string) 
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if code := own(t, addr, "acme", file); code != http.StatusOK {
+	if code := ownAcme(t, addr, file); code != http.StatusOK {
 		t.Errorf("own acme: %d", code)
 	}
 	fleet, err := d.FleetDatabase("acme")
@@ -194,12 +200,10 @@ func databasesOpen(t *testing.T, getenv func(string) string, home, addr string) 
 	}
 }
 
-// backedUp holds that a backup asked of the engine at addr is one file for
-// each database held, that the socket says the folder holds those, and that
-// the machine file's schedule backs up into standing as the engine starts.
-func backedUp(ctx context.Context, t *testing.T, addr, standing string, said *syncBuffer) {
+// backsUp asks the engine at addr, which holds acme, for a backup: one file
+// for each database held, in a folder it makes, which it then says it holds.
+func backsUp(ctx context.Context, t *testing.T, addr string) {
 	t.Helper()
-	// A backup asked of the socket is one file for each database held.
 	into := filepath.Join(isolate.TempDir(t), "backups") // not there yet
 	made, err := engineclient.New(addr, engineclient.Dial{}).Backup(ctx, into, 2)
 	if err != nil || len(made) != 2 || made[0].Database != "machine" || made[1].Database != "fleet-acme" {
@@ -220,14 +224,36 @@ func backedUp(ctx context.Context, t *testing.T, addr, standing string, said *sy
 			t.Errorf("%s: newest %+v, made %+v", b.Database, b, made[i])
 		}
 	}
+}
+
+// standsBy waits for the machine file's scheduled backup in standing.
+func standsBy(t *testing.T, standing string, said *syncBuffer) {
+	t.Helper()
 	for limit, poll := time.After(10*time.Second), time.Tick(20*time.Millisecond); ; {
 		if found, err := filepath.Glob(filepath.Join(standing, "machine-*Z.duckdb")); err == nil && len(found) > 0 {
-			break
+			return
 		}
 		select {
 		case <-poll:
 		case <-limit:
 			t.Fatalf("no scheduled backup of the machine's database within 10 s: %q", said.String())
 		}
+	}
+}
+
+// stopped is the engine, its context ended, saying so, exiting 0 and leaving
+// no socket at addr.
+func stopped(t *testing.T, done <-chan int, said *syncBuffer, addr string) {
+	t.Helper()
+	select {
+	case code := <-done:
+		if code != 0 || !strings.HasSuffix(said.String(), "stopped\n") {
+			t.Errorf("the stop: %d %q", code, said.String())
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("it did not stop within 10 s of its context ending")
+	}
+	if _, err := os.Lstat(addr); !errors.Is(err, fs.ErrNotExist) {
+		t.Errorf("the socket is still there: %v", err)
 	}
 }

@@ -44,9 +44,7 @@ type Config struct {
 	List spec.FleetList
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
-	// fleets it owns, matched to List at each of its readings, so a fleet
-	// put on the list is owned and one taken off is let go. An empty
-	// Program runs no worker.
+	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
@@ -88,6 +86,8 @@ func Run(ctx context.Context, c Config) (err error) {
 			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
+		fl.sends = m
+		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
 		fl.machine = m
 		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
