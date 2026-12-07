@@ -23,6 +23,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -53,11 +54,13 @@ type Journey struct {
 func New(t *testing.T) *Journey {
 	t.Helper()
 	tmux := standin.Place(t, t.TempDir(), "tmux")
-	return &Journey{t: t, Dir: t.TempDir(), Env: map[string]string{
-		"XDG_CONFIG_HOME": t.TempDir(), "XDG_STATE_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
+	j := &Journey{t: t, Dir: t.TempDir(), Env: map[string]string{
+		"XDG_CONFIG_HOME": t.TempDir(), "XDG_DATA_HOME": t.TempDir(),
 		"CLAUDE_CONFIG_DIR": clitest.SignedIn(t, t.TempDir()),
 		"SKEIN_TMUX":        tmux, "SKEIN_FAKE_TMUX_DIR": t.TempDir(),
 	}, now: time.Now}
+	enginetest.Start(t, j.Dir, j.Env)
+	return j
 }
 
 // State is skein's state folder on the journey's machine.

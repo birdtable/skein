@@ -11,6 +11,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // The Engine serves Skein Web, through the built programs: a skein-engine
@@ -22,12 +24,12 @@ import (
 // a person starts, or one runs on after the Engine that served it.
 func TestTheEngineServesSkeinWebUntilItStops(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine records its socket there
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	addr := pageOfItsOwn(t.Context(), t, env) // engineUp keeps it
+	addr := enginetest.PageOfItsOwn(t.Context(), t, env) // engineUp keeps it
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, _ := engineUp(ctx, t, installedEngine(t, nil), dir, env)

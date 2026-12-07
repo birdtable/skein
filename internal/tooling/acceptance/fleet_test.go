@@ -23,6 +23,20 @@ import (
 func fleetMachine(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, _ := grown(t)
+	return withTmux(t, dir, env)
+}
+
+// unkeptFleetMachine is fleetMachine with no Engine, for a case that starts
+// its own or holds what skein does without one.
+func unkeptFleetMachine(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
+	dir, env, _ := ungrown(t)
+	return withTmux(t, dir, env)
+}
+
+// withTmux puts the fake tmux on the machine at dir and env.
+func withTmux(t *testing.T, dir string, env map[string]string) (string, map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
 	tmux := standin.Place(t, t.TempDir(), "tmux")
 	env["SKEIN_TMUX"] = tmux
 	env["SKEIN_FAKE_TMUX_DIR"] = t.TempDir()
