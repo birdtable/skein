@@ -1,4 +1,5 @@
-package fake
+// Package factfake is fleets' records in memory, spec.FactRows, for tests.
+package factfake
 
 import (
 	"context"

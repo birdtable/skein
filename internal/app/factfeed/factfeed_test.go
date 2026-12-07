@@ -8,7 +8,7 @@ import (
 
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/kernel/spec/fake"
+	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 )
 
 var read = spec.FactRead{Format: 2, Steps: 10, Messages: 10}
@@ -63,7 +63,7 @@ func said(session string, lines ...int64) transcriptfact.Facts {
 // nothing, or from another fleet's rows, or every read adds a put.
 func TestAFileIsPutInItsSessionsFleetAndResumesAtItsEnd(t *testing.T) {
 	t.Parallel()
-	rows := &fake.FactRows{}
+	rows := &factfake.FactRows{}
 	f := feeder(rows, PutCap, sessions())
 	a, none := file("/h/.claude/projects/a/s1.jsonl"), file("/h/.claude/projects/b/s3.jsonl")
 	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("one"), said("s1", 0))
@@ -97,7 +97,7 @@ func TestAFileIsPutInItsSessionsFleetAndResumesAtItsEnd(t *testing.T) {
 // its fleet named it, is never stored, or its feeder is told without end.
 func TestAFileOfASessionNotKnownYetIsReadAgainOnceItIs(t *testing.T) {
 	t.Parallel()
-	rows := &fake.FactRows{}
+	rows := &factfake.FactRows{}
 	who := sessions()
 	f := feeder(rows, PutCap, who)
 	id := file("/h/.claude/projects/a/s9.jsonl")
@@ -141,7 +141,7 @@ func TestAFileOfASessionNotKnownYetIsReadAgainOnceItIs(t *testing.T) {
 // sweep never reached.
 func TestAHeavyNoteIsCutIntoPutsAndASweepReachesEveryFleet(t *testing.T) {
 	t.Parallel()
-	rows := &fake.FactRows{}
+	rows := &factfake.FactRows{}
 	f := feeder(rows, 1500, sessions())
 	id := file("/h/.claude/projects/a/s1.jsonl")
 	f.Note(id, "/h/.claude/projects/a/s1.jsonl", 0, 900, []byte("end"), said("s1", 0, 100, 200, 300, 400, 500, 600, 700, 800))

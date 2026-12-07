@@ -190,6 +190,7 @@ internal/kernel/retain	ORCH-7
 internal/kernel/seam	HOST-11
 internal/kernel/spec	HOST-11
 internal/kernel/spec/contract	contract
+internal/kernel/spec/factfake	HOST-11
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/heldfake	HOST-2
