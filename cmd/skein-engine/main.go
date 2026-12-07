@@ -1,9 +1,12 @@
 // Command skein-engine starts, opens the machine's database in skein's
 // state folder, listens on a local socket there, answers "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
-// with its database open, and lets them go, says which it owns, and stops
-// cleanly on Ctrl+C or SIGTERM, the socket removed and every database
-// closed. The fleets it owns are held in memory, so a new process owns none.
+// with its database open and a worker of its own, the skein beside it as
+// `skein engine worker --apply --fleet <roster>`, and lets them go, says
+// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// ended, the socket removed and every database closed. The fleets it owns
+// are kept in the engine folder's fleets.json, so a new process owns them
+// again.
 // Its databases are DuckDB's, so a build without cgo refuses to start. It is
 // built with every other package and not released, so nothing stamps it.
 package main
@@ -19,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/names"
 )
 
@@ -47,10 +51,19 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("could not read skein's folders: %v", err)
 		return 1
 	}
+	exe, err := os.Executable()
+	if err != nil {
+		say("could not find its own program, beside which skein is: %v", err)
+		return 1
+	}
+	skein := beside(exe) // a worker's end says it, where none is there
 	c := process.Config{
 		Folder:    door.Dir(d.State),
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
+		List:      worker.At(d.State),
+		Workers:   workers(d, skein, os.Environ(), say),
+		Say:       say,
 	}
 	if err := process.Run(ctx, c); err != nil {
 		say("%v", err)
