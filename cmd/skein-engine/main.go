@@ -1,7 +1,10 @@
 // Command skein-engine starts, takes the user's one engine lock in skein's
 // state folder, so a second skein-engine of the same user is refused,
 // naming the process that holds it, opens the machine's database in skein's
-// state folder, listens on a local socket there, answers "are you up" with
+// state folder, listens on a local socket in skein's sockets folder (the
+// run folder, else its own temp folder for skein), writes the socket's path
+// to the state folder's engine/socket, where every client reads it, answers
+// "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
 // `skein engine worker --apply --fleet <roster>`, and lets them go, says
@@ -103,6 +106,11 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		say("could not read skein's folders: %v", err)
 		return 1
 	}
+	sockets, err := dirs.Sockets(d)
+	if err != nil {
+		say("could not make the folder skein's sockets go in: %v", err)
+		return 1
+	}
 	exe, err := os.Executable()
 	if err != nil {
 		say("could not find its own program, beside which skein is: %v", err)
@@ -120,7 +128,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	go whenReplaced(ctx, runs, end)
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
-		Folder:    door.Dir(d.State),
+		Folder:    door.Dir(sockets),
+		Record:    func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
