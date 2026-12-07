@@ -22,6 +22,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// Not recorded: an edge event is a file the hook would write for a
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
+	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		w, err := edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink())
 		if err != nil {

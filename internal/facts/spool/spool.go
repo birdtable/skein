@@ -214,6 +214,19 @@ func appendInContext(ctx context.Context, root, dir string, e Event) error {
 // of dir it goes to, made with dir and its parents up to the state folder
 // root; v, id and ts are filled when unset.
 func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
+	e = filled(e)
+	if line, err = Encode(e); err != nil {
+		return "", nil, err
+	}
+	if err := mkdirs(root, dir); err != nil {
+		return "", nil, err
+	}
+	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+}
+
+// filled is e with v, id, ts and machine set where it left them unset, its
+// time in UTC.
+func filled(e Event) Event {
 	if e.V == 0 {
 		e.V = Version
 	}
@@ -227,13 +240,7 @@ func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
 	if e.Machine == "" {
 		e.Machine = LocalMachine()
 	}
-	if line, err = Encode(e); err != nil {
-		return "", nil, err
-	}
-	if err := mkdirs(root, dir); err != nil {
-		return "", nil, err
-	}
-	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+	return e
 }
 
 // appendWait is how long an append waits for another process's append to

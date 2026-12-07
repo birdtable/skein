@@ -1,14 +1,12 @@
 package cmd
 
-// restore: the fleet's database put back from its newest backup, by
+// restore: a fleet's database, or with --machine the machine's, put back from its newest backup, by
 // skein-engine, which alone has it open. A dry run until --apply (R1),
 // naming the backup, its age and what was written since. Only a person
 // applies it: the lines written since leave the record.
 
 import (
 	"context"
-	"errors"
-	"slices"
 	"strconv"
 	"time"
 
@@ -27,24 +25,35 @@ var EngineRestores func(state string) spec.EngineRestores //nolint:gochecknoglob
 
 // RestoreOptions are restore's arguments: File is the roster, From the
 // folder of the backups, "" for machine.toml's [backup] to, and Backup the
-// one the plan named, "" for whichever is newest.
+// one the plan named, "" for whichever is newest. Machine is the machine's
+// database in place of the fleet's, with no roster read.
 type RestoreOptions struct {
-	File   string
-	From   string
-	Backup string
+	File    string
+	From    string
+	Backup  string
+	Machine bool
 }
 
-// Restore plans the restore of the fleet's database from its newest backup,
-// and with --apply has the engine make it, then checks the ledger's chain.
+// A restoreTarget is the database a restore is of: the engine's name for it,
+// "" for the machine's, its name among the backups, and what it is called.
+type restoreTarget struct{ name, database, of string }
+
+// Restore plans the restore of the database from its newest backup, and with
+// --apply has the engine make it, then checks a fleet's ledger chain. The
+// machine's database holds no ledger.
 func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if !con.DryRun() {
 		if code := refuseFlagForAgent("a restore"); code != 0 {
 			return code
 		}
 	}
-	f, code := load(d, o.File)
-	if f == nil {
-		return code
+	t := restoreTarget{database: "machine", of: "the machine's database"}
+	if !o.Machine {
+		f, code := load(d, o.File)
+		if f == nil {
+			return code
+		}
+		t = restoreTarget{f.Project, "fleet-" + f.Project, f.Project + "'s database"}
 	}
 	folder, _, code := backupTo(d, "--from", BackupOptions{To: o.From})
 	if code != 0 {
@@ -53,42 +62,24 @@ func Restore(ctx context.Context, d paths.Dirs, o RestoreOptions) int {
 	if EngineBackups == nil || EngineRestores == nil || EngineLedger == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("no skein-engine is reached from here, so nothing is restored"))
 	}
-	found, code := newestBackup(ctx, EngineBackups(d.State), f.Project, folder, o.Backup)
-	if code != 0 {
-		return code
+	found, err := ledgercheck.Newest(ctx, EngineBackups(d.State), t.database, t.of, folder, o.Backup)
+	if err != nil {
+		return ending.As(ending.Failed, ui.Die("%v", err))
 	}
-	con.Change("put %s, taken %s ago, in the place of %s's database", ui.Name(found.Path), doctor.Age(time.Since(found.Taken)), f.Project)
-	saySince(ctx, EngineLedger(d.State), f.Project, found.Taken)
+	con.Change("put %s, taken %s ago, in the place of %s", ui.Name(found.Path), doctor.Age(time.Since(found.Taken)), t.of)
+	if o.Machine {
+		con.Info("%s", con.Attn("what was written to it since it was taken will not be in the restored database; the replaced one is kept beside it"))
+	} else {
+		saySince(ctx, EngineLedger(d.State), t.name, found.Taken)
+	}
 	if con.DryRun() {
 		line := names.Expand(names.Tool+" {restore} --apply --from ") + strconv.Quote(folder) + " --backup " + strconv.Quote(found.Path)
+		if o.Machine {
+			line += " --machine"
+		}
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(line)))
 	}
-	return restored(ctx, d, f.Project, found.Path)
-}
-
-// newestBackup is project's newest backup in folder, which must be named
-// where named is not "".
-func newestBackup(ctx context.Context, engine spec.EngineBackups, project, folder, named string) (spec.DatabaseBackup, int) {
-	var none spec.DatabaseBackup
-	last, err := engine.Last(ctx, folder)
-	if errors.Is(err, spec.ErrEngineDown) {
-		return none, ending.As(ending.Failed, ui.Die("skein-engine does not answer, and its databases are open to it alone, so nothing is restored: %v", err))
-	}
-	if err != nil {
-		return none, ending.As(ending.Failed, ui.Die("what %s holds could not be read: %v", folder, err))
-	}
-	i := slices.IndexFunc(last, func(b spec.DatabaseBackup) bool { return b.Database == "fleet-"+project })
-	switch {
-	case i < 0:
-		return none, ending.As(ending.Failed, ui.Die("skein-engine does not own %s, so its database is not restored", project))
-	case last[i].Error != "":
-		return none, ending.As(ending.Failed, ui.Die("the backups of %s's database could not be read: %s", project, last[i].Error))
-	case last[i].Path == "":
-		return none, ending.As(ending.Failed, ui.Die("no backup of %s's database is in %s", project, folder))
-	case named != "" && named != last[i].Path:
-		return none, ending.As(ending.Failed, ui.Die("%s is not the newest backup of %s's database any more: read the plan again", named, project))
-	}
-	return last[i], 0
+	return restored(ctx, d, t, found.Path)
 }
 
 // saySince says what the restored database will not hold. A ledger that
@@ -103,15 +94,19 @@ func saySince(ctx context.Context, door spec.EngineLedger, project string, taken
 	con.Info("%s", con.Attn(plural(n, "ledger line", "ledger lines")+" written since it was taken will not be in the restored database; the replaced one is kept beside it"))
 }
 
-// restored has the engine restore project's database from backup, says where
-// the replaced one is, and checks the ledger's chain in the restored one.
-func restored(ctx context.Context, d paths.Dirs, project, backup string) int {
+// restored has the engine restore t from backup, says where the replaced one
+// is, and checks the ledger's chain in a fleet's restored one.
+func restored(ctx context.Context, d paths.Dirs, t restoreTarget, backup string) int {
+	project := t.name
 	kept, err := EngineRestores(d.State).Restore(ctx, project, backup)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("the restore of %s's database did not finish: %v", project, err))
+		return ending.As(ending.Failed, ui.Die("the restore of %s did not finish: %v", t.of, err))
 	}
 	if kept != "" {
 		con.Info("the replaced database is kept at %s", ui.Name(kept))
+	}
+	if project == "" {
+		return ui.End(ui.Done("restored " + t.of))
 	}
 	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), project, "")
 	if err != nil {

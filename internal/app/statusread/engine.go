@@ -9,8 +9,11 @@ package statusread
 import (
 	"context"
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -53,7 +56,7 @@ func ReadEngine(ctx context.Context, handed bool, read func(context.Context) ([]
 	case read == nil:
 		return EngineReading{Unread: "skein-engine did not answer: this skein has no reader of its socket"}
 	}
-	rows, err := within(ctx, read)
+	rows, err := inTime(ctx, read)
 	if err != nil {
 		return EngineReading{Unread: "skein-engine did not answer: " + err.Error()}
 	}
@@ -67,25 +70,110 @@ func ReadEngine(ctx context.Context, handed bool, read func(context.Context) ([]
 	return out
 }
 
-// within is read's answer, or an error once EngineDeadline has passed
-// without one, whether read heeds its context or not.
-func within[T any](ctx context.Context, read func(context.Context) (T, error)) (T, error) {
+// inTime is read's answer, waited for EngineDeadline at most, though read
+// itself never returns.
+func inTime[T any](ctx context.Context, read func(context.Context) (T, error)) (T, error) {
 	ctx, cancel := context.WithTimeout(ctx, EngineDeadline)
 	defer cancel()
 	type answer struct {
 		got T
 		err error
 	}
-	answers := make(chan answer, 1)
+	got := make(chan answer, 1)
 	go func() {
-		got, err := read(ctx)
-		answers <- answer{got, err}
+		v, err := read(ctx)
+		got <- answer{v, err}
 	}()
 	select {
-	case a := <-answers:
+	case a := <-got:
 		return a.got, a.err
 	case <-ctx.Done():
 		var none T
 		return none, fmt.Errorf("no answer within %s", EngineDeadline)
 	}
+}
+
+// GuardRows is where a fleet's guard decisions in skein-engine's rows are
+// read from: those of Project, where it is on the list List gives for
+// skein's state folder State, through the reader Reads gives for it. With no
+// List or no Reads, the rows add nothing.
+type GuardRows struct {
+	State, Project string
+	List           func(state string) spec.FleetList
+	Reads          func(state string) spec.EngineReads
+}
+
+// With is lines, the spool's events from from to to, with the guard
+// decisions only the Engine's rows hold, and why it did not answer, "" when
+// it did or the fleet is not on its list. A list that can't be read adds
+// nothing: the read of the Engine's agent rows says so.
+func (g GuardRows) With(ctx context.Context, from, to time.Time, lines []spec.SpoolEvent) (all []spec.SpoolEvent, unread string) {
+	handed, err := OnList(g.List, g.State, g.Project)
+	if err != nil || g.Reads == nil {
+		return lines, ""
+	}
+	return withEventRows(ctx, handed, lines, func(ctx context.Context) ([]spec.SpoolEvent, error) {
+		return g.Reads(g.State).EventsOfKind(ctx, g.Project, spool.GuardDecision, from, to)
+	})
+}
+
+// In is With for a count that says nothing of an Engine that did not
+// answer, bound to ctx.
+func (g GuardRows) In(ctx context.Context) func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent {
+	return func(from, to time.Time, lines []spec.SpoolEvent) []spec.SpoolEvent {
+		all, _ := g.With(ctx, from, to, lines)
+		return all
+	}
+}
+
+// Between is the spool's events of Project from from to to, in d, with what
+// With adds to them, and what it could not read. err is the spool's.
+func (g GuardRows) Between(ctx context.Context, d paths.Dirs, from, to time.Time) (ev spool.Read, unread []string, err error) {
+	ev, err = spool.Between(d, g.Project, from, to)
+	all, why := g.With(ctx, from, to, ev.Events)
+	if why != "" {
+		unread = []string{why + "; refusals are counted from the spool alone"}
+	}
+	ev.Events = all
+	return ev, unread, err
+}
+
+// OnList is whether the fleet project is on the Engine's list, which list
+// gives for skein's state folder state. A nil list holds no fleet.
+func OnList(list func(state string) spec.FleetList, state, project string) (bool, error) {
+	if list == nil {
+		return false, nil
+	}
+	listed, err := list(state).Read()
+	if err != nil {
+		return false, err
+	}
+	return slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == project }), nil
+}
+
+// withEventRows is lines, the spool's events, with those of the Engine's
+// rows no line holds, by id, oldest first. While the spool has every event
+// a row has, the rows add none; where only a row has one, it is counted
+// once. handed is whether the fleet is on the Engine's list; unread says
+// why the Engine did not answer, and the lines are then all there is.
+func withEventRows(ctx context.Context, handed bool, lines []spec.SpoolEvent, read func(context.Context) ([]spec.SpoolEvent, error)) (all []spec.SpoolEvent, unread string) {
+	if !handed || read == nil {
+		return lines, ""
+	}
+	rows, err := inTime(ctx, read)
+	if err != nil {
+		return lines, "skein-engine's event rows: " + err.Error()
+	}
+	held := make(map[string]bool, len(lines))
+	for _, e := range lines {
+		held[e.ID] = true
+	}
+	all = slices.Clone(lines)
+	for _, e := range rows {
+		if !held[e.ID] {
+			all = append(all, e)
+		}
+	}
+	slices.SortStableFunc(all, func(a, b spec.SpoolEvent) int { return a.TS.Compare(b.TS) })
+	return all, ""
 }

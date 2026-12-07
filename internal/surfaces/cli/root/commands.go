@@ -1033,13 +1033,14 @@ func restoreCmd() *cobra.Command {
 	var o cmd.RestoreOptions
 	c := withApply(&cobra.Command{
 		Use:    names.Restore,
-		Short:  "Restore the fleet's database from its newest backup",
+		Short:  "Restore a database from its newest backup",
 		Hidden: true,
 		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
 keeps the one it replaced beside it. The folder is --from, or [backup] to in
 machine.toml. The plan names the backup, its age and how many ledger lines were
 written since. After the restore the ledger's chain is checked. Only a person
-applies it.
+applies it. --machine restores the machine's own database instead, which holds
+no ledger.
 
   skein {restore} --from ~/backups
   skein {restore} --from ~/backups --apply`),
@@ -1051,6 +1052,7 @@ applies it.
 	}, "Restore it (default: say what would be restored)")
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
+	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
 	return c
 }
 
@@ -1077,7 +1079,10 @@ func engineCmd() *cobra.Command {
 		Args:   cobra.NoArgs,
 	}
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
-	c.AddCommand(engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", cmd.EngineStop))
+	var parkFirst bool
+	stop := engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", func(ctx context.Context, d paths.Dirs) int { return cmd.EngineStop(ctx, d, parkFirst) })
+	stop.Flags().BoolVar(&parkFirst, "park-first", false, "Park each agent idle at its prompt before the Engine stops; one that can't be parked stops nothing")
+	c.AddCommand(stop)
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{

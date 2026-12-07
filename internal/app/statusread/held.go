@@ -30,7 +30,7 @@ func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.Engine
 		return HeldReading{}
 	}
 	queue := open(state)
-	rows, err := within(ctx, func(ctx context.Context) ([]spec.HostQueued, error) {
+	rows, err := inTime(ctx, func(ctx context.Context) ([]spec.HostQueued, error) {
 		return queue.HeldStarts(ctx, project, agentrows.Machine())
 	})
 	if err != nil {
