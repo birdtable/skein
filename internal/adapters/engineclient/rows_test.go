@@ -30,6 +30,7 @@ type rowsKeeper struct {
 	// once they are sent.
 	ledger   []string
 	cut      error
+	events   []spec.EngineEvent
 	recorded []string // each line recorded, "<project> <line>"
 }
 

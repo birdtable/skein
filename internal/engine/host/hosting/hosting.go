@@ -59,3 +59,9 @@ func Apply(ctx context.Context, hands spec.HostHands, given []spec.HostAction) [
 	}
 	return out
 }
+
+// One is Apply over a single action, a spec.HostLoop.
+func One(ctx context.Context, hands spec.HostHands, a spec.HostAction) (string, error) {
+	o := Apply(ctx, hands, []spec.HostAction{a})[0]
+	return o.Did, o.Err
+}

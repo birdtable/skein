@@ -8,8 +8,10 @@
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. Its databases are DuckDB's, so a build without cgo refuses to
-// start. A release carries it beside skein, built with cgo on each system's
+// again. When its own program or the skein beside it is replaced, as an
+// upgrade does, it ends so, not 0, and its login unit starts the new one,
+// whose workers run the new skein. Its databases are
+// DuckDB's, so a build without cgo refuses to start. A release carries it beside skein, built with cgo on each system's
 // own runner (task release-engine); nothing stamps it with the release's
 // version.
 package main
@@ -21,10 +23,12 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"time"
 
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
@@ -43,6 +47,15 @@ const name = spec.EngineProgram
 // busy is the code of a start refused because another skein-engine runs
 // for this user: skein's busy, another run holds what this one needs.
 const busy = 3
+
+// replaced is the code of an engine that ended because its program, or the
+// skein its workers run, was replaced: not 0, since its login unit starts
+// it again only after a failure, and not 1, since nothing failed.
+func replaced() int { return ending.Code(ending.NotReady) }
+
+// errReplaced is the cause of an engine's end when its program, or the
+// skein its workers run, was replaced.
+var errReplaced = errors.New("a program it runs was replaced")
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -65,9 +78,10 @@ func session() []look.SessionOption {
 }
 
 // run is the program: no arguments, skein's folders read from getenv, and
-// what it says written to errw. It answers until ctx ends, and its code is
-// 0 after a clean stop, 1 when it could not start, 2 for an argument and 3
-// when another skein-engine runs for this user.
+// what it says written to errw. It answers until ctx ends, or until its
+// program is replaced, and its code is 0 after a clean stop, 1 when it
+// could not start, 2 for an argument, 3 when another skein-engine runs for
+// this user and 4 when its program or the skein beside it was replaced.
 func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer) int {
 	say := func(format string, a ...any) {
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
@@ -95,6 +109,15 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	skein := beside(exe) // a worker's end says it, where none is there
+	ctx, end := context.WithCancelCause(ctx)
+	defer end(nil)
+	var runs []osmachine.Started
+	for _, p := range []string{exe, skein} {
+		if r, err := osmachine.Running(p); err == nil { // one not there, as skein after go install of the engine alone, is not watched
+			runs = append(runs, r)
+		}
+	}
+	go whenReplaced(ctx, runs, end)
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(d.State),
@@ -105,7 +128,12 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Say:       say,
 		Schedule:  backupSchedule(d),
 	}
-	switch err := process.Run(ctx, c); {
+	err = process.Run(ctx, c)
+	if why := context.Cause(ctx); errors.Is(why, errReplaced) {
+		say("%v: it ends, and its login unit starts the new one", why)
+		return replaced()
+	}
+	switch {
 	case errors.Is(err, process.ErrRunning):
 		say("%v", err)
 		return busy
@@ -115,4 +143,25 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	}
 	say("stopped")
 	return 0
+}
+
+// whenReplaced ends ctx, with errReplaced naming how, once one of runs is
+// another file than the one read as the engine started, read at each
+// matching of the workers to the fleets.
+func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.CancelCauseFunc) {
+	tick := time.NewTicker(workersEvery)
+	defer tick.Stop()
+	for {
+		select {
+		case <-ctx.Done():
+			return
+		case <-tick.C:
+		}
+		for _, r := range runs {
+			if why := r.Changed(); why != "" {
+				end(fmt.Errorf("%w: %s", errReplaced, why))
+				return
+			}
+		}
+	}
 }

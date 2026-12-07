@@ -1,7 +1,8 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it
 // asks "are you up", asks the engine to own a fleet and to let one go,
 // sends a fleet's rows, its Orchestrator, an agent's state and its sign of
-// life, counts its agents' sends and keeps their CI waits (kept.go), each
+// life, sends its events (events.go), counts its agents' sends and keeps
+// their CI waits (kept.go), each
 // one request of kernel/spec's messages, carrying the contract
 // version, and waits for the socket after a start. It dials through a
 // LocalDialer. A socket nothing listens on is spec.ErrEngineDown; an
@@ -21,9 +22,11 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -229,7 +232,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath, spec.EngineLedgerPath:
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath, spec.EngineLedgerPath:
 		return true
 	}
 	return false
@@ -245,10 +248,11 @@ func (c Client) dialErr(err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", c.Addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's.
+// contract refuses an answer of another contract than this binary's, as the
+// engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.ContractVersion {
-		return fmt.Errorf("skein-engine speaks contract %d, and this skein speaks %d: run the skein-engine beside this skein", got, spec.ContractVersion)
+		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(got)))
 	}
 	return nil
 }
