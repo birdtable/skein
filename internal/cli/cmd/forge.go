@@ -26,7 +26,7 @@ func Forge(o ForgeOptions) int {
 		_, _ = fmt.Fprintf(errOut, "skein: this call of the forge is not counted: %s unread\n", unread) //nolint:errcheck // a stderr that fails has no one to tell
 		who = forgecalls.Caller{}
 	}
-	code, err := forgecalls.Run(context.Background(), forgecalls.Deps{Dirs: d, Events: engineEvents(d.State), CLI: spec.Wired.ForgeCLI(), Warn: errOut, Open: openIndex, Rule: forgecalls.RuleOf(thisMachineConfig(d))}, who, o.Args) //nolint:forbidigo // the command has no context of its own, as status's read (#3455); go-proc forwards an interrupt to the program
+	code, err := forgecalls.Run(context.Background(), forgecalls.Deps{Dirs: d, Events: engineEvents(d.State), CLI: spec.Wired.ForgeCLI(), Warn: errOut, Calls: forgecalls.Wired(d), Rule: forgecalls.RuleOf(thisMachineConfig(d))}, who, o.Args) //nolint:forbidigo // the command has no context of its own, as status's read (#3455); go-proc forwards an interrupt to the program
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "skein: %v\n", err) //nolint:errcheck // a stderr that fails has no one to tell
 	}

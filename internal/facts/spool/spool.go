@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -358,6 +359,22 @@ func Parse(line []byte) (Event, error) {
 // Between reads project's events from from to to, inclusive, from each
 // day's file, plain or compressed. A missing day is an empty one.
 func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
+	return between(d, project, nil, from, to)
+}
+
+// BetweenOfKind is Between of the lines of kind alone: a line whose bytes
+// do not hold the kind as the spool writes it is passed over before it is
+// decoded, so a read of one kind over a busy day does not decode the rest.
+// The events are still to be checked by their Kind: the bytes can be in
+// another key's value. The lines passed over are not counted as torn or
+// later.
+func BetweenOfKind(d paths.Dirs, project, kind string, from, to time.Time) (Read, error) {
+	mark := []byte(`"kind":` + strconv.Quote(kind))
+	return between(d, project, func(line []byte) bool { return bytes.Contains(line, mark) }, from, to)
+}
+
+// between is Between of the lines keep takes, every line where keep is nil.
+func between(d paths.Dirs, project string, keep func([]byte) bool, from, to time.Time) (Read, error) {
 	dir, err := Dir(d, project)
 	if err != nil {
 		return Read{}, err
@@ -365,7 +382,7 @@ func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
 	var r Read
 	for d := from.UTC().Truncate(24 * time.Hour); !d.After(to.UTC()); d = d.Add(24 * time.Hour) {
 		path := Day(dir, d)
-		if err := readFile(&r, path, from, to); err != nil {
+		if err := readFile(&r, path, keep, from, to); err != nil {
 			r.Unread = append(r.Unread, filepath.Base(path)+": "+err.Error())
 		}
 	}
@@ -374,8 +391,8 @@ func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
 }
 
 // readFile adds the events of the day's file at path, plain or compressed,
-// to r; a day with neither is empty.
-func readFile(r *Read, path string, from, to time.Time) error {
+// those of the lines keep takes, to r; a day with neither is empty.
+func readFile(r *Read, path string, keep func([]byte) bool, from, to time.Time) error {
 	f, err := os.Open(path) //nolint:gosec // skein's own state folder
 	if errors.Is(err, fs.ErrNotExist) {
 		f, err = os.Open(path + ".gz") //nolint:gosec // the same day, closed and compressed
@@ -388,24 +405,25 @@ func readFile(r *Read, path string, from, to time.Time) error {
 			if gerr != nil {
 				return gerr
 			}
-			return scan(r, gz, from, to)
+			return scan(r, gz, keep, from, to)
 		}
 	}
 	if err != nil {
 		return err
 	}
 	defer f.Close() //nolint:errcheck // read only
-	return scan(r, f, from, to)
+	return scan(r, f, keep, from, to)
 }
 
-// scan adds in's events between from and to to r, counting the torn lines
-// and those of a later schema.
-func scan(r *Read, in io.Reader, from, to time.Time) error {
+// scan adds in's events between from and to to r, of the lines keep takes
+// (every one where it is nil), counting the torn lines and those of a later
+// schema.
+func scan(r *Read, in io.Reader, keep func([]byte) bool, from, to time.Time) error {
 	s := bufio.NewScanner(in)
 	s.Buffer(make([]byte, 0, 64<<10), MaxLine*2)
 	for s.Scan() {
 		line := bytes.TrimSpace(s.Bytes())
-		if len(line) == 0 {
+		if len(line) == 0 || (keep != nil && !keep(line)) {
 			continue
 		}
 		e, err := Parse(line)
