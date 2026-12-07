@@ -2,6 +2,7 @@ package factfeed
 
 import (
 	"bytes"
+	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -197,5 +198,50 @@ func TestASweepAloneReachesEveryFleet(t *testing.T) {
 		if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
 			t.Errorf("a file the sweep did not see still resumes (%v, %v)", ok, err)
 		}
+	}
+}
+
+// notOwned is rows of an engine that keeps acme and not tidy.
+type notOwned struct{ *factfake.FactRows }
+
+func (r notOwned) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (transcriptfact.Held, bool, error) {
+	if project == "tidy" {
+		return transcriptfact.Held{}, false, spec.ErrEngineNotOwned
+	}
+	return r.FactRows.FactsHeld(ctx, project, id, read)
+}
+
+func (r notOwned) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	if project == "tidy" {
+		return spec.FactRound{}, spec.ErrEngineNotOwned
+	}
+	return r.FactRows.PutFacts(ctx, project, notes, sweeps)
+}
+
+// A parser names a file with no machine: the feeder puts it as read on its
+// own, and it resumes by the parser's name of it. A fleet the engine does
+// not keep is passed over, by a resume and by a flush, which stores its
+// files nowhere and fails nothing.
+//
+// What it costs when this fails: every transcript is refused for naming
+// no machine and read from its start, or one fleet the engine has not
+// taken stops every other's.
+func TestAFileIsReadOnTheFeedersMachineAndAnUnkeptFleetIsPassedOver(t *testing.T) {
+	t.Parallel()
+	rows := notOwned{&factfake.FactRows{}}
+	f := feeder(t, rows, PutCap, sessions())
+	head := bytes.Repeat([]byte("{}\n"), 400)
+	acme := transcriptfact.Named("", "/h/.claude/projects/a/s1.jsonl", int64(len(head)), head)
+	tidy := transcriptfact.Named("", "/h/.claude/projects/b/s2.jsonl", int64(len(head)), head)
+	f.Note(acme, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("a"), said("s1", 0))
+	f.Note(tidy, "/h/.claude/projects/b/s2.jsonl", 0, 100, []byte("t"), said("s2", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatalf("a flush with a fleet the engine does not keep: %v", err)
+	}
+	if held, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), acme); err != nil || !ok || held.Offset != 100 {
+		t.Errorf("a file named with no machine resumes at %d (%v, %v), want 100", held.Offset, ok, err)
+	}
+	if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), tidy); err != nil || ok {
+		t.Errorf("a file of a fleet the engine does not keep resumes (%v, %v)", ok, err)
 	}
 }
