@@ -29,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -53,6 +54,8 @@ func TestMain(m *testing.M) {
 	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
+	phase.Wire()                         // and the phase and run logs the view's reader asks for
+	runlog.Wire(gitread.DefaultBranch{}) // (wire_phase.go, wire_runlog.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other (#3475)
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
