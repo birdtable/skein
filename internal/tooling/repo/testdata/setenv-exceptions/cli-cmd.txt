@@ -120,7 +120,6 @@ launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by #3875, #3939, 
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by #3875, #3939, #3949
 launchd_test.go TestARunningWatchWithAnOldRefusalIsLeftAlone PATH: held by #3875, #3939, #3949
-launchd_test.go TestSetupInstallsTheViewsLaunchdAgentOnLoopback XDG_CONFIG_HOME: held by #3875, #3939, #3949
 menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
 menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
 park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939, #3949

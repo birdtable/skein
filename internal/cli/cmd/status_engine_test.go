@@ -137,6 +137,10 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 	}
 }
 
+func (e engineReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, e.err
+}
+
 // The morning report counts a refusal only skein-engine's rows hold.
 //
 // What it costs when this fails: the report of a night says nothing was

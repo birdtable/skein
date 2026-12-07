@@ -15,14 +15,8 @@ import (
 // Encode. Each store fails open (R9): a binding or a line that can't be
 // written is dropped, and the brief is still given.
 func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
-	data := map[string]any{"source": ev.Source, "transcript": ev.Transcript}
+	data := d.startData(ev)
 	d.bind(ev, data)
-	if ev.Model != "" {
-		data["model"] = ev.Model
-	}
-	if d.Env.Config != "" {
-		data["config"] = d.Env.Config
-	}
 	var p *Project
 	perr := errNoLoad
 	if d.Load != nil {
@@ -42,6 +36,27 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	r.Watch = d.watched()
 	r.Path = d.shimPath()
 	return r
+}
+
+// startData is what a start's event says from the event and the session's
+// environment alone.
+func (d Deps) startData(ev spec.Event) map[string]any {
+	data := map[string]any{"source": ev.Source, "transcript": ev.Transcript}
+	if ev.Model != "" {
+		data["model"] = ev.Model
+	}
+	if d.Env.Config != "" {
+		data["config"] = d.Env.Config
+	}
+	return data
+}
+
+// StartEvent is the event of the start ev for the entry beside the start's
+// own, which runs at the same time: it writes no binding, and takes its
+// stamps from the environment rather than a binding half written. It says
+// nothing of what the start bound or of holding the machine awake.
+func StartEvent(ev spec.Event, d Deps) spool.Event {
+	return line(ev, spool.SessionStart, d.startData(ev), stamps{run: d.runID(ev, d.Env.Run), config: d.Env.Config}, d)
 }
 
 // shimPath is the folder the forge program's shim is in for the session's

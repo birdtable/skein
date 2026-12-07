@@ -83,20 +83,20 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 	}
 }
 
-// A question the engine says is not its own is the hook's: it records and
-// guards as it does with no engine.
+// A question the engine says is not its own is refused: the hook neither
+// guards nor records it.
 //
-// What it costs when this fails: with skein up, every tool call of a fleet
-// the engine does not own, or at an entry it does not answer, is refused.
-func TestAQuestionThatIsNotTheEnginesIsTheHooks(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
-	x := newFixture(t, "builder-2", "paused")
+// What it costs when this fails: a rule the hook still holds lets a call
+// through, or refuses it, with the engine's record saying nothing.
+func TestAQuestionTheEngineDoesNotAnswerIsRefused(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "building")
 	x.d.Engine = &asked{err: spec.ErrEngineNotAsked}
-	x.run(EvPreToolUse, GuardGate, bash("git push origin HEAD"))
-	if said := x.out.String() + x.err.String(); strings.Contains(said, "skein is not up") || !strings.Contains(said, `"deny"`) {
-		t.Errorf("%q, want the gate's own refusal", said)
+	x.run(EvPreToolUse, GuardGate, bash("ls"))
+	if said := x.out.String() + x.err.String(); !strings.Contains(said, "gave no answer") {
+		t.Errorf("%q, want the call refused", said)
 	}
-	if len(x.events) == 0 {
-		t.Error("the hook recorded nothing")
+	if len(x.events) != 0 {
+		t.Errorf("the hook recorded %v", x.kinds())
 	}
 }
 
@@ -143,6 +143,7 @@ func TestWhatIsNeverPutToTheEngine(t *testing.T) { //nolint:paralleltest // seri
 	e := &asked{}
 	x.d.Engine = e
 	x.run(EvSessionStart, "", `{"session_id":"s1"}`)
+	x.run(EvFileChanged, "", `{"session_id":"s1","file_path":"x"}`)
 	x.d.Env = Env{}
 	x.run(EvPreToolUse, GuardGate, bash("ls"))
 	if len(e.asks) != 0 {

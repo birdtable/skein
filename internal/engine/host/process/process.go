@@ -62,8 +62,11 @@ type Config struct {
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
-	// answers itself.
+	// refuses its tool call.
 	Decide Decide
+	// Registered is whether this machine has set the fleet up, which has a
+	// database made for it on its first question; nil has none registered.
+	Registered func(fleet string) (bool, error)
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
@@ -107,7 +110,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
-	fl.decide, fl.host = c.Decide, c.Machine
+	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err

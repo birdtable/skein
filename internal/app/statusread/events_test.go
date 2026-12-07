@@ -70,3 +70,45 @@ func TestEventsAreTheSpoolsWithTheRowsBeside(t *testing.T) {
 		t.Errorf("the rows were asked for %q", kinds)
 	}
 }
+
+// A read of one kind takes the lines of that kind alone where KindLines is
+// set, so a busy day's other lines are not decoded, with the rows of the
+// kind beside them; a read of every kind, and Between, take every line.
+//
+// What it costs when this fails: the forge shim and the hook's focus read
+// decode a whole day's spool on every call, or read only one kind's lines
+// where they asked for every kind.
+func TestAReadOfOneKindTakesThatKindsLinesAlone(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 1, 2, 15, 0, 0, 0, time.UTC)
+	every, oneKind, row := spec.SpoolEvent{ID: "every", TS: at}, spec.SpoolEvent{ID: "kind", TS: at}, spec.SpoolEvent{ID: "row", TS: at.Add(time.Second)}
+	var kinds, linesOf []string
+	read := rowed{events: []spec.SpoolEvent{row}, kinds: &kinds}
+	s := Events{
+		Lines: spooled{every},
+		KindLines: func(kind string) spec.EventSource {
+			linesOf = append(linesOf, kind)
+			return spooled{oneKind}
+		},
+		List:  func(string) spec.FleetList { return listed{{Name: "acme"}} },
+		Reads: func(string) spec.EngineReads { return read },
+	}
+	ids := func(rd spec.SpoolRead) (out []string) {
+		for _, e := range rd.Events {
+			out = append(out, e.ID)
+		}
+		return out
+	}
+	if rd, err := s.OfKind("acme", "forge.call", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"kind", "row"}) {
+		t.Errorf("one kind: %v %v, want its lines and its rows", ids(rd), err)
+	}
+	if rd, err := s.OfKind("acme", "", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"every", "row"}) {
+		t.Errorf("every kind: %v %v, want every line", ids(rd), err)
+	}
+	if rd, err := s.Between("acme", at.Add(-time.Hour), at); err != nil || !slices.Equal(ids(rd), []string{"every", "row"}) {
+		t.Errorf("Between: %v %v, want every line", ids(rd), err)
+	}
+	if !slices.Equal(linesOf, []string{"forge.call"}) {
+		t.Errorf("KindLines asked for %v, want forge.call once", linesOf)
+	}
+}

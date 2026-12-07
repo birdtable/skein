@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor --edges` counts the calls to outside programs that skein-engine's database for the machine holds as well as the record on disk, each call once, however many there are. Where that database is there and skein-engine does not answer, doctor says so as something it could not read.
+time: 2026-12-07T16:33:00+01:00

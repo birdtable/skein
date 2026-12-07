@@ -96,3 +96,28 @@ func TestARosterWithNoOperatorChannelIsWarnedOnce(t *testing.T) {
 		t.Errorf("no agents: %q", got)
 	}
 }
+
+// A roster with agents is warned once where machine.toml sets ntfy and the
+// roster has no route; with a route, with no ntfy or with no agents,
+// nothing is said.
+//
+// What it costs when this fails: a person who set a channel waits for
+// notices that no route sends, and nothing says why.
+func TestAChannelWithNoRouteIsWarnedOnce(t *testing.T) {
+	t.Parallel()
+	agents := []Agent{member("hub", "", "", ""), member("b", "hub", "", "")}
+	const ntfy = "https://box.example.com/skein"
+	if got := NoRoute(agents, ntfy, false); len(got) != 1 || !strings.Contains(got[0], "nothing is sent") {
+		t.Errorf("no route: %q", got)
+	}
+	for _, c := range []struct {
+		name   string
+		agents []Agent
+		ntfy   string
+		routed bool
+	}{{"a route", agents, ntfy, true}, {"no ntfy", agents, "", false}, {"no agents", nil, ntfy, false}} {
+		if got := NoRoute(c.agents, c.ntfy, c.routed); len(got) != 0 {
+			t.Errorf("%s: %q", c.name, got)
+		}
+	}
+}

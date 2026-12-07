@@ -31,7 +31,9 @@ func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
 	return s.jobs[label], s.stateErr
 }
 
-func (svc) UnitPath(skein, _ string, _ ...string) string { return filepath.Dir(skein) + ":/usr/bin" }
+func (svc) UnitPath(skein, path string, _ ...string) string {
+	return filepath.Dir(skein) + ":" + path + ":/usr/bin"
+}
 
 // list is a FleetList that holds fleets.
 type list struct {
@@ -51,10 +53,10 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	t.Parallel()
 	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
 	off := spec.ServiceRestart{Off: true}
-	path, u, err := Unit(h, "/s/skein", "/opt/b/skein", "/usr/local/bin/skein-engine", map[string]string{"HOME": "/h"}, off)
+	path, u, err := Unit(h, "/s/skein", Programs{Skein: "/opt/b/skein", Engine: "/usr/local/bin/skein-engine", GitFolder: "/opt/g/bin"}, map[string]string{"HOME": "/h"}, off)
 	if err != nil || path != "/h/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
 		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || u.Args == nil || len(u.Args) != 0 || u.Skein != "/usr/local/bin/skein-engine" ||
-		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/usr/bin" || u.Restart != off {
+		u.Env["PATH"] != filepath.Dir("/opt/b/skein")+":/opt/g/bin:/usr/bin" || u.Restart != off {
 		t.Errorf("Unit = %s, %+v, %v", path, u, err)
 	}
 	for skein, want := range map[string]string{
@@ -66,7 +68,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 			t.Errorf("Beside(%s) = %s, want %s", skein, got, want)
 		}
 	}
-	if _, _, err := Unit(h, "", "/usr/local/bin/skein", "/usr/local/bin/skein-engine", nil, spec.ServiceRestart{}); err == nil {
+	if _, _, err := Unit(h, "", Programs{Skein: "/usr/local/bin/skein", Engine: "/usr/local/bin/skein-engine"}, nil, spec.ServiceRestart{}); err == nil {
 		t.Error("a unit with no state folder to log in")
 	}
 	if got, err := OldProjects(h, "dev.skein.view"); err != nil || !slices.Equal(got, []string{"acme", "tidy"}) {
@@ -176,5 +178,22 @@ func TestTheEnginesProgramIsThereOnlyWhenItRuns(t *testing.T) {
 	}
 	if _, err := ProgramAt(p, nil); err == nil || errors.Is(err, ErrNoProgram) || !strings.Contains(err.Error(), "could not be read") {
 		t.Errorf("unread: %v", err)
+	}
+}
+
+// git's folder is the first absolute folder of a PATH with a git that runs.
+//
+// What it costs when this fails: the Engine runs a git the shell that wrote
+// its unit does not.
+func TestTheFirstFolderWithAGitThatRunsIsGits(t *testing.T) {
+	t.Parallel()
+	one, two := "/opt/one/bin", "/opt/two/bin"
+	runs := func(p string) bool { return p == filepath.Join(two, "git") || p == "git" }
+	path := strings.Join([]string{".", one, two, "/usr/bin"}, string(filepath.ListSeparator))
+	if got := GitFolder(path, runs); got != two {
+		t.Errorf("GitFolder = %q, want %q", got, two)
+	}
+	if got := GitFolder(one, runs) + GitFolder(path, nil); got != "" {
+		t.Errorf("no git that runs, and nothing to ask: %q", got)
 	}
 }

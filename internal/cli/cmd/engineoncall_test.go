@@ -60,6 +60,10 @@ func TestAWorkerOnCallAnswersAndMakesNoRound(t *testing.T) { //nolint:parallelte
 	}
 	cmds := &oneCommand{cmds: []spec.EngineCommand{{ID: "c1", Command: names.Start, Args: map[string]string{"agent": "hub"}, Plan: "not this plan"}}}
 	swap(t, &EngineCommands, func(string) spec.EngineCommands { return cmds })
+	// the worker marks the process one (serving) for good: a test after
+	// this one in the process would keep its round lock through a hand-off,
+	// and its own worker wait on it
+	t.Cleanup(func() { serving.Store(false) })
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 	out, code := capture(t, func() int { return EngineOnCall(ctx, envDirs(t), EngineWorkerOptions{Fleet: file, OnCall: true}) })

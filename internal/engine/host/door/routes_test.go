@@ -30,6 +30,9 @@ type keeper struct {
 	calls  int
 	rows   fleetRows
 	onCall []spec.Fleet // each fleet put on call, in order
+	// opened is each fleet opened by name to write, made where it had no
+	// database.
+	opened []string
 }
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
@@ -87,6 +90,7 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 		if !write {
 			return nil, nil
 		}
+		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
 	return k.Rows(fleet)
@@ -309,7 +313,17 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 	}
 }
 
+func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}
+
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }
+
+func (*fleetRows) MachineEventSums(context.Context, string, time.Time, time.Time) ([]spec.EventSum, error) {
+	return nil, nil
+}
 
 func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
 	for _, e := range events {

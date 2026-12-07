@@ -133,9 +133,13 @@ const (
 	Linger = 5 * time.Second
 )
 
+// Handed is the listeners launchd handed a view it started on its socket,
+// named here so a caller passes them on without go-socket of its own.
+type Handed = []*listen.Listener
+
 // Activated is the view's listeners when launchd started it on its socket,
 // and nil when it did not, as from a person's skein view.
-func Activated() ([]*listen.Listener, error) {
+func Activated() (Handed, error) {
 	ls, err := listen.Activated(SocketName)
 	if errors.Is(err, listen.ErrNotActivated) {
 		return nil, nil

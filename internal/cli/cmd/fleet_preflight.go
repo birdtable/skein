@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/view/read"
 )
 
-// inbound is plan.Bypassing, plan.Inbound and plan.NoChannel for fl as read: the mode each
+// inbound is plan.Bypassing, plan.Inbound, plan.NoChannel and plan.NoRoute for fl as read: the mode each
 // adopted parent runs in is read off its own transcript, since nothing of
 // skein's set it.
 func (fl *crew) inbound() []string {
@@ -34,7 +34,7 @@ func (fl *crew) inbound() []string {
 		}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
-	return append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...)
+	return append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed())...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's

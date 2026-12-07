@@ -29,13 +29,13 @@ func Stamp(paths ...string) string {
 	return s.String()
 }
 
-// waitPath is the agent's wait file, beside its inbox.
+// waitPath is the agent's wait file, in its folder.
 func waitPath(d paths.Dirs, project, agent string) (string, error) {
-	p, err := Path(d, project, agent)
+	dir, err := folder(d, project, agent)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(p), "wait"), nil
+	return filepath.Join(dir, "wait"), nil
 }
 
 // ClaimWait names who the agent's one wait is now.
