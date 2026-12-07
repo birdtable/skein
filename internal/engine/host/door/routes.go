@@ -25,7 +25,8 @@ const (
 	LetGoPath  = spec.EngineLetGoPath
 )
 
-// maxBody is the most bytes a request's body may hold: a name and a path.
+// maxBody is the most bytes a request's body may hold, a name and a path,
+// but for an event's (events.go).
 const maxBody = 64 << 10
 
 // The refusals a Keeper gives, each with its status: a request that is not
@@ -52,9 +53,9 @@ type Keeper interface {
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
 // FleetsPath, POST OwnPath and LetGoPath, the writes and the read of a
-// fleet's rows (rows.go, kept.go), the count of a send (kept.go), the
-// Command call (commands.go) and a hook's question (hookask.go). Any other
-// call is refused.
+// fleet's rows (rows.go, kept.go), the write of its events (events.go),
+// the count of a send (kept.go), the Command call (commands.go) and a
+// hook's question (hookask.go). Any other call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -93,7 +94,7 @@ func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
 	return readUpTo(w, r, maxBody, m, contract)
 }
 
-// readUpTo is read of a body that may hold limit bytes.
+// readUpTo is read of a body of at most limit bytes.
 func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contract *int) bool {
 	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
