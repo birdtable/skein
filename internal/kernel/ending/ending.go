@@ -6,6 +6,7 @@
 package ending
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -35,7 +36,9 @@ const (
 //	4  not ready: something must be read or set up first
 //	5  refused: a guardrail held, or what was asked for is not on this
 //	   machine
-//	6  declined: the person said no at a prompt
+//	6  declined: no skein command ends on it (--apply is the yes, and a no
+//	   at "Apply?" ends as its dry run did); go-console's session needs
+//	   the kind
 func Kinds() []exit.Kind {
 	return []exit.Kind{
 		{Name: Done, Word: Done, Code: 0},
@@ -107,17 +110,23 @@ func Meaning(kind string) string {
 	case Refused:
 		return "a guardrail held, or what was asked for is not this run's to do"
 	case Declined:
-		return "the person said no at a prompt"
+		return "no skein command ends on it: go-console's session needs the kind"
 	}
 	return ""
 }
 
-// Summary is the table on one line, as skein's help prints it: each code
+// Ends is the kinds a skein command ends on, in the table's order: Kinds
+// without declined, which only go-console's session needs.
+func Ends() []exit.Kind {
+	return slices.DeleteFunc(Kinds(), func(k exit.Kind) bool { return k.Name == Declined })
+}
+
+// Summary is the codes on one line, as skein's help prints it: each code
 // with the words that end on it, "0 done, needs you, stopped at; 1 failed; ...".
 func Summary() string {
 	var parts []string
 	last := -1
-	for _, k := range Kinds() {
+	for _, k := range Ends() {
 		if k.Code == last {
 			parts[len(parts)-1] += ", " + k.Word
 			continue

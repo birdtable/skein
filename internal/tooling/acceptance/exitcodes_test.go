@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -17,8 +16,7 @@ import (
 // person included; 1 for a check that does not pass; 2 for a command line
 // misread; 3 while another run holds the watch; 4 for a roster that won't
 // load; 5 for a guard that held. The numbers are written out here on purpose:
-// a script reads the number, not the name. 6, declined, is in the table and
-// no command ends on it: a no at "Apply?" ends as its dry run did.
+// a script reads the number, not the name.
 //
 // What it costs when this fails: a script or an agent takes a refusal for a
 // busy machine and tries again, or takes a failure for done.
@@ -60,8 +58,4 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 
 	env["SKEIN_AGENT"] = "builder"
 	expect("5, refused", 5, "a person's to give", "up", "--past-limit")
-
-	if got := ending.Code(ending.Declined); got != 6 {
-		t.Errorf("6, declined: the table gives %d", got)
-	}
 }
