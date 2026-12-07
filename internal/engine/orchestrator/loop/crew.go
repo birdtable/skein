@@ -3,6 +3,7 @@ package loop
 import (
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -48,6 +49,9 @@ type Crew struct {
 	// command makes asks again.
 	PastLimit bool
 	Account   string
+	// Rows sends the agents' state to skein-engine each round, the Engine's
+	// worker's crew's; nil sends none.
+	Rows *agentrows.Sender
 	// Now is the clock, set at open: the guards, plans, folders, watch and
 	// park read it.
 	Now func() time.Time

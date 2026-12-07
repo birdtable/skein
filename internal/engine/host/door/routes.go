@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -45,8 +46,8 @@ type Keeper interface {
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
-// FleetsPath, POST OwnPath and LetGoPath, and the writes of a fleet's rows
-// (rows.go). Any other call is refused.
+// FleetsPath, POST OwnPath and LetGoPath, the writes of a fleet's rows
+// (rows.go) and the Command call (commands.go). Any other call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -70,6 +71,7 @@ func Handler(k Keeper) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	commandRoutes(mux, k, newCommands(time.Now))
 	return mux
 }
 
