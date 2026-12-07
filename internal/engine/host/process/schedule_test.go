@@ -5,8 +5,11 @@ import (
 	"errors"
 	"io"
 	"slices"
+	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // dated backs up by saying so, with each database's newest backup as the
@@ -56,5 +59,28 @@ func TestAScheduledRoundBacksUpOnlyWhatIsDue(t *testing.T) {
 	}
 	if got, want := round(retryAfter), []string{"machine", "fleet-ahead", "fleet-old"}; !slices.Equal(got, want) {
 		t.Errorf("after the retry pause the round backed up %v, want %v", got, want)
+	}
+}
+
+// With a folder and no interval, the schedule's rounds back up nothing, not
+// even a database that has no backup.
+//
+// What it costs when this fails: a machine whose owner set no schedule gets
+// files written on it.
+func TestNoIntervalBacksUpNothing(t *testing.T) {
+	t.Parallel()
+	o := &opened{}
+	f := backed(t, o, dated{o: o}, "acme")
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	reads := 0
+	f.scheduled(ctx, Config{Tick: time.Millisecond, Schedule: func() (spec.BackupSchedule, error) {
+		if reads++; reads == 3 {
+			cancel()
+		}
+		return spec.BackupSchedule{To: "/b", Keep: 7}, nil
+	}}, time.Now)
+	if said := o.said(); slices.ContainsFunc(said, func(s string) bool { return strings.HasPrefix(s, "copy ") }) {
+		t.Errorf("with no interval a round backed up: %v", said)
 	}
 }

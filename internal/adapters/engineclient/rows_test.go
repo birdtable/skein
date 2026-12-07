@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -12,9 +13,11 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	noticefake "github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
@@ -23,11 +26,13 @@ import (
 type rowsKeeper struct {
 	kepttest.Kept
 	heldRows
-	fake.Queue // the fleet's queue; the tests call it one at a time
-	mu         sync.Mutex
-	rows       map[string]spec.AgentState
-	orch       []spec.Orchestrator
-	fake.Given // what acme was last given; the test calls it one at a time
+	*noticefake.Notices
+	fake.Queue        // the fleet's queue; the tests call it one at a time
+	factfake.FactRows // the fleet's facts
+	mu                sync.Mutex
+	rows              map[string]spec.AgentState
+	orch              []spec.Orchestrator
+	fake.Given        // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
@@ -102,6 +107,11 @@ func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return ni
 func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
 func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
 
+// OnCall puts no fleet on call: this engine answers only for what it owns.
+func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
+	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
+}
+
 func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
@@ -140,9 +150,39 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 	return nil
 }
 
-func (k *rowsKeeper) EventsOfKind(_ context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+// manyRows is how many rows of 4 KiB the kind "many" holds, a hundred to a
+// page: together, more than a client reads of one answer.
+const manyRows = 600
+
+func (k *rowsKeeper) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	out, _, err := k.EventPage(ctx, project, kind, from, to, nil)
+	return out, err
+}
+
+func (k *rowsKeeper) EventPage(_ context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	if kind == "many" {
+		next := 0
+		if after != nil {
+			n, err := strconv.Atoi(after.ID)
+			if err != nil || !after.At.Equal(from) {
+				return nil, false, fmt.Errorf("a cursor of no row: %+v", *after)
+			}
+			next = n + 1
+		}
+		var page []spec.SpoolEvent
+		for ; next < manyRows && len(page) < 100; next++ {
+			page = append(page, spec.SpoolEvent{ID: strconv.Itoa(next), TS: from, Project: project, Kind: kind,
+				Data: map[string]any{"text": strings.Repeat("x", 4<<10)}})
+		}
+		return page, next < manyRows, nil
+	}
 	return []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: from, Project: project, Agent: "hub", Kind: kind, Src: "hook",
-		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, nil
+		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, false, nil
+}
+
+// LastHooks echoes what was asked in the row it answers with.
+func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -275,6 +315,10 @@ func TestTheClientReadsAFleetsEventsOfAKind(t *testing.T) {
 	if err != nil || len(got) != 1 || got[0].Kind != "guard.decision" || got[0].Project != "acme" || !got[0].TS.Equal(from) ||
 		got[0].Str("asked") != "2026-12-07T10:00:00Z" {
 		t.Errorf("EventsOfKind: %+v %v, want the row the keeper holds of the kind and span asked", got, err)
+	}
+	many, err := c.EventsOfKind(t.Context(), "acme", "many", from, from.Add(time.Hour))
+	if err != nil || len(many) != manyRows || many[manyRows-1].ID != strconv.Itoa(manyRows-1) {
+		t.Errorf("EventsOfKind past one answer: %d rows %v, want all %d", len(many), err, manyRows)
 	}
 	if _, err := c.EventsOfKind(t.Context(), "other", "guard.decision", from, from); !errors.Is(err, spec.ErrEngineNotOwned) {
 		t.Errorf("EventsOfKind of a fleet not owned: %v, want ErrEngineNotOwned", err)

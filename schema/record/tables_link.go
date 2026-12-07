@@ -4,13 +4,17 @@ package record
 // its machines: each machine that holds its agents and how it is reached
 // (fleet_hosts), each message for an agent until it is delivered
 // (deliveries), both the Orchestrator's, and what a Host holds for the
-// Orchestrator until the link is back (outbox), the Host's. Each is a live
+// Orchestrator until the link is back (outbox) and for an agent on its own
+// machine until its session takes it (inbox), the Host's. Each is a live
 // table of the fleet's database, written over as it changes.
 
-// Their column defaults: a delivery's tries.
-var linkZero = "0" //nolint:gochecknoglobals // a column default, which the table takes by its address
+// Their column defaults: a delivery's tries, and a note that is not quiet.
+var (
+	linkZero = "0" //nolint:gochecknoglobals // a column default, which the table takes by its address
+	linkOff  = "0" //nolint:gochecknoglobals // a column default, which the table takes by its address
+)
 
-// init registers fleet_hosts, deliveries and outbox, as registry.go asks of
+// init registers fleet_hosts, deliveries, outbox and inbox, as registry.go asks of
 // each table's file. Their column names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -54,6 +58,25 @@ func init() {
 			{Name: "thread", Type: Text, Nullable: true, Note: "a work item"},
 			{Name: "ticket", Type: Text, Nullable: true, Note: "the ticket a later note on it replaces this one by"},
 			{Name: "at", Type: Time, Note: "when it was sent, which orders the outbox"},
+		},
+	})
+	Register(Table{
+		Name: "inbox", Kind: Live, PrimaryKey: []string{"project", "machine", "agent", "id"},
+		Note: "one note a Host holds for an agent on its machine, until the agent's session has taken it; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "machine", Type: Text, Note: "the machine whose Host keeps it"},
+			{Name: "agent", Type: Text, Note: "the receiving agent"},
+			{Name: "id", Type: Text, Note: "the note's id"},
+			{Name: "from_agent", Type: Text, Note: "who sent it, or skein for its own notes"},
+			{Name: "text", Type: Text, Note: "the whole note; a long one is cut to a pointer as it is delivered"},
+			{Name: "quiet", Type: Bool, Default: &linkOff, Note: "told with the notes that wake the agent, and waking nothing itself"},
+			{Name: "ticket", Type: Text, Nullable: true, Note: "the ticket it is about"},
+			{Name: "seen", Type: Text, Nullable: true, Note: "that ticket's state when it was sent"},
+			{Name: "hold", Type: Text, Nullable: true, Note: "the focus length it waits under while the operator is focused on the agent"},
+			{Name: "seq", Type: Integer, Note: "the agent's note mark, which orders the inbox: the greatest of its last plus one and the writer's clock in microseconds, so a mark, never a count to sum or subtract"},
+			{Name: "at", Type: Time, Note: "when it was sent"},
+			{Name: "handed_at", Type: Time, Nullable: true, Note: "when a delivery first handed it out, not yet confirmed as taken"},
 		},
 	})
 }

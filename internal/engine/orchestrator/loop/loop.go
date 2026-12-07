@@ -12,6 +12,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -75,7 +76,7 @@ func Running(agents []plan.Agent, observed map[string]plan.Observed) map[string]
 
 // Nudges is a watch's own memory across its rounds: the count of held notes
 // each idle agent was last nudged for, so a hook that never takes them is not
-// written to every round. It lives as long as the watch, never the process,
+// written to every round. It lives as long as its watch, never the process,
 // which may run another watch of a project of the same name after it.
 type Nudges map[string]int
 
@@ -91,18 +92,49 @@ func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project st
 }
 
 // Outside is what a watch step reaches outside the machine's files: the
-// operator's channel, and the record of the CI waits.
+// operator's channel, the record of the CI waits, the fleet's notices,
+// which skein-engine keeps, and the roster's [notify], which routes a
+// finding to a person.
 type Outside struct {
 	Notifier spec.Notifier
 	Waits    spec.WaitRecord
 	// Events is given each line a round's notices record, as well as the spool;
 	// nil gives it none.
 	Events spec.EngineEvents
+	// Notices are the fleet's notice rows, which skein-engine keeps: who
+	// was told what. Notify is the roster's [notify], which routes a
+	// finding to a person.
+	Notices spec.Notices
+	Notify  *formation.Notify
 }
 
-// Watch is a round's watch step: each finding told to its lead and, past
-// its threshold, to the operator through to.Notifier, once per episode, so
-// a long wait is not told again each round.
+// Watch is a round's watch step: each finding told to its lead and its
+// senders and, where to.Notify routes it, to a person, once per episode as
+// to.Notices remember, so a long wait is not told again each round.
 func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
-	return watch.Round(ctx, project, findings, watch.Delivering(ctx, to.Events, watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits}))
+	deps := watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Notices: to.Notices, Notify: to.Notify}
+	return watch.Round(ctx, project, findings, watch.Delivering(ctx, to.Events, deps))
+}
+
+// Untold is what a watch's rounds could not tell, said once while it lasts:
+// with no engine a round tells nothing, and the next that reaches one tells
+// what was missed.
+type Untold struct{ last string }
+
+// Say says err through warn when it is new, and through info that the
+// rounds tell again once it is gone.
+func (u *Untold) Say(err error, warn, info Say) {
+	now := ""
+	if err != nil {
+		now = err.Error()
+	}
+	if now == u.last {
+		return
+	}
+	u.last = now
+	if now != "" {
+		warn("the stall and wait round: %s; a later round tells what this one could not", now)
+		return
+	}
+	info("the stall and wait round tells again")
 }

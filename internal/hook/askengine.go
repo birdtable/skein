@@ -1,10 +1,10 @@
 package hook
 
 // The hook's question to skein-engine: an answer is written out as it is,
-// and the hook itself then reads and writes nothing. An engine that is up
-// and says the question is not its own leaves it with the hook. With no
-// answer a tool call is refused and any other event is let pass, with
-// nothing written and nothing kept to send later (R9).
+// and the hook itself then reads and writes nothing. With no answer, an
+// engine that says the question is not its own included, a tool call is
+// refused and any other event is let pass: the hook decides nothing it put to
+// the engine, writes nothing and keeps nothing to send later (R9).
 
 import (
 	"bytes"
@@ -38,7 +38,7 @@ func engineOf(d paths.Dirs) spec.EngineHook {
 
 // hooksOwn is an event only the hook's own process answers (ErrHooksOwn).
 func hooksOwn(event, guard string) bool {
-	return event == EvSessionStart || (event == EvStop && guard == WaitAtStop)
+	return event == EvSessionStart || event == EvFileChanged || (event == EvStop && guard == WaitAtStop)
 }
 
 // notUp is what a refused tool call says. The command is the person's to
@@ -55,16 +55,13 @@ func asks(event, guard string, d Deps) bool {
 	return d.Engine != nil && d.Env.Skein() && !hooksOwn(event, guard)
 }
 
-// askEngine puts the event to d.Engine and is done when it has written the
-// answer out, or what unanswered says, code the exit status. It is not done
-// for a question the engine says is not its own, and d.In then holds again
-// all it held.
-func askEngine(runtime, event, guard string, d *Deps) (code int, done bool) {
+// askEngine puts the event to d.Engine, writes out the answer, or what
+// unanswered says, and is the exit status.
+func askEngine(runtime, event, guard string, d Deps) int {
 	payload, err := io.ReadAll(d.In)
 	if err != nil {
-		return unanswered(event, "skein could not read the runtime's event, so this tool call is refused", *d), true
+		return unanswered(event, "skein could not read the runtime's event, so this tool call is refused", d)
 	}
-	d.In = bytes.NewReader(payload)
 	ctx := d.ctx()
 	var limit time.Duration
 	var by time.Time
@@ -84,19 +81,16 @@ func askEngine(runtime, event, guard string, d *Deps) (code int, done bool) {
 			PID: e.PID, Carried: e.Carried},
 	})
 	switch {
-	case errors.Is(err, spec.ErrEngineNotAsked):
-		d.answers(id) // the hook's own lines are rows under the question's id
-		return 0, false
 	case errors.Is(err, context.DeadlineExceeded):
-		return unanswered(event, late(limit), *d), true
+		return unanswered(event, late(limit), d)
 	case errors.Is(err, spec.ErrEngineDown):
-		return unanswered(event, notUp, *d), true
+		return unanswered(event, notUp, d)
 	case err != nil:
-		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), *d), true
+		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), d)
 	}
 	_, _ = d.Out.Write(a.Stdout) //nolint:errcheck // a stream the runtime closed has no one left to tell
 	_, _ = d.Err.Write(a.Stderr) //nolint:errcheck // the same
-	return a.Exit, true
+	return a.Exit
 }
 
 // late is what a tool call refused for an answer that did not come says.

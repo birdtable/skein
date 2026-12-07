@@ -14,12 +14,16 @@ import (
 )
 
 // keptKeeper is an engine that owns every fleet but "other", its database
-// the contract's fake, which rowsKeeper embeds. One call at a time.
+// the contract's fake, which rowsKeeper embeds, but "bare"'s, which keeps
+// no facts. One call at a time.
 type keptKeeper struct{ rowsKeeper }
 
 func (k *keptKeeper) Rows(fleet string) (door.Rows, error) {
-	if fleet == "other" {
+	switch fleet {
+	case "other":
 		return nil, door.ErrNotOwned
+	case "bare":
+		return struct{ door.Rows }{k}, nil
 	}
 	return k, nil
 }

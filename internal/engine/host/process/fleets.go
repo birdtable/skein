@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -36,12 +37,17 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
-	keep   func(spec.Fleet) error
-	drop   func(name string) error
+	// registered is Config's Registered, set as decide is.
+	registered func(fleet string) (bool, error)
+	keep       func(spec.Fleet) error
+	drop       func(name string) error
 	// unread is whether the list could not be read when last followed, and
 	// refused each listed fleet's refusal, so each is said once.
 	unread  bool
 	refused map[string]string
+	// onCall is each fleet not owned that a Command put on call, by name:
+	// its roster and until when its worker is listed.
+	onCall map[string]called
 
 	// The machine's database, what backs a database up and what exports a
 	// fleet's; copying is held, for reading, while a backup or an export
@@ -61,9 +67,48 @@ type Fleets struct {
 // is owned from.
 func NewFleets(now func() time.Time) *Fleets {
 	f := &Fleets{owned: map[string]spec.EngineFleet{}, env: map[string]map[string]string{}, now: now, dbs: map[string]FleetDatabase{},
-		refused: map[string]string{}}
+		refused: map[string]string{}, onCall: map[string]called{}}
 	f.stream = newStream(f.ownedNames)
 	return f
+}
+
+// called is a fleet on call: its roster, its worker's environment, and
+// until when its worker is listed.
+type called struct {
+	file  string
+	env   map[string]string
+	until time.Time
+}
+
+// OnCall puts the fleet name, whose roster is file, on call: its worker,
+// run in env over the engine's own, is listed for spec.EngineCommandBound
+// from now, by when it has taken the Command that put it there, answers its
+// Commands alone and makes no round. Each Command renews it. A fleet owned
+// with file has its own worker, so nothing changes; one owned with another
+// file, or on call with another file or environment, is refused, as is a
+// name or file Own refuses.
+func (f *Fleets) OnCall(name, file string, env map[string]string) error {
+	if err := ownable(name, file); err != nil {
+		return err
+	}
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if o, ok := f.owned[name]; ok {
+		if o.File != file {
+			return fmt.Errorf("%s is %w, %s", name, door.ErrHeld, o.File)
+		}
+		return nil
+	}
+	if c, ok := f.onCall[name]; ok && f.now().Before(c.until) {
+		switch {
+		case c.file != file:
+			return fmt.Errorf("%s is on call with another roster file, %s", name, c.file)
+		case !maps.Equal(c.env, env):
+			return fmt.Errorf("%s is on call for a Command run with another environment: run it again in a minute, once that worker has ended", name)
+		}
+	}
+	f.onCall[name] = called{file: file, env: maps.Clone(env), until: f.now().Add(spec.EngineCommandBound)}
+	return nil
 }
 
 // Own owns the fleet name, whose roster is file: an absolute, clean path to
@@ -227,13 +272,24 @@ func (f *Fleets) ownListed(listed []spec.Fleet, say func(format string, a ...any
 }
 
 // Workers is every fleet owned, as its worker runs it: by name, with its
-// roster and the environment it was listed with.
+// roster and the environment it was listed with; then each fleet on call
+// and not owned, until its time is up.
 func (f *Fleets) Workers() ([]spec.Fleet, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	out := make([]spec.Fleet, 0, len(f.owned))
+	out := make([]spec.Fleet, 0, len(f.owned)+len(f.onCall))
 	for _, o := range f.list() {
 		out = append(out, spec.Fleet{Name: o.Name, File: o.File, Env: f.env[o.Name]})
+	}
+	now := f.now()
+	for _, name := range slices.Sorted(maps.Keys(f.onCall)) {
+		c := f.onCall[name]
+		_, owned := f.owned[name]
+		if owned || !now.Before(c.until) {
+			delete(f.onCall, name)
+			continue
+		}
+		out = append(out, spec.Fleet{Name: name, File: c.file, Env: maps.Clone(c.env), OnCall: true})
 	}
 	return out, nil
 }
@@ -299,8 +355,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 	return db, nil
 }
 
-// Ledger is the database the fleet name's ledger is kept in, the fleet owned
-// or not: the one open, or one opened by name and held until the engine
+// Ledger is the database the fleet name's ledger and events are kept in, the
+// fleet owned or not: the one open, or one opened by name and held until the engine
 // stops or lets the fleet go, with no entry on the list and no worker. A
 // read (write false) of a fleet that has no database is nil and no error,
 // and makes none. A name skein.toml does not allow is refused.

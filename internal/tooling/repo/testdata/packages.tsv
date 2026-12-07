@@ -68,6 +68,7 @@ internal/app/doctor/worktrees	HOST-1
 internal/app/edges	HOST-11
 internal/app/engine	HOST-1
 internal/app/enginecmd	HOST-1
+internal/app/factfeed	ORCH-7
 internal/app/forgecalls	HOST-9
 internal/app/hooks	HOST-7
 internal/app/hooks/teamhooks	HOST-7
@@ -157,13 +158,11 @@ internal/facts/configrecord	ORCH-1
 internal/facts/configrecord/legacy	ORCH-1
 internal/facts/inbox	HOST-8
 internal/facts/ledger	HOST-9
-internal/facts/ledger/heads	ORCH-7
 internal/facts/roster/read	ORCH-1
 internal/facts/roster/read/fuzz	ORCH-1
 internal/facts/runlog	HOST-11
-internal/facts/sentlog	HOST-8
 internal/facts/spool	HOST-9
-internal/facts/waits	HOST-15
+internal/facts/unsent	HOST-9
 internal/formation	ORCH-1
 internal/hook	HOOK-1
 internal/index	ORCH-7
@@ -189,6 +188,7 @@ internal/kernel/retain	ORCH-7
 internal/kernel/seam	HOST-11
 internal/kernel/spec	HOST-11
 internal/kernel/spec/contract	contract
+internal/kernel/spec/factfake	HOST-11
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/heldfake	HOST-2

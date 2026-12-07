@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -18,11 +19,13 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // fleetAt sets up acme's hub, busy in its own folder and started on an
 // older config, and shop-lead, waiting on a permission, through the
-// records (the fake claude's list fails). It returns the hub's old hash.
+// records (the fake claude's list fails) and the rows skein-engine answers
+// with. It returns the hub's old hash.
 func fleetAt(t *testing.T, now time.Time) string {
 	t.Helper()
 	t.Setenv("FAKE_CLAUDE_MODE", "fail")
@@ -52,15 +55,13 @@ func fleetAt(t *testing.T, now time.Time) string {
 	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)
 	_ = os.WriteFile(filepath.Join(sessions, "102.json"), []byte(`{"pid":102,"cwd":"`+lead+`","sessionId":"s-lead","status":"waiting","waitingFor":"permission prompt","procStart":"b"}`), 0o600)
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a", 102: "b"}[pid], nil })
-	for _, e := range []spool.Event{
-		{TS: now.Add(-40 * time.Minute), Project: "acme", Agent: "shop-lead", Session: "s-lead", Kind: spool.Attention, Src: "hook", Data: map[string]any{"why": "permission"}},
-		{TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}},
-		{TS: now.Add(-5 * time.Hour), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: paused"}},
-	} {
-		if err := spool.Append(envDirs(t), e); err != nil {
-			t.Fatal(err)
-		}
-	}
+	rows := engineReads{events: []spec.SpoolEvent{
+		// oldest first, as the Engine returns them
+		{ID: "q.guard.decision.3", TS: now.Add(-5 * time.Hour), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: paused"}},
+		{ID: "q.attention.1", TS: now.Add(-40 * time.Minute), Project: "acme", Agent: "shop-lead", Session: "s-lead", Kind: spool.Attention, Src: "hook", Data: map[string]any{"why": "permission"}},
+		{ID: "q.tool.before.1", TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}},
+	}, hooks: []spec.LastHook{{Session: "s-lead", Agent: "shop-lead", Kind: state.HookAttention, Why: "permission", At: now.Add(-40 * time.Minute)}}}
+	swap(t, &EngineReads, func(string) spec.EngineReads { return rows })
 	return old.Hash
 }
 
@@ -95,6 +96,14 @@ func TestStatusMarksAnAgentOnAnOlderConfig(t *testing.T) {
 func TestTheMorningReportCommand(t *testing.T) {
 	now := time.Now()
 	fleetAt(t, now)
+	// The report asks for the event rows of a fleet with a database.
+	db, err := envDirs(t).FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(filepath.Dir(db), 0o700), os.WriteFile(db, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
 	swap(t, &reportNow, func() time.Time { return now })
 	out, code := capture(t, func() int {
 		return MorningReport(envDirs(t), ReportOptions{File: "../../formation/testdata/acme.toml", Since: "12h"})
@@ -124,11 +133,13 @@ func TestTheMorningReportCommand(t *testing.T) {
 	}
 }
 
-// A watch round tells shop-lead's lead (the hub, through its inbox) and,
-// past wait_after, the operator through the notifier: here the fake, so
-// nothing is sent for real. A second round sends nothing new. The wait is
-// a permission, by its hook event (#249).
-func TestAWatchRoundTellsTheLeadAndTheOperatorOnce(t *testing.T) {
+// A watch round tells shop-lead's lead (the hub, through its inbox) once,
+// as the fleet's notices remember: a second round sends nothing new. The
+// operator, a person, is told only where the roster's [notify] routes it,
+// and acme's routes nothing, so the notifier, a fake, is sent nothing,
+// though the wait is past wait_after. The wait is a permission, by its hook
+// event (#249).
+func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox
 	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	now := time.Now()
 	fleetAt(t, now)
@@ -137,7 +148,7 @@ func TestAWatchRoundTellsTheLeadAndTheOperatorOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sent) != 3 || len(fake.Sent) != 2 {
+	if len(sent) != 1 || len(fake.Sent) != 0 {
 		t.Errorf("%+v %+v", sent, fake.Sent)
 	}
 	notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")

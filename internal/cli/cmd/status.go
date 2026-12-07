@@ -16,12 +16,12 @@ import (
 
 // StatusReport is the --json form, schema 1.
 type StatusReport struct {
-	// dirs is skein's folders the report was read under, for what reads more
-	// of the same agents from it: the panes, the morning report, the watch.
-	dirs    paths.Dirs
-	Schema  int           `json:"schema"`
-	Project string        `json:"project"`
-	Agents  []AgentStatus `json:"agents"`
+	// dirs is the folders read under, for what reads more; hooksUnread is statusread's.
+	dirs        paths.Dirs
+	hooksUnread string
+	Schema      int           `json:"schema"`
+	Project     string        `json:"project"`
+	Agents      []AgentStatus `json:"agents"`
 	// Others are sessions running here, in the project's home or an agent's
 	// folder, that no agent in the roster matches. They are listed and left
 	// alone (R2).
@@ -169,7 +169,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)
-		observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })
+		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 	}
 	return r, code

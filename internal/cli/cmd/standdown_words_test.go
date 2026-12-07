@@ -41,7 +41,8 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 	// status, send and doctor read the same one after it
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
-	cfg.Hooks = sharedHooks(t, cfg.Dirs.State)
+	hx, _ := sharedHooks(t, cfg.Dirs.State)
+	cfg.LastHooks = rowsOf(hx)
 	path, err := stoppedFile(envDirs(t), "acme")
 	if err != nil {
 		t.Fatal(err)
