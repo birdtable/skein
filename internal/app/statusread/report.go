@@ -1,0 +1,210 @@
+// Package statusread is the status report's reading of a project's agents:
+// each declared one matched to its session record, its state and its notes,
+// and the sessions no agent matched. It only reads. It is the Host's: it
+// takes the roster, the plan's words and the machine's readers as values.
+package statusread
+
+import (
+	"cmp"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A Reader reads one project's agents under Dirs.
+type Reader struct {
+	Dirs    paths.Dirs
+	Project string
+	// Alive is the process table's word on a record's pid, and Holder its
+	// word on the processes that hold a session.
+	Alive, Holder spec.Liveness
+	Now           func() time.Time
+}
+
+// A Member is one declared agent, as the roster has it.
+type Member struct{ Name, Role, Team, ReportsTo, Worktree string }
+
+// Words are the plan's notes the report says of an adopted agent.
+type Words struct{ AdoptedDown, GuardsOff, GuardsOn string }
+
+// Input is what a Report is read from.
+type Input struct {
+	Members []Member
+	Reads   []spec.SessionRead
+	// Candidates are the members as records are matched to them, and
+	// Unbound why a member's binding could not be read.
+	Candidates []state.Candidate
+	Unbound    map[string]string
+	// Folders are where the project's sessions work.
+	Folders []string
+	// Held are the agents a person's stop holds down, and Limits each
+	// agent's context limit.
+	Held   map[string]bool
+	Limits map[string]int
+	// Hooks is the hook events' last word on the matched sessions.
+	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) map[string]*state.HookReading
+	// Untrusted is the root of dir's repository where the runtime does not
+	// trust it, "" otherwise.
+	Untrusted func(dir string) string
+	Words     Words
+	Drift     observe.Drift
+}
+
+// An Agent is the reading of one declared agent.
+type Agent struct {
+	Member
+	State, Why, Note, Source, Home, ID, Session string
+	PID, ContextLimit                           int
+	Adopted                                     bool
+	// Several, BoundRuns and AdoptedDown are observe.Answer's, for the plan.
+	Several, BoundRuns, AdoptedDown bool
+	// IdleSince is when an idle session went idle, zero when it is not idle
+	// or the record does not say.
+	IdleSince time.Time
+	// Started is the ledger's last start of an agent read with no session
+	// record, and zero otherwise.
+	Started time.Time
+	// Resumed is the note naming a session resumed outside skein.
+	Resumed string
+}
+
+// An Other is a session record no declared agent matched.
+type Other struct {
+	PID                   int
+	Cwd, Name, State, Why string
+}
+
+// A Report is what was read of the agents, and of the sessions beside them.
+type Report struct {
+	Agents []Agent
+	Others []Other
+	// Elsewhere is how many sessions run outside the project's folders.
+	Elsewhere int
+}
+
+// Report matches each record to its agent in this order, strongest first: the session id
+// skein minted, the agent's binding, then its folder with links followed,
+// the folder only for an agent nothing stronger matched.
+// Never the folder's name, which two clones can share. A record no agent matches is listed under
+// others and left alone (R2).
+func (r Reader) Report(in Input) Report {
+	var out Report
+	lines, _, ledgerErr := ledger.Read(r.Dirs, r.Project)
+	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
+	hooks := in.Hooks(r.Dirs, r.Project, p.Found)
+	for _, m := range in.Members {
+		s := Agent{Member: m, ContextLimit: in.Limits[m.Name]}
+		mine, bound := p.Found[m.Name], boundTo(in.Candidates, m.Name)
+		dir := dirOf(in.Candidates, m.Name)
+		a := observe.Agent{Binding: bound, Records: mine, Held: in.Held[m.Name], LedgerRead: ledgerErr == nil, Hook: observe.HookOf(hooks, mine),
+			Untrusted: func() string { return in.Untrusted(dir) }}
+		if u := in.Unbound[m.Name]; u != "" {
+			a.BindingErr = errors.New(u)
+		}
+		if a.LedgerRead {
+			a.Ran, a.Clean = ledger.Ended(lines, m.Name)
+		}
+		if len(mine) == 1 {
+			a.Alive = observe.Alive(mine[0], r.Alive)
+		}
+		ans := observe.Derive(a, p, r.Alive, in.Drift)
+		d := ans.Derived
+		s.BoundRuns, s.Several, s.AdoptedDown = ans.BoundRuns, ans.Several, ans.AdoptedDown
+		if ans.Unended {
+			s.Started = LastStart(lines, m.Name)
+		}
+		if ans.AdoptedDown {
+			d.Note = in.Words.AdoptedDown
+		}
+		if len(mine) == 1 && a.BindingErr == nil {
+			rd := mine[0]
+			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
+			if d.State == contract.Idle && rd.Err == nil {
+				s.IdleSince = rd.Record.Since()
+			}
+			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
+		}
+		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
+		s.markResumed(r.resumedNote(in.Reads, m.Name, dir))
+		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
+		s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, bound), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
+		s.markAdopted(in.Words)
+		out.Agents = append(out.Agents, s)
+	}
+	out.Others, out.Elsewhere = r.others(in.Folders, p.Unmatched)
+	return out
+}
+
+// others are the running sessions no agent matched in folders, in pid
+// order, and how many run elsewhere on the machine.
+func (r Reader) others(folders []string, unmatched []spec.SessionRead) ([]Other, int) {
+	out, elsewhere := []Other{}, 0
+	for _, rd := range unmatched {
+		o := Other{PID: rd.PID(), Cwd: rd.Record.Cwd, Name: rd.Record.Name}
+		alive := observe.Alive(rd, r.Alive)
+		if alive == spec.No || (rd.Err == nil && rd.Record.PID <= 0 && rd.Record.BgState != "") {
+			continue // a record its process outlived, or a finished background session: nothing runs
+		}
+		if rd.Err == nil && rd.Record.Cwd != "" && !slices.ContainsFunc(folders, func(dir string) bool { return state.Within(rd.Record.Cwd, dir) }) {
+			elsewhere++ // another project's, or nobody's: not here
+			continue
+		}
+		d := observe.Session(rd, alive)
+		o.State, o.Why = string(d.State), d.Why
+		out = append(out, o)
+	}
+	slices.SortFunc(out, func(a, b Other) int { return cmp.Compare(a.PID, b.PID) })
+	return out, elsewhere
+}
+
+// dirOf is agent's folder among cands, "" when it has none.
+func dirOf(cands []state.Candidate, agent string) string {
+	for _, c := range cands {
+		if c.Agent == agent {
+			return c.Dir
+		}
+	}
+	return ""
+}
+
+// boundTo is agent's binding among cands, nil for none.
+func boundTo(cands []state.Candidate, agent string) *state.Binding {
+	for _, c := range cands {
+		if c.Agent == agent {
+			return c.Binding
+		}
+	}
+	return nil
+}
+
+// adoptedOutside is whether one of cands, agent's, has a binding that is
+// adopt's and names the session rd, which runs: a session skein starts has
+// its binding rewritten by its SessionStart hook, so one still bound by
+// adopt has not started through skein since.
+func adoptedOutside(cands []state.Candidate, agent string, rd spec.SessionRead, d state.Derived) bool {
+	for _, c := range cands {
+		if b := c.Binding; c.Agent == agent && b != nil && b.Source == state.SourceAdopt && b.SessionID != "" && b.SessionID == rd.Record.SessionID && d.State.Running() {
+			return true
+		}
+	}
+	return false
+}
+
+// LastStart is when the ledger last started, resumed or adopted agent.
+func LastStart(lines []ledger.Line, agent string) time.Time {
+	var at time.Time
+	for _, l := range lines {
+		if l.Agent == agent && (l.Action == ledger.Started || l.Action == ledger.Resumed || l.Action == ledger.Adopted) {
+			at = l.At
+		}
+	}
+	return at
+}

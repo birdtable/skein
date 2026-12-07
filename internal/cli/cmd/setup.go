@@ -27,6 +27,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -190,7 +191,7 @@ func missingAddDirs(t *config.Tree) ([]addDir, error) {
 			}
 			i, seen := at[p]
 			if !seen {
-				repo := cloneOf(home, p)
+				repo := loop.CloneOf(home, p)
 				probe := p
 				if repo != "" {
 					probe = filepath.Join(p, ".git")
@@ -208,20 +209,6 @@ func missingAddDirs(t *config.Tree) ([]addDir, error) {
 		}
 	}
 	return out, nil
-}
-
-// cloneOf is owner/name when p is <home>/repos/<owner>/<name>, the main
-// clone setup makes for a repo, or "".
-func cloneOf(home, p string) string {
-	rel, err := filepath.Rel(home, p)
-	if err != nil {
-		return ""
-	}
-	parts := strings.Split(filepath.ToSlash(rel), "/")
-	if len(parts) != 3 || parts[0] != "repos" || parts[1] == ".." || parts[1] == "." {
-		return ""
-	}
-	return parts[1] + "/" + parts[2]
 }
 
 // launchdEnv is a watch's environment, as the up that hands its fleet to
