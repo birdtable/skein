@@ -1,0 +1,3 @@
+kind: Added
+body: "- skein engine start starts a stopped Engine through the service manager, waits for it to answer and lists the fleets it resumes with their agents. It is a dry run without --apply, and an agent is refused."
+time: 2026-12-07T11:30:00.000000Z

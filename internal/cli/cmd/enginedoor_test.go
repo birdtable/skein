@@ -3,6 +3,7 @@ package cmd
 import (
 	"context"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -19,6 +20,30 @@ type fakeDoor struct {
 	upAt, ups   int
 	own, letGo  []string
 	ownErr, err error
+	// sent is each Command handed to it; applied, where set, is what its
+	// worker did with one, and with none set it has no worker.
+	sent    []spec.EngineCommand
+	applied func(spec.EngineCommand) (spec.EngineApplied, bool)
+}
+
+func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
+	if f.applied == nil {
+		return spec.EngineQueued{}, spec.ErrEngineNoWorker
+	}
+	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)
+	f.sent = append(f.sent, c)
+	return spec.EngineQueued{Contract: spec.ContractVersion, ID: c.ID}, nil
+}
+
+func (f *fakeDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
+	for _, c := range f.sent {
+		if c.ID == id {
+			a, done := f.applied(c)
+			a.ID = id
+			return a, done, nil
+		}
+	}
+	return spec.EngineApplied{}, false, fmt.Errorf("no Command %s", id)
 }
 
 func (f *fakeDoor) Up(context.Context) error {

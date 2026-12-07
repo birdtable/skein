@@ -102,3 +102,30 @@ func TestALetGoWaitsForABackupAndWritesDoNot(t *testing.T) {
 		t.Errorf("the database closed before its copy ended: %v", log)
 	}
 }
+
+// A fleet taken off the list while a copy runs is let go at a later
+// reading, and the reading itself does not wait for the copy.
+//
+// What it costs when this fails: a database is closed under its own copy,
+// or every fleet's worker goes unread for as long as a backup takes.
+func TestAFleetOffTheListIsLetGoAfterABackup(t *testing.T) {
+	t.Parallel()
+	o := &opened{}
+	c := copies{o: o, begun: make(chan struct{}, 2), gate: make(chan struct{})}
+	f := backed(t, o, c, "acme")
+	none := func() ([]spec.Fleet, error) { return nil, nil }
+	quiet := func(string, ...any) {}
+	done := make(chan []spec.DatabaseBackup, 1)
+	go func() { done <- f.Backup(t.Context(), "/b", 1) }()
+	<-c.begun
+	f.follow(none, quiet)
+	if slices.Contains(o.said(), "close acme") || len(f.Owned()) != 1 {
+		t.Errorf("let go under a running backup: %v", o.said())
+	}
+	close(c.gate)
+	<-done
+	f.follow(none, quiet)
+	if !slices.Contains(o.said(), "close acme") || len(f.Owned()) != 0 {
+		t.Errorf("not let go after the backup: %v", o.said())
+	}
+}
