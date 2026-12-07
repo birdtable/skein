@@ -225,7 +225,7 @@ the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree'
 A drain is proven on Linux: go test of every package on macOS, in one job, runs on a drain labelled
 `ci:os`, and race on every package on one labelled `ci:race-all`; a pull request labelled `ci:full`
 runs both. Windows, macOS and race are also in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
