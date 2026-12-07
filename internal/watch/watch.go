@@ -479,7 +479,7 @@ func tellAgents(project string, f Finding, done map[string]bool, again retries, 
 		if isCI(f.Kind) {
 			then = ". skein tells you and acts on nothing: read the run and carry on."
 		}
-		n := spec.InboxNote{ID: spec.NewEventID(now), At: now, From: f.Agent, Text: f.Line(now) + then}
+		n := spec.InboxNote{At: now, From: f.Agent, Text: f.Line(now) + then}
 		if err := d.Post(d.Dirs, project, to, n); err != nil {
 			s.Err = err.Error()
 			again.fail(mark, now)
