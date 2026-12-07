@@ -22,8 +22,8 @@ import (
 // How long an Engine told to stop is waited for.
 const engineStopWait = 10 * time.Second
 
-// What a stop does to a running agent: no hook asks the Engine anything.
-const agentsRunOn = "each agent's next tool call runs as before: no tool call waits on the Engine"
+// What a down Engine does to an agent: its hook refuses an unanswered call.
+const toolCallsRefused = "every agent's tool call is refused"
 
 // EngineStop stops the running Engine, where park its agents first.
 func EngineStop(ctx context.Context, d paths.Dirs, park bool) int {
@@ -75,7 +75,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	for _, f := range owned.Fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
-	con.Info("%s", con.Note(agentsRunOn))
+	con.Info("%s", con.Note("until the Engine is up again, "+toolCallsRefused))
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
 	}
