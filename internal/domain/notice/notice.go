@@ -113,10 +113,14 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	return res, nil
 }
 
-// messages adds a's rows at step 0: one per agent it is posted to, through
-// its inbox, and its record. Quiet and digest are a person's, so they are
-// due at once.
-func (r Round) messages(ctx context.Context, a Ask, _ []spec.Notice) ([]spec.Notice, []error) {
+// messages adds a's rows at step 0 that rows lacks: one per agent it is
+// posted to, through its inbox, and its record. Quiet and digest are a
+// person's, so they are due at once.
+func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
+	have := map[noticeKey]bool{}
+	for _, n := range rows {
+		have[keyOf(n)] = true
+	}
 	type to struct{ who, channel string }
 	var tos []to
 	for _, ag := range a.Agents {
@@ -130,6 +134,9 @@ func (r Round) messages(ctx context.Context, a Ask, _ []spec.Notice) ([]spec.Not
 	for _, t := range tos {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: 0, Channel: t.channel, Kind: a.Kind, To: t.who,
 			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
+		if have[keyOf(n)] {
+			continue
+		}
 		switch err := r.Store.AddNotice(ctx, n); {
 		case errors.Is(err, spec.ErrNoticeExists):
 		case err != nil:
