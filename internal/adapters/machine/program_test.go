@@ -12,7 +12,9 @@ import (
 
 // A program's file put in its place by another, as an install does, or
 // written again, is said; the same file, or none there in the moment
-// between an install's remove and its write, is not.
+// between an install's remove and its write, is not. The file a program
+// started from is held open as the running program holds it, so its
+// inode is not freed for the new file to take, as Linux would otherwise.
 //
 // What it costs when this fails: after an upgrade, the Engine and its
 // workers run the old build until the machine restarts; or an Engine that
@@ -36,6 +38,11 @@ func TestAProgramSaysWhenItsFileChanged(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	running, err := os.Open(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = running.Close() })
 	if why := p.Changed(); why != "" {
 		t.Errorf("the file it started from: %q, want none", why)
 	}

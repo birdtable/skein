@@ -60,7 +60,10 @@ func Run(runtime, event, guard string, d Deps) int {
 	d.Ctx = ctx
 	done := make(chan int, 1)
 	go func() {
-		own := d.sendsRows() // before askEngine, whose ids a row takes
+		own := d
+		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
+			own = d.sendsRows() // before askEngine, whose ids a row takes
+		}
 		if code, answered := askEngine(runtime, event, guard, &own); answered {
 			done <- code
 			return
