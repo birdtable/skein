@@ -2,7 +2,9 @@ package door
 
 // A fleet's ledger, written and read. POST LedgerPath is one line to
 // record (spec.EngineLedgerLine), sealed and committed by the fleet's one
-// writer before it is answered, as every write of its rows is. GET LedgerPath?fleet=<project>[&machine=<name>[&after=<seq>]]
+// writer before it is answered, as every write of its rows is. The ledger
+// needs no owned fleet: either call opens the fleet's database by name, and
+// a read of a fleet that has none answers no line, whole, making none. GET LedgerPath?fleet=<project>[&machine=<name>[&after=<seq>]]
 // answers the chain of the machine, or of every machine where none is
 // named, in the fleet's database, a line a row as the ledger file holds its
 // lines (Rows' LedgerAfter); after is a place on one machine's chain, so it
@@ -25,15 +27,17 @@ import (
 // LedgerPath is the ledger's write and read.
 const LedgerPath = spec.EngineLedgerPath
 
-// ledgerRoutes adds the ledger's write and read to mux, the fleets k owns.
+// ledgerRoutes adds the ledger's write and read to mux, the fleets' ledgers
+// k's.
 func ledgerRoutes(mux *http.ServeMux, k Keeper) {
-	write(mux, k, LedgerPath, func(m *spec.EngineLedgerLine) (*int, string) { return &m.Contract, m.Project },
+	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
+	writeInto(mux, into, LedgerPath, maxBody, func(m *spec.EngineLedgerLine) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineLedgerLine) error {
 			return r.RecordLine(ctx, m.Project, m.Line)
 		})
 	mux.HandleFunc("GET "+LedgerPath, func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
-		rows, err := k.Rows(q.Get(spec.EngineFleetQuery))
+		rows, err := k.Ledger(q.Get(spec.EngineFleetQuery), false)
 		if err != nil {
 			refused(w, err)
 			return
@@ -46,12 +50,14 @@ func ledgerRoutes(mux *http.ServeMux, k Keeper) {
 		w.Header().Set("Trailer", spec.EngineLedgerEnd)
 		w.Header().Set("Content-Type", "application/x-ndjson")
 		sent := &counted{w: w}
-		if err := rows.LedgerAfter(r.Context(), q.Get(spec.EngineMachineQuery), after, sent); err != nil {
-			if sent.n == 0 {
-				w.Header().Del("Trailer")
-				refused(w, err)
+		if rows != nil { // nil is a fleet with no database: no line, whole
+			if err := rows.LedgerAfter(r.Context(), q.Get(spec.EngineMachineQuery), after, sent); err != nil {
+				if sent.n == 0 {
+					w.Header().Del("Trailer")
+					refused(w, err)
+				}
+				return
 			}
-			return
 		}
 		w.Header().Set(spec.EngineLedgerEnd, spec.EngineLedgerWhole)
 	})

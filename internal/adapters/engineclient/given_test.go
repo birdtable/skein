@@ -78,6 +78,8 @@ func TestTheClientKeepsWhatAHostWasGiven(t *testing.T) {
 // bothKeeper owns acme and tidy, their given copies kept in one fake.
 type bothKeeper struct{ rowsKeeper }
 
+func (k *bothKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+
 func (k *bothKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" && fleet != "tidy" {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)

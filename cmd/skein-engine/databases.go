@@ -32,6 +32,11 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 	return store.OpenFleetWriter(ctx, b.dirs, name)
 }
 
+// Has is whether name's database was made.
+func (b databases) Has(name string) (bool, error) {
+	return store.HasFleet(b.dirs, name)
+}
+
 // Copy backs db up into folder under name, keeping the newest keep.
 func (databases) Copy(ctx context.Context, db io.Closer, folder, name string, keep int) (string, error) {
 	b, ok := db.(store.Backer)

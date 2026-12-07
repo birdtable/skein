@@ -86,6 +86,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		fl.machine = m
 		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+		fl.has = c.Databases.Has
 		defer func() { err = errors.Join(err, fl.closeAll()) }()
 	}
 	if c.List != nil {

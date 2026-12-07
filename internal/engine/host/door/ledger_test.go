@@ -36,8 +36,8 @@ func TestTheLedgersReadSaysWhenItEndedWhole(t *testing.T) {
 			t.Errorf("%s: %d %q, end %q; want 200 %q, end %q", query, code, body, end, want, spec.EngineLedgerWhole)
 		}
 	}
-	if code, body, end := ledgerCall(t, h, "fleet=tidy"); code != http.StatusNotFound || end != "" {
-		t.Errorf("a fleet not owned: %d %q, end %q; want 404 and no end", code, body, end)
+	if code, body, end := ledgerCall(t, h, "fleet=tidy"); code != http.StatusOK || body != "" || end != spec.EngineLedgerWhole {
+		t.Errorf("a fleet with no database: %d %q, end %q; want 200, no line, whole", code, body, end)
 	}
 	k.rows.fault, k.rows.faultAfter = errors.New("the database is gone"), 0
 	if code, body, end := ledgerCall(t, h, "fleet=acme"); code != http.StatusInternalServerError || end != "" {

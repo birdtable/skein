@@ -34,6 +34,9 @@ type rowsKeeper struct {
 	recorded []string // each line recorded, "<project> <line>"
 }
 
+// Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
+func (k *rowsKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+
 // RecordLine keeps the line it was sent.
 func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
 	k.mu.Lock()

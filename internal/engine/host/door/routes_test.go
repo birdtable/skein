@@ -22,7 +22,8 @@ import (
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
 // with fail when set, and counts the calls that reach it. Its fleet acme's
-// rows are rows; any other fleet is not owned.
+// rows are rows; any other fleet is not owned. The fleet tidy has a ledger
+// to write and none to read yet.
 type keeper struct {
 	owned []spec.EngineFleet
 	fail  error
@@ -61,6 +62,17 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 		return nil, fmt.Errorf("%q is %w", fleet, ErrNotOwned)
 	}
 	return &k.rows, nil
+}
+
+func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
+	if fleet == "tidy" && k.fail == nil {
+		k.calls++
+		if !write {
+			return nil, nil
+		}
+		return &k.rows, nil
+	}
+	return k.Rows(fleet)
 }
 
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,

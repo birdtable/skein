@@ -21,7 +21,8 @@ const (
 )
 
 // EngineLedger is a fleet's ledger as skein-engine's socket reads it from
-// the fleet's database. Ledger writes to w the chain of machine in the
+// the fleet's database, the fleet owned or not; a fleet with no database has
+// no line. Ledger writes to w the chain of machine in the
 // fleet project, every machine's where machine is "", a line a row in
 // machine and then seq order, as the ledger file holds its lines. A socket
 // that does not answer is ErrEngineDown; an answer cut short is an error.
@@ -42,9 +43,9 @@ type EngineLedgerLine struct {
 
 // A LedgerRecorder keeps a ledger line: RecordLine seals line onto the
 // chain of the machine it names, in the fleet project's ledger, and returns
-// once it has committed. A line the ledger does not take is ErrRefusedRow,
-// a socket that does not answer ErrEngineDown, and a fleet the engine does
-// not own ErrEngineNotOwned; each leaves nothing written.
+// once it has committed, the fleet owned or not. A line the ledger does not
+// take is ErrRefusedRow and a socket that does not answer ErrEngineDown; each
+// leaves nothing written.
 type LedgerRecorder interface { //nolint:iface // port: the store and the engine's client implement it
 	RecordLine(ctx context.Context, project string, line []byte) error
 }
