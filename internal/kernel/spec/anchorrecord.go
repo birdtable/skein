@@ -28,7 +28,7 @@ type AnchorState struct {
 }
 
 // An AnchorRecord is the fleet's database as a round of anchoring sees it.
-type AnchorRecord interface {
+type AnchorRecord interface { //nolint:iface // a port: engine/store fills it and orchestrator/anchoring calls it, outside spec
 	// AnchorState is machine's chain head and newest anchors row.
 	AnchorState(ctx context.Context, machine string) (AnchorState, error)
 	// PutAnchor writes one anchors row over a head the chain holds.
