@@ -172,7 +172,6 @@
 1 internal/cli/cmd/stalewatch_test.go
 3 internal/cli/cmd/status_held_test.go
 10 internal/cli/cmd/status_homes_test.go
-1 internal/cli/cmd/statusoutside_test.go
 1 internal/cli/cmd/stillheld_test.go
 2 internal/cli/cmd/throwaway_test.go
 1 internal/cli/cmd/view_test.go
