@@ -312,7 +312,9 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	for _, want := range []string{
 		"schedule:", "workflow_dispatch:",
 		"os: [windows-latest, macos-latest, macos-26-intel]",
-		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long", "task e2e",
+		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
+		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
+		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 		"govulncheck", "IDS=licences", "IDS=secrets-history", "task release-snapshot",
 		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, release-dry-run]",
 	} {

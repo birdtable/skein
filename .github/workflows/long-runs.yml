@@ -142,8 +142,17 @@ jobs:
         with:
           go-version-file: go.mod
           cache: false
+      # The browsers at the version e2e/package.json pins, and the system libraries they load,
+      # which a runner does not hold.
+      - name: Chromium and WebKit for the journeys
+        run: |
+          v=$(node -p "require('./e2e/package.json').devDependencies['@playwright/test']")
+          npx --yes "playwright@$v" install --with-deps --only-shell chromium webkit
+      # BASE=HEAD: the checkout of a branch holds no origin/main, and the journeys are the whole set,
+      # so nothing is selected against a base. FULL=1: the page's install and build are members a
+      # branch push leaves out.
       - name: the journeys, WebKit and Chromium
-        run: go tool -modfile=tools/task.mod task e2e
+        run: go tool -modfile=tools/task.mod task e2e BASE=HEAD FULL=1
 
   # The known vulnerabilities, as the Go vulnerability database has them tonight, for each system.
   vuln:
