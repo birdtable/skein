@@ -39,19 +39,6 @@ func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) 
 	return s, nil
 }
 
-// OpenFleetWriter opens fleet's own store as OpenFleet does, its live
-// tables made where missing, and starts its one writer: the way a role
-// writes a fleet's rows, every write made by the writer's goroutine.
-func OpenFleetWriter(ctx context.Context, d paths.Dirs, fleet string) (*Writer, error) {
-	s, err := OpenFleet(ctx, d, fleet)
-	if err != nil {
-		return nil, err
-	}
-	w := newWriter(context.WithoutCancel(ctx), s)
-	go w.run()
-	return w, nil
-}
-
 // liveTables are the CREATE TABLE statements of the record's live tables
 // (schema/record, kind live) as schema/ddl renders them for DuckDB, each
 // made only where it is missing: what is so now for a fleet, written over as

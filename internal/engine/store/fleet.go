@@ -192,9 +192,6 @@ func (w *Writer) Timers(ctx context.Context, project string) (out []Timer, err e
 // null is s as a column that may be NULL: "" is NULL.
 func null(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
 
-// nullTime is t as a column that may be NULL: the zero time is NULL.
-func nullTime(t time.Time) sql.NullTime { return sql.NullTime{Time: t.UTC(), Valid: !t.IsZero()} }
-
 // timeOf is a NULL-able time column as a time: NULL is the zero time.
 func timeOf(t sql.NullTime) time.Time {
 	if !t.Valid {
