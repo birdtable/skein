@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -34,9 +35,9 @@ func givenAfter(ctx context.Context, versions *lifecycle.Recorder) func(c *crew)
 // to copies: all of them or none, replacing what the fleet held of each.
 func sendGiven(ctx context.Context, c *crew, versions *lifecycle.Recorder, copies spec.GivenCopies) error {
 	at := c.Now()
-	rows, err := versions.GivenAll(agentrows.Configs(c.Agents), at) //nolint:contextcheck // a runtime's probe bounds itself, as Record's does
+	rows, err := versions.GivenAll(loop.Configs(c.Agents), at) //nolint:contextcheck // a runtime's probe bounds itself, as Record's does
 	if err != nil {
 		return err
 	}
-	return copies.PutGiven(ctx, c.Roster.Project, agentrows.Machine(), spec.Given{Config: rows, Limits: agentrows.Limits(c.Roster, c.Tree.Machine.Cap, at)})
+	return copies.PutGiven(ctx, c.Roster.Project, agentrows.Machine(), spec.Given{Config: rows, Limits: loop.Limits(c.Roster, c.Tree.Machine.Cap, at)})
 }

@@ -139,6 +139,13 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	if g := rows[0]; g.Agent != "builder" || g.Machine != machine || g.State != spec.AgentRunning || g.Session == "" || g.Launcher != "tmux" || g.Seen.IsZero() {
 		t.Errorf("builder's row: %+v, want it running on %s under tmux, in its session, seen", g, machine)
 	}
+	orchestratedHere(t, db, machine)
+}
+
+// orchestratedHere is tidy's Orchestrator in db: machine, since the
+// worker's first round, speaking a protocol, handed from no one.
+func orchestratedHere(t *testing.T, db *store.Writer, machine string) {
+	t.Helper()
 	o, ok, err := db.Orchestrator(t.Context(), "tidy")
 	if err != nil || !ok || o.Place != spec.PlaceMachine || o.Machine != machine || o.Since.IsZero() || o.Protocol <= 0 || o.HandedFrom != "" {
 		t.Errorf("tidy's Orchestrator: %+v, recorded %v, %v; want this machine, %s, since the worker's first round, speaking a protocol", o, ok, err, machine)

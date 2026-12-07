@@ -135,7 +135,7 @@ func Send(o SendOptions) int {
 	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
-	outchain.Posted(fl.Dirs, fl.Roster, o.Name, n, ui.Warn)
+	outchain.Posted(context.Background(), fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
 		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way

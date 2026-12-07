@@ -30,7 +30,7 @@ func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // seri
 	at := time.Date(2026, 12, 7, 1, 5, 0, 0, time.UTC)
 	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{at} })
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	said, _ := capture(t, func() int { return endStatus(t.Context(), d, "") })
+	said, _ := capture(t, func() int { return endStatus(t.Context(), d, "", "") })
 	want := []string{"the Engine is down", "last up 2026-12-07 01:05Z", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}
 	rest := said
 	for _, w := range want {
@@ -44,7 +44,7 @@ func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // seri
 		t.Errorf("status started the Engine %d times", unit.starts)
 	}
 	door.upAt = 1
-	if said, _ := capture(t, func() int { return endStatus(t.Context(), d, "") }); said != "" {
+	if said, _ := capture(t, func() int { return endStatus(t.Context(), d, "", "") }); said != "" {
 		t.Errorf("with the Engine up: %q", said)
 	}
 }

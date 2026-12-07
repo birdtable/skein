@@ -23,6 +23,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// Not recorded: an edge event is a file the hook would write for a
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
+	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		w, err := edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink())
 		if err != nil {
@@ -66,6 +67,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		}
 		return w
 	}
+	cmd.EngineRestores = func(state string) spec.EngineRestores {
+		w, err := edges.WrapEngineRestores(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
 	cmd.EngineExports = func(state string) spec.EngineExports {
 		w, err := edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
@@ -82,6 +90,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineRows = func(state string) spec.EngineRows {
 		w, err := edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
+	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
+		w, err := edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
 			panic(err) // registered above, the same row: Register takes it again
 		}

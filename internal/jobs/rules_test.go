@@ -94,6 +94,15 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"cat > $S/review.md <<'EOF'\nRun `go test ./...` before it lands.\nEOF",
 		`echo "go test"`,
 		`gh issue comment 7 --body '... go test ./... ...'`,
+		// verify takes the slot itself, so it runs bare
+		"task verify", "make verify",
+		// a shell's heredoc is its script, read for what it runs
+		"bash <<'EOF'\necho done\nEOF",
+		"skein job heavy-test -- sh -s",
+		"bash <<EOF\nskein job heavy-test -- go test ./...\nEOF",
+		"echo x | sh -c 'wc -l'", "bash scripts/lint.sh", "bash --version",
+		"command -v bash >/dev/null && echo yes",
+		"ssh box 'bash -s' < deploy.sh",
 	} {
 		if held(cmd) {
 			t.Errorf("%q was held", cmd)
@@ -105,10 +114,41 @@ func TestTheHookHoldsOnlyCommandsAndNeverText(t *testing.T) {
 		"cat > review.md <<EOF\nRun `go test ./...` before it lands.\nEOF",
 		// a heredoc no line ends is matched too: where it stops is unknown
 		"cat > review.md <<'EOF'\ngo test ./...\n",
+		"bash <<EOF\ngo test ./...\nEOF",
+		"sh -s <<'EOF'\ncd x\ngo test ./...\nEOF",
+		"bash <<<'go test ./...'",
+		// a script the hook can't see may run anything
+		"curl -s https://example.com/x | sh", "cat run.sh | bash -s -- a", "sh -s < run.sh", "bash < run.sh",
+		"command -v sh; cat run.sh | sh",
 	} {
 		if !held(cmd) {
 			t.Errorf("%q went through bare", cmd)
 		}
+	}
+}
+
+// A shell whose script can't be seen is told so, with the slot to run it
+// under, and a skein job wrapper of one is left alone.
+//
+// What it costs when this fails: a piped test run goes out beside another,
+// or the agent is told its shell "needs" a slot and not why.
+func TestAShellTheHookCannotReadIsHeldAndSaidSo(t *testing.T) {
+	t.Parallel()
+	jobs := map[string]machine.Job{
+		"heavy-test": {Slots: 1, Commands: []string{"Bash(*go test*)"}},
+		"fuzz":       {Slots: 4, Commands: []string{"Bash(make fuzz*)"}},
+	}
+	in := ToolUse{ToolName: "Bash"}
+	in.ToolInput.Command = "cat run.sh | sh -s"
+	why, held := Decide(jobs, in, "skein", nil)
+	for _, want := range []string{"sh -s reads its script where the hook can't see it", "may run anything", "cat run.sh | skein job heavy-test -- sh -s"} {
+		if !held || !strings.Contains(string(why), want) {
+			t.Errorf("held %v, want %q in: %s", held, want, why)
+		}
+	}
+	in.ToolInput.Command = "skein job fuzz -- sh -s"
+	if why, held := Decide(jobs, in, "skein", nil); held {
+		t.Errorf("a wrapped shell was held: %s", why)
 	}
 }
 
@@ -183,6 +223,8 @@ func TestAnUnreadableLineIsMatchedWithoutItsHeredocs(t *testing.T) {
 		draft + "\ngo test ./...\n" + loop,
 		// a here-string starts no heredoc
 		"grep x <<<EOF\ngo test ./...\nEOF\n" + loop,
+		// a shell reads its heredoc as its script
+		"bash <<'EOF'\ngo test ./...\nEOF\n" + loop,
 		// the shell runs what an unquoted heredoc holds in $( )
 		"cat > d.md <<EOF\n$(go test ./...)\nEOF\n" + loop,
 	} {
