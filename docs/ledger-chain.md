@@ -24,8 +24,17 @@ older skein wrote there. Nothing is moved, frozen or migrated.
 ## Who reads the chain
 
 `Verify`, in `internal/facts/ledger`, reads a `runs.jsonl` once, a line at a time, and
-says where the chain first breaks, or that it holds. No skein command runs it:
-this page is what the function says, and the fixtures below are how that is held.
+says where the chain first breaks, or that it holds. No skein command runs it over the
+file: this page is what the function says, and the fixtures below are how that is held.
+
+`skein verify` runs it over the ledger skein-engine keeps in a fleet's database, where
+each machine's lines are a chain of their own. It asks the Engine through its socket
+for the fleet's lines, as the file would hold them, and checks each machine's chain on
+its own: one line a machine, the chain whole with its head, or the line where it
+breaks and its kind from the table below. `--machine NAME` checks one machine's chain.
+It never opens the database, and only reads. It exits 0 when every chain holds, 1 when
+one breaks, and 4 when the Engine could not be read. A row changed in the database, in
+a column or in the payload kept for it, breaks as `digest`.
 
 What it reports is a count of the lines it read, how many of them came before the
 chain began (**unchained**), and the first line that breaks the chain with how it

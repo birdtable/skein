@@ -232,8 +232,9 @@ func unhex(s string) []byte {
 	return b
 }
 
-// LedgerLines writes machine's chain in this database to w, a line a row in
-// seq order, as the file holds them: each row's payload as kept, with the
+// LedgerLines writes machine's chain in this database to w, every
+// machine's where machine is "", a line a row in machine and then seq
+// order, as the file holds them: each row's payload as kept, with the
 // row's own columns over the members they hold, and the row's three hashes.
 // A row changed after it was written, in a column or in its payload, gives
 // a line whose hashes no longer hold, so the chain check that reads the
@@ -244,8 +245,8 @@ func (s *Store) LedgerLines(ctx context.Context, machine string, w io.Writer) (e
 		text = append(text, `l."`+c.column+`"`)
 	}
 	q := `SELECT l.seq, l.machine, l.at, l.action, l.class, l.payload_digest, l.prev_hash, l.hash, c.bytes, ` + strings.Join(text, ", ") + //nolint:gosec // column names from this file; the machine bound
-		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE l.machine = ? ORDER BY l.seq`
-	rs, err := s.db.QueryContext(ctx, q, machine)
+		` FROM ledger l LEFT JOIN content c ON c.digest = lower(hex(l.payload_digest)) WHERE ? = '' OR l.machine = ? ORDER BY l.machine, l.seq`
+	rs, err := s.db.QueryContext(ctx, q, machine, machine)
 	if err != nil {
 		return fmt.Errorf("read %s's ledger: %w", machine, err)
 	}

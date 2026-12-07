@@ -22,7 +22,7 @@ func (d dated) Copy(_ context.Context, _ io.Closer, _, name string, _ int) (stri
 	return name, d.bad
 }
 
-func (d dated) Last(_, name string) (time.Time, error) { return d.last[name], nil }
+func (d dated) Last(_, name string) (string, time.Time, error) { return "", d.last[name], nil }
 
 // A scheduled round backs up a database with no backup, one whose newest is
 // the interval old and one dated after now, and no other; one it tried is
