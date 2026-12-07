@@ -54,8 +54,8 @@ github.com/birdtable/go-console v0.20.0 h1:f6Y4U5YNJ/g49HrN/kUXzwUyv1LdF1+ikBfjd
 github.com/birdtable/go-console v0.20.0/go.mod h1:XmA82KMM0NAcIxFWBvM6kAiUIlSW9wEH+0MPO9UUSw0=
 github.com/birdtable/go-files v0.24.0 h1:fpY+5M7BoHityDLIpWWhsBsZz9eBkQBCd2mo+Vn++Jw=
 github.com/birdtable/go-files v0.24.0/go.mod h1:UU0H9yC0evGxkFSNpaF9HVWx1B9FHyvvkurzBT9iM3A=
-github.com/birdtable/go-gitrun v0.3.4 h1:UIQzq/BNXMZmxbGvf7vdZxl5Qh1fLTb9HUbWDMDElVw=
-github.com/birdtable/go-gitrun v0.3.4/go.mod h1:InNG9Y2FLGe+nlCMIMJAo1AdaMT4DTDVxI9dL0XARSU=
+github.com/birdtable/go-gitrun v0.3.6 h1:qeo1HQRMjprOqH8DEwVbj3ET89UOcFPkEzj2u5HJtsc=
+github.com/birdtable/go-gitrun v0.3.6/go.mod h1:InNG9Y2FLGe+nlCMIMJAo1AdaMT4DTDVxI9dL0XARSU=
 github.com/birdtable/go-proc v0.26.2 h1:AXPhPeHK+VfAZub1eLnM2K65IH+r/jQaMvyoPWPF7Zc=
 github.com/birdtable/go-proc v0.26.2/go.mod h1:KmersJyA2TGw5I1zJLi97iBZGgnBT81IzsnTlj975uQ=
 github.com/birdtable/go-run v0.11.0 h1:pwFoLP4E4gvulLE+U4MioDALX5NPb3rD1KUd3z4Hln4=
@@ -258,8 +258,6 @@ github.com/tmaxmax/go-sse v0.12.0 h1:ecYxU1Xa/BviAZ+lHr3/KZd6N6UcIjjCh+8jPW7ov7Y
 github.com/tmaxmax/go-sse v0.12.0/go.mod h1:7YYyjsF2IzKhznfkRNlr+ZC3R3mD8YBsT72aC0V74SI=
 github.com/toml-lang/toml-test/v2 v2.2.0 h1:q3ELZu7oPnpl9TClC6OOcAccXwj+jwAyFP8WvzBdK1M=
 github.com/toml-lang/toml-test/v2 v2.2.0/go.mod h1:TQdjhQItoZ0R+OODNiHUuxxxErtaE0Xsod2ENZbMvxI=
-github.com/transparency-dev/merkle v0.0.2 h1:Q9nBoQcZcgPamMkGn7ghV8XiTZ/kRxn1yCG81+twTK4=
-github.com/transparency-dev/merkle v0.0.2/go.mod h1:pqSy+OXefQ1EDUVmAJ8MUhHB9TXGuzVAT58PqBoHz1A=
 github.com/unrolled/secure v1.18.0 h1:NfL/H0WI3KLnW9fp6OuTSQ7hHArfnRri/9hddUT9Acs=
 github.com/unrolled/secure v1.18.0/go.mod h1:BmF5hyM6tXczk3MpQkFf1hpKSRqCyhqcbiQtiAF7+40=
 github.com/xo/terminfo v1.0.0 h1:2ZpYzqWzyyytjk3TP6aJVDhkMAkc99/1xKQdA3TDTBY=

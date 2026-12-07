@@ -129,6 +129,7 @@ func stateWithoutIndex(t *testing.T, env map[string]string) map[string]string {
 }
 
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
+	enginetest.Settled(t, env)
 	before := stateWithoutIndex(t, env)
 	r := run("park", "builder")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {

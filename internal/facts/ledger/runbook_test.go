@@ -2,9 +2,7 @@ package ledger
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -110,16 +108,13 @@ var stateFixtures = map[string]func(s *stateLog){ //nolint:gochecknoglobals // t
 	"torn-appended.jsonl": func(s *stateLog) { s.append(2); s.tear(); s.append(1) },
 }
 
-// A stateLog is a runs.jsonl being made in a state folder of the test's
-// own, and how many lines it has had.
+// A stateLog is a chain being made in a state folder of the test's own,
+// and how many lines it has had.
 type stateLog struct {
 	t *testing.T
 	d paths.Dirs
 	n int
 }
-
-// path is the log's file.
-func (s *stateLog) path() string { return filepath.Join(s.d.State, FileName) }
 
 // old writes n lines as a skein before the chain wrote them: schema 1, no
 // chain fields.
@@ -145,16 +140,11 @@ func (s *stateLog) append(n int) {
 	}
 }
 
-// edit rewrites the file through change, as a person with an editor would.
+// edit rewrites the chain through change, as a person with an editor
+// would rewrite a log.
 func (s *stateLog) edit(change func([]byte) []byte) {
 	s.t.Helper()
-	b, err := os.ReadFile(s.path())
-	if err != nil && !errors.Is(err, fs.ErrNotExist) {
-		s.t.Fatal(err)
-	}
-	if err := os.WriteFile(s.path(), change(b), 0o600); err != nil {
-		s.t.Fatal(err)
-	}
+	plant(s.t, s.d, change(held(s.t, s.d)))
 }
 
 // tear leaves the first half of a line at the end with no newline, as a
@@ -176,11 +166,7 @@ func writeStates(t *testing.T) {
 	for name, recipe := range stateFixtures {
 		s := &stateLog{t: t, d: paths.Dirs{State: t.TempDir()}}
 		recipe(s)
-		b, err := os.ReadFile(s.path())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(statesDir, name), b, 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(statesDir, name), held(t, s.d), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}

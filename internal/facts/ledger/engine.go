@@ -112,9 +112,14 @@ func (e *Engine) Feed(ctx context.Context, store Store, d paths.Dirs, project st
 	if err != nil || len(c.text) == 0 {
 		return err
 	}
-	name := "skein-engine/" + project + "/" + e.Machine()
-	size := int64(len(c.text))
-	id := fact.Named(fact.SourceRuns, name, size, c.text)
+	return feedChain(ctx, store, "skein-engine/"+project+"/"+e.Machine(), c.text)
+}
+
+// feedChain notes in store what text, the chain named name, says past where
+// store holds it.
+func feedChain(ctx context.Context, store Store, name string, text []byte) error {
+	size := int64(len(text))
+	id := fact.Named(fact.SourceRuns, name, size, text)
 	r, from := NewReader(), int64(0)
 	h, ok, err := store.Resume(ctx, id)
 	if err != nil {
@@ -125,7 +130,7 @@ func (e *Engine) Feed(ctx context.Context, store Store, d paths.Dirs, project st
 			r, from = q, h.Offset
 		}
 	}
-	return note(store, id, name, r, bytes.NewReader(c.text[from:]), from)
+	return note(store, id, name, r, bytes.NewReader(text[from:]), from)
 }
 
 // read is the fleet's chain as it stands: what is held, and what is past
@@ -172,7 +177,13 @@ func (e *Engine) ask(ctx context.Context, d paths.Dirs, project string, after ui
 	if err := e.Reads(d.State).LedgerAfter(ctx, project, e.Machine(), after, &b); err != nil {
 		return chain{}, err
 	}
-	c := chain{text: b.Bytes()}
+	return chainText(b.Bytes()), nil
+}
+
+// chainText is text, a chain's lines a line each, read: a line that does not
+// parse, or of a schema this skein can't read, is counted in bad.
+func chainText(text []byte) chain {
+	c := chain{text: text}
 	for rest := c.text; len(rest) > 0; {
 		one, next, _ := bytes.Cut(rest, []byte{'\n'})
 		rest = next
@@ -183,5 +194,5 @@ func (e *Engine) ask(ctx context.Context, d paths.Dirs, project string, after ui
 		}
 		c.lines = append(c.lines, l)
 	}
-	return c, nil
+	return c
 }

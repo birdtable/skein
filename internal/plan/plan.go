@@ -140,6 +140,15 @@ type Agent struct {
 	AccountAsked bool
 }
 
+// Names is each of agents' names, in their order.
+func Names(agents []Agent) []string {
+	all := make([]string, 0, len(agents))
+	for _, a := range agents {
+		all = append(all, a.Name)
+	}
+	return all
+}
+
 // Named is the last of agents called name, or the zero Agent when none is.
 func Named(agents []Agent, name string) Agent {
 	var a Agent
@@ -314,6 +323,10 @@ type World struct {
 	// NoLedger is why the ledger could not be read. It says who a person
 	// stopped and what waits, so every start is refused (R4, R5).
 	NoLedger string
+	// LedgerLater is a dry run whose --apply starts the Engine, which keeps
+	// the ledger: each start waits to be checked once it answers, neither
+	// refused for the ledger nor passed (R1, R4).
+	LedgerLater bool
 	// Boot is when the machine booted, zero when it could not be read, and
 	// BootUnread says why: the plan then reads no process as a crash (R9).
 	Boot       time.Time
@@ -511,6 +524,10 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 		case w.NoList != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
 			act.Reason = "claude's session list is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
+			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
+			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
 			p.Actions = append(p.Actions, act)
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)

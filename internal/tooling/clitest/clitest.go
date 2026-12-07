@@ -135,6 +135,17 @@ func RunStdin(t *testing.T, dir string, env map[string]string, stdin string, arg
 	return r.Result
 }
 
+// RunAt is RunIn for bin, a copy of skein in a folder of its own: what
+// lies beside it is the case's alone, not every case's that runs Binary.
+func RunAt(t *testing.T, bin, dir string, env map[string]string, args ...string) Result {
+	t.Helper()
+	r, err := run(context.WithoutCancel(t.Context()), proc.Cmd{Path: bin, Args: args, Dir: dir, Env: runEnvFor(t, filepath.Dir(bin), env), Timeout: timeoutFor(t)})
+	if err != nil {
+		t.Fatalf("could not run %s: %v", bin, err)
+	}
+	return r.Result
+}
+
 // RunBinary is RunStdin for bin, a skein built elsewhere, as a release
 // archive holds it (#3464), with no variable of the caller's: the same confinement, bin's folder first on
 // PATH, and the same proc.Run, ended whole past timeout (the test's
@@ -220,7 +231,7 @@ func confined(t testing.TB) map[string]string {
 		"SKEIN_GH": "/nonexistent/gh",
 		// hatch only ever the fake: a clone reads armed, and nothing is installed
 		"SKEIN_HATCH":     moduleRelative("internal/adapters/hatch/testdata/fake/hatch"),
-		"SKEIN_CSWAP_DIR": filepath.Join(t.TempDir(), "no-switcher"),
+		"SKEIN_CSWAP_DIR": filepath.Join(home, "no-switcher"),
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's

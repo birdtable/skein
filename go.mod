@@ -31,7 +31,7 @@ require (
 	github.com/DeRuina/timberjack v1.4.10
 	github.com/birdtable/go-console v0.20.0
 	github.com/birdtable/go-files v0.24.0
-	github.com/birdtable/go-gitrun v0.3.4
+	github.com/birdtable/go-gitrun v0.3.6
 	github.com/birdtable/go-proc v0.26.2
 	github.com/birdtable/go-run v0.11.0
 	github.com/birdtable/go-shell v0.2.0
@@ -54,7 +54,6 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
 	github.com/tmaxmax/go-sse v0.12.0
-	github.com/transparency-dev/merkle v0.0.2
 	github.com/unrolled/secure v1.18.0
 	github.com/zalando/go-keyring v0.2.8
 	go.opentelemetry.io/proto/otlp v1.11.0

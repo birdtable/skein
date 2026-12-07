@@ -168,7 +168,7 @@ func holdCIJob(t *testing.T, name, job string, lines []string) {
 // queue and a pull request labelled ci:full run test and static on ubuntu, the race detector on
 // the race list alone, and proof, and proved records a drain's tree; main's push runs only the
 // cache job, and a tag's only verdict, which reads the record; macOS runs in one job and race on
-// every package, each only on its label. A pull request's run starts when it is labelled or marked
+// every package, each only on its label, and ci:full never runs macOS. A pull request's run starts when it is labelled or marked
 // ready, never on an open or a push.
 //
 // What it costs when this fails: every draft fills the Actions list with a run that skips itself,
@@ -225,9 +225,15 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
 	}
-	for _, job := range []string{"proof", "os", "os-shard", "race-all"} {
+	for _, job := range []string{"proof", "race-all"} {
 		if !strings.Contains(ciKey(jobs[job], "if"), "'ci:full'") {
 			t.Errorf("test.yml's job %s does not run on ci:full", job)
+		}
+	}
+	// ci:full is the Linux whole tree: macOS is asked for by its own label
+	for _, job := range []string{"os", "os-shard"} {
+		if cond := ciKey(jobs[job], "if"); strings.Contains(cond, "'ci:full'") {
+			t.Errorf("test.yml's job %s runs on ci:full, which is Linux alone: %s", job, cond)
 		}
 	}
 	// os stands for the macOS job as test does for the Linux shards: it runs when that fails.
@@ -379,10 +385,10 @@ func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
 }
 
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
-// Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
-// the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets
-// and the release dry run, skein-engine built on each system's runner and joined, twice, and the
-// two passes compared, reported on the standing issue.
+// Windows and macOS, arm and Intel, race on every package, the store's writer for five minutes,
+// the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, the vulnerabilities,
+// the licences, every commit's secrets and the release dry run, skein-engine built on each
+// system's runner and joined, twice, and the two passes compared, reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
 // everywhere, and a Windows or macOS break waits for a user to find it.
@@ -393,6 +399,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"schedule:", "workflow_dispatch:",
 		"os: [windows-latest, macos-latest, macos-26-intel]",
 		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
+		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
 		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner
 		"task e2e BASE=HEAD FULL=1", "install --with-deps --only-shell chromium webkit",
 		// a red journey leaves its trace behind
@@ -400,7 +407,7 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 		"govulncheck", "IDS=licences", "IDS=secrets-history",
 		"task release-engine", "goreleaser release --snapshot --clean", "task release-carries",
 		"cmp sums/dry-checksums-build/checksums.txt sums/dry-checksums-rebuild/checksums.txt",
-		"needs: [os, race, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
+		"needs: [os, race, store-long-run, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]",
 	} {
 		if !strings.Contains(wf, want) {
 			t.Errorf("long-runs.yml lacks %q", want)

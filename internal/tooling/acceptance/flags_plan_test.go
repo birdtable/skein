@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -63,6 +64,7 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
+	enginetest.Settled(t, env)
 	watched := []string{dir, env["XDG_DATA_HOME"], env["XDG_STATE_HOME"], env["XDG_CONFIG_HOME"], env["CLAUDE_CONFIG_DIR"]}
 	before := make([]map[string]string, len(watched))
 	for i, w := range watched {

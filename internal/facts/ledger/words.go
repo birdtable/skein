@@ -34,8 +34,9 @@ const (
 	// FastForwarded is the roster's clone moved to its origin's default
 	// branch by the watch, the commits it applied its reason.
 	FastForwarded = "fast-forwarded"
-	// Gap is the Engine's line after it restored a database from a backup:
-	// what was written since that backup is not in it.
+	// Gap is the Engine's line for what its record is missing: the time it
+	// was down (DownReason), or what was written since the backup it
+	// restored a database from.
 	Gap = "gap"
 )
 

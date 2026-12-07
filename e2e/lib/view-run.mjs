@@ -1,4 +1,4 @@
-// scripts/view-run's servers: skein view built from this tree, reading the tests' fixture home
+// scripts/view-run's servers: skein engine web (Skein Web) built from this tree, reading the tests' fixture home
 // through the tests' stand-in claude, never the machine's, with a state folder of its own, so
 // the machine's index and ledger are never opened, and the reference's static server
 // (parity/serve.mjs), each on a free port of its own, picked again when it could not have it.
@@ -36,7 +36,7 @@ const env = {
 }
 const view = await onFreePort(
     (port) =>
-        serve(join(ROOT, 'skein'), ['view', '--file', join(ROOT, 'internal/formation/testdata/acme.toml'), '--addr', `127.0.0.1:${port}`], {
+        serve(join(ROOT, 'skein'), ['engine', 'web', '--file', join(ROOT, 'internal/formation/testdata/acme.toml'), '--addr', `127.0.0.1:${port}`], {
             env,
             up: /serving the view on/,
             check: answers(`http://127.0.0.1:${port}/healthz`),

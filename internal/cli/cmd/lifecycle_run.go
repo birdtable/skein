@@ -2,16 +2,26 @@ package cmd
 
 // The Lifecycle's two acts, through what stop and start do: a stand-down
 // is stop's, and a start is start's, inside the start checks, on the
-// recorded session when asked to resume. remove and team call them.
+// recorded session when asked to resume. remove and team call them, and
+// each act goes to the Engine's worker for the fleet where it has one.
 
 import (
 	"context"
 	"fmt"
 	"os"
+	"strconv"
 
+	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/plan"
+)
+
+// The Commands the worker takes for the two acts.
+const (
+	lifeStandDown = "stand-down"
+	lifeStart     = "start-again"
 )
 
 // StandDown asks t's session to stand down, waits for it to settle, and
@@ -22,17 +32,24 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
+	args := map[string]string{argAgent: t.Agent.Name, "hold": strconv.FormatBool(t.Hold)}
+	return handLife(ctx, fl, lifeStandDown, args, func() error { return standDown(ctx, fl, t) })
+}
+
+// standDown is StandDown's act, here: where t holds, the agent is held
+// down from the worker's rounds first.
+func standDown(ctx context.Context, fl *crew, t Target) error {
+	if t.Hold {
+		if code := holdStopped(ctx, fl, []string{t.Agent.Name}, names.Remove); code != 0 {
+			return fmt.Errorf("could not hold %s down from the worker's rounds (exit %d)", t.Agent.Name, code)
+		}
+	}
 	fl.read(ctx)
 	if fl.World.Unread != "" {
 		return fmt.Errorf("what runs could not be read: %s", fl.World.Unread)
 	}
 	for _, a := range fl.Agents {
 		if a.Name == t.Agent.Name {
-			if t.Hold {
-				if code := holdStopped(ctx, fl, []string{a.Name}, names.Remove); code != 0 {
-					return fmt.Errorf("could not hold %s down from the watch (exit %d)", a.Name, code)
-				}
-			}
 			if code := stopAgent(ctx, fl, a, StopOptions{File: t.Formation.Path(), Name: a.Name}, t.Hold); code != 0 {
 				return fmt.Errorf("skein stop %s refused (exit %d)", a.Name, code)
 			}
@@ -49,7 +66,13 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
-	defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
+	defer fl.round(ctx)()
+	args := map[string]string{argAgent: t.Agent.Name, "resume": strconv.FormatBool(resume)}
+	return handLife(ctx, fl, lifeStart, args, func() error { return startAgain(ctx, fl, t, resume) })
+}
+
+// startAgain is Start's act, here, in the fleet's turn.
+func startAgain(ctx context.Context, fl *crew, t Target, resume bool) error {
 	fl.read(ctx)
 	only(fl, t.Agent.Name)
 	for i := range fl.Agents {
@@ -90,6 +113,56 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 		return fmt.Errorf("%s did not start: %s", t.Agent.Name, res[0].Err)
 	}
 	return nil
+}
+
+// handLife does do, command's act with args, through the Engine's worker, or
+// here where no Engine runs.
+func handLife(ctx context.Context, fl *crew, command string, args map[string]string, do func() error) error {
+	var err error
+	agent := args[argAgent]
+	steps := plan.Plan{Project: fl.Roster.Project, Actions: []plan.Action{{Agent: agent, Do: command}}}
+	code := handOrApply(ctx, fl, command, args, steps, func() int {
+		if err = do(); err != nil {
+			told(enginecmd.Refused(agent, err.Error()))
+			return ending.Code(ending.Refused)
+		}
+		return 0
+	})
+	if err == nil && code != 0 {
+		err = fmt.Errorf("the Engine's worker did not finish the %s of %s (exit %d)", command, agent, code)
+	}
+	return err
+}
+
+// lifeRun is one of the two acts in the worker, from its Command's args
+// against the roster at file.
+func lifeRun(ctx context.Context, command, file string, args map[string]string) int {
+	d, code := ReadFolders()
+	if code != 0 {
+		return code
+	}
+	fl, code := openFleetQuiet(d, file)
+	if fl == nil {
+		return code
+	}
+	a, ok := fl.Roster.Agent(args[argAgent])
+	if !ok {
+		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
+		return ending.Code(ending.Usage)
+	}
+	t := target(d, fl.Roster, a)
+	t.Hold, _ = strconv.ParseBool(args["hold"]) //nolint:errcheck // absent is false
+	var err error
+	if command == lifeStandDown {
+		err = Life.StandDown(ctx, t)
+	} else {
+		resume, _ := strconv.ParseBool(args["resume"]) //nolint:errcheck // absent is false
+		err = Life.Start(ctx, t, resume)
+	}
+	if err != nil {
+		return ending.Code(ending.Refused)
+	}
+	return 0
 }
 
 // openFleetQuiet is openFleet whose failure lines go nowhere: the caller

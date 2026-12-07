@@ -22,12 +22,13 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/factfeed"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/index"
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -93,24 +94,22 @@ type Config struct {
 	Dirs paths.Dirs
 	// MachineFile is machine.toml.
 	MachineFile string
-	// Store keeps what the transcripts said between processes, the index.
-	// Nil parses every transcript from its start, as a reader
-	// did before it; IndexErr says why Default left it nil. Sweep, with
-	// it, retires the files a whole listing of the folders no longer holds.
-	Store spec.TranscriptStore
-	// Hooks reads each session's last hook event from the index, which
-	// feedSpools feeds behind the answers; its zero value reads
-	// none, and the list and the records decide.
-	Hooks observe.HookIndex
-	// RunLogs opens a project's run logs for the index; nil feeds none.
-	RunLogs func(*formation.Formation, formation.RunLog) (spec.RunLogFeed, error)
-	Sweep   func(seen []index.FileID, under []string)
+	// Store keeps what the transcripts said between processes: each
+	// fleet's record, through skein-engine. Nil parses every transcript
+	// from its start, as a reader did before it. Sweep, with it, retires
+	// the files a whole listing of the folders no longer holds, and Owners
+	// is whose each session listed is, which the store asks.
+	Store  spec.TranscriptStore
+	Owners *SessionOwners
+	// LastHooks is a project's last hook events in skein-engine's rows,
+	// the one place the view reads them; nil reads none.
+	LastHooks func(project string) observe.HookRows
+	Sweep     func(seen []transcriptfact.FileID, under []string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
 	// left to finish in the cache and its agent's part of the answer is
 	// unread.
 	ReadBudget time.Duration
-	IndexErr   error
 	// Projects is what the view serves: the registry's, and the project the
 	// command found when it is not registered.
 	Projects func() ([]spec.OpenedProject[*formation.Formation], error)
@@ -181,17 +180,19 @@ func Default(d paths.Dirs) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	runLogs, err := spec.WiredRunLogOpener[*formation.Formation, formation.RunLog]()
-	if err != nil {
-		return Config{}, err
-	}
+	owners := NewSessionOwners()
 	var store spec.TranscriptStore
-	var sweep func([]index.FileID, []string)
-	var hooks observe.HookIndex
-	x, ixErr := openIndex(d)
-	if ixErr == nil {
-		store, sweep = x.Feeder(), x.Feeder().Sweep
-		hooks = observe.HookIndex{Held: x.Feeder(), Latest: HookLatest(x.Read()), LatestAt: HookLatestAt(x.Read())}
+	var sweep func([]transcriptfact.FileID, []string)
+	if FactRows != nil {
+		rd, err := spec.WiredTranscripts()
+		if err != nil {
+			return Config{}, err
+		}
+		open := func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }
+		f := factfeed.New(context.Background(), factfeed.Options{Rows: FactRows(d.State), Fleets: fleetsOf(open, time.Now), //nolint:forbidigo // the view's store outlives every answer
+			Resolve: owners.Resolve, Machine: spool.LocalMachine(),
+			Read: spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}})
+		store, sweep = f, f.Sweep
 	}
 	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
 		var extra []spec.ExtraHome
@@ -211,41 +212,46 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, Hooks: hooks, RunLogs: func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) { return runLogs(d, f, at) }, Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		MachineFile: mf, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
 		}}, nil
 }
 
+// FactRows is a fleet's facts through skein-engine's socket under the state
+// folder, which cmd/skein registers; nil keeps no transcript between
+// processes, and each is read from its start.
+var FactRows func(state string) spec.FactRows //nolint:gochecknoglobals // the binary's wiring, as cmd.EngineReads
+
+// fleetsTTL is how long the store's fleets are read once for.
+const fleetsTTL = 30 * time.Second
+
+// fleetsOf is the names of the projects open lists, read again once
+// fleetsTTL has passed: the fleets a file's record may be in.
+func fleetsOf(open func() ([]spec.OpenedProject[*formation.Formation], error), now func() time.Time) func() []string {
+	var mu sync.Mutex
+	var names []string
+	var read time.Time
+	return func() []string {
+		mu.Lock()
+		defer mu.Unlock()
+		if t := now(); read.IsZero() || t.Sub(read) >= fleetsTTL {
+			ps, err := open()
+			if err == nil {
+				names, read = names[:0], t
+				for _, p := range ps {
+					names = append(names, p.Name)
+				}
+			}
+		}
+		return slices.Clone(names)
+	}
+}
+
 // ReadBudget is Default's: the first answer on a cold machine is under a
 // second, whatever the transcripts cost.
 const ReadBudget = 800 * time.Millisecond
-
-// openIndex is the machine's index under dirs' state folder, opened once per
-// process: the first call's dirs are the ones, as Default reads them once.
-var openIndex = onceIndex(func(dirs paths.Dirs) (*index.Index, error) { //nolint:gochecknoglobals // one index per process
-	rd, err := spec.WiredTranscripts()
-	if err != nil {
-		return nil, err
-	}
-	d, err := index.Dir(dirs)
-	if err != nil {
-		return nil, err
-	}
-	return index.Open(context.Background(), d, index.Options{Pool: 2, Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()})
-})
-
-// onceIndex is open, called once per process with its first caller's Dirs.
-func onceIndex(open func(paths.Dirs) (*index.Index, error)) func(paths.Dirs) (*index.Index, error) {
-	var once sync.Once
-	var x *index.Index
-	var err error
-	return func(d paths.Dirs) (*index.Index, error) {
-		once.Do(func() { x, err = open(d) })
-		return x, err
-	}
-}
 
 // errNoDirs is Default handed folders that were not read: no home, or no
 // state folder.
@@ -291,10 +297,6 @@ type Reader struct {
 	// stat it was read at: what the live update asks again (servedNow).
 	served0   *servedRead
 	servedKey string
-	// fedLogs is when each place's run logs were last handed to the index.
-	fedLogs capped[time.Time]
-	// feedingSpools is whether a feed of the spools is under way.
-	feedingSpools bool
 }
 
 type trustEntry struct {
@@ -320,7 +322,7 @@ type gitEntry struct {
 // New is a reader over cfg.
 func New(cfg Config) *Reader {
 	return &Reader{cfg: cfg, tx: &wiredCache{store: cfg.Store}, git: newCapped[gitEntry](gitLimit), trust: newCapped[trustEntry](trustLimit),
-		phases: newCapped[phaseEntry](phasesLimit), fedLogs: newCapped[time.Time](fedLogsLimit)}
+		phases: newCapped[phaseEntry](phasesLimit)}
 }
 
 // Config is what the reader was made with.
@@ -483,19 +485,6 @@ func (r *Reader) world(ctx context.Context) *world {
 	if r.cfg.Projects != nil {
 		w.projects, w.projErr = r.cfg.Projects()
 	}
-	if r.cfg.Store != nil {
-		// each fleet's new ledger lines into the index: the view reads its
-		// own copy below, project by project, so one the index can't take
-		// costs this answer nothing
-		end = span(ctx, "index")
-		for _, p := range w.projects {
-			if p.Formation != nil {
-				_ = ledger.Feed(ctx, r.cfg.Store, r.dirs(), p.Formation.Project) //nolint:errcheck // the next answer reads it again
-			}
-		}
-		end()
-	}
-	r.feedSpools(w.projects)
 	return w
 }
 
@@ -670,52 +659,22 @@ func (r *Reader) agentHome(project, agent string) []string {
 	return nil
 }
 
-// HookLatest is r's Latest as observe.Hooks reads it: each session's last
-// event of the kinds asked, and whether one of after's came later.
-func HookLatest(r index.Reader) func(ctx context.Context, sessions, kinds, after []string) (map[string]*state.HookReading, error) {
-	return func(ctx context.Context, sessions, kinds, after []string) (map[string]*state.HookReading, error) {
-		ls, err := r.Latest(ctx, index.LatestQuery{Sessions: sessions, Kinds: kinds, After: after})
-		if err != nil {
-			return nil, err
-		}
-		out := make(map[string]*state.HookReading, len(ls))
-		for s, l := range ls {
-			out[s] = &state.HookReading{Session: s, Kind: l.Kind, Detail: l.Detail, At: l.At, ToolAfter: l.After}
-		}
-		return out, nil
-	}
-}
-
-// HookLatestAt is r's LatestAt as observe.HooksAt reads it: each agent's
-// last event of the kinds asked at or before a moment, by agent.
-func HookLatestAt(r index.Reader) func(ctx context.Context, q observe.AtQuery, kinds, after []string) (map[string]*state.HookReading, error) {
-	return func(ctx context.Context, q observe.AtQuery, kinds, after []string) (map[string]*state.HookReading, error) {
-		ls, err := r.LatestAt(ctx, index.LatestAtQuery{Project: q.Project, Agents: q.Agents, Kinds: kinds, After: after, From: q.From, At: q.At})
-		if err != nil {
-			return nil, err
-		}
-		out := make(map[string]*state.HookReading, len(ls))
-		for a, l := range ls {
-			out[a] = &state.HookReading{Session: l.Session, Kind: l.Kind, Detail: l.Detail, At: l.At, ToolAfter: l.After}
-		}
-		return out, nil
-	}
-}
-
-// hookDays is how far back the index must hold a spool to its end for its
-// hook events to say a state: the day before, for a session that runs over
-// midnight.
+// hookDays is how far back a session's last hook event is read: the day
+// before, for a session that runs over midnight.
 const hookDays = 24 * time.Hour
 
-// hooks are the last hook events of project's matched sessions, from the
-// index, and why none could be read.
+// hooks are the last hook events of project's matched sessions, from
+// skein-engine's rows, with why they could not be read.
 func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
-	sessions := observe.SessionsOf(found)
-	if len(sessions) == 0 {
-		return nil, nil
+	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
+}
+
+// hookRows reads project's hook events, nil where none are read.
+func (w *world) hookRows(project string) observe.HookRows {
+	if w.r.cfg.LastHooks == nil {
+		return nil
 	}
-	dir := filepath.Join(w.r.cfg.Dirs.State, project, "events")
-	return observe.Hooks(w.ctx, w.r.cfg.Hooks, []string{dir}, w.now.Add(-hookDays), sessions)
+	return w.r.cfg.LastHooks(project)
 }
 
 // spool is the oldest day the project's spool holds, nil with no spool.

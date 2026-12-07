@@ -41,7 +41,7 @@ func TestTheBinaryChecksLedgerKinds(t *testing.T) {
 func TestTheBinaryKeepsNoLedgerFile(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	old := filepath.Join(d.State, ledger.FileName)
+	old := filepath.Join(d.State, "runs.jsonl") // the file an older skein kept
 	was := []byte(`{"schema":1,"project":"acme","action":"sent","at":"2026-01-02T03:04:05Z"}` + "\n")
 	if err := os.WriteFile(old, was, 0o600); err != nil {
 		t.Fatal(err)

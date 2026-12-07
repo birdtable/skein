@@ -23,8 +23,10 @@ import (
 
 	"github.com/birdtable/go-socket/listen"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/factfeed"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/index"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -85,29 +87,26 @@ func TestEveryRouteIsItsGoldenFile(t *testing.T) {
 	goldens(t, h)
 }
 
-// A view that reads its transcripts through the
-// index answers every route as its golden file says, the first start that
-// writes the index and a second that reads on from it alike, so deleting
-// index/ changes no answer.
+// A view that keeps its transcripts in a fleet's record answers every
+// route as its golden file says, the first start that writes the record
+// and a second that reads on from it alike, so emptying the record changes
+// no answer.
 //
 // What it costs when this fails: the view says one thing cold and another
-// once the index is warm, and nobody can tell which is true.
-func TestEveryRouteIsItsGoldenFileThroughTheIndex(t *testing.T) {
+// once the record is warm, and nobody can tell which is true.
+func TestEveryRouteIsItsGoldenFileThroughTheRecord(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
-	dir, cfg := t.TempDir(), readtest.Config(t)
-	for _, start := range []string{"cold", "from the index"} {
+	rows, cfg := &factfake.FactRows{}, readtest.Config(t)
+	for _, start := range []string{"cold", "from the record"} { //nolint:paralleltest // serial: the second start reads what the first wrote
 		t.Run(start, func(t *testing.T) {
-			x, err := index.Open(t.Context(), dir, index.Options{Pool: 2, Format: transcript.CheckpointVersion})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer x.Close()
 			c := cfg
-			c.Store, c.Sweep = x.Feeder(), x.Feeder().Sweep
+			c.Owners = read.NewSessionOwners()
+			f := factfeed.New(t.Context(), factfeed.Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Resolve: c.Owners.Resolve, Machine: "box",
+				Read: spec.FactRead{Format: transcript.Reader{}.CheckpointVersion(), Steps: transcript.Reader{}.MaxSteps(), Messages: transcript.Reader{}.MaxMessages()}})
+			c.Store, c.Sweep = f, f.Sweep
 			goldens(t, Server(Options{Reader: read.New(c), Version: "v0.1.0", Poll: 10 * time.Millisecond, Ping: 15 * time.Millisecond}))
-			x.Flush()
-			if h := x.Health(); h.Failed > 0 || h.Locked > 0 {
-				t.Errorf("the index: %+v", h)
+			if err := f.Close(t.Context()); err != nil {
+				t.Errorf("the record: %v", err)
 			}
 		})
 	}

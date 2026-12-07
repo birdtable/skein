@@ -2,7 +2,7 @@ package watch
 
 // A CI run an agent asked to be told of, that is no pull request's head: a
 // tag's, a release's, a branch pushed with no pull request. The agent
-// registers a wait (facts/waits) and the watch reads each repo that has one
+// registers a wait (spec.WaitRecord) and the watch reads each repo that has one
 // once, for every wait in it, and tells the waiter once when its run ends
 // (#3591). The pull request runs of ci.go stay as they are.
 

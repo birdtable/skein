@@ -1,67 +1,46 @@
 package cmd
 
 // The hook events: status, the fleet commands and the plan take a live
-// session's state from its last hook event first, read through the index after
-// the project's spool is fed to it.
+// session's state from its last hook event first, as skein-engine's rows
+// hold it.
 
 import (
 	"context"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/view/read"
 )
 
-// hookBudget bounds a command's read of the hook events, and hookRound
-// the round that writes what the spool fed: a round past it leaves the
-// rest to the next, and the list and the records decide until the index
-// holds the spool to its end.
-const (
-	hookBudget = 5 * time.Second
-	hookRound  = 2 * time.Second
-)
-
-// hookDays is how far back a command feeds the spool: the day before, for
-// a session that runs over midnight. The view feeds the index's whole keep.
+// hookDays is how far back a command asks for a session's last hook event:
+// the day before, for a session that runs over midnight.
 const hookDays = 24 * time.Hour
 
-// readHooks is the hook events' last word, from the spool under d, on project's
-// matched sessions, nil where they could not be read: then the list and the
-// records decide, and each state names its source. A seam for the tests.
-var readHooks = func(d paths.Dirs, project string, found map[string][]spec.SessionRead) map[string]*state.HookReading {
-	sessions := observe.SessionsOf(found)
-	if len(sessions) == 0 {
+// readHooks is the last hook event of each matched session, from
+// skein-engine's rows of the last hookDays, with why it did not answer.
+func readHooks(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
+	rows := statusread.LastHooks{State: d.State, Reads: EngineReads}.For(project)
+	return observe.RowHooks(context.Background(), rows, time.Now().Add(-hookDays), observe.SessionsOf(found)) //nolint:forbidigo // the report's callers hand it no context; the read has EngineDeadline
+}
+
+// hooksNote is the plan's line when the hook events were not read.
+func (fl *crew) hooksNote() []string {
+	if fl.report.hooksUnread == "" {
 		return nil
 	}
-	dir, err := spool.Dir(d, project)
-	if err != nil {
-		return nil
+	return []string{fl.report.hooksUnread}
+}
+
+// withHooks is engine, what markEngine could not read, with the hook
+// events' line, which says the Engine did not answer for both: said once.
+func (r *StatusReport) withHooks(engine []string) []string {
+	if !strings.HasPrefix(r.hooksUnread, "skein-engine did not answer") {
+		return append(slices.DeleteFunc([]string{r.hooksUnread}, func(l string) bool { return l == "" }), engine...)
 	}
-	x, err := openIndex(d)
-	if err != nil {
-		return nil
-	}
-	defer x.Close()
-	ctx, cancel := context.WithTimeout(context.Background(), hookBudget)
-	defer cancel()
-	fd := x.Feeder()
-	hx := observe.HookIndex{Held: fd, Latest: read.HookLatest(x.Read()), Feed: func(ctx context.Context, dirs []string, since time.Time) error {
-		for _, d := range dirs {
-			if err := spool.Feed(ctx, fd, d, since); err != nil {
-				return err
-			}
-		}
-		_, err := fd.Flush(ctx, index.Budget{Time: hookRound})
-		return err
-	}}
-	hooks, err := observe.Hooks(ctx, hx, []string{dir}, time.Now().Add(-hookDays), sessions)
-	if err != nil {
-		return nil
-	}
-	return hooks
+	return append([]string{r.hooksUnread}, slices.DeleteFunc(engine, func(l string) bool { return strings.HasPrefix(l, "skein-engine did not answer") })...)
 }

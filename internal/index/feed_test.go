@@ -545,14 +545,14 @@ func TestADispatchedRunsCallsAreItsTicketsOnce(t *testing.T) {
 		}
 		paths = append(paths, path)
 	}
-	lg := filepath.Join(dir, ledger.FileName)
-	if err := os.WriteFile(lg, []byte(fmt.Sprintf(`{"schema":1,"at":%q,"project":"acme","agent":"builder-1a2b","action":"started","reason":"run","by":"hub","session":%q,"ticket":"acme/skein#14"}`+"\n",
-		t0.Format(time.RFC3339), run)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	lg := kpaths.Dirs{State: dir}
+	index.LedgerBook.Edit(lg, func([]byte) []byte {
+		return []byte(fmt.Sprintf(`{"schema":1,"at":%q,"project":"acme","agent":"builder-1a2b","action":"started","reason":"run","by":"hub","session":%q,"ticket":"acme/skein#14"}`+"\n",
+			t0.Format(time.RFC3339), run))
+	})
 	state := t.TempDir()
 	x := opened(t, state)
-	if err := ledger.Feed(context.Background(), x.Feeder(), kpaths.Dirs{State: filepath.Dir(lg)}, ""); err != nil {
+	if err := ledger.Feed(context.Background(), x.Feeder(), lg, ""); err != nil {
 		t.Fatal(err)
 	}
 	c := transcript.NewCache().WithStore(x.Feeder())
@@ -615,11 +615,11 @@ func TestANowLineIsTheWorkOfTheAgentsSessionUntilTheNext(t *testing.T) {
 		}
 		paths = append(paths, path)
 	}
-	lg := filepath.Join(dir, ledger.FileName)
-	if err := os.WriteFile(lg, []byte(fmt.Sprintf(`{"schema":1,"at":%q,"project":"acme","agent":"builder-2","action":"started","reason":"declared","by":"hub","session":%q}`+"\n",
-		t0.Format(time.RFC3339), run)), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	lg := kpaths.Dirs{State: dir}
+	index.LedgerBook.Edit(lg, func([]byte) []byte {
+		return []byte(fmt.Sprintf(`{"schema":1,"at":%q,"project":"acme","agent":"builder-2","action":"started","reason":"declared","by":"hub","session":%q}`+"\n",
+			t0.Format(time.RFC3339), run))
+	})
 	first, edited := "NOW (builder-2): acme/shop#20, the cache", "NOW (builder-2): #21, the cache's tests"
 	logs := runlog.Fake{Repo: "acme/hq", Logs: map[string]string{"docs/runs/2026-10-21.md": "# 2026-10-21\n" + first + "\n"},
 		Times: map[string]time.Time{first: t0.Add(time.Minute), edited: t0.Add(3 * time.Minute)}}
@@ -627,7 +627,7 @@ func TestANowLineIsTheWorkOfTheAgentsSessionUntilTheNext(t *testing.T) {
 
 	state := t.TempDir()
 	x := opened(t, state)
-	if err := ledger.Feed(context.Background(), x.Feeder(), kpaths.Dirs{State: filepath.Dir(lg)}, ""); err != nil {
+	if err := ledger.Feed(context.Background(), x.Feeder(), lg, ""); err != nil {
 		t.Fatal(err)
 	}
 	if err := runlog.FeedLogs(context.Background(), x.Feeder(), logs, reading); err != nil {

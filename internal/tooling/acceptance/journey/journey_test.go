@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -134,7 +135,12 @@ func TestTheHelperRunsOnlyWhenRerun(t *testing.T) {
 // did not run at all, is counted as passed.
 func TestAPartAfterAFailedOneIsSkipped(t *testing.T) {
 	t.Parallel()
-	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
+	// The child is a process of its own whose New starts a skein-engine. Its
+	// programs are built here first, so the child's builds come from the
+	// cache, and its deadline holds what a fresh process's start takes on a
+	// cold runner, not a build of the cgo Engine beside this one's.
+	enginetest.Beside(t)
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Minute)
 	defer cancel()
 	code, out, err := testkit.Rerun(ctx, 1<<20)
 	if err != nil || code != 1 {

@@ -131,7 +131,7 @@ func heldLine(t *testing.T) (ledger.Line, bool) {
 }
 
 // noRoom reads the ledger and takes no line.
-type noRoom struct{ ledger.File }
+type noRoom struct{ *ledger.Memory }
 
 func (noRoom) Add(context.Context, paths.Dirs, ledger.Line) error {
 	return errors.New("no space left on device")
@@ -144,8 +144,8 @@ func (noRoom) Add(context.Context, paths.Dirs, ledger.Line) error {
 func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 	p := downWithAConversation(t)
 	memoryShort(t)
-	ledger.Use(noRoom{})
-	t.Cleanup(func() { ledger.Use(ledger.File{}) })
+	ledger.Use(noRoom{kept})
+	t.Cleanup(func() { ledger.Use(kept) })
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein start builder --fresh again once it has room") {
 		t.Errorf("start --fresh, its line lost: exit %d\n%s", code, out)

@@ -4,9 +4,9 @@ package cmd
 // always has; where the Engine has a worker for its fleet, it hands the
 // plan's digest to that worker and waits, never past the round's bound,
 // for what was done. The worker runs the same command again, as the
-// caller, under the round lock, and applies only where its plan is the
-// one the caller was shown. Where nothing was taken, the command applies
-// its own round, said in one line.
+// caller, in the fleet's turn, and applies only where its plan is the
+// one the caller was shown. Where an Engine answered and took nothing, the
+// command refuses; with none, it starts one or refuses.
 
 import (
 	"context"
@@ -41,10 +41,7 @@ type acting struct {
 	args                   map[string]string
 }
 
-var (
-	act          atomic.Pointer[acting]       //nolint:gochecknoglobals // one Command at a time, the worker's
-	commandRound interface{ Release() error } //nolint:gochecknoglobals // the command's round lock, let go once the Engine takes its Command
-)
+var act atomic.Pointer[acting] //nolint:gochecknoglobals // one Command at a time, the worker's
 
 // agentEnv is who runs the command: the Command's caller in the worker,
 // and SKEIN_AGENT, which skein sets in every session it starts, otherwise.
@@ -79,15 +76,15 @@ func tee[L any](log func(L) error) func(L) error {
 // told keeps line among what the worker's Command did, with nothing written.
 func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:errcheck // it writes nothing
 
-// round takes the project's round lock for fl's command, kept where the
-// hand-off can let it go.
-func (fl *crew) round(ctx context.Context) interface{ Release() error } {
-	return oneRound(ctx, fl.Dirs, fl.Roster.Project)
+// round takes the fleet's turn for fl's command (fleetTurn), and answers
+// its release.
+func (fl *crew) round(ctx context.Context) func() {
+	return fleetTurn(ctx, fl.Roster.Project)
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's
-// worker, or with apply where the Engine took nothing; in the worker it is
-// apply, where keep is the plan its caller was shown.
+// worker, or with apply where the binary has no Engine socket; in the worker it is apply,
+// where keep is the plan its caller was shown.
 func handOrApply(ctx context.Context, fl *crew, command string, args map[string]string, keep plan.Plan, apply func() int) int {
 	return handAs(ctx, fl, spec.EngineCommand{Command: command, Args: args, Caller: agentEnv()}, keep, apply)
 }
@@ -103,29 +100,22 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return ending.As(ending.NotReady, ui.End(ui.Refused("the fleet moved since this plan, so nothing was applied: run it again")))
 	}
 	door := commandDoor(fl)
-	if door == nil || c.Args == nil {
+	if door == nil {
 		return apply()
 	}
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
-	done, handed, err := hand(ctx, door, c, len(keep.Actions))
-	switch handed {
-	case enginecmd.NoWorker:
-		enginecmd.Alone(err, con.Info, con.Note("the Engine runs no worker for "+fl.Roster.Project+", so this command applies its own round"))
-		return apply()
-	case enginecmd.NotAnswered:
-		if err != nil {
-			ui.Warn("the Engine: %v", err)
-		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")))
-	case enginecmd.Done:
-	}
-	if done.Declined != "" {
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
-		con.Info("%s", con.Note("the Engine's worker took nothing: "+done.Declined+", so this command applies its own round"))
-		return apply()
+	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
+	if handed != enginecmd.Done {
+		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
 	}
 	return applied(done)
+}
+
+// tookNone is a command's end where an Engine answered and took nothing of
+// it, as err says: nothing was done.
+func tookNone(err error) int {
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
@@ -135,31 +125,6 @@ func commandDoor(fl *crew) spec.EngineDoor {
 		return nil
 	}
 	return EngineDoor(fl.Dirs.State)
-}
-
-// applied says what the worker did, each action on a line, and ends on
-// the worker's code.
-func applied(a spec.EngineApplied) int {
-	last := ""
-	for _, x := range a.Actions {
-		line := x.Action
-		if x.Reason != "" {
-			line += ": " + x.Reason
-		}
-		if x.Outcome == spec.EngineActionDone {
-			con.Info("%s", con.Note(line))
-			continue
-		}
-		ui.Warn("%s", line)
-		last = line
-	}
-	if a.Code == 0 {
-		return ui.End(ui.Done("the Engine's worker applied it"))
-	}
-	if last == "" {
-		last = fmt.Sprintf("the Engine's worker ended on %d", a.Code)
-	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last)))
 }
 
 // commandRuns is each command the worker takes, run from its Command's
@@ -177,15 +142,18 @@ var commandRuns = map[string]func(ctx context.Context, file string, args map[str
 		past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args[accountKey]})
 	},
-	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
+	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs, lifeLift: liftFromArgs,
+	lifeStandDown: func(ctx context.Context, file string, args map[string]string) int {
+		return lifeRun(ctx, lifeStandDown, file, args)
+	},
+	lifeStart: func(ctx context.Context, file string, args map[string]string) int {
+		return lifeRun(ctx, lifeStart, file, args)
+	},
 }
 
-// startArgs is o's Command args; none for a start that prints JSON, whose
-// shape the worker's answer would not keep, so it applies its own round.
+// startArgs is o's Command args; its --json is a dry run's, which hands
+// nothing on.
 func startArgs(o StartOptions) map[string]string {
-	if o.JSON {
-		return nil
-	}
 	return map[string]string{argAgent: o.Name, "branch": o.Branch, "fresh": strconv.FormatBool(o.Fresh), argPastLimit: strconv.FormatBool(o.PastLimit), accountKey: o.Account}
 }
 
@@ -198,16 +166,9 @@ func upArgs(o PlanOptions) map[string]string {
 // withCommands starts the worker's Commands for fl beside its rounds, with the
 // roster at file, and is ctx: nothing where the binary has no socket.
 func withCommands(ctx context.Context, fl *crew, file string) context.Context {
-	if EngineCommands == nil {
-		return ctx
+	if EngineCommands != nil {
+		go enginecmd.Serve(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, file), statusPoll, warned)
 	}
-	cmds := serve(EngineCommands(fl.Dirs.State))
-	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
-		if why := declined(c, fl.Dirs); why != "" {
-			return spec.EngineApplied{Declined: why}
-		}
-		return doCommand(ctx, file, c)
-	}, statusPoll, func(format string, a ...any) { ui.Warn(format, a...) })
 	return ctx
 }
 

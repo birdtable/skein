@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/app/waitfor"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -66,9 +65,9 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	return 0
 }
 
-// WatchRound is one round of the watch: every agent's findings now, each
-// told to its lead and, past its threshold, to the operator through n, once
-// per episode, so a long wait is not told again each round. The reconcile calls it on its timer; nothing else
+// WatchRound is one round of the watch: every agent's findings now, each told to its lead and, where
+// the roster's [notify] routes it, to the operator through n, once per episode as the fleet's notices
+// remember, so a long wait is not told again each round. The reconcile calls it on its timer; nothing else
 // does, and never the hook.
 func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier, now time.Time) ([]watch.Sent, error) {
 	f, err := formation.Load(d, file)
@@ -84,7 +83,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs), Events: engineEvents(st.dirs.State)}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify}, now)
 }
 
 // fleet is what the report and the watch read.

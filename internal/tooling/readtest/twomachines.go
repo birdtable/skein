@@ -27,7 +27,7 @@ import (
 type Box struct {
 	// Name is the machine's name, on each of its ledger lines.
 	Name string
-	// State is its skein state folder: runs.jsonl, and <project>/events.
+	// State is its skein state folder: its ledger's, and <project>/events.
 	State string
 	// MachineFile is its machine.toml.
 	MachineFile string
@@ -38,9 +38,6 @@ type Box struct {
 	// Agents are the acme agents it runs, in its launcher and its ledger.
 	Agents []string
 }
-
-// Ledger is the path of b's runs.jsonl.
-func (b Box) Ledger() string { return filepath.Join(b.State, ledger.FileName) }
 
 // Spool is the path of b's spool file for acme on its clock's day.
 func (b Box) Spool() string {

@@ -2,7 +2,6 @@ package read
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"reflect"
 	"strings"
@@ -42,19 +41,12 @@ func TestCachesAreBounded(t *testing.T) {
 		Git:       func(context.Context, string) (gitread.State, error) { return gitread.State{}, nil },
 		Untrusted: func(context.Context, string) string { return "" },
 		Phase:     func(context.Context, *formation.Formation) spec.PhaseSight { return spec.PhaseSight{} },
-		Store:     noStore{},
-		RunLogs: func(*formation.Formation, formation.RunLog) (spec.RunLogFeed, error) {
-			return nil, errors.New("no run log in this test")
-		},
-		GitTTL: time.Minute, HomeGitTTL: time.Minute,
+		GitTTL:    time.Minute, HomeGitTTL: time.Minute,
 	})
 	feed := map[string]func(i int){
 		"git":    func(i int) { _, _ = r.worktree(ctx, fmt.Sprintf("/work/wt-%d", i), time.Minute) },
 		"trust":  func(i int) { r.untrusted(ctx, fmt.Sprintf("/work/wt-%d", i)) },
 		"phases": func(i int) { _, _, _ = r.phase(ctx, &formation.Formation{Project: fmt.Sprintf("acme-%d", i)}) },
-		"fedLogs": func(i int) {
-			r.feedRunLogs(&formation.Formation{Runs: &formation.Runs{Repo: fmt.Sprintf("acme/hq-%d", i)}})
-		},
 	}
 	named := map[string]bool{}
 	for _, c := range r.caches() {

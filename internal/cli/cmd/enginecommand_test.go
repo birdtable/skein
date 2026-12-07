@@ -99,25 +99,29 @@ func TestAnApplyTheEngineNeverAnswersIsNotReady(t *testing.T) { //nolint:paralle
 	}
 }
 
-// Where the Engine takes nothing, no worker or a worker that declines,
-// the command applies its own round, said in one line; a refusal the
+// Where an Engine answers and takes nothing, no worker or a worker that
+// declines, the command refuses, not ready, with why, and applies
+// nothing; with no Engine running it applies its own round; a refusal the
 // worker made comes back with its reason and its code.
 //
-// What it costs when this fails: a start that waits on an Engine that
-// will never apply it, or a refusal read as done.
-func TestTheCommandAppliesItsOwnRoundOnlyWhereTheEngineTookNothing(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor
+// What it costs when this fails: a start applied beside an Engine that
+// refused it, or a refusal read as done.
+func TestTheCommandRefusesWhereTheEngineAnsweredAndTookNothing(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor
 	code, own, out := handOff(t, &fakeDoor{}, "")
-	if code != 0 || own != 1 {
+	if code != 4 || own != 0 {
 		t.Errorf("no worker: ended %d, %d own rounds", code, own)
 	}
-	says(t, "no worker", out, "runs no worker for acme, so this command applies its own round")
+	says(t, "no worker", out, "the Engine took nothing, so nothing was done", "no worker for that fleet")
 	code, own, out = handOff(t, &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Declined: "the command names Claude's home \"/box/c2\""}, true
 	}}, "")
-	if code != 0 || own != 1 {
+	if code != 4 || own != 0 {
 		t.Errorf("declined: ended %d, %d own rounds", code, own)
 	}
-	says(t, "declined", out, "took nothing", "/box/c2", "applies its own round")
+	says(t, "declined", out, "the Engine took nothing, so nothing was done", "/box/c2")
+	if code, own, out = handOff(t, &fakeDoor{applyErr: spec.ErrEngineDown}, ""); code != 4 || own != 0 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine, none that can be started: ended %d, %d own rounds, want a refusal: %s", code, own, out)
+	}
 	code, own, out = handOff(t, &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) {
 		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "refused hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}}}, true
 	}}, "")
@@ -125,13 +129,6 @@ func TestTheCommandAppliesItsOwnRoundOnlyWhereTheEngineTookNothing(t *testing.T)
 		t.Errorf("refused: ended %d, %d own rounds", code, own)
 	}
 	says(t, "refused", out, "refused hub: the cap")
-	door := &fakeDoor{applied: func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, true }}
-	fl, keep := handFleet(t)
-	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
-	own = 0
-	if handAs(t.Context(), fl, spec.EngineCommand{Command: names.Start, Args: startArgs(StartOptions{Name: "hub", JSON: true})}, keep, func() int { own++; return 0 }); own != 1 || len(door.sent) != 0 {
-		t.Errorf("a JSON start: %d own rounds, %d sent, want its own round and nothing sent", own, len(door.sent))
-	}
 }
 
 // An agent's --past-limit, applied by the Engine's worker, is refused as

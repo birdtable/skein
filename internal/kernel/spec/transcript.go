@@ -240,6 +240,10 @@ type TranscriptReader interface {
 	CheckpointVersion() int
 	MaxSteps() int
 	MaxMessages() int
+	// FileID is the file at path as a TranscriptStore keys it: its device
+	// and inode, read from the open file, and its size. A file that is not
+	// there is an error that is fs.ErrNotExist.
+	FileID(path string) (transcriptfact.FileID, error)
 }
 
 // SessionFiles is what the view calls of the runtime's session list and

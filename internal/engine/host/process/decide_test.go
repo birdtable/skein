@@ -109,8 +109,10 @@ func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
 
 // A guard's question of an owned fleet is answered over the socket's own
 // handler, its row written before the answer leaves. Where the row can't be
-// written no answer is given, and an event that is no guard's question, or of
-// a fleet not owned, is left to the hook; none of those writes a row.
+// written no answer is given, and a fleet with no database that this machine
+// never set up is refused, naming the command that does. An
+// event that is no guard's question is answered with no decision's row, however
+// near the hook is to giving up. None of those writes a row.
 //
 // What it costs when this fails: a call is let through with nothing to show
 // who let it, or the engine answers for a fleet it does not keep.
@@ -121,6 +123,7 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	db := &decided{o: &opened{}, name: "acme"}
 	fl := NewFleets(func() time.Time { return now })
 	fl.open = func(string) (FleetDatabase, error) { return db, nil }
+	fl.has = func(string) (bool, error) { return false, nil }
 	var answers spec.HookDecision
 	fl.host = "box"
 	fl.decide = func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error) {
@@ -190,8 +193,8 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 		change func(*spec.HookAsk)
 		status int
 	}{
-		{"an event with no guard", func(q *spec.HookAsk) { q.Guard = "" }, http.StatusNotFound},
-		{"a fleet not owned", func(q *spec.HookAsk) { q.Caller.Project = "tidy" }, http.StatusNotFound},
+		{"an event with no guard", func(q *spec.HookAsk) { q.Guard, q.By = "", time.Now().Add(time.Second) }, http.StatusOK},
+		{"a fleet never set up", func(q *spec.HookAsk) { q.Caller.Project = "tidy" }, http.StatusInternalServerError},
 		{"a question with no id", func(q *spec.HookAsk) { q.ID = "" }, http.StatusBadRequest},
 		{"another contract", func(q *spec.HookAsk) { q.Contract++ }, http.StatusConflict},
 	} {
@@ -205,5 +208,36 @@ func TestAGuardsQuestionIsAnsweredOnceItsRowIsWritten(t *testing.T) {
 	}
 	if len(db.rows) != kept {
 		t.Errorf("rows written by the questions left unanswered: %+v", db.rows[kept:])
+	}
+}
+
+// A fleet that was not handed over is answered all the same: from the database
+// it has, or one made for a fleet this machine has set up. With neither the
+// refusal names the command that sets it up, and no database is made.
+//
+// What it costs when this fails: after `skein down`, or an upgrade, every tool
+// call of every running session is refused.
+func TestAFleetNotHandedOverIsAnsweredByName(t *testing.T) {
+	t.Parallel()
+	for name, c := range map[string]struct{ has, registered, answered bool }{
+		"has a database":     {has: true, answered: true},
+		"set up, none yet":   {registered: true, answered: true},
+		"neither of the two": {},
+	} {
+		made := 0
+		fl := NewFleets(time.Now)
+		fl.open = func(string) (FleetDatabase, error) { made++; return &decided{o: &opened{}, name: "acme"}, nil }
+		fl.has = func(string) (bool, error) { return c.has, nil }
+		fl.registered = func(string) (bool, error) { return c.registered, nil }
+		fl.decide = func(context.Context, spec.HookAsk, spec.Fleet, PutEvent) (spec.HookAnswer, error) {
+			return spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow}, nil
+		}
+		_, err := fl.Decide(t.Context(), spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}})
+		switch {
+		case c.answered && (err != nil || made != 1):
+			t.Errorf("%s: %v with %d databases opened, want an answer from one", name, err, made)
+		case !c.answered && (err == nil || !strings.Contains(err.Error(), "skein setup --apply") || made != 0):
+			t.Errorf("%s: %v with %d databases opened, want a refusal naming setup and none", name, err, made)
+		}
 	}
 }

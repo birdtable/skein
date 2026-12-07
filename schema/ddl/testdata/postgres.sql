@@ -236,6 +236,16 @@ CREATE TABLE deliveries (
   PRIMARY KEY (project, action_id, to_agent)
 );
 
+CREATE TABLE engine_runs (
+  machine TEXT NOT NULL,
+  started_at BIGINT NOT NULL,
+  started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at BIGINT NOT NULL,
+  stopped_at BIGINT,
+  stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at)
+);
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id BIGINT,
@@ -510,6 +520,25 @@ CREATE TABLE meta (
   key TEXT NOT NULL,
   value TEXT NOT NULL,
   PRIMARY KEY (key)
+);
+
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step BIGINT NOT NULL CHECK (step >= 0),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at BIGINT NOT NULL,
+  sent_at BIGINT,
+  closed_at BIGINT,
+  created_at BIGINT NOT NULL,
+  attempts BIGINT NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
 );
 
 CREATE TABLE now_lines (
@@ -872,6 +901,7 @@ ALTER TABLE queue ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERR
 ALTER TABLE agent_state ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE agent_state ADD FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE machine_room ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE engine_runs ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE fleet_hosts ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;

@@ -2,8 +2,6 @@ package ledger
 
 import (
 	"bytes"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -41,11 +39,7 @@ func TestThePortAppendsAnEntryAsALine(t *testing.T) {
 	if l := lines[1]; l.Action != OutOfChain || l.At.IsZero() {
 		t.Errorf("the count is %+v, want out-of-chain at the time it was written", l)
 	}
-	b, err := os.ReadFile(filepath.Join(d.State, FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r, err := Verify(bytes.NewReader(b)); err != nil || r.First != nil || r.Lines != 2 {
+	if r, err := Verify(bytes.NewReader(held(t, d))); err != nil || r.First != nil || r.Lines != 2 {
 		t.Errorf("the chain the port wrote does not verify: %+v (%v)", r, err)
 	}
 }

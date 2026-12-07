@@ -50,9 +50,9 @@ Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
 
 ## Reach the page from Windows
 
-`skein view` listens on loopback only, `127.0.0.1:7420` unless you give `--addr`. WSL
-forwards a port the distro listens on to `localhost` in Windows, so start the view in the
-distro:
+The Engine serves Skein Web on loopback only, `127.0.0.1:7420` unless machine.toml's
+`view_addr` names another. WSL forwards a port the distro listens on to `localhost` in Windows,
+so with the Engine running in the distro, ask where the page is:
 
 ```bash
 skein view

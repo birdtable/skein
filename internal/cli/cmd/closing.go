@@ -1,0 +1,66 @@
+package cmd
+
+// An apply the Engine's worker did ends in the caller's terminal on the
+// words the command's own apply ends on.
+
+import (
+	"fmt"
+	"slices"
+	"strings"
+
+	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// closingMark starts the action a worker's apply sends its closing words as.
+const closingMark = "ends "
+
+// closed ends an apply on e, which the worker also tells its caller.
+func closed(e ui.Ending) int {
+	tell(spec.EngineActionDone, closingMark+e.Word(), e.What()+"\n"+e.Next())
+	return ui.End(e)
+}
+
+// applied says what the worker did and ends on its code, with the closing
+// words of its apply where it sent them.
+func applied(a spec.EngineApplied) int {
+	last := ""
+	var words *ui.Ending
+	worded := slices.ContainsFunc(a.Actions, func(x spec.EngineAction) bool { return strings.HasPrefix(x.Action, closingMark) })
+	for _, x := range a.Actions {
+		if word, ok := strings.CutPrefix(x.Action, closingMark); ok {
+			what, next, _ := strings.Cut(x.Reason, "\n")
+			e := ui.Worded(word, what, next)
+			words = &e
+			continue
+		}
+		line := x.Action
+		if x.Reason != "" {
+			line += ": " + x.Reason
+		}
+		if x.Outcome == spec.EngineActionDone {
+			con.Info("%s", con.Note(line))
+			continue
+		}
+		last = line
+		if !worded || !enginecmd.Queue(x) { // the closing words count a queue, as the command's own do
+			ui.Warn("%s", line)
+		}
+	}
+	if words != nil {
+		con.Info("%s", con.Note("the Engine's worker applied it"))
+		if a.Code == 0 {
+			return ui.End(*words)
+		}
+		return ending.As(ending.KindOf(a.Code), ui.End(*words))
+	}
+	if a.Code == 0 {
+		return ui.End(ui.Done("the Engine's worker applied it"))
+	}
+	if last == "" {
+		last = fmt.Sprintf("the Engine's worker ended on %d", a.Code)
+	}
+	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(last)))
+}
