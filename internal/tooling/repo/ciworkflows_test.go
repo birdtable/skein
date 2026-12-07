@@ -238,6 +238,30 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	}
 }
 
+// test.yml's static job vets and lints the selection through gate lintdirs, for each system it
+// builds for. A scoped selection names a folder whose every file is //go:build cgo, and vet and
+// golangci-lint stop on it ("build constraints exclude all Go files") where cgo is off.
+//
+// What it costs when this fails: a pull request that touches an engine package goes red on the
+// hosted static job though nothing in it is wrong.
+func TestTheStaticJobDropsFoldersThatHoldNoFileForTheBuild(t *testing.T) {
+	t.Parallel()
+	static := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["static"], "\n")
+	for _, want := range []string{
+		`"$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}"`,
+		`GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}"`,
+		`go vet "${keep[@]}"`,
+		`GOOS=$goos "$lint" run "${keep[@]}"`,
+	} {
+		if !strings.Contains(static, want) {
+			t.Errorf("test.yml's static job lacks %q", want)
+		}
+	}
+	if strings.Contains(static, `go vet "${pkgs[@]}"`) || strings.Contains(static, `run "${pkgs[@]}"`) {
+		t.Error("test.yml's static job vets or lints the selection as named, not through gate lintdirs")
+	}
+}
+
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
 // Windows and macOS, arm and Intel, race on every package, the suite three times shuffled, fuzz,
 // the journeys in WebKit and Chromium, the vulnerabilities, the licences, every commit's secrets

@@ -268,6 +268,9 @@ jobs:
           [ -z "$out" ] || { echo "not gofmt'd:"; echo "$out"; exit 1; }
 
       # Vet and lint the selection, the packages the change reaches, or the whole tree.
+      # A folder whose every file is //go:build cgo holds no Go file for a build without cgo, and vet
+      # and golangci-lint stop on it when a scoped selection names it: gate lintdirs keeps the folders
+      # that hold a file for the system each run builds for, and a run with none left runs nothing.
       - name: go vet
         if: ${{ !cancelled() }}
         env:
@@ -276,7 +279,11 @@ jobs:
         run: |
           if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
-          go vet "${pkgs[@]}"
+          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
+          list=$("$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}")
+          read -r -a keep <<<"$(echo $list)"
+          [ "${#keep[@]}" -gt 0 ] || { echo "no package builds here"; exit 0; }
+          go vet "${keep[@]}"
 
       - name: golangci-lint, linux and darwin
         if: ${{ !cancelled() }}
@@ -286,10 +293,16 @@ jobs:
         run: |
           if [ "$FULL" = true ]; then pkgs=(./...); else read -r -a pkgs <<<"$PKGS"; fi
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package is reached"; exit 0; }
+          go build -o "$RUNNER_TEMP/gate" ./internal/tooling/gate
           lint=$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)
-          a=0; GOOS=linux "$lint" run "${pkgs[@]}" || a=$?
-          b=0; GOOS=darwin "$lint" run "${pkgs[@]}" || b=$?
-          [ "$a" = 0 ] && [ "$b" = 0 ]
+          status=0
+          for goos in linux darwin; do
+            list=$(GOOS=$goos "$RUNNER_TEMP/gate" lintdirs "${pkgs[@]}") || { status=1; continue; }
+            read -r -a keep <<<"$(echo $list)"
+            [ "${#keep[@]}" -gt 0 ] || { echo "no package builds for $goos"; continue; }
+            GOOS=$goos "$lint" run "${keep[@]}" || status=1
+          done
+          [ "$status" = 0 ]
 
       - name: actionlint
         if: ${{ !cancelled() && needs.changes.outputs.full == 'true' }}
