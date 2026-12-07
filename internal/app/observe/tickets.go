@@ -25,7 +25,10 @@ const ticketsAtOnce = 8
 // HeldTickets reads the tickets of agents from lines, the ledger as read, or
 // from readErr where it could not be. state is the forge's word for a ticket,
 // which starts "closed|" once it is, asked ticketsAtOnce at a time. An agent
-// with no ticket, or a closed one, is not in the answer.
+// with no ticket, or a closed one, is not in the answer, once the ledger saw
+// it start fresh. One with neither was started before this ledger, which
+// cannot say what it holds, so its ticket is unread: a resume is not such a
+// start.
 func HeldTickets(ctx context.Context, agents []string, lines []ledger.Line, readErr error, state func(context.Context, string) (string, error)) map[string]HeldTicket {
 	out := map[string]HeldTicket{}
 	if readErr != nil {
@@ -38,9 +41,18 @@ func HeldTickets(ctx context.Context, agents []string, lines []ledger.Line, read
 	for _, name := range agents {
 		newest[name] = ""
 	}
+	fresh := map[string]bool{}
 	for _, l := range lines {
+		if l.Action == ledger.Started {
+			fresh[l.Agent] = true
+		}
 		if _, ok := newest[l.Agent]; ok && l.Ticket != "" {
 			newest[l.Agent] = l.Ticket
+		}
+	}
+	for name, ticket := range newest {
+		if ticket == "" && !fresh[name] {
+			out[name] = HeldTicket{Unread: "started before this ledger"}
 		}
 	}
 	var mu sync.Mutex

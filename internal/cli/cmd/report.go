@@ -16,6 +16,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -112,11 +113,11 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, rowsUnread, err := guardRows(st.dirs.State, f.Project).Between(ctx, st.dirs, since, now)
+	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events, g.unread = ev, append(g.unread, rowsUnread...)
+	g.events, g.unread = ev, append(g.unread, ev.Behind...)
 	g.runs = runsLines(st.dirs, f.Project, since, now)
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults

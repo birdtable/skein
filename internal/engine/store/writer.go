@@ -207,6 +207,11 @@ func (w *Writer) Append(ctx context.Context, line []byte) (spec.Head, error) {
 	return h, err
 }
 
+// LedgerAfter reads the database directly, as Store's does.
+func (w *Writer) LedgerAfter(ctx context.Context, machine string, after uint64, out io.Writer) error {
+	return w.s.LedgerAfter(ctx, machine, after, out)
+}
+
 // LedgerLines reads the database directly, as Store's does.
 func (w *Writer) LedgerLines(ctx context.Context, machine string, out io.Writer) error {
 	return w.s.LedgerLines(ctx, machine, out)

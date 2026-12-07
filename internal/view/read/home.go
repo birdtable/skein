@@ -11,10 +11,10 @@ import (
 	"sort"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -173,9 +173,9 @@ func (r *Reader) layout() api.Layout {
 	if r.cfg.Machine != nil {
 		l.Memory = r.cfg.Machine().Used != nil
 	}
-	if a, err := accounts.Read(r.cfg.CswapDir); err == nil {
-		for _, x := range a.Accounts {
-			l.Accounts = append(l.Accounts, x.Label())
+	if a, err := r.cfg.ReadAccounts(r.cfg.CswapDir); err == nil {
+		for _, x := range a.Rows {
+			l.Accounts = append(l.Accounts, x.Label)
 		}
 	}
 	return l
@@ -186,8 +186,8 @@ func (w *world) apiAccounts() ([]api.Account, *float64) {
 	if w.acctsErr != nil {
 		return out, nil
 	}
-	for _, a := range w.accts.Accounts {
-		x := api.Account{Name: a.Label(), SessionPct: a.SessionPct, WeekPct: a.WeekPct, SessionReset: a.SessionReset,
+	for _, a := range w.accts.Rows {
+		x := api.Account{Name: a.Label, SessionPct: a.SessionPct, WeekPct: a.WeekPct, SessionReset: a.SessionReset,
 			WeekReset: a.WeekReset, ReadAt: a.ReadAt, Active: a.Active, Source: api.FromAccounts, Scoped: []api.ScopedWindow{}}
 		for _, s := range a.Scoped {
 			x.Scoped = append(x.Scoped, api.ScopedWindow{Name: s.Name, Pct: s.Pct, Reset: s.Reset})
@@ -204,17 +204,17 @@ func (w *world) apiAccounts() ([]api.Account, *float64) {
 func (w *world) accountsUnread() []api.Unread {
 	var out []api.Unread
 	switch {
-	case errors.Is(w.acctsErr, accounts.ErrNoSwitcher):
+	case errors.Is(w.acctsErr, spec.ErrNoSwitcher):
 		out = append(out, unread("the accounts", api.FromAccounts, reasons.NoSwitcher))
 	case w.acctsErr != nil:
-		out = append(out, unread("the accounts", api.FromAccounts, accounts.Pathless(w.acctsErr)))
+		out = append(out, unread("the accounts", api.FromAccounts, w.accts.Why))
 	}
 	for _, u := range w.accts.Unread {
 		out = append(out, unread("the accounts", api.FromAccounts, u))
 	}
-	for _, a := range w.accts.Accounts {
+	for _, a := range w.accts.Rows {
 		if a.Why != "" {
-			out = append(out, unread(a.Label()+"'s usage", api.FromAccounts, a.Why))
+			out = append(out, unread(a.Label+"'s usage", api.FromAccounts, a.Why))
 		}
 	}
 	return out

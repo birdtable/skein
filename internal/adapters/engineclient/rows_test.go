@@ -35,9 +35,21 @@ type rowsKeeper struct {
 	ledger []string
 	cut    error
 	// head is every machine's chain head; anchors are the rows put.
-	head    spec.Head
-	anchors []spec.AnchorRow
-	events  []spec.EngineEvent
+	head     spec.Head
+	anchors  []spec.AnchorRow
+	events   []spec.EngineEvent
+	recorded []string // each line recorded, "<project> <line>"
+}
+
+// Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
+func (k *rowsKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+
+// RecordLine keeps the line it was sent.
+func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.recorded = append(k.recorded, project+" "+string(line))
+	return nil
 }
 
 // AnchorState is head and the newest row of machine.
@@ -74,7 +86,7 @@ func (k *rowsKeeper) Anchors(_ context.Context, machine string) ([]spec.AnchorRo
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.
-func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (k *rowsKeeper) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	for _, l := range k.ledger {
 		if machine != "" && !strings.HasPrefix(l, machine+" ") {
 			continue
