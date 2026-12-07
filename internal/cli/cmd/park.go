@@ -53,7 +53,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 		if !ok {
 			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: "+by.Words(fl.Now())+" held "+fl.Roster.Project+"'s round lock past "+parkLock().String())))
 		}
-		defer l.Release() //nolint:errcheck // the lock goes with the process anyway
+		defer keptRound(l).Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	if fl.read(ctx); ctx.Err() != nil {
 		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+parkWithin.String())))
@@ -69,8 +69,8 @@ func Park(ctx context.Context, o ParkOptions) int {
 		return code
 	}
 	con.Change("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+a.Name+" --apply"))))
+	if code, ended := parkHanded(ctx, fl, a.Name); ended {
+		return code
 	}
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {

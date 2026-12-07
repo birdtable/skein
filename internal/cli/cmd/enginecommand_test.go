@@ -138,7 +138,7 @@ func TestTheCommandAppliesItsOwnRoundOnlyWhereTheEngineTookNothing(t *testing.T)
 func TestAnAgentsPastLimitIsRefusedThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
 	var got spec.EngineApplied
 	out, _ := capture(t, func() int {
-		got = doCommand("", spec.EngineCommand{Fleet: "acme", Command: names.Start, Caller: "builder-2", Plan: "d",
+		got = doCommand(t.Context(), "", spec.EngineCommand{Fleet: "acme", Command: names.Start, Caller: "builder-2", Plan: "d",
 			Args: map[string]string{"agent": "hub", "past-limit": "true"}})
 		return 0
 	})

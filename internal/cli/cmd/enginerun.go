@@ -151,14 +151,14 @@ func letRoundGo() {
 }
 
 // startFromArgs is start's options from a Command's args.
-func startFromArgs(file string, args map[string]string) int {
-	fresh, _ := strconv.ParseBool(args["fresh"])     //nolint:errcheck // absent is false
-	past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
-	return Start(StartOptions{File: file, Name: args["agent"], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args["account"]})
+func startFromArgs(_ context.Context, file string, args map[string]string) int {
+	fresh, _ := strconv.ParseBool(args["fresh"])                                                                                                 //nolint:errcheck // absent is false
+	past, _ := strconv.ParseBool(args["past-limit"])                                                                                             //nolint:errcheck // absent is false
+	return Start(StartOptions{File: file, Name: args["agent"], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args["account"]}) //nolint:contextcheck // start takes no context: it makes its own, as its command does
 }
 
 // runFromArgs is run's options from a Command's args: one try, no wait.
-func runFromArgs(file string, args map[string]string) int {
-	past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
-	return Run(RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args["account"]})
+func runFromArgs(_ context.Context, file string, args map[string]string) int {
+	past, _ := strconv.ParseBool(args["past-limit"])                                                                      //nolint:errcheck // absent is false
+	return Run(RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args["account"]}) //nolint:contextcheck // run takes no context: it makes its own, as its command does
 }

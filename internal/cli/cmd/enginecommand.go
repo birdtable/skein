@@ -189,9 +189,9 @@ func applied(a spec.EngineApplied) int {
 
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
-var commandRuns = map[string]func(file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
+var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
 	names.Start: startFromArgs,
-	names.Run:   runFromArgs,
+	names.Run:   runFromArgs, names.Park: parkFromArgs,
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
@@ -210,17 +210,17 @@ func withCommands(ctx context.Context, fl *crew, file string) context.Context {
 		return ctx
 	}
 	cmds := serve(EngineCommands(fl.Dirs.State))
-	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(_ context.Context, c spec.EngineCommand) spec.EngineApplied {
+	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
 		if why := declined(c, fl.Dirs.Config); why != "" {
 			return spec.EngineApplied{Declined: why}
 		}
-		return doCommand(file, c)
+		return doCommand(ctx, file, c)
 	}, statusPoll, func(format string, a ...any) { ui.Warn(format, a...) })
 	return ctx
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.
-func doCommand(file string, c spec.EngineCommand) spec.EngineApplied {
+func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.EngineApplied {
 	run, ok := commandRuns[c.Command]
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
@@ -231,7 +231,7 @@ func doCommand(file string, c spec.EngineCommand) spec.EngineApplied {
 	}
 	act.Store(a)
 	defer act.Store(nil)
-	code := run(file, c.Args)
+	code := run(ctx, file, c.Args)
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}
