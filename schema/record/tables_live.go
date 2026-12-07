@@ -3,7 +3,8 @@ package record
 // What is so now, for one fleet or one machine: who orchestrates the
 // fleet, what it still has to do and when, each agent's state, the messages
 // it sent of late and the runs it waits on, and who holds the machine's
-// shared room. A row is written over as it changes;
+// shared room. The sends and the room are the machine's, the rest a
+// fleet's. A row is written over as it changes;
 // no source line stands behind it. project is the fleet's name, as the
 // roster gives it; no table of fleets is kept.
 
@@ -70,7 +71,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "sends", Kind: Live, PrimaryKey: []string{"project", "agent", "receiver", "sent_at"},
+		Name: "sends", Kind: Live, Machine: true, PrimaryKey: []string{"project", "agent", "receiver", "sent_at"},
 		Note: "one message an agent sent, kept while it counts against the rate limit",
 		Columns: []Column{
 			{Name: "project", Type: Text, Note: "the fleet"},

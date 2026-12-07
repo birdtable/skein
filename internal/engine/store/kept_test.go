@@ -11,13 +11,13 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// A fleet's database keeps the two contracts the files and the fake keep, so
-// what is read from it is what the callers were written against.
-func TestAFleetsDatabaseKeepsTheSendAndWaitContracts(t *testing.T) {
+// The machine's database keeps the sends' contract and a fleet's the
+// waits', the two the files and the fake keep, so what is read from them is
+// what the callers were written against.
+func TestTheDatabasesKeepTheSendAndWaitContracts(t *testing.T) {
 	t.Parallel()
-	open := func(t *testing.T) *Writer {
+	closed := func(t *testing.T, w *Writer, err error) *Writer {
 		t.Helper()
-		w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -32,14 +32,16 @@ func TestAFleetsDatabaseKeepsTheSendAndWaitContracts(t *testing.T) {
 		t.Parallel()
 		contract.SendLog(t, func(t *testing.T) spec.SendLog {
 			t.Helper()
-			return open(t)
+			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+			return closed(t, w, err)
 		})
 	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
 		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
 			t.Helper()
-			return open(t)
+			w, err := OpenFleetWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)}, "acme")
+			return closed(t, w, err)
 		})
 	})
 }
