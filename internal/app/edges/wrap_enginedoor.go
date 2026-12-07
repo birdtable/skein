@@ -43,6 +43,13 @@ func (w engineDoorEdge) Up(ctx context.Context) error {
 	})
 }
 
+// Await is spec.EngineDoor's Await, recorded.
+func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
+		return Sent{}, w.d.Await(ctx, by)
+	})
+}
+
 // Own is spec.EngineDoor's Own, recorded.
 func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
