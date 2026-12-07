@@ -69,7 +69,7 @@ Every command that changes something prints its plan and does nothing until you 
 
 ```console
 $ skein check
-ok  3 agents, 0 teams, 2 kinds, depth 2
+ok  2 agents, 0 teams, 2 kinds, depth 2
 
 $ skein setup --apply            # skein's Claude Code plugin, and the project registered
 
