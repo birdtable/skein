@@ -134,7 +134,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got == nil || unit.starts != 1 || strings.Count(out, "\n") != 1 {
 			t.Errorf("a stopped Engine: door %v, %d starts, want one, said:\n%s", got, unit.starts, out)
 		}
-		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket")
+		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket, as skein engine start does")
 	})
 	t.Run("dry run", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
@@ -142,7 +142,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 		if got != nil || unit.starts != 0 {
 			t.Errorf("a dry run: door %v, %d starts, want none", got, unit.starts)
 		}
-		says(t, "the dry run", out, "would start", "dev.skein.engine")
+		says(t, "the dry run", out, "would start", "dev.skein.engine", "as skein engine start does")
 	})
 	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
 		unit := &fakeEngineUnit{}

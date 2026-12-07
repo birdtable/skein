@@ -109,7 +109,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project string) spec.EngineDo
 		con.Info("%s", con.Note(label+" runs, and the Engine does not answer on its socket yet: this command runs its own round"))
 		return nil
 	}
-	con.Change("start %s  the Engine, which does not answer on its socket", label)
+	con.Change("start %s  the Engine, which does not answer on its socket, as %s does", label, names.Expand(names.Tool+" engine {start}"))
 	if con.DryRun() {
 		return nil
 	}
