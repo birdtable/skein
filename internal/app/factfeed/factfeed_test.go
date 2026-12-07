@@ -1,0 +1,173 @@
+package factfeed
+
+import (
+	"bytes"
+	"reflect"
+	"testing"
+	"time"
+
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
+)
+
+var read = spec.FactRead{Format: 2, Steps: 10, Messages: 10}
+
+// sessions are who the suite's sessions are: s1 builder-2's in acme, s2
+// shop-lead's in tidy, s3 in no fleet; any other is not known yet.
+func sessions() map[string][2]string {
+	return map[string][2]string{"s1": {"acme", "builder-2"}, "s2": {"tidy", "shop-lead"}, "s3": {"", ""}}
+}
+
+// feeder is a Feeder of rows over acme and tidy, flushed only by hand,
+// who its sessions are.
+func feeder(rows spec.FactRows, cap int64, who map[string][2]string) *Feeder {
+	return New(Options{Rows: rows, Fleets: func() []string { return []string{"acme", "tidy"} }, Read: read, Machine: "box",
+		After: time.Hour, Cap: cap, Resolve: func(s string) (string, string, bool) {
+			w, ok := who[s]
+			return w[0], w[1], ok
+		}})
+}
+
+// file is a transcript of session, on box, by its path.
+func file(path string) transcriptfact.FileID {
+	head := bytes.Repeat([]byte("{}\n"), 400)
+	id := transcriptfact.Named("", path, int64(len(head)), head)
+	id.Machine = "box"
+	return id
+}
+
+// said is session's prompt and call at each of lines, its session named
+// with the first.
+func said(session string, lines ...int64) transcriptfact.Facts {
+	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	var f transcriptfact.Facts
+	for i, l := range lines {
+		if i == 0 {
+			f.Sessions = append(f.Sessions, transcriptfact.Session{ID: session, Kind: transcriptfact.Main, StartedAt: at})
+		}
+		id := session + "-" + string(rune('a'+i))
+		f.Prompts = append(f.Prompts, transcriptfact.Prompt{ID: "p" + id, Session: session, Origin: "user", At: at, Offset: l})
+		f.Calls = append(f.Calls, transcriptfact.Call{ID: "c" + id, Session: session, Prompt: "p" + id, Seq: int64(i + 1),
+			At: at.Add(time.Minute), Model: "opus", In: 5, Out: 7, Offset: l + 10})
+	}
+	return f
+}
+
+// A file is put in its session's fleet: noted twice before a flush it is
+// one put of both stretches, and it resumes at its end with the parser's
+// state and the fold of every fact; its session is named its fleet's and
+// agent's. A file of a session in no fleet is stored nowhere.
+//
+// What it costs when this fails: the view resumes a transcript from
+// nothing, or from another fleet's rows, or every read adds a put.
+func TestAFileIsPutInItsSessionsFleetAndResumesAtItsEnd(t *testing.T) {
+	t.Parallel()
+	rows := &fake.FactRows{}
+	f := feeder(rows, PutCap, sessions())
+	a, none := file("/h/.claude/projects/a/s1.jsonl"), file("/h/.claude/projects/b/s3.jsonl")
+	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("one"), said("s1", 0))
+	f.Note(a, "/h/.claude/projects/a/s1.jsonl", 100, 200, []byte("two"), said("s1", 100))
+	f.Note(none, "/h/.claude/projects/b/s3.jsonl", 0, 100, []byte("x"), said("s3", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if rows.Puts["acme"] != 1 || rows.Puts["tidy"] != 0 || rows.Puts[""] != 0 {
+		t.Errorf("puts by fleet %v, want acme's one", rows.Puts)
+	}
+	held, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), a)
+	if err != nil || !ok || held.Offset != 200 || string(held.State) != "two" {
+		t.Fatalf("s1's file resumes at %d with %q (%v, %v), want 200 with two", held.Offset, held.State, ok, err)
+	}
+	all := said("s1", 0).And(said("s1", 100))
+	all.Sessions[0].Project, all.Sessions[0].Agent = "acme", "builder-2"
+	if want := transcriptfact.Fold(all, read.Steps, read.Messages); !reflect.DeepEqual(held.Past, want) {
+		t.Errorf("s1's past is %+v, want %+v", held.Past, want)
+	}
+	if _, ok, err := f.Resume(t.Context(), none); err != nil || ok {
+		t.Errorf("a file of no fleet resumes (%v, %v)", ok, err)
+	}
+}
+
+// A file whose session is not known yet stores nothing and is refused once,
+// so its feeder reads it again; once its session is known, a note from
+// past its start is refused and told again, and one from its start is put.
+//
+// What it costs when this fails: a session's first stretch, read before
+// its fleet named it, is never stored, or its feeder is told without end.
+func TestAFileOfASessionNotKnownYetIsReadAgainOnceItIs(t *testing.T) {
+	t.Parallel()
+	rows := &fake.FactRows{}
+	who := sessions()
+	f := feeder(rows, PutCap, who)
+	id := file("/h/.claude/projects/a/s9.jsonl")
+	f.Note(id, "/h/.claude/projects/a/s9.jsonl", 0, 100, []byte("one"), said("s9", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !f.Refused(id) || f.Refused(id) {
+		t.Fatal("a file of a session not known is not told once")
+	}
+	f.Note(id, "/h/.claude/projects/a/s9.jsonl", 100, 200, []byte("two"), said("s9", 100))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if f.Refused(id) {
+		t.Error("a session still not known is told again")
+	}
+	who["s9"] = [2]string{"acme", "hub"} // no flush runs now: its timer is an hour
+	f.Note(id, "/h/.claude/projects/a/s9.jsonl", 200, 300, []byte("three"), said("s9", 200))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if !f.Refused(id) {
+		t.Fatal("a note from past where acme holds the file is not told")
+	}
+	f.Note(id, "/h/.claude/projects/a/s9.jsonl", 0, 300, []byte("three"), said("s9", 0, 100, 200))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if held, ok, err := f.Resume(t.Context(), id); err != nil || !ok || held.Offset != 300 {
+		t.Errorf("the file resumes at %d (%v, %v), want 300", held.Offset, ok, err)
+	}
+}
+
+// A note heavier than a put carries is cut at its lines into puts that
+// each fit, and its file is held at its end with its state; a sweep goes to
+// every fleet, and a file it did not see is held no more.
+//
+// What it costs when this fails: a long transcript's put is refused by the
+// socket's bound on every flush, or a swept file is resumed in a fleet the
+// sweep never reached.
+func TestAHeavyNoteIsCutIntoPutsAndASweepReachesEveryFleet(t *testing.T) {
+	t.Parallel()
+	rows := &fake.FactRows{}
+	f := feeder(rows, 1500, sessions())
+	id := file("/h/.claude/projects/a/s1.jsonl")
+	f.Note(id, "/h/.claude/projects/a/s1.jsonl", 0, 900, []byte("end"), said("s1", 0, 100, 200, 300, 400, 500, 600, 700, 800))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if rows.Puts["acme"] < 2 {
+		t.Errorf("a note over the cap went in %d puts", rows.Puts["acme"])
+	}
+	if held, ok, err := f.Resume(t.Context(), id); err != nil || !ok || held.Offset != 900 || string(held.State) != "end" {
+		t.Fatalf("the cut file resumes at %d with %q (%v, %v), want 900 with end", held.Offset, held.State, ok, err)
+	}
+	tidy := file("/h/.claude/projects/b/s2.jsonl")
+	f.Note(tidy, "/h/.claude/projects/b/s2.jsonl", 0, 100, []byte("t"), said("s2", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	f.Sweep([]transcriptfact.FileID{tidy}, []string{"/h/.claude/projects"})
+	f.Note(tidy, "/h/.claude/projects/b/s2.jsonl", 100, 200, []byte("t2"), said("s2", 100))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if _, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
+		t.Errorf("a file the sweep did not see, in acme, still resumes (%v, %v)", ok, err)
+	}
+	if _, ok, err := feeder(rows, PutCap, sessions()).Resume(t.Context(), tidy); err != nil || !ok {
+		t.Errorf("a file the sweep saw no longer resumes (%v, %v)", ok, err)
+	}
+}
