@@ -63,7 +63,8 @@ func changesRun(t *testing.T, edit []string, env ...string) map[string]string {
 	c := exec.CommandContext(context.Background(), "bash", filepath.Join(repoRoot(t), ".github/scripts/changes.sh")) //nolint:gosec // the repo's own script
 	c.Dir = dir
 	c.Env = append(testkit.Clean(os.Environ()), "BASE="+base, "EVENT=pull_request", "GITHUB_OUTPUT="+outFile,
-		"SELECT=printf '%s\\n' github.com/birdtable/skein/internal/a github.com/birdtable/skein/internal/b")
+		// the shape task select prints: its name in colour before each package
+		"SELECT=printf '[\\033[33mselect\\033[0m] %s\\n' github.com/birdtable/skein/internal/a github.com/birdtable/skein/internal/b")
 	c.Env = append(c.Env, env...)
 	if out, err := c.CombinedOutput(); err != nil {
 		t.Fatalf("changes.sh: %v\n%s", err, out)
@@ -121,6 +122,9 @@ func TestTheChangesScriptRunsOnlyWhatTheChangeNeeds(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			got := changesRun(t, tc.edit, tc.env...)
+			if strings.ContainsAny(got["pkgs"], "[\x1b") {
+				t.Errorf("pkgs holds task's log prefix: %q", got["pkgs"])
+			}
 			for k, v := range tc.want {
 				if got[k] != v {
 					t.Errorf("%s = %q, want %q (all: %v)", k, got[k], v, got)
