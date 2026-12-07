@@ -166,8 +166,8 @@ holds the floors to it. In a Linux container the memory that is derived from,
 `[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
 that sends keystrokes or clicks) is held while the screen is locked or a person used the
 keyboard or pointer within `idle`. A line that tells an app to type waits until that app is in
-front. A reading the system doesn't give lets the call through, and the spool says what was
-unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+front. A reading the system doesn't give lets the call through, and the event record says what
+was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
 

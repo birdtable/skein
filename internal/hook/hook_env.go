@@ -175,7 +175,7 @@ func Machine(d paths.Dirs) Deps {
 			return s.Branch
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
-		Record:   spool.Append,
+		Record:   spool.Keep,
 		Bind:     bound.Write,
 		Bound:    bound.Read,
 		Jobs:     MachineJobs(d),

@@ -1,14 +1,11 @@
 package main
 
-// The machine scope's spool, where every wrapped adapter's calls are
-// recorded (7.7 rule 10), only on a run that may change something: one
-// given --apply, or the hook a runtime runs, which has no dry run. A dry
-// run's reads write nothing (R1). The spool is also the one the
-// Orchestrator's round writes its notices to; what
-// reads events reads skein-engine's rows, through spec.EventSource (D1).
-//
-// The same events go to skein-engine's database of the machine, several to a
-// request (machineRecord).
+// Where every wrapped adapter's calls are recorded (7.7 rule 10), only on a
+// run that may change something: one given --apply, or the hook a runtime
+// runs, which has no dry run. A dry run's reads write nothing (R1). The
+// records go to skein-engine's database of the machine, several to a request
+// (machineRecord). What reads events reads skein-engine's rows, through
+// spec.EventSource (D1).
 
 import (
 	"context"
@@ -23,7 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// machineRecord is the recorder's events on their way to the spool and the
+// machineRecord is the recorder's events on their way to the
 // engine; main flushes it as the program ends.
 var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
 
@@ -35,13 +32,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
-	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.AppendMachine(context.Background(), d, e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
+	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	spool.Register()
 	spec.RegisterEvents(events) // reads of the Engine's rows
 }
 
-// events is the events skein-engine's rows hold under state. A hook waits for the Engine no longer than hookWait, inside its
-// budget.
+// events is the events skein-engine's rows hold under state. A hook waits
+// for the Engine no longer than hookWait, inside its budget.
 func events(state string) spec.EventSource {
 	s := statusread.Events{State: state, List: cmd.Engine.List, Reads: cmd.EngineReads}
 	if isHook(os.Args[1:]) {

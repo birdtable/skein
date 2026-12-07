@@ -1,0 +1,2 @@
+body: '- skein no longer keeps an index of what it has read. `skein doctor` no longer reports one, and its `--rebuild-index` and `--apply` flags are gone, since doctor changes nothing. The `index-*.db` files an earlier version left in skein''s state folder are no longer read, and can be deleted.'
+time: 2026-12-07T20:27:33.000000+01:00

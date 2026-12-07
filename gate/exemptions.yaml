@@ -333,27 +333,6 @@ exemptions:
     exit: internal/facts/binding/nowait_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-index-process-test
-    rule: arch.ports.24
-    path: internal/index/process_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/index/process_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-index-stat-unix
-    rule: arch.ports.24
-    path: internal/index/stat_unix.go
-    reason: "names an operating system or imports its package; retired when A-38 reads a file's identity through go-files fileid (https://github.com/birdtable/skein/issues/3550)"
-    exit: internal/index/stat_unix.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-index-stat-windows
-    rule: arch.ports.24
-    path: internal/index/stat_windows.go
-    reason: "names an operating system or imports its package; retired when A-38 reads a file's identity through go-files fileid (https://github.com/birdtable/skein/issues/3550)"
-    exit: internal/index/stat_windows.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
     rule: arch.ports.24
     path: internal/jobs/pool_unix_test.go

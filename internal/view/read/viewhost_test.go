@@ -12,16 +12,14 @@ import (
 )
 
 // What it costs when this fails: the view asks something other than what the
-// build wired for its projects, a phase, the run logs, the account switcher
-// or a binding.
+// build wired for its projects, a phase, the account switcher or a binding.
 func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) { //nolint:paralleltest // it wires the process's ports
-	host := &viewfake.ViewHost[*formation.Formation, formation.RunLog]{
+	host := &viewfake.ViewHost[*formation.Formation]{
 		Opened: []spec.OpenedProject[*formation.Formation]{{Name: "acme", Status: spec.ProjectMissing}},
 		Sight:  spec.PhaseSight{Configured: true, Name: "building"},
 	}
 	t.Cleanup(spec.RegisterProjectOpener(spec.ProjectOpener[*formation.Formation](host.Projects)))
 	t.Cleanup(spec.RegisterPhaseSeer(spec.PhaseSeer[*formation.Formation](host.Phase)))
-	t.Cleanup(spec.RegisterRunLogOpener(spec.RunLogOpener[*formation.Formation, formation.RunLog](host.RunLogs)))
 	t.Cleanup(spec.RegisterViewAccounts(viewfake.ViewAccounts("switcher", []spec.ConfigHome{{Label: "work"}}, spec.SwitcherRow{Label: "work"})))
 	t.Cleanup(spec.RegisterBindingRead(viewfake.Bindings(spec.Binding{Project: "acme", Agent: "hub", Home: "work"})))
 	home := isolate.TempDir(t)

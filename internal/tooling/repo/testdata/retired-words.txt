@@ -138,7 +138,6 @@ internal/facts/spool/spool_test.go	the watch	1
 internal/hook/brief_test.go	the watch	1
 internal/hook/focus.go	the watch	1
 internal/hook/held_test.go	the watch	2
-internal/index/process_test.go	the watch	1
 internal/jobs/clock.go	the watch	1
 internal/jobs/clock_test.go	the watch	1
 internal/kernel/lines/lines.go	the watch	1

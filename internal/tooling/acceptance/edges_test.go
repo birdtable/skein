@@ -1,10 +1,9 @@
 package acceptance
 
 import (
-	"bufio"
-	"encoding/json"
 	"fmt"
 	"io"
+	"maps"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +15,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -41,15 +41,18 @@ var tmuxOps = map[string]struct {
 
 // Hard rule 10, through the binary: every call a fake adapter makes
 // while the binary starts an agent, runs a watch round that tells the
-// operator, and stops the agent, each under --apply, is in the machine
-// spool as a skein.edge event of the same adapter and op. The fakes log
+// operator, and stops the agent, each under --apply, is in skein-engine's
+// machine events as a skein.edge event of the same adapter and op. The fakes log
 // their own calls: tmux each argv, claude each argv (FAKE_CLAUDE_LOG), and
 // the operator channel, an ntfy server here, each POST. A tmux subcommand
 // is matched to the launcher ops that run it (tmuxOps): an anchor's calls
 // are as many as its ops' events, and a follower's op has an event. The
 // claude fake's agents --json is the session list's, and each POST is a
 // notify.send. A dry run writes no edge (R1, cmd/skein's wire_spool.go),
-// so every step here applies.
+// so every step here applies. The Engine's worker keeps listing while this
+// reads and sends its records in batches, so each count of edges is held
+// between the fake's calls before the read, once they have arrived, and
+// its calls after it.
 //
 // What it costs when this fails: an adapter reaches the outside with no
 // record of it, so the one call that broke a run is the one the record
@@ -73,7 +76,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// The started agent has no hook event in the spool, which the watch's
+	// The started agent has no hook event, which the watch's
 	// first round tells the operator (watch.HookSilent).
 	// The Engine owns the fleet, so its worker runs the rounds and keeps
 	// the notices they send.
@@ -81,8 +84,11 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	if _, err := engine.Own(t.Context(), "tidy", filepath.Join(dir, "skein.toml")); err != nil {
 		t.Fatal(err)
 	}
-	notified := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")
-	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && !spoolHas(notified, `"kind":"notified"`); {
+	notified := func() bool {
+		rows, err := engine.EventsOfKind(t.Context(), "tidy", spec.SpoolNotified, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+		return err == nil && len(rows) > 0
+	}
+	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && !notified(); {
 		time.Sleep(100 * time.Millisecond)
 	}
 	if _, err := engine.LetGo(t.Context(), "tidy"); err != nil {
@@ -95,72 +101,114 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	edges := edgeOps(t, filepath.Join(env["XDG_STATE_HOME"], "skein", "_machine", "events"))
-	tmux := lines(calls(t, env))
-	claude := lines(readFile(env["FAKE_CLAUDE_LOG"]))
-	for what, n := range map[string]int{"tmux new-session": countOf(tmux, "new-session"), "tmux kill-session": countOf(tmux, "kill-session"),
-		"claude agents --json": len(claude), "ntfy POST": len(posts.all())} {
+	logged := func() fakeCalls {
+		return fakeCalls{tmux: lines(calls(t, env)), claude: lines(readFile(env["FAKE_CLAUDE_LOG"])), posts: len(posts.all())}
+	}
+	first := logged()
+	for what, n := range map[string]int{"tmux new-session": countOf(first.tmux, "new-session"), "tmux kill-session": countOf(first.tmux, "kill-session"),
+		"claude agents --json": len(first.claude), "ntfy POST": first.posts} {
 		if n == 0 {
 			t.Fatalf("the fakes logged no %s, so this checked nothing:\ntmux:\n%s\nclaude:\n%s", what, calls(t, env), readFile(env["FAKE_CLAUDE_LOG"]))
 		}
 	}
-	for _, fault := range tmuxFaults(tmux, edges["launcher"]) {
-		t.Error(fault)
-	}
-	// A start's version probe (#4413) calls claude --version, each matched
-	// by a runtime claude.detect edge; every other call is a session list.
-	var lists, versions []string
-	for _, c := range claude {
-		switch {
-		case strings.HasSuffix(c, " agents --json"):
-			lists = append(lists, c)
-		case strings.HasSuffix(c, " --version"):
-			versions = append(versions, c)
-		default:
-			t.Errorf("claude %s: no edge op records it", c)
+	var faults []string
+	for end := time.Now().Add(40 * time.Second); ; {
+		before := logged()
+		// A batch is sent at most 10 seconds after its first record.
+		select {
+		case <-t.Context().Done():
+			t.Fatal(t.Context().Err())
+		case <-time.After(11 * time.Second):
+		}
+		sums, err := engine.MachineEventSums(t.Context(), spec.EdgeKindPrefix, time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
+		if err != nil {
+			t.Fatal(err)
+		}
+		faults = edgeFaults(before, logged(), sums)
+		if len(faults) == 0 || time.Now().After(end) {
+			break
 		}
 	}
-	if n, e := len(lists), count(edges["runtime"], "claude.session_list"); n != e {
-		t.Errorf("the claude fake logged %d agents --json, and the spool holds %d runtime claude.session_list edges:\n%s", n, e, strings.Join(claude, "\n"))
-	}
-	if n, e := len(versions), count(edges["runtime"], "claude.detect"); n != e {
-		t.Errorf("the claude fake logged %d --version, and the spool holds %d runtime claude.detect edges:\n%s", n, e, strings.Join(versions, "\n"))
-	}
-	if n, e := len(posts.all()), count(edges["notify"], "send"); n != e {
-		t.Errorf("the ntfy fake took %d POSTs, and the spool holds %d notify send edges: %q", n, e, posts.all())
+	for _, f := range faults {
+		t.Error(f)
 	}
 }
 
-// tmuxFaults are the tmux calls no edge accounts for: a subcommand no op
-// runs, an anchor called more or fewer times than its ops' events, or a
-// follower whose ops have no event.
-func tmuxFaults(calls []string, ops []string) []string {
-	by := map[string][]string{}
-	for _, c := range calls {
-		sub, _, _ := strings.Cut(c, " ")
-		by[sub] = append(by[sub], c)
+// fakeCalls is what the fakes have logged: tmux's and claude's lines, and
+// how many POSTs the operator channel took.
+type fakeCalls struct {
+	tmux, claude []string
+	posts        int
+}
+
+// edgeFaults are the fakes' calls the sums do not account for: each count of
+// edges is at least the calls before the read and at most those after it.
+func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
+	edges := map[string]int{}
+	for _, s := range sums {
+		edges[s.Adapter+" "+s.Op] += s.Count
 	}
-	var faults []string
-	for _, sub := range slices.Sorted(func(yield func(string) bool) {
-		for s := range by {
-			if !yield(s) {
-				return
+	faults := tmuxFaults(before.tmux, after.tmux, edges)
+	// A start's version probe (#4413) calls claude --version, each matched
+	// by a runtime claude.detect edge; every other call is a session list.
+	ending := func(calls []string, suffix string) int {
+		n := 0
+		for _, c := range calls {
+			if strings.HasSuffix(c, suffix) {
+				n++
 			}
 		}
-	}) {
+		return n
+	}
+	for _, c := range after.claude {
+		if !strings.HasSuffix(c, " agents --json") && !strings.HasSuffix(c, " --version") {
+			faults = append(faults, fmt.Sprintf("claude %s: no edge op records it", c))
+		}
+	}
+	for _, c := range []struct {
+		what      string
+		low, high int
+		edge      string
+	}{
+		{"agents --json calls of the claude fake", ending(before.claude, " agents --json"), ending(after.claude, " agents --json"), "runtime claude.session_list"},
+		{"--version calls of the claude fake", ending(before.claude, " --version"), ending(after.claude, " --version"), "runtime claude.detect"},
+		{"POSTs to the ntfy fake", before.posts, after.posts, "notify send"},
+	} {
+		if e := edges[c.edge]; e < c.low || e > c.high {
+			faults = append(faults, fmt.Sprintf("%d to %d %s, and the Engine holds %d %s edges", c.low, c.high, c.what, e, c.edge))
+		}
+	}
+	return faults
+}
+
+// tmuxFaults are the tmux calls no edge accounts for: a subcommand no op
+// runs, an anchor with fewer edges than its calls before the read or more
+// than its calls after it, or a follower whose ops have no event.
+func tmuxFaults(before, after []string, edges map[string]int) []string {
+	by := func(calls []string) map[string][]string {
+		out := map[string][]string{}
+		for _, c := range calls {
+			sub, _, _ := strings.Cut(c, " ")
+			out[sub] = append(out[sub], c)
+		}
+		return out
+	}
+	first, last := by(before), by(after)
+	var faults []string
+	for _, sub := range slices.Sorted(maps.Keys(last)) {
 		m, known := tmuxOps[sub]
 		n := 0
 		for _, op := range m.ops {
-			n += count(ops, op)
+			n += edges["launcher "+op]
 		}
 		switch {
 		case !known:
-			faults = append(faults, fmt.Sprintf("tmux %s: no edge op records it", by[sub][0]))
-		case m.anchor && n != len(by[sub]):
-			faults = append(faults, fmt.Sprintf("tmux %s: %d calls and %d edges of %v, so %d are in no record:\n%s",
-				sub, len(by[sub]), n, m.ops, len(by[sub])-n, strings.Join(by[sub], "\n")))
-		case !m.anchor && n == 0:
-			faults = append(faults, fmt.Sprintf("tmux %s: %d calls and no edge of %v", sub, len(by[sub]), m.ops))
+			faults = append(faults, fmt.Sprintf("tmux %s: no edge op records it", last[sub][0]))
+		case m.anchor && (n < len(first[sub]) || n > len(last[sub])):
+			faults = append(faults, fmt.Sprintf("tmux %s: %d to %d calls and %d edges of %v:\n%s",
+				sub, len(first[sub]), len(last[sub]), n, m.ops, strings.Join(last[sub], "\n")))
+		case !m.anchor && n == 0 && len(first[sub]) > 0:
+			faults = append(faults, fmt.Sprintf("tmux %s: %d calls and no edge of %v", sub, len(first[sub]), m.ops))
 		}
 	}
 	return faults
@@ -225,38 +273,6 @@ func notifyAt(t *testing.T, env map[string]string, url string) {
 	}
 }
 
-// edgeOps are the machine spool's edge events under dir, each op by its
-// adapter.
-func edgeOps(t *testing.T, dir string) map[string][]string {
-	t.Helper()
-	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	out := map[string][]string{}
-	for _, p := range files {
-		sc := bufio.NewScanner(strings.NewReader(readFile(p)))
-		sc.Buffer(make([]byte, 0, 64*1024), 1<<20)
-		for sc.Scan() {
-			var e struct {
-				Kind string
-				Data struct{ Adapter, Op string }
-			}
-			if json.Unmarshal(sc.Bytes(), &e) != nil || !strings.HasPrefix(e.Kind, "skein.edge.") {
-				continue
-			}
-			out[e.Data.Adapter] = append(out[e.Data.Adapter], e.Data.Op)
-		}
-	}
-	return out
-}
-
-// spoolHas is whether a spool file under dir holds s.
-func spoolHas(dir, s string) bool {
-	files, _ := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	return slices.ContainsFunc(files, func(p string) bool { return strings.Contains(readFile(p), s) })
-}
-
 func readFile(p string) string {
 	b, _ := os.ReadFile(p) //nolint:gosec // the test's own files
 	return string(b)
@@ -266,14 +282,4 @@ func lines(s string) []string { return strings.FieldsFunc(s, func(r rune) bool {
 
 func countOf(calls []string, sub string) int {
 	return len(slices.DeleteFunc(slices.Clone(calls), func(c string) bool { return !strings.HasPrefix(c, sub+" ") }))
-}
-
-func count(ops []string, op string) int {
-	n := 0
-	for _, o := range ops {
-		if o == op {
-			n++
-		}
-	}
-	return n
 }

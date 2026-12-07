@@ -3,10 +3,10 @@ package spool
 import (
 	"cmp"
 	"context"
+	"fmt"
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -17,11 +17,11 @@ const (
 	batchAge  = 10 * time.Second
 )
 
-// A Batch is the machine's events on their way to To as well as the spool,
-// several to a request, so an append waits on no socket of its own. What To
-// does not take is not sent again: the line is written. A nil To only
-// appends. The program Flushes it before it ends; one that crashes loses
-// what is held, from To alone.
+// A Batch is the records of outside calls on their way to To, several to a
+// request, so a record waits on no socket of its own. They are counts that
+// may be lost: what To does not take is not sent again, a program that
+// crashes loses what is held, and a nil To takes none. The program Flushes it
+// before it ends.
 type Batch struct {
 	To    spec.MachineEvents
 	every time.Duration // a test's batchAge; 0 is batchAge
@@ -33,18 +33,17 @@ type Batch struct {
 	sending sync.Mutex // held while To is given events
 }
 
-// AppendMachine is the package's AppendMachine of e, and the same event, as
-// its line holds it, kept for To, which gets the events held when they are
-// batchMost, or batchAge after the first of them was held.
-func (b *Batch) AppendMachine(ctx context.Context, d paths.Dirs, e Event) error {
+// Add keeps e, an event of no project, for To, which gets the events held
+// when they are batchMost, or batchAge after the first of them was held.
+func (b *Batch) Add(ctx context.Context, e Event) error {
+	if e.Project != "" {
+		return fmt.Errorf("an event of project %s is not the machine's", e.Project)
+	}
 	if b.To == nil {
-		return AppendMachineContext(ctx, d, e)
+		return nil
 	}
 	held, err := Held(e)
 	if err != nil {
-		return AppendMachineContext(ctx, d, e)
-	}
-	if err := AppendMachineContext(ctx, d, held); err != nil {
 		return err
 	}
 	b.mu.Lock()
@@ -80,5 +79,5 @@ func (b *Batch) Flush(ctx context.Context) {
 	}
 	ctx, cancel := context.WithTimeout(ctx, sendWait)
 	defer cancel()
-	_ = b.To.PutMachineEvents(ctx, held) //nolint:errcheck // R9: a record fails open, and the lines are written
+	_ = b.To.PutMachineEvents(ctx, held) //nolint:errcheck // R9: a record fails open, and these may be lost
 }

@@ -463,16 +463,13 @@ switcher, machine.toml and the account guard, and under each home the agents of
 the roster in this folder that start in it. It says the free disk and its floor,
 each agent's scratch and tmp, and the size of the build caches every fleet
 shares, which skein never cleans. It changes nothing, and never a
-setting of Claude's. It says how far skein's index is behind the transcripts
-and --rebuild-index empties it and reads them, the ledger, the
-run logs and the hook events into it again, with --apply. --edges lists every
-adapter skein links, whether the roster names it, and the outside calls it made
-in the last week, from the record. Exits 69 when something could not be read.
+setting of Claude's. --edges lists every adapter skein links, whether the
+roster names it, and the outside calls it made in the last week, from the
+record. Exits 69 when something could not be read.
 
   skein {doctor}
   skein {doctor} --json
-  skein {doctor} --edges
-  skein {doctor} --rebuild-index --apply`),
+  skein {doctor} --edges`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
@@ -483,9 +480,8 @@ in the last week, from the record. Exits 69 when something could not be read.
 		},
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
-	c.Flags().BoolVar(&o.RebuildIndex, "rebuild-index", false, "Empty the index and read every transcript, the ledger, the run logs and the hook events into it again")
 	c.Flags().BoolVar(&edges, "edges", false, "List every linked adapter, whether the roster names it, and its outside calls from the record")
-	return withApply(c, "Do it, with --rebuild-index (default: say what would change)")
+	return c
 }
 
 func checkCmd() *cobra.Command {

@@ -113,3 +113,10 @@ func linked[P any](w P, err error) P {
 	}
 	return w
 }
+
+// inboxRows is the fleets' inbox tables, through skein-engine's socket for
+// the state folder state, each note held, handed or dropped recorded, and
+// each read that fails.
+func inboxRows(state, _ string) (spec.InboxRows, error) {
+	return edges.WrapInboxRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+}

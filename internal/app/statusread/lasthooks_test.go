@@ -101,7 +101,8 @@ func TestUnsentEventsThatCannotBeListedGiveNoRows(t *testing.T) {
 
 // An agent's older session does not speak for a newer one with an event
 // that has no row, whether or not the newer one has any row, and a row later
-// than the event still stands.
+// than the event still stands. An event of no session, such as skein's record
+// of a notice, holds back no row.
 //
 // What it costs when this fails: a past moment shows an agent idle from the
 // session before the one it was working in.
@@ -116,6 +117,7 @@ func TestAnOlderSessionDoesNotSpeakForOneWithNoRow(t *testing.T) {
 		{ID: "a", Agent: "hub", Session: "hub-new", TS: at.Add(-time.Minute)},
 		{ID: "b", Agent: "lead", Session: "lead-new", TS: at.Add(time.Hour)},
 		{ID: "c", Agent: "builder", Session: "builder-old", TS: at.Add(-9 * time.Minute)},
+		{ID: "d", Agent: "builder", TS: at.Add(-time.Minute)},
 	} {
 		e.Project = "tidy"
 		if _, err := unsent.Hold(state, e); err != nil {
