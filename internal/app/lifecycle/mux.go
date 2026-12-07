@@ -100,23 +100,6 @@ func OnWhich(l spec.Launcher, agent string) spec.Launcher {
 	return l
 }
 
-// Kept is the word of the launcher called name, among l's (a Router's
-// every launcher, or l itself), for what it keeps of a dead session: the
-// handle's own launcher, which wrote it, not the one the agent would start
-// on now. "" where none in use is called name.
-func Kept(l spec.Launcher, name string) string {
-	each := []spec.Launcher{l}
-	if r, ok := spec.RoleOf[spec.Router](l); ok {
-		each = r.Each()
-	}
-	for _, one := range each {
-		if one.Name() == name {
-			return one.Capabilities().Kept
-		}
-	}
-	return ""
-}
-
 // Remote is whether agent runs on a launcher on another machine: its folder
 // is the launcher's to make, so none is read or made here.
 func Remote(l spec.Launcher, agent string) bool { return OnWhich(l, agent).Capabilities().Remote }

@@ -209,8 +209,10 @@ terminal and it offers them.
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
-| `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; stops no agent |
+| `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; the Engine runs on; stops no agent |
 | `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents carry on; a dry run without `--apply`; an agent is refused |
+| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents carry on from their last step; refused, with nothing stopped, where no installed unit could start it |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -385,6 +387,21 @@ The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for`
 required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
 written, and both keys are part of each agent's configuration version. Nothing deletes or
 rewrites content by them yet.
+
+`anchor` sends the head of this machine's [ledger chain](docs/ledger-chain.md#anchors)
+somewhere skein cannot rewrite it:
+
+```
+# skein.toml
+[record]
+anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
+```
+
+`to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
+query, or the full path of a folder each receipt is written to once. `every` is an hour when
+unset. Unset, nothing is sent. Today the chain skein-engine keeps gets a line when the machine
+that orchestrates the fleet is first recorded or changes, not for the actions in the local
+ledger file.
 
 ## Permissions
 

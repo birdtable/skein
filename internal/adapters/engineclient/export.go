@@ -25,7 +25,7 @@ func (c Client) Export(ctx context.Context, fleet, name string) (spec.EngineExpo
 		return spec.EngineExported{}, err
 	}
 	slow := c
-	slow.http = &http.Client{Transport: c.http.Transport, Timeout: ExportTimeout}
+	slow.timeout = ExportTimeout
 	var out spec.EngineExported
 	if err := slow.call(ctx, http.MethodPost, spec.EngineExportPath, body, &out); err != nil {
 		return spec.EngineExported{}, err

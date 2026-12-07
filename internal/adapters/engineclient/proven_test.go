@@ -23,7 +23,11 @@ func planted(t *testing.T, mode os.FileMode) (string, <-chan []byte) {
 	if err := os.Mkdir(folder, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	l := listening(t, filepath.Join(folder, spec.EngineSocketName))
+	addr := filepath.Join(folder, spec.EngineSocketName)
+	l := listening(t, addr)
+	if err := os.WriteFile(filepath.Join(folder, spec.EngineSocketRecord), []byte(addr), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Chmod(folder, mode); err != nil {
 		t.Fatal(err)
 	}
@@ -115,9 +119,13 @@ func TestOnlyTheEnginesSocketIsKept(t *testing.T) {
 			held(t, state)
 			c := HookAt(state)
 			p := Proven{Over: Dial{}, Lock: filepath.Join(state, spec.EngineLockName), peerOf: tc.peerOf}
-			conn, err := p.Local(t.Context(), c.Addr)
+			addr, err := c.where()
+			if err != nil {
+				t.Fatal(err)
+			}
+			conn, err := p.Local(t.Context(), addr)
 			if !tc.kept {
-				refused(t, c.dialErr(err))
+				refused(t, dialErr(addr, err))
 				return
 			}
 			if errors.Is(err, errors.ErrUnsupported) {

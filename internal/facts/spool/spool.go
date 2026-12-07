@@ -42,7 +42,7 @@ const MaxLine = 8 << 10
 // sample and a notification sent.
 const (
 	SessionStart  = "session.start"
-	SessionEnd    = "session.end"
+	SessionEnd    = spec.SpoolSessionEnd
 	TurnStart     = "turn.start"
 	TurnEnd       = "turn.end"
 	TurnError     = "turn.error"

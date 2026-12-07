@@ -26,7 +26,7 @@ const maxPayload = 64 << 20
 // same event put again changes nothing, so a writer that could not tell
 // whether a put committed may send it again. An event with no id, time,
 // project, kind or source, or with more data than a row holds, is refused
-// before the transaction. A key e left unread is NULL, never "" or 0.
+// before the transaction, as spec.ErrRefusedRow. A key e left unread is NULL, never "" or 0.
 //
 // An event whose data is too large for its row names it by its sha256,
 // e.DataBlob, and payload is that data: it is put as the row of content
@@ -37,11 +37,14 @@ const maxPayload = 64 << 20
 // transaction, and so is a digest with no payload or a payload with none.
 func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
 	fields, err := eventFields(e)
-	if err != nil {
-		return err
+	if err == nil {
+		err = checkPayload(e, payload)
 	}
-	if err := checkPayload(e, payload); err != nil {
+	switch {
+	case errors.Is(err, spec.ErrRefusedRow):
 		return err
+	case err != nil:
+		return fmt.Errorf("%w: %w", spec.ErrRefusedRow, err)
 	}
 	var runtime, version, pidStart string
 	var pid sql.NullInt64
@@ -70,7 +73,7 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 			null(e.StartID), null(e.InstanceOf), null(runtime), null(version), pid, null(pidStart),
 			null(e.DataBlob), size)
 		if err != nil {
-			return fmt.Errorf("put the event %s: %w", e.ID, err)
+			return fmt.Errorf("put the event %s: %w", e.ID, refusedRow(err))
 		}
 		return nil
 	})

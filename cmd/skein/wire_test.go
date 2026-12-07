@@ -44,6 +44,7 @@ var registered = map[string]string{
 // outside skein. Each is a row of its own.
 var unwrapped = map[string]string{
 	"wire_engineclient.go: engineclient.HookAt":     "the hook's question to the engine: an edge event is a file the hook would write for a question whose answer the engine records",
+	"wire_engineclient.go: engineclient.TracesAt":   "reads the files the engine left in skein's state folder; it calls nothing outside skein",
 	"wire_shim.go: shim.Program":                    "the name the shim's link has on an agent's PATH, a constant that calls nothing",
 	"wire_shim.go: shim.CLI":                        "the forge program's shim (#3586): it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
 	"wire_gitread.go: gitread.RefuseCheckoutConfig": "git.Writer's check of the main clone before a worktree add (#3518), inside the write edges.WrapGitWrite records",
@@ -62,6 +63,7 @@ var unwrapped = map[string]string{
 	"wire_transcript.go: transcript.Reader":         "reads the transcripts' files on this machine; it calls nothing outside skein",
 	"wire_disk.go: disk.Disk":                       "doctor's walk of the worktrees on this machine, a folder's entries and a link's text (#1831, #909); it calls nothing outside skein",
 	"wire_dirs.go: dirs.ReadHere":                   "names skein's folders from the environment it is handed (#3455); it calls nothing outside skein",
+	"wire_receipts.go: receipts.Folder":             "keeps an anchor's receipt as a file of skein's state; it calls nothing outside skein",
 	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state (#3527); it calls nothing outside skein",
 }
 
