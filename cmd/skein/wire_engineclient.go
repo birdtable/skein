@@ -29,6 +29,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		}
 		return w
 	}
+	cmd.EngineTraces = func(state string) spec.EngineTraces { return engineclient.TracesAt(state) }
 	cmd.EngineReads = func(state string) spec.EngineReads {
 		w, err := edges.WrapEngineReads(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
@@ -66,6 +67,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineExports = func(state string) spec.EngineExports {
 		w, err := edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
+	cmd.EngineGiven = func(state string) spec.GivenCopies {
+		w, err := edges.WrapGivenCopies(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
 			panic(err) // registered above, the same row: Register takes it again
 		}

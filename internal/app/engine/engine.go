@@ -83,7 +83,7 @@ func Unit(svc spec.Service, state, skein, program string, env map[string]string,
 	}
 	dir := filepath.Join(state, names.Engine)
 	env["PATH"] = svc.UnitPath(skein, "")
-	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, "engine.log"), Env: env,
+	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
 		Args: []string{}, Restart: restart}, nil
 }
 

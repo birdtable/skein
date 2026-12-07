@@ -2,7 +2,7 @@ package read
 
 // [rules.irreversible]: the command lines a phase holds and the paths a held
 // push may still carry (11.6, ruling 43). tags are the gated lines, in the
-// tag form of domain/gate/tags, as tags = ["bash:git push*"]; allow_paths the paths a push
+// tag form of domain/roster/tags, as tags = ["bash:git push*"]; allow_paths the paths a push
 // in a held phase may carry, as allow_paths = ["docs/**"]. An empty or
 // absent table gates nothing: no line is gated by default.
 //

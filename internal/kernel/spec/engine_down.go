@@ -1,0 +1,52 @@
+package spec
+
+// What a command reads of a skein-engine that is down, without asking or
+// starting it: when it was last up, how the service manager says it
+// stopped, and the end of its log.
+
+import (
+	"strings"
+	"time"
+)
+
+// The files in EngineSocketFolder that outlast the engine: when it last said
+// it was up, as it says again every EngineBeatEvery and at its end, and its
+// log.
+const (
+	EngineBeatFile  = "last-up"
+	EngineLogFile   = "engine.log"
+	EngineBeatEvery = time.Minute
+)
+
+// EngineTraces reads what a skein-engine left in skein's state folder.
+type EngineTraces interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
+	// LastUp is when the engine last said it was up, the zero time where it
+	// never did.
+	LastUp() (time.Time, error)
+	// LogTail is the last lines of its log, n at most, none where it has no
+	// log.
+	LogTail(n int) ([]string, error)
+}
+
+// The ways a stopped unit's last run ended.
+const (
+	EndedByPerson    = "stopped by you"
+	EndedOutOfMemory = "out of memory"
+	EndedCrashed     = "crashed"
+)
+
+// Ended is how the job's last run ended: "" while it runs, or where the host
+// does not say. A run that exited cleanly was told to stop, by a person or
+// by the machine going down.
+func (j ServiceJob) Ended() string {
+	reason := strings.ToLower(j.Reason)
+	switch {
+	case j.Phase == PhaseStopped:
+		return EndedByPerson
+	case j.Phase != PhaseFailed:
+		return ""
+	case strings.Contains(reason, "oom"), strings.Contains(reason, "jetsam"), strings.Contains(reason, "memory"):
+		return EndedOutOfMemory
+	}
+	return EndedCrashed
+}

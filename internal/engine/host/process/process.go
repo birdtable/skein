@@ -9,6 +9,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,9 @@ type Config struct {
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
 	Folder string
+	// Beat is the folder the engine writes when it was last up in, absolute,
+	// where a command reads it once the engine is down; Folder when "".
+	Beat string
 	// Record, when not nil, writes the socket's path where clients read it
 	// (door.Record); one that fails closes the door, and the engine does
 	// not start, since no client could find it.
@@ -50,13 +54,17 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Decide answers a hook's question; nil answers none, so each hook
+	// answers itself.
+	Decide Decide
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
 	// clock fires.
 	Say func(format string, a ...any)
-	// Machine, State and Inbox are the Host's: this machine's name, skein's
-	// state folder and the agents' inboxes in it. With all three and
+	// Machine, State and Inbox are the Host's: this machine's name, which a
+	// decision's record gives too, skein's state folder and the agents'
+	// inboxes in it. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
@@ -90,28 +98,14 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
-	if c.Databases != nil {
-		m, merr := c.Databases.Machine(ctx)
-		if merr != nil {
-			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
-		}
-		fl.sends = m
-		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
-		fl.machine = m
-		fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
-		defer func() { err = errors.Join(err, fl.closeMachine()) }()
-		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
-		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
-		defer func() { err = errors.Join(err, fl.closeAll()) }()
+	fl.decide, fl.host = c.Decide, c.Machine
+	closeDatabases, err := openDatabases(ctx, c, fl)
+	if err != nil {
+		return err
 	}
-	if c.List != nil {
-		listed, lerr := c.List.Read()
-		if lerr != nil {
-			return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", lerr)
-		}
-		fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
-		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
-		fl.restore(listed, c.Say)
+	defer func() { err = errors.Join(err, closeDatabases()) }()
+	if err := ownListed(ctx, c, fl); err != nil {
+		return err
 	}
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
@@ -126,27 +120,75 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
-	ended := make(chan error, 1)
-	if w := c.Workers; w.Program != "" {
-		w.Fleets = fl.Workers
-		if c.List != nil {
-			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
-		}
-		go func() { ended <- worker.Run(wctx, w) }()
-	} else {
-		ended <- nil
-	}
+	ended := runWorkers(wctx, c, fl)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	err = d.Serve(ctx)
 	endWorkers()
 	<-scheduled
 	return errors.Join(err, <-ended)
+}
+
+// openDatabases opens the machine's database through c.Databases and hands
+// it to fl, which opens each fleet's as it owns it; the close it returns
+// closes every fleet's database and then the machine's, as Run's stop does.
+// No Databases is none to open or close.
+func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, error) {
+	if c.Databases == nil {
+		return func() error { return nil }, nil
+	}
+	m, err := c.Databases.Machine(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", err)
+	}
+	fl.sends = m
+	fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
+	fl.machine = m
+	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
+	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
+	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
+}
+
+// ownListed owns again each fleet c.List names, as a new process does,
+// and has fl keep the list as fleets are owned and let go. No List is
+// nothing to own.
+func ownListed(ctx context.Context, c Config, fl *Fleets) error {
+	if c.List == nil {
+		return nil
+	}
+	listed, err := c.List.Read()
+	if err != nil {
+		return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", err)
+	}
+	fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
+	fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+	fl.restore(listed, c.Say)
+	return nil
+}
+
+// runWorkers runs c's worker over fl's fleets until ctx ends, following
+// the list as it changes where c has one; the channel gets its end, nil
+// at once where c runs no worker.
+func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
+	ended := make(chan error, 1)
+	w := c.Workers
+	if w.Program == "" {
+		ended <- nil
+		return ended
+	}
+	w.Fleets = fl.Workers
+	if c.List != nil {
+		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+	}
+	go func() { ended <- worker.Run(ctx, w) }()
+	return ended
 }
 
 // said is say, or one that says nothing where say is nil.

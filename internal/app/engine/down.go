@@ -1,0 +1,72 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// downLogLines is how many of the log's last lines a Stopped holds.
+const downLogLines = 5
+
+// Stopped is what is known of an Engine that is down.
+type Stopped struct {
+	LastUp time.Time // zero where it never said it was up
+	How    string    // one of spec's Ended words, "" where that is not known
+	Log    []string
+	Unread []string
+}
+
+// Down is what is known of the Engine where its unit is installed and its
+// socket takes no call, and false where it answers or has no unit, which is
+// read first: a machine that never had an Engine is asked nothing. It starts
+// nothing, and what can't be read is said (R9).
+func Down(ctx context.Context, door spec.EngineDoor, svc spec.Service, traces spec.EngineTraces) (Stopped, bool) {
+	var s Stopped
+	units, err := svc.Units()
+	label := svc.EngineLabel()
+	if err == nil && !slices.Contains(units, label) {
+		return s, false
+	}
+	if !errors.Is(door.Up(ctx), spec.ErrEngineDown) {
+		return s, false
+	}
+	unread := func(what string, err error) {
+		if err != nil {
+			s.Unread = append(s.Unread, what+": "+err.Error())
+		}
+	}
+	unread("whether the Engine's unit is installed", err)
+	s.LastUp, err = traces.LastUp()
+	unread("when it was last up", err)
+	job, err := svc.State(ctx, label)
+	unread("how it stopped", err)
+	if err == nil && !s.LastUp.IsZero() {
+		s.How = job.Ended()
+	}
+	s.Log, err = traces.LogTail(downLogLines)
+	unread("its log", err)
+	return s, true
+}
+
+// Lines is s as status prints it under its word that the Engine is down.
+func (s Stopped) Lines() []string {
+	last := "never"
+	if !s.LastUp.IsZero() {
+		last = s.LastUp.UTC().Format("2006-01-02 15:04Z")
+	}
+	out := []string{"last up " + last}
+	if s.How != "" {
+		out = append(out, "how it stopped: "+s.How)
+	}
+	for _, l := range s.Log {
+		out = append(out, "log: "+l)
+	}
+	for _, u := range s.Unread {
+		out = append(out, "not read: "+u)
+	}
+	return out
+}
