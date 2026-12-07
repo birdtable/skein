@@ -6,7 +6,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -14,7 +13,7 @@ import (
 // Each exit code a command ends on is what a script was told it is, through
 // the binary: 0 for a run that did what it could, a dry run that waits for a
 // person included; 1 for a check that does not pass; 2 for a command line
-// misread; 3 while another run holds a project's watch lock; 4 for a roster that
+// misread; 3 while another run holds a project's round lock too long; 4 for a roster that
 // won't load; 5 for a guard that held. The numbers are written out here on purpose:
 // a script reads the number, not the name.
 //
@@ -49,12 +48,12 @@ func TestEachExitCodeIsWhatAScriptWasTold(t *testing.T) {
 	expect("2, usage", 2, "unknown command", "nosuchcommand")
 	expect("4, not ready", 4, "broken.toml", "status", "--file", broken)
 
-	held, _, err := plan.LockWatchAs(context.Background(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "watch.lock"), time.Now(), plan.Watching{})
+	held, err := plan.LockRound(context.Background(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "round.lock"))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = held.Release() })
-	expect("3, busy", 3, "watch runs already", "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
+	expect("3, busy", 3, "round lock past", "park", "builder", "--apply", "--file", filepath.Join(dir, "skein.toml"))
 
 	env["SKEIN_AGENT"] = "builder"
 	expect("5, refused", 5, "a person's to give", "up", "--past-limit")

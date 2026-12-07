@@ -1,0 +1,80 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"strings"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/schema/ddl"
+	"github.com/birdtable/skein/schema/record"
+)
+
+// sourceHook is the kind of the source row a machine's hook decisions point
+// at: they are decided here, not read from a file or a feed.
+const sourceHook = "hook"
+
+// sourcesTable is the record's sources, which every decision points into,
+// as schema/ddl renders it for DuckDB, made only where it is missing. Its id
+// is numbered by a sequence, so it is two statements, which recordTable
+// refuses.
+func sourcesTable() (string, error) {
+	for _, t := range record.Tables() {
+		if t.Name != "sources" {
+			continue
+		}
+		s, err := ddl.Render(ddl.DuckDB, []record.Table{t})
+		if err != nil {
+			return "", err
+		}
+		return strings.NewReplacer("CREATE SEQUENCE ", "CREATE SEQUENCE IF NOT EXISTS ",
+			"CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ").Replace(s), nil
+	}
+	return "", errors.New("the record holds no table sources")
+}
+
+// PutDecision writes d as one row of the fleet's decisions, found by its id:
+// the same question put again changes nothing. The row and, the first time,
+// the machine's source it points at are written in one transaction. A
+// decision with no id, project, machine or outcome is refused before it.
+func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
+	switch {
+	case d.Project == "":
+		return errNoProject
+	case d.ID == "" || d.Machine == "" || d.Outcome == "":
+		return fmt.Errorf("%w: a decision names its id, its machine and its outcome, and %q on %q ends %q", spec.ErrRefusedRow, d.ID, d.Machine, d.Outcome)
+	case d.Asked.IsZero():
+		return fmt.Errorf("%w: the decision %s has no time it was asked", spec.ErrRefusedRow, d.ID)
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		source, err := hookSource(ctx, tx, d)
+		if err != nil {
+			return fmt.Errorf("the source of the decision %s: %w", d.ID, err)
+		}
+		_, err = tx.ExecContext(ctx, `INSERT INTO decisions
+			(id, run_id, kind, "by", rule_key, hook_name, outcome, asked_at, decided_at, source_id)
+			VALUES (?, ?, 'guard', 'skein', ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (id) DO NOTHING`,
+			d.ID, null(d.Run), null(d.Rule), null(d.Hook), d.Outcome, d.Asked.UTC(), nullTime(d.Decided), source)
+		if err != nil {
+			return fmt.Errorf("put the decision %s: %w", d.ID, refusedRow(err))
+		}
+		return nil
+	})
+}
+
+// hookSource is the id of the source row of d's machine's hook decisions,
+// made where there is none.
+func hookSource(ctx context.Context, tx *sql.Tx, d spec.Decision) (id int64, err error) {
+	err = tx.QueryRowContext(ctx, `SELECT id FROM sources WHERE machine = ? AND kind = ?`, d.Machine, sourceHook).Scan(&id)
+	if !errors.Is(err, sql.ErrNoRows) {
+		return id, err
+	}
+	err = tx.QueryRowContext(ctx, `INSERT INTO sources (machine, kind, first_read_at, last_read_at) VALUES (?, ?, ?, ?) RETURNING id`,
+		d.Machine, sourceHook, d.Asked.UTC(), d.Asked.UTC()).Scan(&id)
+	return id, err
+}

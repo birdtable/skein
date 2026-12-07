@@ -28,7 +28,7 @@ func Faults(ctx context.Context, uid int, lookup func(int) string, svc spec.Serv
 	}
 	if svc != nil {
 		if _, err := svc.State(ctx, Probe); err != nil {
-			out = append(out, "host fault: launchd does not answer ("+err.Error()+"), so a watch under it can't be loaded or booted out; down stops a watch by its lock instead, and a reboot clears it")
+			out = append(out, "host fault: launchd does not answer ("+err.Error()+"), so the Engine can't be loaded or booted out; a reboot clears it")
 		}
 	}
 	return out

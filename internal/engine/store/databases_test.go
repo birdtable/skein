@@ -102,11 +102,12 @@ func allFacts(t *testing.T, s *Store) [][]string {
 }
 
 // A fleet's database holds the record's live tables of a fleet and its
-// events, and the machine's database the machine's live tables, each with
-// the record's columns in its order, made once: a reopen makes nothing again
-// and keeps the rows, and a table's key is enforced. machine_room, keyed by
-// machine and not by fleet, and sends, which the record marks, are the
-// machine's alone; neither database holds a table of the other's.
+// events and messages, and the machine's database the machine's live
+// tables, each with the record's columns in its order, made once: a reopen
+// makes nothing again and keeps the rows, and a table's key is enforced.
+// machine_room, keyed by machine and not by fleet, and sends, which the
+// record marks, are the machine's alone; neither database holds a table of
+// the other's.
 //
 // What it costs when this fails: the Engine writes an agent's state into a
 // fleet whose database has no table for it, two fleets each keep their own
@@ -119,7 +120,7 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 	var fleets, machines []record.Table
 	for _, tb := range record.Tables() {
 		switch {
-		case tb.Name == "events": // a fact the Writer writes: the fleet's
+		case tb.Name == "events", tb.Name == "decisions", tb.Name == "messages", tb.Name == "sources": // what the Writer writes: the fleet's
 			fleets = append(fleets, tb)
 		case tb.Kind != record.Live:
 		case tb.Name == "machine_room", tb.Name == "sends":
@@ -128,8 +129,8 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 11 || len(machines) != 2 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 10 live ones with events, and machine_room and sends", len(fleets), len(machines))
+	if len(fleets) != 19 || len(machines) != 2 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 15 live ones with events, decisions, messages and sources, and machine_room and sends", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")

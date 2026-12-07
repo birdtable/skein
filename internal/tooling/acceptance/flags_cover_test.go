@@ -120,7 +120,7 @@ var heldBy = map[string]map[string]string{
 	"park":    {"--apply": "TestASupersetFleetStartsAndStops"},
 	"release": {"--apply": "TestANoteSentToASleepingAgentWakesIt"},
 	"wait":    {"--apply": "TestAWaitIsRecordedOnlyOnApply", "--for": "TestAWaitIsRecordedOnlyOnApply"},
-	"down":    {"--apply": "TestDownAppliedBootsTheWatchOutAndStopsNoAgent"},
+	"down":    {"--apply": "TestDownAppliedLeavesTheEngineAndStopsNoAgent"},
 	"stop":    {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
 	"prune":   {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply"},
 	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
