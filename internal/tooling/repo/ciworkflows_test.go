@@ -404,7 +404,7 @@ func TestTheModuleAndGoLiveWorkflowsTakeAReleaseCandidate(t *testing.T) {
 			continue
 		}
 		for tag, ok := range map[string]bool{"v0.4.0": true, "v0.4.0-rc.1": true, "v0.4.0-beta.1": false, "v0.4": false, "v0.4.0-rc.1-ci-test": false} {
-			_, code := isolate.Exec(t, t.TempDir(), []string{"PATH=" + os.Getenv("PATH"), "TAG=" + tag}, "", "bash", "-c", "set -euo pipefail; "+check)
+			_, code := isolate.Exec(t, isolate.TempDir(t), []string{"PATH=" + os.Getenv("PATH"), "TAG=" + tag}, "", "bash", "-c", "set -euo pipefail; "+check)
 			if (code == 0) != ok {
 				t.Errorf("%s: the tag %s: exit %d, want taken %v", wf, tag, code, ok)
 			}
