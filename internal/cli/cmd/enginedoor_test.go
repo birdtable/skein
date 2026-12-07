@@ -1,0 +1,141 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// fakeDoor is the Engine's socket as a test sets it: up from the call
+// upAt on (0 never, 1 at once), its asks counted.
+type fakeDoor struct {
+	upAt, ups int
+	err       error
+}
+
+func (f *fakeDoor) Up(context.Context) error {
+	f.ups++
+	if f.err != nil {
+		return f.err
+	}
+	if f.upAt == 0 || f.ups < f.upAt {
+		return spec.ErrEngineDown
+	}
+	return nil
+}
+
+func (f *fakeDoor) Own(context.Context, string, string) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, errors.New("not this test's")
+}
+
+func (f *fakeDoor) LetGo(context.Context, string) (spec.EngineFleets, error) {
+	return spec.EngineFleets{}, errors.New("not this test's")
+}
+
+// fakeEngineUnit is the service with the Engine's unit as a test sets it,
+// its starts counted; any other call is not the test's and panics.
+type fakeEngineUnit struct {
+	spec.Service
+	job      spec.ServiceJob
+	stateErr error
+	starts   int
+	door     *fakeDoor
+}
+
+func (f *fakeEngineUnit) EngineLabel() string { return "dev.skein.engine" }
+
+func (f *fakeEngineUnit) Label(project string) string { return "dev.skein." + project }
+
+func (f *fakeEngineUnit) State(context.Context, string) (spec.ServiceJob, error) {
+	return f.job, f.stateErr
+}
+
+func (f *fakeEngineUnit) Start(context.Context, string) error {
+	f.starts++
+	f.door.upAt = f.door.ups + 1 // it answers from the next call on
+	return nil
+}
+
+// engineHere wires door and unit in for t. The test's environment is a
+// person's, as testkit.Main gives it: no SKEIN_AGENT, and no unit's name.
+func engineHere(t *testing.T, door *fakeDoor, unit *fakeEngineUnit) {
+	t.Helper()
+	unit.door = door
+	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
+	swap(t, &launchd, func() spec.Service { return unit })
+}
+
+// A person's command finds the Engine up and starts nothing; finds it
+// down and its unit stopped, and has the service start it, said in one
+// line, or says it would in a dry run and starts nothing (R1); finds no
+// unit, or a unit it can't read, and says so and goes on (R9). An agent's
+// command never asks the Engine.
+func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	run := func(t *testing.T, door *fakeDoor, unit *fakeEngineUnit, dry bool) (string, spec.EngineDoor) {
+		t.Helper()
+		engineHere(t, door, unit)
+		dryRun(t, dry)
+		var got spec.EngineDoor
+		out, _ := capture(t, func() int { got = wakeEngine(t.Context(), d, "acme"); return 0 })
+		return out, got
+	}
+	t.Run("up", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
+		out, got := run(t, &fakeDoor{upAt: 1}, unit, false)
+		if got == nil || unit.starts != 0 || out != "" {
+			t.Errorf("an Engine that answers: door %v, %d starts, said %q", got, unit.starts, out)
+		}
+	})
+	t.Run("stopped", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+		out, got := run(t, &fakeDoor{}, unit, false)
+		if got == nil || unit.starts != 1 || strings.Count(out, "\n") != 1 {
+			t.Errorf("a stopped Engine: door %v, %d starts, want one, said:\n%s", got, unit.starts, out)
+		}
+		says(t, "the start", out, "start", "dev.skein.engine", "the Engine, which does not answer on its socket")
+	})
+	t.Run("dry run", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+		out, got := run(t, &fakeDoor{}, unit, true)
+		if got != nil || unit.starts != 0 {
+			t.Errorf("a dry run: door %v, %d starts, want none", got, unit.starts)
+		}
+		says(t, "the dry run", out, "would start", "dev.skein.engine")
+	})
+	t.Run("not installed", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{}
+		out, got := run(t, &fakeDoor{}, unit, false)
+		if got != nil || unit.starts != 0 {
+			t.Errorf("no unit: door %v, %d starts", got, unit.starts)
+		}
+		says(t, "no unit", out, "the Engine is not installed", "skein up --apply --watch installs it")
+	})
+	t.Run("unit unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{stateErr: errors.New("launchctl: no session")}
+		out, got := run(t, &fakeDoor{}, unit, false)
+		if got != nil || unit.starts != 0 {
+			t.Errorf("an unread unit: door %v, %d starts", got, unit.starts)
+		}
+		says(t, "an unread unit", out, "whether dev.skein.engine is loaded could not be read (launchctl: no session)", "runs its own round")
+	})
+	t.Run("socket unread", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseStopped}}
+		out, got := run(t, &fakeDoor{err: errors.New("skein-engine speaks contract 9")}, unit, false)
+		if got != nil || unit.starts != 0 {
+			t.Errorf("a socket of another contract: door %v, %d starts", got, unit.starts)
+		}
+		says(t, "another contract", out, "the Engine could not be read", "contract 9")
+	})
+	t.Run("agent", func(t *testing.T) { //nolint:paralleltest // serial: as its test
+		engineHere(t, &fakeDoor{}, &fakeEngineUnit{})
+		if doorFor(d, "acme", "hub") != nil || doorFor(d, "acme", "") == nil {
+			t.Error("an agent's command has the Engine's door, or a person's has none")
+		}
+	})
+}
