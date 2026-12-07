@@ -9,12 +9,16 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// The inbox's calls are refused, each with its status, where they can't be
-// kept: a fleet not owned (404), a request of another contract (409), and
-// an owned fleet whose rows keep no inbox (500, naming it).
+// The inbox's calls open the fleet's database by name, owned or not, and
+// are refused, each with its status, where they can't be kept: a note for a
+// fleet with no database (404, naming skein setup --apply, while a read of
+// it is no note and a hand or a drop of it nothing to do), a request of
+// another contract (409), and a fleet whose rows keep no inbox (500, naming
+// it).
 //
 // What it costs when this fails: a note the Engine could not hold is
-// answered as held, and waits nowhere.
+// answered as held, and waits nowhere, or a fleet the Engine does not own
+// is told its notes can't be kept when its database is there.
 func TestTheDoorRefusesAnInboxItCantKeep(t *testing.T) {
 	t.Parallel()
 	h := Handler(&keeper{})
@@ -25,8 +29,10 @@ func TestTheDoorRefusesAnInboxItCantKeep(t *testing.T) {
 		what, path, body string
 		status           int
 	}{
-		{"a note for a fleet not owned", InboxHoldPath, strings.Replace(note, `"acme"`, `"tidy"`, 1), http.StatusNotFound},
-		{"a read of a fleet not owned", InboxHeldPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusNotFound},
+		{"a note for a fleet with no database", InboxHoldPath, strings.Replace(note, `"acme"`, `"tidy"`, 1), http.StatusNotFound},
+		{"a read of a fleet with no database", InboxHeldPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
+		{"a hand in a fleet with no database", InboxHandPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
+		{"a drop in a fleet with no database", InboxDropPath, strings.Replace(ask, `"acme"`, `"tidy"`, 1), http.StatusOK},
 		{"a note of another contract", InboxHoldPath, strings.Replace(note, `"contract":`+c, `"contract":`+strconv.Itoa(spec.ContractVersion+1), 1), http.StatusConflict},
 		{"a note where the fleet keeps no inbox", InboxHoldPath, note, http.StatusInternalServerError},
 		{"a read where the fleet keeps no inbox", InboxHeldPath, ask, http.StatusInternalServerError},
@@ -37,8 +43,12 @@ func TestTheDoorRefusesAnInboxItCantKeep(t *testing.T) {
 		if code != r.status {
 			t.Errorf("%s: %d %s, want %d", r.what, code, body, r.status)
 		}
-		if code == http.StatusInternalServerError && !strings.Contains(body, errNoInbox.Error()) {
+		if code == http.StatusInternalServerError && !strings.Contains(body, errNoInbox.Error()) ||
+			code == http.StatusNotFound && !strings.Contains(body, "skein setup --apply") {
 			t.Errorf("%s does not say why: %s", r.what, body)
+		}
+		if r.path == InboxHeldPath && code == http.StatusOK && !strings.Contains(body, `"notes":[]`) {
+			t.Errorf("%s answers notes: %s", r.what, body)
 		}
 	}
 }

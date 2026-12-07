@@ -26,6 +26,7 @@ internal/engine/host/process
 internal/engine/host/worker
 internal/engine/orchestrator/loop
 internal/engine/store
+internal/facts/inbox
 internal/facts/ledger
 internal/hook
 internal/index
