@@ -51,6 +51,10 @@ type Rows interface {
 	// machine is "", to w as the ledger file holds its lines (ledger.go).
 	LedgerLines(ctx context.Context, machine string, w io.Writer) error
 	spec.WaitRecord // the CI waits kept (kept.go)
+	// The starts the Host holds, and the Orchestrator's queue rows of them
+	// (hostqueue.go).
+	spec.HostQueue
+	spec.HeldQueue
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
