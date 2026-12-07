@@ -72,8 +72,8 @@ func engineUp(t *testing.T) (string, func(string) string, func() int) {
 func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 	t.Parallel()
 	addr, getenv, stop := engineUp(t)
-	if code := own(t, addr, "tidy", filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
-		t.Fatalf("own tidy: %d", code)
+	if code := ownAcme(t, addr, filepath.Join(getenv("HOME"), "skein.toml")); code != http.StatusOK {
+		t.Fatalf("own acme: %d", code)
 	}
 	c := engineclient.New(addr, engineclient.Dial{})
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
@@ -81,20 +81,20 @@ func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 		Config: []spec.GivenConfig{{Agent: "builder-2", Version: "v3", Effective: json.RawMessage(`{"cap":2}`), At: at}},
 		Limits: []spec.GivenLimit{{Name: "agents", Amount: 4, At: at}},
 	}
-	if err := c.PutGiven(t.Context(), "tidy", g); err != nil {
+	if err := c.PutGiven(t.Context(), "acme", g); err != nil {
 		t.Fatalf("PutGiven: %v", err)
 	}
 	holds := func(where string, got spec.Given, err error) {
 		t.Helper()
 		if err != nil || len(got.Config) != 1 || got.Config[0].Version != "v3" || !got.Config[0].At.Equal(at) ||
 			len(got.Limits) != 1 || got.Limits[0].Amount != 4 || got.Leases != nil || got.Scopes != nil || got.Approvals != nil {
-			t.Errorf("%s holds %+v (%v), want tidy's configuration and limit, every other kind unread", where, got, err)
+			t.Errorf("%s holds %+v (%v), want acme's configuration and limit, every other kind unread", where, got, err)
 		}
 	}
-	got, err := c.LastGiven(t.Context(), "tidy")
+	got, err := c.LastGiven(t.Context(), "acme")
 	holds("the socket", got, err)
-	if _, err := c.LastGiven(t.Context(), "acme"); err == nil || !strings.Contains(err.Error(), "not owned") {
-		t.Errorf("acme, not owned: %v, want the engine's refusal", err)
+	if _, err := c.LastGiven(t.Context(), "tidy"); err == nil || !strings.Contains(err.Error(), "not owned") {
+		t.Errorf("tidy, not owned: %v, want the engine's refusal", err)
 	}
 	if code := stop(); code != 0 {
 		t.Fatalf("the stop: %d", code)
@@ -103,11 +103,11 @@ func TestTheEngineKeepsWhatAHostWasGivenInItsFleetsDatabase(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	db, err := store.OpenFleetWriter(t.Context(), d, "tidy")
+	db, err := store.OpenFleetWriter(t.Context(), d, "acme")
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer func() { _ = db.Close() }()
-	got, err = db.LastGiven(t.Context(), "tidy")
-	holds("tidy's database", got, err)
+	got, err = db.LastGiven(t.Context(), "acme")
+	holds("acme's database", got, err)
 }
