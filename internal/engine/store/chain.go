@@ -40,6 +40,7 @@ type entryLine struct {
 	Action  string    `json:"action"`
 	Reason  string    `json:"reason"`
 	By      string    `json:"by,omitempty"`
+	Ticket  string    `json:"ticket,omitempty"`
 	Machine string    `json:"machine"`
 	Seq     uint64    `json:"seq"`
 }
@@ -58,7 +59,7 @@ func chainWrite(ctx context.Context, tx *sql.Tx, project string, e spec.LedgerEn
 	}
 	b, err := json.Marshal(entryLine{
 		Schema: chainSchema, At: e.At.UTC().Truncate(time.Microsecond), Project: project, Agent: e.Agent,
-		Action: e.Action, Reason: redact.Shapes().String(e.Reason), By: e.By, Machine: e.Machine, Seq: was.Seq + 1,
+		Action: e.Action, Reason: redact.Shapes().String(e.Reason), By: e.By, Ticket: e.Ticket, Machine: e.Machine, Seq: was.Seq + 1,
 	})
 	if err != nil {
 		return err

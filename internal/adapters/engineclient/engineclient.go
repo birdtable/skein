@@ -207,6 +207,23 @@ func (c Client) AgentStates(ctx context.Context, project string) ([]spec.AgentSt
 	return out, nil
 }
 
+// EventsOfKind are the fleet project's event rows of kind from from to to,
+// oldest first: spec.ErrEngineNotOwned when it does not own the fleet.
+func (c Client) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	body, err := json.Marshal(spec.EngineEventsAsk{Contract: spec.ContractVersion, Project: project, Kind: kind, From: from, To: to})
+	if err != nil {
+		return nil, err
+	}
+	var got spec.EngineEventRows
+	if err := c.call(ctx, http.MethodPost, spec.EngineEventsOfKindPath, body, &got); err != nil {
+		return nil, err
+	}
+	if err := contract(got.Contract); err != nil {
+		return nil, err
+	}
+	return got.Events, nil
+}
+
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
 	body, err := json.Marshal(m)
@@ -308,7 +325,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineEventsOfKindPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath,
 		spec.EngineHoldStartPath, spec.EngineHeldStartsPath, spec.EngineDropStartPath, spec.EngineHoldQueuedPath, spec.EngineDoneQueuedPath:
 		return true
 	}
