@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -154,10 +153,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Attn, "hooks: ", r.Unarmed)
 	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
-	if r.NoList != "" {
-		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))
-	}
-	return 0
+	return endStatus(context.Background(), d, r.NoList) //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
 
 // ReadStatus is the report status prints, for status and the view: every
