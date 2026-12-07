@@ -180,6 +180,8 @@ CREATE TABLE cost_lines (
   method VARCHAR NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis VARCHAR,
   vendor_units JSON,
+  price_version VARCHAR,
+  cost_usd DECIMAL(18, 9),
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
@@ -430,6 +432,7 @@ CREATE TABLE prices (
   per_mtok_in_long DECIMAL(18, 9),
   per_mtok_out_long DECIMAL(18, 9),
   per_search DECIMAL(18, 9),
+  version VARCHAR,
   PRIMARY KEY (model, from_day)
 );
 
