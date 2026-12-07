@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
@@ -53,4 +54,16 @@ type Crew struct {
 	Now func() time.Time
 	// WatchLog is --log: the day log the watch takes under its lock.
 	WatchLog string
+	// Say prints a line of the command running the round, and Dry says
+	// whether it is a dry run, which writes nothing.
+	Say Say
+	Dry func() bool
+	// By is who runs the command, as the ledger names them.
+	By string
+	// TicketState is a ticket's state as one comparable word.
+	TicketState func(context.Context, string) (string, error)
+	// Mail is the notes held for the agents.
+	Mail Mail
+	// Start is what a start takes from the machine.
+	Start Starter
 }
