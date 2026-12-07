@@ -1,9 +1,7 @@
 package cmd
 
 import (
-	"cmp"
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -19,32 +17,21 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// watch is up --apply --watch: a round now, then one on each trigger, and
-// only one watch per project.
+// watchFleet is the Engine's worker's rounds: a round now, then one on
+// each trigger, until ctx ends. The Engine runs one worker for a fleet, and
+// ends them all when skein is replaced, to run them again from the new one.
 func watchFleet(ctx context.Context, fl *crew) int {
 	fl.Watching = true
 	runsFile, err := ledger.Path(fl.Dirs)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not tell where runs.jsonl is: %v", err))
 	}
-	lockFile, err := projectFile(fl.Dirs, fl.Roster.Project, "watch.lock")
-	holds, herr := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err = cmp.Or(err, herr); err != nil {
+	holds, err := stoppedFile(fl.Dirs, fl.Roster.Project)
+	if err != nil {
 		return ending.As(ending.Failed, ui.Die("%v", err))
 	}
-	lock, held, err := plan.LockWatchAs(ctx, lockFile, fl.Now(), thisWatch(fl.Roster.Project))
-	switch {
-	case errors.Is(err, plan.ErrWatched):
-		who := "another process"
-		if held.PID > 0 {
-			who = fmt.Sprintf("pid %d, since %s", held.PID, held.Since.Local().Format("2006-01-02 15:04"))
-		}
-		return ending.As(ending.Busy, ui.End(ui.Refused(fmt.Sprintf("%s's watch runs already (%s): stop it before starting another", fl.Roster.Project, who))))
-	case err != nil:
-		return ending.As(ending.Failed, ui.Die("could not take %s: %v", lockFile, err))
-	}
-	defer lock.Release() //nolint:errcheck // the lock goes with the process anyway
-	// --log's day log, taken under the lock: its file has one writer (#3527)
+	// --log's day log: the Engine runs one worker for a fleet, so its file
+	// has one writer (#3527)
 	defer WatchLog(fl.WatchLog)()
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
@@ -58,9 +45,8 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// this watch's standing against the installed skein, said when it changes (held: its line
-	// in its lock), its CI runs' reads (#4209), and the held notes each agent was nudged for
-	stale, ci, nudged := "", newCIWatch(), map[string]int{}
+	// its CI runs' reads (#4209), and the held notes each agent was nudged for
+	ci, nudged := newCIWatch(), map[string]int{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
@@ -92,14 +78,6 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				}
 				lag = line + unread
 			}
-			if now := watchStaleLine(fl.Dirs, fl.Roster.Project, held); now != stale {
-				if now != "" {
-					ui.Warn("%s", now)
-				} else {
-					con.Info("this watch runs the installed skein again")
-				}
-				stale = now
-			}
 			if code != 0 {
 				_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
 				return p, fmt.Errorf("exit %d", code)
@@ -107,7 +85,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("")
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
-			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
+			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 			endRound(round, fl, nudged)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
