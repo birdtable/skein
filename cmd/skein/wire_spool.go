@@ -28,7 +28,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	recorder.Append = onApply(func(e spool.Event) error { return spool.AppendMachine(d, e) })
-	spec.RegisterEvents(events)
+	spool.Register()
+	spec.RegisterEvents(events) // the spool's reads, with the Engine's rows beside them
 }
 
 // events is the spool under state with the events only skein-engine's rows
