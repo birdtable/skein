@@ -65,7 +65,11 @@ func Run(runtime, event, guard string, d Deps) int {
 			done <- askEngine(runtime, event, guard, d)
 			return
 		}
-		done <- run(runtime, event, guard, d.sendsRows())
+		mine := d
+		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
+			mine = d.sendsRows()
+		}
+		done <- run(runtime, event, guard, mine)
 	}()
 	select {
 	case code := <-done:

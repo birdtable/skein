@@ -9,7 +9,6 @@ package cmd
 
 import (
 	"fmt"
-	"os"
 	"sort"
 	"strings"
 
@@ -22,7 +21,7 @@ import (
 // mayAct refuses, when the caller may not verb every one of
 // targets, and is 0 when it may.
 func mayAct(fl *crew, verb string, targets ...string) int {
-	if why := authority(fl, os.Getenv("SKEIN_PROJECT"), os.Getenv("SKEIN_AGENT"), verb, targets); why != "" {
+	if why := authority(fl, projectEnv(), agentEnv(), verb, targets); why != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	return 0
@@ -32,7 +31,7 @@ func mayAct(fl *crew, verb string, targets ...string) int {
 // an agent (SKEIN_AGENT set) may not lift a limit for itself or for another.
 // It is 0 for a person.
 func refuseFlagForAgent(flag string) int {
-	if who := os.Getenv("SKEIN_AGENT"); who != "" {
+	if who := agentEnv(); who != "" {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is a person's to give, and %s is an agent: ask a person to run it", flag, who))))
 	}
 	return 0

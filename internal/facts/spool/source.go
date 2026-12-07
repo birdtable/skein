@@ -1,6 +1,7 @@
 package spool
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -23,7 +24,13 @@ func (s Source) Between(project string, from, to time.Time) (spec.SpoolRead, err
 var _ spec.EventSource = Source{}
 
 // Register wires the spool as the build's spec.EventSource under each state
-// folder: the Orchestrator's round reads it there.
+// folder, and as its append (spec.SpoolAppend): the Orchestrator's round
+// and its watch step read it there, and that step records its notices
+// there. The restore puts both back.
 func Register() func() {
-	return spec.RegisterEvents(func(state string) spec.EventSource { return Source{Dirs: paths.Dirs{State: state}} })
+	read := spec.RegisterEvents(func(state string) spec.EventSource { return Source{Dirs: paths.Dirs{State: state}} })
+	write := spec.RegisterSpoolAppend(func(ctx context.Context, state string, events spec.EngineEvents, e spec.SpoolEvent) error {
+		return AppendSent(ctx, events, paths.Dirs{State: state}, e)
+	})
+	return func() { write(); read() }
 }

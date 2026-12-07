@@ -129,6 +129,7 @@ func TestTheMorningReportCommand(t *testing.T) {
 // nothing is sent for real. A second round sends nothing new. The wait is
 // a permission, by its hook event (#249).
 func TestAWatchRoundTellsTheLeadAndTheOperatorOnce(t *testing.T) {
+	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	now := time.Now()
 	fleetAt(t, now)
 	fake := &nfake.Fake{}
@@ -256,6 +257,7 @@ func idleLeadFleet(t *testing.T, now time.Time, leadStatus, after string) string
 // What it costs when this fails: a lead sits idle over its team for the
 // night, and the hub finds out at the morning read.
 func TestAWatchRoundTellsOfALeadIdleOverItsTeam(t *testing.T) {
+	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	now := time.Now()
 	told := func() []string {
 		var out []string
@@ -314,6 +316,7 @@ func TestAWatchRoundTellsOfALeadIdleOverItsTeam(t *testing.T) {
 // What it costs when this fails: an engineer idles over an empty inbox and
 // the lead who could send the next job never hears of it.
 func TestAWatchRoundTellsALeadOfAnIdleEngineer(t *testing.T) {
+	t.Cleanup(inbox.Register()) // the build wires the inbox in cmd/skein; a test wires its own
 	now := time.Now()
 	idleNotes := func() []string {
 		var out []string

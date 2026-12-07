@@ -194,7 +194,8 @@ func AgentStates(a []AgentState) EngineAgents {
 
 // EngineReads are the reads of a fleet's rows from skein-engine's socket.
 // AgentStates are the fleet project's agent_state rows, by agent, and
-// EventsOfKind its event rows of one kind over a span, oldest first. A socket
+// EventsOfKind its event rows of one kind, or of every kind when "", over a
+// span, oldest first. A socket
 // that does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned.
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
