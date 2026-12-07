@@ -45,17 +45,8 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	c := spec.EngineCommand{Command: lifeLift, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
-	switch handed {
-	case enginecmd.Untaken:
-		return tookNone(err)
-	case enginecmd.NoWorker:
-		return engineDown(err)
-	case enginecmd.NotAnswered:
-		if err != nil {
-			ui.Warn("the Engine: %v", err)
-		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")))
-	case enginecmd.Done:
+	if handed != enginecmd.Done {
+		return undone(handed, err, "the Engine took the release of the stop holds and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows who is held")
 	}
 	if done.Code != 0 {
 		return applied(done)
@@ -64,6 +55,22 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 		con.Change("%s", x.Action)
 	}
 	return 0
+}
+
+// undone is a command's end where its Command is not done, as handed
+// and err say; unsaid refuses one the Engine took and has not answered.
+func undone(handed enginecmd.Handed, err error, unsaid string) int {
+	switch handed {
+	case enginecmd.Untaken:
+		return tookNone(err)
+	case enginecmd.NoWorker:
+		return engineDown(err)
+	case enginecmd.NotAnswered, enginecmd.Done:
+	}
+	if err != nil {
+		ui.Warn("the Engine: %v", err)
+	}
+	return ending.As(ending.NotReady, ui.End(ui.Refused(unsaid)))
 }
 
 // liftOwn is releaseStopped between rounds: the worker's, and the

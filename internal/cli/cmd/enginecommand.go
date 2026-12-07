@@ -109,17 +109,8 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), keep.Digest()
 	done, handed, err := handUp(ctx, fl, door, c, len(keep.Actions))
-	switch handed {
-	case enginecmd.Untaken:
-		return tookNone(err)
-	case enginecmd.NoWorker:
-		return engineDown(err)
-	case enginecmd.NotAnswered:
-		if err != nil {
-			ui.Warn("the Engine: %v", err)
-		}
-		return ending.As(ending.NotReady, ui.End(ui.Refused("the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")))
-	case enginecmd.Done:
+	if handed != enginecmd.Done {
+		return undone(handed, err, "the Engine took this and has not said it is done: "+names.Expand(names.Tool+" {status}")+" shows what runs")
 	}
 	return applied(done)
 }
