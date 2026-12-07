@@ -544,7 +544,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 				continue
 			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"
-			near := nearest.Name(k[len(k)-1], nearest.Keys(Config{}, k[:len(k)-1]))
+			near := nearest.Key(Config{}, k)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
