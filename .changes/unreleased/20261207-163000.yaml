@@ -1,0 +1,6 @@
+kind: Changed
+body: >-
+  skein writes no day files of events. An event is a row in skein-engine's database, kept in a
+  small file until it is written, so with no skein-engine running the files wait for it. The
+  records of skein's own outside calls are not kept while it is down.
+time: 2026-12-07T16:30:00Z

@@ -3,7 +3,6 @@ doctorindex.go index.DefaultKeepDays
 doctorindex.go index.DefaultKeepDays
 doctorindex.go index.Dir
 doctorindex.go index.Dir
-doctorindex.go index.EventsKeep
 doctorindex.go index.File
 doctorindex.go index.FileID
 doctorindex.go index.Index
@@ -14,13 +13,9 @@ doctorindex.go index.Transcripts
 doctorindex.go ledger.Feed
 doctorindex.go ledger.Path
 doctorindex.go registry.Projects
-doctorindex.go registry.Projects
 doctorindex.go runlog.FeedLogs
 doctorindex.go runlog.Indexed
 doctorindex.go runlog.ReadingOf
 doctorindex.go runlog.SourceWith
 doctorindex.go runlog.StaleOf
 doctorindex.go runlog.Store
-doctorindex.go spool.Dir
-doctorindex.go spool.Feed
-doctorindex.go spool.Store

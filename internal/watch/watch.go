@@ -428,9 +428,9 @@ type Deps struct {
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
-// finding's note posted to its lead's inbox (spec.WiredInbox), and its line
-// appended to the spool and given to events as well (spec.SpoolAppend), nil
-// events giving it none; each is refused by name where nothing is wired.
+// finding's note posted to its lead's inbox (spec.WiredInbox), and its event
+// recorded and given to events (spec.SpoolAppend), nil events leaving it
+// unsent; each is refused by name where nothing is wired.
 // This package imports neither store.
 func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
 	d.Post = func(dirs paths.Dirs, project, agent string, n spec.InboxNote) error {

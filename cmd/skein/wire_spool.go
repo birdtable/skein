@@ -1,14 +1,11 @@
 package main
 
-// The machine scope's spool, where every wrapped adapter's calls are
-// recorded (7.7 rule 10), only on a run that may change something: one
-// given --apply, or the hook a runtime runs, which has no dry run. A dry
-// run's reads write nothing (R1). The spool is also the one the
-// Orchestrator's round reads its agents' ends from, through
-// spec.EventSource (D1).
-//
-// The same events go to skein-engine's database of the machine, several to a
-// request (machineRecord).
+// Where every wrapped adapter's calls are recorded (7.7 rule 10), only on a
+// run that may change something: one given --apply, or the hook a runtime
+// runs, which has no dry run. A dry run's reads write nothing (R1). The
+// records go to skein-engine's database of the machine, several to a request
+// (machineRecord). The spool is also what the Orchestrator's round reads its
+// agents' ends from, through spec.EventSource (D1).
 
 import (
 	"context"
@@ -32,7 +29,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
-	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.AppendMachine(context.Background(), d, e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
+	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	spool.Register()
 	spec.RegisterEvents(events) // the spool's reads, with the Engine's rows beside them
 }

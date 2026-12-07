@@ -51,7 +51,7 @@ func TestDoctorSaysTheIndexsLagAndRebuildsItWithApply(t *testing.T) {
 	}
 	dryRun(t, true)
 	out, code := capture(t, RebuildIndex)
-	if code != 0 || !strings.Contains(out, "read 1 transcript, the ledger, the run logs and the hook events into it again") || !strings.Contains(out, "--rebuild-index --apply") {
+	if code != 0 || !strings.Contains(out, "read 1 transcript, the ledger and the run logs into it again") || !strings.Contains(out, "--rebuild-index --apply") {
 		t.Errorf("the dry run: exit %d:\n%s", code, out)
 	}
 	if d := readIndex(t.Context(), paths.Dirs{}, mustHomes(t)); d.Files != 0 {
@@ -59,7 +59,7 @@ func TestDoctorSaysTheIndexsLagAndRebuildsItWithApply(t *testing.T) {
 	}
 	dryRun(t, false)
 	out, code = capture(t, RebuildIndex)
-	if code != 0 || !strings.Contains(out, "rebuilt the index: 1 transcript,") || !strings.Contains(out, "; the ledger read; the run logs read from 0 places; the hook events of 0 projects read") {
+	if code != 0 || !strings.Contains(out, "rebuilt the index: 1 transcript,") || !strings.Contains(out, "; the ledger read; the run logs read from 0 places") {
 		t.Errorf("the rebuild: exit %d:\n%s", code, out)
 	}
 	if d := readIndex(t.Context(), paths.Dirs{}, mustHomes(t)); d.Files != 1 || d.Unindexed != 0 || d.Behind != 0 || d.LastRead == nil {
@@ -67,8 +67,7 @@ func TestDoctorSaysTheIndexsLagAndRebuildsItWithApply(t *testing.T) {
 	}
 }
 
-// A machine with no transcript, no ledger, no run log and no hook
-// event rebuilds its index with --apply and says it read none: an empty
+// A machine with no transcript, no ledger and no run log rebuilds its index with --apply and says it read none: an empty
 // rebuild commits no round, and that is no failure.
 //
 // What it costs when this fails: doctor --rebuild-index --apply ends failed on

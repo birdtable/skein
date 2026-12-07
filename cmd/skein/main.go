@@ -22,11 +22,10 @@ import (
 )
 
 // recorder records every wrapped adapter's calls. wire_spool.go gives it
-// the machine scope's spool, written only on a run that may change
-// something.
+// the machine's database, only on a run that may change something.
 var recorder = &edges.Recorder{}
 
-// machineRecord is the recorder's events on their way to the spool and the
+// machineRecord is the recorder's events on their way to the
 // engine; main flushes it as the program ends.
 var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: wire_spool.go wires it
 

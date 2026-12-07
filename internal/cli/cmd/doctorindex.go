@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -177,7 +176,7 @@ func RebuildIndex() int {
 		return ending.As(ending.Failed, ui.Die("could not read the config homes: %v", err))
 	}
 	paths := index.Transcripts(homeDirs(homes))
-	con.Change("rebuild the index  empty it, and read %s, the ledger, the run logs and the hook events into it again", plural(len(paths), "transcript", "transcripts"))
+	con.Change("rebuild the index  empty it, and read %s, the ledger and the run logs into it again", plural(len(paths), "transcript", "transcripts"))
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing changed", applyLine(names.Expand(names.Tool+" {doctor} --rebuild-index --apply"))))
 	}
@@ -198,43 +197,12 @@ func RebuildIndex() int {
 		read = "the ledger not read: " + err.Error()
 	}
 	logs := rebuildRunLogs(ctx, dirs, x.Feeder())
-	events := rebuildSpools(ctx, dirs, x.Feeder())
 	x.Flush()
 	if h := x.Health(); h.Locked+h.Busy+h.Failed+h.Corrupt+h.IO+h.Full > 0 || h.Commits == 0 && len(paths) > unread {
 		return ending.As(ending.Failed, ui.Die("the index did not take the rebuild: %d commits, %d left to another skein holding its lock, %d failed; last: %v",
 			h.Commits, h.Locked+h.Busy, h.Failed+h.Corrupt+h.IO+h.Full, h.Last))
 	}
-	return ui.End(ui.Done(fmt.Sprintf("rebuilt the index: %s, %s read, %d not read; %s", plural(len(paths)-unread, "transcript", "transcripts"), sizeOf(parsed), unread, read+"; "+logs+"; "+events)))
-}
-
-// rebuildSpools feeds every registered project's hook events, the days the
-// index keeps, to store, and says how many projects' it read.
-func rebuildSpools(ctx context.Context, d paths.Dirs, store spool.Store) string {
-	ps, err := registry.Projects(d)
-	if err != nil {
-		return "the hook events not read: " + err.Error()
-	}
-	read := 0
-	var first error
-	since := time.Now().Add(-index.EventsKeep)
-	for _, p := range ps {
-		if p.Formation == nil {
-			continue
-		}
-		dir, err := spool.Dir(d, p.Formation.Project)
-		if err == nil {
-			err = spool.Feed(ctx, store, dir, since)
-		}
-		if err != nil {
-			first = cmp.Or(first, err)
-			continue
-		}
-		read++
-	}
-	if first != nil {
-		return fmt.Sprintf("the hook events of %s read, not all: %v", plural(read, "project", "projects"), first)
-	}
-	return "the hook events of " + plural(read, "project", "projects") + " read"
+	return ui.End(ui.Done(fmt.Sprintf("rebuilt the index: %s, %s read, %d not read; %s", plural(len(paths)-unread, "transcript", "transcripts"), sizeOf(parsed), unread, read+"; "+logs)))
 }
 
 // rebuildRunLogs feeds every registered project's run logs to store, and

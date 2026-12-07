@@ -411,18 +411,19 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
     internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
                            an L0 leaf, so the parser and the index never import each other
-    internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
+    internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
     internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it (B-061)
     internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
-                           or /skein:unfocus in the spool, [talk] window the default length, and
+                           or /skein:unfocus in the hook events, [talk] window the default length, and
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, runs.jsonl, every action taken or refused, with
-                           its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; unsent/,
+                           its reason; spool/, an event's shape, redacted and capped, and
+                           its sending to skein-engine; it writes no day file, and reads
+                           the ones on disk for the readers still on them; unsent/,
                            a file per event with no row yet, which skein-engine takes in
                            and which keeps its session's rows from being read until then;
                            inbox/, notes to an agent, delivered by its
