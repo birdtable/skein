@@ -1,7 +1,9 @@
 package repo
 
 import (
+	"os"
 	"path"
+	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -173,6 +175,8 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	for job, want := range map[string]string{
 		"changes":  "github.event_name != 'push'",
 		"test":     "needs.changes.outputs.test == 'true'",
+		"shard":    "needs.changes.outputs.test == 'true'",
+		"race":     "needs.changes.outputs.test == 'true'",
 		"static":   "needs.changes.outputs.static == 'true'",
 		"docs":     "needs.changes.outputs.docs == 'true'",
 		"proof":    "startsWith(github.head_ref, 'drain-')",
@@ -196,7 +200,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if !strings.Contains(ciKey(jobs["os"], "if"), "needs.changes.outputs.os == 'true'") {
 		t.Error("test.yml's os job does not run on a change to darwin code, only by label")
 	}
-	for _, job := range []string{"test", "static", "docs", "os"} {
+	for _, job := range []string{"shard", "race", "static", "docs", "os"} {
 		if ciKey(jobs[job], "needs") != "[changes]" {
 			t.Errorf("test.yml's job %s does not wait on changes", job)
 		}
@@ -209,8 +213,13 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 	if osJob := strings.Join(jobs["os"], "\n"); ciKey(jobs["os"], "runs-on") != "macos-latest" || strings.Contains(osJob, "windows") {
 		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
 	}
-	if race := strings.Join(jobs["test"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
-		t.Error("test.yml's test job does not run the race list alone under the race detector")
+	// test stands for the shards and the race run: it runs when they fail, which a skipped check
+	// would pass, and it fails then.
+	if ciKey(jobs["test"], "needs") != "[changes, shard, race]" || !strings.Contains(ciKey(jobs["test"], "if"), "!cancelled()") {
+		t.Error("test.yml's test job does not stand for the shards and the race run, whatever they end in")
+	}
+	if race := strings.Join(jobs["race"], "\n"); !strings.Contains(race, "done < gate/race.txt") || strings.Contains(race, "-race -count=1 -timeout 20m ./...") {
+		t.Error("test.yml's race job does not run the race list alone under the race detector")
 	}
 	if ciKey(jobs["proved"], "needs") != "[test, static, proof]" {
 		t.Error("test.yml's proved does not wait on test, static and proof")
@@ -391,4 +400,35 @@ func concurrentPackages(t *testing.T) []string {
 	}
 	slices.Sort(found)
 	return found
+}
+
+// TestEachShardRowNamesAPackage keeps gate/shards.txt to what test.yml's shards can run: a row's
+// shard is 1 to 4 and its path is a folder with Go files, so a package that moves is not left
+// pinned to nothing.
+func TestEachShardRowNamesAPackage(t *testing.T) {
+	t.Parallel()
+	top := root(t)
+	body, err := os.ReadFile(filepath.Join(top, "gate", "shards.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	rows := 0
+	for line := range strings.SplitSeq(string(body), "\n") {
+		f := strings.Fields(line)
+		if len(f) == 0 || strings.HasPrefix(f[0], "#") {
+			continue
+		}
+		rows++
+		if len(f) != 2 || len(f[0]) != 1 || f[0] < "1" || f[0] > "4" {
+			t.Errorf("gate/shards.txt: %q is not \"<1 to 4> <path>\"", line)
+			continue
+		}
+		files, _ := filepath.Glob(filepath.Join(top, f[1], "*.go"))
+		if len(files) == 0 {
+			t.Errorf("gate/shards.txt names %s, which holds no Go package", f[1])
+		}
+	}
+	if rows == 0 {
+		t.Error("gate/shards.txt pins no package")
+	}
 }
