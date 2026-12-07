@@ -1,8 +1,6 @@
 fleet_deps.go inbox.TakeTo
-fleet_deps.go ledger.Closed
 fleet_deps.go ledger.Queued
 fleet_deps.go ledger.Read
-fleet_deps.go ledger.Requested
 fleet_deps.go ledger.Resumed
 fleet_deps.go ledger.Started
 fleet_deps.go proc.Alive
@@ -10,6 +8,4 @@ fleet_deps.go spool.Append
 fleet_deps.go spool.Event
 fleet_deps.go spool.QueueAdmitted
 fleet_deps.go spool.QueueHeld
-fleet_deps.go standdown.Ask
-fleet_deps.go standdown.Read
 fleet_deps.go standdown.Read
