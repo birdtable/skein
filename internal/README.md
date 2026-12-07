@@ -52,7 +52,8 @@ If you're looking for something, start here.
                  the download and autoload of extensions off; built with cgo alone. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
-                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 tables: a fleet's those keyed by its name, the machine's machine_room,
+                 sends and engine_runs.
                  Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
@@ -186,7 +187,9 @@ same session.
                  ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
                  cmd.EngineReads, which status reads a fleet's rows through. Follow is
                  spec.EngineStream's: the engine's commits as JSON lines from a cursor, the
-                 stream held open for as long as its context (stream.go)
+                 stream held open for as long as its context (stream.go). HoldNote,
+                 HeldNotes, HandNotes and DropNotes are spec.InboxRows': a fleet's inbox,
+                 the notes its Host holds for an agent until its session takes them (inbox.go)
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets

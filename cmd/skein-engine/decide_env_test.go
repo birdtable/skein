@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 )
@@ -33,9 +35,42 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}
 	getenv := func(k string) string { return map[string]string{"HOME": own}[k] }
 
-	a, err := decide(getenv)(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
+	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
 		func(context.Context, spec.SpoolEvent, []byte) error { return nil })
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
+	}
+}
+
+// A tool call's own question is answered by the engine, and its job-slot
+// refusal names the skein beside the engine, never the engine's program; a
+// delivery to a watched file is left to the hook, which stands as itself.
+//
+// What it costs when this fails: an agent is told to run its tests through a
+// program that has no job command.
+func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
+	t.Parallel()
+	home := testkit.ShortDir(t)
+	cfg := filepath.Join(home, "c")
+	if err := os.MkdirAll(filepath.Join(cfg, "skein"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg, "skein", "machine.toml"), []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	env := map[string]string{"HOME": home, "XDG_CONFIG_HOME": cfg, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse",
+		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
+		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"Bash","tool_input":{"command":"npm test --ci"}}`)}
+	decided := decide(func(k string) string { return env[k] }, "/opt/acme/skein")
+	put := func(context.Context, spec.SpoolEvent, []byte) error { return nil }
+
+	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put)
+	if out := string(a.Stdout); err != nil || !strings.Contains(out, "/opt/acme/skein job heavy-test") {
+		t.Errorf("the answer is %q (%v), want a refusal naming /opt/acme/skein job heavy-test", out, err)
+	}
+	ask.Event = "FileChanged"
+	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put); !errors.Is(err, door.ErrHooksOwn) {
+		t.Errorf("a watched file's change: %v, want it left to the hook", err)
 	}
 }

@@ -140,6 +140,15 @@ type Agent struct {
 	AccountAsked bool
 }
 
+// Names is each of agents' names, in their order.
+func Names(agents []Agent) []string {
+	all := make([]string, 0, len(agents))
+	for _, a := range agents {
+		all = append(all, a.Name)
+	}
+	return all
+}
+
 // Named is the last of agents called name, or the zero Agent when none is.
 func Named(agents []Agent, name string) Agent {
 	var a Agent

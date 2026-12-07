@@ -85,14 +85,24 @@ func Run(ctx context.Context, w spec.Workers) error {
 }
 
 // match starts a worker for each fleet in fleets that has none, and ends
-// the worker of each fleet no longer in it, or listed with another file.
+// the worker of each fleet no longer in it, or listed with another file. A
+// worker on call is not ended for leaving the list: it ends itself once no
+// Command waits, so none is cut off while it applies one. A worker that
+// ended is forgotten, so its fleet listed again has one again.
 func (c pool) match(ctx context.Context, workers map[string]*running, fleets []spec.Fleet) {
 	listed := map[string]spec.Fleet{}
 	for _, f := range fleets {
 		listed[f.Name] = f
 	}
 	for name, w := range workers {
-		if f, ok := listed[name]; ok && f.Same(w.fleet) {
+		select {
+		case <-w.done:
+			delete(workers, name)
+			continue
+		default:
+		}
+		f, ok := listed[name]
+		if ok && f.Same(w.fleet) || !ok && w.fleet.OnCall {
 			continue
 		}
 		c.say("%s is off the list, or listed anew: its worker ends", name)
@@ -122,6 +132,10 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 		why := c.once(ctx, f)
 		if ctx.Err() != nil {
 			c.say("%s's worker is ended", f.Name)
+			return
+		}
+		if f.OnCall && !c.listed(f) {
+			c.say("%s's worker on call ended: %s; no Command waits for it", f.Name, why)
 			return
 		}
 		c.say("%s's worker ended: %s; it runs again in %s", f.Name, why, c.Again)

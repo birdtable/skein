@@ -1,5 +1,5 @@
 // The journeys' stand-ins: the skein binary built from
-// this tree, `skein view` on loopback, and in front of it what tailscale serve --set-path
+// this tree, `skein engine web` (Skein Web) on loopback, and in front of it what tailscale serve --set-path
 // /skein does, a proxy that takes the prefix off. Under /skein/api/ the proxy answers itself,
 // with the contract's golden shapes carrying hostile text, so the page's escaping, its
 // policy and its re-reads are driven through the real binary's page. Nothing of the
@@ -131,7 +131,7 @@ function api(path, res) {
 
 // the view on a port of its own, picked again when it could not have it
 const { port: VIEW, child: bin, startMs, budget } = await onFreePort((port) =>
-    serve(join(ROOT, 'skein'), ['view', '--file', join(ROOT, 'internal/formation/testdata/acme.toml'), '--addr', `127.0.0.1:${port}`], {
+    serve(join(ROOT, 'skein'), ['engine', 'web', '--file', join(ROOT, 'internal/formation/testdata/acme.toml'), '--addr', `127.0.0.1:${port}`], {
         // never the machine's claude, its home or its state: the tests' stand-in, fixture home
         // and a state folder of the stand-in's own, so the machine's index is never opened
         env: {
@@ -144,13 +144,13 @@ const { port: VIEW, child: bin, startMs, budget } = await onFreePort((port) =>
         check: async () => (await fetch(`http://127.0.0.1:${port}/healthz`)).ok,
     }),
 ).catch((e) => {
-    console.error(`skein view did not come up: is ./skein built with its page? make build\n${e.message}`)
+    console.error(`skein engine web did not come up: is ./skein built with its page? make build\n${e.message}`)
     process.exit(1)
 })
 let ending = false
 bin.on('exit', (c) => {
     if (ending) return
-    console.error(`skein view exited (${c})`)
+    console.error(`skein engine web exited (${c})`)
     process.exit(1)
 })
 // the folder goes after the binary has closed its index, not before it
@@ -161,7 +161,7 @@ for (const s of ['SIGINT', 'SIGTERM'])
     })
 
 // how close the start came to its budget, measured
-console.log(`stand-in: skein view up in ${(startMs / 1000).toFixed(1)} s of ${budget.why}`)
+console.log(`stand-in: skein engine web up in ${(startMs / 1000).toFixed(1)} s of ${budget.why}`)
 
 createServer((req, res) => {
     const url = new URL(req.url, 'http://x')
@@ -181,4 +181,4 @@ createServer((req, res) => {
         res.end(String(e))
     })
     req.pipe(up)
-}).listen(GATE, '127.0.0.1', () => console.log(`stand-in: skein view on ${VIEW}, the /skein prefix on ${GATE}`))
+}).listen(GATE, '127.0.0.1', () => console.log(`stand-in: skein engine web on ${VIEW}, the /skein prefix on ${GATE}`))
