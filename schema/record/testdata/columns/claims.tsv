@@ -6,4 +6,4 @@ source_id	integer	no	4
 at_offset	integer	no	5
 value	text	no	0
 confidence	text	no	0
-at	integer	no	0
+at	time	no	0

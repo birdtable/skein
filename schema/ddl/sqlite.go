@@ -11,8 +11,9 @@ import (
 // driver runs it (modernc's SQLite 3.53.4 today). Every table is STRICT,
 // so a value of another type is refused, and WITHOUT ROWID where its key
 // is more than one column, so the key is the table's own order and no
-// hidden integer id is kept beside it. Text and JSON are TEXT; times are
-// INTEGER milliseconds, as the record's columns say. A table's foreign
+// hidden integer id is kept beside it. Text, JSON and a list (a JSON
+// array) are TEXT; a time is INTEGER milliseconds, a bool INTEGER 0 or 1,
+// held to it by a CHECK, and an amount REAL. A table's foreign
 // keys are lines of its CREATE TABLE, checked at commit, and checked at
 // all only where the connection turns foreign_keys on, as the index's does.
 var SQLite Dialect = sqlite{}
@@ -22,11 +23,15 @@ type sqlite struct{}
 
 // sqliteTypes are the record's types as SQLite's STRICT tables name them.
 var sqliteTypes = map[record.Type]string{
-	record.Text:    "TEXT",
-	record.JSON:    "TEXT",
-	record.Integer: "INTEGER",
-	record.Real:    "REAL",
-	record.Blob:    "BLOB",
+	record.Text:     sqlText,
+	record.JSON:     sqlText,
+	record.Integer:  sqlInteger,
+	record.Real:     "REAL",
+	record.Blob:     "BLOB",
+	record.Time:     sqlInteger,
+	record.Bool:     sqlInteger,
+	record.Decimal:  "REAL",
+	record.TextList: sqlText,
 }
 
 // Table is t's CREATE TABLE: each column with its type, NOT NULL unless
@@ -41,13 +46,13 @@ func (sqlite) Table(t record.Table, fks []ForeignKey) (string, error) {
 		}
 		line := "  " + c.Name + " " + ty
 		if !c.Nullable {
-			line += " NOT NULL"
+			line += notNull
 		}
 		if c.Default != nil {
 			line += " DEFAULT " + *c.Default
 		}
-		if c.Check != "" {
-			line += " CHECK (" + c.Check + ")"
+		if check := boolCheck(c, c.Name); check != "" {
+			line += " CHECK (" + check + ")"
 		}
 		lines = append(lines, line)
 	}
@@ -65,13 +70,19 @@ func (sqlite) Table(t record.Table, fks []ForeignKey) (string, error) {
 	return "CREATE TABLE " + t.Name + " (\n" + strings.Join(lines, ",\n") + "\n)" + options + ";", nil
 }
 
+// boolCheck is c's CHECK, name being c's name as the dialect writes it:
+// for a bool in a dialect with no boolean, that it is 0 or 1; for any
+// other column, the record's own.
+func boolCheck(c record.Column, name string) string {
+	if c.Type == record.Bool {
+		return name + " IN (0, 1)"
+	}
+	return c.Check
+}
+
 // Index is ix's CREATE INDEX on t, UNIQUE where it is.
 func (sqlite) Index(t record.Table, ix record.Index) string {
-	unique := ""
-	if ix.Unique {
-		unique = "UNIQUE "
-	}
-	return "CREATE " + unique + "INDEX " + ix.Name + " ON " + t.Name + " (" + strings.Join(ix.Columns, ", ") + ");"
+	return createIndex(t, ix, func(names []string) string { return strings.Join(names, ", ") })
 }
 
 // Keys are none: SQLite cannot add a key to a table it has made, so each

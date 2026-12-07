@@ -20,7 +20,11 @@ const (
 	Auxiliary Kind = "auxiliary" // what the store keeps for itself: cursors, versions
 )
 
-// Type is a column's type, in words every dialect can map.
+// Type is a column's type, in words every dialect can map. A dialect with
+// no type of its own for a time, a truth, an exact amount or a list writes
+// the nearest it has: SQLite and PostgreSQL keep a time as integer Unix
+// milliseconds, a truth as 0 or 1, an amount as a real and a list as JSON
+// text; DuckDB has each.
 type Type string
 
 // The column types.
@@ -29,8 +33,19 @@ const (
 	Integer Type = "integer"
 	Real    Type = "real"
 	Blob    Type = "blob"
-	JSON    Type = "json"
+	JSON    Type = "json" // free-form: a runtime's own detail, kept as it came
+	Time    Type = "time" // a moment, to the millisecond
+	Bool    Type = "bool" // true or false; its CHECK is the dialect's, never the column's
+	// Decimal is an exact amount of money, to the nanodollar.
+	Decimal Type = "decimal"
+	// TextList is a list of text values, each an id.
+	TextList Type = "text[]"
 )
+
+// Types are every column type, in the order they are declared.
+//
+//nolint:gochecknoglobals // the schema's data, read only
+var Types = []Type{Text, Integer, Real, Blob, JSON, Time, Bool, Decimal, TextList}
 
 // A Column is one column of a table.
 type Column struct {
@@ -64,7 +79,8 @@ type Table struct {
 
 // Check is what is wrong with t, nil when nothing is: a table needs a name,
 // a known kind and columns, each named once with a known type, and its key
-// and indexes name columns it has.
+// and indexes name columns it has. A Bool column has no CHECK of its own:
+// a dialect with no boolean writes the one it needs.
 func (t Table) Check() error {
 	var errs []error
 	if t.Name == "" {
@@ -82,8 +98,11 @@ func (t Table) Check() error {
 			errs = append(errs, fmt.Errorf("table %s: column %q is unnamed or named twice", t.Name, c.Name))
 		}
 		has[c.Name] = true
-		if !slices.Contains([]Type{Text, Integer, Real, Blob, JSON}, c.Type) {
+		if !slices.Contains(Types, c.Type) {
 			errs = append(errs, fmt.Errorf("table %s: column %s has type %q", t.Name, c.Name, c.Type))
+		}
+		if c.Type == Bool && c.Check != "" {
+			errs = append(errs, fmt.Errorf("table %s: column %s is a bool with a CHECK, which its type holds", t.Name, c.Name))
 		}
 	}
 	for _, k := range t.PrimaryKey {

@@ -28,7 +28,7 @@ type oracleColumn struct {
 // schema/ddl's SQLite DDL creates every table the record
 // registers, in an in-memory SQLite on the store's own driver, and PRAGMA
 // table_info lists each table's columns as its oracle file does: name,
-// type (json is TEXT), NOT NULL and place in the key. Every table is
+// type (json is TEXT, sqliteWords), NOT NULL and place in the key. Every table is
 // counted against the oracle files, not a fixed number. The test is here,
 // not in schema/ddl, because the schema module requires nothing (ruling
 // 57) and this package is the one that holds the driver.
@@ -103,6 +103,12 @@ func tableInfo(t *testing.T, db *sql.DB, table string) map[string]oracleColumn {
 	return out
 }
 
+// sqliteWords are the record's types SQLite holds as another of its own:
+// JSON and a list as TEXT, a time and a bool as INTEGER, an amount as REAL.
+//
+//nolint:gochecknoglobals // the test's data, read only
+var sqliteWords = map[string]string{"json": "TEXT", "text[]": "TEXT", "time": "INTEGER", "bool": "INTEGER", "decimal": "REAL"}
+
 // readOracles are the oracle files, by table, each column as SQLite
 // names it.
 func readOracles(t *testing.T) map[string]map[string]oracleColumn {
@@ -133,8 +139,8 @@ func readOracles(t *testing.T) map[string]map[string]oracleColumn {
 				t.Fatalf("%s: %q: %v", p, line, err)
 			}
 			typ := strings.ToUpper(f[1])
-			if typ == "JSON" {
-				typ = "TEXT"
+			if word, ok := sqliteWords[f[1]]; ok {
+				typ = word
 			}
 			cols[f[0]] = oracleColumn{typ: typ, notNull: f[2] == "no", pk: pk}
 		}

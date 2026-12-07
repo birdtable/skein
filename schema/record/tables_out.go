@@ -31,13 +31,13 @@ func init() {
 			{Name: "external_version", Type: Text, Nullable: true},
 			{Name: "digest", Type: Text, Nullable: true, Note: "the output's digest, or else its pointer"},
 			{Name: "pointer", Type: Text, Nullable: true, Note: "where the output is, or else its digest"},
-			{Name: "at", Type: Integer},
+			{Name: "at", Type: Time},
 			{Name: "class", Type: Text, Default: &outClassFull, Check: "class IN ('full', 'redacted', 'hash', 'pointer')",
 				Note: "the content class"},
 			{Name: "source_id", Type: Integer},
 			{Name: "at_offset", Type: Integer},
 			{Name: "native", Type: JSON, Nullable: true, Note: "today's commit files, added and removed"},
-			{Name: "disputed", Type: Integer, Default: &outFlagOff, Check: "disputed IN (0, 1)"},
+			{Name: "disputed", Type: Bool, Default: &outFlagOff},
 		},
 	})
 	Register(Table{
@@ -53,12 +53,12 @@ func init() {
 			{Name: "checker_kind", Type: Text, Check: "checker_kind IN ('agent', 'ci', 'rule', 'person', 'holdout')"},
 			{Name: "checker_id", Type: Text, Nullable: true},
 			{Name: "checker_config_version_id", Type: Text, Nullable: true},
-			{Name: "independent", Type: Integer, Default: &outFlagOff, Check: "independent IN (0, 1)",
+			{Name: "independent", Type: Bool, Default: &outFlagOff,
 				Note: "1 when the checker is not the author"},
 			{Name: "evidence_pointer", Type: Text, Nullable: true},
-			{Name: "at", Type: Integer},
+			{Name: "at", Type: Time},
 			{Name: "source_id", Type: Integer},
-			{Name: "disputed", Type: Integer, Default: &outFlagOff, Check: "disputed IN (0, 1)"},
+			{Name: "disputed", Type: Bool, Default: &outFlagOff},
 		},
 	})
 }

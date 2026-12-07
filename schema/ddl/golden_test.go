@@ -9,7 +9,8 @@ import (
 	"github.com/birdtable/skein/schema/ddl"
 )
 
-// The golden files are the record schema's DDL, both dialects, as the code
+// The golden files are the record schema's DDL, each dialect, and the
+// queries that check its relations where DuckDB holds no key, as the code
 // renders it now: task schema-ddl writes them again, and a column, type,
 // key, index or CHECK list that changes is a diff in review. The oracle
 // files (schema/record's testdata/columns and postgres-expected.sql) stay
@@ -25,8 +26,13 @@ func TestGolden(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(files) != 2 || files["sqlite.sql"] == "" || files["postgres.sql"] == "" {
-		t.Fatalf("the goldens are %d files, want sqlite.sql and postgres.sql, neither empty", len(files))
+	for _, name := range []string{"sqlite.sql", "postgres.sql", "duckdb.sql", "references.sql"} {
+		if files[name] == "" {
+			t.Errorf("the goldens have no %s, or it is empty", name)
+		}
+	}
+	if len(files) != 4 {
+		t.Fatalf("the goldens are %d files, want 4", len(files))
 	}
 	if err := ddl.Check(os.DirFS("testdata")); err != nil { // the test runs in schema/ddl
 		t.Error(err)
@@ -43,7 +49,7 @@ func TestGolden(t *testing.T) {
 	if err := ddl.Check(edited); err == nil || !strings.Contains(err.Error(), "postgres.sql is stale") || !strings.Contains(err.Error(), `golden "`) || strings.Contains(err.Error(), "sqlite.sql") {
 		t.Errorf("a hand-edited postgres.sql: %v, want it alone named stale with its line", err)
 	}
-	if err := ddl.Check(fstest.MapFS{}); err == nil || !strings.Contains(err.Error(), "sqlite.sql") || !strings.Contains(err.Error(), "postgres.sql") {
-		t.Errorf("an empty folder: %v, want both files named", err)
+	if err := ddl.Check(fstest.MapFS{}); err == nil || !strings.Contains(err.Error(), "sqlite.sql") || !strings.Contains(err.Error(), "duckdb.sql") || !strings.Contains(err.Error(), "references.sql") {
+		t.Errorf("an empty folder: %v, want every file named", err)
 	}
 }

@@ -4,6 +4,6 @@ entity_id	text	no	2
 system	text	no	3
 external_id	text	no	4
 relation	text	no	0
-at	integer	no	0
+at	time	no	0
 external_version	text	yes	0
 source_id	integer	no	0

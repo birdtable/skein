@@ -103,6 +103,9 @@ func shapes(t *testing.T, sql string) map[string]shape {
 	out := map[string]shape{}
 	for _, block := range strings.Split(sql, "\n\n") {
 		lines := strings.Split(strings.TrimSpace(block), "\n")
+		for len(lines) > 1 && strings.HasPrefix(lines[0], "CREATE SEQUENCE ") { // DuckDB's surrogate key
+			lines = lines[1:]
+		}
 		m := createTable.FindStringSubmatch(lines[0])
 		if m == nil {
 			continue
@@ -128,34 +131,43 @@ func shapes(t *testing.T, sql string) map[string]shape {
 	return out
 }
 
-// Both dialects render the same tables, the same columns in the same
-// order and the same keys, read back from the text each writes: the two
+// Every dialect renders the same tables, the same columns in the same
+// order and the same keys, read back from the text each writes: the
 // stores hold the same data (13.3).
 //
-// What it costs when this fails: a column one store keeps and the other
+// What it costs when this fails: a column one store keeps and another
 // drops, and a row copied between them loses it.
 func TestDialectsAgree(t *testing.T) {
 	lite, err := ddl.Render(ddl.SQLite, record.Tables())
 	if err != nil {
 		t.Fatal(err)
 	}
-	pg, err := ddl.Render(ddl.Postgres, record.Tables())
-	if err != nil {
-		t.Fatal(err)
+	a := shapes(t, lite)
+	if len(a) != len(record.Tables()) {
+		t.Fatalf("SQLite renders %d tables of %d", len(a), len(record.Tables()))
 	}
-	a, b := shapes(t, lite), shapes(t, pg)
-	if len(a) != len(record.Tables()) || len(b) != len(a) {
-		t.Fatalf("SQLite renders %d tables and PostgreSQL %d, of %d", len(a), len(b), len(record.Tables()))
-	}
-	for name, s := range a {
-		o, ok := b[name]
-		switch {
-		case !ok:
-			t.Errorf("PostgreSQL renders no table %s", name)
-		case !slices.Equal(s.columns, o.columns):
-			t.Errorf("%s: SQLite's columns %v, PostgreSQL's %v", name, s.columns, o.columns)
-		case !slices.Equal(s.key, o.key):
-			t.Errorf("%s: SQLite's key %v, PostgreSQL's %v", name, s.key, o.key)
+	for _, d := range []struct {
+		name    string
+		dialect ddl.Dialect
+	}{{"PostgreSQL", ddl.Postgres}, {"DuckDB", ddl.DuckDB}} {
+		src, err := ddl.Render(d.dialect, record.Tables())
+		if err != nil {
+			t.Fatal(err)
+		}
+		b := shapes(t, src)
+		if len(b) != len(a) {
+			t.Errorf("SQLite renders %d tables and %s %d", len(a), d.name, len(b))
+		}
+		for name, s := range a {
+			o, ok := b[name]
+			switch {
+			case !ok:
+				t.Errorf("%s renders no table %s", d.name, name)
+			case !slices.Equal(s.columns, o.columns):
+				t.Errorf("%s: SQLite's columns %v, %s's %v", name, s.columns, d.name, o.columns)
+			case !slices.Equal(s.key, o.key):
+				t.Errorf("%s: SQLite's key %v, %s's %v", name, s.key, d.name, o.key)
+			}
 		}
 	}
 }

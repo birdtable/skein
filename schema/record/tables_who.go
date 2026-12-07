@@ -17,8 +17,8 @@ func init() {
 			{Name: "machine", Type: Text},
 			{Name: "region", Type: Text, Nullable: true},
 			{Name: "tenant", Type: Text, Nullable: true},
-			{Name: "first_seen_at", Type: Integer},
-			{Name: "last_seen_at", Type: Integer},
+			{Name: "first_seen_at", Type: Time},
+			{Name: "last_seen_at", Type: Time},
 			{Name: "declared", Type: JSON, Nullable: true, Note: "memory, slots, runtimes, launchers (PR-76)"},
 		},
 	})
@@ -29,8 +29,8 @@ func init() {
 			{Name: "machine", Type: Text},
 			{Name: "project", Type: Text},
 			{Name: "agent", Type: Text},
-			{Name: "from_at", Type: Integer},
-			{Name: "to_at", Type: Integer, Nullable: true, Note: "NULL while the span is open"},
+			{Name: "from_at", Type: Time},
+			{Name: "to_at", Type: Time, Nullable: true, Note: "NULL while the span is open"},
 			{Name: "kind", Type: Text, Nullable: true},
 			{Name: "team", Type: Text, Nullable: true},
 			{Name: "reports_to", Type: Text, Nullable: true},
@@ -59,10 +59,10 @@ func init() {
 			{Name: "effort", Type: Text, Nullable: true},
 			{Name: "skein_version", Type: Text, Nullable: true},
 			{Name: "machine_profile", Type: Text, Nullable: true},
-			{Name: "first_seen_at", Type: Integer},
-			{Name: "last_seen_at", Type: Integer},
+			{Name: "first_seen_at", Type: Time},
+			{Name: "last_seen_at", Type: Time},
 			{Name: "stored_at", Type: Text, Nullable: true, Note: "a pointer to config/<hash>.json"},
-			{Name: "legacy", Type: Integer, Default: defaultOf("0"), Check: "legacy IN (0, 1)",
+			{Name: "legacy", Type: Bool, Default: new("0"),
 				Note: "1 for a version read from before versions were stored; 12.2 omits it"},
 		},
 	})
@@ -80,6 +80,3 @@ func init() {
 		},
 	})
 }
-
-// defaultOf is a pointer to s, for a column's Default.
-func defaultOf(s string) *string { return &s }

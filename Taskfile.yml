@@ -1124,7 +1124,7 @@ tasks:
     desc: Write the golden files again, the view contract's and the commands' (goldens-check compares them)
     cmds: ['SKEIN_GOLDEN=write go test -count=1 -run Golden ./internal/app/query/shape/ ./internal/view/ ./internal/cli/cmd/', {task: schema-ddl}]
   schema-ddl:
-    desc: Write the record schema's DDL again, both dialects, into schema/ddl/testdata (goldens-check fails on a stale one, #1572)
+    desc: Write the record schema's DDL again, each dialect, into schema/ddl/testdata (goldens-check fails on a stale one, #1572)
     cmds: [go run ./schema/ddl/cmd/ddl]
   screens:
     desc: Draw docs/images again, the commands' pictures and the view's from its page (needs build)
