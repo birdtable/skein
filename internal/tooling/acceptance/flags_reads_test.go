@@ -15,7 +15,7 @@ import (
 // a home of its own. None writes a file, so none names one.
 // What differs between macOS and Linux is left out.
 var readsFlagRows = []flagRow{
-	{name: "status prints the table by default", args: []string{"status", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+	{name: "status prints the table by default", engine: true, args: []string{"status", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"context unread of", "not started"}},
 	{name: "status --json is the machine-readable form", args: []string{"status", "--json"}, flags: []string{"--json"}, files: roster(),
 		stdout: []string{`"schema": 1`, `"name": "builder"`}},

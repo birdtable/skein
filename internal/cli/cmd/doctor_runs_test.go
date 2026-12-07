@@ -3,8 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,24 +28,7 @@ func plantRuns(t *testing.T, n int, action, reason string, agents []string, ago 
 		}
 		buf = append(append(buf, b...), '\n')
 	}
-	p, err := ledger.Path(envDirs(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	if _, err := f.Write(buf); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
+	kept.Edit(envDirs(t), func(text []byte) []byte { return append(text, buf...) })
 }
 
 // #417: runs.jsonl is where every close, start and watch round goes, and one
@@ -75,7 +56,7 @@ func TestDoctorWarnsWhenRunsJsonlGrowsFasterThanAWatchWrites(t *testing.T) {
 	plantRuns(t, 700, ledger.Closed, "closed: its process had exited; left down until skein start", []string{"svc-0", "svc-1", "svc-2", "svc-3"}, 15*time.Minute, now)
 	w := strings.Join(ReadDoctor(ctx, clock, p.file).Warnings, "\n")
 	for _, want := range []string{
-		"runs.jsonl grew by 765 lines in the last hour",
+		"the ledger grew by 765 lines in the last hour",
 		"700 × closed: closed: its process had exited; left down until skein start",
 		"svc-0 175",
 		"60 × watch: the floor timer",
@@ -115,7 +96,7 @@ func TestTheRunsLimitIsTheRostersAndTheReadingIsAlwaysInTheJSON(t *testing.T) {
 	plantRuns(t, 90, ledger.Closed, "closed: stood down clean", []string{"hub", "builder"}, 5*time.Minute, now)
 	r = ReadDoctor(ctx, clock, low.file)
 	w := strings.Join(r.Warnings, "\n")
-	if r.Runs.Limit != 50 || !strings.Contains(w, "runs.jsonl grew by 90 lines in the last hour") || !strings.Contains(w, "doctor warns above 50") || !strings.Contains(w, "(builder 45, hub 45)") {
+	if r.Runs.Limit != 50 || !strings.Contains(w, "the ledger grew by 90 lines in the last hour") || !strings.Contains(w, "doctor warns above 50") || !strings.Contains(w, "(builder 45, hub 45)") {
 		t.Errorf("a roster limit of 50: %+v\n%s", r.Runs, w)
 	}
 

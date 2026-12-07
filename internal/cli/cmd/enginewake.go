@@ -10,13 +10,15 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// ownRound is what up and start do where the Engine does not answer.
-const ownRound = "this command runs its own round"
+// ownRound is what up and start do where the Engine's answer is unread.
+const ownRound = "nothing is applied"
 
 // woke is client, a client of the Engine's, once a person's command has
 // found the Engine up or had it started (wakeEngine): otherwise is what is
 // said where it is not, what the command does without it.
 func woke[T any](ctx context.Context, d paths.Dirs, project, otherwise string, client T) T {
-	wakeEngine(ctx, d, project, otherwise)
+	if _, _, down := wakeEngine(ctx, d, project, otherwise); down != nil {
+		con.Info("%s", con.Attn(down.Error()+", so "+otherwise))
+	}
 	return client
 }

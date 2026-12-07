@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -67,7 +66,7 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	if r.Code != 0 || !strings.Contains(r.Out(), "3 stood down clean") || !strings.Contains(r.Out(), "held builder, e2e, lead down until skein up --apply") {
 		t.Fatalf("stop --all --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// the closes are runs.jsonl lines, each a trigger: rounds that see all three closed
+	// the closes are ledger lines, each a trigger: rounds that see all three closed
 	until("a round with all three held", func() bool {
 		return strings.Count(w.Out(), "held down by skein stop --all") >= 3
 	})
@@ -98,79 +97,9 @@ func TestAWatchLeavesDownWhatAStopStoodDown(t *testing.T) {
 	w.Stop()
 }
 
-// run --apply takes the project's round lock as up and start do:
-// while a watch's round holds it, run starts nothing, and once it
-// is let go the instance starts.
-//
-// What it costs when this fails: run plans from the world a running
-// watch's round is changing, and the two can both take the cap's last
-// seat (or, for a lifecycle restart, start the same agent).
-func TestRunWaitsForTheWatchsRound(t *testing.T) {
-	t.Parallel()
-	dir, env, run := oneBuilder(t)
-	if r := run("run", "reviewer"); r.Code != 0 || !strings.Contains(r.Out(), "would start") {
-		t.Fatalf("run dry: exit %d:\n%s", r.Code, r.Out())
-	}
-	lock, err := plan.LockRound(t.Context(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "round.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	starts := func() int { return strings.Count(calls(t, env), "new-session") }
-	p := clitest.Start(t, dir, env, "run", "reviewer", "--apply")
-	time.Sleep(1500 * time.Millisecond)
-	if n := starts(); n != 0 {
-		_ = lock.Release()
-		t.Fatalf("run started %d during the watch's round:\n%s", n, p.Out())
-	}
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
-	if r := p.Wait(); r.Code != 0 || starts() != 1 {
-		t.Fatalf("run after the round: exit %d, %d starts:\n%s", r.Code, starts(), r.Out())
-	}
-}
-
-// stop writes its holds inside the project's round lock: while a
-// watch's round holds it, stop --all --apply holds nothing and asks
-// nothing, and once it is let go the holds are written and the stand-down
-// goes on.
-//
-// What it costs when this fails: a round that read the holds before the
-// stop wrote them, and what runs after its close, starts the agent the
-// operator just stood down.
-func TestAStopWaitsForTheWatchsRound(t *testing.T) {
-	t.Parallel()
-	dir, env, run := oneBuilder(t)
-	if r := run("up", "--apply"); r.Code != 0 {
-		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
-	}
-	held := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "stopped.json")
-	lock, err := plan.LockRound(t.Context(), filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "round.lock"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	done := clitest.ClaudeHooks(t, env, "tidy")
-	defer done()
-	p := clitest.Start(t, dir, env, "stop", "--all", "--apply", "--wait", "20s")
-	time.Sleep(1500 * time.Millisecond)
-	if _, err := os.Stat(held); err == nil {
-		_ = lock.Release()
-		t.Fatalf("stop held agents down during the watch's round:\n%s", p.Out())
-	}
-	if err := lock.Release(); err != nil {
-		t.Fatal(err)
-	}
-	if r := p.Wait(); r.Code != 0 || !strings.Contains(r.Out(), "held builder down") {
-		t.Fatalf("stop after the round: exit %d:\n%s", r.Code, r.Out())
-	}
-	if _, err := os.Stat(held); err != nil {
-		t.Errorf("no hold after the stop: %v", err)
-	}
-}
-
-// oneBuilder is the machine of the two round-lock cases: a one-agent project
-// whose builder is pushed and whose setup is applied. Each case calls it for a
-// home of its own, since the round lock and stopped.json live in the home.
+// oneBuilder is a one-agent project whose builder is pushed and whose setup
+// is applied. Each case calls it for a home of its own, since stopped.json
+// lives in the home.
 func oneBuilder(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := fleetMachine(t)

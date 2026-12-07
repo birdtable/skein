@@ -11,8 +11,6 @@ doctorindex.go index.Others
 doctorindex.go index.Stat
 doctorindex.go index.Transcripts
 doctorindex.go index.Transcripts
-doctorindex.go ledger.Feed
-doctorindex.go ledger.Path
 doctorindex.go registry.Projects
 doctorindex.go registry.Projects
 doctorindex.go runlog.FeedLogs

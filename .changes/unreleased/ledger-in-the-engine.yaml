@@ -1,0 +1,4 @@
+body: |-
+  - The ledger is kept by skein-engine, in each fleet's database. skein starts a new one: a `runs.jsonl` from before stays where it is, unread. Agents still resume their conversations. A start that was queued loses its mark, its place in the wait, its `--fresh` and its `--account`; skein no longer knows that you stopped an agent or that it finished, so `up` may start it again, resuming it; and `status` may call an agent that ran before "not started".
+  - With skein-engine down, `up`, `start` and `run` start nothing and say why, and a command that still runs says its line was not recorded.
+time: 2026-12-07T14:30:00.000000+01:00

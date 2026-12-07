@@ -23,6 +23,7 @@ type flagRow struct {
 	stderr []string
 	wrote  []string
 	flags  []string
+	engine bool // an Engine of the row's own, for a command that reads the ledger
 }
 
 // flagRows is the matrix. This table is the type and its runner, and holds no

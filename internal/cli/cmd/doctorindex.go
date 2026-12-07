@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/index"
@@ -191,12 +191,7 @@ func RebuildIndex() int {
 		return ending.As(ending.Refused, ui.End(ui.Refused("the index was not emptied: "+err.Error())))
 	}
 	unread, parsed := read.Feed(x.Feeder(), paths)
-	read := "the ledger read"
-	if path, err := ledger.Path(dirs); err != nil {
-		read = "the ledger not read: " + err.Error()
-	} else if err := ledger.Feed(ctx, x.Feeder(), path); err != nil {
-		read = "the ledger not read: " + err.Error()
-	}
+	read := doctor.FeedLedgers(ctx, dirs, x.Feeder())
 	logs := rebuildRunLogs(ctx, dirs, x.Feeder())
 	events := rebuildSpools(ctx, dirs, x.Feeder())
 	x.Flush()
