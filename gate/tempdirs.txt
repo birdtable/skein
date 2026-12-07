@@ -122,8 +122,6 @@
 1 internal/app/lifecycle/launch_check_test.go
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
-2 internal/app/observe/hooks_test.go
-2 internal/app/observe/resume_unread_test.go
 1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
@@ -142,7 +140,6 @@
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
 4 internal/cli/cmd/doctor_test.go
-8 internal/cli/cmd/doctorindex_test.go
 2 internal/cli/cmd/fetch_denied_test.go
 6 internal/cli/cmd/fleet_helpers_test.go
 1 internal/cli/cmd/fleet_test.go
@@ -163,7 +160,6 @@
 9 internal/cli/cmd/report_test.go
 10 internal/cli/cmd/rosterlag_test.go link
 1 internal/cli/cmd/runs_test.go
-1 internal/cli/cmd/sameanswer_test.go
 4 internal/cli/cmd/screens_test.go
 3 internal/cli/cmd/status_held_test.go
 10 internal/cli/cmd/status_homes_test.go

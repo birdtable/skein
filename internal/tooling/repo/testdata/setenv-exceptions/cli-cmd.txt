@@ -55,10 +55,6 @@ doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 CLAUDE_CONFIG_DIR: hel
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 XDG_CONFIG_HOME: held by #3832, #3939, #3949
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 SKEIN_CSWAP_DIR: held by #3832, #3939, #3949
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply CLAUDE_CONFIG_DIR: held by #3939, #3945
-doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply XDG_STATE_HOME: held by #3939, #3945
-doctorindex_test.go TestAnEmptyRebuildIsARebuild CLAUDE_CONFIG_DIR: held by #3939, #3945
-doctorindex_test.go TestAnEmptyRebuildIsARebuild XDG_STATE_HOME: held by #3939, #3945
 engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment SKEIN_TMUX: a hand-over copies the caller's launcher settings from its own environment, and the test is that the Command carries one set in the caller's shell
 engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment PATH: a hand-over copies the caller's PATH from its own environment, and the test is that the Command carries it
 engineround_test.go TestReleaseGoesThroughTheEngineAsItsCaller SKEIN_AGENT: Release takes its caller from SKEIN_AGENT, as an agent's session sets it, and the test is that the worker is asked under that name

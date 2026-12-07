@@ -97,7 +97,7 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 
 // wokenLedger holds the ledger of a note that woke its agent to a sent
 // line with the note's ticket and not its text, and a started line
-// that names its session, so the index puts the work on that session.
+// that names its session, so the work goes on that session.
 func wokenLedger(t *testing.T, env map[string]string) {
 	t.Helper()
 	ledger, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))

@@ -13,9 +13,8 @@
 //     config/<hash>.json there, and each record's hash is its own name.
 //   - every new file is one the caller allows.
 //
-// Whether every spool line is an event row of the index is not held here:
-// it needs an index fed from the folder, and the spool's byte identity
-// already says no line was lost from the source the index is rebuilt from.
+// Whether every spool line is an event row of the record is not held here:
+// the spool's byte identity already says no line was lost from it.
 package noloss
 
 import (

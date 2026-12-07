@@ -119,27 +119,14 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 	}
 }
 
-// stateWithoutIndex is tree of skein's state folder less the index, which every command that
-// reads feeds (a cache of what was read, not what the command changed).
-func stateWithoutIndex(t *testing.T, env map[string]string) map[string]string {
-	t.Helper()
-	m := tree(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	for p := range m {
-		if strings.HasPrefix(p, "index"+string(filepath.Separator)) {
-			delete(m, p)
-		}
-	}
-	return m
-}
-
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	before := stateWithoutIndex(t, env)
+	before := tree(t, stateOf(env))
 	r := run("park", "builder")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	var wrote []string
-	for p, sum := range stateWithoutIndex(t, env) {
+	for p, sum := range tree(t, stateOf(env)) {
 		if before[p] != sum {
 			wrote = append(wrote, p)
 		}
