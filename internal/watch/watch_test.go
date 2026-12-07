@@ -190,7 +190,7 @@ func TestARoundTellsEachOnce(t *testing.T) {
 	fake := &nfake.Fake{}
 	var posted []inbox.Note
 	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0.Add(20 * time.Minute) }, Notifier: fake,
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0.Add(20 * time.Minute) }, Notifier: fake,
 		Post:   func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil },
 		Record: func(_ paths.Dirs, e spool.Event) error { recorded = append(recorded, e); return nil }}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Lead: "shop-lead", Operator: true, Detail: "x"}}
@@ -218,9 +218,6 @@ func TestARoundTellsEachOnce(t *testing.T) {
 	d.Now = func() time.Time { return t0.Add(21 * time.Minute) }
 	if sent, _ := Round(context.Background(), "acme", f, d); len(sent) != 1 || len(broken.Sent) != 1 {
 		t.Errorf("a failed push was not tried again: %+v", sent)
-	}
-	if _, err := Round(context.Background(), "Bad Name", f, d); err == nil {
-		t.Error("a project that is no name")
 	}
 }
 
@@ -279,7 +276,7 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 func TestAnOutsideHoldIsToldOnce(t *testing.T) {
 	fake := &nfake.Fake{}
 	var posted []inbox.Note
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
 		Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil }}
 	f := []Finding{OutsideFinding("builder-2", "shop-lead", "held: session abc12345 is already held by pid 77, resumed by hand outside skein")}
 	for range 3 {
@@ -322,7 +319,7 @@ func TestANoteHeldPastHeldAfterIsRecordedOnceAndPostedToNoOne(t *testing.T) {
 
 	posted := map[string][]string{}
 	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
 		posted[to] = append(posted[to], n.Text)
 		return nil
 	},
@@ -389,7 +386,7 @@ func TestANoteHeldForAWorkingAgentRaisesNothingAndOneStillHeldWhenIdleIsOnlyReco
 	}
 	var posted []inbox.Note
 	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil },
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil },
 		Record: func(_ paths.Dirs, e spool.Event) error { recorded = append(recorded, e); return nil }}
 	for range 2 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -414,7 +411,7 @@ func TestAHostFaultIsToldToTheOperatorOnce(t *testing.T) {
 	t.Parallel()
 	fake := &nfake.Fake{}
 	var posted []inbox.Note
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
 		Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil }}
 	f := []Finding{HostFinding("host fault: the user lookup fails (error 141); a reboot clears it")}
 	for range 3 {

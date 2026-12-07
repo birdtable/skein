@@ -104,7 +104,7 @@ func TestACIRunsEndIsToldOnceToItsBuilderAndItsLead(t *testing.T) {
 	type note struct{ to, text string }
 	var posted []note
 	now := ended.Add(3 * time.Minute)
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
 		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
 			posted = append(posted, note{to, n.Text})
 			return nil

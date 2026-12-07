@@ -78,8 +78,10 @@ If you're looking for something, start here.
     gate/        which commands a Bash line runs, read as a shell reads it
     phase/       the phase file, its cache, and what each phase allows
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
-    watch/       who waits on a person, who stalled, and telling their lead and the person on call;
-                 a CI run that ended on a fleet pull request's head, told to who pushed it and their lead (#4209)
+    watch/       who waits on a person, who stalled, and telling their lead, and the person on call
+                 where the roster's [notify] routes it, once, as the notice decision (domain/notice)
+                 and the fleet's notice rows say; a CI run that ended on a fleet pull request's head,
+                 told to who pushed it and their lead (#4209)
     notify/      the push to a person: ntfy, behind one interface
     report/      the morning report, from what the rest read
     tooling/     what only tests use, outside the architecture design's layers:
@@ -182,7 +184,9 @@ same session.
                  context's end is not. cmd/skein wires it in, through edges' WrapEngineDoor,
                  WrapEngineRows and WrapEngineReads, as cmd.EngineDoor, which a person's up,
                  start and stop --all ask, cmd.EngineRows, which the Engine's worker sends its
-                 rows through, and cmd.EngineReads, which status reads a fleet's rows through
+                 rows through, cmd.EngineReads, which status reads a fleet's rows through, and,
+                 through WrapNotices, cmd.EngineNotices, the spec.Notices a watch round tells
+                 once through (AddNotice, PutNotice, OpenNotices), the memory of who was told
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets

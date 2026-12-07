@@ -8,25 +8,15 @@
 package watch
 
 import (
-	"context"
-	"encoding/json"
-	"errors"
 	"fmt"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"time"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -156,15 +146,6 @@ func (f Finding) told() []string {
 		}
 	}
 	return out
-}
-
-// mark is to's key in the ledger beside the finding's: the lead's keeps its
-// old name, so an episode open across an upgrade is not told twice.
-func (f Finding) mark(to string) string {
-	if to == f.Lead {
-		return "|lead"
-	}
-	return "|to:" + to
 }
 
 // Line is the finding as a person reads it.
@@ -408,195 +389,6 @@ func orNote(s, def string) string {
 		return s
 	}
 	return def
-}
-
-// Deps are what a round reaches: the clock, the operator's channel, the
-// lead's inbox and the spool.
-type Deps struct {
-	Now      func() time.Time
-	Notifier spec.Notifier
-	// Dirs is skein's folders, which hold the leads' inboxes and the spool.
-	Dirs paths.Dirs
-	// Waits is the record a told wait is removed from.
-	Waits  spec.WaitRecord
-	Post   func(d paths.Dirs, project, agent string, n inbox.Note) error
-	Record func(d paths.Dirs, e spool.Event) error
-}
-
-// A Sent is one notice a round delivered, or failed to.
-type Sent struct {
-	Finding Finding `json:"finding"`
-	To      string  `json:"to"` // the lead's name, or the notifier's
-	Err     string  `json:"err,omitempty"`
-}
-
-// Logged is the To of a notice kept as a record and posted to no one: a
-// note held asks nothing of its lead or its sender, since skein delivers it
-// itself, so it is a line in the spool's record, which status and the
-// morning report read, and never a hook message that forces a turn.
-const Logged = "the record"
-
-// tellAgents posts f to its lead and its senders not yet told, marking each
-// that took it in done; a failed post is not marked. A held-note finding is
-// posted to no one: it is recorded once, as Logged.
-func tellAgents(project string, f Finding, done map[string]bool, again retries, d Deps, now time.Time) []Sent {
-	if f.Kind == NoteHeld {
-		if f.Lead == "" && len(f.Senders) == 0 || done[f.Key()+"|logged"] {
-			return nil
-		}
-		done[f.Key()+"|logged"] = true
-		return []Sent{{Finding: f, To: Logged}}
-	}
-	var out []Sent
-	for _, to := range f.told() {
-		mark := f.Key() + f.mark(to)
-		if done[mark] || again.waiting(mark, now) {
-			continue
-		}
-		s := Sent{Finding: f, To: to}
-		then := ". skein tells you and acts on nothing: look, answer it, or take it up the ladder."
-		if isCI(f.Kind) {
-			then = ". skein tells you and acts on nothing: read the run and carry on."
-		}
-		n := inbox.Note{ID: spool.NewID(now), At: now, From: f.Agent, Text: f.Line(now) + then}
-		if err := d.Post(d.Dirs, project, to, n); err != nil {
-			s.Err = err.Error()
-			again.fail(mark, now)
-		} else {
-			done[mark] = true
-		}
-		out = append(out, s)
-	}
-	return out
-}
-
-// endWait removes the wait f answers once every agent it is for has been
-// told, and says in a Sent when the record could not be changed: the wait
-// stays and is removed next round, f's marks keeping it from being told twice.
-func endWait(ctx context.Context, project string, f Finding, done map[string]bool, d Deps) []Sent {
-	if f.Wait == nil {
-		return nil
-	}
-	for _, to := range f.told() {
-		if !done[f.Key()+f.mark(to)] {
-			return nil
-		}
-	}
-	if err := d.Waits.RemoveWait(ctx, project, *f.Wait); err != nil {
-		return []Sent{{Finding: f, To: "the record of waits", Err: err.Error()}}
-	}
-	return nil
-}
-
-// Round tells each finding's lead, and the operator where it says so, once
-// per episode: notified.json in the project's state folder keeps which,
-// for the findings still open. A
-// failed send is not marked: a later round tries it again, after a wait that
-// doubles with each failure (notify-retry.json).
-func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]Sent, error) {
-	path, err := ledgerPath(d.Dirs, project)
-	if err != nil {
-		return nil, err
-	}
-	done := readLedger(path)
-	again := readRetries(retriesPath(path))
-	now := d.Now()
-	var out []Sent
-	for _, f := range findings {
-		key := f.Key()
-		out = append(out, tellAgents(project, f, done, again, d, now)...)
-		out = append(out, endWait(ctx, project, f, done, d)...)
-		if f.Operator && !done[key+"|operator"] && !again.waiting(key+"|operator", now) && d.Notifier != nil {
-			s := Sent{Finding: f, To: d.Notifier.Name()}
-			note := spec.Note{Title: project + ": " + f.Agent + " " + f.Kind, Body: f.Line(now), Priority: 4, Tags: []string{"skein", strings.ReplaceAll(f.Kind, " ", "-")}}
-			if _, err := d.Notifier.Send(ctx, spec.Route{}, note, nil); err != nil {
-				s.Err = err.Error()
-				again.fail(key+"|operator", now)
-			} else {
-				done[key+"|operator"] = true
-			}
-			out = append(out, s)
-		}
-	}
-	for _, s := range out {
-		if d.Record != nil {
-			_ = d.Record(d.Dirs, spool.Event{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spool.Notified, Src: "reconcile", //nolint:errcheck // a record of a notice; the ledger is the truth
-				Data: map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}})
-		}
-	}
-	// Only the findings still open are kept: an episode that closes and
-	// opens again is a new one, and the ledger never grows past the fleet. A
-	// lead's idle is the exception: its finding is gone while the lead takes a
-	// turn, the notice's own among them, and the team's wait it told of may
-	// still stand, so its marks stay until a new wait replaces them. A CI
-	// run's marks stay for CIWindow: a round that reads no forge finds none.
-	keep := map[string]bool{}
-	idling := map[string]bool{}
-	for _, f := range findings {
-		if f.Kind == IdleLead {
-			idling[f.Agent] = true
-		}
-	}
-	for k := range done {
-		if agent, rest, ok := strings.Cut(k, "|"); ok && strings.HasPrefix(rest, IdleLead+"|") && !idling[agent] || ciKept(k, now) {
-			keep[k] = true
-		}
-	}
-	for _, f := range findings {
-		marks := []string{"|operator", "|logged"}
-		for _, to := range f.told() {
-			marks = append(marks, f.mark(to))
-		}
-		for _, m := range marks {
-			if done[f.Key()+m] {
-				keep[f.Key()+m] = true
-			}
-		}
-	}
-	if err := writeLedger(path, keep); err != nil {
-		return out, err
-	}
-	again.open(findings)
-	return out, writeRetries(retriesPath(path), again)
-}
-
-func ledgerPath(d paths.Dirs, project string) (string, error) {
-	b, err := d.Binding(project, "x")
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(b))), "notified.json"), nil
-}
-
-func readLedger(path string) map[string]bool {
-	m := map[string]bool{}
-	readState(path, &m)
-	return m
-}
-
-func writeLedger(path string, m map[string]bool) error { return writeState(path, m) }
-
-// readState fills v from the JSON file at path, one of the watch's state
-// files beside the ledger. A file that is missing or broken leaves v as it
-// was: an empty ledger is a second push, never none, and an empty retry file
-// an early retry.
-func readState(path string, v any) {
-	b, err := os.ReadFile(path) //nolint:gosec // skein's own state folder
-	if err != nil {
-		return
-	}
-	_ = json.Unmarshal(b, v) //nolint:errcheck // see above
-}
-
-func writeState(path string, v any) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
-	}
-	b, err := json.Marshal(v)
-	if err != nil {
-		return err
-	}
-	return write.File(path, append(b, '\n'), write.Mode(0o600))
 }
 
 // OutsideFinding is the finding for an agent a start was refused for over a

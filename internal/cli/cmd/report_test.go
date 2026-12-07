@@ -124,11 +124,13 @@ func TestTheMorningReportCommand(t *testing.T) {
 	}
 }
 
-// A watch round tells shop-lead's lead (the hub, through its inbox) and,
-// past wait_after, the operator through the notifier: here the fake, so
-// nothing is sent for real. A second round sends nothing new. The wait is
-// a permission, by its hook event (#249).
-func TestAWatchRoundTellsTheLeadAndTheOperatorOnce(t *testing.T) {
+// A watch round tells shop-lead's lead (the hub, through its inbox) once,
+// as the fleet's notices remember: a second round sends nothing new. The
+// operator, a person, is told only where the roster's [notify] routes it,
+// and acme's routes nothing, so the notifier, a fake, is sent nothing,
+// though the wait is past wait_after. The wait is a permission, by its hook
+// event (#249).
+func TestAWatchRoundTellsTheLeadOnceAndNoPersonWithoutARoute(t *testing.T) {
 	now := time.Now()
 	fleetAt(t, now)
 	fake := &nfake.Fake{}
@@ -136,7 +138,7 @@ func TestAWatchRoundTellsTheLeadAndTheOperatorOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(sent) != 3 || len(fake.Sent) != 2 {
+	if len(sent) != 1 || len(fake.Sent) != 0 {
 		t.Errorf("%+v %+v", sent, fake.Sent)
 	}
 	notes, mark, _ := inbox.Held(envDirs(t), "acme", "hub")
