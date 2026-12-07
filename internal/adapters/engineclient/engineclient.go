@@ -1,9 +1,11 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it asks
-// "are you up", asks the engine to own a fleet and to let one go, each one
+// "are you up", asks the engine to own a fleet and to let one go, and
+// sends a fleet's rows, an agent's state and its sign of life, each one
 // request of kernel/spec's messages, carrying the contract version. A
 // socket that is not there or takes no call is spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
-// a let-go of a fleet not owned is spec.ErrEngineNotOwned.
+// a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
+// life of an agent with no row spec.ErrNoAgentState.
 package engineclient
 
 import (
@@ -16,6 +18,7 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -34,10 +37,17 @@ type Client struct {
 	http *http.Client
 }
 
-var _ spec.EngineDoor = Client{}
+var (
+	_ spec.EngineDoor = Client{}
+	_ spec.EngineRows = Client{}
+)
 
 // At is the client of the engine whose state folder is state.
-func At(state string) spec.EngineDoor {
+func At(state string) spec.EngineDoor { return AtSocket(state) }
+
+// AtSocket is the Client of the engine whose state folder is state, for
+// the calls of both its ports.
+func AtSocket(state string) Client {
 	return New(filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketName))
 }
 
@@ -68,6 +78,32 @@ func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
+}
+
+// PutAgentState sends a's agent_state row whole to the fleet a.Project,
+// and returns once the engine has committed it.
+func (c Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
+	return c.write(ctx, spec.EngineAgentStatePath, spec.EngineAgentState{Contract: spec.ContractVersion, Project: a.Project,
+		Agent: a.Agent, Machine: a.Machine, State: a.State, Session: a.Session, Launcher: a.Launcher, Since: a.Since, Seen: a.Seen, Wake: a.Wake})
+}
+
+// SeeAgent sends agent's sign of life at at, on machine, to the fleet
+// project: spec.ErrNoAgentState when the engine holds no row for it there.
+func (c Client) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
+	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent, At: at})
+}
+
+// write posts m to path and reads the engine's word that it committed.
+func (c Client) write(ctx context.Context, path string, m any) error {
+	body, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	var done spec.EngineDone
+	if err := c.call(ctx, http.MethodPost, path, body, &done); err != nil {
+		return err
+	}
+	return contract(done.Contract)
 }
 
 // fleets posts m to path and reads the fleets the engine owns after it.
@@ -107,8 +143,11 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 		if err := dec.Decode(&r); err != nil || r.Error == "" {
 			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 		}
-		if path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound {
+		switch {
+		case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
+		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
+			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 		}
 		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 	}
