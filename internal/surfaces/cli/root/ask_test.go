@@ -132,6 +132,7 @@ var reach = map[string]reachLine{
 	"release":         {before: [][]string{{"up", "--apply"}, {"send", "hub", "rebase on main", "--apply"}}, args: []string{"hub"}, pushed: true},
 	"run":             {args: []string{"lead", "a task"}},
 	"backup":          {args: []string{"--to", "backups"}},
+	"export":          {args: []string{"acme", "--name", "before-move"}},
 	"doctor":          {args: []string{"--rebuild-index"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
