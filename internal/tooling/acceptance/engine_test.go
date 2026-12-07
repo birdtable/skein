@@ -50,6 +50,7 @@ func installedEngine(t *testing.T, worker func(folder string)) string {
 func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[string]string) (*clitest.Process, engineclient.Client) {
 	t.Helper()
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
+	enginetest.PageOfItsOwn(ctx, t, env)
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil {
@@ -179,6 +180,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	crashed, ran := filepath.Join(starts, "crashes"), filepath.Join(starts, "steady")
 	engine := installedEngine(t, func(folder string) {
 		fake.Program(t, folder, "skein",
+			fake.When("*engine web*", fake.Sleep(10*time.Minute)), // Skein Web, which is no fleet's worker
 			fake.When("*--fleet "+crashes+"*", fake.AppendFile(crashed, "start\n"), fake.Exit(1)),
 			fake.AppendFile(ran, "start\n"), fake.Sleep(10*time.Minute))
 	})

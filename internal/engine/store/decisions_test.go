@@ -49,6 +49,30 @@ func TestADecisionPutTwiceIsOneRow(t *testing.T) {
 	}
 }
 
+// An allow that was too late for its hook becomes a deny; any other row,
+// and an id with none, is left as it is.
+//
+// What it costs when this fails: the record says a refused call was allowed.
+func TestALateAllowIsDenied(t *testing.T) {
+	t.Parallel()
+	w := fleetWriter(t)
+	ctx := t.Context()
+	for id, outcome := range map[string]string{"q1": spec.DecisionAllow, "q2": spec.DecisionUnread} {
+		if err := w.PutDecision(ctx, spec.Decision{ID: id, Project: "acme", Machine: "box", Outcome: outcome, Asked: at0(t)}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, id := range []string{"q1", "q2", "q3"} {
+		if err := w.DenyDecision(ctx, id); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var got string
+	if err := w.s.db.QueryRowContext(ctx, `SELECT string_agg(id || ' ' || outcome, ', ' ORDER BY id) FROM decisions`).Scan(&got); err != nil || got != "q1 deny, q2 unread" {
+		t.Errorf("%q (%v), want q1 deny, q2 unread", got, err)
+	}
+}
+
 // A decision that is not a whole row, or whose outcome the record does not
 // know, is refused and writes nothing, not even its source.
 //

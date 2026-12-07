@@ -81,3 +81,56 @@ func TestTheClientSendsAnEvent(t *testing.T) {
 		t.Errorf("PutEvent with no engine: %v, want ErrEngineDown", err)
 	}
 }
+
+// MachineEvents keeps the machine's events beside a fleet's.
+func (k *rowsKeeper) MachineEvents() (spec.MachineEvents, error) { return k, nil }
+
+// PutMachineEvents keeps events, refusing a fleet's as the store does.
+func (k *rowsKeeper) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+		k.events = append(k.events, spec.EngineEvent{Event: e})
+	}
+	return nil
+}
+
+// The machine's events go to the engine in one request with no fleet owned;
+// a fleet's among them is ErrRefusedRow, and with no engine it is
+// ErrEngineDown.
+//
+// What it costs when this fails: the record of the outside calls never
+// reaches the machine's database.
+func TestTheClientSendsTheMachinesEvents(t *testing.T) {
+	t.Parallel()
+	state := testkit.ShortDir(t)
+	k := &rowsKeeper{rows: map[string]spec.AgentState{}}
+	d, err := door.Open(t.Context(), door.Dir(state), k)
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil {
+		t.Fatal(err)
+	}
+	c := AtSocket(state)
+	two := []spec.SpoolEvent{{ID: "m1", Kind: "skein.edge", Src: "edges"}, {ID: "m2", Kind: "skein.edge", Src: "edges"}}
+	if err := c.PutMachineEvents(t.Context(), two); err != nil || len(k.events) != 2 {
+		t.Fatalf("PutMachineEvents: %v, and the engine holds %d events, want 2", err, len(k.events))
+	}
+	if err := c.PutMachineEvents(t.Context(), []spec.SpoolEvent{{ID: "m3", Project: "acme"}}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("a fleet's event: %v, want ErrRefusedRow", err)
+	}
+	if err := AtSocket(testkit.ShortDir(t)).PutMachineEvents(t.Context(), two); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("with no engine: %v, want ErrEngineDown", err)
+	}
+}

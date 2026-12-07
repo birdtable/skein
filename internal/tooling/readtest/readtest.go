@@ -16,12 +16,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
+
+	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -86,11 +89,11 @@ func Machine() machine.Info {
 
 // Phase is acme's phase file, read, and tidy's skein.toml, which has no
 // [phase]: always building.
-func Phase(_ context.Context, f *formation.Formation) phase.Reading {
+func Phase(_ context.Context, f *formation.Formation) spec.PhaseSight {
 	if f.Project != "acme" {
-		return phase.Reading{}
+		return spec.PhaseSight{}
 	}
-	return phase.Reading{Configured: true, File: phase.File{Phase: "building", Since: "2026-10-19T11:00:00Z", Decision: "kickoff"}, At: Now.Add(-time.Minute)}
+	return spec.PhaseSight{Configured: true, Name: "building", Since: "2026-10-19T11:00:00Z"}
 }
 
 // Projects are acme and tidy, both read, and a registered project whose
@@ -124,21 +127,23 @@ func Config(t testing.TB) read.Config {
 		t.Fatal(err)
 	}
 	return read.Config{
-		ClaudeDir:   claude,
-		CswapDir:    filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
-		ClaudeHome:  claude,
-		Dirs:        paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
-		MachineFile: filepath.Join(root, "machine.toml"),
-		Projects:    Projects,
-		Now:         func() time.Time { return Now },
-		Procs:       func() (proc.Table, error) { return Table(), nil },
-		Footprint:   Footprint,
-		Git:         Git,
-		Machine:     Machine,
-		Phase:       Phase,
-		ProcTTL:     time.Second,
-		GitTTL:      time.Second,
-		HomeGitTTL:  time.Second,
+		ClaudeDir:    claude,
+		CswapDir:     filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
+		ClaudeHome:   claude,
+		ReadAccounts: accounts.Sight,
+		Binding:      bound.Read,
+		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
+		MachineFile:  filepath.Join(root, "machine.toml"),
+		Projects:     Projects,
+		Now:          func() time.Time { return Now },
+		Procs:        func() (proc.Table, error) { return Table(), nil },
+		Footprint:    Footprint,
+		Git:          Git,
+		Machine:      Machine,
+		Phase:        Phase,
+		ProcTTL:      time.Second,
+		GitTTL:       time.Second,
+		HomeGitTTL:   time.Second,
 	}
 }
 

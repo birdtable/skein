@@ -8,7 +8,7 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/phase"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -68,8 +68,8 @@ func TestTheHomeCountsWorkingAgentsAndReadsThePhase(t *testing.T) {
 // an old phase as today's.
 func TestAPhaseThatDoesNotReadSaysWhy(t *testing.T) {
 	cfg := readtest.Config(t)
-	cfg.Phase = func(context.Context, *formation.Formation) phase.Reading {
-		return phase.Reading{Configured: true, Err: errors.New("phase.json in acme/hq: the phase file has no decision")}
+	cfg.Phase = func(context.Context, *formation.Formation) spec.PhaseSight {
+		return spec.PhaseSight{Configured: true, Err: errors.New("phase.json in acme/hq: the phase file has no decision")}
 	}
 	h, err := read.New(cfg).Home(bg)
 	if err != nil {
@@ -86,8 +86,8 @@ func TestAPhaseThatDoesNotReadSaysWhy(t *testing.T) {
 		t.Errorf("the home does not say why acme's phase is unread: %+v", h.Unread)
 	}
 
-	cfg.Phase = func(context.Context, *formation.Formation) phase.Reading {
-		return phase.Reading{Configured: true, Stale: true, File: phase.File{Phase: "paused", Since: "a while ago", Decision: "ruling 9"}}
+	cfg.Phase = func(context.Context, *formation.Formation) spec.PhaseSight {
+		return spec.PhaseSight{Configured: true, Stale: true, Name: "paused", Since: "a while ago"}
 	}
 	s, err := read.New(cfg).Snapshot(bg, "acme", readtest.Now)
 	if err != nil {

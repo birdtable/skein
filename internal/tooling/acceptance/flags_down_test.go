@@ -19,7 +19,7 @@ import (
 func downMachine(t *testing.T) (map[string]string, func(args ...string) string, string) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
-	engineBesideSkein(t)
+	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	stop := enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {

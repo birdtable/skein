@@ -8,8 +8,10 @@ import (
 	"context"
 	"errors"
 	"io/fs"
+	"net"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"sync"
 	"testing"
@@ -64,6 +66,10 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 	t.Helper()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t)
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)
+	if env["XDG_CONFIG_HOME"] == "" {
+		env["XDG_CONFIG_HOME"] = testkit.ShortDir(t)
+	}
+	PageOfItsOwn(t.Context(), t, env)
 	p := clitest.StartOther(t, Beside(t), dir, env)
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
@@ -75,6 +81,46 @@ func Start(t *testing.T, dir string, env map[string]string) (stop func()) {
 		t.Fatalf("skein-engine did not answer: %v\n%s", err, out)
 	}
 	return func() { p.Stop() }
+}
+
+// viewAddrLine is machine.toml's view_addr, where a test already set it.
+var viewAddrLine = regexp.MustCompile(`(?m)^view_addr = "([^"]+)"$`)
+
+// PageOfItsOwn gives the Engine a test starts under env a loopback port
+// of its own for Skein Web, machine.toml's view_addr, put first in the
+// file so no table holds it, and gives that address: the one already
+// there where a test set it. Without it every Engine a test starts would
+// serve the page on this machine's 127.0.0.1:7420, or wait on the view
+// a person runs there.
+func PageOfItsOwn(ctx context.Context, t *testing.T, env map[string]string) string {
+	t.Helper()
+	conf := env["XDG_CONFIG_HOME"]
+	if conf == "" {
+		t.Fatal("the test's environment names no XDG_CONFIG_HOME, where machine.toml gives Skein Web its port")
+	}
+	file := filepath.Join(conf, "skein", "machine.toml")
+	was, err := os.ReadFile(file)
+	if err != nil && !errors.Is(err, os.ErrNotExist) {
+		t.Fatal(err)
+	}
+	if m := viewAddrLine.FindSubmatch(was); m != nil {
+		return string(m[1])
+	}
+	l, err := (&net.ListenConfig{}).Listen(ctx, "tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	addr := l.Addr().String()
+	if err := l.Close(); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(file), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte(strings.Join([]string{`view_addr = "` + addr + `"`, string(was)}, "\n")), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return addr
 }
 
 // Ledger is project's ledger on env's machine, a JSON line each, oldest

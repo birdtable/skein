@@ -24,7 +24,7 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 	if !park {
 		return 0
 	}
-	type held struct{ file, name string }
+	type held struct{ file, name, fleet string }
 	var parks []held
 	var refused []string
 	for _, f := range fleets {
@@ -43,20 +43,17 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 				refused = append(refused, why)
 				continue
 			}
-			con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", a.Name, f.Name)
-			parks = append(parks, held{f.File, a.Name})
+			parks = append(parks, held{f.File, a.Name, f.Name})
 		}
 	}
 	if len(refused) > 0 {
 		return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped, and no agent was parked: "+strings.Join(refused, "; "))))
 	}
-	if con.DryRun() {
-		return 0
-	}
-	for _, p := range parks {
-		if code := Park(ctx, ParkOptions{File: p.file, Name: p.name}); code != 0 {
+	for _, p := range parks { // each said as it is parked, the order they are done
+		if !con.DryRun() && Park(ctx, ParkOptions{File: p.file, Name: p.name, Quiet: true}) != 0 {
 			return ending.As(ending.Refused, ui.End(ui.Refused("the Engine was not stopped: "+p.name+" was not parked; the agents parked before it stay parked")))
 		}
+		con.Change("park %s  %s's, idle at its prompt: its worktree and its conversation are kept for its next start", p.name, p.fleet)
 	}
 	return 0
 }
