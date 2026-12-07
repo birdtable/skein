@@ -37,6 +37,9 @@ type Crew struct {
 	// Watching is up --apply --watch's crew: what releases a stop's hold
 	// is then a person's up --apply, never the command that is running.
 	Watching bool
+	// Unread is the Engine answering with something that could not be read,
+	// as the command said: none of its Commands is handed to it.
+	Unread bool
 	// Releases is plan's and up's crew: their round lifts a stop's hold
 	// before it acts, so a dry run counts the held agent as a start.
 	// send and the rest plan without lifting one. PhaseRead is set once

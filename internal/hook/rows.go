@@ -2,7 +2,8 @@ package hook
 
 // A recorded event is a row too: it goes to the spool and to the fleet's
 // database. skein-engine writes the rows of a question it answers itself, and
-// a hook sends the engine the rows of what it records.
+// a hook sends the engine the rows of what it records, but for a session's
+// start, which never asks it: its line is in the spool alone.
 
 import (
 	"context"
