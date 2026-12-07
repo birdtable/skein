@@ -23,7 +23,7 @@ import (
 // down tell two stories, or one of them shows a token.
 func TestTheLogIsTheSameUpAndDown(t *testing.T) {
 	t.Parallel()
-	state := testkit.ShortDir(t)
+	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
 	dir := door.Dir(state)
 	if err := os.MkdirAll(dir, 0o700); err != nil {
 		t.Fatal(err)
@@ -36,7 +36,9 @@ func TestTheLogIsTheSameUpAndDown(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	up, done := make(chan struct{}), make(chan error, 1)
 	go func() {
-		done <- process.Run(ctx, process.Config{Folder: dir, Traces: traces, Listening: func(string) { close(up) }})
+		done <- process.Run(ctx, process.Config{Folder: door.Dir(sockets), Traces: traces,
+			Record:    func(addr string) error { return door.Record(state, addr) },
+			Listening: func(string) { close(up) }})
 	}()
 	select {
 	case <-up:
