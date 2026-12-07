@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -19,16 +20,7 @@ import (
 
 // roundLock is the round lock under dirs within d, or until ctx ends, else false and its holder (warned if untakable).
 func roundLock(ctx context.Context, dirs paths.Dirs, project string, d time.Duration) (*plan.WatchLock, plan.Rounding, bool) {
-	path, err := projectFile(dirs, project, "round.lock")
-	if err == nil {
-		l, by, ok, lerr := plan.LockRoundWithin(ctx, path, d)
-		if lerr == nil {
-			return l, by, ok
-		}
-		err = lerr
-	}
-	ui.Warn("could not take %s's round lock, so a running watch may plan the same start: %v", project, err)
-	return nil, plan.Rounding{}, true
+	return loop.Within(ctx, dirs, project, d, ui.Warn)
 }
 
 // roundBusy is send's and release's queued ending, refused (#3597, #3587).
