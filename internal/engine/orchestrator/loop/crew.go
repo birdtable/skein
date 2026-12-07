@@ -64,4 +64,6 @@ type Crew struct {
 	TicketState func(context.Context, string) (string, error)
 	// Mail is the notes held for the agents.
 	Mail Mail
+	// Stand is what a stop and a park do on the machine.
+	Stand Stand
 }

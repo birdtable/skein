@@ -46,7 +46,7 @@ func (fl *crew) read(ctx context.Context) {
 		fl.Agents = append(fl.Agents, fl.Counted(commandBound(plan.Agent{Name: a.Name, Kind: e.Kind, Team: a.Team, Parent: parent, Index: i, Effective: e, //nolint:contextcheck // a held note's sweep makes its own context, as its read always has
 			OnDemand: a.OnDemand(), Adopted: adopted}, b, err)))
 	}
-	if err := fl.holdStopped(); err != nil {
+	if err := fl.HoldStopped(); err != nil { //nolint:contextcheck // the sweep under it bounds its own ticket reads
 		w.Unread = "the stops that hold agents down: " + err.Error()
 	}
 	held, listErr := fl.held(ctx)
