@@ -70,6 +70,7 @@ func Handler(k Keeper) http.Handler {
 		kept(w)(k.LetGo(m.Name))
 	})
 	rowRoutes(mux, k)
+	givenRoutes(mux, k)
 	return mux
 }
 
