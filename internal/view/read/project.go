@@ -316,6 +316,9 @@ func (p *project) plan(ag *agent) []job {
 	}
 	dirs := p.w.agentDirs(ag.dir, ag.binding)
 	mains, subs, err := transcripts(dirs)
+	for _, f := range mains {
+		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), p.f.Project, ag.a.Name)
+	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
 		sweep(fileIDs(mains, subs), dirs)

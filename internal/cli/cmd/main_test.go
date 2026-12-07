@@ -148,8 +148,11 @@ type tests func() int
 func (f tests) Run() int { return f() }
 
 // wiredEvents is the build's event source, as cmd/skein wires it, reading
-// whichever list and rows a test has put in place when it is asked.
+// the rows of the test's EngineReads. A test that sets none has an Engine
+// that holds a row for every line of the state folder's spool.
 func wiredEvents(state string) spec.EventSource {
-	return statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: Engine.List,
-		Reads: EngineReads}
+	if EngineReads == nil {
+		return spool.Source{Dirs: paths.Dirs{State: state}}
+	}
+	return statusread.Events{State: state, List: Engine.List, Reads: EngineReads}
 }

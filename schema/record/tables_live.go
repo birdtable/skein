@@ -2,14 +2,15 @@ package record
 
 // What is so now, for one fleet or one machine: who orchestrates the
 // fleet, what it still has to do and when, each agent's state, the messages
-// it sent of late and the runs it waits on, and who holds the machine's
-// shared room. The sends and the room are the machine's, the rest a
-// fleet's. A row is written over as it changes;
+// it sent of late and the runs it waits on, who holds the machine's
+// shared room, and when its Engine ran. The sends, the room and the
+// Engine's runs are the machine's, the rest a fleet's. A row is written
+// over as it changes;
 // no source line stands behind it. project is the fleet's name, as the
 // roster gives it; no table of fleets is kept.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers, host_queue and machine_room, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers, host_queue, machine_room and engine_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -97,13 +98,13 @@ func init() {
 	})
 	Register(Table{
 		Name: "notices", Kind: Live, PrimaryKey: []string{"project", "ask", "step", "channel", "recipient"},
-		Note: "one notice: an ask told to one person on one channel at one escalation step, once",
+		Note: "one notice: an ask told to one person or agent on one channel at one escalation step, once",
 		Columns: []Column{
 			{Name: "project", Type: Text, Note: "the fleet"},
 			{Name: "ask", Type: Text, Note: "what it is about: one episode of one agent's finding"},
-			{Name: "step", Type: Integer, Check: "step >= 1", Note: "the escalation step, from 1"},
-			{Name: "channel", Type: Text, Note: "inbox, push and others"},
-			{Name: "recipient", Type: Text, Note: "the operator or an agent"},
+			{Name: "step", Type: Integer, Check: "step >= 0", Note: "the escalation step, from 1; 0 for a message to an agent, or the record"},
+			{Name: "channel", Type: Text, Note: "inbox, push, record and others"},
+			{Name: "recipient", Type: Text, Note: "the operator or an agent; record for the record"},
 			{Name: "kind", Type: Text, Check: "kind IN ('info', 'ask', 'approval')"},
 			{Name: "agent", Type: Text, Note: "the agent the ask is about"},
 			{Name: "line", Type: Text, Note: "the line that tells of it, redacted"},
@@ -152,6 +153,18 @@ func init() {
 			{Name: "project", Type: Text, Nullable: true, Note: "the holder's fleet"},
 			{Name: "amount", Type: Integer, Check: "amount >= 0", Note: "how much it holds: bytes of memory, or 1"},
 			{Name: "since", Type: Time},
+		},
+	})
+	Register(Table{
+		Name: "engine_runs", Kind: Live, PrimaryKey: []string{"machine", "started_at"},
+		Note: "one start of the Engine on a machine",
+		Columns: []Column{
+			{Name: "machine", Type: Text},
+			{Name: "started_at", Type: Time},
+			{Name: "started_by", Type: Text, Check: "started_by IN ('service', 'hand')"},
+			{Name: "last_seen_at", Type: Time, Note: "written again about once a minute while it runs"},
+			{Name: "stopped_at", Type: Time, Nullable: true, Note: "null while it runs, and for good where it ended without saying"},
+			{Name: "stop_reason", Type: Text, Nullable: true, Check: "stop_reason IN ('signal', 'command', 'replaced', 'failed')"},
 		},
 	})
 }

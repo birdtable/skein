@@ -14,7 +14,10 @@
 // written at now, and each Advance makes every one written before it older
 // by as much, so a command after it reads each at its age in the day, as
 // acceptance's cases stamp theirs back from time.Now(). What the binary
-// wrote itself keeps the time it was written at.
+// wrote itself keeps the time it was written at. An event is a row in the
+// journey's skein-engine too, where the binary reads it, and a row is never
+// changed: an Advance starts the Engine again on fleets' databases emptied,
+// and puts each event in again at its age.
 package journey
 
 import (
@@ -45,6 +48,9 @@ type Journey struct {
 
 	now func() time.Time // the binary's time, the machine's unless a test pins it
 
+	owner *testing.T // the journey's own test, which its Engine lives as long as
+	stop  func()     // stops the journey's Engine
+
 	events []written // the events the day wrote, aged by each Advance
 	files  []string  // the files the day wrote, aged by each Advance
 }
@@ -63,8 +69,8 @@ func New(t *testing.T) *Journey {
 		// with another environment
 		"HOME": t.TempDir(), "SKEIN_CLAUDE": standin.Place(t, fakes, "claude"), "SKEIN_SUPERSET": standin.Place(t, fakes, "superset"),
 		"SKEIN_CSWAP_DIR": filepath.Join(fakes, "no-switcher"),
-	}, now: time.Now}
-	enginetest.Start(t, j.Dir, j.Env)
+	}, now: time.Now, owner: t}
+	j.stop = enginetest.Start(t, j.Dir, j.Env)
 	return j
 }
 

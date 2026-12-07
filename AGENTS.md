@@ -307,12 +307,12 @@ about itself: its hook events first, `claude agents --json` when the hooks are s
 session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the view read the hook events
-first, through the index while it holds the spool to its end (#249, G-002), then the
-list, then the records, then the ledger for an agent no live record speaks for
-(B-115), and name the source; the view's past snapshot takes each state from the hook
-events alone, the last one by then (G-636). A session's last hook event in the Engine's
-rows, whether or not the Engine owns the fleet, stands where it is later than the index's;
-a tie keeps the index's, and an Engine that does not answer adds nothing.
+first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
+then the records, then the ledger for an agent no live record speaks for (B-115),
+and name the source; the view's past snapshot takes each state from the hook events alone,
+the last one by then (G-636). A session with an event that has no row yet has none of its
+rows read, and an agent none from before such an event. With an Engine that does not answer,
+`status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
@@ -447,13 +447,17 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
                            its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; inbox/, notes to an agent, delivered by its
+                           project per day, and its feeder for the index, a source per day; unsent/,
+                           a file per event with no row yet, which skein-engine takes in
+                           and which keeps its session's rows from being read until then;
+                           inbox/, notes to an agent, delivered by its
                            FileChanged hook; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
-    internal/watch/        waiting and stalled agents, told to the lead and the operator, and a
-                           fleet pull request's ended CI run, told to who pushed it and their lead
+    internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
+                           [notify] routes it, and a fleet pull request's ended CI run, told to who
+                           pushed it and their lead, once each as the fleet's notice rows remember
     internal/notify/       the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:

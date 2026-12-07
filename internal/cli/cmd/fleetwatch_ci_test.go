@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // pullsForge is a forge whose Pulls is one finished run on builder-2's pull
@@ -62,6 +63,7 @@ func TestTheWatchReadsCIRunsOnceInItsIntervalAndSaysAnUnreadOnce(t *testing.T) {
 		Roster: &formation.Formation{Project: "acme", Agents: []formation.Agent{{Name: "builder-2", ReportsTo: "lead-b", Repo: "acme/shop"}}}}
 	forge := &pullsForge{}
 	swap(t, &ciForge, func() spec.Forge { return forge })
+	swap(t, &EngineKept, func(string) spec.EngineKept { return &contract.Kept{} })
 	ctx, c := context.Background(), newCIWatch()
 	if found := c.round(ctx, fl); len(found) != 1 || found[0].Agent != "builder-2" || forge.reads != 1 {
 		t.Fatalf("the first round found %+v in %d reads", found, forge.reads)

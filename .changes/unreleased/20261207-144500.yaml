@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - `status`, the plan and the view also read each session's last hook event from the Engine, and take it where it is later than the one read from the event files.
-time: 2026-12-07T15:45:00+01:00

@@ -82,6 +82,13 @@ type Config struct {
 	State   string
 	Inbox   spec.Inbox
 	Timers  map[string]TimerHandler
+	// TakeIn, when not nil, gives put each event whose row was not written
+	// where it happened, and forgets the ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent) error) error
+	// StartedBy is who started this run, spec.EngineStartedByService or
+	// ByHand; by hand when "". Each run is kept in the machine's database
+	// (runs.go) under Machine.
+	StartedBy string
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -116,6 +123,8 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeDatabases()) }()
+	seen, stopped := fl.recordsRun(ctx, c, now)
+	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
@@ -132,7 +141,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
@@ -141,11 +150,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	taken := make(chan struct{})
+	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
+	<-taken
 	return errors.Join(err, <-ended, <-served)
 }
 

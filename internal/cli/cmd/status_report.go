@@ -30,7 +30,7 @@ func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) St
 		in.Members = append(in.Members, statusread.Member{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.Parent(), Worktree: a.Worktree})
 	}
 	got := reader(sr.dirs, f.Project).Report(in)
-	r := StatusReport{Schema: 1, Project: f.Project, Agents: []AgentStatus{}, Others: []OtherSession{}, Elsewhere: got.Elsewhere, dirs: sr.dirs}
+	r := StatusReport{Schema: 1, Project: f.Project, Agents: []AgentStatus{}, Others: []OtherSession{}, Elsewhere: got.Elsewhere, dirs: sr.dirs, hooksUnread: got.HooksUnread}
 	for _, a := range got.Agents {
 		r.Agents = append(r.Agents, AgentStatus{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.ReportsTo, Worktree: a.Worktree,
 			State: a.State, Why: a.Why, Note: a.Note, Source: a.Source, Home: a.Home, ID: a.ID, PID: a.PID, Session: a.Session,
