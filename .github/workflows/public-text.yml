@@ -25,4 +25,4 @@ permissions:
 jobs:
   public-text:
     if: ${{ !github.event.repository.private }}
-    uses: birdtable/.github/.github/workflows/public-text.yml@1a20a6fdbf270c062b02ef2881c0375b66a0d3dd
+    uses: birdtable/.github/.github/workflows/public-text.yml@a7f3a46883beafcc322f889cb6415a606e886ae1
