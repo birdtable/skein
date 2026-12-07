@@ -79,6 +79,21 @@ func ReadStopped(path string) (map[string]Stop, error) {
 	return f.Agents, nil
 }
 
+// PutDown is when each parked or asleep agent was put down, from the times of
+// the holds at path: none when they cannot be read, which leaves a lead's idle
+// dated by its own.
+func PutDown(path string) map[string]time.Time {
+	out := map[string]time.Time{}
+	holds, err := ReadStopped(path)
+	if err != nil {
+		return out
+	}
+	for name, h := range holds {
+		out[name] = h.At
+	}
+	return out
+}
+
 // HoldStopped adds agents to the holds at path, each by by at now.
 func HoldStopped(path string, agents []string, by string, now time.Time) error {
 	holds, err := ReadStopped(path)

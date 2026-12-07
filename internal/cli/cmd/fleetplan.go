@@ -159,7 +159,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 	place(ctx, fl, &p)
 	p.Warnings = append(append(p.Warnings, fl.inbound()...), fl.homeWrites(ctx, p)...)
 	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), fl.runtimeNotes() //nolint:contextcheck // only the runtime is read here: nothing is woken
-	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.changes(&p)...)
+	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(&p)...)
 	return p, 0
 }
 
@@ -178,8 +178,8 @@ func place(ctx context.Context, fl *crew, p *plan.Plan) {
 			p.Actions[i].HomeUnread = accounts.Pathless(a.AcctErr)
 		}
 	}
-	signedIn(fl, p)
-	folders(ctx, fl, p)
+	fl.SignedIn(p)
+	fl.Folders(ctx, p)
 }
 
 // blindEnd is the ending of a plan that refused a start because what runs

@@ -1,9 +1,10 @@
 package cmd
 
 import (
+	"context"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/view/read"
@@ -14,9 +15,9 @@ import (
 // from runs.jsonl, and whether a /clear changed its session, which is the
 // binding's last SessionStart. A ledger that can't be read says nothing of
 // how it ended, so it resumes (R5).
-func (fl *crew) observeEnds(w *plan.World) {
+func (fl *crew) observeEnds(ctx context.Context, w *plan.World) {
 	lines, _, err := ledger.Read(fl.Dirs, fl.Roster.Project)
-	fl.markTickets(w, lines, err)
+	fl.MarkTickets(ctx, w, heldTickets(lines, err))
 	for name, o := range w.Observed {
 		if err == nil {
 			asked, finished := ledger.Ending(lines, name)
@@ -27,7 +28,7 @@ func (fl *crew) observeEnds(w *plan.World) {
 				o.Ended = plan.EndedOwn
 			}
 		}
-		o.Cleared = observe.Cleared(fl.Dirs, fl.Roster.Project, name)
+		o.Cleared = bound.Cleared(fl.Dirs, fl.Roster.Project, name)
 		w.Observed[name] = o
 	}
 	w.Context = fl.lastContext

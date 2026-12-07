@@ -65,7 +65,7 @@ func TestFreshStartsANewSessionThoughAConversationExists(t *testing.T) {
 	if r := run("start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	hadATurn(t, env, "tidy", "builder", filepath.Join(agents, "builder"))
 	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {

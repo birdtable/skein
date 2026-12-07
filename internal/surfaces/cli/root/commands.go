@@ -339,8 +339,9 @@ While claude's session list can't be read, nothing starts and it exits 69
 (B-106); --watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round, until ^C, and one watch runs per
-project: a second exits 75 and names the first's pid.
+changed, reading the file again each round, and one watch runs per project:
+a second, such as a second {engine} worker, exits 3 and names the first's
+pid.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
 the watch goes to skein's Engine, one per user on the machine (#138): up
