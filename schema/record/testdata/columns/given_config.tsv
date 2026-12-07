@@ -1,0 +1,6 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+config_version_id	text	no	0
+effective	json	no	0
+given_at	time	no	0

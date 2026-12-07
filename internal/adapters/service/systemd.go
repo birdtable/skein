@@ -32,8 +32,9 @@ const systemdRestartSec = "60"
 // systemdUnit is a's systemd user unit: skein with a.Args, the Engine, at
 // login, and again whenever it exits non-zero or dies (Restart=on-failure),
 // its output appended to a.Log. The Engine exits 0 only when stopped on
-// purpose, so a stopped one stays stopped; with no Args it is a project's
-// watch, as units were before the Engine.
+// purpose, so a stopped one stays stopped; with nil Args it is a project's
+// watch, as units were before the Engine, and empty Args run the program
+// with none.
 // A user unit keeps running after logout only with lingering, which is the
 // person's to turn on: skein says the step and never runs it.
 func systemdUnit(a spec.ServiceUnit) []byte {
@@ -46,7 +47,7 @@ func systemdUnit(a spec.ServiceUnit) []byte {
 	fmt.Fprintf(&b, "[Unit]\nDescription=skein, %s\n\n[Service]\nType=simple\n", raw(a.Label))
 	fmt.Fprintf(&b, "WorkingDirectory=%s\n", raw(a.Dir))
 	args, rest := []string{q(a.Skein)}, a.Args
-	if len(rest) == 0 {
+	if rest == nil {
 		rest = watchArgs(a)
 	}
 	for _, s := range rest {

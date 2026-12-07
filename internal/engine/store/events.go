@@ -4,7 +4,9 @@ package store
 
 import (
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -16,14 +18,29 @@ import (
 // record's check of events.fields has it.
 const maxFields = 8 << 10
 
+// maxPayload is the most bytes one payload holds, as the record's check of
+// content.bytes has it.
+const maxPayload = 64 << 20
+
 // PutEvent writes e as one row of the fleet's events, found by its id: the
 // same event put again changes nothing, so a writer that could not tell
 // whether a put committed may send it again. An event with no id, time,
 // project, kind or source, or with more data than a row holds, is refused
 // before the transaction. A key e left unread is NULL, never "" or 0.
-func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent) error {
+//
+// An event whose data is too large for its row names it by its sha256,
+// e.DataBlob, and payload is that data: it is put as the row of content
+// found by its digest, in the same transaction as the event, so neither is
+// there without the other, and the same payload from two events is one row.
+// payload is nil when e.DataBlob is empty. A payload whose sha256 is not
+// e.DataBlob, or whose size is not e.DataBytes, is refused before the
+// transaction, and so is a digest with no payload or a payload with none.
+func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
 	fields, err := eventFields(e)
 	if err != nil {
+		return err
+	}
+	if err := checkPayload(e, payload); err != nil {
 		return err
 	}
 	var runtime, version, pidStart string
@@ -36,6 +53,12 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent) error {
 	}
 	size := sql.NullInt64{Int64: int64(e.DataBytes), Valid: e.DataBlob != ""}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		if len(payload) > 0 {
+			if _, err := tx.ExecContext(ctx, `INSERT INTO content (digest, bytes) VALUES (?, ?)
+				ON CONFLICT (digest) DO NOTHING`, e.DataBlob, payload); err != nil {
+				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
+			}
+		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO events
 			(id, "at", session_id, step_id, run_id, project, agent, kind, native, src, fields,
 			config_version_id, machine, cwd, start_id, instance_of, runtime, runtime_version,
@@ -77,4 +100,25 @@ func eventFields(e spec.SpoolEvent) (sql.NullString, error) {
 		return none, fmt.Errorf("the data of the event %s is %d bytes, and a row holds %d", e.ID, len(b), maxFields)
 	}
 	return sql.NullString{String: string(b), Valid: true}, nil
+}
+
+// checkPayload is why payload is not the content e names, or nil.
+func checkPayload(e spec.SpoolEvent, payload []byte) error {
+	switch {
+	case e.DataBlob == "" && len(payload) == 0:
+		return nil
+	case e.DataBlob == "":
+		return fmt.Errorf("the event %s brings %d bytes of payload and names no content", e.ID, len(payload))
+	case len(payload) == 0:
+		return fmt.Errorf("the event %s names the content %s and brings no payload", e.ID, e.DataBlob)
+	case len(payload) > maxPayload:
+		return fmt.Errorf("the payload of the event %s is %d bytes, and content holds %d", e.ID, len(payload), maxPayload)
+	case len(payload) != e.DataBytes:
+		return fmt.Errorf("the payload of the event %s is %d bytes, and the event says %d", e.ID, len(payload), e.DataBytes)
+	}
+	sum := sha256.Sum256(payload)
+	if got := hex.EncodeToString(sum[:]); got != e.DataBlob {
+		return fmt.Errorf("the payload of the event %s hashes to %s, not the %s it names", e.ID, got, e.DataBlob)
+	}
+	return nil
 }

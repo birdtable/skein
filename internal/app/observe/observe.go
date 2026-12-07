@@ -14,7 +14,6 @@ import (
 	"context"
 	"errors"
 
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -50,6 +49,10 @@ func Machine(ctx context.Context, s Sources) (Observation, []string) {
 	return Observation{Reads: reads, NoList: noList}, unread
 }
 
+// A BindingReader reads an agent's session binding: spec.ErrNoBinding where it
+// has none, and any other error where it is unread.
+type BindingReader func(d paths.Dirs, project, agent string) (spec.Binding, error)
+
 // A Member is a roster agent as Candidates takes it: its name, and its
 // folder, "" for one that could not be found.
 type Member struct{ Name, Dir string }
@@ -57,15 +60,15 @@ type Member struct{ Name, Dir string }
 // Candidates are project's members as state.Assign matches records to
 // them: each one's folder and binding, and the binding of each that could
 // not be read, by agent.
-func Candidates(d paths.Dirs, project string, members []Member) ([]state.Candidate, map[string]error) {
+func Candidates(read BindingReader, d paths.Dirs, project string, members []Member) ([]state.Candidate, map[string]error) {
 	cands := make([]state.Candidate, 0, len(members))
 	unbound := map[string]error{}
 	for _, m := range members {
 		c := state.Candidate{Agent: m.Name, Dir: m.Dir}
-		switch b, err := bound.Read(d, project, m.Name); {
+		switch b, err := read(d, project, m.Name); {
 		case err == nil:
 			c.Binding = &b
-		case !errors.Is(err, bound.ErrNone):
+		case !errors.Is(err, spec.ErrNoBinding):
 			unbound[m.Name] = err
 		}
 		cands = append(cands, c)
