@@ -3,11 +3,13 @@
 package store
 
 import (
+	"errors"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -49,25 +51,25 @@ func TestAFleetRecordsTheOneOrchestratorItHas(t *testing.T) {
 	if _, ok, err := w.Orchestrator(ctx, "acme"); err != nil || ok {
 		t.Fatalf("a new fleet's orchestrator: %v %v, want none", ok, err)
 	}
-	here := Orchestrator{Project: "acme", Place: PlaceMachine, Machine: "box", Since: t0, Protocol: 1}
+	here := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: t0, Protocol: 1}
 	if err := w.PutOrchestrator(ctx, here); err != nil {
 		t.Fatal(err)
 	}
 	if got, ok, err := w.Orchestrator(ctx, "acme"); err != nil || !ok || got != here {
 		t.Errorf("read back %+v %v %v, want %+v", got, ok, err, here)
 	}
-	moved := Orchestrator{Project: "acme", Place: PlaceMachine, Machine: "box-2", Since: t0.Add(time.Hour), HandedFrom: "box", Protocol: 1}
+	moved := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box-2", Since: t0.Add(time.Hour), HandedFrom: "box", Protocol: 1}
 	if err := w.PutOrchestrator(ctx, moved); err != nil {
 		t.Fatal(err)
 	}
 	if got, _, _ := w.Orchestrator(ctx, "acme"); got != moved {
 		t.Errorf("after a hand-over read %+v, want %+v", got, moved)
 	}
-	if err := w.PutOrchestrator(ctx, Orchestrator{Project: "acme", Place: "cloud", Since: t0, Protocol: 1}); err == nil {
-		t.Error("a place that is neither machine nor server was recorded")
+	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Project: "acme", Place: "cloud", Since: t0, Protocol: 1}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("a place that is neither machine nor server answered %v, want the record's refusal", err)
 	}
-	if err := w.PutOrchestrator(ctx, Orchestrator{Place: PlaceMachine, Since: t0, Protocol: 1}); err == nil {
-		t.Error("an orchestrator of no fleet was recorded")
+	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Place: spec.PlaceMachine, Since: t0, Protocol: 1}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("an orchestrator of no fleet answered %v, want the record's refusal", err)
 	}
 	if got, _, _ := w.Orchestrator(ctx, "acme"); got != moved {
 		t.Errorf("a refused write left %+v, want %+v", got, moved)
@@ -88,19 +90,19 @@ func TestTheQueueReadsBackWhatIsNotDoneInOrder(t *testing.T) {
 	t0 := at0(t)
 	w := fleetWriter(t)
 	ctx := t.Context()
-	put := func(q Queued) {
+	put := func(q spec.Queued) {
 		t.Helper()
 		if err := w.PutQueued(ctx, q); err != nil {
 			t.Fatal(err)
 		}
 	}
-	start := Queued{Project: "acme", Seq: 3, Action: "start", Agent: "builder-2", WorkItem: "acme-12", Machine: "box",
+	start := spec.Queued{Project: "acme", Seq: 3, Action: "start", Agent: "builder-2", WorkItem: "acme-12", Machine: "box",
 		NotBefore: t0.Add(time.Minute), State: "waiting", CreatedAt: t0}
-	wake := Queued{Project: "acme", Seq: 1, Action: "wake", Agent: "hub", State: "sent", Attempts: 1, CreatedAt: t0}
+	wake := spec.Queued{Project: "acme", Seq: 1, Action: "wake", Agent: "hub", State: "sent", Attempts: 1, CreatedAt: t0}
 	put(start)
 	put(wake)
-	put(Queued{Project: "acme", Seq: 2, Action: "park", Agent: "hub", State: "done", CreatedAt: t0})
-	put(Queued{Project: "tidy", Seq: 0, Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
+	put(spec.Queued{Project: "acme", Seq: 2, Action: "park", Agent: "hub", State: "done", CreatedAt: t0})
+	put(spec.Queued{Project: "tidy", Seq: 0, Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
 	wake.Attempts = 2
 	put(wake)
 	got, err := w.Queued(ctx, "acme")
@@ -110,7 +112,7 @@ func TestTheQueueReadsBackWhatIsNotDoneInOrder(t *testing.T) {
 	if len(got) != 2 || got[0] != wake || got[1] != start {
 		t.Errorf("acme's queue read %+v, want the wake then the start, the done park left out", got)
 	}
-	if err := w.PutQueued(ctx, Queued{Project: "acme", Seq: 4, Action: "fly", Agent: "hub", State: "waiting", CreatedAt: t0}); err == nil {
+	if err := w.PutQueued(ctx, spec.Queued{Project: "acme", Seq: 4, Action: "fly", Agent: "hub", State: "waiting", CreatedAt: t0}); err == nil {
 		t.Error("an action the queue does not know was queued")
 	}
 }
@@ -126,10 +128,10 @@ func TestTimersReadBackAsSetTheNextFirst(t *testing.T) {
 	t0 := at0(t)
 	w := fleetWriter(t)
 	ctx := t.Context()
-	once := Timer{Project: "acme", Name: "wake hub", FiresAt: t0.Add(2 * time.Hour), Action: "wake", Agent: "hub"}
-	every := Timer{Project: "acme", Name: "report", Every: 90 * time.Minute, FiresAt: t0.Add(time.Hour), Action: "report",
+	once := spec.Timer{Project: "acme", Name: "wake hub", FiresAt: t0.Add(2 * time.Hour), Action: "wake", Agent: "hub"}
+	every := spec.Timer{Project: "acme", Name: "report", Every: 90 * time.Minute, FiresAt: t0.Add(time.Hour), Action: "report",
 		LastFiredAt: t0.Add(-30 * time.Minute)}
-	for _, tm := range []Timer{once, every, {Project: "tidy", Name: "report", FiresAt: t0, Action: "report"}} {
+	for _, tm := range []spec.Timer{once, every, {Project: "tidy", Name: "report", FiresAt: t0, Action: "report"}} {
 		if err := w.PutTimer(ctx, tm); err != nil {
 			t.Fatal(err)
 		}
@@ -148,7 +150,7 @@ func TestTimersReadBackAsSetTheNextFirst(t *testing.T) {
 	if got, _ := w.Timers(ctx, "acme"); len(got) != 2 || got[0] != once {
 		t.Errorf("after the wake was set sooner read %+v, want it first", got)
 	}
-	if err := w.PutTimer(ctx, Timer{Project: "acme", Name: "x", Every: -time.Second, FiresAt: t0, Action: "wake"}); err == nil {
+	if err := w.PutTimer(ctx, spec.Timer{Project: "acme", Name: "x", Every: -time.Second, FiresAt: t0, Action: "wake"}); err == nil {
 		t.Error("a timer repeating every -1s was set")
 	}
 }
@@ -167,10 +169,10 @@ func TestRowsPutAtOnceAllLand(t *testing.T) {
 	errs := make(chan error, 2*n)
 	for i := range n {
 		wg.Go(func() {
-			errs <- w.PutQueued(ctx, Queued{Project: "acme", Seq: int64(i), Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
+			errs <- w.PutQueued(ctx, spec.Queued{Project: "acme", Seq: int64(i), Action: "start", Agent: "hub", State: "waiting", CreatedAt: t0})
 		})
 		wg.Go(func() { // the same row each time: one survives, none fails
-			errs <- w.PutTimer(ctx, Timer{Project: "acme", Name: "report", FiresAt: t0.Add(time.Duration(i) * time.Minute), Action: "report"})
+			errs <- w.PutTimer(ctx, spec.Timer{Project: "acme", Name: "report", FiresAt: t0.Add(time.Duration(i) * time.Minute), Action: "report"})
 		})
 	}
 	wg.Wait()

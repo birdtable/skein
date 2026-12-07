@@ -55,6 +55,7 @@ func (c closer) Close() error { c.o.say("close " + c.name); return c.err }
 // through it.
 type fleetDB struct {
 	spec.Store
+	door.Rows
 	closer
 }
 
@@ -177,5 +178,47 @@ func TestAFleetIsOwnedWithItsDatabaseOpen(t *testing.T) {
 	}
 	if got, want := dbs.said(), []string{"open acme", "close acme"}; len(f.Owned()) != 0 || !slices.Equal(got, want) {
 		t.Errorf("owned %+v, the databases %q; want none owned and %q", f.Owned(), got, want)
+	}
+}
+
+// An owned fleet's rows are its open database, which the door writes
+// through; a name skein.toml does not allow, a fleet not owned, or let go,
+// and a fleet owned with no database open are refused, the first two as
+// the door's 400 and 404.
+//
+// What it costs when this fails: the door writes a fleet's rows into
+// another fleet's database, or into one the engine closed.
+func TestAnOwnedFleetsRowsAreItsOpenDatabase(t *testing.T) {
+	t.Parallel()
+	dbs := &opened{}
+	f := NewFleets(time.Now)
+	f.open = func(name string) (FleetDatabase, error) { return dbs.Fleet(t.Context(), name) }
+	file := roster(t, "skein.toml")
+	if _, err := f.Rows("../acme"); !errors.Is(err, door.ErrInvalid) {
+		t.Errorf("rows of a name skein.toml does not allow: %v", err)
+	}
+	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+		t.Errorf("rows of a fleet not owned: %v", err)
+	}
+	for _, name := range []string{"acme", "tidy"} {
+		if _, err := f.Own(name, file); err != nil {
+			t.Fatalf("own %s: %v", name, err)
+		}
+	}
+	if rows, err := f.Rows("acme"); err != nil || rows.(fleetDB).name != "acme" {
+		t.Errorf("acme's rows: %+v, %v", rows, err)
+	}
+	if _, err := f.LetGo("acme"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := f.Rows("acme"); !errors.Is(err, door.ErrNotOwned) {
+		t.Errorf("rows of a fleet let go: %v", err)
+	}
+	bare := NewFleets(time.Now)
+	if _, err := bare.Own("acme", file); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := bare.Rows("acme"); err == nil || !strings.Contains(err.Error(), "no database open") {
+		t.Errorf("rows of a fleet owned with no database: %v", err)
 	}
 }

@@ -3,9 +3,11 @@
 # no test again: the tag's tree was proved once, by a drain's run of test.yml, and verdict asks for
 # that proof (the release checks the verdict, builds twice and
 # compares, and installs what it built). The guard refuses a tag that is not a release; verdict
-# refuses a tag whose tree no green drain proved; build and rebuild each have GoReleaser build the
-# four archives, four Linux packages and checksums.txt, build holds them to it and runs the Linux
-# archive's binary;
+# refuses a tag whose tree no green drain proved; engine builds skein-engine, with cgo for DuckDB's
+# library, on each system's own runner, twice, once for build and once for rebuild; build and
+# rebuild each have GoReleaser build skein, join that pass's four engines, and make the four
+# archives, four Linux packages and checksums.txt; build holds them to it, runs the Linux archive's
+# binary and holds every archive and package to carrying skein-engine;
 # install unpacks the archive for its runner, on Linux and on macOS, into a home of its own and
 # runs it; and publish, only when the two builds are the same byte for byte, publishes the
 # archives and packages build made, with the version's change notes. Every job has a time limit.
@@ -131,10 +133,54 @@ jobs:
           echo "::error::refused: $TAG's tree $tree has no green drain proof: no drain or merge-queue run of test.yml in this repo tested it"
           exit 1
 
+  # skein-engine for each target, on a runner of its own system (task release-engine): Linux on
+  # ubuntu for each arch, fully static, and both darwin targets on macOS 15. Each is built twice,
+  # once for build and once for rebuild, on runners of their own, so publish's comparison of the two
+  # builds' checksums.txt holds the engine to the same bytes too.
+  engine:
+    needs: [guard, verdict]
+    strategy:
+      fail-fast: false
+      matrix:
+        pass: [build, rebuild]
+        target: [linux_amd64, linux_arm64, darwin_amd64, darwin_arm64]
+        include:
+          - {target: linux_amd64, os: ubuntu-latest}
+          - {target: linux_arm64, os: ubuntu-24.04-arm}
+          - {target: darwin_amd64, os: macos-15}
+          - {target: darwin_arm64, os: macos-15}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - name: Build skein-engine
+        env:
+          TARGET: ${{ matrix.target }}
+        run: go tool -modfile=tools/task.mod task release-engine TARGET="$TARGET"
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: engine-${{ matrix.pass }}-${{ matrix.target }}
+          path: .tools/engine
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 7
+
   # The build whose archives are published. Its token reads contents alone: publish, which
   # writes the release, builds nothing.
   build:
-    needs: [guard, verdict]
+    needs: [guard, verdict, engine]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -175,6 +221,14 @@ jobs:
           go tool -n -modfile=tools/go-licenses.mod go-licenses > /dev/null
           go tool -n -modfile=tools/task.mod task > /dev/null
 
+      # This pass's four engines, each at .tools/engine/<os>_<arch>/skein-engine, where the
+      # archives and packages take it from.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: engine-build-*
+          path: .tools/engine
+          merge-multiple: true
+
       # GoReleaser, at the version tools.yaml pins, builds and publishes nothing: its before hook
       # writes THIRD_PARTY_NOTICES and stops on a licence off the list (task run IDS=licences).
       #
@@ -203,6 +257,11 @@ jobs:
             "skein_${v}_linux_amd64.deb" "skein_${v}_linux_arm64.deb" "skein_${v}_linux_amd64.rpm" "skein_${v}_linux_arm64.rpm" \
             -- version
 
+      # Every archive and package carries skein-engine, and each Linux one is statically linked
+      # (task release-carries).
+      - name: Every archive and package carries skein-engine
+        run: go tool -modfile=tools/task.mod task release-carries
+
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: release-dist
@@ -216,7 +275,7 @@ jobs:
   # A second build of the same tag, on a runner of its own, with a token that only reads. publish
   # compares its checksums.txt with build's, so what is published is what the tag builds.
   rebuild:
-    needs: [guard, verdict]
+    needs: [guard, verdict, engine]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     permissions:
@@ -241,6 +300,13 @@ jobs:
 
       - name: Build the page again
         run: go tool -modfile=tools/task.mod task release-page
+
+      # The second pass's four engines, built on runners of their own.
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: engine-rebuild-*
+          path: .tools/engine
+          merge-multiple: true
 
       - name: Build again
         env:

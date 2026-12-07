@@ -3,8 +3,12 @@
 # binary (hatch release check --run), and only when the two builds are the same publishes the
 # release with the version's change notes (#3457, #3574). The workflow names the tag in GORELEASER_CURRENT_TAG, as a second tag on
 # one commit would otherwise be read as the release's (B-673). The four archives and
-# checksums.txt are the release's assets. `goreleaser release --snapshot --skip=publish`, as the
-# release tier's smoke-install member runs it, builds the same into dist/ and publishes nothing.
+# checksums.txt are the release's assets. GoReleaser builds skein alone: skein-engine is built
+# with cgo, for DuckDB's library, so the release's engine jobs build it on each system's own runner (task
+# release-engine) into .tools/engine/<os>_<arch>, and the archives and packages carry it from
+# there. `goreleaser release --snapshot --skip=publish,nfpm`, as the release tier's smoke-install
+# member runs it, builds the archives into dist/ and publishes nothing; it makes no package, as a
+# Mac builds no Linux engine.
 version: 2
 
 project_name: skein
@@ -21,6 +25,7 @@ before:
   hooks:
     - env SKEIN_GATE_DIR=gate-goreleaser go tool -modfile=tools/task.mod task run IDS=licences
     - go tool -modfile=tools/task.mod task release-page
+    - go tool -modfile=tools/task.mod task release-times
 
 builds:
   - main: ./cmd/skein
@@ -51,10 +56,15 @@ archives:
       - {src: LICENSE, info: {mtime: '{{ .CommitDate }}'}}
       - {src: NOTICE, info: {mtime: '{{ .CommitDate }}'}}
       - {src: THIRD_PARTY_NOTICES, info: {mtime: '{{ .CommitDate }}'}}
+      # skein-engine, as the engine job for this target built it. A snapshot built where no engine
+      # job ran, as the release tier's on a Mac, finds none and carries none; release.yml's build
+      # holds every archive to carrying it (task release-carries).
+      - {src: '.tools/engine/{{ .Os }}_{{ .Arch }}/skein-engine*', strip_parent: true, info: {mode: 0755, mtime: '{{ .CommitDate }}'}}
 
-# The Linux packages: a .deb and an .rpm of the same two binaries, for amd64 and arm64, from one
-# stanza (#2746). skein-hook is skein's own hook command, which `skein setup` copies into the
-# state folder; the package ships the same binary under that name. No unit file and nothing under
+# The Linux packages: a .deb and an .rpm of skein, skein-hook and skein-engine, for amd64 and arm64,
+# from one stanza (#2746). skein-hook is skein's own hook command, which `skein setup` copies into the
+# state folder; the package ships the same binary under that name. skein-engine is fully static, so
+# the packages depend on no glibc or libstdc++. No unit file and nothing under
 # /etc: `skein setup` writes the user's unit, not root (R6). TestDebContents holds this as data.
 nfpms:
   - id: skein
@@ -67,6 +77,7 @@ nfpms:
     mtime: '{{ .CommitDate }}'
     contents:
       - {src: 'dist/skein_linux_{{ .Arch }}*/skein', dst: /usr/bin/skein-hook, file_info: {mode: 0755}}
+      - {src: '.tools/engine/linux_{{ .Arch }}/skein-engine', dst: /usr/bin/skein-engine, file_info: {mode: 0755}}
       - {src: LICENSE, dst: /usr/share/doc/skein/LICENSE}
 
 checksum:

@@ -1,0 +1,1 @@
+skein-engine's socket takes an agent's state and its sign of life and commits each into the database of the fleet it names, through that fleet's one writer. skein-engine is not released and nothing sends these yet, so a person running skein notices nothing.

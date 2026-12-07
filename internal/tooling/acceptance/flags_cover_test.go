@@ -123,7 +123,6 @@ var heldBy = map[string]map[string]string{
 	"down":    {"--apply": "TestDownAppliedBootsTheWatchOutAndStopsNoAgent"},
 	"stop":    {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
 	"prune":   {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply"},
-	"up":      {"--foreground": "TestTheWatchWaitsOutAnUnreadList"},
 	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 
