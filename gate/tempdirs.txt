@@ -294,7 +294,7 @@
 2 internal/tooling/acceptance/flags_run_test.go
 3 internal/tooling/acceptance/flags_send_test.go
 1 internal/tooling/acceptance/flags_setup_test.go
-10 internal/tooling/acceptance/fleet_test.go
+9 internal/tooling/acceptance/fleet_test.go
 3 internal/tooling/acceptance/gitconfigenv_test.go
 9 internal/tooling/acceptance/grow_test.go
 2 internal/tooling/acceptance/heldnote_test.go
