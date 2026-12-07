@@ -21,24 +21,20 @@ type givenCopiesEdge struct {
 	adapter string
 }
 
+func (w givenCopiesEdge) call(ctx context.Context, op, project string, do func() error) error {
+	return w.r.CallContext(ctx, w.adapter, op, project, func() (Sent, error) { return Sent{}, do() })
+}
+
 // PutGiven is spec.GivenCopies' PutGiven, recorded.
-//
-//nolint:dupl // one wrapper per port method, as the door's are
 func (w givenCopiesEdge) PutGiven(ctx context.Context, project, machine string, g spec.Given) error {
-	return w.r.CallContext(ctx, w.adapter, "given-put", project, func() (Sent, error) {
-		return Sent{}, w.copies.PutGiven(ctx, project, machine, g)
-	})
+	return w.call(ctx, "given-put", project, func() error { return w.copies.PutGiven(ctx, project, machine, g) })
 }
 
 // LastGiven is spec.GivenCopies' LastGiven, recorded.
-//
-//nolint:dupl // one wrapper per port method, as the door's are
-func (w givenCopiesEdge) LastGiven(ctx context.Context, project string) (spec.Given, error) {
-	var g spec.Given
-	err := w.r.CallContext(ctx, w.adapter, "given", project, func() (Sent, error) {
-		var err error
+func (w givenCopiesEdge) LastGiven(ctx context.Context, project string) (g spec.Given, err error) {
+	err = w.call(ctx, "given", project, func() error {
 		g, err = w.copies.LastGiven(ctx, project)
-		return Sent{}, err
+		return err
 	})
 	return g, err
 }

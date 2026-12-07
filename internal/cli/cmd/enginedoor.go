@@ -13,7 +13,6 @@ package cmd
 import (
 	"context"
 	"errors"
-	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -64,7 +63,7 @@ func stopsFleet(o StopOptions) (*crew, int) {
 // personsDoor is the Engine's client for a person's command on project,
 // nil for an agent's, the Engine's worker for it, or where none is wired.
 func personsDoor(d paths.Dirs, project string) spec.EngineDoor {
-	return doorFor(d, project, os.Getenv("SKEIN_AGENT")) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+	return doorFor(d, project, agentEnv())
 }
 
 // doorFor is personsDoor with agent, the command's SKEIN_AGENT, read.

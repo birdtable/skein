@@ -30,10 +30,10 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd())                // hidden, in no group of help's
-	root.AddCommand(engineCmd())               // hidden, in no group of help's
-	root.AddCommand(exportCmd())               // hidden, as the engine is
-	root.AddCommand(backupCmd(), restoreCmd()) // hidden, as the engine is
+	root.AddCommand(forgeCmd())                 // hidden, in no group of help's
+	root.AddCommand(engineCmd(version, commit)) // hidden, in no group of help's
+	root.AddCommand(exportCmd())                // hidden, as the engine is
+	root.AddCommand(backupCmd(), restoreCmd())  // hidden, as the engine is
 }
 
 // stub is a command this build declares and does not do.
@@ -1071,7 +1071,7 @@ func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) in
 
 // engineCmd is the Engine, one per user on the machine: hidden from help,
 // since a person needs it only where the Engine is down.
-func engineCmd() *cobra.Command {
+func engineCmd(version, commit string) *cobra.Command {
 	c := &cobra.Command{
 		Use:    names.Engine,
 		Short:  "The Engine: one per user, a worker for each fleet handed to it",
@@ -1104,6 +1104,18 @@ func engineCmd() *cobra.Command {
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
 	c.AddCommand(worker)
+	var web cmd.EngineWebOptions
+	page := &cobra.Command{
+		Use:   names.Web,
+		Short: "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			web.Version = cmd.Build(version, commit).Version
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineWeb(run.Context(), d, web) })
+		},
+	}
+	page.Flags().StringVar(&web.Addr, "addr", "", "Serve on this loopback address: machine.toml's view_addr, else "+view.DefaultAddr)
+	c.AddCommand(page)
 	return c
 }
 
@@ -1238,7 +1250,7 @@ which keeps it on the tailnet:
 			if c.Flags().Changed("file") {
 				o.File = file(c)
 			}
-			return withDirs(func(d paths.Dirs) int { return cmd.View(d, o) })
+			return withDirs(func(d paths.Dirs) int { return cmd.View(c.Context(), d, o) })
 		},
 	}
 	c.Flags().StringVar(&addr, "addr", "", "The loopback address and port to listen on: 127.0.0.1, [::1] or localhost (default: machine.toml's view_addr, else "+view.DefaultAddr+")")

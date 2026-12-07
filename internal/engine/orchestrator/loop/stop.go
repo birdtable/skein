@@ -246,7 +246,7 @@ func (c *Crew) HoldStopped() error {
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
 			// up --apply lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching
+			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
 		}
 	}
 	return nil
