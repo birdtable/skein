@@ -75,12 +75,16 @@ func scopeOf(t record.Table) scope {
 
 // written are the record's tables, other than live ones, a database of sc
 // holds beside its live tables: those the Writer has a write for. content is
-// written with the event that names it, and the machine's events name none.
+// written with the event that names it, and the machine's events name none;
+// checkpoints and the tables after it, with the facts of a fleet's files
+// (PutFacts).
 func written(sc scope) []string {
 	if sc == machineScope {
 		return []string{"events"}
 	}
-	return []string{"decisions", "events", "content", "messages"}
+	return []string{"decisions", "events", "content", "messages", "checkpoints", "sessions", "steps", "api_calls", "tool_calls",
+		"received", "backgrounds", "starts", "compactions", "failures", "session_totals", "work", "outcomes", "artifacts",
+		"job_takes", "now_lines", "now_work"}
 }
 
 // liveTables are the CREATE TABLE statements of the record's live tables
