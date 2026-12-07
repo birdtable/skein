@@ -19,6 +19,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
+	"github.com/birdtable/skein/internal/standdown"
 )
 
 // read fills fl.agents and fl.world from the roster, the launcher and
@@ -97,9 +98,9 @@ func (fl *crew) read(ctx context.Context) {
 	fl.observeStates(ctx, &w, listErr)
 	if lines, _, err := ledger.Read(fl.Dirs, f.Project); err == nil {
 		w.Since = ledger.QueuedSince(lines)
-		loop.MarkClosed(&w, lines)
-		loop.MarkFresh(fl.Agents, lines)
-		loop.MarkQueuedAccount(fl.Agents, lines)
+		loop.MarkClosed(&w, logLines(lines))
+		loop.MarkFresh(fl.Agents, logLines(lines))
+		loop.MarkQueuedAccount(fl.Agents, logLines(lines))
 	}
 	fl.markWithYou()
 	fl.MarkPastLimit()
@@ -173,7 +174,7 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 		o.BoundRuns = a.boundRuns
 		o.AdoptedDown = a.adoptedDown
 		o.IdleSince = a.idleSince
-		fl.StandingDown(&o, a.Name)
+		fl.standingDown(&o, a.Name)
 		w.Observed[a.Name] = o
 		if !o.Held && !o.Dead && o.State.Running() {
 			// A session no launcher of skein's holds still takes a seat:
@@ -181,4 +182,23 @@ func (fl *crew) observeStates(ctx context.Context, w *plan.World, listErr error)
 			fl.CountOutside(w, a.Name)
 		}
 	}
+}
+
+// logLines is the ledger as read, as the loop asks of it.
+type logLines []ledger.Line
+
+func (l logLines) Closed(agent string) bool    { return ledger.ClosedSince(l, agent) }
+func (l logLines) Fresh(agent string) bool     { return ledger.FreshAsked(l, agent) }
+func (l logLines) Account(agent string) string { return ledger.AccountAsked(l, agent) }
+
+// standingDown reads agent's stand-down request and puts it on o.
+func (fl *crew) standingDown(o *plan.Observed, agent string) {
+	r, err := standdown.Read(fl.Dirs, fl.Roster.Project, agent)
+	if err != nil {
+		return
+	}
+	fl.StandingDown(o, loop.StandDown{
+		Delivered: func() bool { return standdown.Delivered(fl.Dirs, fl.Roster.Project, agent, r) },
+		RefusedAt: standdown.RefusedAt(fl.Dirs, fl.Roster.Project, agent, r),
+	})
 }

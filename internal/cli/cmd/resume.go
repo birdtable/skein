@@ -17,7 +17,7 @@ import (
 // how it ended, so it resumes (R5).
 func (fl *crew) observeEnds(ctx context.Context, w *plan.World) {
 	lines, _, err := ledger.Read(fl.Dirs, fl.Roster.Project)
-	fl.MarkTickets(ctx, w, lines, err, ticketState)
+	fl.MarkTickets(ctx, w, heldTickets(lines, err))
 	for name, o := range w.Observed {
 		if err == nil {
 			asked, finished := ledger.Ending(lines, name)

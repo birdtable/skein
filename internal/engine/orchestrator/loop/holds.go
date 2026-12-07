@@ -9,7 +9,6 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -60,7 +59,7 @@ func PaneOf(o plan.Observed, listErr error) (spec.Holding, error) {
 	switch {
 	case listErr != nil:
 		return spec.Holding{}, listErr
-	case o.Held && o.State == contract.Unknown:
+	case o.HeldUnread():
 		return spec.Holding{}, errors.New(o.Why)
 	case o.Held:
 		return spec.Holding{Is: spec.HoldHeld}, nil
