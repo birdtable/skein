@@ -195,12 +195,8 @@
 4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
-1 internal/facts/ledger/process_test.go
-1 internal/facts/ledger/read_cache_test.go
-1 internal/facts/ledger/read_test.go
 1 internal/facts/ledger/runbook_test.go
 3 internal/facts/ledger/runlog_test.go
-2 internal/facts/ledger/since_test.go
 5 internal/facts/runlog/git_test.go
 1 internal/facts/sentlog/process_test.go
 3 internal/facts/sentlog/sentlog_test.go
