@@ -56,9 +56,9 @@ func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 }
 
 // teamHanded is the fleet's stop of agents, as t says it, where the
-// Engine's worker took it, or a refusal where the Engine is down and could
-// not be started: its end, and true. false is a stop the Engine took
-// nothing of, which the command applies itself.
+// Engine's worker took it: its end, and true. false is a stop the Engine
+// took nothing of, or one with the Engine down, which the command applies
+// itself (ownStop).
 func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop, tally *fleetTally) (int, bool) {
 	door := commandDoor(fl)
 	if con.DryRun() || door == nil || act.Load() != nil || len(agents) == 0 {
@@ -71,7 +71,12 @@ func (fl *crew) teamHanded(ctx context.Context, agents []plan.Agent, t teamStop,
 	done, handed, err := handStop(ctx, fl, door, strings.Join(all, ","), map[string]string{argStep: stepAsk, argAgents: strings.Join(all, ","), "by": t.by})
 	switch {
 	case handed == enginecmd.NoWorker || handed == enginecmd.Done && done.Declined != "":
-		return alone(err, "the Engine's worker took nothing of it, so this command stops them itself", func() int { return 0 }), errors.Is(err, spec.ErrEngineDown)
+		note := "the Engine's worker took nothing of it, so this command stops them itself"
+		if errors.Is(err, spec.ErrEngineDown) {
+			note = ownStop(err, fl.Roster.Project, "them")
+		}
+		con.Info("%s", con.Note(note))
+		return 0, false
 	case handed == enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)
