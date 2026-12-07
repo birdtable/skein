@@ -75,8 +75,8 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	}
 	// The started agent has no hook event in the spool, which the watch's
 	// first round tells the operator (watch.HookSilent).
-	// The Engine owns the fleet, so its worker runs the watch's rounds and
-	// keeps the notices they send.
+	// The Engine owns the fleet, so its worker runs the rounds and keeps
+	// the notices they send.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if _, err := engine.Own(t.Context(), "tidy", filepath.Join(dir, "skein.toml")); err != nil {
 		t.Fatal(err)
