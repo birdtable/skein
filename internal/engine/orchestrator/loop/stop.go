@@ -222,7 +222,7 @@ func (c *Crew) HoldStopped() error {
 	if err != nil {
 		return err
 	}
-	// The watch never releases a hold, so its rounds name what does: a
+	// A watch never releases a hold, so its rounds name what does: a
 	// person's up --apply, not the up --apply --watch they just ran.
 	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
 	if c.Watching {
@@ -252,7 +252,7 @@ func (c *Crew) HoldStopped() error {
 	return nil
 }
 
-// Sleep is the watch's stand-down of an idle agent, one step a round: its
+// Sleep is a round's stand-down of an idle agent, one step a round: its
 // pane closed where the process has ended, else asked, and closed once it
 // has settled.
 func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {

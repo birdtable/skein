@@ -47,7 +47,7 @@ jobs:
           GONOSUMDB: ''
         run: |
           set -euo pipefail
-          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "not a release tag vX.Y.Z: $TAG"; exit 1; }
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$ ]] || { echo "not a release tag vX.Y.Z or vX.Y.Z-rc.N: $TAG"; exit 1; }
           module=$(go list -m)
           cd "$(mktemp -d)"
           go mod download -json "$module@$TAG"

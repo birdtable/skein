@@ -119,6 +119,18 @@ CREATE TABLE checkpoints (
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
 
+CREATE TABLE ci_waits (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  repo TEXT NOT NULL,
+  run TEXT NOT NULL,
+  ref TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  until INTEGER NOT NULL,
+  created_at INTEGER,
+  PRIMARY KEY (project, agent, repo, run, ref)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE claims (
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
@@ -563,6 +575,14 @@ CREATE TABLE runs (
   PRIMARY KEY (id),
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;
+
+CREATE TABLE sends (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  receiver TEXT NOT NULL,
+  sent_at INTEGER NOT NULL,
+  PRIMARY KEY (project, agent, receiver, sent_at)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE session_totals (
   session_id TEXT NOT NULL,

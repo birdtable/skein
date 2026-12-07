@@ -93,9 +93,16 @@ func (n Nudges) End(round interface{ Release() error }, d paths.Dirs, project st
 	}
 }
 
+// Outside is what a watch step reaches outside the machine's files: the
+// operator's channel, and the record of the CI waits.
+type Outside struct {
+	Notifier spec.Notifier
+	Waits    spec.WaitRecord
+}
+
 // Watch is a round's watch step: each finding told to its lead and, past
-// its threshold, to the operator through n, once per episode, so a long
-// wait is not told again each round.
-func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, n spec.Notifier, now time.Time) ([]watch.Sent, error) {
-	return watch.Round(ctx, project, findings, watch.Deps{Now: func() time.Time { return now }, Notifier: n, Dirs: d, Post: inbox.Post, Record: spool.Append})
+// its threshold, to the operator through to.Notifier, once per episode, so
+// a long wait is not told again each round.
+func Watch(ctx context.Context, d paths.Dirs, project string, findings []watch.Finding, to Outside, now time.Time) ([]watch.Sent, error) {
+	return watch.Round(ctx, project, findings, watch.Deps{Now: func() time.Time { return now }, Notifier: to.Notifier, Dirs: d, Waits: to.Waits, Post: inbox.Post, Record: spool.Append})
 }
