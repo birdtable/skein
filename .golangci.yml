@@ -768,7 +768,7 @@ linters:
             - github.com/birdtable/skein/schema
         layer-application:
           list-mode: lax
-          files: ["**/internal/app/**", "**/internal/jobs/*.go", "**/internal/plan/*.go", "**/internal/report/*.go", "**/internal/talk/*.go", "**/internal/view/read/*.go", "**/internal/watch/*.go", "!$test"]
+          files: ["**/internal/app/**", "**/internal/engine/orchestrator/loop/*.go", "**/internal/jobs/*.go", "**/internal/plan/*.go", "**/internal/report/*.go", "**/internal/talk/*.go", "**/internal/view/read/*.go", "**/internal/watch/*.go", "!$test"]
           deny:
             - pkg: github.com/birdtable/skein
               desc: "L4 application: it reaches an adapter through kernel/spec, never a surface"
@@ -776,6 +776,7 @@ linters:
             - github.com/birdtable/skein/internal/app
             - github.com/birdtable/skein/internal/config$
             - github.com/birdtable/skein/internal/domain
+            - github.com/birdtable/skein/internal/engine/orchestrator/loop$
             - github.com/birdtable/skein/internal/facts
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/index$
@@ -801,6 +802,7 @@ linters:
             - github.com/birdtable/skein/internal/cli/cmd$
             - github.com/birdtable/skein/internal/config$
             - github.com/birdtable/skein/internal/domain
+            - github.com/birdtable/skein/internal/engine/orchestrator/loop$
             - github.com/birdtable/skein/internal/formation$
             - github.com/birdtable/skein/internal/hook$
             - github.com/birdtable/skein/internal/jobs$

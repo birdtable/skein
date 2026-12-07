@@ -10,6 +10,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -96,15 +97,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 // watch's round and a person's apply take turns, a wait said.
 // nil when it could not be taken, said, and the apply goes on alone.
 func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	path, err := projectFile(d, project, "round.lock")
-	if err == nil {
-		var l *plan.WatchLock
-		if l, err = plan.LockRoundSaying(ctx, path, project, con.Info); err == nil {
-			return l
-		}
-	}
-	ui.Warn("could not take %s's round lock, so a running watch may plan the same start: %v", project, err)
-	return nil
+	return loop.Lock(ctx, d, project, con.Info, ui.Warn)
 }
 
 // eachInARound is try holding the project's round lock for each attempt,
