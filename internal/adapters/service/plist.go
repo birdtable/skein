@@ -51,6 +51,9 @@ func plistProgram(path string) (string, error) {
 // a project's watch, as units were before the Engine; empty Args run the
 // program with none.
 //
+// With a.Restart.Off it has no KeepAlive, so a unit that died stays
+// stopped until the next login. ThrottleInterval is a.Restart.Pause.
+//
 // With a.Socket, launchd listens on it under the Sockets key "view" and
 // runs the unit when it is first asked, never at login, and not again when
 // it exits: the view, which leaves when idle. A Socket that
@@ -119,15 +122,18 @@ func plist(a spec.ServiceUnit) []byte {
 	} else {
 		b.WriteString(`	<key>RunAtLoad</key>
 	<true/>
-	<key>KeepAlive</key>
+`)
+		if !a.Restart.Off {
+			b.WriteString(`	<key>KeepAlive</key>
 	<dict>
 		<key>SuccessfulExit</key>
 		<false/>
 	</dict>
 `)
+		}
 	}
 	b.WriteString(`	<key>ThrottleInterval</key>
-	<integer>` + launchdThrottle + `</integer>
+	<integer>` + pauseSeconds(a, launchdThrottle) + `</integer>
 </dict>
 </plist>
 `)

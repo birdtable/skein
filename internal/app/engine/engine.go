@@ -70,8 +70,9 @@ func Moving(ctx context.Context, svc spec.Service, path string, unit spec.Servic
 
 // Unit is the Engine's unit, and the file svc holds it in: program, the
 // Engine's program by its full path, with no argument, in the Engine's
-// folder of skein's state folder state, logging there, with env.
-func Unit(svc spec.Service, state, program string, env map[string]string) (string, spec.ServiceUnit, error) {
+// folder of skein's state folder state, logging there, with env and a PATH
+// that starts at the folder of skein, started again as restart says.
+func Unit(svc spec.Service, state, skein, program string, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
 	if err != nil {
@@ -81,8 +82,17 @@ func Unit(svc spec.Service, state, program string, env map[string]string) (strin
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
+	env["PATH"] = svc.UnitPath(skein, "")
 	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, "engine.log"), Env: env,
-		Args: []string{}}, nil
+		Args: []string{}, Restart: restart}, nil
+}
+
+// When is when the host runs unit, as a line says it.
+func When(unit spec.ServiceUnit) string {
+	if unit.Restart.Off {
+		return "at login, and not again if it dies: engine.restart is off"
+	}
+	return "at login, and again if it dies"
 }
 
 // Found is what the host and the Engine's list hold for one project.

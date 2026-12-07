@@ -56,6 +56,9 @@ type Config struct {
 	// for every job a pool names (#3419). ParseConfig hands each such job
 	// its pool's name and slots.
 	Pools map[string]Pool `toml:"pools"`
+	// Fleets is [fleets.<project>]: what one project's fleet keeps of this
+	// machine, by the name its skein.toml gives.
+	Fleets map[string]FleetRoom `toml:"fleets"`
 	// Defaults is [defaults]: what every skein agent on this machine gets,
 	// limits and denies only. internal/config reads and checks it.
 	Defaults map[string]any `toml:"defaults"`
@@ -90,6 +93,10 @@ type Config struct {
 	// Launcher is [launcher]: the ssh launcher and the host it reaches,
 	// which only the machine's owner chooses, never a roster (#4422).
 	Launcher Launcher `toml:"launcher"`
+	// Engine is [engine]: the Engine's start again after it dies.
+	Engine Engine `toml:"engine"`
+	// Backup is [backup]: where the databases are backed up to.
+	Backup Backup `toml:"backup"`
 }
 
 // Forge is [forge] (#3586). Share is how many calls of the forge's program
@@ -364,6 +371,79 @@ type Pool struct {
 	Jobs  []string `toml:"jobs"`
 }
 
+// FleetRoom is one [fleets.<project>]. Floor is how many of the cap's places
+// the fleet keeps while other fleets take theirs (guard.Places), 0 for none.
+type FleetRoom struct {
+	Floor int `toml:"floor"`
+}
+
+// checkFleets is what is wrong with [fleets]: a floor under 0, and floors
+// that add up to more places than cap has.
+func (c Config) checkFleets() []error {
+	var errs []error
+	sum := 0
+	for _, name := range slices.Sorted(maps.Keys(c.Fleets)) {
+		f := c.Fleets[name].Floor
+		if f < 0 {
+			errs = append(errs, fmt.Errorf("fleets.%s: floor is %d, and a floor is 0 (none) or more", name, f))
+			continue
+		}
+		sum += f
+	}
+	if c.Cap != nil && sum > *c.Cap {
+		errs = append(errs, fmt.Errorf("fleets: the floors add up to %d, and cap is %d", sum, *c.Cap))
+	}
+	return errs
+}
+
+// Floors is each fleet's floor above 0, by project.
+func (c Config) Floors() map[string]int {
+	floors := map[string]int{}
+	for name, f := range c.Fleets {
+		if f.Floor > 0 {
+			floors[name] = f.Floor
+		}
+	}
+	return floors
+}
+
+// Sharing is what the machine's guard shares starts by: cap or, with floors
+// written and no cap, the one derived from its cores and memory, and the floors.
+func (c Config) Sharing() spec.Sharing {
+	places, unread := c.places(osmachine.Derive)
+	return spec.Sharing{Cap: places, Floors: c.Floors(), Unread: unread}
+}
+
+func (c Config) places(derive func(spec.DeriveRule) spec.Derived) (*int, string) {
+	if c.Cap != nil || len(c.Floors()) == 0 {
+		return c.Cap, ""
+	}
+	d := derive(c.Memory.DeriveRule())
+	return d.Cap, d.Unread
+}
+
+// FloorsFit refuses floors that add up to more than a derived cap. A written
+// cap is held to them as the file is read.
+func (c Config) FloorsFit() error { return c.floorsFit(osmachine.Derive) }
+
+func (c Config) floorsFit(derive func(spec.DeriveRule) spec.Derived) error {
+	if c.Cap != nil {
+		return nil
+	}
+	places, unread := c.places(derive)
+	if unread != "" {
+		return fmt.Errorf("machine.toml: fleets: the floors could not be checked, with no cap key and none derived: %s", unread)
+	}
+	sum := 0
+	for _, f := range c.Floors() {
+		sum += f
+	}
+	if places != nil && sum > *places {
+		return fmt.Errorf("machine.toml: fleets: the floors add up to %d, and the cap derived from this machine is %d: lower them, or write a cap", sum, *places)
+	}
+	return nil
+}
+
 // Accounts is [accounts].
 type Accounts struct {
 	Homes []Home `toml:"homes"`
@@ -544,7 +624,7 @@ func ParseConfig(path string, b []byte) (Config, error) {
 				continue
 			}
 			msg := strings.Join(k, ".") + " is not a key skein knows"
-			near := nearest.Name(k[len(k)-1], nearest.Keys(Config{}, k[:len(k)-1]))
+			near := nearest.Key(Config{}, k)
 			if near != "" {
 				msg += ". Did you mean " + near + "?"
 			}
@@ -610,6 +690,8 @@ func (c Config) check() error {
 	}
 	errs = append(errs, c.Disk.check()...)
 	errs = append(errs, c.Forge.check()...)
+	errs = append(errs, c.Engine.check()...)
+	errs = append(errs, c.Backup.check()...)
 	if n := c.Notify; n != nil {
 		errs = append(errs, n.check()...)
 	}
@@ -647,6 +729,7 @@ func (c Config) check() error {
 		}
 	}
 	errs = append(errs, c.checkJobs()...)
+	errs = append(errs, c.checkFleets()...)
 	slices.SortFunc(errs, func(a, b error) int { return strings.Compare(a.Error(), b.Error()) })
 	return errors.Join(errs...)
 }

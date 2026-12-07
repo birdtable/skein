@@ -1,0 +1,9 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+repo	text	no	3
+run	text	no	4
+ref	text	no	5
+since	time	no	0
+until	time	no	0
+created_at	time	yes	0

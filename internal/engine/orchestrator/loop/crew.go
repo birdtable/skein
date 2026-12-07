@@ -1,6 +1,7 @@
 package loop
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/agentrows"
@@ -8,6 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -41,6 +43,9 @@ type Crew struct {
 	// send and the rest plan without lifting one. PhaseRead is set once
 	// the crew read the phase, so a releasing crew's first read is fresh.
 	Releases, PhaseRead bool
+	// Handed is another's up applied here, by the Engine's worker: it lifts
+	// no hold, so a stop made since the hand-off stands.
+	Handed bool
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
 	Taken map[string]int
@@ -57,4 +62,26 @@ type Crew struct {
 	Now func() time.Time
 	// WatchLog is --log: the day log the watch takes under its lock.
 	WatchLog string
+	// Host reads and makes agents' folders, Words are the plan's lines for
+	// those steps, and Logins the two login findings.
+	Host   FolderHost
+	Words  FolderWords
+	Logins Logins
+	// GitWrite clones, adds a worktree and copies ignored files: nil does
+	// none, and a step that needs one fails saying so.
+	GitWrite workspace.GitWrite
+	// Say prints a line of the command running the round, and Dry says
+	// whether it is a dry run, which writes nothing.
+	Say Say
+	Dry func() bool
+	// By is who runs the command, as the ledger names them.
+	By string
+	// TicketState is a ticket's state as one comparable word.
+	TicketState func(context.Context, string) (string, error)
+	// Mail is the notes held for the agents.
+	Mail Mail
+	// Start is what a start takes from the machine.
+	Start Starter
+	// Stand is what a stop and a park do on the machine.
+	Stand Stand
 }

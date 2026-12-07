@@ -7,8 +7,6 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-
-	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
 // #3527: a watch given --log writes its lines to that day log, its rounds
@@ -54,19 +52,5 @@ func TestAWatchWithALogWritesItsLinesThereAndNotOnItsStreams(t *testing.T) { //n
 	}
 	if !restored {
 		t.Error("the watch left os.Stdout on its log")
-	}
-}
-
-// #3527: --log names the watch's log, so up refuses it without --watch,
-// and up --watch refuses it where the login service would run the watch,
-// which names its own.
-func TestUpRefusesALogWithoutAWatchOfItsOwn(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's streams
-	p := newProject(t, fmt.Sprintf(twoAgents, 1))
-	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file, Log: "/tmp/watch.log"}) })
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "--log is the watch's log: it goes with --watch") {
-		t.Errorf("up --log, exit %d:\n%s", code, out)
-	}
-	if got := watchFlag(PlanOptions{Log: "/tmp/watch.log"}); got != "--log" {
-		t.Errorf("the login service's watch carries --log: %q", got)
 	}
 }

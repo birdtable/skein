@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -27,7 +28,7 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 		if before != nil {
 			before()
 		}
-		done[c.ID] = doCommand(p.file, c)
+		done[c.ID] = doCommand(context.Background(), p.file, c)
 		return done[c.ID], true
 	}
 	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
@@ -119,7 +120,7 @@ func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
 func TestAnUnansweredUpStartsNothingItself(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, the clock and con.DryRun()
 	p, door := engined(t, nil)
 	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }
-	tick(t, 20*time.Second)
+	tick(t)
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	if code != 4 || len(p.starts()) != 0 {
 		t.Errorf("exit %d, starts %v, want 4 and none\n%s", code, p.starts(), out)

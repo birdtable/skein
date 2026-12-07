@@ -3,47 +3,15 @@ package cmd
 import (
 	"fmt"
 	"os"
-	"slices"
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/talk"
 )
-
-// markWithYou sets each roster agent's WithYou from the operator's
-// /skein:focus and /skein:unfocus in the spool, one read for the round
-// A roster with [talk] window = "never" marks none.
-func (fl *crew) markWithYou() {
-	win, ok := fl.Roster.TalkWindow()
-	if !ok {
-		return
-	}
-	var all []string
-	for _, a := range fl.Agents {
-		all = append(all, a.Name)
-	}
-	states := talk.ReadAll(fl.Dirs, fl.Roster.Project, all, fleetNow(), win)
-	for i := range fl.Agents {
-		a := &fl.Agents[i]
-		a.WithYou = states[a.Name].Reason()
-		if a.WithYou == "" {
-			fl.kick(a.Name)
-			continue
-		}
-		if a.Held == 0 {
-			continue
-		}
-		// notes sent under a focus do not wake an on-demand agent the operator is focused on
-		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, a.Name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, a.Name, notes, fleetNow()) {
-			a.Held = 0
-		}
-	}
-}
 
 // withYou is why name is with a person now, "" when it is not.
 func (fl *crew) withYou(name string) string {
@@ -98,16 +66,4 @@ func (fl *crew) holdFor(name, from string) (talk.State, time.Duration) {
 // heldWords tells the sender why its note waits, and that nothing is lost.
 func heldWords(name string, s talk.State) string {
 	return fmt.Sprintf("held: %s is %s, and the operator's focus is not cut by an agent's note. It is delivered when the focus ends, and nothing is dropped", name, s.Reason())
-}
-
-// kick delivers what a lapsed focus held back to an agent that runs: a
-// line in its inbox makes its FileChanged hook fire, so nothing waits on a
-// hook that may not come. A dry run writes nothing.
-func (fl *crew) kick(name string) {
-	if con.DryRun() {
-		return
-	}
-	if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && slices.ContainsFunc(notes, func(n inbox.Note) bool { return n.Hold != "" }) {
-		_ = inbox.Kick(fl.Dirs, fl.Roster.Project, name, fleetNow()) //nolint:errcheck // the next round writes it again
-	}
 }

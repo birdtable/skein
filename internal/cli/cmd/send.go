@@ -286,7 +286,7 @@ func wakeRound(ctx context.Context, fl *crew, name string) (release func(), code
 	if !free {
 		return nil, roundBusy(fl.Dirs, fl.Roster.Project, name, by), false
 	}
-	commandRound = round
+	keptRound(round)
 	return func() { _ = round.Release() }, 0, true //nolint:errcheck // the lock goes with the process anyway
 }
 
@@ -312,7 +312,7 @@ func wake(fl *crew, name string, more int, hand bool) int {
 	through := func(keep plan.Plan, apply func() int) int {
 		return handRelease(ctx, fl, name, hand, keep, apply)
 	}
-	gone, _, _ := fl.sweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
+	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
 	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", name, err))

@@ -45,33 +45,55 @@ const (
 	NotAnswered
 )
 
-// Hand gives c to its fleet's worker through door and waits, until bound
-// from now, for what was done. It is NoWorker only where nothing can have
+// Told is what Hand tells its caller of a Command on the way.
+type Told int
+
+const (
+	// Taken is a Command the Engine holds: the command lets go of what the
+	// worker needs to apply it, its round lock.
+	Taken Told = iota
+	// Applying is a Command still unanswered past spec.EngineCommandBound,
+	// by when one no worker took is answered not taken: a worker applies it.
+	Applying
+)
+
+// Bound is how long a command waits for its Command of actions planned
+// actions: the bound, or spec.EngineApplyEach for each action where that is
+// longer, ended a bound before the engine lets go of the Command.
+func Bound(actions int) time.Duration {
+	return min(max(spec.EngineCommandBound, time.Duration(actions)*spec.EngineApplyEach), spec.EngineCommandHeld-spec.EngineCommandBound)
+}
+
+// Hand gives c, of actions planned actions, to its fleet's worker through
+// door and waits, for Bound(actions) from now, for what was done. It is NoWorker only where nothing can have
 // been taken: the socket could not be dialled, or the Engine refused the
 // Command (no worker, a fleet it does not own, another contract). A
 // Command sent whose answer then failed, or an Engine that went away while
 // it was waited on, is NotAnswered with the error: it may be applied, so
-// the command never applies it again itself. taken is called once the
-// Engine took it, before the wait: the command lets go of what the worker
-// needs to apply it, its round lock.
-func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, bound time.Duration, taken func()) (spec.EngineApplied, Handed, error) {
+// the command never applies it again itself. told is told Taken once the
+// Engine took it, before the wait, and Applying once, where the wait goes
+// past spec.EngineCommandBound.
+func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, actions int, told func(Told)) (spec.EngineApplied, Handed, error) {
 	q, err := door.Apply(ctx, c)
 	switch {
 	case errors.Is(err, spec.ErrEngineNoWorker), errors.Is(err, spec.ErrEngineDown):
 		return spec.EngineApplied{}, NoWorker, nil
 	case err != nil:
-		taken()
+		told(Taken)
 		return spec.EngineApplied{}, NotAnswered, err
 	}
-	taken()
-	by := now().Add(bound)
-	for left := bound; left > 0; left = by.Sub(now()) {
+	told(Taken)
+	start, bound, applying := now(), Bound(actions), false
+	for left := bound; left > 0; left = start.Add(bound).Sub(now()) {
 		a, done, err := door.Applied(ctx, q.ID, min(left, spec.EngineWaitMost))
 		switch {
 		case err != nil:
 			return spec.EngineApplied{}, NotAnswered, err
 		case done:
 			return a, Done, nil
+		case !applying && now().Sub(start) >= spec.EngineCommandBound && now().Sub(start) < bound:
+			applying = true
+			told(Applying)
 		}
 	}
 	return spec.EngineApplied{}, NotAnswered, nil
@@ -104,10 +126,15 @@ func Serve(ctx context.Context, cmds spec.EngineCommands, fleet string, do func(
 // Outcome is what a worker did, ending on code: each line its apply wrote
 // to the run log, the action it names done, or refused or failed with its
 // reason. A line is a ledger.Line, handed in as the run log's writer took
-// it; any other value is not one and is left out.
+// it, or a spec.EngineAction the worker's command said itself, kept as it
+// is; any other value is left out.
 func Outcome(told []any, code int) spec.EngineApplied {
 	out := spec.EngineApplied{Code: code, Actions: []spec.EngineAction{}}
 	for _, v := range told {
+		if a, ok := v.(spec.EngineAction); ok {
+			out.Actions = append(out.Actions, a)
+			continue
+		}
 		l, ok := v.(ledger.Line)
 		if !ok {
 			continue

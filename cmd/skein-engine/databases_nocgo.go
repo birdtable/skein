@@ -5,7 +5,6 @@ package main
 import (
 	"context"
 	"errors"
-	"io"
 
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -21,7 +20,9 @@ var errNoCgo = errors.New("this skein-engine was built without cgo, and its data
 // database, so it does not start.
 type databases struct{ dirs paths.Dirs }
 
-func (databases) Machine(context.Context) (io.Closer, error) { return nil, errNoCgo }
+func (databases) Machine(context.Context) (process.MachineDatabase, error) {
+	return nil, errNoCgo
+}
 
 func (databases) Fleet(context.Context, string) (process.FleetDatabase, error) {
 	return nil, errNoCgo

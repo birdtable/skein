@@ -38,6 +38,7 @@ type acting struct {
 	mu                     sync.Mutex
 	told                   []any
 	moved                  bool
+	args                   map[string]string
 }
 
 var (
@@ -81,9 +82,7 @@ func told(line any) { _ = tee(func(any) error { return nil })(line) } //nolint:e
 // round takes the project's round lock for fl's command, kept where the
 // hand-off can let it go.
 func (fl *crew) round(ctx context.Context) interface{ Release() error } {
-	l := oneRound(ctx, fl.Dirs, fl.Roster.Project)
-	commandRound = l
-	return l
+	return oneRound(ctx, fl.Dirs, fl.Roster.Project)
 }
 
 // handOrApply applies keep, command's plan with args, through the Engine's
@@ -107,13 +106,9 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 	if door == nil || c.Args == nil {
 		return apply()
 	}
-	c.Args[argConfig], c.Args[argClaudeHome] = fl.Dirs.Config, claudeHomeEnv()
+	c.Args[argConfig], c.Args[argRuntimeHome] = fl.Dirs.Config, runtimeHome(fl.Dirs.Home)
 	c.Fleet, c.File, c.Plan = fl.Roster.Project, rosterPath(fl.Roster), enginecmd.Digest(keep)
-	done, handed, err := enginecmd.Hand(ctx, door, c, fleetNow, spec.EngineCommandBound, func() {
-		if commandRound != nil {
-			_ = commandRound.Release() //nolint:errcheck // the lock goes with the process anyway
-		}
-	})
+	done, handed, err := hand(ctx, door, c, len(keep.Actions))
 	switch handed {
 	case enginecmd.NoWorker:
 		if err != nil {
@@ -134,31 +129,6 @@ func handAs(ctx context.Context, fl *crew, c spec.EngineCommand, keep plan.Plan,
 		return apply()
 	}
 	return applied(done)
-}
-
-// The args every Command carries beside its command's own: what the
-// caller reads that the worker reads from its own environment.
-const (
-	argConfig     = "config"
-	argClaudeHome = "claude-home"
-)
-
-// claudeHomeEnv is the Claude home the process names, "" for the default.
-func claudeHomeEnv() string {
-	return os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the caller's Claude home, which a start reads and the worker must read the same
-}
-
-// declined is why the worker, with its own config folder config, takes
-// nothing of c: where c's caller read another folder or another Claude
-// home, "" where it reads the same.
-func declined(c spec.EngineCommand, config string) string {
-	switch {
-	case c.Args[argConfig] != config:
-		return fmt.Sprintf("the command reads its config from %s, and the worker from %s", c.Args[argConfig], config)
-	case c.Args[argClaudeHome] != claudeHomeEnv():
-		return fmt.Sprintf("the command names Claude's home %q, and the worker %q", c.Args[argClaudeHome], claudeHomeEnv())
-	}
-	return ""
 }
 
 // commandDoor is the Engine's socket for a Command of fl's: nil where the
@@ -197,16 +167,12 @@ func applied(a spec.EngineApplied) int {
 
 // commandRuns is each command the worker takes, run from its Command's
 // args against the roster at file.
-var commandRuns = map[string]func(file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
-	names.Start: func(file string, args map[string]string) int {
-		fresh, _ := strconv.ParseBool(args["fresh"])     //nolint:errcheck // absent is false
-		past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
-		return Start(StartOptions{File: file, Name: args["agent"], Branch: args["branch"], Fresh: fresh, PastLimit: past, Account: args["account"]})
-	},
-	names.Release: func(file string, args map[string]string) int {
+var commandRuns = map[string]func(ctx context.Context, file string, args map[string]string) int{ //nolint:gochecknoglobals // a table, read only
+	names.Start: startFromArgs,
+	names.Release: func(_ context.Context, file string, args map[string]string) int {
 		return Release(ReleaseOptions{File: file, Name: args["agent"]})
 	},
-	names.Up: func(file string, args map[string]string) int {
+	names.Up: func(_ context.Context, file string, args map[string]string) int {
 		d, code := ReadFolders()
 		if code != 0 {
 			return code
@@ -214,6 +180,7 @@ var commandRuns = map[string]func(file string, args map[string]string) int{ //no
 		past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args["account"]})
 	},
+	names.Run: runFromArgs, names.Park: parkFromArgs, names.Stop: stopFromArgs,
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
@@ -237,29 +204,29 @@ func withCommands(ctx context.Context, fl *crew, file string) context.Context {
 	if EngineCommands == nil {
 		return ctx
 	}
-	cmds := EngineCommands(fl.Dirs.State)
-	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(_ context.Context, c spec.EngineCommand) spec.EngineApplied {
-		if why := declined(c, fl.Dirs.Config); why != "" {
+	cmds := serve(EngineCommands(fl.Dirs.State))
+	go enginecmd.Serve(ctx, cmds, fl.Roster.Project, func(ctx context.Context, c spec.EngineCommand) spec.EngineApplied {
+		if why := declined(c, fl.Dirs); why != "" {
 			return spec.EngineApplied{Declined: why}
 		}
-		return doCommand(file, c)
+		return doCommand(ctx, file, c)
 	}, statusPoll, func(format string, a ...any) { ui.Warn(format, a...) })
 	return ctx
 }
 
 // doCommand runs c in the worker as its caller, and is what it did.
-func doCommand(file string, c spec.EngineCommand) spec.EngineApplied {
+func doCommand(ctx context.Context, file string, c spec.EngineCommand) spec.EngineApplied {
 	run, ok := commandRuns[c.Command]
 	if !ok {
 		return spec.EngineApplied{Code: ending.Code(ending.Usage), Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionRefused, Reason: "the Engine's worker applies no " + c.Command}}}
 	}
-	a := &acting{agent: c.Caller, digest: c.Plan}
+	a := &acting{agent: c.Caller, digest: c.Plan, args: c.Args}
 	if c.Caller != "" {
 		a.project = c.Fleet
 	}
 	act.Store(a)
 	defer act.Store(nil)
-	code := run(file, c.Args)
+	code := run(ctx, file, c.Args)
 	out := enginecmd.Outcome(a.told, code)
 	if a.moved {
 		out.Replan = []string{"the fleet moved since this plan, so nothing was applied: run it again"}

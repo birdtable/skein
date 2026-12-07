@@ -81,10 +81,30 @@ func (j *Journey) Play(steps ...Step) {
 	}
 }
 
+// Part plays the steps as a subtest named id, so each stretch of a journey
+// passes or fails by its own name. Once a part has failed, the ones after
+// it are skipped by name, never passed on a machine left half made. A
+// folder a step takes from T() goes when its part ends.
+func (j *Journey) Part(id string, steps ...Step) {
+	j.t.Helper()
+	whole := j.t
+	broken := whole.Failed()
+	whole.Run(id, func(t *testing.T) {
+		if broken {
+			t.Skip("not run: an earlier part of the journey failed")
+		}
+		j.t = t
+		defer func() { j.t = whole }()
+		j.Play(steps...)
+	})
+}
+
 // play is Play's day, its first failing step returned as the error.
 func (j *Journey) play(steps []Step) error {
 	j.t.Helper()
-	j.Clock = j.now()
+	if j.Clock.IsZero() { // a journey in parts keeps one day
+		j.Clock = j.now()
+	}
 	for i, s := range steps {
 		if err := j.step(s); err != nil {
 			return fmt.Errorf("step %d (%s): %w", i+1, s.name, err)

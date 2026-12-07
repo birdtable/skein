@@ -5,9 +5,11 @@ package store
 import (
 	"context"
 	"database/sql"
+	"database/sql/driver"
 	"errors"
 	"fmt"
 	"maps"
+	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -17,29 +19,63 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// offline is the database's configuration as it opens, before any
-// connection: extensions are neither downloaded nor loaded on first use,
-// and lock_configuration refuses every SET after, so no statement turns
-// them back on.
-const offline = "?autoinstall_known_extensions=false&autoload_known_extensions=false&lock_configuration=true"
+// offline is the database's configuration, in this order: the folders it
+// may read and write (the database's own, where it is a file), access to
+// any other file or the network off, extensions neither installed nor
+// loaded (built in or not, by INSTALL, LOAD or on first use, community or
+// core), / between two integers an integer as SQLite and PostgreSQL read
+// it, which the record's views are written in, and lock_configuration last,
+// which refuses every SET after, so no statement turns any of them back on. JSON and Parquet are built into the
+// driver's library, so they read and write inside the folders as before.
+func offline(folders []string) []string {
+	quoted := make([]string, len(folders))
+	for i, f := range folders {
+		quoted[i] = "'" + strings.ReplaceAll(f, "'", "''") + "'"
+	}
+	return []string{
+		"SET allowed_directories = [" + strings.Join(quoted, ", ") + "]",
+		"SET enable_external_access = false",
+		"SET autoinstall_known_extensions = false",
+		"SET autoload_known_extensions = false",
+		"SET allow_community_extensions = false",
+		"SET GLOBAL integer_division = true",
+		"SET lock_configuration = true",
+	}
+}
 
-// schema is the record's tables. seq keeps the order the store was given
-// rows in, which Query answers in and pages by.
-func schema() []string {
+// schema is the store's tables. facts is the record's, as schema/record
+// declares it, and so are ledger and content, which keeps each ledger
+// line's payload (ledger.go), and tombstones, one row an erasure
+// (tombstone.go); claims and cursors are the store's own,
+// since the record's claims has another shape and the record keeps no
+// cursors of this kind.
+// seq keeps the order the store was given rows in, which Query answers in
+// and pages by: the record leaves its value to the store, which gives each
+// row the next of one sequence, facts' and claims' alike.
+func schema() ([]string, error) {
+	var tables []string
+	for _, name := range []string{"facts", "content", "ledger", "tombstones", "anchors"} {
+		t, err := recordTable(name)
+		if err != nil {
+			return nil, err
+		}
+		tables = append(tables, t)
+	}
 	return []string{
 		"CREATE SEQUENCE IF NOT EXISTS seq",
-		`CREATE TABLE IF NOT EXISTS facts (
-		seq BIGINT NOT NULL DEFAULT nextval('seq'),
-		entity VARCHAR NOT NULL, field VARCHAR NOT NULL, value VARCHAR NOT NULL,
-		source VARCHAR NOT NULL, read_at TIMESTAMP NOT NULL,
-		PRIMARY KEY (entity, field, source, read_at))`,
+		tables[0],
+		tables[1],
+		tables[2],
+		tables[3],
+		tables[4],
+		"ALTER TABLE facts ALTER COLUMN seq SET DEFAULT nextval('seq')",
 		`CREATE TABLE IF NOT EXISTS claims (
 		seq BIGINT NOT NULL DEFAULT nextval('seq'),
 		entity VARCHAR NOT NULL, field VARCHAR NOT NULL, value VARCHAR NOT NULL,
 		source VARCHAR NOT NULL, confidence INTEGER NOT NULL)`,
 		`CREATE TABLE IF NOT EXISTS cursors (
 		source VARCHAR PRIMARY KEY, cursor VARCHAR NOT NULL)`,
-	}
+	}, nil
 }
 
 // A view is a named read Query answers: a table, and the columns of its
@@ -70,11 +106,15 @@ var _ spec.Store = (*Store)(nil)
 // Open opens the database at path, making it and its tables where they are
 // missing; "" is a database in memory, gone at Close.
 func Open(ctx context.Context, path string) (*Store, error) {
-	db, err := connect(path)
+	db, err := connect(ctx, path)
 	if err != nil {
 		return nil, err
 	}
-	for _, q := range schema() {
+	stmts, err := schema()
+	if err != nil {
+		return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
+	}
+	for _, q := range stmts {
 		if _, err := db.ExecContext(ctx, q); err != nil {
 			return nil, errors.Join(fmt.Errorf("make the store's tables: %w", err), db.Close())
 		}
@@ -85,14 +125,43 @@ func Open(ctx context.Context, path string) (*Store, error) {
 // Close closes the database.
 func (s *Store) Close() error { return s.db.Close() }
 
-// connect opens the database at path under offline, "" one in memory.
-func connect(path string) (*sql.DB, error) {
-	// The driver reads its configuration from after a ? in the path, as a
-	// URL's query.
+// connect opens the database at path under offline, "" one in memory,
+// which may read and write no file. The configuration is the database's, not
+// a connection's: the first connection sets it and locks it, and each one
+// after finds it locked and leaves it as it is.
+func connect(ctx context.Context, path string) (*sql.DB, error) {
+	// The driver reads a configuration from after a ? in the path, as a URL's
+	// query: this one is set by SET alone.
 	if strings.ContainsAny(path, "?#") {
 		return nil, fmt.Errorf("open the database at %q: its path holds no ? or #", path)
 	}
-	c, err := duckdb.NewConnector(path+offline, nil)
+	var folders []string
+	if path != "" {
+		abs, err := filepath.Abs(path)
+		if err != nil {
+			return nil, fmt.Errorf("open the database at %q: %w", path, err)
+		}
+		// DuckDB checks the folders before it resolves a relative path, so
+		// they are absolute.
+		path, folders = abs, []string{filepath.Dir(abs)}
+	}
+	set := offline(folders)
+	// Each connection the pool opens later runs this too, after the caller
+	// may be gone: its context is the caller's, never cancelled.
+	ctx = context.WithoutCancel(ctx)
+	c, err := duckdb.NewConnector(path, func(c driver.ExecerContext) error {
+		for i, q := range set {
+			if _, err := c.ExecContext(ctx, q, nil); err != nil {
+				// Only the first connection's configuration ends in the lock,
+				// so a lock found at the first SET is that one's, whole.
+				if i == 0 && strings.Contains(err.Error(), "the configuration has been locked") {
+					return nil
+				}
+				return fmt.Errorf("configure the database (%s): %w", q, err)
+			}
+		}
+		return nil
+	})
 	if err != nil {
 		return nil, fmt.Errorf("open the database at %q: %w", path, err)
 	}
@@ -111,9 +180,11 @@ func (s *Store) Claim(ctx context.Context, entity, field, value, source string, 
 	return s.commit(ctx, []write{claimWrite(entity, field, value, source, confidence)})[0]
 }
 
-// Head is the zero Head for every machine: no chain is kept here until
-// Append is (spec.Store says who owns it).
-func (s *Store) Head(context.Context, string) (spec.Head, error) { return spec.Head{}, nil }
+// Head is the last link of machine's chain in this database, the zero Head
+// where it has none.
+func (s *Store) Head(ctx context.Context, machine string) (spec.Head, error) {
+	return headOf(ctx, s.db, machine)
+}
 
 // Query reads view's rows whose columns equal filter's values, in the order
 // the store was given them: page.Limit of them after page.Cursor, every one
@@ -169,9 +240,12 @@ func (s *Store) Query(ctx context.Context, name string, filter map[string]string
 	return out, rs.Err()
 }
 
-// Append is facts/ledger's, not built here yet.
-func (s *Store) Append(context.Context, []byte) (spec.Head, error) {
-	return spec.Head{}, spec.ErrNotYet
+// Append takes line, a sealed ledger line, as the next link of its
+// machine's chain in this database (ledger.go), and says where it went.
+func (s *Store) Append(ctx context.Context, line []byte) (spec.Head, error) {
+	var h spec.Head
+	err := s.commit(ctx, []write{appendWrite(line, &h)})[0]
+	return h, err
 }
 
 // Subscribe is not built yet.
@@ -182,7 +256,10 @@ func (s *Store) Subscribe(context.Context, map[string]string, string) (<-chan sp
 // Replicate is not built yet.
 func (s *Store) Replicate(context.Context, string, string) (string, error) { return "", spec.ErrNotYet }
 
-// Tombstone is not built yet.
-func (s *Store) Tombstone(context.Context, string, string, string, string) error {
-	return spec.ErrNotYet
+// Tombstone erases the piece of content line names (tombstone.go) and says
+// where in its chain the line went.
+func (s *Store) Tombstone(ctx context.Context, line []byte) (spec.Head, error) {
+	var h spec.Head
+	err := s.commit(ctx, []write{tombstoneWrite(line, &h)})[0]
+	return h, err
 }

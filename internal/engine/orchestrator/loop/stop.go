@@ -1,0 +1,322 @@
+package loop
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/kernel/clock"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+)
+
+// A Request is a stand-down asked of one session.
+type Request struct{ Session, By, Nonce string }
+
+// An Event is what a stop or a park puts in the record.
+type Event int
+
+// The events.
+const (
+	Requested Event = iota
+	Closed
+	RefusedStop
+	Parked
+	FailedAction
+)
+
+// Stand is the machine's side of a stop and a park.
+type Stand interface {
+	Requests
+	Sessions
+	Closing
+	Words
+}
+
+// Requests are the stand-downs asked.
+type Requests interface {
+	// Ask writes a stand-down of agent's session, and Asked reads the one
+	// written. Refuse marks it refused, and Clear takes it away.
+	Ask(agent, session string) (Request, error)
+	Asked(agent string) (Request, error)
+	Delivered(agent string, r Request) bool
+	Refuse(agent string, r Request)
+	Clear(agent string)
+}
+
+// Sessions are the agents' sessions as they run.
+type Sessions interface {
+	// Live is the state of agent's session, and false where it is not the
+	// one session of agent's that runs.
+	Live(agent, session string) (contract.State, bool)
+	// Dir is where a's work is, and Session the session a stand-down of a
+	// asks, "" where none is known.
+	Dir(a plan.Agent) string
+	Session(a plan.Agent, o plan.Observed, dir string) string
+	// Rebind moves agent's record to session, where it ran elsewhere.
+	Rebind(agent, session string)
+	// Gone waits for a closed session's process to end.
+	Gone(agent string)
+}
+
+// Closing is what a close reads and leaves behind.
+type Closing interface {
+	// Unsaved is why the worktree at dir may not be closed over, "" where
+	// it is clean and pushed, with what was counted.
+	Unsaved(ctx context.Context, dir string, made bool) (string, spec.Settled)
+	// Retire takes away what the launcher made for a closed session, and
+	// Prune its old scratch.
+	Retire(ctx context.Context, h spec.Handle, s spec.Settled) error
+	Prune(ctx context.Context, agent string, stood bool)
+	// Holds is the file of the agents held down.
+	Holds() (string, error)
+	Log(agent string, e Event, reason string, exit *int)
+}
+
+// Words are what the command prints, and the refusals that name the
+// runtime or a launcher.
+type Words interface {
+	// Change says something done, Attn something to look at, and Die a
+	// failure, whose exit code it answers.
+	Change(format string, a ...any)
+	Attn(line string)
+	Die(line string) int
+	// Outside refuses an agent that runs outside its launcher, and
+	// ListUnread one whose runtime's session list was not read.
+	Outside(agent string) string
+	ListUnread(agent, why string) string
+}
+
+// A Stopping is one agent's stand-down under way: where its work is, the
+// session asked, and once asked, the request.
+type Stopping struct {
+	Name, Dir, Session string
+	// PID is the process the session runs in, 0 where none was read.
+	PID     int
+	Request Request
+	// Handle is the launcher's handle for the session when the stop began:
+	// a session that ends while the stop waits is no longer listed, and the
+	// close still needs the handle.
+	Handle spec.Handle
+	// Made is whether the folder is a throwaway's, which skein made for it.
+	Made bool
+}
+
+// A StopOutcome is how a settled stand-down ended: closed, or not, with
+// why and the exit it stands for.
+type StopOutcome struct {
+	Closed bool
+	// Stood is whether a closed session stood down: the one reading that
+	// decides both whether its launcher retires what it made and the words
+	// the stop prints and records for the close.
+	Stood bool
+	Why   string
+	Code  int
+}
+
+// EndedWords is what a close says of a session that ended during the wait,
+// a crash or a close by hand: it did not stand down.
+const EndedWords = "its session ended during the wait, before it stood down"
+
+// Said is the close's words for o: stood down clean, or that it ended first.
+func (o StopOutcome) Said() string {
+	if o.Stood {
+		return "stood down clean"
+	}
+	return EndedWords
+}
+
+// CloseStopped is R3's check on a settled s and, when its tree is clean and
+// pushed, the close. A refusal leaves it running.
+func (c *Crew) CloseStopped(ctx context.Context, s Stopping) StopOutcome {
+	why, settled := c.Stand.Unsaved(ctx, s.Dir, s.Made)
+	if why != "" {
+		c.Stand.Log(s.Name, RefusedStop, "refused stop: "+why, nil)
+		c.Stand.Refuse(s.Name, s.Request)
+		c.Stand.Attn("unsaved: " + why)
+		return StopOutcome{Why: why, Code: ending.Code(ending.Refused)}
+	}
+	// accepted: a session resumed outside skein becomes the record's now,
+	// so its next start resumes it; a refused stop moves nothing
+	c.Stand.Rebind(s.Name, s.Session)
+	// read before the close ends the session it reads
+	stood := c.StoodDown(s.Name, s.Request)
+	h := c.World.Observed[s.Name].Handle
+	if h.Key == "" {
+		h = s.Handle
+	}
+	said := StopOutcome{Stood: stood}.Said()
+	if err := c.Launcher.Close(ctx, h, time.Second); err != nil {
+		msg := fmt.Sprintf("%s: %s, and closing it failed: %v", s.Name, said, err)
+		return StopOutcome{Why: msg, Code: c.Stand.Die(msg)}
+	}
+	c.Stand.Clear(s.Name)
+	c.Stand.Change("close %s  %s", s.Name, said)
+	// The record already says closed: a session that ended gives its words
+	// as they are, where a clean one keeps its "closed: ".
+	reason := said
+	if stood {
+		reason = "closed: " + said
+	}
+	c.Stand.Log(s.Name, Closed, reason, nil)
+	// Clean and pushed, and closed: what the launcher made for it goes too,
+	// with R3's reading as its proof: a session that ended, not stood down,
+	// keeps it. A failure leaves it for a person, and the stop stands.
+	settled.Agent, settled.StoodDown = s.Name, stood
+	if err := c.Stand.Retire(ctx, h, settled); err != nil {
+		c.Stand.Attn(fmt.Sprintf("%s's workspace is left: %v", s.Name, err))
+		if errors.Is(err, spec.ErrKept) {
+			// something still holds it, said with which source: kept, not failed
+			c.Stand.Log(s.Name, Closed, "kept its workspace: "+err.Error(), nil)
+		} else {
+			c.Stand.Log(s.Name, FailedAction, "retiring its workspace: "+err.Error(), nil)
+		}
+	}
+	c.Stand.Prune(ctx, s.Name, stood) // its old scratch, as skein prune takes it
+	return StopOutcome{Closed: true, Stood: stood}
+}
+
+// Settled is whether the session has done what it was asked: idle with the
+// request delivered, or no longer running at all.
+func (c *Crew) Settled(name string, r Request) (string, bool) {
+	switch {
+	case !c.World.Observed[name].Held:
+		return name + "'s session has ended", true
+	case c.StoodDown(name, r):
+		return name + " was told, and is idle at its prompt", true
+	}
+	return "", false
+}
+
+// StoodDown is whether name's session stood down as asked: it runs, read
+// idle at its prompt, with the request delivered. A session that ended,
+// crashed or closed by hand during the wait did not, and what its
+// launcher made is kept.
+func (c *Crew) StoodDown(name string, r Request) bool {
+	o := c.World.Observed[name]
+	return o.Held && c.Stand.Delivered(name, r) && c.AskedState(name, r.Session, o.State) == contract.Idle
+}
+
+// AskedState is the state of session, the one name's stand-down asked: its
+// own reading where it runs (a session resumed outside skein, which status
+// reads beside the recorded one until the record moves), else what status
+// read for name.
+func (c *Crew) AskedState(name, session string, read contract.State) contract.State {
+	if st, ok := c.Stand.Live(name, session); ok {
+		return st
+	}
+	return read
+}
+
+// HoldStopped marks each agent a stop holds down, with why, for the plan.
+func (c *Crew) HoldStopped() error {
+	path, err := c.Stand.Holds()
+	if err != nil {
+		return err
+	}
+	holds, err := plan.ReadStopped(path)
+	if err != nil {
+		return err
+	}
+	// A watch never releases a hold, so its rounds name what does: a
+	// person's up --apply, not the up --apply --watch they just ran.
+	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
+	if c.Watching {
+		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up} --apply") + ", without --watch, starts it again"
+	}
+	for i, a := range c.Agents {
+		h, ok := holds[a.Name]
+		switch {
+		case ok && h.Reason == plan.Asleep:
+			// Stood down idle: down, it is on-demand, and start
+			// NAME wakes it.
+			c.Agents[i].Asleep, c.Agents[i].OnDemand, c.Agents[i].AsleepAt = true, true, h.At
+			c.Agents[i] = c.Counted(c.Agents[i])
+		case ok && h.Reason == plan.Parked:
+			// Closed at its prompt: down, it is on-demand, and its
+			// next start resumes it.
+			c.Agents[i].Parked, c.Agents[i].OnDemand = true, true
+			c.Agents[i] = c.Counted(c.Agents[i])
+		case ok:
+			c.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
+				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
+			// up --apply lifts the hold before it plans, so its dry run
+			// counts the agent as the start it will be.
+			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
+		}
+	}
+	return nil
+}
+
+// Sleep is a round's stand-down of an idle agent, one step a round: its
+// pane closed where the process has ended, else asked, and closed once it
+// has settled.
+func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
+	path, err := c.Stand.Holds()
+	if err != nil {
+		return "", err
+	}
+	switch {
+	case o.Dead:
+		if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
+			return "", fmt.Errorf("closing its pane: %w", err)
+		}
+		c.Stand.Log(a.Name, Closed, "closed: its process had exited; left down until skein start", o.Exit)
+		return "closed its pane, left down", nil
+	case a.Stopped != "":
+		// A stop's close, refused once, tried again now it has settled:
+		// a refusal leaves it running and held down, as the stop's
+		// own did, and marks the request, so it is tried once more only
+		// after it has worked and gone idle again.
+		out, err := c.closeAsked(ctx, a)
+		switch {
+		case err != nil:
+			return "", err
+		case out.Closed:
+			return out.Said() + ", closed, held down", nil
+		case out.Code == ending.Code(ending.Refused):
+			return "left running: " + out.Why + " (R3)", nil
+		}
+		return "", errors.New(out.Why)
+	case !a.Asleep:
+		session := c.Stand.Session(a, o, c.Stand.Dir(a))
+		if session == "" {
+			return "", fmt.Errorf("no session id is known for %s, so nothing can be asked of it", a.Name)
+		}
+		r, err := c.Stand.Ask(a.Name, session)
+		if err != nil {
+			return "", fmt.Errorf("writing the stand-down request: %w", err)
+		}
+		if err := plan.HoldAsleep(path, a.Name, c.By, c.Now()); err != nil {
+			return "", fmt.Errorf("holding it asleep: %w", err)
+		}
+		c.Stand.Log(a.Name, Requested, "asked by "+r.By+": "+act.Reason, nil)
+		return "asked to stand down, held asleep", nil
+	}
+	out, err := c.closeAsked(ctx, a)
+	switch {
+	case err != nil:
+		return "", err
+	case out.Closed:
+		return out.Said() + ", closed, asleep", nil
+	case out.Code == ending.Code(ending.Refused):
+		if err := plan.LetGo(path, a.Name); err != nil {
+			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
+		}
+		return "left running: " + out.Why + " (R3)", nil
+	}
+	return "", errors.New(out.Why)
+}
+
+// closeAsked is CloseStopped of a, by the request already written.
+func (c *Crew) closeAsked(ctx context.Context, a plan.Agent) (StopOutcome, error) {
+	r, err := c.Stand.Asked(a.Name)
+	if err != nil {
+		return StopOutcome{}, fmt.Errorf("reading its stand-down request: %w", err)
+	}
+	return c.CloseStopped(ctx, Stopping{Name: a.Name, Dir: c.Stand.Dir(a), Session: r.Session, Request: r}), nil
+}

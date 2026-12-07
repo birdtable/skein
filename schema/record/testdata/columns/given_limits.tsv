@@ -1,0 +1,5 @@
+# name	type	nullable	key
+project	text	no	1
+name	text	no	2
+amount	integer	no	0
+given_at	time	no	0

@@ -11,7 +11,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/waits"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -183,7 +182,7 @@ type CIReads struct {
 // between reads and none with no forge. line is what to say, "" for nothing:
 // a warning, warn, when a read could not read a repo and the read before it
 // said otherwise, and a note when a read reads again; each is said once.
-func (c *CIReads) Round(ctx context.Context, forge spec.Forge, f *formation.Formation, out CheckedOut, d paths.Dirs, now time.Time) (found []Finding, line string, warn bool) {
+func (c *CIReads) Round(ctx context.Context, forge spec.Forge, f *formation.Formation, out CheckedOut, record spec.WaitRecord, now time.Time) (found []Finding, line string, warn bool) {
 	if forge == nil || !c.last.IsZero() && now.Sub(c.last) < c.Every {
 		return nil, "", false
 	}
@@ -191,7 +190,7 @@ func (c *CIReads) Round(ctx context.Context, forge spec.Forge, f *formation.Form
 	found, unread := CI(ctx, forge, f, out, now)
 	// The runs the agents wait on are read in the same call's turn, one read
 	// a repo that has a wait and none where none does (#3591).
-	ws, err := waits.List(d, f.Project)
+	ws, err := record.Waits(ctx, f.Project)
 	if err != nil {
 		unread = append(unread, "the record of waits: "+err.Error())
 	}

@@ -10,3 +10,4 @@ per_mtok_cache_1h	decimal	yes	0
 per_mtok_in_long	decimal	yes	0
 per_mtok_out_long	decimal	yes	0
 per_search	decimal	yes	0
+version	text	yes	0
