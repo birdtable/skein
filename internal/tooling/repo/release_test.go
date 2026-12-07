@@ -521,7 +521,7 @@ func TestTheLicencesAreReadOnEveryTargetTheReleaseBuilds(t *testing.T) {
 	noticed := func(mod string) bool {
 		return slices.ContainsFunc(heads, func(h []string) bool { return h[1] == mod || strings.HasPrefix(h[1], mod+"/") })
 	}
-	// skein is built without cgo and skein-engine with it (task release-engine), so each is read
+	// skein is built without cgo and skein-engine with it (task release-build), so each is read
 	// as it is built: with cgo, the files that link DuckDB's library are read once the engine reaches them
 	programs := map[string]string{"./cmd/skein": "CGO_ENABLED=0", "./cmd/skein-engine": "CGO_ENABLED=1"}
 	for _, target := range want {
