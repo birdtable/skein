@@ -355,8 +355,8 @@ func (f *Fleets) Rows(name string) (door.Rows, error) {
 	return db, nil
 }
 
-// Ledger is the database the fleet name's ledger is kept in, the fleet owned
-// or not: the one open, or one opened by name and held until the engine
+// Ledger is the database the fleet name's ledger and events are kept in, the
+// fleet owned or not: the one open, or one opened by name and held until the engine
 // stops or lets the fleet go, with no entry on the list and no worker. A
 // read (write false) of a fleet that has no database is nil and no error,
 // and makes none. A name skein.toml does not allow is refused.
