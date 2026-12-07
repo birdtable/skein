@@ -420,34 +420,33 @@ func TestTheRequiredChecksAreTheUbuntuJobsAndTheProof(t *testing.T) {
 	}
 }
 
-// A draft pull request takes no runner from either workflow that runs on one, marking it ready
-// starts both, and a newer event on a pull request cancels the public-text run it supersedes,
-// grouped by its number.
+// A draft pull request takes no runner from test.yml and marking it ready starts it, public-text
+// runs on a draft all the same, and a newer run on a ref cancels the public-text or long run it
+// supersedes, but never a drain's.
 //
 // What it costs when this fails: drafts and superseded runs hold the organisation's runners while
-// the heads to be proved wait, a ready pull request is never checked, or one fork's run cancels
-// another's.
-func TestADraftTakesNoRunnerAndASupersededCheckIsCancelled(t *testing.T) {
+// the heads to be proved wait, a ready pull request is never tested, a draft publishes text nothing
+// read, or a drain's check is cancelled.
+func TestADraftSkipsTheTestsAloneAndASupersededRunIsCancelled(t *testing.T) {
 	t.Parallel()
-	for _, name := range []string{"test.yml", "public-text.yml"} {
-		wf := readRepoFile(t, ".github/workflows/"+name)
-		if !regexp.MustCompile(`(?m)^    types: \[.*\bready_for_review\b.*\]$`).MatchString(wf) {
-			t.Errorf("%s does not start when a draft is marked ready", name)
-		}
-		jobs := ciJobs(wf)
-		for job := range jobs {
-			if !ciSkipsADraft(jobs, job) {
-				t.Errorf("%s: job %s runs on a draft: %s", name, job, ciKey(jobs[job], "if"))
-			}
+	wf := readRepoFile(t, ".github/workflows/test.yml")
+	if !regexp.MustCompile(`(?m)^    types: \[.*\bready_for_review\b.*\]$`).MatchString(wf) {
+		t.Error("test.yml does not start when a draft is marked ready")
+	}
+	jobs := ciJobs(wf)
+	for job := range jobs {
+		if !ciSkipsADraft(jobs, job) {
+			t.Errorf("test.yml: job %s runs on a draft: %s", job, ciKey(jobs[job], "if"))
 		}
 	}
 	text := readRepoFile(t, ".github/workflows/public-text.yml")
-	for _, want := range []string{
-		"\nconcurrency:\n  group: public-text-${{ github.event.pull_request.number }}\n  cancel-in-progress: true\n",
-		"types: [opened, edited,",
-	} {
-		if !strings.Contains(text, want) {
-			t.Errorf("public-text.yml lacks %q", want)
+	if ciSkipsADraft(ciJobs(text), "public-text") || strings.Contains(text, "pull_request.draft") {
+		t.Error("public-text.yml skips a draft, whose text is public once pushed")
+	}
+	for _, name := range []string{"public-text", "long-runs"} {
+		want := "\nconcurrency:\n  group: " + name + "-${{ github.ref }}\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"
+		if !strings.Contains(readRepoFile(t, ".github/workflows/"+name+".yml"), want) {
+			t.Errorf("%s.yml lacks %q", name, want)
 		}
 	}
 }

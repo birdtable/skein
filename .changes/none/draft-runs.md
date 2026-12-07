@@ -1,1 +1,1 @@
-CI only: draft pull requests take no runner and a superseded text check is cancelled. Nothing skein ships changes.
+CI only: draft pull requests take no runner and superseded text checks and long runs are cancelled. Nothing skein ships changes.
