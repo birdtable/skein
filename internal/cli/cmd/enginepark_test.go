@@ -4,7 +4,6 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -41,7 +40,7 @@ func TestParkHandsItsCloseToTheWorker(t *testing.T) { //nolint:paralleltest // s
 	if code, ended := parkOff(t, door); code != 0 || !ended {
 		t.Errorf("a park the worker did: %d, ended %v", code, ended)
 	}
-	if c := door.sent[0]; c.Command != names.Park || c.Args["agent"] != "hub" || c.Plan != enginecmd.Digest(parkPlan("acme", "hub")) {
+	if c := door.sent[0]; c.Command != names.Park || c.Args["agent"] != "hub" || c.Plan != parkPlan("acme", "hub").Digest() {
 		t.Errorf("sent %+v, want park of hub", c)
 	}
 	for name, door := range map[string]*fakeDoor{

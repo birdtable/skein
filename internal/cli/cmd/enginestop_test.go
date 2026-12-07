@@ -1,128 +1,80 @@
 package cmd
 
 import (
-	"context"
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// stopRoster is acme with one builder.
-const stopRoster = `project = "acme"
-skein = "0.1"
-launcher = "tmux"
-cap = 2
-
-[agents]
-builder = { kind = "builder", repo = "me/acme" }
-`
-
-// stopDoor answers a stop's ask with asked, and its close with closed:
-// done or not, and what the worker said.
-func stopDoor(asked string, closed func() (spec.EngineApplied, bool)) *fakeDoor {
-	return &fakeDoor{applied: func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		if c.Args[argStep] == stepAsk {
-			return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "asked builder to stand down", Outcome: spec.EngineActionDone, Reason: asked}}}, true
-		}
-		return closed()
-	}}
+// stopDoor is a running Engine that does a stop Command, after which its
+// socket takes no call.
+func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
+	door := &fakeDoor{upAt: 1, owned: owned}
+	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
+		door.upAt = 0
+		return spec.EngineApplied{ID: c.ID, Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionDone}}}, true
+	}
+	return door
 }
 
-// A stop of one agent through the Engine is two Commands: the worker's
-// ask, and once the agent settled, the worker's close, which names the
-// session the ask asked. The command waits and reads only: it never
-// closes a session, not where the close goes unanswered (not ready, with
-// the line that stops it again), and an R3 refusal keeps today's words
-// and exit. With no worker the command stops it itself, as today.
+// What each line typed does to the Engine's program: engine stop sends it
+// one stop; engine restart one stop, then starts its unit; start, stop of
+// an agent and stop --all neither stop it nor touch the unit of one that
+// runs; a dry run and an agent's engine stop send it nothing (down is
+// TestDownAppliedLeavesTheEngineAndStopsNoAgent, in the acceptance suite).
 //
-// What it costs when this fails: a close from the command racing the
-// worker's rounds, or a close that lands on a session the stop never
-// asked.
-func TestAStopAsksAndClosesThroughTheWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and the clock
-	p := newProject(t, stopRoster)
-	dryRun(t, false)
-	asked := strings.Join([]string{askedIt, "11111111-1111-4111-8111-111111111110", "n1", "operator"}, "\n")
-	closes := func() int {
-		n := 0
-		for _, c := range p.fake.Calls {
-			if strings.HasPrefix(c, "close") {
-				n++
+// What it costs when this fails: a line meant for one agent or one fleet
+// takes the Engine from every fleet on the machine.
+func TestWhatEachLineDoesToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd and con.DryRun()
+	p := newProject(t, asleepRoster)
+	d := envDirs(t)
+	owned := spec.EngineFleet{Name: "acme", File: p.file}
+	for _, line := range []struct {
+		typed         string
+		run           func() int
+		stops, starts int
+	}{
+		{typed: "engine stop", run: func() int { return engineStop(t.Context(), d, "", false) }, stops: 1},
+		{typed: "engine restart", run: func() int { return engineStop(t.Context(), d, "", true) }, stops: 1, starts: 1},
+		{typed: "start hub", run: func() int { startsFleet(StartOptions{File: p.file}); return 0 }},
+		{typed: "stop hub", run: func() int { stopsFleet(StopOptions{File: p.file, Names: []string{"hub"}}); return 0 }},
+		{typed: "stop --all", run: func() int { stopsFleet(StopOptions{File: p.file, All: true}); return 0 }},
+	} {
+		for _, dry := range []bool{true, false} {
+			door := stopDoor(owned)
+			unit := &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
+			if line.starts > 0 {
+				unit.job.Phase = spec.PhaseStopped // as the service reads it after the stop
+			}
+			engineHere(t, door, unit)
+			dryRun(t, dry)
+			out, code := capture(t, line.run)
+			stops, starts := line.stops, line.starts
+			if dry {
+				stops, starts = 0, 0
+			}
+			if len(door.sent) != stops || unit.starts != starts {
+				t.Errorf("%s, dry %v: %d stops and %d starts, want %d and %d, exit %d:\n%s",
+					line.typed, dry, len(door.sent), unit.starts, stops, starts, code, out)
+			}
+			if line.stops > 0 {
+				for _, want := range []string{"runs acme  hub, builder", agentsRunOn} {
+					if !strings.Contains(out, want) {
+						t.Errorf("%s, dry %v: the plan lacks %q:\n%s", line.typed, dry, want, out)
+					}
+				}
 			}
 		}
-		return n
 	}
-	stop := func(door *fakeDoor) (string, int) {
-		swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
-		return capture(t, func() int { return Stop(StopOptions{File: p.file, Name: "builder", Wait: settleWait}) })
-	}
-	clean := stopDoor(asked, func() (spec.EngineApplied, bool) {
-		return spec.EngineApplied{Actions: []spec.EngineAction{{Action: "builder stood down clean, pushed, and is closed", Outcome: spec.EngineActionDone}}}, true
-	})
-	out, code := stop(clean)
-	if code != 0 || len(clean.sent) != 2 || !strings.Contains(out, "stood down clean, pushed, and is closed") {
-		t.Fatalf("a clean stop: exit %d, %d sent\n%s", code, len(clean.sent), out)
-	}
-	if c := clean.sent[1]; c.Command != names.Stop || c.Args[argStep] != stepClose || c.Args["asked"] != asked {
-		t.Errorf("the close %+v names no session asked", c)
-	}
-	tick(t)
-	out, code = stop(stopDoor(asked, func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }))
-	if code != 4 || !strings.Contains(out, "skein stop builder --apply") {
-		t.Errorf("an unanswered close: exit %d, want 4 with the line to type\n%s", code, out)
-	}
-	out, code = stop(stopDoor(asked, func() (spec.EngineApplied, bool) {
-		return spec.EngineApplied{Code: 5, Actions: []spec.EngineAction{{Action: "builder is left running: 1 changed path not committed (R3)", Outcome: spec.EngineActionRefused}}}, true
-	}))
-	if code != 5 || !strings.Contains(out, "left running: 1 changed path not committed (R3)") {
-		t.Errorf("an R3 refusal: exit %d\n%s", code, out)
-	}
-	out, code = stop(&fakeDoor{})
-	if code != 0 || !strings.Contains(out, "so this command stops builder itself") || !strings.Contains(out, "builder is not running") {
-		t.Errorf("no worker: exit %d\n%s", code, out)
-	}
-	if closes() != 0 {
-		t.Errorf("the command closed %d sessions, want none", closes())
-	}
-}
-
-// The worker's close of a stop names the session its ask asked, and
-// refuses where the agent now runs another, as after a fresh start, or
-// has not settled since: nothing is closed, and R3's check is read again
-// at the close, never taken from the ask.
-//
-// What it costs when this fails: a stop's close lands on a session started
-// after it, over work the stop never asked to save.
-func TestTheWorkersCloseIsOnlyTheSessionAsked(t *testing.T) { //nolint:paralleltest // serial: the worker's Command is the package's
-	p := newProject(t, stopRoster)
+	door := stopDoor(owned)
+	engineHere(t, door, &fakeEngineUnit{})
 	dryRun(t, false)
-	p.worktree(t, "builder")
-	p.fake.Hold("acme", "builder")
-	p.session(t, map[string]string{"builder": "idle"})
-	do := func(args map[string]string) spec.EngineApplied {
-		var got spec.EngineApplied
-		capture(t, func() int {
-			got = doCommand(context.Background(), p.file, spec.EngineCommand{Fleet: "acme", Command: names.Stop, Args: args})
-			return 0
-		})
-		return got
-	}
-	ask := do(map[string]string{"agent": "builder", argStep: stepAsk})
-	words := lastAction(ask).Reason
-	if ask.Code != 0 || !strings.HasPrefix(words, askedIt+"\n11111111-1111-4111-8111-111111111110\n") {
-		t.Fatalf("the worker's ask: %+v", ask)
-	}
-	other := strings.Replace(words, "111111111110", "111111111119", 1)
-	if got := do(map[string]string{"agent": "builder", argStep: stepClose, "asked": other}); got.Code != 5 || !strings.Contains(lastAction(got).Action, "now runs session 11111111, not 11111111") {
-		t.Errorf("a close of another session: %+v", got)
-	}
-	if got := do(map[string]string{"agent": "builder", argStep: stepClose, "asked": words}); got.Code != 4 || !strings.Contains(lastAction(got).Action, "has not settled since it was asked") {
-		t.Errorf("a close before the request was read: %+v", got)
-	}
-	for _, c := range p.fake.Calls {
-		if strings.HasPrefix(c, "close") {
-			t.Errorf("the worker closed: %s", c)
+	for _, again := range []bool{false, true} {
+		out, code := capture(t, func() int { return engineStop(t.Context(), d, "hub", again) })
+		if code != ending.Code(ending.Refused) || len(door.sent) != 0 || door.ups != 0 {
+			t.Errorf("an agent, restart %v: exit %d, %d stops, %d asks:\n%s", again, code, len(door.sent), door.ups, out)
 		}
 	}
 }

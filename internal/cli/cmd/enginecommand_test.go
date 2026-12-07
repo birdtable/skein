@@ -6,7 +6,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -63,7 +62,7 @@ func TestTheCommandSendsItsCaller(t *testing.T) { //nolint:paralleltest // seria
 			t.Fatalf("%q: ended %d, %d own rounds, %d sent", caller, code, own, len(door.sent))
 		}
 		c := door.sent[0]
-		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.Start || c.Plan != enginecmd.Digest(keep) || c.File == "" {
+		if c.Caller != caller || c.Fleet != "acme" || c.Command != names.Start || c.Plan != keep.Digest() || c.File == "" {
 			t.Errorf("%q: sent %+v", caller, c)
 		}
 	}

@@ -13,7 +13,8 @@ import (
 
 // GivenCopies checks spec.GivenCopies: a put reads back with its times, a
 // second put replaces the kinds it holds and no others, one fleet's put
-// leaves another's alone, and a put that is not whole writes nothing.
+// leaves another's alone, and a put that is not whole, or names no machine,
+// writes nothing.
 func GivenCopies(t *testing.T, factory func(*testing.T) spec.GivenCopies) {
 	t.Helper()
 	hold(t, factory, []promise[spec.GivenCopies]{
@@ -40,21 +41,26 @@ func GivenCopies(t *testing.T, factory func(*testing.T) spec.GivenCopies) {
 			put(t, c, everyKind())
 			reads(t, c, "tidy", spec.Given{})
 		}},
-		{"a put that is not whole writes nothing", func(t *testing.T, c spec.GivenCopies) {
+		{"a put that is not whole, or names no machine, writes nothing", func(t *testing.T, c spec.GivenCopies) {
 			t.Helper()
 			g := everyKind()
 			g.Scopes[0].At = time.Time{}
-			if err := c.PutGiven(t.Context(), fleet, g); err == nil {
+			if err := c.PutGiven(t.Context(), fleet, givenOn, g); err == nil {
 				t.Error("a scope with no time was taken")
+			}
+			if err := c.PutGiven(t.Context(), fleet, "", everyKind()); err == nil {
+				t.Error("a put that names no machine was taken")
 			}
 			reads(t, c, fleet, spec.Given{})
 		}},
 	})
 }
 
-// The suite's made-up names: a fleet, one of its limits and a folder.
+// The suite's made-up names: a fleet, the machine its Host runs on, one of
+// its limits and a folder.
 const (
 	fleet       = "acme"
+	givenOn     = "box"
 	agentsLimit = "agents"
 	folder      = "docs"
 	builder     = "builder-2"
@@ -66,7 +72,7 @@ var givenAt = time.Date(2026, 12, 7, 5, 0, 0, 0, time.UTC)
 // everyKind is a put holding every kind, each in the order of its key.
 func everyKind() spec.Given {
 	return spec.Given{
-		Config: []spec.GivenConfig{{Agent: "hub", Version: "v1", Effective: json.RawMessage(`{"model":"m"}`), At: givenAt}},
+		Config: []spec.GivenConfig{{Agent: hub, Version: "v1", Effective: json.RawMessage(`{"model":"m"}`), At: givenAt}},
 		Leases: []spec.GivenLease{{ScopeKind: "path", Scope: folder, Agent: builder, At: givenAt}},
 		Limits: []spec.GivenLimit{{Name: agentsLimit, Amount: 5, At: givenAt}, {Name: "tokens", Amount: 0, At: givenAt}},
 		Approvals: []spec.GivenApproval{
@@ -79,7 +85,7 @@ func everyKind() spec.Given {
 
 func put(t *testing.T, c spec.GivenCopies, g spec.Given) {
 	t.Helper()
-	if err := c.PutGiven(t.Context(), fleet, g); err != nil {
+	if err := c.PutGiven(t.Context(), fleet, givenOn, g); err != nil {
 		t.Fatal(err)
 	}
 }

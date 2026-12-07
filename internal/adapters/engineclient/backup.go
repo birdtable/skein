@@ -17,13 +17,7 @@ const BackupTimeout = 30 * time.Minute
 var _ spec.EngineBackups = Client{}
 
 // Held is the fleets the engine owns.
-func (c Client) Held(ctx context.Context) (spec.EngineFleets, error) {
-	var out spec.EngineFleets
-	if err := c.call(ctx, http.MethodGet, spec.EngineFleetsPath, nil, &out); err != nil {
-		return spec.EngineFleets{}, err
-	}
-	return out, contract(out.Contract)
-}
+func (c Client) Held(ctx context.Context) (spec.EngineFleets, error) { return c.Fleets(ctx) }
 
 // Last is each held database's newest backup in folder.
 func (c Client) Last(ctx context.Context, folder string) ([]spec.DatabaseBackup, error) {
@@ -42,7 +36,7 @@ func (c Client) Backup(ctx context.Context, folder string, keep int) ([]spec.Dat
 		return nil, err
 	}
 	slow := c
-	slow.http = &http.Client{Transport: c.http.Transport, Timeout: BackupTimeout}
+	slow.timeout = BackupTimeout
 	var out spec.EngineBackedUp
 	if err := slow.call(ctx, http.MethodPost, spec.EngineBackupPath, body, &out); err != nil {
 		return nil, err
