@@ -1,0 +1,132 @@
+package engine
+
+import (
+	"context"
+	"errors"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// svc is a host that holds the unit files units, each label's job in jobs,
+// and fails a State with stateErr.
+type svc struct {
+	spec.Service
+	units    []string
+	jobs     map[string]spec.ServiceJob
+	stateErr error
+}
+
+func (svc) Label(project string) string { return "dev.skein." + project }
+func (svc) EngineLabel() string         { return "dev.skein.engine" }
+func (s svc) Units() ([]string, error)  { return s.units, nil }
+func (svc) UnitFile(label string) (string, error) {
+	return "/home/you/Library/LaunchAgents/" + label + ".plist", nil
+}
+
+func (s svc) State(_ context.Context, label string) (spec.ServiceJob, error) {
+	return s.jobs[label], s.stateErr
+}
+
+// list is a FleetList that holds fleets.
+type list struct {
+	spec.FleetList
+	fleets []spec.Fleet
+}
+
+func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
+
+// The Engine's unit runs skein engine run in the Engine's folder, logging
+// there; the projects with a unit of their own from before the Engine are
+// read from the host's folder, but the Engine's and those named as another's.
+//
+// What it costs when this fails: the login unit runs the wrong line, or
+// setup takes the view's unit for a fleet's and removes it.
+func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
+	t.Parallel()
+	h := svc{units: []string{"dev.skein.engine", "dev.skein.acme", "dev.skein.view", "com.other.thing", "dev.skein.tidy"}}
+	path, u, err := Unit(h, "/s/skein", "/usr/local/bin/skein", map[string]string{"HOME": "/home/you"})
+	if err != nil || path != "/home/you/Library/LaunchAgents/dev.skein.engine.plist" || u.Label != "dev.skein.engine" ||
+		u.Dir != "/s/skein/engine" || u.Log != "/s/skein/engine/engine.log" || strings.Join(u.Args, " ") != "engine run" || u.Skein != "/usr/local/bin/skein" {
+		t.Errorf("Unit = %s, %+v, %v", path, u, err)
+	}
+	if _, _, err := Unit(h, "", "/usr/local/bin/skein", nil); err == nil {
+		t.Error("a unit with no state folder to log in")
+	}
+	if got, err := OldProjects(h, "dev.skein.view"); err != nil || !slices.Equal(got, []string{"acme", "tidy"}) {
+		t.Errorf("OldProjects = %v, %v", got, err)
+	}
+}
+
+// A worker runs the fleet's watch in the foreground on its roster, with the
+// Engine's environment under the fleet's own and the fleet named; a login
+// unit carries HOME, the XDG folders and the settings asked for, and
+// nothing else of the shell's.
+//
+// What it costs when this fails: a fleet's watch runs on another fleet's
+// tmux or config home, or a profile's secrets go into a login unit.
+func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
+	t.Parallel()
+	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
+	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "up --apply --watch --foreground --file /srv/acme/skein.toml --log /s/acme/watch.log" {
+		t.Errorf("WorkerArgs = %s", got)
+	}
+	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {
+		t.Errorf("WorkerArgs with no log = %v", got)
+	}
+	env := WorkerEnv([]string{"PATH=/usr/bin", "HOME=/home/you", "SKEIN_ENGINE_FLEET=tidy"}, f, "SKEIN_ENGINE_FLEET")
+	if want := []string{"HOME=/home/you", "PATH=/opt/acme/bin", "SKEIN_TMUX=/opt/tmux", "SKEIN_ENGINE_FLEET=acme"}; !slices.Equal(env, want) {
+		t.Errorf("WorkerEnv = %v, want %v", env, want)
+	}
+	got := Env("/home/you", []string{"XDG_STATE_HOME=/s", "XDG_EMPTY=", "SKEIN_TMUX=/opt/tmux", "AWS_PROFILE=prod"}, "SKEIN_TMUX")
+	if len(got) != 3 || got["HOME"] != "/home/you" || got["XDG_STATE_HOME"] != "/s" || got["SKEIN_TMUX"] != "/opt/tmux" {
+		t.Errorf("Env = %v", got)
+	}
+}
+
+// What down and doctor find for a project: whether it is handed over and
+// the last fleet, its own unit from before the Engine, and doctor's line for
+// each case, the running Engine's with the login service's limit.
+//
+// What it costs when this fails: down leaves the Engine loaded with no fleet,
+// or doctor says a fleet's watch runs when nothing runs it.
+func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h := svc{units: []string{"dev.skein.acme"}, jobs: map[string]spec.ServiceJob{"dev.skein.acme": {Installed: true}}}
+	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
+	found, err := Find(ctx, h, l, "acme")
+	if err != nil || !found.Handed || !found.Last || !found.OldThere || !found.Old.Installed {
+		t.Errorf("Find = %+v, %v", found, err)
+	}
+	if found, _ := Find(ctx, svc{stateErr: errors.New("launchd does not answer")}, nil, "acme"); found.Handed || found.OldThere || found.OldErr == nil {
+		t.Errorf("Find with launchd silent = %+v", found)
+	}
+
+	d := Doctor{Found: found, OldLabel: "dev.skein.acme", Engine: "dev.skein.engine", Project: "acme", Up: "skein up --apply --watch",
+		Why: "watch.log says why", Login: "a login item", Installed: "/usr/local/bin/skein", From: "PATH"}
+	for _, c := range []struct {
+		job  spec.ServiceJob
+		want string
+	}{
+		{spec.ServiceJob{}, "dev.skein.engine is not installed"},
+		{spec.ServiceJob{Installed: true, Phase: spec.PhaseFailed, Reason: "exit 1"}, "dev.skein.engine is failed (exit 1): watch.log says why"},
+		{spec.ServiceJob{Installed: true, PID: 7}, "dev.skein.engine is running acme's watch; a login item"},
+	} {
+		d.EngineJob = c.job
+		w := d.Warnings()
+		if len(w) < 2 || !strings.HasPrefix(w[0], "dev.skein.acme is acme's own unit from before the Engine") || !strings.HasPrefix(w[1], c.want) {
+			t.Errorf("Warnings with %+v = %q, want %q second", c.job, w, c.want)
+		}
+	}
+	d.Program = "/tmp/candidate/skein"
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "dev.skein.engine runs /tmp/candidate/skein, not the installed skein /usr/local/bin/skein") {
+		t.Errorf("another skein: %q", w)
+	}
+	d.Handed = false
+	if w := d.Warnings(); !strings.HasPrefix(w[len(w)-1], "acme is not handed to the Engine") {
+		t.Errorf("not handed: %q", w)
+	}
+}

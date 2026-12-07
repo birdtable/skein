@@ -1,0 +1,282 @@
+package worker
+
+import (
+	"context"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+	"github.com/birdtable/go-testkit/fake"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// said is what a Run told its Say, and a signal on each line.
+type said struct {
+	mu      sync.Mutex
+	lines   []string
+	changed chan struct{}
+}
+
+func newSaid() *said { return &said{changed: make(chan struct{})} }
+
+func (s *said) say(format string, a ...any) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.lines = append(s.lines, strings.TrimSpace(fmt.Sprintf(format, a...)))
+	close(s.changed)
+	s.changed = make(chan struct{})
+}
+
+// count is how many lines said hold part.
+func (s *said) count(part string) int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	n := 0
+	for _, l := range s.lines {
+		if strings.Contains(l, part) {
+			n++
+		}
+	}
+	return n
+}
+
+func (s *said) has(part string) bool { return s.count(part) > 0 }
+
+// next is closed at the next line said.
+func (s *said) next() <-chan struct{} {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.changed
+}
+
+func (s *said) String() string {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return strings.Join(s.lines, "\n")
+}
+
+// until waits for ok, read again at each line said and each signal on
+// tick, failing t with what was said after a minute.
+func until(t *testing.T, s *said, tick <-chan struct{}, what string, ok func() bool) {
+	t.Helper()
+	deadline := time.After(time.Minute)
+	for !ok() {
+		select {
+		case <-s.next():
+		case <-tick:
+		case <-deadline:
+			t.Fatalf("%s did not come within a minute; said:\n%s", what, s)
+		}
+	}
+}
+
+// standIn is a fake program for every fleet's worker, run with the fleet's
+// name, which notes each run in runs: fleet a exits 2 on its first run and
+// dies as a Go panic does, its trace on stderr and code 2, on its second;
+// every other run waits until it is ended.
+func standIn(t *testing.T, dir string) (program, runs string) {
+	t.Helper()
+	runs = filepath.Join(dir, "runs")
+	once, twice := filepath.Join(dir, "a.once"), filepath.Join(dir, "a.twice")
+	panics := []fake.Step{fake.AppendFile(twice, "x"), fake.Err("panic: fleet a's worker panics\n\ngoroutine 1 [running]:\n"), fake.Exit(2)}
+	program = fake.Program(t, dir, "worker", fake.AppendArgs(runs),
+		fake.When("a", fake.IfExists(once,
+			[]fake.Step{fake.IfExists(twice, []fake.Step{fake.Sleep(time.Hour)}, panics)},
+			[]fake.Step{fake.AppendFile(once, "x"), fake.Exit(2)})),
+		fake.Sleep(time.Hour))
+	return program, runs
+}
+
+// ran is how many runs of fleet name runs notes.
+func ran(runs, name string) int {
+	b, _ := os.ReadFile(runs)
+	n := 0
+	for f := range strings.FieldsSeq(string(b)) {
+		if f == name {
+			n++
+		}
+	}
+	return n
+}
+
+// standIns is the Workers whose worker is the stand-in, for the fleets
+// list gives, and the file the stand-in notes its runs in.
+func standIns(t *testing.T, dir string, list func() ([]spec.Fleet, error), s *said) (spec.Workers, string) {
+	t.Helper()
+	program, runs := standIn(t, dir)
+	return spec.Workers{
+		Program: program,
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  list,
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	}, runs
+}
+
+// fleetIn is a fleet named name whose roster is in a folder of its own in dir.
+func fleetIn(t *testing.T, dir, name string) spec.Fleet {
+	t.Helper()
+	if err := os.MkdirAll(filepath.Join(dir, name), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	return spec.Fleet{Name: name, File: filepath.Join(dir, name, "skein.toml")}
+}
+
+// inBackground is Run in the background, ended by the cleanup or by its stop.
+func inBackground(t *testing.T, c spec.Workers) (stop func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	done := make(chan error, 1)
+	go func() { done <- Run(ctx, c) }()
+	var once sync.Once
+	stop = func() {
+		once.Do(func() {
+			cancel()
+			select {
+			case err := <-done:
+				if err != nil {
+					t.Errorf("Run: %v", err)
+				}
+			case <-time.After(time.Minute):
+				t.Error("Run did not return within a minute of its end")
+			}
+		})
+	}
+	t.Cleanup(stop)
+	return stop
+}
+
+// One fleet's worker exits 2, then dies of a panic, and a third fleet's
+// start panics in the Engine itself: each is run again, and the other
+// fleet's worker runs on, started once and never ended.
+//
+// What it costs when this fails: one fleet's fault takes every fleet's
+// watch down with it, so no agent on the machine is woken or restarted.
+func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	fleets := []spec.Fleet{fleetIn(t, dir, "a"), fleetIn(t, dir, "b"), fleetIn(t, dir, "c")}
+	s := newSaid()
+	c, runs := standIns(t, dir, func() ([]spec.Fleet, error) { return fleets, nil }, s)
+	var panicked sync.Once
+	c.Log = func(f spec.Fleet) (string, error) {
+		if f.Name == "c" {
+			panicked.Do(func() { panic("fleet c's start panics") })
+		}
+		return filepath.Join(dir, "logs", f.Name+".log"), nil
+	}
+	stop := inBackground(t, c)
+
+	until(t, s, nil, "fleet a's exit, its panic and its third start, and c's start again", func() bool {
+		return s.count("a's worker ended: exit 2") >= 2 && s.count("a's worker starts") >= 3 && s.count("c's worker starts") >= 2
+	})
+	if !s.has("c's worker ended: its start panicked") {
+		t.Errorf("fleet c's panic in the Engine is not said:\n%s", s)
+	}
+	if n := ran(runs, "a"); n < 2 {
+		t.Errorf("fleet a's worker ran %d times", n)
+	}
+	if b, _ := os.ReadFile(filepath.Join(dir, "logs", "a.log")); !strings.Contains(string(b), "panic: fleet a's worker panics") {
+		t.Errorf("fleet a's panic is not in its log:\n%s", b)
+	}
+	if s.count("b's worker starts") != 1 || s.has("b's worker ended") || ran(runs, "b") != 1 {
+		t.Fatalf("fleet b's worker was ended or run again (%d runs):\n%s", ran(runs, "b"), s)
+	}
+	stop()
+	if !s.has("b's worker is ended") {
+		t.Errorf("Run's end did not end fleet b's worker:\n%s", s)
+	}
+}
+
+// A fleet taken off the list has its worker ended and not run again, and
+// one added has one started.
+//
+// What it costs when this fails: down leaves a fleet's watch running, or
+// up --apply --watch's fleet gets none until the Engine starts again.
+func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	var mu sync.Mutex
+	fleets := []spec.Fleet{fleetIn(t, dir, "b")}
+	read := make(chan struct{}, 1)
+	readings := 0
+	list := func() ([]spec.Fleet, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		readings++
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		return slices.Clone(fleets), nil
+	}
+	s := newSaid()
+	c, runs := standIns(t, dir, list, s)
+	inBackground(t, c)
+	until(t, s, read, "fleet b's worker", func() bool { return ran(runs, "b") == 1 })
+
+	d := fleetIn(t, dir, "d")
+	mu.Lock()
+	fleets, readings = []spec.Fleet{d}, 0
+	mu.Unlock()
+	until(t, s, read, "fleet d's worker, b's end and five of the list's readings", func() bool {
+		mu.Lock()
+		n := readings
+		mu.Unlock()
+		return ran(runs, "d") == 1 && s.has("b's worker is ended") && n >= 5
+	})
+	if got := ran(runs, "b"); got != 1 {
+		t.Errorf("fleet b's worker ran again off the list: %d runs\n%s", got, s)
+	}
+}
+
+// The list holds what up hands it and down takes back, by name, each
+// roster by its full path with its worker's environment; a list not there
+// is no fleet.
+//
+// What it costs when this fails: the Engine runs no worker for a fleet a
+// person handed it, or keeps one a person took back.
+func TestTheListHoldsWhatIsHandedAndTaken(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	path := ListFile(isolate.TempDir(t))
+	if got, err := Read(path); err != nil || len(got) != 0 {
+		t.Fatalf("a list not there: %v, %v", got, err)
+	}
+	if _, err := Hand(ctx, path, spec.Fleet{Name: "acme", File: "skein.toml"}); err == nil {
+		t.Error("a roster by a relative path was listed")
+	}
+	acme, tidy := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}, spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}
+	for _, f := range []spec.Fleet{tidy, acme} {
+		if changed, err := Hand(ctx, path, f); err != nil || !changed {
+			t.Fatalf("Hand(%v) = %v, %v", f, changed, err)
+		}
+	}
+	if changed, err := Hand(ctx, path, acme); err != nil || changed {
+		t.Errorf("handing acme again changed the list: %v, %v", changed, err)
+	}
+	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{acme, tidy}, spec.Fleet.Same) {
+		t.Errorf("Read = %v, %v", got, err)
+	}
+	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/home/you/.claude-b"}}
+	if changed, err := Hand(ctx, path, moved); err != nil || !changed {
+		t.Errorf("handing tidy with another environment did not change the list: %v, %v", changed, err)
+	}
+	if took, err := Take(ctx, path, "acme"); err != nil || !took {
+		t.Errorf("Take(acme) = %v, %v", took, err)
+	}
+	if took, err := Take(ctx, path, "acme"); err != nil || took {
+		t.Errorf("Take(acme) again = %v, %v", took, err)
+	}
+	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{moved}, spec.Fleet.Same) {
+		t.Errorf("Read after Take = %v, %v", got, err)
+	}
+}

@@ -10,6 +10,9 @@ import "context"
 // unit half is its own file format: the plist launchd reads, or a systemd
 // unit.
 type Service interface {
+	// EngineLabel is the Engine's unit as the host addresses it: one per
+	// user on the machine, whichever fleets it runs.
+	EngineLabel() string
 	// Label is project's watch unit as the host addresses it.
 	Label(project string) string
 	// Install writes u's unit where the host reads it at login and has the
@@ -32,6 +35,9 @@ type Service interface {
 	Unit(u ServiceUnit) []byte
 	// UnitFile is where label's unit is written, read at login.
 	UnitFile(label string) (string, error)
+	// Units are the labels of every unit file in the host's own unit
+	// folder, none when the folder is not there.
+	Units() ([]string, error)
 	// UnitHolds is whether the unit at path is body, byte for byte.
 	UnitHolds(path string, body []byte) bool
 	// UnitProgram is the program the unit at path runs.
