@@ -14,6 +14,7 @@ internal/adapters/anchor/tsa	HOST-11
 internal/adapters/daylog	HOST-11
 internal/adapters/dirs	HOST-11
 internal/adapters/disk	HOST-11
+internal/adapters/engineclient	HOST-11
 internal/adapters/export/otlp	HOST-11
 internal/adapters/forge/github	HOST-11
 internal/adapters/forge/github/shim	HOST-11
@@ -53,6 +54,7 @@ internal/adapters/template/dir	HOST-11
 internal/adapters/template/fake	HOST-11
 internal/adapters/template/templatetest	HOST-11
 internal/app	contract
+internal/app/agentrows	HOST-3
 internal/app/bound	HOST-2
 internal/app/changecontrol	ORCH-1
 internal/app/doctor	HOST-1
@@ -79,6 +81,7 @@ internal/app/owners	ORCH-1
 internal/app/prune	HOST-2
 internal/app/query/shape	contract
 internal/app/runrecord	HOST-9
+internal/app/statusread	HOST-2
 internal/app/usage	ORCH-8
 internal/app/waitfor	HOST-15
 internal/cli/cmd	CLI-6
