@@ -31,7 +31,7 @@ import (
 func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
