@@ -50,10 +50,10 @@ func TestBackupPlansThenAsksTheEngine(t *testing.T) { //nolint:paralleltest // s
 
 	dryRun(t, true)
 	out, code := run(BackupOptions{To: to})
-	if _, err := os.Stat(to); code == 0 || len(engine.asked) != 0 || !errors.Is(err, fs.ErrNotExist) {
+	if _, err := os.Stat(to); code != 0 || len(engine.asked) != 0 || !errors.Is(err, fs.ErrNotExist) {
 		t.Fatalf("a dry run: code %d, asked %v, folder %v", code, engine.asked, err)
 	}
-	says(t, "the plan", out, "would back up the machine's database", "would back up acme's database", to, "--apply")
+	says(t, "the plan", out, "would copy", "the machine's database into", "acme's database into", to, "--apply")
 
 	dryRun(t, false)
 	if out, code = run(BackupOptions{To: to, Keep: 2}); code != 0 || !slices.Equal(engine.asked, []string{to + " 2"}) {

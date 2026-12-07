@@ -47,9 +47,9 @@ func Backup(ctx context.Context, d paths.Dirs, o BackupOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("what skein-engine holds could not be read: %v", err))
 	}
-	con.Change("back up the machine's database into %s", ui.Name(folder))
+	con.Change("copy the machine's database into %s", ui.Name(folder))
 	for _, f := range held.Fleets {
-		con.Change("back up %s's database into %s", f.Name, ui.Name(folder))
+		con.Change("copy %s's database into %s", f.Name, ui.Name(folder))
 	}
 	con.Info("%s", con.Note("the newest "+strconv.Itoa(keep)+" of each database are kept there; a fleet the Engine does not own is not backed up"))
 	if con.DryRun() {

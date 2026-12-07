@@ -85,6 +85,11 @@ func TestALetGoWaitsForABackupAndWritesDoNot(t *testing.T) {
 	}
 	gone := make(chan error, 1)
 	go func() { _, err := f.LetGo("acme"); gone <- err }()
+	select {
+	case err := <-gone:
+		t.Fatalf("the let-go ended while the backup still ran: %v", err)
+	case <-time.After(100 * time.Millisecond):
+	}
 	close(c.gate)
 	<-done
 	if err := <-gone; err != nil {
