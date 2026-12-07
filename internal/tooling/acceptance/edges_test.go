@@ -71,7 +71,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	}
 	// The started agent has no hook event in the spool, which the watch's
 	// first round tells the operator (watch.HookSilent).
-	w := clitest.Start(t, dir, env, "up", "--apply", "--watch", "--foreground")
+	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
 	notified := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && !spoolHas(notified, `"kind":"notified"`); {
 		time.Sleep(100 * time.Millisecond)

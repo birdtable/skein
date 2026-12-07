@@ -110,11 +110,6 @@ launchd_test.go onlyTheFake HOME: held by #3875, #3939, #3949
 launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #3949
 launchd_test.go TestUpWatchLoadsItsLaunchdAgent AWS_PROFILE: held by #3875, #3939, #3949
 launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #3949
-launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
-launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
-launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself XPC_SERVICE_NAME: held by #3875, #3939, #3949
-launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself engineFleetVar: the Engine names its worker's fleet in the worker's environment, which underService reads as the binary does
-launchd_test.go TestTheWatchLaunchdRunsDoesNotLoadItself engineFleetVar: the Engine names its worker's fleet in the worker's environment, which underService reads as the binary does
 launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by #3875, #3939, #3949
