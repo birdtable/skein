@@ -184,7 +184,9 @@ func refusal(dec *json.Decoder, method, path string, resp *http.Response) error 
 		return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
 	case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
 		return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
-	case path == spec.EngineApplyPath && resp.StatusCode != http.StatusBadRequest:
+	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
+		// refused, so not taken: no worker, a fleet not owned, another
+		// contract, a Command it could not read
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)

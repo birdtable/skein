@@ -45,7 +45,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 			return err
 		},
-		Log: plan.LedgerLog(fl.Dirs), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
+		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
 		Queue: func(agent, why string, admitted bool) {
 			kind := spool.QueueHeld
 			if admitted {

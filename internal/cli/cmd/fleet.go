@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"errors"
-	"os"
 	"slices"
 	"time"
 
@@ -148,7 +147,7 @@ func projectLaunchers(d paths.Dirs, t *config.Tree) (spec.Launcher, error) {
 // caller is who runs this command: the agent whose session it is, or the
 // operator.
 func caller() string {
-	if a := os.Getenv("SKEIN_AGENT"); a != "" {
+	if a := agentEnv(); a != "" {
 		return a
 	}
 	return formation.Operator
