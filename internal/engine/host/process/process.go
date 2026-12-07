@@ -37,6 +37,9 @@ type Config struct {
 	// List keeps the fleets owned, so a new process owns them again: Own
 	// puts a fleet on it and LetGo takes it off. nil keeps none.
 	List spec.FleetList
+	// Traces reads what the engine leaves in Folder, for the read of its log;
+	// nil reads none.
+	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
 	// fleets it owns. An empty Program runs no worker.
@@ -75,6 +78,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
+	fl.traces = c.Traces
 	if c.Databases != nil {
 		m, merr := c.Databases.Machine(ctx)
 		if merr != nil {

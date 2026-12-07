@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,7 +42,7 @@ func (t Traces) LastUp() (time.Time, error) {
 }
 
 // LogTail is the log's last n lines that are not blank, from its last
-// logTailBytes.
+// logTailBytes, secrets redacted.
 func (t Traces) LogTail(n int) (lines []string, err error) {
 	f, err := os.Open(filepath.Join(t.Dir, spec.EngineLogFile))
 	switch {
@@ -66,7 +67,7 @@ func (t Traces) LogTail(n int) (lines []string, err error) {
 	}
 	for _, l := range all {
 		if strings.TrimSpace(l) != "" {
-			lines = append(lines, l)
+			lines = append(lines, redact.Shapes().String(l))
 		}
 	}
 	return lines[max(len(lines)-n, 0):], nil

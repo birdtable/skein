@@ -84,6 +84,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	ledgerRoutes(mux, k)
 	exportRoute(mux, k)
 	backupRoute(mux, k)
+	logRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	commandRoutes(mux, k, c)

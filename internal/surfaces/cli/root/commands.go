@@ -1054,6 +1054,14 @@ func engineCmd() *cobra.Command {
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	c.AddCommand(engineVerb(names.Stop, "Stop the Engine, which then stays stopped until it is started", "Stop the Engine", cmd.EngineStop))
 	c.AddCommand(engineVerb(names.Restart, "Stop the Engine and start it again", "Restart the Engine", cmd.EngineRestart))
+	c.AddCommand(&cobra.Command{
+		Use:   names.Log,
+		Short: "Print the last lines of the Engine's log",
+		Args:  cobra.NoArgs,
+		RunE: func(run *cobra.Command, _ []string) error {
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineLog(run.Context(), d) })
+		},
+	})
 	var w cmd.EngineWorkerOptions
 	worker := withApply(&cobra.Command{
 		Use:   names.Worker,
