@@ -44,7 +44,7 @@ func appendSpoolIn(state string, e spool.Event) error {
 }
 
 // grown is a confined machine with a skein-engine up on its state folder,
-// which keeps the ledger of what its runs record.
+// which a stop and a hook ask and which keeps the ledger.
 func grown(t *testing.T) (dir string, env map[string]string, run func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run = ungrown(t)
