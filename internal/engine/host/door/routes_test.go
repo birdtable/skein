@@ -126,6 +126,8 @@ func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	return nil
 }
 
+func (r *fleetRows) PutEvent(context.Context, spec.SpoolEvent, []byte) error { return nil }
+
 func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {
 	if a, ok := r.put[agent]; !ok || a.Machine != machine {
 		return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
