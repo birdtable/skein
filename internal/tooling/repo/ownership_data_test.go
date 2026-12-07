@@ -8,8 +8,8 @@ import (
 	"testing"
 )
 
-// ownershipUIColumns are the deliverables that hold only C.
-var ownershipUIColumns = map[string]bool{"Web UI": true, "Desktop client": true, "Phone": true}
+// ownershipUIColumns are the apps that hold only C.
+var ownershipUIColumns = map[string]bool{"Skein Web": true}
 
 var ownershipDomain = regexp.MustCompile(`^D([1-9]|[12][0-9]|30) \S`)
 
@@ -78,8 +78,8 @@ func TestOwnershipParses(t *testing.T) {
 	for _, f := range bad {
 		t.Error(f)
 	}
-	if len(m.columns) != 11 {
-		t.Errorf("%d deliverable columns, the matrix has 11", len(m.columns))
+	if len(m.columns) != 3 {
+		t.Errorf("%d app columns, the matrix has 3", len(m.columns))
 	}
 	if len(m.order) != 27 {
 		t.Errorf("%d domain rows, the matrix has 27", len(m.order))
@@ -87,7 +87,7 @@ func TestOwnershipParses(t *testing.T) {
 }
 
 func TestOwnershipParserRefuses(t *testing.T) {
-	head := "domain\tCLI\tWeb UI\n"
+	head := "domain\tSkein CLI\tSkein Web\n"
 	for name, text := range map[string]string{
 		"a cell outside O, E, C":      head + "D1 roster\tX\tC\n",
 		"a domain row without a cell": head + "D1 roster\tO\n",
