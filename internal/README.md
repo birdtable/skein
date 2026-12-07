@@ -22,7 +22,10 @@ If you're looking for something, start here.
                  logins/, what a roster needs of the machine's logins, each as one finding
                  doctor prints and the plan blocks with, its readings handed in (G-603)
                  host/, the machine's own faults that take the controls down with them: a
-                 failing user lookup and a launchd that does not answer (#3606)
+                 failing user lookup and a launchd that does not answer (#3606);
+                 agentrows/, the Engine's worker's agent_state rows: each round, what moved
+                 sent whole and a running agent's sign of life once a minute, to the socket
+                 through spec.EngineRows, keeping only what it last sent
     facts/       the architecture design's L2: the stores of what happened, each the one place its file
                  is read and written (below)
     formation/   skein.toml: parse it, and check every field and the tree
@@ -47,7 +50,9 @@ If you're looking for something, start here.
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
-                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
+                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
                  puts and reads a fleet's Orchestrator, queue and timers rows through it
@@ -168,6 +173,14 @@ same session.
     adapters/daylog/   the watch's day log (#3527): --log's file through timberjack, its one
                  importer, a new file at midnight and seven kept, and Streams, which sends the
                  process's stdout and stderr to it; cmd/skein wires it in as cmd.WatchLog
+    adapters/engineclient/   spec.EngineDoor and spec.EngineRows: a client of skein-engine's socket,
+                 one request a call (Up, Own, LetGo, Await, the wait after a start,
+                 PutAgentState and SeeAgent), each carrying the contract version, dialed
+                 through its LocalDialer port (dial.go): a socket nothing listens on is
+                 spec.ErrEngineDown, a permission refused or the context's end is not.
+                 cmd/skein wires it in, through edges' WrapEngineDoor and WrapEngineRows, as
+                 cmd.EngineDoor, which a person's up, start and stop --all ask, and
+                 cmd.EngineRows, which the Engine's worker sends its rows through
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
@@ -184,8 +197,10 @@ same session.
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: open the
                  machine's database and the door, say where it listens, answer until stopped,
-                 close every database, and Fleets, the Keeper, in memory, a fleet owned with
-                 its database open (Databases, which the program hands in from engine/store)
+                 close every database, and Fleets, the Keeper, a fleet owned with its
+                 database open (Databases, which the program hands in from engine/store) and
+                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
+                 new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests
