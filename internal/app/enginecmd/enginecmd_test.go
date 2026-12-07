@@ -34,9 +34,9 @@ func (d *door) Applied(_ context.Context, _ string, wait time.Duration) (spec.En
 
 func notYet(int) (spec.EngineApplied, bool, error) { return spec.EngineApplied{}, false, nil }
 
-// A Command is the command's own round again only where nothing can have
-// been taken: the Engine down, or its refusal, and there the command keeps
-// its round lock; otherwise it lets the lock go once. A Command sent whose answer
+// A Command is the command's own round again only with the Engine down. Its
+// refusal and its worker's decline are untaken, never a round; at a refusal
+// the command keeps its round lock; otherwise it lets the lock go once. A Command sent whose answer
 // failed, an Engine gone while it is waited on, and one never answered by
 // the bound are not answered, never a second apply; a done one is its
 // answer.
@@ -53,8 +53,11 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		err    bool
 		polls  int
 	}{
-		"down":            {take: spec.ErrEngineDown, want: NoWorker},
-		"refused":         {take: spec.ErrEngineNoWorker, want: NoWorker},
+		"down":    {take: spec.ErrEngineDown, want: NoWorker, err: true},
+		"refused": {take: spec.ErrEngineNoWorker, want: Untaken, err: true},
+		"declined": {answer: func(int) (spec.EngineApplied, bool, error) {
+			return spec.EngineApplied{Declined: "another home"}, true, nil
+		}, want: Untaken, err: true, polls: 1},
 		"sent then error": {take: gone, want: NotAnswered, err: true},
 		"gone while waited on": {answer: func(n int) (spec.EngineApplied, bool, error) {
 			if n == 2 {
@@ -78,7 +81,10 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		if got != tc.want || (err != nil) != tc.err || d.applied != tc.polls {
 			t.Errorf("%s: %v %v after %d polls, want %v, an error %v, %d polls", name, got, err, d.applied, tc.want, tc.err, tc.polls)
 		}
-		if wantLet := map[bool]int{true: 0, false: 1}[got == NoWorker]; let != wantLet {
+		if got == Untaken && !errors.Is(err, ErrUntaken) {
+			t.Errorf("%s: %v does not say nothing was done", name, err)
+		}
+		if wantLet := map[bool]int{true: 0, false: 1}[tc.take != nil && got != NotAnswered]; let != wantLet {
 			t.Errorf("%s: the round lock was let go %d times, want %d", name, let, wantLet)
 		}
 	}
@@ -194,5 +200,36 @@ func TestTheWorkerAnswersEachCommandItTakes(t *testing.T) {
 	}
 	if len(said) != 1 {
 		t.Errorf("said %q, want the one refusal", said)
+	}
+}
+
+// A worker on call takes and answers its Commands as a fleet's worker
+// does, and returns of itself at the first wait that ends with none: a
+// Command after that is left for the next worker, never taken.
+//
+// What it costs when this fails: a worker on call that never ends, which
+// is a watch nobody asked for, or one that ends with a Command untaken.
+func TestAWorkerOnCallEndsOnceNoCommandWaits(t *testing.T) {
+	t.Parallel()
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	c := &commands{end: cancel, answers: []func() (spec.EngineCommand, bool, error){
+		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, errors.New("refused") },
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c7", Command: "start"}, true, nil
+		},
+		func() (spec.EngineCommand, bool, error) { return spec.EngineCommand{}, false, nil },
+		func() (spec.EngineCommand, bool, error) {
+			return spec.EngineCommand{ID: "c8", Command: "park"}, true, nil
+		},
+	}}
+	Answer(ctx, c, "tidy", func(_ context.Context, m spec.EngineCommand) spec.EngineApplied {
+		return spec.EngineApplied{Replan: []string{m.Command}}
+	}, time.Millisecond, func(string, ...any) {})
+	if len(c.done) != 1 || c.done[0].ID != "c7" {
+		t.Errorf("answered %+v, want c7's alone", c.done)
+	}
+	if len(c.answers) != 1 || ctx.Err() != nil {
+		t.Errorf("%d of its asks left, the test's end %v: want it to return of itself before c8", len(c.answers), ctx.Err())
 	}
 }

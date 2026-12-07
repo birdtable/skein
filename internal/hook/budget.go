@@ -59,21 +59,25 @@ func Run(runtime, event, guard string, d Deps) int {
 	defer cancel()
 	d.Ctx = ctx
 	done := make(chan int, 1)
+	asked := asks(event, guard, d)
 	go func() {
-		own := d
-		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
-			own = d.sendsRows() // before askEngine, whose ids a row takes
-		}
-		if code, answered := askEngine(runtime, event, guard, &own); answered {
-			done <- code
+		if asked {
+			done <- askEngine(runtime, event, guard, d)
 			return
 		}
-		done <- run(runtime, event, guard, own)
+		mine := d
+		if event != EvSessionStart { // a start never asks the Engine: its brief has the tightest budget
+			mine = d.sendsRows()
+		}
+		done <- run(runtime, event, guard, mine)
 	}()
 	select {
 	case code := <-done:
 		return code
 	case <-ctx.Done():
+	}
+	if asked {
+		return unanswered(event, late(time.Duration(budget)*time.Second-margin), d)
 	}
 	if event == EvPreToolUse && guard != "" {
 		return refuse(d, fmt.Sprintf("skein: the %s guard could not finish in %d s, so it refuses", guard, budget))

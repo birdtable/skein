@@ -14,7 +14,8 @@ import (
 	"path/filepath"
 	"sort"
 
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Signatures are home's and each served project's, as they stand now.
@@ -87,7 +88,7 @@ func stamp(h hash.Hash, path string) {
 // seconds per open page: the registry and every roster in it are read
 // again only when a stat says one of them, or the state folder, changed
 // since the last read.
-func (r *Reader) servedNow() ([]registry.Project, error) {
+func (r *Reader) servedNow() ([]spec.OpenedProject[*formation.Formation], error) {
 	r.mu.Lock()
 	last, lastKey := r.served0, r.servedKey
 	r.mu.Unlock()
@@ -104,16 +105,16 @@ func (r *Reader) servedNow() ([]registry.Project, error) {
 
 // servedRead is one read of the served projects.
 type servedRead struct {
-	projects []registry.Project
+	projects []spec.OpenedProject[*formation.Formation]
 	err      error
 }
 
 // servedStamp is the stat of what a read of the served projects reads:
 // the registry, the state folder's projects and their spools, and each
 // project's roster.
-func (r *Reader) servedStamp(projects []registry.Project) string {
+func (r *Reader) servedStamp(projects []spec.OpenedProject[*formation.Formation]) string {
 	h := sha256.New()
-	stamp(h, filepath.Join(r.cfg.Dirs.State, registry.FileName))
+	stamp(h, filepath.Join(r.cfg.Dirs.State, spec.ProjectsFileName))
 	entries, err := os.ReadDir(r.cfg.Dirs.State)
 	if err != nil {
 		_, _ = fmt.Fprintf(h, "state:%v;", err)

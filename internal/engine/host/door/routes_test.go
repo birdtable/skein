@@ -25,13 +25,30 @@ import (
 // rows are rows; any other fleet is not owned. The fleet tidy has a ledger
 // to write and none to read yet.
 type keeper struct {
-	owned []spec.EngineFleet
-	fail  error
-	calls int
-	rows  fleetRows
+	owned  []spec.EngineFleet
+	fail   error
+	calls  int
+	rows   fleetRows
+	onCall []spec.Fleet // each fleet put on call, in order
 	// opened is each fleet opened by name to write, made where it had no
 	// database.
 	opened []string
+}
+
+// OnCall puts the fleet on call, as Fleets does: refused with fail when set,
+// and where the fleet is owned with another file.
+func (k *keeper) OnCall(name, file string, env map[string]string) error {
+	k.calls++
+	if k.fail != nil {
+		return k.fail
+	}
+	for _, o := range k.owned {
+		if o.Name == name && o.File != file {
+			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
+		}
+	}
+	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, Env: env, OnCall: true})
+	return nil
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
@@ -294,4 +311,15 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 			t.Errorf("%v: %d %s, want %d", tc.fail, code, body, tc.status)
 		}
 	}
+}
+
+func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+	}
+	return nil
 }

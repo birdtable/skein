@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - `skein plan` and `skein doctor` warn when machine.toml sets `[notify] ntfy` and skein.toml has no `[[notify.route]]`, since nothing is sent to that channel until a route names it.
+time: 2026-12-07T15:05:00.000000+00:00

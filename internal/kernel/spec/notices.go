@@ -2,8 +2,9 @@ package spec
 
 // The Notices slot: the fleet's notice rows, the one memory of what a
 // person was told. One row is one notice, keyed by the ask it is about,
-// its escalation step and its channel, so a second row for the same three
-// is refused and an ask is told once on each channel at each step.
+// its escalation step, its channel and who it tells, so a second row for
+// the same four is refused and an ask is told once to each person on each
+// channel at each step.
 // Interface only.
 
 import (
@@ -49,17 +50,17 @@ type Notice struct {
 	Err      string
 }
 
-// ErrNoticeExists is a second row for an ask, step and channel.
-var ErrNoticeExists = errors.New("the ask has a notice on this channel at this step already")
+// ErrNoticeExists is a second row for an ask, step, channel and recipient.
+var ErrNoticeExists = errors.New("the ask has a notice to this recipient on this channel at this step already")
 
 // Notices keeps the notice rows of a fleet.
 type Notices interface { //nolint:iface // a port: adapters/notice/fake fills it and domain/notice calls it, outside spec
-	// Add adds n, refusing with ErrNoticeExists a row whose project, ask,
-	// step and channel another row has.
-	Add(ctx context.Context, n Notice) error
-	// Put writes n over the row with its key: its state, times, attempts
+	// AddNotice adds n, refusing with ErrNoticeExists a row whose project, ask,
+	// step, channel and recipient another row has.
+	AddNotice(ctx context.Context, n Notice) error
+	// PutNotice writes n over the row with its key: its state, times, attempts
 	// and failure.
-	Put(ctx context.Context, n Notice) error
-	// Open is every row of project that is not closed.
-	Open(ctx context.Context, project string) ([]Notice, error)
+	PutNotice(ctx context.Context, n Notice) error
+	// OpenNotices is every row of project that is not closed.
+	OpenNotices(ctx context.Context, project string) ([]Notice, error)
 }

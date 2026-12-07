@@ -54,7 +54,6 @@ require (
 	github.com/spf13/cobra v1.10.2
 	github.com/spf13/pflag v1.0.9
 	github.com/tmaxmax/go-sse v0.12.0
-	github.com/transparency-dev/merkle v0.0.2
 	github.com/unrolled/secure v1.18.0
 	github.com/zalando/go-keyring v0.2.8
 	go.opentelemetry.io/proto/otlp v1.11.0

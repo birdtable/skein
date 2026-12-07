@@ -10,6 +10,7 @@ package main
 // holds it and names the ones not wrapped, each with its reason.
 
 import (
+	"context"
 	"os"
 
 	"github.com/birdtable/skein/internal/app/edges"
@@ -41,7 +42,9 @@ func main() {
 	}
 	redact.Use(rules)
 	os.Args = asShim(os.Args) // started as the forge program's shim (wire_shim.go)
-	os.Exit(root.Execute(version, commit))
+	code := root.Execute(version, commit)
+	machineRecord.Flush(context.Background())
+	os.Exit(code)
 }
 
 // wireLaunchers registers each launcher own holds into spec.Wired, its

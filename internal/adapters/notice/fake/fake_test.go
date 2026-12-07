@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // Rounds racing to add one ask's row add it once, as the database's primary
@@ -15,6 +16,12 @@ import (
 //
 // What it costs when this fails: the fake lets a second row through that
 // the database would refuse, and the decision's once is proved on nothing.
+// The fake keeps the contract the fleet's database keeps.
+func TestTheFakeKeepsTheNoticesContract(t *testing.T) {
+	t.Parallel()
+	contract.Notices(t, func(*testing.T) spec.Notices { return New() })
+}
+
 func TestOneRowPerKeyUnderRacingAdds(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
@@ -25,7 +32,7 @@ func TestOneRowPerKeyUnderRacingAdds(t *testing.T) {
 	added, refused := 0, 0
 	for range 8 {
 		wg.Go(func() {
-			err := s.Add(ctx, n)
+			err := s.AddNotice(ctx, n)
 			mu.Lock()
 			defer mu.Unlock()
 			switch {
@@ -40,17 +47,17 @@ func TestOneRowPerKeyUnderRacingAdds(t *testing.T) {
 	if added != 1 || refused != 7 {
 		t.Fatalf("added %d, refused %d", added, refused)
 	}
-	if err := s.Put(ctx, spec.Notice{Project: "acme", Ask: "other", Step: 1, Channel: "push"}); err == nil {
+	if err := s.PutNotice(ctx, spec.Notice{Project: "acme", Ask: "other", Step: 1, Channel: "push"}); err == nil {
 		t.Error("Put of a row that is not there was taken")
 	}
-	if err := s.Add(ctx, spec.Notice{Project: "tidy", Ask: n.Ask, Step: 1, Channel: "push"}); err != nil {
+	if err := s.AddNotice(ctx, spec.Notice{Project: "tidy", Ask: n.Ask, Step: 1, Channel: "push"}); err != nil {
 		t.Fatal(err)
 	}
 	n.State = spec.NoticeClosed
-	if err := s.Put(ctx, n); err != nil {
+	if err := s.PutNotice(ctx, n); err != nil {
 		t.Fatal(err)
 	}
-	if open, _ := s.Open(ctx, "acme"); len(open) != 0 {
+	if open, _ := s.OpenNotices(ctx, "acme"); len(open) != 0 {
 		t.Errorf("open: %+v", open)
 	}
 	if all := s.All(); len(all) != 2 || all[0].Project != "acme" {
