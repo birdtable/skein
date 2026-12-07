@@ -10,6 +10,7 @@ package door
 // caller was told was not done.
 
 import (
+	"cmp"
 	"crypto/rand"
 	"errors"
 	"fmt"
@@ -34,7 +35,7 @@ const (
 	workerGone = spec.EngineWaitMost + 25*time.Second
 	// holdFor is how long a Command, and what was done with it, is held for a
 	// caller that does not come back for it.
-	holdFor = 15 * time.Minute
+	holdFor = spec.EngineCommandHeld
 )
 
 // The Command call's refusals: an answer for a Command the engine never
@@ -82,7 +83,7 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 			refuse(w, http.StatusBadRequest, errors.New("a Command names its command and the digest of its plan"))
 			return
 		}
-		id, err := c.take(m, owns(k, m.Fleet))
+		id, err := c.take(m, owns(k, m.Fleet, m.File))
 		if err != nil {
 			refuse(w, http.StatusConflict, err)
 			return
@@ -125,10 +126,10 @@ func commandRoutes(mux *http.ServeMux, k Keeper, c *commands) {
 	})
 }
 
-// owns is whether k owns fleet.
-func owns(k Keeper, fleet string) bool {
+// owns is whether k owns fleet, with the roster file, where one is named.
+func owns(k Keeper, fleet, file string) bool {
 	for _, f := range k.Owned() {
-		if f.Name == fleet {
+		if f.Name == fleet && (file == "" || f.File == file) {
 			return true
 		}
 	}
@@ -148,7 +149,7 @@ func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
 	case m.Fleet == "":
 		return "", fmt.Errorf("%w: this engine applies no machine Command", spec.ErrEngineNoWorker)
 	case !owned:
-		return "", fmt.Errorf("%w: it does not own %s", spec.ErrEngineNoWorker, m.Fleet)
+		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
 	case c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}

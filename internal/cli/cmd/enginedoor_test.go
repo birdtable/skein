@@ -21,13 +21,19 @@ type fakeDoor struct {
 	own, letGo  []string
 	ownErr, err error
 	// sent is each Command handed to it; applied, where set, is what its
-	// worker did with one, and with none set it has no worker.
-	sent    []spec.EngineCommand
-	applied func(spec.EngineCommand) (spec.EngineApplied, bool)
+	// worker did with one, and with none set it has no worker; applyErr is
+	// a Command sent whose answer failed.
+	sent     []spec.EngineCommand
+	applied  func(spec.EngineCommand) (spec.EngineApplied, bool)
+	applyErr error
 }
 
 func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
-	if f.applied == nil {
+	switch {
+	case f.applyErr != nil:
+		f.sent = append(f.sent, c)
+		return spec.EngineQueued{}, f.applyErr
+	case f.applied == nil:
 		return spec.EngineQueued{}, spec.ErrEngineNoWorker
 	}
 	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)

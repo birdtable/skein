@@ -91,7 +91,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 // watch's round and a person's apply take turns, a wait said.
 // nil when it could not be taken, said, and the apply goes on alone.
 func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	return loop.Lock(ctx, d, project, con.Info, ui.Warn)
+	return keptRound(loop.Lock(ctx, d, project, con.Info, ui.Warn))
 }
 
 // eachInARound is try holding the project's round lock for each attempt,
@@ -102,7 +102,7 @@ func eachInARound(d paths.Dirs, project string, try func(context.Context) (bool,
 		return try
 	}
 	return func(ctx context.Context) (bool, string, error) {
-		defer oneRound(ctx, d, project).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer releaseRound(oneRound(ctx, d, project)) //nolint:errcheck // the lock goes with the process anyway
 		return try(ctx)
 	}
 }

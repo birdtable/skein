@@ -3,6 +3,7 @@ package engineclient
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -40,8 +41,8 @@ func commandClient(t *testing.T) Client {
 // A command's Command reaches the worker of its fleet whole, its caller
 // with it, and the command reads what the worker did, not done until the
 // worker says; with no worker asking, or a fleet the engine does not own,
-// the Command is spec.ErrEngineNoWorker, and a Command with no plan is
-// refused in the engine's words, never as no worker.
+// the Command is spec.ErrEngineNoWorker, and so is a Command with no plan,
+// refused in the engine's words: a refusal is a Command not taken.
 //
 // What it costs when this fails: a command that waits on a fleet nothing
 // applies, or one that runs its own round over an apply the worker made.
@@ -64,8 +65,8 @@ func TestACommandReachesTheWorkerAndComesBackDone(t *testing.T) {
 			t.Errorf("%s: %v, want no worker", name, err)
 		}
 	}
-	if _, err := c.Apply(ctx, spec.EngineCommand{Fleet: "acme", Command: "start"}); err == nil || errors.Is(err, spec.ErrEngineNoWorker) {
-		t.Errorf("a Command with no plan: %v, want the engine's refusal", err)
+	if _, err := c.Apply(ctx, spec.EngineCommand{Fleet: "acme", Command: "start"}); !errors.Is(err, spec.ErrEngineNoWorker) || !strings.Contains(err.Error(), "digest of its plan") {
+		t.Errorf("a Command with no plan: %v, want not taken, in the engine's words", err)
 	}
 	q, err := c.Apply(ctx, cmd)
 	if err != nil || q.ID == "" {
