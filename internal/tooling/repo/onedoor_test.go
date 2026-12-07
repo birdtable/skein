@@ -14,7 +14,8 @@ import (
 
 // The Engine is the one door on a machine: no command a person runs serves
 // anything from its own process. Every call that listens or serves, read
-// in every production file, is in the place that serves for the Engine:
+// in every file of the program (internal/tooling, which only tests use, is
+// not), is in the place that serves for the Engine:
 //   - the Engine's socket: door.Open, in the Engine's process, which only
 //     skein-engine imports;
 //   - Skein Web: view.Serve in serveWeb, which only engine web (the
@@ -33,6 +34,9 @@ func TestOnlyTheEngineServes(t *testing.T) {
 	var bad []string
 	const engine = "github.com/birdtable/skein/internal/engine/host/process"
 	for _, rel := range filesIn(t, goSource) {
+		if strings.HasPrefix(rel, "internal/tooling/") { // what only tests use, outside the program: a helper may find a free port
+			continue
+		}
 		src := repoTree(t)[rel].Data
 		bad = append(bad, servesOutsideTheEngine(t, rel, src)...)
 		f, err := parser.ParseFile(token.NewFileSet(), rel, src, parser.ImportsOnly)
