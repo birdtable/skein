@@ -42,7 +42,7 @@ func (p *project) hooksAt(at time.Time) (map[string]*state.HookReading, error) {
 		agents = append(agents, ag.a.Name)
 	}
 	dir := filepath.Join(p.w.r.cfg.Dirs.State, p.f.Project, "events")
-	hooks, err := observe.HooksAt(p.w.ctx, p.w.r.cfg.Hooks, []string{dir}, observe.AtQuery{Project: p.f.Project, Agents: agents, From: from, At: at})
+	hooks, err := observe.HooksAt(p.w.ctx, p.w.hookIndex(p.f.Project), []string{dir}, observe.AtQuery{Project: p.f.Project, Agents: agents, From: from, At: at})
 	p.past = pastHooks{at: at, read: true, hooks: hooks, err: err}
 	return hooks, err
 }

@@ -30,4 +30,7 @@ func TestAnEventNeedsNoOwnedFleet(t *testing.T) {
 	if code, body := call(t, h, http.MethodPost, spec.EngineEventsOfKindPath, head(`"project":"tidy","kind":"Stop"`)); code != http.StatusOK || !strings.Contains(body, `"events":[]`) {
 		t.Errorf("the events of a fleet with no database: %d %s, want 200 and an empty list", code, body)
 	}
+	if code, body := call(t, h, http.MethodPost, spec.EngineLastHooksPath, head(`"project":"tidy"`)); code != http.StatusOK || !strings.Contains(body, `"hooks":[]`) {
+		t.Errorf("the last hook events of a fleet with no database: %d %s, want 200 and an empty list", code, body)
+	}
 }

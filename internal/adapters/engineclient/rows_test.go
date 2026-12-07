@@ -150,6 +150,11 @@ func (k *rowsKeeper) EventsOfKind(_ context.Context, project, kind string, from,
 		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, nil
 }
 
+// LastHooks echoes what was asked in the row it answers with.
+func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
+}
+
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()
