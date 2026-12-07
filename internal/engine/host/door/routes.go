@@ -10,7 +10,9 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"strconv"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -88,7 +90,7 @@ func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
 		return false
 	}
 	if *contract != spec.ContractVersion {
-		refuse(w, http.StatusConflict, fmt.Errorf("this engine speaks contract %d, and the request is contract %d", spec.ContractVersion, *contract))
+		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.ContractVersion))))
 		return false
 	}
 	return true

@@ -31,10 +31,12 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // name is the program's name, as a person types it.
-const name = "skein-engine"
+const name = spec.EngineProgram
 
 // busy is the code of a start refused because another skein-engine runs
 // for this user: skein's busy, another run holds what this one needs.
