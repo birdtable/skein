@@ -80,6 +80,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		}
 		defer func() { err = errors.Join(err, m.Close()) }()
 		fl.sends = m
+		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
 		fl.machine = m
 		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }

@@ -2,7 +2,7 @@ package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
 // Engine's worker sends its fleet's rows, as status reads them, and as a
-// person's backup asks it, each request recorded.
+// person's backup and export ask it, each request recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
@@ -38,6 +38,13 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.EngineBackups = func(state string) spec.EngineBackups {
 		w, err := edges.WrapEngineBackups(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+		if err != nil {
+			panic(err) // registered above, the same row: Register takes it again
+		}
+		return w
+	}
+	cmd.EngineExports = func(state string) spec.EngineExports {
+		w, err := edges.WrapEngineExports(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 		if err != nil {
 			panic(err) // registered above, the same row: Register takes it again
 		}

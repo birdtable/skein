@@ -54,6 +54,7 @@ var (
 	Verify   = "verify"   //nolint:gochecknoglobals // a fleet's ledger, as the Engine keeps it, checked chain by chain
 	Backup   = "backup"   //nolint:gochecknoglobals // hidden while the Engine is: its databases backed up
 	Forge    = "forge"    //nolint:gochecknoglobals // hidden: the forge program's shim on an agent's PATH, which counts each call (#3586)
+	Export   = "export"   //nolint:gochecknoglobals // hidden while the Engine is: a fleet's database written to Parquet
 	Engine   = "engine"   //nolint:gochecknoglobals // hidden for now: the Engine, one per user, which the login unit runs as engine run
 	Serve    = "run"      //nolint:gochecknoglobals // engine run: the Engine in the foreground, as its login unit runs it
 	Worker   = "worker"   //nolint:gochecknoglobals // engine worker: one fleet's rounds, as the Engine runs them in a process of its own
@@ -68,7 +69,7 @@ func byKey() map[string]string {
 		"status": Status, "ps": PS, "usage": Usage, "view": View, "tui": TUI, "check": Check,
 		"doctor": Doctor, "projects": Projects, "hook": Hook, "version": Version, "config": Config, "add": Add, "report": Report, "proven": Proven,
 		"team": Team, "adopt": Adopt, "remove": Remove, "rename": Rename, "prune": Prune, "job": Job, "forge": Forge,
-		"engine": Engine, "verify": Verify, "backup": Backup,
+		"engine": Engine, "verify": Verify, "backup": Backup, "export": Export,
 	}
 }
 
