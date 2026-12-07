@@ -11,7 +11,9 @@ import (
 // engine stop --park-first parks each agent idle at its prompt before the
 // Engine stops, and a dry run names the park and does neither; an agent
 // mid turn or waiting on a person is named, and nothing is parked or
-// stopped. Without the flag the stop parks nothing.
+// stopped. The parks are listed above the stop, the order they come in.
+// Without the flag the stop parks nothing, and with the Engine down a
+// stop that asked to park first says it parked nothing.
 //
 // What it costs when this fails: a person who asked for the agents to be
 // put away first finds them closed mid turn, or the Engine stopped with
@@ -20,6 +22,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 	for _, c := range []struct { //nolint:paralleltest // serial, as the test: each case swaps EngineDoor and the dry run
 		name, state  string
 		park, dry    bool
+		down         bool
 		code, closes int
 		stops        int
 		say          string
@@ -29,6 +32,7 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 		{name: "busy", state: "busy", park: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is working, not idle at its prompt"},
 		{name: "waiting, dry", state: "waiting", park: true, dry: true, code: ending.Code(ending.Refused), say: "the Engine was not stopped, and no agent was parked: builder is left running: it is waiting"},
 		{name: "idle, no flag", state: "idle", stops: 1, say: "the Engine is stopped"},
+		{name: "idle, Engine down", state: "idle", park: true, down: true, say: "the Engine is not running, so no agent was parked"},
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			p := newProject(t, parkRoster)
@@ -37,6 +41,9 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			p.session(t, map[string]string{"builder": c.state})
 			noGates(t)
 			door := stopDoor(spec.EngineFleet{Name: "acme", File: p.file})
+			if c.down {
+				door.upAt = 0
+			}
 			engineHere(t, door, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}})
 			dryRun(t, c.dry)
 			out, code := capture(t, func() int { return engineStop(t.Context(), envDirs(t), "", false, c.park) })
@@ -46,8 +53,9 @@ func TestEngineStopParkFirstParksEachIdleAgentOrStopsNothing(t *testing.T) { //n
 			if _, held := heldParked(t); held != (c.closes == 1) {
 				t.Errorf("held parked %v after %d closes", held, p.closes())
 			}
-			if c.dry && c.code == 0 && !strings.Contains(out, "skein engine stop --park-first --apply") {
-				t.Errorf("the dry run's line does not park first:\n%s", out)
+			if c.dry && c.code == 0 && (!strings.Contains(out, "skein engine stop --park-first --apply") ||
+				strings.Index(out, "park       builder") > strings.Index(out, "stop       the Engine")) {
+				t.Errorf("the dry run's line does not park first, or lists the park below the stop:\n%s", out)
 			}
 		})
 	}

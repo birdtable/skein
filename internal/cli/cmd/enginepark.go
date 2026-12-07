@@ -16,8 +16,8 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// parkFirst, where park, parks the running agents of fleets, as the plan
-// says them, before a stop: 0 once each is parked, or on a dry run once
+// parkFirst, where park, parks the running agents of fleets, listed
+// above the stop as they come before it: 0 once each is parked, or on a dry run once
 // each could be, and 0 without park; otherwise what was refused has been
 // said, and nothing was stopped.
 func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
@@ -70,4 +70,13 @@ func engineStopLine(again, park bool) string {
 		return names.Expand(names.Tool + " engine {stop} --park-first --apply")
 	}
 	return names.Expand(names.Tool + " engine {stop} --apply")
+}
+
+// noneParked is what a stop that asked to park first adds where the Engine
+// is not running: it stops nothing, and so it parks nothing.
+func noneParked(park bool) string {
+	if park {
+		return ", so no agent was parked"
+	}
+	return ""
 }

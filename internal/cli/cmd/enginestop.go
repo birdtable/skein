@@ -57,7 +57,7 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 	case errors.Is(err, spec.ErrEngineDown) && again:
 		return engineStart(ctx, d, who)
 	case errors.Is(err, spec.ErrEngineDown):
-		return ui.End(ui.Done("the Engine is not running"))
+		return ui.End(ui.Done("the Engine is not running" + noneParked(park)))
 	case err != nil:
 		return ending.As(ending.Failed, ui.Die("the Engine could not be read: %v", err))
 	}
@@ -68,14 +68,14 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool)
 			return code
 		}
 	}
+	if code := parkFirst(ctx, park, owned.Fleets); code != 0 {
+		return code
+	}
 	con.Change("%s the Engine", verb)
 	for _, f := range owned.Fleets {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
 	con.Info("%s", con.Note(agentsRunOn))
-	if code := parkFirst(ctx, park, owned.Fleets); code != 0 {
-		return code
-	}
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
 	}
