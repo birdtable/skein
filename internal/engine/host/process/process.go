@@ -45,6 +45,10 @@ type Config struct {
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Decide answers a hook's question; nil answers none, so each hook
+	// answers itself. Machine is the name its records give this machine.
+	Decide  Decide
+	Machine string
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, and each scheduled backup that failed.
@@ -75,6 +79,7 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
+	fl.decide, fl.host = c.Decide, c.Machine
 	if c.Databases != nil {
 		m, merr := c.Databases.Machine(ctx)
 		if merr != nil {

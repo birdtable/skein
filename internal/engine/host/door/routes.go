@@ -52,8 +52,9 @@ type Keeper interface {
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
 // FleetsPath, POST OwnPath and LetGoPath, the writes and the read of a
-// fleet's rows (rows.go, kept.go), the count of a send (kept.go) and the
-// Command call (commands.go). Any other call is refused.
+// fleet's rows (rows.go, kept.go), the count of a send (kept.go), the
+// Command call (commands.go) and a hook's question (hookask.go). Any other
+// call is refused.
 func Handler(k Keeper) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
@@ -81,6 +82,7 @@ func Handler(k Keeper) http.Handler {
 	exportRoute(mux, k)
 	backupRoute(mux, k)
 	commandRoutes(mux, k, newCommands(time.Now))
+	hookRoute(mux, k)
 	return mux
 }
 
@@ -88,7 +90,12 @@ func Handler(k Keeper) http.Handler {
 // holds its contract, read into contract, to the engine's. A body it can't
 // take is refused here, and read is false.
 func read(w http.ResponseWriter, r *http.Request, m any, contract *int) bool {
-	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxBody))
+	return readUpTo(w, r, maxBody, m, contract)
+}
+
+// readUpTo is read of a body that may hold limit bytes.
+func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contract *int) bool {
+	dec := json.NewDecoder(http.MaxBytesReader(w, r.Body, limit))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(m); err != nil {
 		refuse(w, http.StatusBadRequest, fmt.Errorf("the request is not the message %s takes: %w", r.URL.Path, err))

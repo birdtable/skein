@@ -8,7 +8,8 @@
 // which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. Its databases are DuckDB's, so a build without cgo refuses to
+// again. A hook of an owned fleet may put a guard's question to it, which it
+// answers and records. Its databases are DuckDB's, so a build without cgo refuses to
 // start. A release carries it beside skein, built with cgo on each system's
 // own runner (task release-engine); nothing stamps it with the release's
 // version.
@@ -28,6 +29,7 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -94,6 +96,8 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
+		Decide:    decide(d),
+		Machine:   spool.LocalMachine(),
 	}
 	switch err := process.Run(ctx, c); {
 	case errors.Is(err, process.ErrRunning):
