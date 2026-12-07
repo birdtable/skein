@@ -2,10 +2,9 @@ package main
 
 // The watch's host: the machine's service manager, through
 // go-proc/service, each call to it recorded, whether the Engine's program
-// its unit runs is there, and its start where no service runs it.
+// its unit runs is there.
 
 import (
-	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
@@ -19,5 +18,4 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.Service = s
 	cmd.Runnable = machine.Runnable
-	cmd.RunEngine = proc.StartEngine
 }
