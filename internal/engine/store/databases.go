@@ -21,7 +21,8 @@ import (
 // its folder where it is missing. Each fleet's record is its own file, and
 // every table of a fleet sits in it, whichever role writes the table: a
 // store opened for one fleet holds no row of another's. It holds the
-// record's live tables of a fleet (liveTables), made where they are missing.
+// record's live tables of a fleet and the fact tables the Writer writes
+// (liveTables), made where they are missing.
 func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) {
 	p, err := d.FleetDatabase(fleet)
 	if err != nil {
@@ -59,8 +60,12 @@ func scopeOf(t record.Table) scope {
 	return machineScope
 }
 
+// written are the record's fact tables a fleet's database holds beside its
+// live tables: those the Writer has a write for.
+func written() []string { return []string{"events"} }
+
 // liveTables are the CREATE TABLE statements of the record's live tables
-// (schema/record, kind live) of sc, as schema/ddl renders them for DuckDB,
+// (schema/record, kind live) of sc, and for a fleet of written's too, as schema/ddl renders them for DuckDB,
 // each made only where it is missing: what is so now for a fleet or for the
 // machine, written over as it changes. A table that already exists is kept as it is; a column the
 // record adds later is a migration, not made here. A live table rendered
@@ -69,7 +74,8 @@ func scopeOf(t record.Table) scope {
 func liveTables(sc scope) ([]string, error) {
 	var out []string
 	for _, t := range record.Tables() {
-		if t.Kind != record.Live || scopeOf(t) != sc {
+		live := t.Kind == record.Live && scopeOf(t) == sc
+		if !live && (sc != fleetScope || !slices.Contains(written(), t.Name)) {
 			continue
 		}
 		s, err := ddl.Render(ddl.DuckDB, []record.Table{t})

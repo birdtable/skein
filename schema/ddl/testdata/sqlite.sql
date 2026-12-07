@@ -230,8 +230,9 @@ CREATE TABLE decisions (
 ) STRICT;
 
 CREATE TABLE events (
-  source_id INTEGER NOT NULL,
-  at_offset INTEGER NOT NULL,
+  id TEXT NOT NULL,
+  source_id INTEGER,
+  at_offset INTEGER,
   at INTEGER NOT NULL,
   session_id TEXT,
   step_id TEXT,
@@ -244,11 +245,21 @@ CREATE TABLE events (
   hook_name TEXT,
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
-  PRIMARY KEY (source_id, at_offset),
+  machine TEXT,
+  cwd TEXT,
+  start_id TEXT,
+  instance_of TEXT,
+  runtime TEXT,
+  runtime_version TEXT,
+  pid INTEGER,
+  pid_start TEXT,
+  data_digest TEXT,
+  data_bytes INTEGER CHECK (data_bytes >= 0),
+  PRIMARY KEY (id),
   FOREIGN KEY (run_id) REFERENCES runs (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED,
   FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED
-) STRICT, WITHOUT ROWID;
+) STRICT;
 
 CREATE TABLE failures (
   source_id INTEGER NOT NULL,
