@@ -10,6 +10,7 @@ package owners
 import (
 	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 
@@ -17,7 +18,6 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // An Owner is one project's agent as anyone on the machine reads it: the
@@ -69,7 +69,7 @@ func (b *Book) Into(listing map[string]any, hs []spec.SlotHolder) map[string]any
 type Book struct {
 	d       paths.Dirs
 	read    bool
-	entries []registry.Entry
+	files   map[string]string
 	err     error
 	rosters map[string]loaded
 }
@@ -115,14 +115,14 @@ func (b *Book) roster(project string) (*formation.Formation, error) {
 		return l.f, l.err
 	}
 	var l loaded
-	if e, ok := registry.Find(b.entries, project); !ok {
+	if file, ok := b.files[project]; !ok {
 		l.err = fmt.Errorf("no project called %s is registered on this machine", project)
 	} else {
 		// no machine level: who an agent reports to is the project's, and
 		// its agent and kind files', never the machine's
-		t, err := config.Load(config.Paths{Roster: e.File, Dirs: b.d})
+		t, err := config.Load(config.Paths{Roster: file, Dirs: b.d})
 		if err != nil {
-			l.err = fmt.Errorf("%s does not load: %w", e.File, err)
+			l.err = fmt.Errorf("%s does not load: %w", file, err)
 		} else {
 			l.f = t.Formation
 		}
@@ -131,10 +131,14 @@ func (b *Book) roster(project string) (*formation.Formation, error) {
 	return l.f, l.err
 }
 
-// registered reads the machine's registry, once.
+// registered reads the machine's registry, the one the build wired
+// (spec.ProjectRosters), once.
 func (b *Book) registered() error {
 	if !b.read {
-		b.entries, b.err = registry.Read(b.d)
+		var reg spec.ProjectRosters
+		if reg, b.err = spec.WiredProjectRosters(b.d.State); b.err == nil {
+			b.files, b.err = reg.Rosters()
+		}
 		b.read = true
 	}
 	if b.err != nil {
@@ -178,19 +182,20 @@ func (b *Book) Refusal(f *formation.Formation, name, caller string) string {
 }
 
 // declaring is every registered project but mine whose roster declares
-// name, by its owner, in the registry's order: a roster that does not load
-// is passed over, since it declares nothing that can be read.
+// name, by its owner, in the registry's order, by project name: a roster
+// that does not load is passed over, since it declares nothing that can be
+// read.
 func (b *Book) declaring(mine, name string) []Owner {
 	if b.registered() != nil {
 		return nil
 	}
 	var out []Owner
-	for _, e := range b.entries {
-		if e.Name == mine {
+	for _, project := range slices.Sorted(maps.Keys(b.files)) {
+		if project == mine {
 			continue
 		}
-		if f, err := b.roster(e.Name); err == nil && slices.ContainsFunc(f.Agents, func(a formation.Agent) bool { return a.Name == name }) {
-			out = append(out, b.Of(e.Name, name))
+		if f, err := b.roster(project); err == nil && slices.ContainsFunc(f.Agents, func(a formation.Agent) bool { return a.Name == name }) {
+			out = append(out, b.Of(project, name))
 		}
 	}
 	return out

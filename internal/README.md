@@ -177,12 +177,16 @@ same session.
     adapters/engineclient/   spec.EngineDoor, spec.EngineRows and spec.EngineReads: a client of
                  skein-engine's socket, one request a call (Up, Own, LetGo, Await, the wait
                  after a start, PutOrchestrator, PutAgentState, SeeAgent and AgentStates), each
-                 carrying the contract version, dialed through its LocalDialer port (dial.go): a
-                 socket nothing listens on is spec.ErrEngineDown, a permission refused or the
-                 context's end is not. cmd/skein wires it in, through edges' WrapEngineDoor,
-                 WrapEngineRows and WrapEngineReads, as cmd.EngineDoor, which a person's up,
-                 start and stop --all ask, cmd.EngineRows, which the Engine's worker sends its
-                 rows through, and cmd.EngineReads, which status reads a fleet's rows through
+                 carrying the contract version, at the socket skein-engine recorded in the state
+                 folder (engine/socket, this account's own, read through go-files' trust),
+                 dialed through its LocalDialer port (dial.go): no record, or a socket nothing
+                 listens on, is spec.ErrEngineDown, a permission refused or the context's end is
+                 not. cmd/skein wires it in, through edges' WrapEngineDoor, WrapEngineRows and
+                 WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
+                 ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
+                 cmd.EngineReads, which status reads a fleet's rows through. Follow is
+                 spec.EngineStream's: the engine's commits as JSON lines from a cursor, the
+                 stream held open for as long as its context (stream.go)
     adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
@@ -194,8 +198,13 @@ same session.
                  facts.go, the facts it emits for the index;
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
-                 skein's state folder's engine/, private (0700, the socket 0600), through
-                 go-socket's listen; routes.go its calls, JSON in kernel/spec's Engine* shapes,
+                 the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run
+                 folder, else the Engine's own temp folder for skein, short enough for a
+                 socket's path), private (0700, the socket 0600), through go-socket's listen,
+                 another account's connection closed before a byte is read, through its peer,
+                 and its path recorded in the state folder's engine/socket (Record), since
+                 only the Engine chooses the folder;
+                 routes.go its calls, JSON in kernel/spec's Engine* shapes,
                  each carrying the contract version: GET /up, GET /fleets, POST /own and
                  POST /let-go, the fleets kept by a Keeper; process/, its life: take the
                  user's one engine lock (lock.go, go-files' lock), open the

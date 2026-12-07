@@ -1,0 +1,1 @@
+Moves the Orchestrator's notices and morning report onto spec ports for the spool, the inbox and the need words, with no change to what they read, write or say. A person running skein notices nothing.

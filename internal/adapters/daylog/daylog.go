@@ -1,8 +1,9 @@
 // Package daylog is the watch's day log (#3527): a file that starts anew at
 // local midnight and keeps seven, written through
 // timberjack, this package being its one importer in skein. cmd/skein hands
-// Streams to the watch, which takes it with --log once it holds its
-// project's watch lock, so the file has one writer, as timberjack asks.
+// Streams to the Engine's worker, which takes it with --log: the Engine
+// runs one worker for a fleet, so the file has one writer, as timberjack
+// asks.
 package daylog
 
 import (

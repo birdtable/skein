@@ -59,3 +59,16 @@ func realHome(home string) string {
 	}
 	return r
 }
+
+// Sockets is the folder skein's sockets go in, short enough for a socket's
+// path, which macOS holds to 104 bytes and Linux to 108: d's Run, where the
+// system gives one ($XDG_RUNTIME_DIR/skein), else this account's own temp
+// folder for skein (appdirs.Temp: <TMPDIR>/skein-<uid>, made 0700 where it
+// is not there). Never under the state folder, which can be deeper. Ask
+// again at each use: Temp's answer is judged once and not kept.
+func Sockets(d paths.Dirs) (string, error) {
+	if d.Run != "" {
+		return d.Run, nil
+	}
+	return appdirs.Temp(names.Tool)
+}

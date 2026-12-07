@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
@@ -66,15 +67,28 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	put  map[string]spec.AgentState
-	seen []string
-	orch []spec.Orchestrator // each Orchestrator recorded, in order
+	fake.Queue // the fleet's queue and timers
+	put        map[string]spec.AgentState
+	seen       []string
+	orch       []spec.Orchestrator // each Orchestrator recorded, in order
+	held       []spec.HostQueued   // the starts held, in the order written
+	said       []string            // each queue row held or done, in order
+	fake.Given                     // what the fleet was last given
+	// emptyKinds makes LastGiven give a kind with no rows as an empty
+	// list, not nil, as another store might.
+	emptyKinds bool
 	// ledger is the chain's lines, each "<machine> <seq>"; after them,
 	// fault is LedgerLines' error, once it has sent faultAfter of them.
 	ledger     []string
 	fault      error
 	faultAfter int
 }
+
+func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, error) {
+	return spec.AnchorState{}, nil
+}
+func (r *fleetRows) PutAnchor(context.Context, spec.AnchorRow) error           { return nil }
+func (r *fleetRows) Anchors(context.Context, string) ([]spec.AnchorRow, error) { return nil, nil }
 
 func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
 	sent := 0
@@ -93,6 +107,26 @@ func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) 
 	return r.fault
 }
 
+func (r *fleetRows) LastGiven(ctx context.Context, project string) (spec.Given, error) {
+	g, err := r.Given.LastGiven(ctx, project)
+	if r.emptyKinds {
+		g.Config = nonNil(g.Config)
+		g.Leases = nonNil(g.Leases)
+		g.Limits = nonNil(g.Limits)
+		g.Approvals = nonNil(g.Approvals)
+		g.Scopes = nonNil(g.Scopes)
+	}
+	return g, err
+}
+
+// nonNil is rows, an empty list where it is nil.
+func nonNil[R any](rows []R) []R {
+	if rows == nil {
+		return []R{}
+	}
+	return rows
+}
+
 func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	if r.put == nil {
 		r.put = map[string]spec.AgentState{}
@@ -100,6 +134,8 @@ func (r *fleetRows) PutAgentState(_ context.Context, a spec.AgentState) error {
 	r.put[a.Agent] = a
 	return nil
 }
+
+func (r *fleetRows) PutEvent(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
 func (r *fleetRows) SeeAgent(_ context.Context, project, machine, agent string, at time.Time) error {
 	if a, ok := r.put[agent]; !ok || a.Machine != machine {
@@ -118,6 +154,10 @@ func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.Agent
 	}
 	slices.SortFunc(out, func(a, b spec.AgentState) int { return strings.Compare(a.Agent, b.Agent) })
 	return out, nil
+}
+
+func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.
