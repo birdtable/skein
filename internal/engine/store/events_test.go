@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -206,13 +207,16 @@ func TestTheMachinesEventsAreRowsOfNoFleet(t *testing.T) {
 	}
 }
 
-// The machine's events are read back by the kind asked: one kind, a family
-// of kinds by a prefix that ends in a dot, or every kind for "", in the
-// window, oldest first, with their data.
+// The machine's events are summed by the kind asked, one kind, a family of
+// kinds by a prefix that ends in a dot, or every kind for "", in the
+// window: a count and the latest time for each kind and the adapter, op,
+// outcome and reason its data names, latest first, the time to the
+// microsecond the database keeps.
 //
 // What it costs when this fails: doctor reads no outside call the machine's
-// database holds, or another kind's events as calls.
-func TestTheMachinesEventsAreReadByTheKindAsked(t *testing.T) {
+// database holds, counts another kind's events as calls, or asks for spans
+// that take in a call its spool lines hold, counting it twice.
+func TestTheMachinesEventsAreSummedByTheKindAsked(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	w, err := OpenMachineWriter(ctx, paths.Dirs{State: isolate.TempDir(t)})
@@ -221,35 +225,41 @@ func TestTheMachinesEventsAreReadByTheKindAsked(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = w.Close() })
 	at := at0(t)
-	ev := func(id, kind string, ts time.Time) spec.SpoolEvent {
-		return spec.SpoolEvent{ID: id, TS: ts, Kind: kind, Src: "edges", Machine: "box", Data: map[string]any{"op": id}}
+	call := func(id, op, outcome string, ts time.Time) spec.SpoolEvent {
+		data := map[string]any{"adapter": "git", "op": op, "outcome": outcome}
+		if outcome != "ok" {
+			data["reason"] = "timeout"
+		}
+		return spec.SpoolEvent{ID: id, TS: ts, Kind: spec.Kind("git", op), Src: "edges", Machine: "box", Data: data}
 	}
 	if err := w.PutMachineEvents(ctx, []spec.SpoolEvent{
-		ev("m2", "skein.edge.launcher/tmux.start", at.Add(time.Minute)), ev("m1", "skein.edge.git.fetch", at),
-		ev("m3", "cli.run.start", at), ev("m4", "skein.edge.git.fetch", at.Add(-2*time.Hour)),
-		ev("m5", "skein.edgeless", at),
+		call("m1", "fetch", "ok", at), call("m2", "fetch", "ok", at.Add(time.Minute+1500*time.Nanosecond)),
+		call("m3", "fetch", "failed", at.Add(2*time.Minute)), call("m4", "fetch", "ok", at.Add(-2*time.Hour)),
+		{ID: "m5", TS: at, Kind: "cli.run.start", Src: "cli", Machine: "box"},
+		{ID: "m6", TS: at.Add(-time.Minute), Kind: "skein.edge.git.push", Src: "edges", Machine: "box"},
 	}); err != nil {
 		t.Fatal(err)
+	}
+	fetches := []string{
+		"skein.edge.git.fetch git fetch failed timeout 1 " + at.Add(2*time.Minute).Format(time.RFC3339Nano),
+		"skein.edge.git.fetch git fetch ok  2 " + at.Add(time.Minute+time.Microsecond).Format(time.RFC3339Nano),
 	}
 	for _, c := range []struct {
 		kind string
 		want []string
 	}{
-		{"skein.edge.", []string{"m1", "m2"}},
-		{"cli.run.start", []string{"m3"}},
+		{"skein.edge.", append(fetches, "skein.edge.git.push     1 "+at.Add(-time.Minute).Format(time.RFC3339Nano))},
+		{"cli.run.start", []string{"cli.run.start     1 " + at.Format(time.RFC3339Nano)}},
 		{"cli.run", nil},
-		{"", []string{"m1", "m3", "m5", "m2"}},
+		{"", append(fetches, "cli.run.start     1 "+at.Format(time.RFC3339Nano), "skein.edge.git.push     1 "+at.Add(-time.Minute).Format(time.RFC3339Nano))},
 	} {
-		got, err := w.MachineEventsOfKind(ctx, c.kind, at.Add(-time.Hour), at.Add(time.Hour))
-		var ids []string
-		for _, e := range got {
-			ids = append(ids, e.ID)
-			if e.Project != "" || e.Machine != "box" || e.Str("op") != e.ID {
-				t.Errorf("%q: the row %+v, want no project, its machine and its data", c.kind, e)
-			}
+		got, err := w.MachineEventSums(ctx, c.kind, at.Add(-time.Hour), at.Add(time.Hour))
+		var sums []string
+		for _, s := range got {
+			sums = append(sums, strings.Join([]string{s.Kind, s.Adapter, s.Op, string(s.Outcome), s.Reason, strconv.Itoa(s.Count), s.Latest.Format(time.RFC3339Nano)}, " "))
 		}
-		if err != nil || !slices.Equal(ids, c.want) {
-			t.Errorf("MachineEventsOfKind(%q) = %v, %v; want %v", c.kind, ids, err, c.want)
+		if err != nil || !slices.Equal(sums, c.want) {
+			t.Errorf("MachineEventSums(%q) = %v\n%q; want\n%q", c.kind, err, sums, c.want)
 		}
 	}
 }

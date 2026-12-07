@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"testing"
 	"time"
 
@@ -86,18 +87,31 @@ func TestTheClientSendsAnEvent(t *testing.T) {
 // MachineEvents keeps the machine's events beside a fleet's.
 func (k *rowsKeeper) MachineEvents() (spec.MachineEvents, error) { return k, nil }
 
-// MachineEventReads reads the machine's events it keeps.
-func (k *rowsKeeper) MachineEventReads() (spec.MachineEventReads, error) { return k, nil }
+// MachineEventSums reads the sums of the machine's events it keeps.
+func (k *rowsKeeper) MachineEventSums() (spec.MachineEventSums, error) { return keptSums{k}, nil }
 
-// MachineEventsOfKind are the machine's events it keeps of kind, as
-// spec.KindAsked reads it, in the window.
-func (k *rowsKeeper) MachineEventsOfKind(_ context.Context, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	k.mu.Lock()
-	defer k.mu.Unlock()
-	var out []spec.SpoolEvent
-	for _, e := range k.events {
-		if e.Event.Project == "" && spec.KindAsked(kind, e.Event.Kind) && !e.Event.TS.Before(from) && !e.Event.TS.After(to) {
-			out = append(out, e.Event)
+// keptSums sums the machine's events a rowsKeeper keeps.
+type keptSums struct{ k *rowsKeeper }
+
+// MachineEventSums are the sums of the machine's events it keeps of kind,
+// as spec.KindAsked reads it, in the window: a count and the latest time
+// per kind, in the order the kinds were first put.
+func (m keptSums) MachineEventSums(_ context.Context, kind string, from, to time.Time) ([]spec.EventSum, error) {
+	m.k.mu.Lock()
+	defer m.k.mu.Unlock()
+	var out []spec.EventSum
+	for _, e := range m.k.events {
+		ev := e.Event
+		if ev.Project != "" || !spec.KindAsked(kind, ev.Kind) || ev.TS.Before(from) || ev.TS.After(to) {
+			continue
+		}
+		i := slices.IndexFunc(out, func(s spec.EventSum) bool { return s.Kind == ev.Kind })
+		if i < 0 {
+			out, i = append(out, spec.EventSum{Kind: ev.Kind}), len(out)
+		}
+		out[i].Count++
+		if ev.TS.After(out[i].Latest) {
+			out[i].Latest = ev.TS
 		}
 	}
 	return out, nil
@@ -153,13 +167,13 @@ func TestTheClientSendsTheMachinesEvents(t *testing.T) {
 	}
 }
 
-// The machine's events are read back by the kind asked, a family of kinds
-// by its prefix, in a window, with no fleet owned; with no engine the read
-// is ErrEngineDown.
+// The sums of the machine's events are read back by the kind asked, a
+// family of kinds by its prefix, in a window, with no fleet owned; with no
+// engine the read is ErrEngineDown.
 //
 // What it costs when this fails: doctor reads no outside call the Engine
 // holds, or reads another kind's events as calls.
-func TestTheClientReadsTheMachinesEventsOfAKind(t *testing.T) {
+func TestTheClientReadsTheSumsOfTheMachinesEvents(t *testing.T) {
 	t.Parallel()
 	state := testkit.ShortDir(t)
 	k := &rowsKeeper{rows: map[string]spec.AgentState{}}
@@ -192,21 +206,21 @@ func TestTheClientReadsTheMachinesEventsOfAKind(t *testing.T) {
 		kind string
 		want []string
 	}{
-		{"skein.edge.", []string{"m1", "m2"}},
-		{"cli.run.start", []string{"m3"}},
+		{"skein.edge.", []string{"skein.edge.git.fetch 1", "skein.edge.launcher/tmux.start 1"}},
+		{"cli.run.start", []string{"cli.run.start 1"}},
 		{"cli.run", nil},
-		{"", []string{"m1", "m2", "m3"}},
+		{"", []string{"skein.edge.git.fetch 1", "skein.edge.launcher/tmux.start 1", "cli.run.start 1"}},
 	} {
-		got, err := c.MachineEventsOfKind(t.Context(), c2.kind, at.Add(-time.Hour), at.Add(time.Hour))
-		var ids []string
-		for _, e := range got {
-			ids = append(ids, e.ID)
+		got, err := c.MachineEventSums(t.Context(), c2.kind, at.Add(-time.Hour), at.Add(time.Hour))
+		var sums []string
+		for _, s := range got {
+			sums = append(sums, s.Kind+" "+strconv.Itoa(s.Count))
 		}
-		if err != nil || !slices.Equal(ids, c2.want) {
-			t.Errorf("MachineEventsOfKind(%q) = %v, %v; want %v", c2.kind, ids, err, c2.want)
+		if err != nil || !slices.Equal(sums, c2.want) {
+			t.Errorf("MachineEventSums(%q) = %v, %v; want %v", c2.kind, sums, err, c2.want)
 		}
 	}
-	if _, err := AtSocket(testkit.ShortDir(t)).MachineEventsOfKind(t.Context(), "skein.edge.", at, at); !errors.Is(err, spec.ErrEngineDown) {
+	if _, err := AtSocket(testkit.ShortDir(t)).MachineEventSums(t.Context(), "skein.edge.", at, at); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("with no engine: %v, want ErrEngineDown", err)
 	}
 }

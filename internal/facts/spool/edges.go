@@ -16,11 +16,10 @@ import (
 )
 
 // Called is every outside call the machine scope's spool under d holds
-// from since to now, with the edge events of rows (skein-engine's) beside
-// them, each event once by its id, oldest first, and what of it could not
-// be read: a day that would not open, its torn lines, an edge event whose
-// data is not an edge. Nothing recorded is none, never an error.
-func Called(d paths.Dirs, since, now time.Time, rows []Event) ([]spec.Edge, []string) {
+// from since to now, oldest first, and what of it could not be read: a day
+// that would not open, its torn lines, an edge event whose data is not an
+// edge. Nothing recorded is none, never an error.
+func Called(d paths.Dirs, since, now time.Time) ([]spec.Edge, []string) {
 	dir, err := MachineDir(d)
 	if err != nil {
 		return nil, []string{"the record: " + err.Error()}
@@ -29,8 +28,9 @@ func Called(d paths.Dirs, since, now time.Time, rows []Event) ([]spec.Edge, []st
 	if err != nil {
 		return nil, []string{"the record: " + err.Error()}
 	}
-	c := calls{since: since, now: now, lined: map[string]bool{}}
+	var out []spec.Edge
 	var unread []string
+	torn := 0
 	for _, day := range days {
 		if dayOf(day) < since.UTC().Format(time.DateOnly) {
 			continue
@@ -43,47 +43,25 @@ func Called(d paths.Dirs, since, now time.Time, rows []Event) ([]spec.Edge, []st
 		for _, l := range lines {
 			ev, err := l.Event()
 			if err != nil {
-				c.torn++
+				torn++
 				continue
 			}
-			c.add(ev, true)
+			if !strings.HasPrefix(ev.Kind, spec.EdgeKindPrefix) || ev.TS.Before(since) || ev.TS.After(now) {
+				continue
+			}
+			e, ok := edgeIn(ev)
+			if !ok {
+				torn++
+				continue
+			}
+			out = append(out, e)
 		}
 	}
-	for _, ev := range rows {
-		c.add(ev, false)
-	}
-	out, torn := c.out, c.torn
 	if torn > 0 {
 		unread = append(unread, fmt.Sprintf("the record: %d lines are not an edge event", torn))
 	}
 	slices.SortStableFunc(out, func(a, b spec.Edge) int { return a.Start.Compare(b.Start) })
 	return out, unread
-}
-
-// calls are the outside calls read so far from since to now: the edges, how
-// many events in the window were not one, and the ids of the lines read.
-type calls struct {
-	since, now time.Time
-	out        []spec.Edge
-	torn       int
-	lined      map[string]bool
-}
-
-// add takes ev, a line's where line, as a call when it is an edge event in
-// the window, and a row only where no line held its id.
-func (c *calls) add(ev Event, line bool) {
-	if !strings.HasPrefix(ev.Kind, spec.EdgeKindPrefix) || ev.TS.Before(c.since) || ev.TS.After(c.now) || (!line && c.lined[ev.ID]) {
-		return
-	}
-	if line && ev.ID != "" {
-		c.lined[ev.ID] = true
-	}
-	e, ok := edgeIn(ev)
-	if !ok {
-		c.torn++
-		return
-	}
-	c.out = append(c.out, e)
 }
 
 // edgeIn is ev's data as the edge it records, and false where it is none.

@@ -26,10 +26,10 @@ func (f *Fleets) MachineEvents() (spec.MachineEvents, error) {
 	return m, nil
 }
 
-// MachineEventReads is the read of the events no fleet holds, from the
-// machine's database, refused where the engine opened none.
-func (f *Fleets) MachineEventReads() (spec.MachineEventReads, error) {
-	m, ok := f.machine.(spec.MachineEventReads)
+// MachineEventSums is the read of the sums of the events no fleet holds,
+// from the machine's database, refused where the engine opened none.
+func (f *Fleets) MachineEventSums() (spec.MachineEventSums, error) {
+	m, ok := f.machine.(spec.MachineEventSums)
 	if !ok {
 		return nil, errors.New("this engine has no machine's database open, so no event of the machine is read")
 	}

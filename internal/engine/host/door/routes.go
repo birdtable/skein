@@ -42,7 +42,7 @@ var (
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
 // its one writer commits them; Ledger is the rows a fleet's ledger is kept
 // in, owned or not (ledger.go); MachineEvents the write of the events no
-// fleet holds, and MachineEventReads their read; Sends is the machine's count of the messages
+// fleet holds, and MachineEventSums their sums; Sends is the machine's count of the messages
 // its agents send, whichever fleet they are of, and Room what its agents and
 // jobs hold of the things it shares (room.go). A refusal wraps one of the
 // errors above.
@@ -54,7 +54,7 @@ type Keeper interface {
 	Ledger(fleet string, write bool) (Rows, error)
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
-	MachineEventReads() (spec.MachineEventReads, error)
+	MachineEventSums() (spec.MachineEventSums, error)
 	Room() (spec.MachineRoom, error)
 }
 
@@ -104,7 +104,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	roomRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
-	machineEventsOfKindRoute(mux, k)
+	machineEventSumsRoute(mux, k)
 	hostQueueRoutes(mux, k)
 	return mux
 }

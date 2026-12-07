@@ -294,9 +294,9 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
 
-func (k *keeper) MachineEventReads() (spec.MachineEventReads, error) { return &k.rows, nil }
+func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }
 
-func (*fleetRows) MachineEventsOfKind(context.Context, string, time.Time, time.Time) ([]spec.SpoolEvent, error) {
+func (*fleetRows) MachineEventSums(context.Context, string, time.Time, time.Time) ([]spec.EventSum, error) {
 	return nil, nil
 }
 
