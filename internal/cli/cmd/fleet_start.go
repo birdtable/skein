@@ -6,7 +6,6 @@ import (
 	"os"
 	"path/filepath"
 	"strconv"
-	"strings"
 
 	"github.com/birdtable/go-files/write"
 
@@ -15,36 +14,12 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/brief"
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
-	"github.com/birdtable/skein/internal/talk"
 )
-
-// wake is the notes held for agent, as its first prompt: its FileChanged
-// hook fires only for a note written after the session started.
-// They are marked taken once its launch is recorded, and mark is the
-// inbox line they run to, which its bind delivers only what came after.
-func (fl *crew) wake(project, agent string) (wake string, mark int) {
-	notes, mark, err := inbox.Held(fl.Dirs, project, agent)
-	if err != nil || len(notes) == 0 || talk.Withholds(fl.Dirs, project, agent, notes, fleetNow()) {
-		return "", 0
-	}
-	for _, n := range notes {
-		if n.Hold != "" && !con.DryRun() {
-			_ = ledger.Append(fl.Dirs, ledger.ReleasedLine(fleetNow(), project, agent, n.ID, fleetNow().Sub(n.At))) //nolint:errcheck // the note is delivered either way
-		}
-	}
-	if fl.Taken == nil {
-		fl.Taken = map[string]int{}
-	}
-	fl.Taken[agent] = mark
-	return strings.TrimSpace(inbox.Wake(notes)), mark
-}
 
 // folderThere is whether agent's folder is where a start needs it: a remote
 // launcher makes its own on its own machine, so none is read here.
@@ -115,7 +90,7 @@ func (fl *crew) spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if s.Prompt == "" {
 		s.Prompt = e.StartPrompt
 	}
-	s.Wake, s.WakeMark = fl.wake(f.Project, a.Name)
+	s.Wake, s.WakeMark = fl.Wake(f.Project, a.Name)
 	if pd, _, err := startPlugin(fl.Dirs); err == nil {
 		if _, err := os.Stat(filepath.Join(pd, ".claude-plugin", "plugin.json")); err != nil {
 			return spec.StartSpec{}, fmt.Errorf("skein's plugin is not at %s: skein setup --apply writes it", pd)
