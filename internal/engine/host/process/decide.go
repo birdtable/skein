@@ -66,7 +66,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		outcome = spec.DecisionUnread
 	}
 	if err := record.PutDecision(ctx, spec.Decision{
-		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Run: ask.Caller.Run,
+		ID: ask.ID, Project: ask.Caller.Project, Machine: f.host, Agent: ask.Caller.Agent, Run: ask.Caller.Run,
 		Rule: ask.Guard, Hook: ask.Event, Outcome: outcome, Asked: asked, Decided: f.now(),
 	}); err != nil {
 		return none, fmt.Errorf("the decision was not recorded, so it is not given: %w", err)

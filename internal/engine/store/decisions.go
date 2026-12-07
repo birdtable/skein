@@ -3,6 +3,7 @@
 package store
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
@@ -38,9 +39,10 @@ func sourcesTable() (string, error) {
 }
 
 // PutDecision writes d as one row of the fleet's decisions, found by its id:
-// the same question put again changes nothing. The row and, the first time,
-// the machine's source it points at are written in one transaction. A
-// decision with no id, project, machine or outcome is refused before it.
+// the same question put again changes nothing. The row, its line on its
+// machine's chain and, the first time, the machine's source it points at
+// are written in one transaction. A decision with no id, project, machine
+// or outcome is refused before it.
 func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 	switch {
 	case d.Project == "":
@@ -51,6 +53,10 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 		return fmt.Errorf("%w: the decision %s has no time it was asked", spec.ErrRefusedRow, d.ID)
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		var put int
+		if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ?`, d.ID).Scan(&put); err != nil || put > 0 {
+			return err
+		}
 		source, err := hookSource(ctx, tx, d)
 		if err != nil {
 			return fmt.Errorf("the source of the decision %s: %w", d.ID, err)
@@ -63,7 +69,8 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 		if err != nil {
 			return fmt.Errorf("put the decision %s: %w", d.ID, refusedRow(err))
 		}
-		return nil
+		return chainWrite(ctx, tx, d.Project, spec.LedgerEntry{Machine: d.Machine, At: cmp.Or(d.Decided, d.Asked),
+			Action: spec.LedgerDecision, Reason: d.Outcome + " " + d.ID, Agent: d.Agent})
 	})
 }
 
