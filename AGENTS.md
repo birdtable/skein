@@ -352,7 +352,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
 ## Repo orientation
 
     cmd/skein/             main
-    cmd/skein-engine/      a second program: opens the machine's database, listens on a
+    cmd/skein-engine/      a second program, one per user by its lock (engine.lock in skein's
+                           state folder): opens the machine's database, listens on a
                            socket in skein's state folder, answers "are you up" with the
                            contract version, owns and lets go the fleets it is told to, each
                            with its database open through its one writer, and says which,

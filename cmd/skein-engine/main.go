@@ -1,4 +1,6 @@
-// Command skein-engine starts, opens the machine's database in skein's
+// Command skein-engine starts, takes the user's one engine lock in skein's
+// state folder, so a second skein-engine of the same user is refused,
+// naming the process that holds it, opens the machine's database in skein's
 // state folder, listens on a local socket there, answers "are you up" with
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open, and lets them go, says which it owns, and stops
@@ -10,9 +12,11 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	look "github.com/birdtable/go-console/ui"
 
@@ -26,6 +30,10 @@ import (
 
 // name is the program's name, as a person types it.
 const name = "skein-engine"
+
+// busy is the code of a start refused because another skein-engine runs
+// for this user: skein's busy, another run holds what this one needs.
+const busy = 3
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -49,7 +57,8 @@ func session() []look.SessionOption {
 
 // run is the program: no arguments, skein's folders read from getenv, and
 // what it says written to errw. It answers until ctx ends, and its code is
-// 0 after a clean stop, 1 when it could not start and 2 for an argument.
+// 0 after a clean stop, 1 when it could not start, 2 for an argument and 3
+// when another skein-engine runs for this user.
 func run(ctx context.Context, args []string, getenv func(string) string, errw io.Writer) int {
 	say := func(format string, a ...any) {
 		_, _ = fmt.Fprintf(errw, name+": "+format+"\n", a...) //nolint:errcheck // the program's one place to say it; a write there that fails has no one left to tell
@@ -64,11 +73,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		return 1
 	}
 	c := process.Config{
+		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(d.State),
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 	}
-	if err := process.Run(ctx, c); err != nil {
+	switch err := process.Run(ctx, c); {
+	case errors.Is(err, process.ErrRunning):
+		say("%v", err)
+		return busy
+	case err != nil:
 		say("%v", err)
 		return 1
 	}

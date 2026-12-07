@@ -1,5 +1,5 @@
-// Package process is skein-engine's life: it opens the machine's
-// database, opens the engine's door, says where it listens, answers until
+// Package process is skein-engine's life: it takes the user's one engine
+// lock, opens the machine's database, opens the engine's door, says where it listens, answers until
 // it is told to stop, and stops cleanly, the socket removed and every
 // database closed. Fleets, the fleets it owns, are held in memory, so a new
 // process owns none, and each fleet it owns has its database open.
@@ -16,6 +16,9 @@ import (
 
 // Config is what the program hands in.
 type Config struct {
+	// Lock is the user's one engine lock, LockName in skein's state folder,
+	// taken before anything opens; "" takes none.
+	Lock string
 	// Folder is the socket's folder, absolute: door.Dir of the state folder.
 	Folder string
 	// Listening, when not nil, is told the socket's path once it answers.
@@ -27,12 +30,20 @@ type Config struct {
 	Databases Databases
 }
 
-// Run opens the machine's database, then the door in c.Folder, and answers
-// on it until ctx ends; then it closes the door, each owned fleet's
-// database and the machine's. It returns nil after a clean stop, and the
-// refusal when the machine's database or the door could not open, before
-// it listens.
+// Run takes the lock at c.Lock, opens the machine's database, then the
+// door in c.Folder, and answers on it until ctx ends; then it closes the
+// door, each owned fleet's database and the machine's, and lets the lock
+// go. It returns nil after a clean stop, ErrRunning when another engine
+// holds the lock, before anything opens, and the refusal when the
+// machine's database or the door could not open, before it listens.
 func Run(ctx context.Context, c Config) (err error) {
+	if c.Lock != "" {
+		held, herr := hold(c.Lock)
+		if herr != nil {
+			return herr
+		}
+		defer func() { err = errors.Join(err, held.Release()) }()
+	}
 	now := c.Now
 	if now == nil {
 		now = time.Now

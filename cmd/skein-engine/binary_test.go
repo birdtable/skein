@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io/fs"
 	"net"
 	"net/http"
@@ -14,9 +15,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -111,17 +114,18 @@ func up(t *testing.T, addr string) (int, spec.EngineUp) {
 	return resp.StatusCode, u
 }
 
-// One engine runs for a user: a second skein-engine in the same home is
-// refused before it listens, says why and ends 1, and the first goes on
-// answering "are you up". The machine's database, opened before the door,
-// refuses it, and the door's refusal of a live socket stands behind that.
+// One engine runs for a user: the engine's lock in skein's state folder,
+// taken before the machine's database opens or the socket listens. A
+// second skein-engine in the same home is refused before it listens, ends
+// 3, skein's busy, and says which process holds the lock, as the lock's
+// note names it; the first goes on answering "are you up".
 //
 // What it costs when this fails: two engines of one user each own fleets
-// and answer on one socket's path, and nobody knows which one a call
-// reached.
+// and answer on one socket's path, nobody knows which one a call reached,
+// and the refusal that remains is a database's, naming no engine.
 func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 	t.Parallel()
-	b, _ := built(t)
+	b, home := built(t)
 	first, addr := listening(t, b)
 	defer func() {
 		if err := first.Interrupt(); err != nil {
@@ -144,8 +148,14 @@ func TestASecondEngineOfTheUserIsRefused(t *testing.T) {
 		t.Fatalf("a second engine of the same user listens: %s", line.Text())
 	}
 	r := second.Wait()
-	if r.Code != 1 || !strings.HasPrefix(r.Stderr, "skein-engine: ") || strings.TrimSpace(r.Stderr) == "skein-engine:" {
-		t.Errorf("the second engine: code %d, want 1 and its line saying why:\n%s", r.Code, r.Out())
+	held := filepath.Join(home, "s", "skein", process.LockName)
+	h, _, err := lock.Holder(held + ".note")
+	if err != nil || h.By == 0 {
+		t.Fatalf("the first engine's lock names no holder: %+v %v", h, err)
+	}
+	want := fmt.Sprintf("skein-engine: another skein-engine runs for this user: process %d has held %s since ", h.By, held)
+	if r.Code != 3 || !strings.HasPrefix(r.Stderr, want) {
+		t.Errorf("the second engine: code %d, want 3 and the line %q...:\n%s", r.Code, want, r.Out())
 	}
 	if code, u := up(t, addr); code != http.StatusOK || u.Contract != spec.ContractVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, u)
