@@ -26,20 +26,21 @@ const engineStopWait = 10 * time.Second
 // What a stop does to a running agent: no hook asks the Engine anything.
 const agentsRunOn = "each agent's next tool call runs as before: no tool call waits on the Engine"
 
-// EngineStop stops the running Engine.
-func EngineStop(ctx context.Context, d paths.Dirs) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+// EngineStop stops the running Engine, where park its agents first.
+func EngineStop(ctx context.Context, d paths.Dirs, park bool) int {
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), false, park) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // EngineRestart stops the running Engine and starts it again.
 func EngineRestart(ctx context.Context, d paths.Dirs) int {
-	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+	return engineStop(ctx, d, os.Getenv("SKEIN_AGENT"), true, false) //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
 }
 
 // engineStop is EngineStop, and EngineRestart where again, with who, the
 // command's SKEIN_AGENT, read. A restart is refused before anything stops
-// where no installed unit could start the Engine again.
-func engineStop(ctx context.Context, d paths.Dirs, who string, again bool) int {
+// where no installed unit could start the Engine again; a stop that parks
+// first is refused where an agent can't be parked (parkFirst).
+func engineStop(ctx context.Context, d paths.Dirs, who string, again, park bool) int {
 	verb, past := "stop", "stopped"
 	if again {
 		verb, past = "restart", "restarted"
@@ -72,12 +73,11 @@ func engineStop(ctx context.Context, d paths.Dirs, who string, again bool) int {
 		sayFleet(d, "runs", f.Name, f.File)
 	}
 	con.Info("%s", con.Note(agentsRunOn))
+	if code := parkFirst(ctx, park, owned.Fleets); code != 0 {
+		return code
+	}
 	if con.DryRun() {
-		line := names.Tool + " engine {stop} --apply"
-		if again {
-			line = names.Tool + " engine {restart} --apply"
-		}
-		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(names.Expand(line))))
+		return ui.End(ui.NeedsYou("dry run, nothing "+past, applyLine(engineStopLine(again, park))))
 	}
 	if code := stopEngine(ctx, door, owned.Fleets); code != 0 {
 		return code
