@@ -81,7 +81,8 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 // stubEngineRows is an EngineRows that answers err to every write.
 type stubEngineRows struct{ err error }
 
-func (s stubEngineRows) PutAgentState(context.Context, spec.AgentState) error { return s.err }
+func (s stubEngineRows) PutOrchestrator(context.Context, spec.Orchestrator) error { return s.err }
+func (s stubEngineRows) PutAgentState(context.Context, spec.AgentState) error     { return s.err }
 func (s stubEngineRows) SeeAgent(context.Context, string, string, string, time.Time) error {
 	return s.err
 }
@@ -111,16 +112,19 @@ func TestWrapEngineRows(t *testing.T) { //nolint:paralleltest // serial: freshLi
 				t.Fatal(err)
 			}
 			ctx := context.Background()
+			if err := w.PutOrchestrator(ctx, spec.Orchestrator{Project: "acme"}); !errors.Is(err, c.err) {
+				t.Errorf("orchestrator: %v, want %v", err, c.err)
+			}
 			if err := w.PutAgentState(ctx, spec.AgentState{Project: "acme", Agent: "hub"}); !errors.Is(err, c.err) {
 				t.Errorf("agent-state: %v, want %v", err, c.err)
 			}
 			if err := w.SeeAgent(ctx, "acme", "box", "hub", time.Now()); !errors.Is(err, c.err) {
 				t.Errorf("seen: %v, want %v", err, c.err)
 			}
-			if len(got) != 2 {
-				t.Fatalf("%d events, want 2", len(got))
+			if len(got) != 3 {
+				t.Fatalf("%d events, want 3", len(got))
 			}
-			for i, op := range []string{"agent-state", "seen"} {
+			for i, op := range []string{"orchestrator", "agent-state", "seen"} {
 				e := edgeOf(t, got[i])
 				if got[i].Kind != "skein.edge.engineclient."+op || e.Outcome != c.want || e.Reason != c.reason || e.Target != "acme" {
 					t.Errorf("%s: event %q %+v", op, got[i].Kind, e)

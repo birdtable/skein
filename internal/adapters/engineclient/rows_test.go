@@ -20,6 +20,7 @@ import (
 type rowsKeeper struct {
 	mu   sync.Mutex
 	rows map[string]spec.AgentState
+	orch []spec.Orchestrator
 }
 
 func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
@@ -31,6 +32,18 @@ func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
 	}
 	return k, nil
+}
+
+// PutOrchestrator keeps o, refusing a place the record does not know as
+// the store does, marked ErrRefusedRow.
+func (k *rowsKeeper) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
+	if o.Place != spec.PlaceMachine && o.Place != spec.PlaceServer {
+		return fmt.Errorf("place %q: %w", o.Place, spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.orch = append(k.orch, o)
+	return nil
 }
 
 func (k *rowsKeeper) PutAgentState(_ context.Context, a spec.AgentState) error {
@@ -93,6 +106,17 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	err = c.SeeAgent(t.Context(), "other", "box", "hub", later)
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
+	}
+	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
+	if err := c.PutOrchestrator(t.Context(), o); err != nil {
+		t.Fatalf("PutOrchestrator: %v", err)
+	}
+	if len(k.orch) != 1 || k.orch[0].Project != o.Project || k.orch[0].Place != o.Place || k.orch[0].Machine != o.Machine || !k.orch[0].Since.Equal(o.Since) || k.orch[0].Protocol != o.Protocol {
+		t.Errorf("the engine holds the Orchestrator %+v, want %+v", k.orch, o)
+	}
+	o.Place = "moon"
+	if err := c.PutOrchestrator(t.Context(), o); !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), "moon") {
+		t.Errorf("PutOrchestrator of a place the record refuses: %v, want ErrRefusedRow in the engine's words", err)
 	}
 }
 
