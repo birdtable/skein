@@ -20,7 +20,9 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
+	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
+	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // name is the program's name, as a person types it.
@@ -29,7 +31,21 @@ const name = "skein-engine"
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
 		return run(ctx, args, os.Getenv, os.Stderr)
-	}, look.Brand{Name: names.Tool}))
+	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
+}
+
+// session is what go-console's session needs before it runs anything:
+// skein's words and its table of endings. Without them it refuses to run
+// and says nothing, so the program would end 1 in silence; run says what
+// it has to say itself.
+func session() []look.SessionOption {
+	return []look.SessionOption{
+		look.WithMessages(skeinui.Words()),
+		look.Endings(ending.Table(), look.EndKinds{
+			Failed: ending.Failed, Usage: ending.Usage, Declined: ending.Declined,
+			Busy: ending.Busy, NotReady: ending.NotReady, Refused: ending.Refused,
+		}),
+	}
 }
 
 // run is the program: no arguments, skein's folders read from getenv, and
