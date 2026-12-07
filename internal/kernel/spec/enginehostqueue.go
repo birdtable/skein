@@ -87,7 +87,7 @@ type HeldQueue interface {
 // EngineHostQueue is a fleet's held starts as the Host reaches them through
 // skein-engine's socket: its host_queue rows and the queue rows of what it
 // holds. A socket that does not answer is ErrEngineDown.
-type EngineHostQueue interface { //nolint:iface // port: the engine's client implements it and the Host calls it, outside this package
+type EngineHostQueue interface {
 	HostQueue
 	HeldQueue
 }

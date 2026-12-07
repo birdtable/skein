@@ -78,7 +78,7 @@ func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 	if err := os.Mkdir(to, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	// A round now, not at the floor's next minute: the watch runs one when
+	// A round now, not at the floor's next minute: the Engine's worker runs one when
 	// its roster's time changes, as an edit to it would.
 	if later := time.Now().Add(time.Second); os.Chtimes(roster, later, later) != nil {
 		t.Fatal("the roster's time could not be set")
