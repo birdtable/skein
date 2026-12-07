@@ -11,8 +11,20 @@ import (
 )
 
 // Port is the inbox as the spec.Inbox port: standdown and app/lifecycle
-// reach it there and import no facts/inbox (7.7 rule 4).
-type Port struct{}
+// reach it there and import no facts/inbox (7.7 rule 4). Store is where its
+// notes wait, the wired one where it is nil: skein-engine's Host hands
+// each fleet's deliverer a Port over that fleet's own table.
+type Port struct {
+	Store Store
+}
+
+// store is p's Store.
+func (p Port) store() Store {
+	if p.Store != nil {
+		return p.Store
+	}
+	return store()
+}
 
 var (
 	_ spec.Inbox       = Port{}
@@ -23,27 +35,27 @@ var (
 // Post is Post under the state folder state, with the note's five fields;
 // a note with no id is given one here, a ULID for its time, as the spool's
 // ids are, so a caller through the port mints none.
-func (Port) Post(state, project, agent string, n spec.InboxNote) error {
+func (p Port) Post(state, project, agent string, n spec.InboxNote) error {
 	if n.ID == "" {
 		n.ID = newID(n.At)
 	}
-	return Post(paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
+	return postTo(p.store(), paths.Dirs{State: state}, project, agent, Note{ID: n.ID, At: n.At, From: n.From, Text: n.Text, Ticket: n.Ticket})
 }
 
 // Pending is Pending under the state folder state.
-func (Port) Pending(state, project, agent string) (int, error) {
-	return Pending(paths.Dirs{State: state}, project, agent)
+func (p Port) Pending(state, project, agent string) (int, error) {
+	return pendingIn(p.store(), paths.Dirs{State: state}, project, agent)
 }
 
 // Nudge is Nudge under the state folder state.
-func (Port) Nudge(state, project, agent string) error {
-	return Nudge(paths.Dirs{State: state}, project, agent)
+func (p Port) Nudge(state, project, agent string) error {
+	return p.store().Nudge(paths.Dirs{State: state}, project, agent)
 }
 
 // Waiting is Held under the state folder state without the quiet notes, as
 // the port's notes.
-func (Port) Waiting(state, project, agent string) ([]spec.InboxNote, error) {
-	notes, _, err := Held(paths.Dirs{State: state}, project, agent)
+func (p Port) Waiting(state, project, agent string) ([]spec.InboxNote, error) {
+	notes, _, err := p.store().Held(paths.Dirs{State: state}, project, agent, 0)
 	if err != nil {
 		return nil, err
 	}

@@ -80,12 +80,12 @@ func TestAWaitIsRecordedOnlyOnApply(t *testing.T) {
 		t.Errorf("a person's wait: exit %d:\n%s", r.Code, r.Out())
 	}
 	env["SKEIN_AGENT"] = "builder"
-	before := stateWithoutIndex(t, env)
+	before := tree(t, stateOf(env))
 	r := run("wait", "acme/shop", "v0.3.0", "--for", "2h")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would tell builder once when the first run on v0.3.0") {
 		t.Fatalf("a dry wait: exit %d:\n%s", r.Code, r.Out())
 	}
-	for p, sum := range stateWithoutIndex(t, env) {
+	for p, sum := range tree(t, stateOf(env)) {
 		if before[p] != sum {
 			t.Errorf("a dry wait wrote %s", p)
 		}

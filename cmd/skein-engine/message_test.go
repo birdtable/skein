@@ -12,7 +12,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -77,7 +76,7 @@ func TestAMessageHandedToTheEngineReachesTheSession(t *testing.T) {
 		t.Fatal(err)
 	}
 	for agent, text := range map[string]string{"builder-2": "take the next ticket", "newbie": "welcome"} {
-		notes, _, err := inbox.Held(d, "acme", agent)
+		notes, _, err := tableInbox().Held(d, "acme", agent, 0)
 		if err != nil || len(notes) != 1 || notes[0].Text != text || notes[0].From != "hub" {
 			t.Errorf("%s's inbox: %+v, %v", agent, notes, err)
 		}

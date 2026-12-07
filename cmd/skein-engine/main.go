@@ -43,7 +43,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/facts/unsent"
@@ -134,6 +133,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		}
 	}
 	go whenReplaced(ctx, runs, end)
+	machine := spool.LocalMachine()
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
@@ -154,9 +154,9 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err
 		},
-		Machine: spool.LocalMachine(),
+		Machine: machine,
 		State:   d.State,
-		Inbox:   inbox.Port{},
+		Inbox:   hostInbox(machine),
 		TakeIn:  func(put func(spec.SpoolEvent) error) error { return unsent.TakeIn(d.State, put) },
 	}
 	err = process.Run(ctx, c)

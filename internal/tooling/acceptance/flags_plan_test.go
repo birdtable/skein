@@ -79,12 +79,12 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	for i, w := range watched {
 		after := tree(t, w)
 		for p, sum := range after {
-			if before[i][p] != sum && !derived(p) {
+			if before[i][p] != sum {
 				t.Errorf("a plan changed %s", filepath.Join(w, p))
 			}
 		}
 		for p := range before[i] {
-			if _, ok := after[p]; !ok && !derived(p) {
+			if _, ok := after[p]; !ok {
 				t.Errorf("a plan removed %s", filepath.Join(w, p))
 			}
 		}
@@ -114,10 +114,4 @@ func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 			t.Errorf("%v: exit %d, want failed naming the profile and the unread cost:\n%s", args, r.Code, r.Out())
 		}
 	}
-}
-
-// derived is the index under the state folder: a cache of what was read,
-// which every read refreshes and no one reads as the project's.
-func derived(p string) bool {
-	return strings.HasPrefix(filepath.ToSlash(p), "skein/index/")
 }

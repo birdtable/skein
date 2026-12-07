@@ -43,7 +43,6 @@ type DoctorReport struct {
 	Contract []DoctorContract `json:"contract"`
 	Cswap    DoctorCswap      `json:"cswap"`
 	Machine  string           `json:"machine"` // read, none, or why it did not read
-	Index    DoctorIndex      `json:"index"`
 	Locks    DoctorLocks      `json:"locks"`
 	// Access is what the roster needs of the machine's logins: how many
 	// repos were read, and a finding for each that is missing (G-603).
@@ -157,18 +156,12 @@ type DoctorCswap struct {
 type DoctorOptions struct {
 	JSON bool
 	File string
-	// RebuildIndex empties the index and reads every transcript into it
-	// again, with --apply (R1).
-	RebuildIndex bool
 }
 
 // Doctor reads and prints the report: 0 when everything read, failed when
 // something could not be, and not ready when an access is missing, as up
 // ends for the start it blocks (G-603).
 func Doctor(o DoctorOptions) int {
-	if o.RebuildIndex {
-		return RebuildIndex()
-	}
 	r := ReadDoctor(context.Background(), time.Now, o.File)
 	code := min(len(r.Unread)+len(r.Unarmed), ending.Code(ending.Failed)) // or a clone whose pushes run none of its hooks (#3482)
 	if slices.ContainsFunc(r.Access.Findings, func(f DoctorFinding) bool { return len(f.Blocks) > 0 || f.Unread }) {
@@ -225,10 +218,6 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	if err != nil {
 		r.Unread = append(r.Unread, "the config homes: "+err.Error())
 		return r
-	}
-	r.Index = readIndex(ctx, dirs, homes)
-	if r.Index.Unread != "" {
-		r.Unread = append(r.Unread, "the index: "+r.Index.Unread)
 	}
 	def, lh := defaultFeatures(found.Homes), []logins.Home(nil)
 	for _, h := range found.Homes {
@@ -345,7 +334,6 @@ func printDoctor(r DoctorReport) {
 	}
 	con.Log("%s %s", con.Column("machine.toml", 14), con.Note(r.Machine))
 	con.Log("%s %s %s", con.Column("skein", 14), r.Plugin.Installed, con.Note("installed (from "+r.Plugin.From+")"))
-	printIndex(r.Index)
 	printLocks(r.Locks)
 	printEach(con.Note, "jobs  ", r.Jobs)
 	printAccess(r)

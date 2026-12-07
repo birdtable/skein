@@ -8,18 +8,22 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The program as it is built holds an agent's notes in the fleet's
 // database: a message the Host puts into builder-2's inbox is held there,
-// and a note held, handed out and dropped through the socket reads back,
-// every field, as the fleet's one writer committed it.
+// moving builder-2's wake file and writing no inbox file, and a note held,
+// handed out and dropped through the socket reads back, every field, as
+// the fleet's one writer committed it.
 //
-// What it costs when this fails: a note waits only in the inbox file, so
-// the file can't go, or the hook reads an inbox the Host never wrote.
+// What it costs when this fails: a note waits in a file the hook no longer
+// reads, or the hook is never woken for it, or reads an inbox the Host
+// never wrote.
 func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	t.Parallel()
 	b, home := built(t)
@@ -40,6 +44,22 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	}
 	if _, err := c.Send(ctx, spec.HostMessage{ID: "send-1", Project: "acme", From: "hub", To: "builder-2", Text: "take #7", At: at}); err != nil {
 		t.Fatalf("a message for builder-2: %v", err)
+	}
+	d, err := dirs.ReadHere(func(k string) string {
+		return map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_CONFIG_HOME": filepath.Join(home, "c"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}[k]
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	wake, err := tableInbox().Watched(d, "acme", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if b, err := os.ReadFile(wake); err != nil || len(b) == 0 {
+		t.Errorf("builder-2's wake file after the Host held its note: %q, %v", b, err)
+	}
+	if _, err := os.Stat(filepath.Join(filepath.Dir(wake), "inbox.jsonl")); err == nil {
+		t.Error("the Host wrote builder-2's note to an inbox file")
 	}
 	quiet := spec.HeldNote{Project: "acme", Machine: machine, Agent: "builder-2", Quiet: true, Seen: "open", Hold: "30m0s",
 		ID: "watch-2", At: at.Add(time.Minute), From: "skein", Text: "ci passed", Ticket: "acme/app#7"}
@@ -63,4 +83,12 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	if err := c.HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: machine, Agent: "builder-2"}); err == nil {
 		t.Error("a note with no id was held")
 	}
+}
+
+// tableInbox is the inbox the skein program wires: the fleets' inbox
+// tables, through the socket of the engine on the state folder it is
+// given.
+func tableInbox() inbox.Rows {
+	return inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
+		Machine: spool.LocalMachine, Now: time.Now}
 }

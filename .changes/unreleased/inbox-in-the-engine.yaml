@@ -1,0 +1,4 @@
+body: |-
+  - Notes sent to an agent wait in skein-engine, in the fleet's database, instead of an inbox file in the agent's folder; the agent's hook watches a small wake file there instead. A renamed agent keeps the notes held for it. Notes left in an inbox file from an earlier version are not read: let them be delivered before you upgrade, or send them again.
+  - With skein-engine down, `skein send` holds nothing and says why, and an agent's hook delivers nothing until it is up.
+time: 2026-12-07T17:40:00.000000+01:00

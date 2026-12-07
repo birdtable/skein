@@ -14,11 +14,10 @@ import (
 // fixture is the v0.2.1 state folder (#2796), made by scripts/legacy-fixture.
 const fixture = "../testdata/legacy/v0.2.1/skein"
 
-// upgradeMay are the files a correct upgrade adds in these tests: the
-// index, a new day of the spool, and a new config record and its started
-// line.
+// upgradeMay are the files a correct upgrade adds in these tests: a new day
+// of the spool, and a new config record and its started line.
 func upgradeMay() []string {
-	return []string{"index.db", "acme/events/*.jsonl", "acme/agents/*/config/*"}
+	return []string{"acme/events/*.jsonl", "acme/agents/*/config/*"}
 }
 
 // copyFixture is a copy of the fixture under a folder of t's own.
@@ -49,8 +48,8 @@ func copyFixture(t *testing.T) string {
 }
 
 // upgraded is a copy of the fixture as a correct upgrade leaves it:
-// runs.jsonl appended to, a new spool day, the index, and a new config
-// record its agent now starts on.
+// runs.jsonl appended to, a new spool day, and a new config record its
+// agent now starts on.
 func upgraded(t *testing.T) string {
 	t.Helper()
 	dir := copyFixture(t)
@@ -65,7 +64,6 @@ func upgraded(t *testing.T) string {
 	if err := f.Close(); err != nil {
 		t.Fatal(err)
 	}
-	write(t, dir, "index.db", "SQLite format 3\x00")
 	write(t, dir, "acme/events/2026-01-02.jsonl", `{"v":1,"kind":"session.start"}`+"\n")
 	write(t, dir, "acme/agents/hub/config/0123456789ab.json", `{"schema":1,"hash":"0123456789ab"}`)
 	write(t, dir, "acme/agents/hub/config/started", "0123456789ab\n")

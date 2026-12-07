@@ -1,0 +1,26 @@
+package main
+
+import (
+	"fmt"
+	"time"
+
+	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// hostInbox is the Host's inbox for machine over a fleet's own inbox table,
+// held: the notes its deliverer puts into an agent's inbox wait there, read
+// and written through the fleet's one writer in this process, never over
+// the Engine's own socket, and the agent's wake file moves so its hook
+// fires. A fleet whose database keeps no inbox refuses a note, by name.
+func hostInbox(machine string) func(held spec.InboxRows) spec.Inbox {
+	return func(held spec.InboxRows) spec.Inbox {
+		open := func(_, project string) (spec.InboxRows, error) {
+			if held == nil {
+				return nil, fmt.Errorf("%s's database keeps no inbox, so a note for it has nowhere to wait", project)
+			}
+			return held, nil
+		}
+		return inbox.Port{Store: inbox.Rows{Open: open, Machine: func() string { return machine }, Now: time.Now}}
+	}
+}

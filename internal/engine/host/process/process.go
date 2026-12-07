@@ -76,14 +76,15 @@ type Config struct {
 	// clock fires.
 	Say func(format string, a ...any)
 	// Machine, State and Inbox are the Host's: this machine's name, which a
-	// decision's record gives too, skein's state folder and the agents'
-	// inboxes in it. With all three and
+	// decision's record gives too, skein's state folder, and the agents'
+	// inboxes over a fleet's inbox table, nil where its database keeps
+	// none. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
 	Machine string
 	State   string
-	Inbox   spec.Inbox
+	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
 	// TakeIn, when not nil, gives put each event whose row was not written
 	// where it happened, and forgets the ones put takes (unsent.go).

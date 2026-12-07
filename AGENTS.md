@@ -423,18 +423,13 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of the SQLite driver; Open, Identify, Reader, Round
-                           under its version's lock, a savepoint per source, one file per schema
-                           version, an older one's copied, never written (#375); sql.go holds every statement;
-                           Feeder, the feeders' store: Resume, Note, and Flush as one round
     internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
-                           autoload off; with internal/index, the only importer of database/sql;
+                           autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
-    internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
-                           an L0 leaf, so the parser and the index never import each other
+    internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
+                           an L0 leaf the parser imports
     internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
@@ -450,8 +445,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            the ones on disk for the readers still on them; unsent/,
                            a file per event with no row yet, which skein-engine takes in
                            and which keeps its session's rows from being read until then;
-                           inbox/, notes to an agent, delivered by its
-                           FileChanged hook; runlog/, the run logs on the default
+                           inbox/, notes to an agent, kept by skein-engine in its fleet's
+                           inbox table and delivered by its FileChanged hook, which watches
+                           the agent's wake file; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)

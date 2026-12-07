@@ -1,5 +1,0 @@
-# package internal/index
-# Each read of the machine in this package's tests, outside a machine place: only able to go down (TestOnlyMachineTestsReadTheMachine).
-process_test.go exec.CommandContext
-process_test.go exec.CommandContext
-version_test.go time.Since

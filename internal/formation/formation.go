@@ -197,8 +197,6 @@ type VerdictRule struct {
 var VerdictOutcomes = []string{"proven", "failed_gate"}
 
 // VerdictRules are the project's [[verdicts]], and whether it sets them.
-// Unset, the run logs' reader reads the E2E role's form, which is its own
-// (runlog.DefaultVerdicts): the roster names no form of skein's.
 func (f *Formation) VerdictRules() ([]VerdictRule, bool) {
 	return f.Verdicts, f.verdictsSet
 }
