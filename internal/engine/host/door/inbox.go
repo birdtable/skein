@@ -5,14 +5,13 @@ package door
 // POST InboxHandPath and InboxDropPath mark some handed out or let them go,
 // each through the fleet's one writer, a note the record refuses a 400 and
 // a fleet whose rows keep no inbox a 500. The inbox needs no owned fleet:
-// each call opens the fleet's database by name, as the ledger's do, and
-// makes none. A fleet with no database has no note to read, hand or drop,
-// and a note for it is refused (404), naming what makes one.
+// each call opens the fleet's database by name, as the ledger's do. A note
+// held makes the database where there is none, as a ledger line does, and
+// a fleet with no database has no note to read, hand or drop.
 
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,16 +28,12 @@ const (
 // errNoInbox is a fleet whose rows keep no inbox.
 var errNoInbox = errors.New("this fleet's database keeps no inbox")
 
-// noDatabase is a note for fleet, which has no database on this machine.
-func noDatabase(fleet string) error {
-	return fmt.Errorf("%s has no database on this machine, so its notes have nowhere to wait: skein setup --apply makes it: %w", fleet, ErrNotOwned)
-}
-
 // inboxRoutes adds the inbox's hold, read, hand and drop to mux, the fleets
 // k owns.
 func inboxRoutes(mux *http.ServeMux, k Keeper) {
+	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
 	byName := func(fleet string) (Rows, error) { return k.Ledger(fleet, false) }
-	writeInto(mux, byName, InboxHoldPath, maxBody, noteHead, holdNote)
+	writeInto(mux, into, InboxHoldPath, maxBody, noteHead, holdNote)
 	mux.HandleFunc("POST "+InboxHeldPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineInboxAsk
 		if !read(w, r, &m, &m.Contract) {
@@ -67,9 +62,6 @@ func inbox(r Rows) (spec.InboxRows, error) {
 func noteHead(m *spec.EngineNote) (contract *int, fleet string) { return &m.Contract, m.Project }
 
 func holdNote(ctx context.Context, r Rows, m *spec.EngineNote) error {
-	if r == nil {
-		return noDatabase(m.Project)
-	}
 	in, err := inbox(r)
 	if err != nil {
 		return err

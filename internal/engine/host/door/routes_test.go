@@ -29,6 +29,9 @@ type keeper struct {
 	fail  error
 	calls int
 	rows  fleetRows
+	// opened is each fleet opened by name to write, made where it had no
+	// database.
+	opened []string
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
@@ -70,6 +73,7 @@ func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
 		if !write {
 			return nil, nil
 		}
+		k.opened = append(k.opened, fleet)
 		return &k.rows, nil
 	}
 	return k.Rows(fleet)
