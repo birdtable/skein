@@ -61,13 +61,16 @@ func Backups(folder, name string) ([]BackupFile, error) {
 	return found, nil
 }
 
-// BackupInto backs b's database, called name, up into folder as of at, then
-// removes its backups beyond keep, oldest first, never the one just made.
+// BackupInto backs b's database, called name, up into folder, made where it
+// is missing, as of at, then removes its backups beyond keep, oldest first, never the one just made.
 // Nothing is removed unless the new backup is whole. The path is the new
 // backup's, also where an older one could not be removed.
 func BackupInto(ctx context.Context, b Backer, folder, name string, at time.Time, keep int) (string, error) {
 	if keep < 1 {
 		return "", fmt.Errorf("back up %s: keep %d backups, and it must keep at least 1", name, keep)
+	}
+	if err := os.MkdirAll(folder, 0o700); err != nil {
+		return "", fmt.Errorf("make the folder %s's backups go in: %w", name, err)
 	}
 	made := filepath.Join(folder, name+"-"+at.UTC().Format(backupStamp))
 	if err := b.Backup(ctx, made); err != nil {

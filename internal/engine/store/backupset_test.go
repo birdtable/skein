@@ -93,3 +93,16 @@ func TestOnlyADatabasesOwnBackupsPastKeepAreRemoved(t *testing.T) {
 		t.Errorf("keeping 1, with the clock gone back, the backups are %v, want %s alone", found, made)
 	}
 }
+
+// The folder backups go in is made where it is missing.
+//
+// What it costs when this fails: the first backup of a machine fails until a
+// person makes the folder by hand.
+func TestABackupMakesItsFolder(t *testing.T) {
+	t.Parallel()
+	folder := filepath.Join(isolate.TempDir(t), "set", "backups")
+	made, err := BackupInto(context.Background(), fileBacker{}, folder, "acme", time.Date(2026, 12, 2, 6, 0, 0, 0, time.UTC), 1)
+	if err != nil || filepath.Dir(made) != folder {
+		t.Fatalf("into a folder that is not there: %q, %v", made, err)
+	}
+}
