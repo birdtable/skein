@@ -9,9 +9,9 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/waits"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 // An agent that waits on a CI run is told once when it ends, whatever it is
@@ -44,7 +44,7 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 		run("81", "v0.3.0", asked.Add(2*time.Minute), "completed"),
 		run("5", "main", made.Add(-time.Hour), "completed"),
 	}}
-	ws := []waits.Wait{
+	ws := []spec.Wait{
 		{Agent: "builder", Repo: "acme/shop", Run: "77", Since: asked, Until: asked.Add(4 * time.Hour), Created: made},
 		{Agent: "builder-2", Repo: "acme/shop", Ref: "v0.3.0", Since: asked, Until: asked.Add(4 * time.Hour)},
 		{Agent: "builder-2", Repo: "acme/shop", Ref: "v0.4.0", Since: asked, Until: asked.Add(4 * time.Hour)},
@@ -53,13 +53,13 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 	type note struct{ to, text string }
 	var posted []note
 	now := asked.Add(10 * time.Minute)
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
+	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
 		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
 			posted = append(posted, note{to, n.Text})
 			return nil
 		}}
 	for _, w := range ws {
-		if err := waits.Put(context.Background(), d.Dirs, "acme", w); err != nil {
+		if err := d.Waits.PutWait(context.Background(), "acme", w); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -89,7 +89,7 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 			t.Errorf("no note %q to %s in %+v", want.text, want.to, posted)
 		}
 	}
-	if left, err := waits.List(d.Dirs, "acme"); err != nil || len(left) != 2 || left[0].Ref != "v0.4.0" || left[1].Ref != "v0.5.0" {
+	if left, err := d.Waits.Waits(context.Background(), "acme"); err != nil || len(left) != 2 || left[0].Ref != "v0.4.0" || left[1].Ref != "v0.5.0" {
 		t.Errorf("the record holds %+v %v, want the two waits not told", left, err)
 	}
 
@@ -100,7 +100,7 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 	if len(posted) != 0 {
 		t.Errorf("waits on a run going and on a tag with no run told %+v", posted)
 	}
-	ws = []waits.Wait{{Agent: "builder", Repo: "acme/shop", Run: "77", Since: asked, Until: asked.Add(4 * time.Hour), Created: made}}
+	ws = []spec.Wait{{Agent: "builder", Repo: "acme/shop", Run: "77", Since: asked, Until: asked.Add(4 * time.Hour), Created: made}}
 	round()
 	if len(posted) != 0 {
 		t.Errorf("a second round told the same run again: %+v", posted)
@@ -119,7 +119,7 @@ func TestAnUnreadableForgeTellsNoWaitAndKeepsItUntilItsUntil(t *testing.T) {
 	t.Parallel()
 	asked := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
 	forge := &standinForge{runErr: errors.New("gh answered for acme/shop's CI runs with 100 of 340 runs")}
-	ws := []waits.Wait{
+	ws := []spec.Wait{
 		{Agent: "builder", Repo: "acme/shop", Run: "77", Since: asked, Until: asked.Add(time.Hour), Created: asked.Add(-time.Hour)},
 		{Agent: "builder-2", Repo: "acme/shop", Ref: "v0.3.0", Since: asked, Until: asked.Add(2 * time.Hour)},
 	}
@@ -147,23 +147,23 @@ func TestAnUnreadableForgeTellsNoWaitAndKeepsItUntilItsUntil(t *testing.T) {
 func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 6, 3, 0, 0, 0, time.UTC)
-	w := waits.Wait{Agent: "builder", Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(time.Hour)}
+	w := spec.Wait{Agent: "builder", Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(time.Hour)}
 	f := waitFinding(w, spec.CIRun{ID: "77", SHA: "abc", Status: "completed", Conclusion: "failure", Ended: at.Add(time.Minute)})
 	fail, now := true, at
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
+	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
 		Post: func(paths.Dirs, string, string, inbox.Note) error {
 			if fail {
 				return errors.New("disk full")
 			}
 			return nil
 		}}
-	if err := waits.Put(context.Background(), d.Dirs, "acme", w); err != nil {
+	if err := d.Waits.PutWait(context.Background(), "acme", w); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := Round(context.Background(), "acme", []Finding{f}, d); err != nil {
 		t.Fatal(err)
 	}
-	if left, _ := waits.List(d.Dirs, "acme"); len(left) != 1 {
+	if left, _ := d.Waits.Waits(context.Background(), "acme"); len(left) != 1 {
 		t.Fatalf("a wait whose note failed left the record: %+v", left)
 	}
 	// A failed note waits out its back-off (#4260) before the next try.
@@ -172,7 +172,7 @@ func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 	if err != nil || len(sent) != 1 || sent[0].Err != "" {
 		t.Fatalf("the second round sent %+v %v", sent, err)
 	}
-	if left, _ := waits.List(d.Dirs, "acme"); len(left) != 0 {
+	if left, _ := d.Waits.Waits(context.Background(), "acme"); len(left) != 0 {
 		t.Errorf("a wait told stayed: %+v", left)
 	}
 }

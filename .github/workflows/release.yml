@@ -46,6 +46,7 @@ jobs:
     outputs:
       mode: ${{ steps.guard.outputs.mode }}
       version: ${{ steps.guard.outputs.version }}
+      prerelease: ${{ steps.guard.outputs.prerelease }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -84,14 +85,16 @@ jobs:
           case "$TAG" in
             *-ci-test|*-ci-test.*) mode="test"; version=${TAG%%-ci-test*} ;;
           esac
-          echo "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+$' || refuse "$TAG is not vX.Y.Z"
+          echo "$version" | grep -Eq '^v[0-9]+\.[0-9]+\.[0-9]+(-rc\.[0-9]+)?$' || refuse "$TAG is not vX.Y.Z or vX.Y.Z-rc.N"
+          # a release candidate is published as a pre-release, which GitHub never marks latest
+          prerelease=false
+          case "$version" in *-rc.*) prerelease=true ;; esac
           # --dir: hatch's default "." is refused by go-gitrun's Status as not an absolute, clean path
           go tool -modfile=tools/hatch.mod hatch tag --dir "$GITHUB_WORKSPACE" --remote origin --tagged "$TAG" || refuse "$TAG is not an annotated tag on main"
           [ -f ".changes/$version.md" ] || refuse "no change notes for $version: .changes/$version.md (changie batch)"
           latest=$(go tool -modfile=tools/changie.mod changie latest) || refuse "changie can't read .changes"
           [ "$latest" = "$version" ] || refuse "changie's latest is $latest, not $version"
-          echo "mode=$mode" >> "$GITHUB_OUTPUT"
-          echo "version=$version" >> "$GITHUB_OUTPUT"
+          { echo "mode=$mode"; echo "version=$version"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
 
   # The tag's tree was proved once, by a drain: test.yml's proved job uploads proved-tree-<tree>
   # from a green drain or merge-queue run, and this asks for it. The artifact counts only when
@@ -417,23 +420,27 @@ jobs:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ needs.guard.outputs.mode }}
           VERSION: ${{ needs.guard.outputs.version }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
           set -eu
           case "$MODE" in release|test) ;; *) echo "::error::no release mode from the guard"; exit 1 ;; esac
+          case "$PRERELEASE" in true) pre=--prerelease ;; false) pre= ;; *) echo "::error::the guard did not say whether $TAG is a pre-release"; exit 1 ;; esac
           sed '1{/^## /d;}' ".changes/$VERSION.md" | sed '/./,$!d' > "$RUNNER_TEMP/notes.md"
           [ -s "$RUNNER_TEMP/notes.md" ] || { echo "::error::.changes/$VERSION.md has no notes"; exit 1; }
           draft=
           [ "$MODE" = test ] && draft=--draft
-          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $draft \
+          gh release create "$TAG" --verify-tag --title "$TAG" --notes-file "$RUNNER_TEMP/notes.md" $draft $pre \
             dist/*.tar.gz dist/*.deb dist/*.rpm dist/checksums.txt
 
       # Publishing passing is not the release being right (B-673): ask GitHub for the release
-      # named $TAG, a draft for a test tag and not a draft for a real one, with the four
-      # archives, the four packages and checksums.txt. Any other answer fails the run.
+      # named $TAG, a draft for a test tag and not a draft for a real one, a pre-release for a
+      # release candidate and not for a release, with the four archives, the four packages and
+      # checksums.txt. Any other answer fails the run.
       - name: The release is the one asked for
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           MODE: ${{ needs.guard.outputs.mode }}
+          PRERELEASE: ${{ needs.guard.outputs.prerelease }}
         run: |
           set -eu
           want=false
@@ -443,6 +450,8 @@ jobs:
           [ -n "$rel" ] || { echo "::error::no release named $TAG exists: something else was published"; exit 1; }
           draft=$(printf '%s' "$rel" | jq -r '.draft')
           [ "$draft" = "$want" ] || { echo "::error::release $TAG has draft=$draft, want draft=$want for a $MODE tag"; exit 1; }
+          pre=$(printf '%s' "$rel" | jq -r '.prerelease')
+          [ "$pre" = "$PRERELEASE" ] || { echo "::error::release $TAG has prerelease=$pre, want prerelease=$PRERELEASE"; exit 1; }
           assets=$(printf '%s' "$rel" | jq -r '.assets | length')
           [ "$assets" = 9 ] || { echo "::error::release $TAG has $assets assets, want 9"; exit 1; }
-          echo "release $TAG: draft=$draft, $assets assets"
+          echo "release $TAG: draft=$draft, prerelease=$pre, $assets assets"

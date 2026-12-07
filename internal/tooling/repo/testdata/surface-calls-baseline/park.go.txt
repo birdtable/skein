@@ -1,7 +1,3 @@
-park.go contract.Idle
-park.go contract.Idle
-park.go contract.Unknown
-park.go ledger.Parked
 park.go ledger.Parked
 park.go ledger.WithYouPark
 park.go proc.ErrGone
