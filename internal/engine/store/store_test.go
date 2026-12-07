@@ -48,7 +48,7 @@ func TestTheStoreKeepsTheContract(t *testing.T) {
 		return s
 	}
 	spec.Suite(t, fresh)
-	spec.NotYet(t, fresh, "Subscribe", "Replicate", "Tombstone")
+	spec.NotYet(t, fresh, "Subscribe", "Replicate")
 }
 
 // A file-backed store keeps its rows and each source's cursor across a

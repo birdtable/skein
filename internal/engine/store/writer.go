@@ -197,7 +197,10 @@ func (w *Writer) Replicate(ctx context.Context, from, cursor string) (string, er
 	return w.s.Replicate(ctx, from, cursor)
 }
 
-// Tombstone is the Store's: not built yet.
-func (w *Writer) Tombstone(ctx context.Context, entity, field, why, by string) error {
-	return w.s.Tombstone(ctx, entity, field, why, by)
+// Tombstone is Store's Tombstone, made by the writer: the piece removed,
+// its row and its ledger line in one of the writer's transactions.
+func (w *Writer) Tombstone(ctx context.Context, line []byte) (spec.Head, error) {
+	var h spec.Head
+	err := w.queue(ctx, tombstoneWrite(line, &h))
+	return h, err
 }

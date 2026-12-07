@@ -43,7 +43,8 @@ func offline(folders []string) []string {
 
 // schema is the store's tables. facts is the record's, as schema/record
 // declares it, and so are ledger and content, which keeps each ledger
-// line's payload (ledger.go); claims and cursors are the store's own,
+// line's payload (ledger.go), and tombstones, one row an erasure
+// (tombstone.go); claims and cursors are the store's own,
 // since the record's claims has another shape and the record keeps no
 // cursors of this kind.
 // seq keeps the order the store was given rows in, which Query answers in
@@ -51,7 +52,7 @@ func offline(folders []string) []string {
 // row the next of one sequence, facts' and claims' alike.
 func schema() ([]string, error) {
 	var tables []string
-	for _, name := range []string{"facts", "content", "ledger"} {
+	for _, name := range []string{"facts", "content", "ledger", "tombstones"} {
 		t, err := recordTable(name)
 		if err != nil {
 			return nil, err
@@ -63,6 +64,7 @@ func schema() ([]string, error) {
 		tables[0],
 		tables[1],
 		tables[2],
+		tables[3],
 		"ALTER TABLE facts ALTER COLUMN seq SET DEFAULT nextval('seq')",
 		`CREATE TABLE IF NOT EXISTS claims (
 		seq BIGINT NOT NULL DEFAULT nextval('seq'),
@@ -251,7 +253,10 @@ func (s *Store) Subscribe(context.Context, map[string]string, string) (<-chan sp
 // Replicate is not built yet.
 func (s *Store) Replicate(context.Context, string, string) (string, error) { return "", spec.ErrNotYet }
 
-// Tombstone is not built yet.
-func (s *Store) Tombstone(context.Context, string, string, string, string) error {
-	return spec.ErrNotYet
+// Tombstone erases the piece of content line names (tombstone.go) and says
+// where in its chain the line went.
+func (s *Store) Tombstone(ctx context.Context, line []byte) (spec.Head, error) {
+	var h spec.Head
+	err := s.commit(ctx, []write{tombstoneWrite(line, &h)})[0]
+	return h, err
 }
