@@ -73,6 +73,70 @@ func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFlee
 	return out, err
 }
 
+// Apply is spec.EngineDoor's Apply, recorded, its target the fleet.
+func (w engineDoorEdge) Apply(ctx context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
+	var out spec.EngineQueued
+	err := w.r.CallContext(ctx, w.adapter, "apply", c.Fleet, func() (Sent, error) {
+		var err error
+		out, err = w.d.Apply(ctx, c)
+		return Sent{}, err
+	})
+	return out, err
+}
+
+// Applied is spec.EngineDoor's Applied, recorded.
+func (w engineDoorEdge) Applied(ctx context.Context, id string, wait time.Duration) (spec.EngineApplied, bool, error) {
+	var (
+		out  spec.EngineApplied
+		done bool
+	)
+	err := w.r.CallContext(ctx, w.adapter, "applied", "", func() (Sent, error) {
+		var err error
+		out, done, err = w.d.Applied(ctx, id, wait)
+		return Sent{}, err
+	})
+	return out, done, err
+}
+
+// WrapEngineCommands returns a spec.EngineCommands that calls c through r,
+// one edge event per request, its target the fleet, and l, the engine
+// door's row, registered in Linked; it is an error only where Register
+// refuses l. It holds no state of its own and changes no argument and no
+// result (7.7 rule 10).
+func WrapEngineCommands(c spec.EngineCommands, r *Recorder, l Link) (spec.EngineCommands, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineCommandsEdge{c: c, r: r, adapter: l.Adapter}, nil
+}
+
+type engineCommandsEdge struct {
+	c       spec.EngineCommands
+	r       *Recorder
+	adapter string
+}
+
+// Pending is spec.EngineCommands' Pending, recorded.
+func (w engineCommandsEdge) Pending(ctx context.Context, fleet string, wait time.Duration) (spec.EngineCommand, bool, error) {
+	var (
+		out spec.EngineCommand
+		ok  bool
+	)
+	err := w.r.CallContext(ctx, w.adapter, "pending", fleet, func() (Sent, error) {
+		var err error
+		out, ok, err = w.c.Pending(ctx, fleet, wait)
+		return Sent{}, err
+	})
+	return out, ok, err
+}
+
+// Done is spec.EngineCommands' Done, recorded.
+func (w engineCommandsEdge) Done(ctx context.Context, a spec.EngineApplied) error {
+	return w.r.CallContext(ctx, w.adapter, "done", "", func() (Sent, error) {
+		return Sent{}, w.c.Done(ctx, a)
+	})
+}
+
 // WrapEngineRows returns a spec.EngineRows that calls rows through r, one
 // edge event per request, its target the fleet the row names, and l, the
 // engine door's row, registered in Linked; it is an error only where
@@ -110,6 +174,35 @@ func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent st
 	return w.r.CallContext(ctx, w.adapter, "seen", project, func() (Sent, error) {
 		return Sent{}, w.rows.SeeAgent(ctx, project, machine, agent, at)
 	})
+}
+
+// WrapEngineReads returns a spec.EngineReads that calls reads through r,
+// one edge event per request, its target the fleet it reads, and l, the
+// engine door's row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineReads(reads spec.EngineReads, r *Recorder, l Link) (spec.EngineReads, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineReadsEdge{reads: reads, r: r, adapter: l.Adapter}, nil
+}
+
+type engineReadsEdge struct {
+	reads   spec.EngineReads
+	r       *Recorder
+	adapter string
+}
+
+// AgentStates is spec.EngineReads' AgentStates, recorded.
+func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
+	var out []spec.AgentState
+	err := w.r.CallContext(ctx, w.adapter, "agents", project, func() (Sent, error) {
+		var err error
+		out, err = w.reads.AgentStates(ctx, project)
+		return Sent{}, err
+	})
+	return out, err
 }
 
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,

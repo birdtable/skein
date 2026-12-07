@@ -30,7 +30,7 @@ var EngineBeside = engine.Beside //nolint:gochecknoglobals // test seam: a test 
 func engineProgram() (string, error) { return engine.ProgramAt(EngineBeside(skeinPath()), Runnable) }
 
 // watchReady is 0 where up --apply --watch may go on: under a login
-// service this binary is the one the Engine's worker runs (watchBinary), and the
+// service this binary is the one the Engine runs (watchBinary), and the
 // Engine's program is beside it. Its refusal comes before anything changes.
 func watchReady(d paths.Dirs, this bool) int {
 	if launchdHere {
@@ -83,22 +83,22 @@ func unitFailed(err error) int {
 	return ending.As(ending.Failed, ui.Die("could not tell where the Engine's unit goes: %v", err))
 }
 
-// engineUnit is the Engine's unit file and unit: the Engine's program
-// beside this binary, with skein's folders and skein's own folder on PATH.
-// A fleet's settings, its PATH and config home among them, are its
-// worker's (launchdEnv, handed over with the fleet), so one fleet's up
-// never moves another's watch.
+// engineUnit is the Engine's unit file and unit: its program beside this
+// binary, skein's folders and own folder on PATH, and machine.toml's
+// [engine] for the start again. A fleet's settings, its PATH and config
+// home among them, are its worker's (launchdEnv, handed over with the
+// fleet), so one fleet's up never moves another's watch.
 func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
-	program, err := engineProgram()
-	if err != nil {
+	program, missing := engineProgram()
+	mc, unread := thisMachineConfig(d)
+	if err := errors.Join(missing, unread); err != nil {
 		return "", spec.ServiceUnit{}, err
 	}
 	env := engine.Env(d.Home, os.Environ()) //nolint:forbidigo // where skein's folders are, as this shell has them, which the Engine's unit carries
-	env["PATH"] = launchd().UnitPath(skeinPath(), "")
 	if systemdHere {
 		env[watchUnitVar] = launchd().EngineLabel()
 	}
-	return engine.Unit(launchd(), d.State, program, env)
+	return engine.Unit(launchd(), d.State, skeinPath(), program, env, mc.Engine.ServiceRestart())
 }
 
 // moveEngine is setup's: an installed Engine unit that runs anything but
@@ -122,7 +122,7 @@ func moveEngine(ctx context.Context, d paths.Dirs, project string) bool {
 	case !move:
 		return false
 	case con.DryRun():
-		con.Change("write %s  runs %s, the Engine's program beside skein, at login", ui.Name(path), unit.Skein)
+		con.Change("write %s  runs %s, the Engine's program beside skein, %s", ui.Name(path), unit.Skein, engine.When(unit))
 		return false
 	}
 	return ensureEngine(ctx, d, project) != 0

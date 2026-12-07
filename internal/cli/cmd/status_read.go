@@ -30,7 +30,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
 	r := sr.report(f, l.Reads)
-	r.Unread = unread
+	r.Unread = append(unread, sr.markEngine(ctx, f.Project, &r)...)
 	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
 	var unreadLag string
 	if r.Roster, unreadLag = rosterBehind(ctx, f.Path(), false); unreadLag != "" {
