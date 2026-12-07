@@ -27,14 +27,7 @@ func TestTheEngineServesSkeinWebUntilItStops(t *testing.T) {
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	addr := freeAddr(t)
-	conf := filepath.Join(env["XDG_CONFIG_HOME"], "skein")
-	if err := os.MkdirAll(conf, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(conf, "machine.toml"), []byte("view_addr = \""+addr+"\"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	addr := pageOfItsOwn(t.Context(), t, env) // engineUp keeps it
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, _ := engineUp(ctx, t, installedEngine(t, nil), dir, env)

@@ -1,12 +1,16 @@
 package cmd
 
 import (
+	"context"
 	"errors"
 	"net"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -163,5 +167,58 @@ func TestTheViewTakesMachineTomlsAddress(t *testing.T) {
 	}
 	if _, code := capture(t, func() int { return View(t.Context(), envDirs(t), at("127.0.0.1:7421")) }); code != 0 || asked[len(asked)-1] != "127.0.0.1:7421" {
 		t.Errorf("--addr: exit %d, asked %v", code, asked)
+	}
+}
+
+// asks is a prober that answers as skein for its first held asks, and
+// refuses after, closing at once its nth ask is made.
+func asks(held, n int) (view.Prober, <-chan struct{}) {
+	var count atomic.Int32
+	var once sync.Once
+	at := make(chan struct{})
+	return func(string) (api.Health, error) {
+		c := int(count.Add(1))
+		if c >= n {
+			once.Do(func() { close(at) })
+		}
+		if c <= held {
+			return api.Health{Name: "skein"}, nil
+		}
+		return api.Health{}, errors.New("connection refused") // nothing listens
+	}, at
+}
+
+// engine web, under the Engine, waits while a view answers on its address,
+// saying so once, and serves once the address is free; an Engine's stop
+// while it waits ends it 0. It never ends to be started again.
+//
+// What it costs when this fails: the Engine starts Skein Web every 10 s
+// beside a view a person runs, two log lines each time, or never takes the
+// address once that view stops.
+func TestEngineWebWaitsForTheAddressQuietly(t *testing.T) { //nolint:paralleltest // serial: capture swaps the process's stdout and stderr
+	for _, c := range []struct {
+		name       string
+		held, stop int // asks answered, and the ask at which the Engine stops
+		serves     bool
+	}{
+		{"a held address, then the Engine's stop", 1 << 20, 4, false},
+		{"a held address that frees", 2, 4, true}, // the wait's three asks, then View's own
+	} {
+		probe, at := asks(c.held, c.stop)
+		ctx, cancel := context.WithCancel(t.Context())
+		go func() { <-at; cancel() }()
+		l, err := (&net.ListenConfig{}).Listen(t.Context(), "tcp", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		addr := l.Addr().String()
+		_ = l.Close()
+		out, code := capture(t, func() int {
+			return EngineWeb(ctx, envDirs(t), EngineWebOptions{Addr: addr, Probe: probe, Look: time.Millisecond})
+		})
+		cancel()
+		if code != 0 || strings.Count(out, "answers already") != 1 || strings.Contains(out, "serving the view on http://"+addr) != c.serves {
+			t.Errorf("%s: exit %d, said:\n%s", c.name, code, out)
+		}
 	}
 }
