@@ -42,7 +42,11 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if door == nil {
 		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' lock bounds its own wait
 	}
-	c := spec.EngineCommand{Command: lifeLift, Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
+	keep := plan.Plan{}
+	for _, name := range held {
+		keep.Actions = append(keep.Actions, plan.Action{Agent: name, Do: "lift"})
+	}
+	c := spec.EngineCommand{Command: lifeLift, Plan: keep.Digest(), Caller: agentEnv(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{argAgents: strings.Join(agents, ","), argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
 	done, handed, err := handUp(ctx, fl, door, c, 1)
 	if handed != enginecmd.Done {
