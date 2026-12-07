@@ -400,6 +400,22 @@ CREATE TABLE host_timers (
   PRIMARY KEY (project, machine, agent, kind, ref)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE inbox (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  id TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  ticket TEXT,
+  seen TEXT,
+  hold TEXT,
+  at INTEGER NOT NULL,
+  handed_at INTEGER,
+  PRIMARY KEY (project, machine, agent, id)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
