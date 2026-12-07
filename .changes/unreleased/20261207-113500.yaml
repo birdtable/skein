@@ -1,3 +1,3 @@
 body: |-
-  - A tool call in a session skein started is refused when skein-engine does not answer, saying skein is not up. A person starts it with `skein engine start`.
+  - A tool call in a session skein started is refused when skein-engine does not answer, saying skein is not up. A person starts it with `skein engine start`. A prompt and a stop are never refused for it.
 time: 2026-12-07T11:35:00+01:00
