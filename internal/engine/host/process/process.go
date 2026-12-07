@@ -72,6 +72,9 @@ type Config struct {
 	State   string
 	Inbox   spec.Inbox
 	Timers  map[string]TimerHandler
+	// TakeIn, when not nil, gives put each event whose row was not written
+	// where it happened, and forgets the ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent) error) error
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -129,11 +132,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended := runWorkers(wctx, c, fl)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	taken := make(chan struct{})
+	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
+	<-taken
 	return errors.Join(err, <-ended)
 }
 

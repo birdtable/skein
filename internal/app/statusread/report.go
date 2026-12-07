@@ -105,7 +105,7 @@ func (r Reader) Report(in Input) Report {
 	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
 	hooks, hooksErr := in.Hooks(r.Dirs, r.Project, p.Found)
 	if hooksErr != nil {
-		out.HooksUnread = "skein-engine did not answer: " + hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
 	for _, m := range in.Members {
 		s := Agent{Member: m, ContextLimit: in.Limits[m.Name]}

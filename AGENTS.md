@@ -295,7 +295,8 @@ could not be read is unread, never 0. Today `status` and the view read the hook 
 first, then the list, then the records, then runs.jsonl's ledger for an agent no live record
 speaks for (B-115), and name the source. `status` takes a session's last hook event from
 skein-engine's rows, the fleet owned by the Engine or not, and an Engine that does not answer
-gives none, and `status` and the plan say once that the hook events are unread, why, and what
+gives none, a session with an event that has no row yet has none of its rows read, and
+`status` and the plan say once that the hook events are unread, why, and what
 they read instead. The view reads them through the index while it holds the spool to its end (#249,
 G-002), and a later one in the Engine's rows stands over the index's; a tie keeps the
 index's. The view's past snapshot takes each state from the hook events alone, the last one
@@ -424,7 +425,10 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, runs.jsonl, every action taken or refused, with
                            its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; inbox/, notes to an agent, delivered by its
+                           project per day, and its feeder for the index, a source per day; unsent/,
+                           a file per event with no row yet, which skein-engine takes in
+                           and which keeps its session's rows from being read until then;
+                           inbox/, notes to an agent, delivered by its
                            FileChanged hook; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
