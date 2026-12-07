@@ -132,6 +132,8 @@ func chained(t *testing.T, ledgerText string) (starts int, faults []string) {
 // edgesSent stands between skein and its Engine's socket, keeping the
 // machine events sent on it, whose targets no read of the Engine gives; what
 // it returns is the edge events so far, each "op target" by its adapter.
+// Skein sends them only to the process the Engine's lock is noted as, which
+// Linux can check, so the note of this test's own Engine names the test.
 func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	t.Helper()
 	record := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineSocketFolder, spec.EngineSocketRecord)
@@ -173,6 +175,19 @@ func edgesSent(t *testing.T, env map[string]string) func() map[string][]string {
 	if err := os.WriteFile(record, []byte(addr+"\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
+	note := filepath.Join(env["XDG_STATE_HOME"], "skein", spec.EngineLockName+".note")
+	was := readFile(note)
+	if was == "" {
+		t.Fatalf("the Engine's lock has no note at %s", note)
+	}
+	if err := os.WriteFile(note, fmt.Appendf(nil, `{"pid":%d}`+"\n", os.Getpid()), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		if err := os.WriteFile(note, []byte(was), 0o600); err != nil {
+			t.Error(err)
+		}
+	})
 	return func() map[string][]string {
 		mu.Lock()
 		defer mu.Unlock()
