@@ -122,7 +122,7 @@ func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls v
 	}
 	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return at.scope.Served(d) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For
 	if cfg.IndexErr != nil {
-		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
+		ui.Warn("%s", con.Note("the index did not open, so the ledger, the run logs and the spools are not fed to it (R9): "+cfg.IndexErr.Error()))
 	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()

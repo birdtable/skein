@@ -1377,12 +1377,6 @@ linters:
       - path: ^internal/cli/cmd/dirs\.go$
         linters: [gochecknoglobals]
         text: "^ReadDirs is a global variable"
-      # #3455: status's seam for the hook events, global before #3455, whose line moved when
-      # it took the run's folders; the tests swap it for an index of their own. The row goes
-      # when readHooks stops being a global.
-      - path: ^internal/cli/cmd/hookstate\.go$
-        linters: [gochecknoglobals]
-        text: "^readHooks is a global variable"
       # skein's exclusions, as they were before the preset.
       # A launcher's commands are written out as the command line they are, so
       # each reads as what a person would type.

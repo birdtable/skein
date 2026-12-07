@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -45,8 +46,8 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// its CI runs' reads (#4209), and the held notes each agent was nudged for
-	ci, nudged := newCIWatch(), map[string]int{}
+	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
+	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
@@ -93,9 +94,8 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(fl.Roster, &st)
-			if _, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl))); err != nil {
-				ui.Warn("the watch's stall and wait round: %v", err)
-			}
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
+			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C

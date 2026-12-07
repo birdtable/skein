@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -63,6 +64,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	notifyAt(t, env, posts.url)
+	routeToOperator(t, filepath.Join(dir, "skein.toml"))
 	agents := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents")
 	pushed(t, filepath.Join(agents, "builder"))
 	if r := run("setup", "--apply"); r.Code != 0 {
@@ -73,12 +75,19 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	}
 	// The started agent has no hook event in the spool, which the watch's
 	// first round tells the operator (watch.HookSilent).
-	w := clitest.Start(t, dir, env, "engine", "worker", "--apply", "--fleet", filepath.Join(dir, "skein.toml"))
+	// The Engine owns the fleet, so its worker runs the rounds and keeps
+	// the notices they send.
+	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
+	if _, err := engine.Own(t.Context(), "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+		t.Fatal(err)
+	}
 	notified := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")
 	for end := time.Now().Add(30 * time.Second); time.Now().Before(end) && !spoolHas(notified, `"kind":"notified"`); {
 		time.Sleep(100 * time.Millisecond)
 	}
-	w.Stop()
+	if _, err := engine.LetGo(t.Context(), "tidy"); err != nil {
+		t.Fatal(err)
+	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	r := run("stop", "builder", "--apply", "--wait", "20s")
 	done()
@@ -92,7 +101,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	for what, n := range map[string]int{"tmux new-session": countOf(tmux, "new-session"), "tmux kill-session": countOf(tmux, "kill-session"),
 		"claude agents --json": len(claude), "ntfy POST": len(posts.all())} {
 		if n == 0 {
-			t.Fatalf("the fakes logged no %s, so this checked nothing:\ntmux:\n%s\nclaude:\n%s\nwatch:\n%s", what, calls(t, env), readFile(env["FAKE_CLAUDE_LOG"]), w.Out())
+			t.Fatalf("the fakes logged no %s, so this checked nothing:\ntmux:\n%s\nclaude:\n%s", what, calls(t, env), readFile(env["FAKE_CLAUDE_LOG"]))
 		}
 	}
 	for _, fault := range tmuxFaults(tmux, edges["launcher"]) {
@@ -155,6 +164,16 @@ func tmuxFaults(calls []string, ops []string) []string {
 		}
 	}
 	return faults
+}
+
+// routeToOperator has the roster at path send every kind of notice to the
+// operator's push channel.
+func routeToOperator(t *testing.T, path string) {
+	t.Helper()
+	route := "\n[[notify.route]]\nkinds = [\"info\", \"ask\", \"approval\"]\nto = \"operator\"\nchannels = [\"push\"]\n"
+	if err := os.WriteFile(path, []byte(readFile(path)+route), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // ntfyPosts is the fake ntfy server's url and every POST it took.

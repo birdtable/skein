@@ -164,7 +164,7 @@ func (p *project) sources(live bool) []api.Source {
 	if tx {
 		out = append(out, api.FromTranscript)
 	}
-	if p.spool && ((live && p.hooksErr == nil) || (!live && p.past.read && p.past.err == nil)) {
+	if (live && len(p.hooks) > 0) || (!live && len(p.past.hooks) > 0) {
 		out = append(out, api.FromHook)
 	}
 	if live && p.w.tableErr == nil {
@@ -182,9 +182,10 @@ func (p *project) sources(live bool) []api.Source {
 // common is what every project shape could not read, said once.
 func (p *project) common(live bool) []api.Unread {
 	var out []api.Unread
-	switch {
-	case !p.spool:
+	if !p.spool {
 		out = append(out, unread("the spool", api.FromHook, "no data: this project has no spool yet"))
+	}
+	switch {
 	case live && p.hooksErr != nil:
 		out = append(out, unread("the hook events", api.FromHook, p.hooksErr.Error()+": the list and the records say each state"))
 	case !live && p.past.read && p.past.err != nil:

@@ -94,72 +94,6 @@ func TestALiveSessionsStateIsItsLastHookEventOnceTheIndexHoldsTheSpool(t *testin
 	}
 }
 
-// An agent's state at a past moment is its last hook event by then,
-// across its sessions, read once the index holds the spool to its end. A
-// moment before the first the index holds is BeforeHeld, and an index
-// behind the spool is ErrHooksBehind, never a reading of the lines before.
-//
-// What it costs when this fails: the past snapshot shows a state from
-// after the moment asked about, or guesses one the index never held.
-func TestAPastMomentsStateIsItsAgentsLastHookEventBefore(t *testing.T) {
-	ctx := context.Background()
-	day := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
-	x, err := index.Open(ctx, t.TempDir(), index.Options{Now: func() time.Time { return day.Add(time.Hour) }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer x.Close()
-	dir := t.TempDir()
-	path := filepath.Join(dir, "2026-10-21.jsonl")
-	for i, e := range []struct{ agent, session, kind, why string }{
-		{"builder-2", "s1", spool.TurnStart, ""},
-		{"builder-2", "s1", spool.Attention, "question"},
-		{"hub", "h1", spool.SessionStart, ""},
-		{"builder-2", "s1", spool.ToolAfter, ""},
-		{"builder-2", "s1", spool.SessionEnd, ""},
-	} {
-		ev := spool.Event{V: spool.Version, ID: string(rune('a' + i)), TS: day.Add(time.Duration(i+1) * time.Minute), Project: "acme",
-			Agent: e.agent, Session: e.session, Kind: e.kind, Src: "hook"}
-		if e.why != "" {
-			ev.Data = map[string]any{"why": e.why}
-		}
-		appendEvent(t, path, ev)
-	}
-	hx := indexOf(x)
-	from := day.Add(-24 * time.Hour)
-	at := func(mins int) map[string]state.Derived {
-		t.Helper()
-		hooks, err := HooksAt(ctx, hx, []string{dir}, AtQuery{Project: "acme", Agents: []string{"builder-2", "hub"}, From: from, At: day.Add(time.Duration(mins)*time.Minute + time.Second)})
-		if err != nil {
-			t.Fatal(err)
-		}
-		out := map[string]state.Derived{}
-		for a, h := range hooks {
-			out[a], _ = state.Past(h)
-		}
-		return out
-	}
-	if got := at(2); got["builder-2"] != (state.Derived{State: contract.WaitingOnYou, Note: "question", Source: state.SourceHook}) || len(got) != 1 {
-		t.Errorf("at 2 minutes, a question asked: %+v", got)
-	}
-	if got := at(4); got["builder-2"] != (state.Derived{State: contract.Working, Source: state.SourceHook}) || got["hub"].State != contract.Idle {
-		t.Errorf("at 4 minutes, the question answered: %+v", got)
-	}
-	if got := at(5); got["builder-2"].State != contract.Exited {
-		t.Errorf("at 5 minutes, the session ended: %+v", got)
-	}
-	_, err = HooksAt(ctx, hx, []string{dir}, AtQuery{Project: "acme", Agents: []string{"hub"}, From: from, At: from.Add(-time.Minute)})
-	if b := (BeforeHeld{}); !errors.As(err, &b) || !b.From.Equal(from) {
-		t.Errorf("a moment before the index holds: %v", err)
-	}
-	appendEvent(t, path, spool.Event{V: spool.Version, ID: "z", TS: day.Add(10 * time.Minute), Project: "acme", Agent: "hub", Session: "h1", Kind: spool.TurnStart, Src: "hook"})
-	behind := hx
-	behind.Feed = nil
-	if _, err := HooksAt(ctx, behind, []string{dir}, AtQuery{Project: "acme", Agents: []string{"hub"}, From: from, At: day.Add(3 * time.Minute)}); !errors.Is(err, ErrHooksBehind) {
-		t.Errorf("a line the index has not read: %v", err)
-	}
-}
-
 // appendEvent writes e as the spool's next line in path.
 func appendEvent(t *testing.T, path string, e spool.Event) {
 	t.Helper()
@@ -191,15 +125,7 @@ func indexOf(x *index.Index) HookIndex {
 		}
 		return out, err
 	}
-	latestAt := func(ctx context.Context, q AtQuery, kinds, after []string) (map[string]*state.HookReading, error) {
-		ls, err := x.Read().LatestAt(ctx, index.LatestAtQuery{Project: q.Project, Agents: q.Agents, Kinds: kinds, After: after, From: q.From, At: q.At})
-		out := map[string]*state.HookReading{}
-		for a, l := range ls {
-			out[a] = &state.HookReading{Session: l.Session, Kind: l.Kind, Detail: l.Detail, At: l.At, ToolAfter: l.After}
-		}
-		return out, err
-	}
-	return HookIndex{Held: fd, Latest: latest, LatestAt: latestAt, Feed: func(ctx context.Context, dirs []string, since time.Time) error {
+	return HookIndex{Held: fd, Latest: latest, Feed: func(ctx context.Context, dirs []string, since time.Time) error {
 		for _, d := range dirs {
 			if err := spool.Feed(ctx, fd, d, since); err != nil {
 				return err

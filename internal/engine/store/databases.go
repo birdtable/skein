@@ -65,7 +65,8 @@ const (
 // scopeOf is whose t is: the machine's when the record says so (sends, of
 // every fleet the machine hosts) or its key holds no fleet's name, project,
 // as machine_room's, a holding of the machine's memory, a job slot or a
-// login, whichever fleet the holder is of; a fleet's otherwise.
+// login, whichever fleet the holder is of, and engine_runs'; a fleet's
+// otherwise.
 func scopeOf(t record.Table) scope {
 	if !t.Machine && slices.Contains(t.PrimaryKey, "project") {
 		return fleetScope
