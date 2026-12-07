@@ -150,9 +150,10 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	fl.sends = m
 	fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
 	fl.machine = m
+	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
 	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
 	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
-	return func() error { return errors.Join(fl.closeAll(), m.Close()) }, nil
+	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 
 // ownListed owns again each fleet c.List names, as a new process does,
