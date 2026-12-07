@@ -223,7 +223,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
-| `skein prune` | the agents' folders in skein's state that may go |
+| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
@@ -340,9 +340,11 @@ and a red line in `doctor`, never a refused start (R9).
 
 ## Notices
 
-Who is told what, through which channel and when is the roster's to say, in `skein.toml`.
-`check` reads it and refuses a mistake at its line. Nothing sends by route yet: today the
-watch still pushes to the address in machine.toml's `[notify]`.
+An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
+once per episode. A person is told only by a route: who is told what, through which channel and
+when is the roster's to say, in `skein.toml`, and with no route nothing is sent to the address
+in machine.toml's `[notify]`. `plan` and `doctor` say so. `check` reads the routes and refuses
+a mistake at its line.
 
 ```
 # skein.toml
@@ -367,7 +369,9 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 ```
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
-step, and an answered ask takes no later step.
+step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
+database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
+the project's state folder, are read no more, and `skein prune` removes them.
 
 ## What the record keeps
 
