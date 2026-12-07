@@ -18,8 +18,10 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 
+	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -125,21 +127,23 @@ func Config(t testing.TB) read.Config {
 		t.Fatal(err)
 	}
 	return read.Config{
-		ClaudeDir:   claude,
-		CswapDir:    filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
-		ClaudeHome:  claude,
-		Dirs:        paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
-		MachineFile: filepath.Join(root, "machine.toml"),
-		Projects:    Projects,
-		Now:         func() time.Time { return Now },
-		Procs:       func() (proc.Table, error) { return Table(), nil },
-		Footprint:   Footprint,
-		Git:         Git,
-		Machine:     Machine,
-		Phase:       Phase,
-		ProcTTL:     time.Second,
-		GitTTL:      time.Second,
-		HomeGitTTL:  time.Second,
+		ClaudeDir:    claude,
+		CswapDir:     filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
+		ClaudeHome:   claude,
+		ReadAccounts: accounts.Sight,
+		Binding:      bound.Read,
+		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
+		MachineFile:  filepath.Join(root, "machine.toml"),
+		Projects:     Projects,
+		Now:          func() time.Time { return Now },
+		Procs:        func() (proc.Table, error) { return Table(), nil },
+		Footprint:    Footprint,
+		Git:          Git,
+		Machine:      Machine,
+		Phase:        Phase,
+		ProcTTL:      time.Second,
+		GitTTL:       time.Second,
+		HomeGitTTL:   time.Second,
 	}
 }
 

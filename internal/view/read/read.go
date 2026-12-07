@@ -20,10 +20,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
@@ -68,11 +66,11 @@ type Config struct {
 	// Homes are every Claude config home on the machine, by label:
 	// their projects/ are read for transcripts and their accounts named.
 	// Nil is ClaudeDir alone.
-	Homes []accounts.Home
+	Homes []spec.ConfigHome
 	// FindHomes, where it is set, is asked for the homes in Homes's place
 	// on every request, so a home made while the view runs is read (a
 	// HomeFinder's, homes.go).
-	FindHomes func() []accounts.Home
+	FindHomes func() []spec.ConfigHome
 	// Sessions is the session list across Homes, Claude's own list first
 	// (the reader's Lister, cached and shared by every request). Nil reads
 	// ClaudeDir's record files alone.
@@ -85,6 +83,10 @@ type Config struct {
 	// CswapDir is the account switcher's folder, and ClaudeHome the config
 	// home it rewrites the login of.
 	CswapDir, ClaudeHome string
+	// ReadAccounts reads the switcher at CswapDir, and Binding an agent's
+	// binding.
+	ReadAccounts func(dir string) (spec.SwitcherSight, error)
+	Binding      spec.BindingRead
 	// Dirs is skein's folders, as the command read them once at its start:
 	// the state folder, for the spool, the bindings and the index, and the
 	// home, for ~ (#3455).
@@ -147,7 +149,15 @@ func Default(d paths.Dirs) (Config, error) {
 	if claude == "" {
 		claude = filepath.Join(d.Home, ".claude")
 	}
-	cswap, err := accounts.Dir()
+	accts, err := spec.WiredViewAccounts()
+	if err != nil {
+		return Config{}, err
+	}
+	binding, err := spec.WiredBindingRead()
+	if err != nil {
+		return Config{}, err
+	}
+	cswap, err := accts.Dir()
 	if err != nil {
 		return Config{}, err
 	}
@@ -183,14 +193,14 @@ func Default(d paths.Dirs) (Config, error) {
 		store, sweep = x.Feeder(), x.Feeder().Sweep
 		hooks = observe.HookIndex{Held: x.Feeder(), Latest: HookLatest(x.Read()), LatestAt: HookLatestAt(x.Read())}
 	}
-	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []accounts.Home {
-		var extra []accounts.Extra
+	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
+		var extra []spec.ExtraHome
 		if cfg, err := machine.ReadConfig(mf); err == nil {
 			for _, h := range cfg.Accounts.Homes {
-				extra = append(extra, accounts.Extra{Label: h.Label, Dir: h.Dir, Account: h.Account})
+				extra = append(extra, spec.ExtraHome{Label: h.Label, Dir: h.Dir, Account: h.Account})
 			}
 		}
-		return accounts.OnMachine(d, cswap, extra, def).Homes
+		return accts.Homes(d, cswap, extra, def)
 	}}
 	homes := func() []spec.Home { h, _ := files.HomesOf(finder.Homes()); return h }
 	list := files.Lister(proc.Alive, homes, 2*time.Second)
@@ -200,7 +210,7 @@ func Default(d paths.Dirs) (Config, error) {
 		l.Unread = append(append([]string(nil), unreadHomes...), l.Unread...)
 		return l
 	}
-	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
+	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
 		MachineFile: mf, Store: store, Hooks: hooks, RunLogs: func(f *formation.Formation, at formation.RunLog) (spec.RunLogFeed, error) { return runLogs(d, f, at) }, Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
@@ -429,7 +439,7 @@ type world struct {
 	listed     bool
 	table      proc.Table
 	tableErr   error
-	accts      accounts.Report
+	accts      spec.SwitcherSight
 	acctsErr   error
 	projects   []spec.OpenedProject[*formation.Formation]
 	projErr    error
@@ -468,7 +478,7 @@ func (r *Reader) world(ctx context.Context) *world {
 	w.table, w.tableErr = r.table()
 	end()
 	end = span(ctx, "accounts")
-	w.accts, w.acctsErr = accounts.Read(r.cfg.CswapDir)
+	w.accts, w.acctsErr = r.cfg.ReadAccounts(r.cfg.CswapDir)
 	end()
 	if r.cfg.Store != nil {
 		// the ledger's new lines into the index: the view reads its
@@ -646,7 +656,7 @@ func cleanupDays(dir string) int {
 // its binding holds, nil where the binding names none or the view does not
 // know the home: its caller then reads ClaudeDir.
 func (r *Reader) agentHome(project, agent string) []string {
-	b, err := bound.Read(r.dirs(), project, agent)
+	b, err := r.cfg.Binding(r.dirs(), project, agent)
 	if err != nil || b.Home == "" {
 		return nil
 	}
@@ -725,7 +735,7 @@ func (r *Reader) spool(project string) (*time.Time, bool) {
 
 // agentDirs are the folders a declared agent's transcripts can be in,
 // under every config home the view reads (transcriptDirs).
-func (w *world) agentDirs(dir string, b *bound.Binding) []string {
+func (w *world) agentDirs(dir string, b *spec.Binding) []string {
 	return transcriptDirs(w.r.cfg.claudeDirs(), dir, b)
 }
 
