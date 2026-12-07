@@ -327,7 +327,10 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 // its runner, the fake's calls so far, and the agents' folder.
 func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result, func() string, string) {
 	t.Helper()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
+	fake := standin.Place(t, t.TempDir(), "superset")
+	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
+	enginetest.Start(t, dir, env) // after the fake Superset, which its worker reads too
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -341,8 +344,6 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), `launcher = "tmux"`, `launcher = "superset"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fake := standin.Place(t, t.TempDir(), "superset")
-	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
 	ss := func() string {
 		b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_SUPERSET_DIR"], "calls.log"))
 		return string(b)
