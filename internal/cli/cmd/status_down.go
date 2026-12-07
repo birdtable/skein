@@ -8,8 +8,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -19,11 +19,11 @@ import (
 var EngineTraces func(state string) spec.EngineTraces //nolint:gochecknoglobals // wired by cmd/skein
 
 // endStatus is status's end: the Engine's lines where it is down, and the
-// failure where claude's session list is unread, noList.
-func endStatus(ctx context.Context, d paths.Dirs, noList string) int {
+// failure, saying unread, where the runtime's session list is unread, noList.
+func endStatus(ctx context.Context, d paths.Dirs, noList, unread string) int {
 	printEngineDown(ctx, d)
 	if noList != "" {
-		return ending.As(ending.Failed, ui.End(ui.Failed("claude's session list is unread. "+doctorLine)))
+		return ending.As(ending.Failed, ui.End(ui.Failed(unread+doctorLine)))
 	}
 	return 0
 }
@@ -41,5 +41,5 @@ func printEngineDown(ctx context.Context, d paths.Dirs) {
 	con.Log("")
 	con.Info("%s", con.Attn("the Engine is down"))
 	printEach(con.Note, "", s.Lines())
-	con.Info("Start it: skein %s %s", names.Engine, names.Start)
+	con.Info("%s", reasons.StartIt())
 }
