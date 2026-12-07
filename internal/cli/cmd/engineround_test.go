@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"testing"
 	"time"
 
@@ -123,5 +124,89 @@ func TestAnUnansweredUpStartsNothingItself(t *testing.T) { //nolint:paralleltest
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
 	if code != 4 || len(p.starts()) != 0 {
 		t.Errorf("exit %d, starts %v, want 4 and none\n%s", code, p.starts(), out)
+	}
+}
+
+// send --apply's wake of a down agent is applied by the Engine's worker, as
+// release's Command; the note is posted by the send itself.
+//
+// What it costs when this fails: a send starts a session beside the Engine
+// that owns the fleet.
+func TestSendsWakeGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "run the final check"}) })
+	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
+		t.Fatalf("send: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
+	}
+	if c := door.sent[0]; c.Command != names.Release || c.Args["agent"] != "builder" {
+		t.Errorf("sent %+v", c)
+	}
+}
+
+// acmeBuilder is the builder of p as remove and team name it to Life.
+func acmeBuilder(t *testing.T, p *project) Target {
+	t.Helper()
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatalf("open: exit %d", code)
+	}
+	a, ok := fl.Roster.Agent("builder")
+	if !ok {
+		t.Fatal("no builder")
+	}
+	return target(envDirs(t), fl.Roster, a)
+}
+
+// team's restart starts through the Engine's worker.
+//
+// What it costs when this fails: a changed team starts its sessions beside
+// the Engine that owns the fleet.
+func TestLifesStartGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	var err error
+	out, _ := capture(t, func() int { err = machineLife{}.Start(context.Background(), tg, false); return 0 })
+	if err != nil || len(door.sent) != 1 || door.sent[0].Command != lifeStart || len(p.starts()) != 1 {
+		t.Fatalf("start: %v, sent %+v, starts %v\n%s", err, door.sent, p.starts(), out)
+	}
+}
+
+// remove's stand-down writes its hold in the caller, goes to the worker, and
+// the worker's refusal is the error remove reports.
+//
+// What it costs when this fails: remove writes an agent out of the roster
+// while its unsaved work keeps it running.
+func TestLifesStandDownCarriesTheWorkersRefusal(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	tg.Hold = true
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heldFirst bool
+	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) {
+		holds, err := plan.ReadStopped(held)
+		_, heldFirst = holds["builder"]
+		heldFirst = heldFirst && err == nil
+		return spec.EngineApplied{Code: 3, Actions: []spec.EngineAction{{Action: "refused", Outcome: spec.EngineActionRefused, Reason: "two commits are not pushed"}}}, true
+	}
+	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
+	if err == nil || !heldFirst || len(door.sent) != 1 || door.sent[0].Command != lifeStandDown {
+		t.Fatalf("stand-down: err %v, held first %v, sent %+v\n%s", err, heldFirst, door.sent, out)
+	}
+	says(t, "stand-down", out, "two commits are not pushed")
+}
+
+// The worker's stand-down of an agent that does not run ends clean.
+//
+// What it costs when this fails: remove through the Engine never finishes.
+func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	var err error
+	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
+	if err != nil || len(door.sent) != 1 {
+		t.Fatalf("stand-down: %v, %d sent\n%s", err, len(door.sent), out)
 	}
 }

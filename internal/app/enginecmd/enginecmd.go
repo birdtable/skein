@@ -133,7 +133,7 @@ func NudgeFailed(agent, why string) any {
 	return ledger.Line{Action: ledger.FailedAction, Agent: agent, Reason: why}
 }
 
-// NudgeRefused is a nudge the session's hook did not take.
-func NudgeRefused(agent, why string) any {
+// Refused is an act on agent that was refused, and why.
+func Refused(agent, why string) any {
 	return ledger.Line{Action: ledger.Refused, Agent: agent, Reason: why}
 }

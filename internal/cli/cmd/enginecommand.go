@@ -214,6 +214,8 @@ var commandRuns = map[string]func(file string, args map[string]string) int{ //no
 		past, _ := strconv.ParseBool(args["past-limit"]) //nolint:errcheck // absent is false
 		return Up(d, PlanOptions{File: file, PastLimit: past, Account: args["account"]})
 	},
+	lifeStandDown: func(file string, args map[string]string) int { return lifeRun(lifeStandDown, file, args) },
+	lifeStart:     func(file string, args map[string]string) int { return lifeRun(lifeStart, file, args) },
 }
 
 // startArgs is o's Command args; none for a start that prints JSON, whose
