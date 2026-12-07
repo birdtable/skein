@@ -405,28 +405,30 @@ func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	}
 }
 
-// Every job of long-runs.yml that runs every package fills the module cache first:
-// TestRootModuleIsTidy runs go mod tidy offline, and a runner's cache holds only
-// what a build asked for.
+// Every job of long-runs.yml and test.yml that runs every package's tests fills the
+// module cache first: TestRootModuleIsTidy runs go mod tidy offline, and a
+// runner's cache holds only what a build asked for. A -run '^$' only compiles.
 //
-// What it costs when this fails: that test is red every night, and a real failure
-// beside it is read as the same red.
+// What it costs when this fails: that test is red every night, or on every labelled
+// race run, and a real failure beside it is read as the same red.
 func TestTheLongRunsFillTheModuleCacheBeforeEveryPackage(t *testing.T) {
 	t.Parallel()
-	all := 0
-	for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/long-runs.yml")) {
-		job := strings.Join(lines, "\n")
-		run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
-		if run == nil {
-			continue
+	for _, wf := range []string{"long-runs.yml", "test.yml"} {
+		all := 0
+		for name, lines := range ciJobs(readRepoFile(t, ".github/workflows/"+wf)) {
+			job := strings.Join(lines, "\n")
+			run := regexp.MustCompile(`go test [^\n]*\./\.\.\.`).FindStringIndex(job)
+			if run == nil || strings.Contains(job[run[0]:run[1]], "-run '^$'") {
+				continue
+			}
+			all++
+			if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
+				t.Errorf("%s's %s runs every package without filling the module cache first", wf, name)
+			}
 		}
-		all++
-		if !strings.Contains(job[:run[0]], "run: go mod tidy -diff\n") {
-			t.Errorf("long-runs.yml's %s runs every package without filling the module cache first", name)
+		if all == 0 {
+			t.Errorf("%s has no job that runs every package", wf)
 		}
-	}
-	if all == 0 {
-		t.Error("long-runs.yml has no job that runs every package")
 	}
 }
 

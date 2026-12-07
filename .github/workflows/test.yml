@@ -548,6 +548,11 @@ jobs:
 
       - uses: ./.github/actions/go-cache
 
+      # TestRootModuleIsTidy runs go mod tidy offline: a tidy run with the network fills the
+      # cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
+
       - name: go test -race, every package
         run: go test -race -count=1 -timeout 25m ./...
 
