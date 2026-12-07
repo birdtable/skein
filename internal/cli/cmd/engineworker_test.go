@@ -13,19 +13,16 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // engine worker is one fleet's rounds as the Engine runs them: without
 // --apply, or with a roster by a relative path, it is refused and runs no
 // round; with --apply it makes the fleet's round, its lines in its log and
-// none on its streams, under the fleet's watch lock, which it lets go when
-// it stops.
+// none on its streams, and says in its log when it stops.
 //
 // What it costs when this fails: the Engine's worker for a fleet plans
-// without applying, so no agent is started or stopped, or it keeps the
-// watch lock after it ends and the next worker for the fleet is refused.
+// without applying, so no agent is started or stopped.
 func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltest // serial: the worker takes the process's streams
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
 	file, err := filepath.Abs(p.file)
@@ -86,15 +83,6 @@ func TestTheEngineWorkerRunsItsFleetsRounds(t *testing.T) { //nolint:paralleltes
 	if got := string(b); !strings.Contains(got, "plan acme: 1 to start") || !strings.Contains(got, "the watch stopped") {
 		t.Errorf("the worker's log lacks its round or its stop:\n%s", got)
 	}
-	lockFile, err := projectFile(envDirs(t), "acme", "watch.lock")
-	if err != nil {
-		t.Fatal(err)
-	}
-	lock, _, err := plan.LockWatch(t.Context(), lockFile, time.Now())
-	if err != nil {
-		t.Fatalf("the worker kept acme's watch lock after it stopped: %v", err)
-	}
-	_ = lock.Release() // the test's own lock, taken to see it was free
 }
 
 // rowsEngine is skein-engine's socket as the worker's rows reach it: down

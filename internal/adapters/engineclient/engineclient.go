@@ -1,16 +1,17 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it
 // asks "are you up", asks the engine to own a fleet and to let one go,
 // sends a fleet's rows, its Orchestrator, an agent's state and its sign of
-// life, counts its agents' sends and keeps their CI waits (kept.go), each
-// one request of kernel/spec's messages, carrying the contract version,
-// and waits for the socket after a start. It dials through a LocalDialer.
-// The socket is where the engine recorded it in skein's state folder,
-// never a place the client works out: the engine chose its folder from its
-// own environment. No record, or a socket nothing listens on, is
-// spec.ErrEngineDown; an answer of another contract, or a refusal, is said
-// in the engine's words; a let-go of a fleet not owned is
-// spec.ErrEngineNotOwned, a sign of life of an agent with no row
-// spec.ErrNoAgentState, and a row the record refuses spec.ErrRefusedRow.
+// life, sends its events (events.go), counts its agents' sends and keeps
+// their CI waits (kept.go), each one request of kernel/spec's messages,
+// carrying the contract version, and waits for the socket after a start.
+// It dials through a LocalDialer. The socket is where the engine recorded
+// it in skein's state folder, never a place the client works out: the
+// engine chose its folder from its own environment. No record, or a socket
+// nothing listens on, is spec.ErrEngineDown; an answer of another
+// contract, or a refusal, is said in the engine's words; a let-go of a
+// fleet not owned is spec.ErrEngineNotOwned, a sign of life of an agent
+// with no row spec.ErrNoAgentState, and a row the record refuses
+// spec.ErrRefusedRow.
 package engineclient
 
 import (
@@ -24,11 +25,13 @@ import (
 	"net"
 	"net/http"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/trust"
 
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -296,7 +299,7 @@ func refusal(resp *http.Response, method, path string) error {
 // own the fleet the request names.
 func namesAFleet(path string) bool {
 	switch path {
-	case spec.EngineLetGoPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
+	case spec.EngineLetGoPath, spec.EngineEventPath, spec.EngineAgentsPath, spec.EngineWaitPath, spec.EngineWaitDonePath, spec.EngineWaitsPath:
 		return true
 	}
 	return false
@@ -312,10 +315,11 @@ func dialErr(addr string, err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's.
+// contract refuses an answer of another contract than this binary's, as the
+// engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.ContractVersion {
-		return fmt.Errorf("skein-engine speaks contract %d, and this skein speaks %d: run the skein-engine beside this skein", got, spec.ContractVersion)
+		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(got)))
 	}
 	return nil
 }
