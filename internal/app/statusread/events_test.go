@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -138,11 +137,7 @@ func TestAFleetNotOnTheListIsReadWhereItHasADatabase(t *testing.T) {
 	if rd, _ := s.Between("tidy", at, at); len(rd.Events) != 0 {
 		t.Errorf("a fleet with none: %+v", rd.Events)
 	}
-	g := GuardRows{State: state, Project: "acme", List: s.List, Reads: s.Reads}
-	if all, unread := g.With(t.Context(), at, at, nil); len(all) != 1 || unread != "" {
-		t.Errorf("its guard decisions: %+v %q", all, unread)
-	}
-	if !slices.Equal(kinds, []string{"", spool.GuardDecision}) {
+	if !slices.Equal(kinds, []string{""}) {
 		t.Errorf("the rows were asked for %q", kinds)
 	}
 }

@@ -60,6 +60,7 @@ func (s Events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 		why = fmt.Sprintf("skein-engine's event rows: no answer within %s", wait)
 	}
 	if why != "" {
+		why += "; the events are the spool's alone"
 		rd.Behind = append(rd.Behind, why)
 	}
 	rd.Events = all
