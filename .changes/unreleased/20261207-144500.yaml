@@ -1,4 +1,0 @@
-kind: Added
-body: |-
-  - The view also reads each session's last hook event from skein-engine, and takes it where it is later than the one read from the event files.
-time: 2026-12-07T15:45:00+01:00

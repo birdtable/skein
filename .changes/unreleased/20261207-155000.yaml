@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  The view reads the hook events from skein-engine only. Without skein-engine, a running session's state comes from the session list and records, and a past moment shows unknown.
+time: 2026-12-07T15:50:00Z

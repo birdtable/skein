@@ -50,8 +50,8 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
-	var rows []spec.LastHook
-	cfg.Hooks, rows = sharedHooks(t, cfg.Dirs.State)
+	hx, rows := sharedHooks(t, cfg.Dirs.State)
+	cfg.LastHooks = rowsOf(hx)
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: rows} })
 	type answer struct{ status, view string }
 	pinned := map[string]answer{
@@ -164,4 +164,21 @@ func sharedHooks(t *testing.T, stateDir string) (observe.HookIndex, []spec.LastH
 		t.Fatal(err)
 	}
 	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read())}, slices.Collect(maps.Values(last))
+}
+
+// rowsOf is hx's events as skein-engine's rows would hold them.
+func rowsOf(hx observe.HookIndex) func(string) observe.HookRows {
+	return func(string) observe.HookRows {
+		return func(ctx context.Context, sessions []string, _, _ time.Time) ([]spec.LastHook, error) {
+			held, err := hx.Latest(ctx, sessions, state.HookKinds, state.HookAfter)
+			if err != nil {
+				return nil, err
+			}
+			var out []spec.LastHook
+			for s, h := range held {
+				out = append(out, spec.LastHook{Session: s, Kind: h.Kind, Why: h.Detail, At: h.At, After: h.ToolAfter})
+			}
+			return out, nil
+		}
+	}
 }

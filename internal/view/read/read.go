@@ -99,12 +99,8 @@ type Config struct {
 	// did before it; IndexErr says why Default left it nil. Sweep, with
 	// it, retires the files a whole listing of the folders no longer holds.
 	Store spec.TranscriptStore
-	// Hooks reads each session's last hook event from the index, which
-	// feedSpools feeds behind the answers; its zero value reads
-	// none, and the list and the records decide.
-	Hooks observe.HookIndex
 	// LastHooks is a project's last hook events in skein-engine's rows,
-	// read beside Hooks; nil reads none.
+	// the one place the view reads them; nil reads none.
 	LastHooks func(project string) observe.HookRows
 	// RunLogs opens a project's run logs for the index; nil feeds none.
 	RunLogs func(*formation.Formation, formation.Runs) (runlog.Source, error)
@@ -171,11 +167,9 @@ func Default(d paths.Dirs) (Config, error) {
 	}
 	var store spec.TranscriptStore
 	var sweep func([]index.FileID, []string)
-	var hooks observe.HookIndex
 	x, ixErr := openIndex(d)
 	if ixErr == nil {
 		store, sweep = x.Feeder(), x.Feeder().Sweep
-		hooks = observe.HookIndex{Held: x.Feeder(), Latest: HookLatest(x.Read()), LatestAt: HookLatestAt(x.Read())}
 	}
 	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []accounts.Home {
 		var extra []accounts.Extra
@@ -195,7 +189,7 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, Hooks: hooks, RunLogs: runlog.SourceWith(d, gitread.DefaultBranch{}), Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]registry.Project, error) { return registry.Projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		MachineFile: mf, Store: store, RunLogs: runlog.SourceWith(d, gitread.DefaultBranch{}), Sweep: sweep, ReadBudget: ReadBudget, IndexErr: ixErr, Projects: func() ([]registry.Project, error) { return registry.Projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: readPhase(d), ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
@@ -291,8 +285,6 @@ type Reader struct {
 	servedKey string
 	// fedLogs is when each place's run logs were last handed to the index.
 	fedLogs capped[time.Time]
-	// feedingSpools is whether a feed of the spools is under way.
-	feedingSpools bool
 }
 
 type trustEntry struct {
@@ -491,7 +483,6 @@ func (r *Reader) world(ctx context.Context) *world {
 	if r.cfg.Projects != nil {
 		w.projects, w.projErr = r.cfg.Projects()
 	}
-	r.feedSpools(w.projects)
 	return w
 }
 
@@ -682,46 +673,22 @@ func HookLatest(r index.Reader) func(ctx context.Context, sessions, kinds, after
 	}
 }
 
-// HookLatestAt is r's LatestAt as observe.HooksAt reads it: each agent's
-// last event of the kinds asked at or before a moment, by agent.
-func HookLatestAt(r index.Reader) func(ctx context.Context, q observe.AtQuery, kinds, after []string) (map[string]*state.HookReading, error) {
-	return func(ctx context.Context, q observe.AtQuery, kinds, after []string) (map[string]*state.HookReading, error) {
-		ls, err := r.LatestAt(ctx, index.LatestAtQuery{Project: q.Project, Agents: q.Agents, Kinds: kinds, After: after, From: q.From, At: q.At})
-		if err != nil {
-			return nil, err
-		}
-		out := make(map[string]*state.HookReading, len(ls))
-		for a, l := range ls {
-			out[a] = &state.HookReading{Session: l.Session, Kind: l.Kind, Detail: l.Detail, At: l.At, ToolAfter: l.After}
-		}
-		return out, nil
-	}
-}
-
-// hookDays is how far back the index must hold a spool to its end for its
-// hook events to say a state: the day before, for a session that runs over
-// midnight.
+// hookDays is how far back a session's last hook event is read: the day
+// before, for a session that runs over midnight.
 const hookDays = 24 * time.Hour
 
-// hooks are the last hook events of project's matched sessions, from the
-// index, and why none could be read.
+// hooks are the last hook events of project's matched sessions, from
+// skein-engine's rows, with why they could not be read.
 func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
-	sessions := observe.SessionsOf(found)
-	if len(sessions) == 0 {
-		return nil, nil
-	}
-	dir := filepath.Join(w.r.cfg.Dirs.State, project, "events")
-	return observe.Hooks(w.ctx, w.hookIndex(project), []string{dir}, w.now.Add(-hookDays), sessions)
+	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
 }
 
-// hookIndex is the index as project's hook events are read from it, with
-// the Engine's rows beside it.
-func (w *world) hookIndex(project string) observe.HookIndex {
-	x := w.r.cfg.Hooks
-	if w.r.cfg.LastHooks != nil {
-		x.Rows = w.r.cfg.LastHooks(project)
+// hookRows reads project's hook events, nil where none are read.
+func (w *world) hookRows(project string) observe.HookRows {
+	if w.r.cfg.LastHooks == nil {
+		return nil
 	}
-	return x
+	return w.r.cfg.LastHooks(project)
 }
 
 // spool is the oldest day the project's spool holds, nil with no spool.
