@@ -30,7 +30,7 @@ var longRun = flag.Duration("longrun", 0, "keep the store's long run going for t
 //
 // What it costs when this fails: a database that is fine on its first day
 // loses rows, or stops opening, once an engine has run for long.
-func TestTheWriterHoldsOverALongRunRenamed(t *testing.T) {
+func TestTheWriterHoldsOverALongRun(t *testing.T) {
 	t.Parallel()
 	const agents = 8
 	each := 10
