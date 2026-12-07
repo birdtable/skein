@@ -24,9 +24,9 @@ govulncheck, the secret scan over the history, and a build of the last tag.
 `hook-p99`, in `task verify`, holds `skein hook claude PreToolUse` to a p99 under 300 ms over 101
 cold starts, or says "not measured: load".
 
-`hook-gate`, in `task verify` and so on a drain, holds the hook binary built as the release builds
-it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`): no package it links holds C files, it is under 30 MB
-(27.2 MB today, a tenth of margin), and the best of 21 cold starts is under 50 ms. The best, not a
+`hook-gate`, in `task verify`, and in test.yml as a job `test` waits on (a drain, a tree-wide change, and a change to `cmd/`, `internal/hook/` or the page), holds the hook binary built as the release builds
+it (`CGO_ENABLED=0`, `-trimpath`, `-s -w`, and the page the release embeds where `task release-page` made it): no package it links holds C files, it is under 34 MB
+(30.6 MB for linux/amd64 with the page, 28.3 MB for darwin/arm64; about a tenth of margin), and the best of 21 cold starts is under 50 ms. The best, not a
 p99, is judged because a busy runner slows a start and never speeds one, so a start over the limit
 in every run is the binary's own; 50 ms is about fifteen times the 3 ms a quiet box measures, which
 a hosted runner's noise stays under and a DuckDB init or a sleep in main does not. It says the size
