@@ -16,7 +16,7 @@ type HostAction struct {
 }
 
 // HostHands are what a Host acts through on its own machine.
-type HostHands interface { //nolint:iface // port: the Engine's worker implements it, and the Host's loop calls it, both outside this package
+type HostHands interface {
 	// Running is whether each agent's session runs on this machine now,
 	// read from the machine, never from a kept row. An agent it has no
 	// entry for does not run.
