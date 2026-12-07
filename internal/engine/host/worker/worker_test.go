@@ -280,3 +280,62 @@ func TestTheListHoldsWhatIsHandedAndTaken(t *testing.T) {
 		t.Errorf("Read after Take = %v, %v", got, err)
 	}
 }
+
+// A worker on call is not ended for leaving the list, so a Command it
+// applies is never cut off: it ends of itself, and is not run again while
+// its fleet is off the list. Listed on call again, for a new Command, the
+// fleet has a worker again.
+//
+// What it costs when this fails: the Engine kills a start half made, or a
+// fleet never handed over keeps a worker, or never gets a second one.
+func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	runs := filepath.Join(dir, "runs")
+	program := fake.Program(t, dir, "worker", fake.AppendArgs(runs), fake.Sleep(3*time.Second))
+	tidy := fleetIn(t, dir, "tidy")
+	tidy.OnCall = true
+	var mu sync.Mutex
+	fleets := []spec.Fleet{tidy}
+	read := make(chan struct{}, 1)
+	readings := 0
+	list := func() ([]spec.Fleet, error) {
+		mu.Lock()
+		defer mu.Unlock()
+		readings++
+		select {
+		case read <- struct{}{}:
+		default:
+		}
+		return slices.Clone(fleets), nil
+	}
+	s := newSaid()
+	inBackground(t, spec.Workers{
+		Program: program,
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  list,
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+	})
+	until(t, s, read, "tidy's worker on call", func() bool { return ran(runs, "tidy") == 1 })
+
+	mu.Lock()
+	fleets = nil // its time on call is up while it still applies
+	mu.Unlock()
+	until(t, s, read, "tidy's worker's own end", func() bool { return s.has("tidy's worker on call ended") })
+	if s.has("its worker ends") || s.has("tidy's worker is ended") {
+		t.Errorf("tidy's worker on call was ended for leaving the list:\n%s", s)
+	}
+	mu.Lock()
+	readings = 0
+	mu.Unlock()
+	until(t, s, read, "five of the list's readings", func() bool { mu.Lock(); defer mu.Unlock(); return readings >= 5 })
+	if got := ran(runs, "tidy"); got != 1 {
+		t.Errorf("tidy's worker on call ran again off the list: %d runs\n%s", got, s)
+	}
+
+	mu.Lock()
+	fleets = []spec.Fleet{tidy} // a new Command
+	mu.Unlock()
+	until(t, s, read, "tidy's second worker on call", func() bool { return ran(runs, "tidy") == 2 })
+}

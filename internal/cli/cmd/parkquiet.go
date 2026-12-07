@@ -29,7 +29,7 @@ func (o ParkOptions) ends(e ui.Ending) int {
 	if o.Quiet {
 		return 0
 	}
-	return ui.End(e)
+	return closed(e)
 }
 
 // quietApplied is applied's end, unsaid where quiet and the worker parked

@@ -39,7 +39,7 @@ members:
   - {id: accept, tier: pre-push, kind: tests, run: accept, cost: 60, weight: 2, os: [darwin, linux], net: false, full: true, proof: go}
   - {id: docs-tests, tier: pre-push, kind: tests, run: docs-tests, cost: 60, os: [darwin, linux], net: false, full: true, proof: go}
   - {id: goldens-check, tier: pre-push, kind: generated, run: goldens-check, cost: 30, os: [darwin, linux, windows], net: false, full: true}
-  - {id: mod-verify, tier: pre-push, kind: supply, run: mod-verify, cost: 5, os: [darwin, linux, windows], net: true}
+  - {id: mod-verify, tier: pre-push, kind: supply, run: mod-verify, cost: 5, os: [darwin, linux, windows], net: true, full: true}
   - {id: vuln, tier: pre-push, kind: scan, run: vuln, cost: 30, weight: 2, os: [darwin, linux, windows], net: true, full: true}
   # The web install runs once a tier, and each web member waits for it (#3450).
   - {id: web-install, tier: pre-push, kind: supply, run: web-install, cost: 60, os: [darwin, linux, windows], net: true, full: true}

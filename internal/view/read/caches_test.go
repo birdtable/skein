@@ -42,7 +42,7 @@ func TestCachesAreBounded(t *testing.T) {
 		Git:       func(context.Context, string) (gitread.State, error) { return gitread.State{}, nil },
 		Untrusted: func(context.Context, string) string { return "" },
 		Phase:     func(context.Context, *formation.Formation) spec.PhaseSight { return spec.PhaseSight{} },
-		Store:     noStore{},
+		Feed:      noStore{},
 		RunLogs: func(*formation.Formation, formation.RunLog) (spec.RunLogFeed, error) {
 			return nil, errors.New("no run log in this test")
 		},

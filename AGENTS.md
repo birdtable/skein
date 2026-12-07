@@ -27,7 +27,7 @@ run).
   - `task pre-commit`, the commit tier, as `hooks/pre-commit` runs it: conflict markers, gofmt and
     gitleaks over what is staged, in about a second, with no slot.
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
-    the secrets scan and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
+    the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
@@ -36,11 +36,17 @@ run).
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
-    docs/testing.md), secrets, gofmt, vet and golangci-lint's new lines on the changed packages
+    docs/testing.md), secrets, gofmt and golangci-lint's new lines on the changed packages
     (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line, A-27) and `go mod verify`, with no `skein job` slot, and
-    actionlint over the workflows (`task actionlint`). A push to main or of a
-    `v*` tag, or `SKEIN_PREPUSH=full`, lints every line and adds the members marked full, each of
+    counts every line, A-27), with no `skein job` slot, and
+    actionlint over the workflows (`task actionlint`). Such a push reads its change against the
+    nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
+    own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
+    worktree does not lint cold. Its members take 10 s together (`tier-pre-push` in
+    `gate/budgets.yaml`), and a push that takes longer says `OVER BUDGET` with the longest member,
+    whatever the load; the line refuses nothing. A push to main or of a
+    `v*` tag, or `SKEIN_PREPUSH=full`, reads against origin/main, lints every line, runs `go vet`
+    and adds the members marked full (`go mod verify` among them), each of
     them in `task verify` too: `go test` of the packages the push reaches under a 60 s timeout, no
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
     three times in one process (`task repeat`, B-621), each `tools/*.mod` tidy (`task tool-mods`, A-23), the build
@@ -213,19 +219,27 @@ the drain's. A builder's pull request, draft or not, runs no `test.yml` job unle
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
 A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
 shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
-modules, and vuln and licences when the modules change), go test of every package on macOS in one
-job, and `proof` (vet and build for every system, the linked-TMPDIR run, the page's tests in
-Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
+modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
+the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
-Race on every package runs on a drain labelled `ci:race-all` or a pull request labelled `ci:full`,
-and Windows, macOS and race in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
+`ci:os` (on a drain, or beside `ci:full`), and race on every package on a drain labelled
+`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree: race on every package too,
+and no macOS. Windows, macOS and race are also in
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
-is public once pushed. A drain still a draft runs no `test.yml` job; marking it ready starts its run. A newer run on a ref cancels the `public-text.yml`
-or `long-runs.yml` run before it, never a drain's. The release workflow is six jobs, each with a time limit, and runs no test
+is public once pushed. A pull request's `test.yml` run starts only when it is labelled or marked ready: opening, pushing
+and reopening start nothing, so a drain still a draft shows no run, and marking it ready starts it.
+After a push to a ready drain, set it back to draft and ready again, or give a label again; on a
+`ci:full` head give the label again after the push; a pull request opened ready runs nothing until
+labelled. A newer run cancels the `public-text.yml` run before it; an edit
+that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
+run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
@@ -340,9 +354,11 @@ shrink, and depguard's rows, rendered from the same table (A-49), warning as the
 skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
 what failed (an engine that is down: skein is not up, and `skein engine start`), and any
 other event passes: nothing is started, nothing is written and nothing is sent later. An
-answer ready too near that limit is not given, and its record never says allow. In what the
-hook answers itself (a session start, the wait at a stop, and what an engine that is up says
-is not its own) and what the engine runs, a hook that only records fails open: it exits 0
+answer ready too near that limit is not given, and its record never says allow. The engine
+answers for any fleet that has a database or is set up on this machine, handed over or not; for
+one with neither a tool call is refused, naming `skein setup --apply`. The hook decides nothing
+it put to the engine. In what the hook answers itself (a session start, a watched file's change
+and the wait at a stop) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
 runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
 records what it could not read.
@@ -438,8 +454,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
-    internal/watch/        waiting and stalled agents, told to the lead and the operator, and a
-                           fleet pull request's ended CI run, told to who pushed it and their lead
+    internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
+                           [notify] routes it, and a fleet pull request's ended CI run, told to who
+                           pushed it and their lead, once each as the fleet's notice rows remember
     internal/notify/       the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:

@@ -61,8 +61,10 @@ type Item struct {
 	repos []string
 }
 
-// Plan is every item of o.Agents and whether it goes, and why. A missing
-// agents folder is nothing to prune; one that can't be listed is an error.
+// Plan is every item of o.Agents and whether it goes, and why, and, where
+// the plan is the whole roster's, the notice files an older skein left
+// beside it (oldNotices). A missing agents folder is nothing to prune; one
+// that can't be listed is an error.
 func Plan(ctx context.Context, o Options) ([]Item, error) {
 	ents, err := agentdir.List(o.Agents)
 	if err != nil {
@@ -75,6 +77,9 @@ func Plan(ctx context.Context, o Options) ([]Item, error) {
 			continue
 		}
 		out = append(out, agent(ctx, o, name)...)
+	}
+	if o.Only == "" {
+		out = append(out, oldNotices(o.Agents)...)
 	}
 	return out, nil
 }

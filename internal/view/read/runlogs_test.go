@@ -40,7 +40,7 @@ func (*nowStore) Refused(fact.FileID) bool { return false }
 func TestTheViewFeedsTheRunLogsToTheIndexOnceAMinute(t *testing.T) {
 	s := &nowStore{}
 	cfg := readtest.Config(t)
-	cfg.Store = s
+	cfg.Feed = s
 	projects := cfg.Projects
 	cfg.Projects = func() ([]registry.Project, error) {
 		ps, err := projects()

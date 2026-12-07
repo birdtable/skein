@@ -12,12 +12,13 @@ const (
 )
 
 // A Decision is one guard's answer to a hook's question: one row of the
-// record's decisions. A "" Run, Rule or Hook is none, and the zero Asked or
+// record's decisions. A "" Run, Rule, Hook or Agent is none, and the zero Asked or
 // Decided is a time nobody read.
 type Decision struct {
 	ID      string // the question's own id: put again it is the same row
 	Project string
 	Machine string // the machine that decided
+	Agent   string // the agent whose hook asked, "" where its launch named none
 	Run     string
 	Rule    string // the rule that decided
 	Hook    string // the event asked about

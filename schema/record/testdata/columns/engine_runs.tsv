@@ -1,0 +1,7 @@
+# name	type	nullable	key
+machine	text	no	1
+started_at	time	no	2
+started_by	text	no	0
+last_seen_at	time	no	0
+stopped_at	time	yes	0
+stop_reason	text	yes	0

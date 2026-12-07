@@ -1,0 +1,6 @@
+# The pinned actionlint predates `concurrency.queue`, which GitHub has: that one message, in that
+# one file, is not a finding.
+paths:
+  .github/workflows/test.yml:
+    ignore:
+      - 'unexpected key "queue" for "concurrency" section'

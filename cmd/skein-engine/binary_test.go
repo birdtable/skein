@@ -223,7 +223,10 @@ func TestAnEngineWhoseProgramIsReplacedEnds(t *testing.T) { //nolint:paralleltes
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := os.Remove(path); err != nil {
+		// Moved aside, not removed: a file system may give a removed
+		// file's number to the next one, which then reads as the same
+		// file written again.
+		if err := os.Rename(path, path+".old"); err != nil {
 			t.Fatal(err)
 		}
 		// Three of its checks while the file is gone, the engine asked
