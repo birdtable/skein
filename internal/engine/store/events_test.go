@@ -6,6 +6,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"strings"
 	"testing"
 	"time"
@@ -81,8 +82,8 @@ func TestAnEventThatIsNotARowIsRefused(t *testing.T) {
 	} {
 		e := whole
 		spoil(&e)
-		if err := w.PutEvent(ctx, e, nil); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("put %+.80v: %v, want a refusal saying %q", e.ID, err, want)
+		if err := w.PutEvent(ctx, e, nil); !errors.Is(err, spec.ErrRefusedRow) || !strings.Contains(err.Error(), want) {
+			t.Errorf("put %+.80v: %v, want spec.ErrRefusedRow saying %q", e.ID, err, want)
 		}
 	}
 	var n int
