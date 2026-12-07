@@ -1,6 +1,9 @@
 package spec
 
-import "context"
+import (
+	"context"
+	"time"
+)
 
 // EngineBackupPath is the socket's call that backs the Engine's databases
 // up into a folder.
@@ -38,4 +41,13 @@ type EngineBackedUp struct {
 type EngineBackups interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
 	Held(ctx context.Context) (EngineFleets, error)
 	Backup(ctx context.Context, folder string, keep int) ([]DatabaseBackup, error)
+}
+
+// BackupSchedule is the machine's standing backup: into To, each database
+// again once its newest is Every old, the newest Keep of each kept. An Every
+// of 0 is no schedule.
+type BackupSchedule struct {
+	To    string
+	Every time.Duration
+	Keep  int
 }
