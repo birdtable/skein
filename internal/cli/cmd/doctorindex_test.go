@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -33,13 +32,9 @@ func TestDoctorSaysTheIndexsLagAndRebuildsItWithApply(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Setenv("XDG_STATE_HOME", t.TempDir()) // the ledger is the test's, never the machine's
-	lg := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", ledger.FileName)
-	if err := os.MkdirAll(filepath.Dir(lg), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(lg, []byte(`{"schema":1,"at":"2026-10-21T12:00:00Z","project":"acme","agent":"hub","action":"started","session":"s1"}`+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	kept.Edit(paths.Dirs{State: filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")}, func([]byte) []byte {
+		return []byte(`{"schema":1,"at":"2026-10-21T12:00:00Z","project":"acme","agent":"hub","action":"started","session":"s1"}` + "\n")
+	})
 	state := t.TempDir()
 	swap(t, &openIndex, func(paths.Dirs) (*index.Index, error) {
 		return index.Open(t.Context(), state, index.Options{Format: transcript.CheckpointVersion})

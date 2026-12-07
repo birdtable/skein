@@ -2,7 +2,6 @@ package plan
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"strings"
 	"sync"
@@ -118,28 +117,21 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 }
 
 // A round's own watch line does not trigger the next round: up --apply
-// --watch logs one to runs.jsonl every round, and in the first live trial
+// --watch logs one to the ledger every round, and in the first live trial
 // that write ran a round every two seconds for as long as the watch ran.
-// Any other line still runs one, named by the file alone. It fails
+// Any other line still runs one, named by the ledger alone. It fails
 // against the trigger that fired on any change of the file.
 func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
 		dir := t.TempDir()
-		path := dir + "/runs.jsonl"
 		appendLine := func(action string) {
-			b, _ := json.Marshal(ledger.Line{Schema: ledger.Schema, Project: "acme", Action: action, Reason: "x"})
-			f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if _, err := f.Write(append(b, '\n')); err != nil {
+			if err := ledger.Append(paths.Dirs{State: dir}, ledger.Line{Project: "acme", Action: action, Reason: "x"}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		rounds := make(chan string, 16)
 		w := &Watcher{Floor: time.Hour,
-			Triggers: []Trigger{RunsChanged(time.Second, fileOf(dir))},
+			Triggers: []Trigger{RunsChanged(time.Second, ledgerOf(dir))},
 			Round: func(_ context.Context, why string) (Plan, error) {
 				appendLine(ledger.Watch)
 				rounds <- why
@@ -219,7 +211,7 @@ func pass(d time.Duration) {
 	synctest.Wait()
 }
 
-// fileOf is acme's ledger in the file under state, the Book of these tests.
-func fileOf(state string) Ledger {
-	return func() ([]ledger.Line, int, error) { return ledger.File{}.Lines(paths.Dirs{State: state}, "acme") }
+// ledgerOf is acme's ledger under state, in the Book of these tests.
+func ledgerOf(state string) Ledger {
+	return func() ([]ledger.Line, int, error) { return ledger.Read(paths.Dirs{State: state}, "acme") }
 }

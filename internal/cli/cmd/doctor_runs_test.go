@@ -3,8 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -30,24 +28,7 @@ func plantRuns(t *testing.T, n int, action, reason string, agents []string, ago 
 		}
 		buf = append(append(buf, b...), '\n')
 	}
-	p, err := ledger.Path(envDirs(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	f, err := os.OpenFile(p, os.O_WRONLY|os.O_APPEND|os.O_CREATE, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	if _, err := f.Write(buf); err != nil {
-		t.Fatal(err)
-	}
-	if err := f.Close(); err != nil {
-		t.Fatal(err)
-	}
+	kept.Edit(envDirs(t), func(text []byte) []byte { return append(text, buf...) })
 }
 
 // #417: runs.jsonl is where every close, start and watch round goes, and one

@@ -2,7 +2,6 @@ package plan
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -10,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // A watch's round reads and plans before it takes the round lock,
@@ -23,19 +23,13 @@ import (
 func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	runs, holds := filepath.Join(dir, "runs.jsonl"), filepath.Join(dir, "stopped.json")
+	d, holds := paths.Dirs{State: dir}, filepath.Join(dir, "stopped.json")
 	line := func(action string) {
-		b, _ := json.Marshal(ledger.Line{Schema: ledger.Schema, Project: "acme", Agent: "builder", Action: action, Reason: "x"})
-		f, err := os.OpenFile(runs, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-		if err != nil {
-			t.Fatal(err)
-		}
-		defer f.Close()
-		if _, err := f.Write(append(b, '\n')); err != nil {
+		if err := ledger.Append(d, ledger.Line{Project: "acme", Agent: "builder", Action: action, Reason: "x"}); err != nil {
 			t.Fatal(err)
 		}
 	}
-	book := fileOf(dir)
+	book := ledgerOf(dir)
 	line(ledger.Watch)
 	m := MarkNow(book, holds)
 	if m.Moved() {
@@ -57,9 +51,7 @@ func TestAMarkMovesOnlyWhenAnotherCommandApplied(t *testing.T) {
 		t.Error("a hold written did not move the mark")
 	}
 	m = MarkNow(book, holds)
-	if err := os.WriteFile(runs, nil, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	testBook.Edit(d, func([]byte) []byte { return nil })
 	if !m.Moved() {
 		t.Error("a ledger cut short did not move the mark")
 	}
