@@ -7,12 +7,15 @@ package read
 import (
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"sort"
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/birdtable/go-files/fileid"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -24,7 +27,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/index"
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -100,7 +103,6 @@ type agent struct {
 // the home and capacity show none of it, and leave it out.
 func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
-	w.r.feedRunLogs(f)
 	p.spoolFrom, p.spool = w.r.spool(f.Project)
 	p.ledger, _, p.ledgerErr = ledger.Read(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
@@ -577,15 +579,31 @@ func refBase(name string) (string, bool) {
 	return base, true
 }
 
-// fileIDs are the files' keys in the index, from their listing's info.
-func fileIDs(lists ...[]tfile) []index.FileID {
-	var out []index.FileID
+// fileIDs are the files' keys in the store, as go-files reads each one's
+// device and inode; one that will not open is left out.
+func fileIDs(lists ...[]tfile) []transcriptfact.FileID {
+	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, f := range l {
-			if id, err := index.Stat(f.info); err == nil {
+			if id, err := fileID(f); err == nil {
 				out = append(out, id)
 			}
 		}
 	}
 	return out
+}
+
+// fileID is f's key: its device and inode, read from the open file, and
+// its size as it was listed.
+func fileID(f tfile) (transcriptfact.FileID, error) {
+	h, err := os.Open(f.path)
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	defer h.Close() //nolint:errcheck // read only
+	k, err := fileid.Of(h)
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	return transcriptfact.FileID{Dev: k.Dev, Ino: k.Ino, Size: f.info.Size()}, nil
 }

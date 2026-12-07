@@ -163,7 +163,7 @@ func sharedHooks(t *testing.T, stateDir string) (observe.HookIndex, []spec.LastH
 	if _, err := x.Feeder().Flush(ctx, index.Budget{}); err != nil {
 		t.Fatal(err)
 	}
-	return observe.HookIndex{Held: x.Feeder(), Latest: read.HookLatest(x.Read())}, slices.Collect(maps.Values(last))
+	return observe.HookIndex{Held: x.Feeder(), Latest: hookLatest(x.Read())}, slices.Collect(maps.Values(last))
 }
 
 // rowsOf is hx's events as skein-engine's rows would hold them.
@@ -180,5 +180,21 @@ func rowsOf(hx observe.HookIndex) func(string) observe.HookRows {
 			}
 			return out, nil
 		}
+	}
+}
+
+// hookLatest is r's Latest as observe.Hooks reads it: each session's last
+// event of the kinds asked, and whether one of after's came later.
+func hookLatest(r index.Reader) func(ctx context.Context, sessions, kinds, after []string) (map[string]*state.HookReading, error) {
+	return func(ctx context.Context, sessions, kinds, after []string) (map[string]*state.HookReading, error) {
+		ls, err := r.Latest(ctx, index.LatestQuery{Sessions: sessions, Kinds: kinds, After: after})
+		if err != nil {
+			return nil, err
+		}
+		out := make(map[string]*state.HookReading, len(ls))
+		for s, l := range ls {
+			out[s] = &state.HookReading{Session: s, Kind: l.Kind, Detail: l.Detail, At: l.At, ToolAfter: l.After}
+		}
+		return out, nil
 	}
 }
