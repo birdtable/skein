@@ -1,0 +1,110 @@
+//go:build cgo
+
+package store
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"slices"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// PutAgentState writes a's agent_state row whole, replacing the one held
+// for its project and agent. A row with no project, agent, machine or
+// launcher, a state the record does not list, or no Since or Seen is
+// refused before the transaction.
+func (w *Writer) PutAgentState(ctx context.Context, a spec.AgentState) error {
+	if err := checkAgentState(a); err != nil {
+		return err
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO agent_state
+			(project, agent, machine, state, session_id, launcher, since, seen_at, wake_at)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (project, agent) DO UPDATE SET
+			machine = excluded.machine, state = excluded.state, session_id = excluded.session_id,
+			launcher = excluded.launcher, since = excluded.since, seen_at = excluded.seen_at,
+			wake_at = excluded.wake_at`,
+			a.Project, a.Agent, a.Machine, a.State, nullString(a.Session), a.Launcher,
+			a.Since.UTC(), a.Seen.UTC(), nullTime(a.Wake))
+		if err != nil {
+			return fmt.Errorf("put the state of %s: %w", a.Agent, err)
+		}
+		return nil
+	})
+}
+
+// SeeAgent is a sign of life: agent of project, hosted on machine, was seen
+// alive at at. Its seen_at moves forward to at and never back, and nothing
+// else of its row changes. An agent with no row on machine is
+// spec.ErrNoAgentState.
+func (w *Writer) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
+	if at.IsZero() {
+		return fmt.Errorf("a sign of life of %s has no time", agent)
+	}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		r, err := tx.ExecContext(ctx, `UPDATE agent_state SET seen_at = greatest(seen_at, ?)
+			WHERE project = ? AND agent = ? AND machine = ?`, at.UTC(), project, agent, machine)
+		if err != nil {
+			return fmt.Errorf("see %s: %w", agent, err)
+		}
+		n, err := r.RowsAffected()
+		switch {
+		case err != nil:
+			return fmt.Errorf("see %s: %w", agent, err)
+		case n == 0:
+			return fmt.Errorf("see %s on %s: %w", agent, machine, spec.ErrNoAgentState)
+		}
+		return nil
+	})
+}
+
+// AgentStates are project's agent_state rows, by agent, read from the
+// database directly: what has committed.
+func (w *Writer) AgentStates(ctx context.Context, project string) (out []spec.AgentState, err error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT project, agent, machine, state, session_id, launcher,
+		since, seen_at, wake_at FROM agent_state WHERE project = ? ORDER BY agent`, project)
+	if err != nil {
+		return nil, fmt.Errorf("read %s's agent states: %w", project, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var a spec.AgentState
+		var session sql.NullString
+		var wake sql.NullTime
+		if err := rows.Scan(&a.Project, &a.Agent, &a.Machine, &a.State, &session, &a.Launcher,
+			&a.Since, &a.Seen, &wake); err != nil {
+			return nil, fmt.Errorf("read %s's agent states: %w", project, err)
+		}
+		a.Session = session.String
+		if wake.Valid {
+			a.Wake = wake.Time
+		}
+		out = append(out, a)
+	}
+	return out, rows.Err()
+}
+
+// checkAgentState is what a lacks to be an agent_state row, nil when
+// nothing.
+func checkAgentState(a spec.AgentState) error {
+	switch {
+	case a.Project == "" || a.Agent == "" || a.Machine == "" || a.Launcher == "":
+		return fmt.Errorf("an agent state names a project, an agent, a machine and a launcher: %+v", a)
+	case !slices.Contains([]string{spec.AgentRunning, spec.AgentParked, spec.AgentStopped}, a.State):
+		return fmt.Errorf("%s's state %q is not running, parked or stopped", a.Agent, a.State)
+	case a.Since.IsZero() || a.Seen.IsZero():
+		return fmt.Errorf("%s's state has no since or no seen time", a.Agent)
+	}
+	return nil
+}
+
+// nullString is s, NULL when it is "".
+func nullString(s string) sql.NullString { return sql.NullString{String: s, Valid: s != ""} }
+
+// nullTime is t in UTC, NULL when it is zero.
+func nullTime(t time.Time) sql.NullTime { return sql.NullTime{Time: t.UTC(), Valid: !t.IsZero()} }
