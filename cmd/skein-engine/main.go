@@ -96,7 +96,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Workers:   workers(d, skein, os.Environ(), say),
 		Say:       say,
 		Schedule:  backupSchedule(d),
-		Decide:    decide(d),
+		Decide:    decide(getenv),
 		Machine:   spool.LocalMachine(),
 	}
 	switch err := process.Run(ctx, c); {
