@@ -15,8 +15,8 @@ import (
 
 // The writes' paths.
 const (
-	AgentStatePath = "/agent-state"
-	SeenPath       = "/seen"
+	AgentStatePath = spec.EngineAgentStatePath
+	SeenPath       = spec.EngineSeenPath
 )
 
 // Rows are a fleet's rows, as its one writer commits them: each call
@@ -27,6 +27,10 @@ type Rows interface {
 	// SeeAgent moves an agent's last seen time forward to at, and is
 	// spec.ErrNoAgentState when the agent has no row on machine.
 	SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error
+	// PutOrchestrator records the one place that orchestrates the fleet, in
+	// place of the one recorded before, and is spec.ErrRefusedRow for a
+	// row the record does not allow.
+	PutOrchestrator(ctx context.Context, o spec.Orchestrator) error
 }
 
 // rowRoutes adds each write of a fleet's rows to mux, reaching k.
@@ -39,6 +43,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 		func(ctx context.Context, r Rows, m *spec.EngineSeen) error {
 			return r.SeeAgent(ctx, m.Project, m.Machine, m.Agent, m.At)
 		})
+	write(mux, k, OrchestratorPath, orchestratorHead, putOrchestrator)
 }
 
 // write answers a POST at path of the message M: read and held to the

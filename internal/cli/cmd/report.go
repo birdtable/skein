@@ -125,7 +125,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
 	held, onDisk, jobsUnread := plan.SlotsHeld(st.dirs, f.Project, mc.JobSlots())
 	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
-	put := watch.PutDown(stopped)
+	put := plan.PutDown(stopped)
 	for _, a := range f.Agents {
 		s := byName[a.Name]
 		ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}

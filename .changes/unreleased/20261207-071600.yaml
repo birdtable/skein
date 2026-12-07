@@ -1,0 +1,3 @@
+body: |-
+  - `skein up --apply` tells skein-engine, where it answers, to own the fleet, by its roster's full path, and `skein stop --all` tells it to let the fleet go. Each is one request; a dry run sends neither. Where the request fails, one line says so and the command goes on; an engine that is not up, or does not own the fleet, is not told and nothing is said.
+time: 2026-12-07T07:16:00.000000+01:00

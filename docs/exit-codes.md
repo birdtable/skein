@@ -7,7 +7,7 @@ while the two differ. SKEIN_GOLDEN=write go test ./internal/tooling/repo
 Every skein command ends on one kind of skein's table (`internal/kernel/ending`,
 checked by go-run/exit): a closing word a person reads and a code a script
 branches on. The code says what a script can do next, and the word tells
-apart the kinds that share one. `skein --help` ends on the same table, on one
+apart the kinds that share one. `skein --help` ends on the same codes, on one
 line.
 
 | Code | Word | Meaning |
@@ -20,7 +20,9 @@ line.
 | 3 | busy | another run holds what this one needs, such as the round lock or a project's watch |
 | 4 | not ready | something must be set up first: a roster or machine.toml that won't load, an access, a workspace |
 | 5 | refused | a guardrail held, or what was asked for is not this run's to do |
-| 6 | declined | the person said no at a prompt |
+
+The table also holds declined, at code 6, because go-console's session needs
+the kind. No skein command ends on it.
 
 ## The old codes
 

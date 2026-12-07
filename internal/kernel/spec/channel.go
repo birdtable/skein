@@ -11,7 +11,7 @@ import (
 )
 
 // A RemoteChannel runs a read-only skein command on another machine and
-// returns what it printed: the way the controller reaches a remote, over the channel
+// returns what it printed: the way the Engine reaches a remote, over the channel
 // its launcher used (ssh), since nothing in the app opens a connection of
 // its own (R8, ruling 19). ssh fills it; app's replication is written
 // against it.
@@ -22,7 +22,7 @@ import (
 // Allowed did not pass. The
 // command is skein's, an argv no shell reads. A RemoteChannel has no Push: the
 // pull is the whole of it until the operator rules on ruling 29, since the
-// reverse needs a write command and a route back to a controller behind NAT.
+// reverse needs a write command and a route back to an Engine behind NAT.
 type RemoteChannel interface { //nolint:iface // a port: ssh fills it and app/replicate calls it, outside spec (#2429)
 	// Do runs c on machine, as the project's config names the machine, and
 	// is what the command printed on stdout. A command that ran and failed is
