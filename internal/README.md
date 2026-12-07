@@ -45,9 +45,11 @@ If you're looking for something, start here.
                  spool and the ledger, in SQLite, each read once; disposable. With
                  engine/store, the only importer of database/sql, and the only one of SQLite
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
-                 the download and autoload of extensions off; built with cgo alone. Outside it
-                 the database is opened with OpenWriter, its one writer: one goroutine that
-                 commits the writes waiting at once in one transaction, a failed write failing alone
+                 the download and autoload of extensions off; built with cgo alone. One
+                 database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
+                 <state>/_machine/machine.duckdb (kernel/paths). Outside it the database is
+                 opened with OpenWriter, its one writer: one goroutine that commits the writes
+                 waiting at once in one transaction, a failed write failing alone
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)

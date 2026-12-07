@@ -34,3 +34,28 @@ func BindingIn(state, project, agent string) (string, error) {
 	}
 	return filepath.Join(state, project, "agents", agent, "session.json"), nil
 }
+
+// MachineScope is the folder under the state folder that is the machine's
+// and no project's: the spool and the registry name it through this.
+const MachineScope = "_machine"
+
+// FleetDatabase is fleet's own database, <state>/<fleet>/fleet.duckdb,
+// beside its ledger: one per fleet, so no read crosses fleets.
+func (d Dirs) FleetDatabase(fleet string) (string, error) {
+	if !safeName.MatchString(fleet) {
+		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
+	}
+	if d.State == "" {
+		return "", ErrNoState
+	}
+	return filepath.Join(d.State, fleet, "fleet.duckdb"), nil
+}
+
+// MachineDatabase is the machine's own database,
+// <state>/_machine/machine.duckdb, which holds no fleet's rows.
+func (d Dirs) MachineDatabase() (string, error) {
+	if d.State == "" {
+		return "", ErrNoState
+	}
+	return filepath.Join(d.State, MachineScope, "machine.duckdb"), nil
+}
