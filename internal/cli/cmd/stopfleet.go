@@ -418,7 +418,7 @@ func (fl *crew) holdStopped() error {
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
 			// up --apply lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be (#341).
-			fl.Agents[i].Releases = fl.Releases && !fl.Watching
+			fl.Agents[i].Releases = fl.Releases && !fl.Watching && act.Load() == nil // a stop made since the hand-off stands
 		}
 	}
 	return nil
