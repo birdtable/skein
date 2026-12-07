@@ -109,6 +109,10 @@ func ParseQuiet(s string) (from, to time.Duration, ok bool) {
 	return of(start), of(end), true
 }
 
+// Routed is whether [notify] has a [[notify.route]]; a roster with no
+// [notify] has none.
+func (n *Notify) Routed() bool { return n != nil && len(n.Routes) > 0 }
+
 // checkNotify is what is wrong with [notify]: a time that is not one, a
 // kind or a channel skein does not know, a route that
 // tells no one or tells them through a channel that can't reach them, and
