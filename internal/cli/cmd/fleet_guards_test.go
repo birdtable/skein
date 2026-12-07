@@ -28,7 +28,7 @@ func TestTheFleetsAccountGuardHoldsTheScopedMap(t *testing.T) {
 	}
 	f := &formation.Formation{Project: "acme", Cap: 2}
 	dir := isolate.TempDir(t)
-	fl := &crew{dirs: paths.Dirs{State: dir, Data: dir}, tree: &config.Tree{Formation: f, Machine: m}, f: f, now: time.Now}
+	fl := &crew{Dirs: paths.Dirs{State: dir, Data: dir}, Tree: &config.Tree{Formation: f, Machine: m}, Roster: f, Now: time.Now}
 	g, ok := fl.guards().Get(guard.NameAccount)
 	if !ok {
 		t.Fatalf("no %s guard", guard.NameAccount)

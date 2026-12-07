@@ -86,8 +86,8 @@ func pruneStopped(ctx context.Context, fl *crew, agent string, stood bool) {
 	if !stood {
 		return
 	}
-	f, closed := fl.f, func(context.Context, string, string) (bool, string) { return false, "" }
-	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, fl.tree.Machine.ScratchAfter(), closed, declaredIn(fl.tree)))
+	f, closed := fl.Roster, func(context.Context, string, string) (bool, string) { return false, "" }
+	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, fl.Tree.Machine.ScratchAfter(), closed, declaredIn(fl.Tree)))
 	if err != nil {
 		return // the stop stands; skein prune says what could not be read
 	}

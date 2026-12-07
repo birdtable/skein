@@ -15,13 +15,13 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
-	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -43,41 +43,13 @@ var (
 	statusPoll           = 2 * time.Second      //nolint:gochecknoglobals // test seam: a test puts its own in its place
 )
 
-// A crew is one project on this machine, read for a plan.
+// A crew is one project on this machine, read for a plan: loop.Crew, with
+// what only the commands read beside it.
 type crew struct {
-	// dirs is skein's folders, read once at the command's start (#3455).
-	dirs      paths.Dirs
-	tree      *config.Tree
-	f         *formation.Formation
-	l         spec.Launcher
-	found     accounts.Found
-	sweepOnly string // a send's agent: a read sweeps only its notes (#4013)
-	homes     []spec.Home
-	cswap     string
-	// agents are the roster's, then the instances running, as planned.
-	agents []plan.Agent
-	world  plan.World
+	loop.Crew
+	found accounts.Found
 	// report is the status the world was read from, with its runtime readings (B-666).
 	report StatusReport
-	reads  []spec.SessionRead
-	// watching is up --apply --watch's crew: what releases a stop's hold
-	// is then a person's up --apply, never the command that is running.
-	watching bool
-	// releases is plan's and up's crew: their round lifts a stop's hold
-	// before it acts, so a dry run counts the held agent as a start (#341).
-	// send and the rest plan without lifting one.
-	releases, phaseRead bool
-	// taken is, by agent, how far into its inbox the notes its start
-	// carries go, taken once the launch succeeds (G-104).
-	taken map[string]int
-	// pastLimit and account are this command's --past-limit (G-630) and
-	// --account (G-621): read marks each roster agent with them, so every
-	// plan this command makes asks again.
-	pastLimit bool
-	account   string
-	now       func() time.Time // fleetNow, set at open: the guards, plans, folders, watch and park read it (#3534)
-	// watchLog is --log: the day log the watch takes under its lock (#3527).
-	watchLog string
 }
 
 // openFleet reads the project at file: its config, its launcher and the
@@ -102,7 +74,7 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	}
 	gitread.SetStatusTimeout(t.Machine.Git.Timeout())
 	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
-	return &crew{dirs: d, tree: t, f: t.Formation, l: l, found: found, homes: homes, cswap: cswap, now: fleetNow}, 0
+	return &crew{Dirs: d, Tree: t, Roster: t.Formation, Launcher: l, Homes: homes, Switcher: cswap, Now: fleetNow, found: found}, 0
 }
 
 // rosterFolder is the folder a start of a named agent runs in, as spec

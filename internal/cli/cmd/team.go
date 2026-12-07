@@ -308,14 +308,14 @@ func restartWrites(d paths.Dirs, file string, moves []move) []string {
 	}
 	ctx := context.Background()
 	fl.read(ctx)
-	p := plan.Plan{Project: fl.f.Project}
+	p := plan.Plan{Project: fl.Roster.Project}
 	pins := map[string]string{}
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		pins[a.Name] = a.Effective.Account
 	}
 	for _, m := range moves {
 		act := plan.Action{Do: plan.Start, Agent: m.agent.Name}
-		act.Acct, act.AcctErr = fl.world.Pick(pins[m.agent.Name])
+		act.Acct, act.AcctErr = fl.World.Pick(pins[m.agent.Name])
 		p.Actions = append(p.Actions, act)
 	}
 	place(ctx, fl, &p)

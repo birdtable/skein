@@ -32,10 +32,10 @@ func (fl *crew) sizeIn(label, session string) func() int64 {
 // every home where label is "".
 func (fl *crew) conversationIn(label, agent, session string, also ...string) spec.Tri {
 	dir := ""
-	if ag, ok := fl.f.Agent(agent); ok {
-		if d, err := fl.f.AgentDir(fl.dirs, ag); err == nil {
+	if ag, ok := fl.Roster.Agent(agent); ok {
+		if d, err := fl.Roster.AgentDir(fl.Dirs, ag); err == nil {
 			dir = d
 		}
 	}
-	return spec.Wired.Runtime("").Homes.ConversationIn(fl.homes, label, dir, session, also...)
+	return spec.Wired.Runtime("").Homes.ConversationIn(fl.Homes, label, dir, session, also...)
 }

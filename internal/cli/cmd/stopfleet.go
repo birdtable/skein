@@ -29,16 +29,16 @@ func StopFleet(o StopOptions) int {
 	if fl == nil {
 		return code
 	}
-	if _, ok := fl.f.Teams[o.Team]; o.Team != "" && !ok {
-		return ending.As(ending.Usage, ui.Die("%s has no team called %s", fl.f.Project, o.Team))
+	if _, ok := fl.Roster.Teams[o.Team]; o.Team != "" && !ok {
+		return ending.As(ending.Usage, ui.Die("%s has no team called %s", fl.Roster.Project, o.Team))
 	}
 	ctx := context.Background()
 	fl.read(ctx)
-	if fl.world.Unread != "" {
-		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.world.Unread))
+	if fl.World.Unread != "" {
+		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
 	}
 	var agents []plan.Agent
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		if o.Team == "" || a.Team == o.Team {
 			agents = append(agents, a)
 		}
@@ -75,7 +75,7 @@ func StopFleet(o StopOptions) int {
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
 		return code
 	}
-	tally := fleetTally{held: hold, dirs: fl.dirs}
+	tally := fleetTally{held: hold, dirs: fl.Dirs}
 
 	// What is not running is said and left; an exited process's pane is
 	// closed as stop NAME closes it.
@@ -117,7 +117,7 @@ func StopFleet(o StopOptions) int {
 		pending[asking[i].name] = asking[i]
 	}
 	closeLeavesFirst(ctx, fl, agents, pending, waitOr(o.Wait), &tally)
-	return tally.end(len(gone), again, fl.f.Project)
+	return tally.end(len(gone), again, fl.Roster.Project)
 }
 
 // closeLeavesFirst waits for each pending stand-down to settle and ends it
@@ -143,7 +143,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 				con.Info("%s", con.Note(why))
 				out := closeStopped(ctx, fl, s)
 				if out.closed {
-					clearAccountBy(fl.dirs, fl.f.Project, a.Name)
+					clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
 				}
 				tally.add(a.Name, out)
 			case over:
@@ -300,8 +300,8 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 	// between the two, and a close landing before the second, read as an
 	// agent down and not held, which the round starts again. The round
 	// lock keeps the hold out of any round under way.
-	round := oneRound(ctx, fl.dirs, fl.f.Project)
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
 		err = plan.HoldStopped(path, agents, by, fleetNow())
 	}
@@ -344,7 +344,7 @@ func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
 // releaseStopped lets agents go from the stop holds, every one when nil:
 // up --apply and start --apply are a person asking for them back.
 func releaseStopped(fl *crew, agents []string) int {
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	var holds map[string]plan.Stop
 	var out []string
 	if err == nil {
@@ -376,7 +376,7 @@ func releaseStopped(fl *crew, agents []string) int {
 // parkedHold is whether a park holds name: start reads it before it
 // releases the hold, so the start it makes is the resume the park promised.
 func parkedHold(fl *crew, name string) bool {
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
 		return false
 	}
@@ -386,7 +386,7 @@ func parkedHold(fl *crew, name string) bool {
 
 // holdStopped marks each agent a stop holds down, with why, for the plan.
 func (fl *crew) holdStopped() error {
-	path, err := stoppedFile(fl.dirs, fl.f.Project)
+	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
 		return err
 	}
@@ -397,28 +397,28 @@ func (fl *crew) holdStopped() error {
 	// The watch never releases a hold, so its rounds name what does: a
 	// person's up --apply, not the up --apply --watch they just ran.
 	again := names.Expand(names.Tool+" {up} --apply") + " starts it again"
-	if fl.watching {
+	if fl.Watching {
 		again = "the watch leaves it down; " + names.Expand(names.Tool+" {up} --apply") + ", without --watch, starts it again"
 	}
-	for i, a := range fl.agents {
+	for i, a := range fl.Agents {
 		h, ok := holds[a.Name]
 		switch {
 		case ok && h.Reason == plan.Asleep:
 			// Stood down idle: down, it is on-demand, and start
 			// NAME wakes it.
-			fl.agents[i].Asleep, fl.agents[i].OnDemand, fl.agents[i].AsleepAt = true, true, h.At
-			fl.agents[i] = fl.counted(fl.agents[i])
+			fl.Agents[i].Asleep, fl.Agents[i].OnDemand, fl.Agents[i].AsleepAt = true, true, h.At
+			fl.Agents[i] = fl.counted(fl.Agents[i])
 		case ok && h.Reason == plan.Parked:
 			// Closed at its prompt: down, it is on-demand, and its
 			// next start resumes it.
-			fl.agents[i].Parked, fl.agents[i].OnDemand = true, true
-			fl.agents[i] = fl.counted(fl.agents[i])
+			fl.Agents[i].Parked, fl.Agents[i].OnDemand = true, true
+			fl.Agents[i] = fl.counted(fl.Agents[i])
 		case ok:
-			fl.agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
+			fl.Agents[i].Stopped = fmt.Sprintf("held down by %s at %s: %s",
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
 			// up --apply lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be (#341).
-			fl.agents[i].Releases = fl.releases && !fl.watching
+			fl.Agents[i].Releases = fl.Releases && !fl.Watching
 		}
 	}
 	return nil
@@ -434,11 +434,11 @@ func pickNamed(fl *crew, picked []string) ([]plan.Agent, string) {
 			return nil, n + " is named twice"
 		}
 		seen[n] = true
-		i := slices.IndexFunc(fl.agents, func(a plan.Agent) bool { return a.Name == n })
+		i := slices.IndexFunc(fl.Agents, func(a plan.Agent) bool { return a.Name == n })
 		if i < 0 {
-			return nil, fl.f.Project + " has no agent or running instance called " + n
+			return nil, fl.Roster.Project + " has no agent or running instance called " + n
 		}
-		out = append(out, fl.agents[i])
+		out = append(out, fl.Agents[i])
 	}
 	return out, ""
 }
@@ -456,8 +456,8 @@ func callerAgent(fl *crew) (name, why string) {
 	if sid == "" {
 		return "", ""
 	}
-	for _, a := range fl.agents {
-		if sessionOf(fl, a.Name, fl.world.Observed[a.Name]) == sid {
+	for _, a := range fl.Agents {
+		if sessionOf(fl, a.Name, fl.World.Observed[a.Name]) == sid {
 			return a.Name, ""
 		}
 	}

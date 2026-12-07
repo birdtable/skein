@@ -106,20 +106,20 @@ func Send(o SendOptions) int {
 		n.Hold = win.String()
 	}
 	if long {
-		path, err := inbox.BodyPath(fl.dirs, fl.f.Project, o.Name, inbox.BodyID(text))
+		path, err := inbox.BodyPath(fl.Dirs, fl.Roster.Project, o.Name, inbox.BodyID(text))
 		if err != nil {
 			return ending.As(ending.Failed, ui.Die("could not tell where to keep the note for %s: %v", o.Name, err))
 		}
 		n.Text = inbox.Pointer(text, path)
 		if con.DryRun() {
 			con.Info("would keep the note's %d characters in %s", utf8.RuneCountInString(text), path)
-		} else if _, err := inbox.KeepBody(fl.dirs, fl.f.Project, o.Name, inbox.BodyID(text), text); err != nil {
+		} else if _, err := inbox.KeepBody(fl.Dirs, fl.Roster.Project, o.Name, inbox.BodyID(text), text); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not keep the note for %s, so nothing was posted: %v", o.Name, err))
 		}
 	}
 	if con.DryRun() {
 		con.Info("would post to %s's inbox, from %s: %s", o.Name, from, n.Text)
-		wouldReplace(fl.dirs, fl.f.Project, o.Name, from, n.Ticket)
+		wouldReplace(fl.Dirs, fl.Roster.Project, o.Name, from, n.Ticket)
 		if with.With {
 			con.Info("%s", heldWords(o.Name, with))
 			return 0
@@ -127,17 +127,17 @@ func Send(o SendOptions) int {
 		return wake(fl, o.Name, 1)
 	}
 	if n.Ticket != "" {
-		if code := replaceHeld(fl.dirs, fl.f.Project, o.Name, &n); code != 0 {
+		if code := replaceHeld(fl.Dirs, fl.Roster.Project, o.Name, &n); code != 0 {
 			return code
 		}
 	}
-	if err := inbox.Post(fl.dirs, fl.f.Project, o.Name, n); err != nil {
+	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
-	outchain.Posted(fl.dirs, fl.f, o.Name, n, ui.Warn)
+	outchain.Posted(fl.Dirs, fl.Roster, o.Name, n, ui.Warn)
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
-		_ = ledger.Append(fl.dirs, ledger.WithYouLine(fleetNow(), fl.f.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
+		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
 		con.Info("%s", heldWords(o.Name, with))
 		return 0
 	}
@@ -200,7 +200,7 @@ func withdraw(d paths.Dirs, o SendOptions) int {
 		return code
 	}
 	from := caller()
-	all, _, err := inbox.Held(fl.dirs, fl.f.Project, o.Name)
+	all, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, o.Name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", o.Name, err))
 	}
@@ -230,10 +230,10 @@ func withdraw(d paths.Dirs, o SendOptions) int {
 			applyLine(names.Expand(names.Tool+" {send} "+o.Name+" --withdraw "+o.Withdraw+" --apply"))))
 	}
 	n, at, why := mine[i], fleetNow(), "withdrawn by "+from
-	if err := inbox.Drop(fl.dirs, fl.f.Project, o.Name, n.ID, why, at); err != nil {
+	if err := inbox.Drop(fl.Dirs, fl.Roster.Project, o.Name, n.ID, why, at); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not withdraw the note %s: %v", n.ID, err))
 	}
-	_ = ledger.Append(fl.dirs, ledger.DropLine(at, fl.f.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
+	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
 }
 
@@ -261,13 +261,13 @@ func readBody(path string) (string, int) {
 
 // declared refuses a name the roster does not declare.
 func declared(fl *crew, name string) int {
-	if _, ok := fl.f.Agent(name); ok {
+	if _, ok := fl.Roster.Agent(name); ok {
 		return 0
 	}
-	if why := owners.New(fl.dirs).Refusal(fl.f, name, caller()); why != "" { // another project's agent (#3607)
+	if why := owners.New(fl.Dirs).Refusal(fl.Roster, name, caller()); why != "" { // another project's agent (#3607)
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
-	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.f.Project, name))
+	return ending.As(ending.Usage, ui.Die("%s declares no agent called %s", fl.Roster.Project, name))
 }
 
 // wake is release's work for name, with more notes taken to be held than
@@ -275,14 +275,14 @@ func declared(fl *crew, name string) int {
 func wake(fl *crew, name string, more int) int {
 	ctx := context.Background()
 	if !con.DryRun() {
-		round, by, ok := tryRound(ctx, fl.dirs, fl.f.Project)
+		round, by, ok := tryRound(ctx, fl.Dirs, fl.Roster.Project)
 		if !ok {
-			return roundBusy(fl.dirs, fl.f.Project, name, by)
+			return roundBusy(fl.Dirs, fl.Roster.Project, name, by)
 		}
 		defer round.Release() //nolint:errcheck // the lock goes with the process anyway
 	}
 	gone, _, _ := fl.sweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
-	held, err := inbox.Pending(fl.dirs, fl.f.Project, name)
+	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read %s's inbox: %v", name, err))
 	}
@@ -296,45 +296,45 @@ func wake(fl *crew, name string, more int) int {
 	fl.read(ctx)
 	only(fl, name)
 	if fl.withYou(name) != "" {
-		if notes, _, err := inbox.Held(fl.dirs, fl.f.Project, name); err == nil && talk.Withholds(fl.dirs, fl.f.Project, name, notes, fleetNow()) {
+		if notes, _, err := inbox.Held(fl.Dirs, fl.Roster.Project, name); err == nil && talk.Withholds(fl.Dirs, fl.Roster.Project, name, notes, fleetNow()) {
 			return ui.End(ui.Done("the notes for " + name + " wait for the focus to end: " + fl.withYou(name)))
 		}
 	}
-	for i := range fl.agents {
-		if fl.agents[i].Name == name {
+	for i := range fl.Agents {
+		if fl.Agents[i].Name == name {
 			// woken as an on-demand agent is: resumed where it has a
 			// conversation, and left where a stop holds it
-			fl.agents[i].OnDemand, fl.agents[i].Held, fl.agents[i].HeldUnread = true, held, ""
+			fl.Agents[i].OnDemand, fl.Agents[i].Held, fl.Agents[i].HeldUnread = true, held, ""
 		}
 	}
-	fl.world.Agents = fl.agents
-	p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+	fl.World.Agents = fl.Agents
+	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
 		return ending.As(ending.Failed, ui.Die("nothing can be planned: %s", p.Unread))
 	}
 	place(ctx, fl, &p)
 	a, _ := actionFor(p, name)
 	notes := lifecycle.HeldPhrase(held)
-	o := fl.world.Observed[name]
+	o := fl.World.Observed[name]
 	switch {
 	case a.Do == plan.Leave && o.Held:
 		if con.DryRun() {
-			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.f, fl.world, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
+			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
 		}
-		if err := inbox.Nudge(fl.dirs, fl.f.Project, name); err != nil {
+		if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
 			return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
 		}
-		if left := stillHeld(fl.dirs, fl.f.Project, name); left > 0 {
+		if left := stillHeld(fl.Dirs, fl.Roster.Project, name); left > 0 {
 			if w := lifecycle.UntilBind(string(o.State), "", func() (int, error) { return left, nil }); w != "" {
 				return ui.End(ui.Done(name + " is starting: " + w))
 			}
 			// the hook has not taken them: an idle session may not run it, and
 			// "delivers" said so with nothing held back (#239)
-			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.f, fl.world, name, fleetNow())))))
+			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())))))
 		}
-		return ui.End(ui.Done(name + " runs: " + notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.f, fl.world, name, fleetNow())))
+		return ui.End(ui.Done(name + " runs: " + notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())))
 	case a.Do == plan.Leave:
-		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
+		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
 	case heldBack(a):
 		return ending.As(ending.Failed, ui.End(ui.Refused(fmt.Sprintf("%s was not woken: %s", name, a.Reason))))

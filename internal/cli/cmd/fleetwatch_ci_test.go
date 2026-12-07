@@ -58,8 +58,8 @@ func (*pullsForge) Checks(context.Context, string, string) ([]spec.Check, error)
 // unread line every round.
 func TestTheWatchReadsCIRunsOnceInItsIntervalAndSaysAnUnreadOnce(t *testing.T) { //nolint:paralleltest // serial: capture takes the process's streams, and ciForge is the package's
 	now := time.Now()
-	fl := &crew{dirs: paths.Dirs{State: t.TempDir(), Data: t.TempDir()}, now: func() time.Time { return now },
-		f: &formation.Formation{Project: "acme", Agents: []formation.Agent{{Name: "builder-2", ReportsTo: "lead-b", Repo: "acme/shop"}}}}
+	fl := &crew{Dirs: paths.Dirs{State: t.TempDir(), Data: t.TempDir()}, Now: func() time.Time { return now },
+		Roster: &formation.Formation{Project: "acme", Agents: []formation.Agent{{Name: "builder-2", ReportsTo: "lead-b", Repo: "acme/shop"}}}}
 	forge := &pullsForge{}
 	swap(t, &ciForge, func() spec.Forge { return forge })
 	ctx, c := context.Background(), newCIWatch()

@@ -8,7 +8,7 @@ import (
 // runtimeNotes are the notes of the runtime an agent runs in, when it says
 // any (spec.Noter): what it is not known to do whole, once for the roster.
 func (fl *crew) runtimeNotes() []string {
-	if len(fl.agents) == 0 {
+	if len(fl.Agents) == 0 {
 		return nil
 	}
 	rt := fl.deps(nil).Runtime

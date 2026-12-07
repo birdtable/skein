@@ -80,17 +80,17 @@ func Stop(o StopOptions) int {
 	}
 	ctx := context.Background()
 	fl.read(ctx)
-	if fl.world.Unread != "" {
-		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.world.Unread))
+	if fl.World.Unread != "" {
+		return ending.As(ending.Failed, ui.Die("what runs could not be read: %s", fl.World.Unread))
 	}
 	var a *plan.Agent
-	for i := range fl.agents {
-		if fl.agents[i].Name == o.Name {
-			a = &fl.agents[i]
+	for i := range fl.Agents {
+		if fl.Agents[i].Name == o.Name {
+			a = &fl.Agents[i]
 		}
 	}
 	if a == nil {
-		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.f.Project, o.Name))
+		return ending.As(ending.Usage, ui.Die("%s has no agent or running instance called %s", fl.Roster.Project, o.Name))
 	}
 	if code := mayAct(fl, names.Stop, a.Name); code != 0 {
 		return code
@@ -113,7 +113,7 @@ func Stop(o StopOptions) int {
 func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held bool) int {
 	say := func(down bool) {
 		if held && !con.DryRun() {
-			heldNote([]string{a.Name}, down, plan.NotesLeft(fl.dirs, fl.f.Project, []string{a.Name}))
+			heldNote([]string{a.Name}, down, plan.NotesLeft(fl.Dirs, fl.Roster.Project, []string{a.Name}))
 		}
 	}
 	s, step, code := beginStop(ctx, fl, a)
@@ -160,7 +160,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	}
 	out := closeStopped(ctx, fl, s)
 	if out.closed {
-		clearAccountBy(fl.dirs, fl.f.Project, a.Name)
+		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
 	}
 	say(out.closed)
 	switch {
@@ -203,7 +203,7 @@ const (
 // beginStop is a's stand-down up to the request: an exited process's pane
 // closed and logged, or the worktree and session the request names.
 func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep, int) {
-	obs := fl.world.Observed[a.Name]
+	obs := fl.World.Observed[a.Name]
 	switch {
 	case obs.Dead:
 		// The process has ended: closing its pane ends nothing (R3).
@@ -211,7 +211,7 @@ func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep,
 		if con.DryRun() {
 			return stopping{}, stopPane, 0
 		}
-		if err := fl.l.Close(ctx, obs.Handle, time.Second); err != nil {
+		if err := fl.Launcher.Close(ctx, obs.Handle, time.Second); err != nil {
 			return stopping{}, stopFailed, ui.Die("could not close %s's pane: %v", a.Name, err)
 		}
 		logStopExit(fl, a.Name, ledger.Closed, "closed: its process had exited", obs.Exit)
@@ -238,7 +238,7 @@ func workDir(fl *crew, a plan.Agent) string {
 	if d, err := fl.startDir(a); err == nil {
 		return d
 	}
-	return fl.tree.Dir()
+	return fl.Tree.Dir()
 }
 
 // dryStop says what a stand-down of s would ask, and what its worktree
@@ -254,7 +254,7 @@ func dryStop(ctx context.Context, s stopping) {
 
 // askStop writes s's request (D7, 1) and logs it.
 func askStop(fl *crew, s *stopping) int {
-	r, err := standdown.Ask(fl.dirs, fl.f.Project, s.name, s.session, caller(), fleetNow())
+	r, err := standdown.Ask(fl.Dirs, fl.Roster.Project, s.name, s.session, caller(), fleetNow())
 	if err != nil {
 		return ui.Die("could not write the stand-down request: %v", err)
 	}
@@ -294,7 +294,7 @@ func closeStopped(ctx context.Context, fl *crew, s stopping) stopOutcome {
 	why, st := lifecycle.Unsaved(ctx, s.dir, s.made, gitRead)
 	if why != "" {
 		logStop(fl, s.name, ledger.RefusedStop, "refused stop: "+why)
-		_ = standdown.Refused(fl.dirs, fl.f.Project, s.name, s.r) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
+		_ = standdown.Refused(fl.Dirs, fl.Roster.Project, s.name, s.r) //nolint:errcheck // unmarked, the next stop reads this request as answered (B-110)
 		con.Info("%s", con.Attn("unsaved: "+why))
 		return stopOutcome{why: why, code: ending.Code(ending.Refused)}
 	}
@@ -303,16 +303,16 @@ func closeStopped(ctx context.Context, fl *crew, s stopping) stopOutcome {
 	rebindIfMoved(fl, s.name, s.session)
 	// read before the close ends the session it reads
 	stood := stoodDown(fl, s.name, s.r)
-	h := fl.world.Observed[s.name].Handle
+	h := fl.World.Observed[s.name].Handle
 	if h.Key == "" {
 		h = s.h
 	}
 	said := stopOutcome{stood: stood}.said()
-	if err := fl.l.Close(ctx, h, time.Second); err != nil {
+	if err := fl.Launcher.Close(ctx, h, time.Second); err != nil {
 		msg := fmt.Sprintf("%s: %s, and closing it failed: %v", s.name, said, err)
 		return stopOutcome{why: msg, code: ui.Die("%s", msg)}
 	}
-	_ = standdown.Clear(fl.dirs, fl.f.Project, s.name) //nolint:errcheck // a stale request names an old session, which no hook answers
+	_ = standdown.Clear(fl.Dirs, fl.Roster.Project, s.name) //nolint:errcheck // a stale request names an old session, which no hook answers
 	con.Change("close %s  %s", s.name, said)
 	// The ledger line already says closed: a session that ended gives its
 	// words as they are, where a clean one keeps its "closed: " (B-641).
@@ -326,7 +326,7 @@ func closeStopped(ctx context.Context, fl *crew, s stopping) stopOutcome {
 	// a session that ended, not stood down, keeps it. A failure leaves it
 	// for a person, and the stop stands.
 	settled := spec.Settled{Agent: s.name, Dirty: st.Dirty, Unpushed: st.Unpushed, StoodDown: stood}
-	switch err := lifecycle.Retire(ctx, fl.l, fl.f.Project, h, settled); {
+	switch err := lifecycle.Retire(ctx, fl.Launcher, fl.Roster.Project, h, settled); {
 	case errors.Is(err, spec.ErrKept):
 		// something still holds it, said with which source (B-663): kept, not failed
 		con.Info("%s", con.Attn(fmt.Sprintf("%s's workspace is left: %v", s.name, err)))
@@ -359,7 +359,7 @@ func pastBound(fl *crew, s stopping, deadline, unheard time.Time, wait time.Dura
 	switch {
 	case !now.Before(deadline):
 		return wait, true
-	case !now.Before(unheard) && !standdown.Delivered(fl.dirs, fl.f.Project, s.name, s.r):
+	case !now.Before(unheard) && !standdown.Delivered(fl.Dirs, fl.Roster.Project, s.name, s.r):
 		return min(deliverWait, wait), true
 	}
 	return 0, false
@@ -370,8 +370,8 @@ func pastBound(fl *crew, s stopping, deadline, unheard time.Time, wait time.Dura
 // state it is in, and what its worktree holds that is not saved (B-661,
 // B-666). Its request stays, for the session to read.
 func unsettled(ctx context.Context, fl *crew, s stopping, waited time.Duration) string {
-	st := string(askedState(fl, s.name, s.session, fl.world.Observed[s.name].State))
-	switch l, n, _ := liveOf(fl.dirs, fl.f, fl.reads, s.name, "", s.session); {
+	st := string(askedState(fl, s.name, s.session, fl.World.Observed[s.name].State))
+	switch l, n, _ := liveOf(fl.Dirs, fl.Roster, fl.Reads, s.name, "", s.session); {
 	case n == 0:
 		st = "not running in any process the runtime's list holds" // a state read was another session's, in the folder
 	case n == 1 && st == string(contract.Unknown) && l.Status != "":
@@ -398,8 +398,8 @@ func logStop(fl *crew, agent, action, reason string) { logStopExit(fl, agent, ac
 // logStopExit is logStop for a close of a pane whose process had ended: the
 // status it ended with is what tells a finished agent from a crash (B-497).
 func logStopExit(fl *crew, agent, action, reason string, exit *int) {
-	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.dirs, LastText: lastText}, //nolint:errcheck // the command's own output says it
-		ledger.Line{At: fleetNow(), Project: fl.f.Project, Agent: agent, Action: action, Reason: reason, By: caller(), Exit: exit})
+	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.Dirs, LastText: lastText}, //nolint:errcheck // the command's own output says it
+		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: caller(), Exit: exit})
 }
 
 // lastText is the last text of the transcript at path, "" where it can't
@@ -434,7 +434,7 @@ func sessionOf(fl *crew, name string, obs plan.Observed) string {
 // request delivered, or no longer running at all.
 func settled(fl *crew, name string, r standdown.Request) (string, bool) {
 	switch {
-	case !fl.world.Observed[name].Held:
+	case !fl.World.Observed[name].Held:
 		return name + "'s session has ended", true
 	case stoodDown(fl, name, r):
 		return name + " was told, and is idle at its prompt", true
@@ -447,8 +447,8 @@ func settled(fl *crew, name string, r standdown.Request) (string, bool) {
 // crashed or closed by hand during the wait did not, and what its
 // launcher made is kept (G-606).
 func stoodDown(fl *crew, name string, r standdown.Request) bool {
-	o := fl.world.Observed[name]
-	return o.Held && standdown.Delivered(fl.dirs, fl.f.Project, name, r) && askedState(fl, name, r.Session, o.State) == contract.Idle
+	o := fl.World.Observed[name]
+	return o.Held && standdown.Delivered(fl.Dirs, fl.Roster.Project, name, r) && askedState(fl, name, r.Session, o.State) == contract.Idle
 }
 
 // askedState is the state of session, the one name's stand-down asked: its
@@ -456,14 +456,14 @@ func stoodDown(fl *crew, name string, r standdown.Request) bool {
 // reads beside the recorded one until the record moves, B-666), else what
 // status read for name.
 func askedState(fl *crew, name, session string, read contract.State) contract.State {
-	if l, n, _ := liveOf(fl.dirs, fl.f, fl.reads, name, "", session); n == 1 && l.Session == session {
+	if l, n, _ := liveOf(fl.Dirs, fl.Roster, fl.Reads, name, "", session); n == 1 && l.Session == session {
 		return l.State
 	}
 	return read
 }
 
 func deliveredWord(fl *crew, name string, r standdown.Request) string {
-	if standdown.Delivered(fl.dirs, fl.f.Project, name, r) {
+	if standdown.Delivered(fl.Dirs, fl.Roster.Project, name, r) {
 		return "delivered"
 	}
 	return "not delivered: no hook of that session has read it (it loads no skein hook, its wake did not fire, or another session runs: C-1, B-661)"
@@ -472,5 +472,5 @@ func deliveredWord(fl *crew, name string, r standdown.Request) string {
 // outsideWhy is the refusal of a stand-down skein cannot close: the
 // session runs, and no launcher of skein's holds it.
 func outsideWhy(fl *crew, name string) string {
-	return fmt.Sprintf("%s runs outside %s's launcher (%s): %s closes only what its launcher holds. End it where it was started, its terminal, Superset or claude stop", name, names.Tool, fl.world.Observed[name].State, names.Tool)
+	return fmt.Sprintf("%s runs outside %s's launcher (%s): %s closes only what its launcher holds. End it where it was started, its terminal, Superset or claude stop", name, names.Tool, fl.World.Observed[name].State, names.Tool)
 }

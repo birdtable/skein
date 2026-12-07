@@ -22,7 +22,7 @@ func (fl *crew) refuseNoAccount(p *plan.Plan) {
 		if !a.Starts() || a.Acct.Home == "" {
 			continue
 		}
-		l := lifecycle.OnWhich(fl.l, a.Agent)
+		l := lifecycle.OnWhich(fl.Launcher, a.Agent)
 		if !l.Capabilities().NoAccount {
 			continue
 		}

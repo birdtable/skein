@@ -39,13 +39,13 @@ func Start(o StartOptions) int {
 	if fl == nil {
 		return code
 	}
-	fl.pastLimit, fl.account = o.PastLimit, o.Account
+	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	if o.JSON && !con.DryRun() {
 		return ending.As(ending.Usage, ui.Die("--json is the plan's form, so it is a dry run's: drop --apply, or --json"))
 	}
-	if _, ok := fl.f.Agent(o.Name); !ok {
-		msg := fmt.Sprintf("%s declares no agent called %s", fl.f.Project, o.Name)
-		if slices.Contains(fl.tree.Kinds(), o.Name) {
+	if _, ok := fl.Roster.Agent(o.Name); !ok {
+		msg := fmt.Sprintf("%s declares no agent called %s", fl.Roster.Project, o.Name)
+		if slices.Contains(fl.Tree.Kinds(), o.Name) {
 			msg += "; " + o.Name + " is a kind: " + names.Expand(names.Tool+" {run} "+o.Name)
 		}
 		return ending.As(ending.Usage, ui.Die("%s", msg))
@@ -56,7 +56,7 @@ func Start(o StartOptions) int {
 	ctx := context.Background()
 	parked := parkedHold(fl, o.Name)
 	if !con.DryRun() {
-		defer oneRound(ctx, fl.dirs, fl.f.Project).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
 		if code := releaseStopped(fl, []string{o.Name}); code != 0 {
 			return code
 		}
@@ -116,7 +116,7 @@ func queuedStart(fl *crew, a plan.Action, room string) int {
 	lost := ""
 	if !con.DryRun() {
 		// why it waits, as up's round logs it (#2778), with any --fresh and --account it keeps
-		if err := ledger.Append(fl.dirs, ledger.Line{Project: fl.f.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: caller(), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
+		if err := ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: a.Agent, Action: ledger.Queued, Reason: a.Reason, By: caller(), Fresh: a.Fresh, Account: a.AccountPin}); err != nil && !a.Fresh && a.AccountPin == "" {
 			lost = fmt.Sprintf("; the run log could not take its queued line (%v)", err)
 		} else if err != nil {
 			flags, then := "--fresh", "resumes"
@@ -155,7 +155,7 @@ func makeRoom(ctx context.Context, fl *crew, p plan.Plan, name string) (words st
 		return "; room would be made by parking " + strings.Join(who, ", "), false
 	}
 	var parked, refused []string
-	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.agents, fl.world.Observed, fl.deps(nil)) {
+	for _, r := range plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: parks}, fl.Agents, fl.World.Observed, fl.deps(nil)) { //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 		if r.Err != "" {
 			refused = append(refused, r.Agent+" ("+r.Err+")")
 			continue

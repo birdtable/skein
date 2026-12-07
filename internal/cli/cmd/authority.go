@@ -83,8 +83,8 @@ func authority(fl *crew, project, caller, verb string, targets []string) string 
 		return ""
 	}
 	parent := parents(fl)
-	if project != "" && project != fl.f.Project {
-		return fmt.Sprintf("%s is an agent of %s, not of %s: a top agent of %s (one with no reports_to) or a person may %s here", caller, project, fl.f.Project, fl.f.Project, verb)
+	if project != "" && project != fl.Roster.Project {
+		return fmt.Sprintf("%s is an agent of %s, not of %s: a top agent of %s (one with no reports_to) or a person may %s here", caller, project, fl.Roster.Project, fl.Roster.Project, verb)
 	}
 	if top(parent, caller) {
 		return ""
@@ -103,10 +103,10 @@ func authority(fl *crew, project, caller, verb string, targets []string) string 
 // found.
 func parents(fl *crew) map[string]string {
 	out := map[string]string{}
-	for _, a := range fl.f.Agents {
+	for _, a := range fl.Roster.Agents {
 		out[a.Name] = a.Parent()
 	}
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		if _, ok := out[a.Name]; !ok && a.Parent != "" {
 			out[a.Name] = a.Parent
 		}

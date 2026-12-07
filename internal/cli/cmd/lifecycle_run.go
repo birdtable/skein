@@ -23,10 +23,10 @@ func (machineLife) StandDown(ctx context.Context, t Target) error {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
 	fl.read(ctx)
-	if fl.world.Unread != "" {
-		return fmt.Errorf("what runs could not be read: %s", fl.world.Unread)
+	if fl.World.Unread != "" {
+		return fmt.Errorf("what runs could not be read: %s", fl.World.Unread)
 	}
-	for _, a := range fl.agents {
+	for _, a := range fl.Agents {
 		if a.Name == t.Agent.Name {
 			if t.Hold {
 				if code := holdStopped(ctx, fl, []string{a.Name}, names.Remove); code != 0 {
@@ -49,18 +49,18 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 	if fl == nil {
 		return fmt.Errorf("the roster %s could not be read (exit %d)", t.Formation.Path(), code)
 	}
-	defer oneRound(ctx, fl.dirs, fl.f.Project).Release() //nolint:errcheck // the lock goes with the process anyway
+	defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
 	fl.read(ctx)
 	only(fl, t.Agent.Name)
-	for i := range fl.agents {
-		if fl.agents[i].Name == t.Agent.Name {
-			fl.agents[i].Restarting = true
+	for i := range fl.Agents {
+		if fl.Agents[i].Name == t.Agent.Name {
+			fl.Agents[i].Restarting = true
 			// A change that takes a fresh session asks for one; one that keeps
 			// the conversation leaves it to the rule.
-			fl.agents[i].Fresh = !resume
+			fl.Agents[i].Fresh = !resume
 		}
 	}
-	p := plan.Make(ctx, fl.world, fl.guards(), fl.now())
+	p := plan.Make(ctx, fl.World, fl.guards(), fl.Now())
 	if p.Unread != "" {
 		return fmt.Errorf("nothing can be planned: %s", p.Unread)
 	}
@@ -85,7 +85,7 @@ func (machineLife) Start(ctx context.Context, t Target, resume bool) error {
 	if err := pluginFor(fl, keep); err != nil {
 		return err
 	}
-	res := plan.Apply(ctx, keep, fl.agents, fl.world.Observed, fl.deps(nil))
+	res := plan.Apply(ctx, keep, fl.Agents, fl.World.Observed, fl.deps(nil)) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
 	if len(res) == 1 && res[0].Err != "" {
 		return fmt.Errorf("%s did not start: %s", t.Agent.Name, res[0].Err)
 	}
