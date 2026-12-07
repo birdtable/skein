@@ -13,7 +13,9 @@ import (
 func stopDoor(owned ...spec.EngineFleet) *fakeDoor {
 	door := &fakeDoor{upAt: 1, owned: owned}
 	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
-		door.upAt = 0
+		if c.Command == spec.EngineCommandStop {
+			door.upAt = 0 // a park it is handed leaves it up
+		}
 		return spec.EngineApplied{ID: c.ID, Actions: []spec.EngineAction{{Action: c.Command, Outcome: spec.EngineActionDone}}}, true
 	}
 	return door
