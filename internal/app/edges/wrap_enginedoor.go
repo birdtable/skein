@@ -2,6 +2,7 @@ package edges
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -42,6 +43,13 @@ func (w engineDoorEdge) Up(ctx context.Context) error {
 	})
 }
 
+// Await is spec.EngineDoor's Await, recorded.
+func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "await", "", func() (Sent, error) {
+		return Sent{}, w.d.Await(ctx, by)
+	})
+}
+
 // Own is spec.EngineDoor's Own, recorded.
 func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
@@ -62,4 +70,36 @@ func (w engineDoorEdge) LetGo(ctx context.Context, name string) (spec.EngineFlee
 		return Sent{}, err
 	})
 	return out, err
+}
+
+// WrapEngineRows returns a spec.EngineRows that calls rows through r, one
+// edge event per request, its target the fleet the row names, and l, the
+// engine door's row, registered in Linked; it is an error only where
+// Register refuses l. It holds no state of its own and changes no argument
+// and no result (7.7 rule 10).
+func WrapEngineRows(rows spec.EngineRows, r *Recorder, l Link) (spec.EngineRows, error) {
+	if err := Register(l); err != nil {
+		return nil, err
+	}
+	return engineRowsEdge{rows: rows, r: r, adapter: l.Adapter}, nil
+}
+
+type engineRowsEdge struct {
+	rows    spec.EngineRows
+	r       *Recorder
+	adapter string
+}
+
+// PutAgentState is spec.EngineRows' PutAgentState, recorded.
+func (w engineRowsEdge) PutAgentState(ctx context.Context, a spec.AgentState) error {
+	return w.r.CallContext(ctx, w.adapter, "agent-state", a.Project, func() (Sent, error) {
+		return Sent{}, w.rows.PutAgentState(ctx, a)
+	})
+}
+
+// SeeAgent is spec.EngineRows' SeeAgent, recorded.
+func (w engineRowsEdge) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
+	return w.r.CallContext(ctx, w.adapter, "seen", project, func() (Sent, error) {
+		return Sent{}, w.rows.SeeAgent(ctx, project, machine, agent, at)
+	})
 }

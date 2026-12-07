@@ -1,12 +1,15 @@
 // Package engineclient is a client of skein-engine's socket, the door's: it asks
-// "are you up", asks the engine to own a fleet and to let one go, each one
-// request of kernel/spec's messages, carrying the contract version. The
+// "are you up", asks the engine to own a fleet and to let one go, and
+// sends a fleet's rows, an agent's state and its sign of life, each one
+// request of kernel/spec's messages, carrying the contract version, and
+// waits for the socket after a start. It dials through a LocalDialer. The
 // socket is where the engine recorded it in skein's state folder, never a
 // place the client works out: the engine chose its folder from its own
-// environment. No record, or a socket that is not there or takes no call,
-// is spec.ErrEngineDown; an
+// environment. No record, or a socket nothing listens on, is
+// spec.ErrEngineDown; an
 // answer of another contract, or a refusal, is said in the engine's words;
-// a let-go of a fleet not owned is spec.ErrEngineNotOwned.
+// a let-go of a fleet not owned is spec.ErrEngineNotOwned, and a sign of
+// life of an agent with no row spec.ErrNoAgentState.
 package engineclient
 
 import (
@@ -38,25 +41,34 @@ const maxAnswer = 1 << 20
 // maxRecord is the most bytes the socket's record may hold: one path.
 const maxRecord = 4 << 10
 
-// A Client asks the socket that where names, at each call.
+// A Client asks the socket that where names at each call, reached through
+// its dial.
 type Client struct {
 	where func() (string, error)
+	dial  LocalDialer
 }
 
-var _ spec.EngineDoor = Client{}
+var (
+	_ spec.EngineDoor = Client{}
+	_ spec.EngineRows = Client{}
+)
 
-// At is the client of the engine whose state folder is state: each call
-// reads the socket's path from the engine's record there
-// (spec.EngineSocketRecord in its spec.EngineSocketFolder), so an engine
-// started again, in another folder, is found.
-func At(state string) spec.EngineDoor {
+// At is the client of the engine whose state folder is state.
+func At(state string) spec.EngineDoor { return AtSocket(state) }
+
+// AtSocket is the Client of the engine whose state folder is state, for
+// the calls of both its ports: each call reads the socket's path from the
+// engine's record there (spec.EngineSocketRecord in its
+// spec.EngineSocketFolder), so an engine started again, in another
+// folder, is found.
+func AtSocket(state string) Client {
 	record := filepath.Join(state, spec.EngineSocketFolder, spec.EngineSocketRecord)
-	return Client{where: func() (string, error) { return recorded(record) }}
+	return Client{where: func() (string, error) { return recorded(record) }, dial: Dial{}}
 }
 
-// New is the client of the socket at addr.
-func New(addr string) Client {
-	return Client{where: func() (string, error) { return addr, nil }}
+// New is the client of the socket at addr, reached through d.
+func New(addr string, d LocalDialer) Client {
+	return Client{where: func() (string, error) { return addr, nil }, dial: d}
 }
 
 // recorded is the socket's path in the engine's record: a file this
@@ -81,6 +93,29 @@ func recorded(record string) (string, error) {
 	return addr, nil
 }
 
+// Await waits, until by, for the engine to record its socket and for the
+// socket to take a call, then asks Up.
+func (c Client) Await(ctx context.Context, by time.Time) error {
+	addr, err := c.where()
+	for errors.Is(err, spec.ErrEngineDown) && time.Now().Before(by) {
+		select {
+		case <-ctx.Done():
+			return ctx.Err()
+		case <-time.After(poll):
+		}
+		addr, err = c.where()
+	}
+	if err != nil {
+		return err
+	}
+	conn, err := c.dial.Until(ctx, addr, by)
+	if err != nil {
+		return dialErr(addr, err)
+	}
+	_ = conn.Close() //nolint:errcheck // a probe's connection: nothing was sent on it
+	return c.Up(ctx)
+}
+
 // Up asks the engine "are you up": nil when it answers with the contract
 // this binary speaks.
 func (c Client) Up(ctx context.Context) error {
@@ -100,6 +135,32 @@ func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.ContractVersion, Name: name})
+}
+
+// PutAgentState sends a's agent_state row whole to the fleet a.Project,
+// and returns once the engine has committed it.
+func (c Client) PutAgentState(ctx context.Context, a spec.AgentState) error {
+	return c.write(ctx, spec.EngineAgentStatePath, spec.EngineAgentState{Contract: spec.ContractVersion, Project: a.Project,
+		Agent: a.Agent, Machine: a.Machine, State: a.State, Session: a.Session, Launcher: a.Launcher, Since: a.Since, Seen: a.Seen, Wake: a.Wake})
+}
+
+// SeeAgent sends agent's sign of life at at, on machine, to the fleet
+// project: spec.ErrNoAgentState when the engine holds no row for it there.
+func (c Client) SeeAgent(ctx context.Context, project, machine, agent string, at time.Time) error {
+	return c.write(ctx, spec.EngineSeenPath, spec.EngineSeen{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent, At: at})
+}
+
+// write posts m to path and reads the engine's word that it committed.
+func (c Client) write(ctx context.Context, path string, m any) error {
+	body, err := json.Marshal(m)
+	if err != nil {
+		return err
+	}
+	var done spec.EngineDone
+	if err := c.call(ctx, http.MethodPost, path, body, &done); err != nil {
+		return err
+	}
+	return contract(done.Contract)
 }
 
 // fleets posts m to path and reads the fleets the engine owns after it.
@@ -122,9 +183,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	if err != nil {
 		return err
 	}
-	dial := func(ctx context.Context, _, _ string) (net.Conn, error) {
-		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
-	}
+	dial := func(ctx context.Context, _, _ string) (net.Conn, error) { return c.dial.Local(ctx, addr) }
 	client := &http.Client{Transport: &http.Transport{DialContext: dial, DisableKeepAlives: true}, Timeout: Timeout}
 	req, err := http.NewRequestWithContext(ctx, method, "http://engine"+path, bytes.NewReader(body))
 	if err != nil {
@@ -135,10 +194,7 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		if dialed(err) {
-			return fmt.Errorf("%w: %s", spec.ErrEngineDown, addr)
-		}
-		return fmt.Errorf("skein-engine's socket %s: %w", addr, err)
+		return dialErr(addr, err)
 	}
 	defer func() { _ = resp.Body.Close() }() //nolint:errcheck // the answer is read; a close that fails loses nothing
 	dec := json.NewDecoder(io.LimitReader(resp.Body, maxAnswer))
@@ -147,8 +203,11 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 		if err := dec.Decode(&r); err != nil || r.Error == "" {
 			return fmt.Errorf("skein-engine answered %s %s with %s", method, path, resp.Status)
 		}
-		if path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound {
+		switch {
+		case path == spec.EngineLetGoPath && resp.StatusCode == http.StatusNotFound:
 			return fmt.Errorf("%w: %s", spec.ErrEngineNotOwned, r.Error)
+		case path == spec.EngineSeenPath && resp.StatusCode == http.StatusNotFound && strings.Contains(r.Error, spec.ErrNoAgentState.Error()):
+			return fmt.Errorf("%w: %s", spec.ErrNoAgentState, r.Error)
 		}
 		return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 	}
@@ -158,11 +217,14 @@ func (c Client) call(ctx context.Context, method, path string, body []byte, out 
 	return nil
 }
 
-// dialed is whether err is the socket not taking the call: not there, or
-// nothing listening.
-func dialed(err error) bool {
-	var op *net.OpError
-	return errors.As(err, &op) && op.Op == "dial"
+// dialErr is err from the socket at addr: spec.ErrEngineDown where
+// nothing listens on it, and otherwise err itself, a permission refused or
+// the context's end among them, naming the socket.
+func dialErr(addr string, err error) error {
+	if errors.Is(err, ErrNotRunning) {
+		return fmt.Errorf("%w: %s", spec.ErrEngineDown, addr)
+	}
+	return fmt.Errorf("skein-engine's socket %s: %w", addr, err)
 }
 
 // contract refuses an answer of another contract than this binary's.

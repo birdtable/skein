@@ -37,7 +37,7 @@ func doctorEdges(o DoctorEdgesOptions, now func() time.Time) int {
 		}
 		at := now()
 		r.Since = at.Add(-doctor.EdgeWindow).UTC()
-		called, unread := edges.Called(dirs, r.Since, at)
+		called, unread := doctor.Called(dirs, r.Since, at)
 		var linked []doctor.Link
 		for _, l := range edges.Linked() {
 			linked = append(linked, doctor.Link(l))

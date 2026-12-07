@@ -167,6 +167,12 @@ CREATE TABLE config_versions (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE content (
+  digest TEXT NOT NULL CHECK (digest ~ '^[0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f][0-9a-f]$'),
+  bytes BYTEA NOT NULL CHECK (length(bytes) BETWEEN 1 AND 67108864),
+  PRIMARY KEY (digest)
+);
+
 CREATE TABLE cost_lines (
   step_id TEXT NOT NULL,
   cause_kind TEXT NOT NULL CHECK (cause_kind IN ('work', 'engine', 'team')),
@@ -180,6 +186,8 @@ CREATE TABLE cost_lines (
   method TEXT NOT NULL CHECK (method IN ('exact', 'measured', 'apportioned', 'estimated')),
   basis TEXT,
   vendor_units TEXT,
+  price_version TEXT,
+  cost_usd DOUBLE PRECISION,
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
@@ -220,6 +228,16 @@ CREATE TABLE events (
   fields TEXT CHECK (length(fields) <= 8192),
   config_version_id TEXT,
   PRIMARY KEY (source_id, at_offset)
+);
+
+CREATE TABLE facts (
+  seq BIGINT NOT NULL,
+  entity TEXT NOT NULL,
+  field TEXT NOT NULL,
+  value TEXT NOT NULL,
+  source TEXT NOT NULL,
+  read_at BIGINT NOT NULL,
+  PRIMARY KEY (entity, field, source, read_at)
 );
 
 CREATE TABLE failures (
@@ -430,6 +448,7 @@ CREATE TABLE prices (
   per_mtok_in_long DOUBLE PRECISION,
   per_mtok_out_long DOUBLE PRECISION,
   per_search DOUBLE PRECISION,
+  version TEXT,
   PRIMARY KEY (model, from_day)
 );
 
