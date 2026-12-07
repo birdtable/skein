@@ -3,6 +3,7 @@
 package store
 
 import (
+	"errors"
 	"sync"
 	"testing"
 	"time"
@@ -64,11 +65,11 @@ func TestAFleetRecordsTheOneOrchestratorItHas(t *testing.T) {
 	if got, _, _ := w.Orchestrator(ctx, "acme"); got != moved {
 		t.Errorf("after a hand-over read %+v, want %+v", got, moved)
 	}
-	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Project: "acme", Place: "cloud", Since: t0, Protocol: 1}); err == nil {
-		t.Error("a place that is neither machine nor server was recorded")
+	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Project: "acme", Place: "cloud", Since: t0, Protocol: 1}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("a place that is neither machine nor server answered %v, want the record's refusal", err)
 	}
-	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Place: spec.PlaceMachine, Since: t0, Protocol: 1}); err == nil {
-		t.Error("an orchestrator of no fleet was recorded")
+	if err := w.PutOrchestrator(ctx, spec.Orchestrator{Place: spec.PlaceMachine, Since: t0, Protocol: 1}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("an orchestrator of no fleet answered %v, want the record's refusal", err)
 	}
 	if got, _, _ := w.Orchestrator(ctx, "acme"); got != moved {
 		t.Errorf("a refused write left %+v, want %+v", got, moved)
