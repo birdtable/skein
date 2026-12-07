@@ -26,8 +26,8 @@ The first one set decides:
 3. Nothing, or `auto`: whichever account cswap has active.
 
 `skein up --account work` covers that `up`'s starts only, each written to its queued ledger
-line as `--fresh` is. `up --account` with `--watch` needs `--foreground`, as `--past-limit`
-does, since launchd's watch takes no flags. An agent a lead starts later, or an instance from `run`, follows the
+line as `--fresh` is. `up --account` with `--watch` is refused, as `--past-limit` is: the
+watch runs in the Engine's worker, which takes no flags. An agent a lead starts later, or an instance from `run`, follows the
 roster, since a lead can't use the flag. A plain start, with no `--account`, keeps an account an earlier command set, until a
 completed `stop` or `remove` makes the roster's the one again (`ClearAccountBy`, which
 rewrites `account_by` to `roster` and never deletes the binding). `park` and the idle sleep
@@ -91,7 +91,7 @@ Usage that can't be read still refuses (R5). It is on
 `start`, `run` and `up`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
 exit 5. Nothing stores it, so `up --past-limit` covers its first round only, a start held in
 the queue is released with `skein start NAME --past-limit --apply`, and with `--watch` it
-needs `--foreground`. The plan says `past it by --past-limit`, the start's ledger line
+is refused, since the Engine's worker takes no flags. The plan says `past it by --past-limit`, the start's ledger line
 carries `past_limit`, and where the flag would change nothing the plan says `--past-limit
 lifted nothing`. Claude still stops at the real limit, so being
 wrong costs a wait, not work. R4's wording changes with it.

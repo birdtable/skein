@@ -1,6 +1,7 @@
 package repo
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 )
@@ -8,7 +9,8 @@ import (
 // The release runs no test again and publishes only a tree a drain proved, built twice to the
 // same bytes and installed on Linux and macOS (#3574).
 // verdict asks for the tree's proved-tree artifact from a green drain run of this repo's test.yml
-// before anything is built; build and rebuild each build the tag, rebuild with no token minted;
+// before anything is built; engine builds skein-engine on each system's runner twice, one pass for
+// build and one for rebuild; build and rebuild each build the tag, rebuild with no token minted;
 // install runs each system's own archive into a fresh home and asks for the smoke's PASS by name;
 // publish, the one job whose token writes, builds nothing and publishes only when the two
 // checksums.txt are the same. .goreleaser.yaml builds with no path of the runner and the commit's
@@ -26,7 +28,7 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	for job, want := range map[string]string{
-		"verdict": "guard", "build": "[guard, verdict]", "rebuild": "[guard, verdict]",
+		"verdict": "guard", "engine": "[guard, verdict]", "build": "[guard, verdict, engine]", "rebuild": "[guard, verdict, engine]",
 		"install": "[guard, build]", "publish": "[guard, build, rebuild, install]",
 	} {
 		if got := ciKey(jobs[job], "needs"); got != want {
@@ -75,7 +77,18 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	files := archiveFiles([]byte(g))
-	if n := strings.Count(g, "info: {mtime: '{{ .CommitDate }}'}"); len(files) == 0 || n != len(files) {
+	if n := len(regexp.MustCompile(`(?m)^[ \t]+- \{src: .*\binfo: \{[^}]*\bmtime: '\{\{ \.CommitDate \}\}'`).FindAllString(g, -1)); len(files) == 0 || n != len(files) {
 		t.Errorf("%d of the archive's %d files take the commit's time: two builds of a tag would differ", n, len(files))
+	}
+	// skein-engine is built outside GoReleaser, on each system's runner, twice: with no path of the
+	// runner in it, no symbols, and only the commit's own stamp, so the two passes are the same bytes
+	tf := readRepoFile(t, "Taskfile.yml")
+	if want := `go build -trimpath -ldflags "-s -w`; !strings.Contains(tf[strings.Index(tf, "\n  release-engine:\n"):], want) {
+		t.Errorf("the Taskfile's release-engine lacks %q: the engine's two builds would differ", want)
+	}
+	for _, pass := range []string{"pattern: engine-build-*", "pattern: engine-rebuild-*"} {
+		if !strings.Contains(wf, pass) {
+			t.Errorf("release.yml does not join %s: build and rebuild would carry the same pass's engines", pass)
+		}
 	}
 }

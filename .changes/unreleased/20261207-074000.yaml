@@ -1,0 +1,3 @@
+body: |-
+  - Output piped or captured never carries colour: `CLICOLOR_FORCE` no longer forces it. At a terminal, `NO_COLOR` still turns it off.
+time: 2026-12-07T07:40:00+01:00

@@ -86,8 +86,8 @@ func unknownCommand(c *cobra.Command, args []string) error {
 // The ground is asked of the terminal by skein's look (ui.DarkGround), which
 // go-console's Detect leaves to its caller since asking writes to it.
 var terminal = func() look.Terminal { //nolint:gochecknoglobals // a test's seam
-	t := look.Detect(os.Stdin, os.Stdout, os.Stderr, os.Environ(), look.StandardEnv()) //nolint:forbidigo // the entry point hands the process's streams and environment to go-console, once a run
-	t.Dark = ui.DarkGround(t.Interactive, os.Stdin, os.Stdout)                         //nolint:forbidigo // as above: the ground of the process's own terminal
+	t := look.Detect(os.Stdin, os.Stdout, os.Stderr, os.Environ(), colourEnv()) //nolint:forbidigo // the entry point hands the process's streams and environment to go-console, once a run
+	t.Dark = ui.DarkGround(t.Interactive, os.Stdin, os.Stdout)                  //nolint:forbidigo // as above: the ground of the process's own terminal
 	return t
 }
 
@@ -317,9 +317,10 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 	// Before any command reads or writes: the hook is the runtime's, and
 	// answers root itself (cmd.Hook).
 	root.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
-		// The Engine keeps go-console's stop, its context ended by a stop's
-		// signal, so it ends each fleet's worker before it ends itself.
-		if c.Name() != names.Serve || c.Parent() == nil || c.Parent().Name() != names.Engine {
+		// The Engine and its workers keep go-console's stop, their context
+		// ended by a stop's signal: the Engine ends each fleet's worker before
+		// it ends itself, and a worker its watch.
+		if (c.Name() != names.Serve && c.Name() != names.Worker) || c.Parent() == nil || c.Parent().Name() != names.Engine {
 			keepInterrupt()
 		}
 		for p := c; p != nil; p = p.Parent() {

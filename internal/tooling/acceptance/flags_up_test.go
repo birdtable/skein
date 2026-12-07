@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"runtime"
 	"strings"
 	"testing"
 
@@ -14,13 +13,15 @@ import (
 var upFlagRows = []flagRow{
 	{name: "up --watch alone needs --apply", args: []string{"up", "--watch"}, flags: []string{"--watch"},
 		code: ending.Code(ending.Usage), stderr: []string{"--watch applies each round, so it needs --apply"}},
-	{name: "up --past-limit --watch needs --foreground", args: []string{"up", "--past-limit", "--watch"}, flags: []string{"--past-limit", "--watch"},
+	{name: "up --past-limit --watch is refused", args: []string{"up", "--past-limit", "--watch"}, flags: []string{"--past-limit", "--watch"},
 		code: ending.Code(ending.Usage), stderr: watchNeeds("--past-limit")},
-	{name: "up --account --watch needs --foreground", args: []string{"up", "--account", "work", "--watch"}, flags: []string{"--account", "--watch"},
+	{name: "up --account --watch is refused", args: []string{"up", "--account", "work", "--watch"}, flags: []string{"--account", "--watch"},
 		code: ending.Code(ending.Usage), stderr: watchNeeds("--account")},
+	{name: "up --watch --foreground is refused", args: []string{"up", "--watch", "--foreground"}, flags: []string{"--watch", "--foreground"},
+		code: ending.Code(ending.Usage), stderr: []string{"the watch runs in the Engine, a worker for each fleet, and up starts none"}},
 	{name: "up --log goes with --watch", args: []string{"up", "--log", "/tmp/watch.log"}, flags: []string{"--log"},
 		code: ending.Code(ending.Usage), stderr: []string{"--log is the watch's log: it goes with --watch"}},
-	{name: "up --log --watch needs --foreground", args: []string{"up", "--log", "/tmp/watch.log", "--watch"}, flags: []string{"--log", "--watch"},
+	{name: "up --log --watch is refused", args: []string{"up", "--log", "/tmp/watch.log", "--watch"}, flags: []string{"--log", "--watch"},
 		code: ending.Code(ending.Usage), stderr: watchNeeds("--log")},
 	{name: "up --watch-binary takes only this", args: []string{"up", "--watch-binary=x"}, flags: []string{"--watch-binary"},
 		code: ending.Code(ending.Usage), stderr: []string{"--watch-binary=x: the one value is this"}},
@@ -30,19 +31,10 @@ var upFlagRows = []flagRow{
 		env: map[string]string{"SKEIN_AGENT": "builder-2"}, code: ending.Code(ending.Refused), stdout: []string{"--past-limit is a person's to give, and builder-2 is an agent"}},
 }
 
-// watchNeeds is the words of the refusal for a flag the login service's
-// watch cannot carry. Where launchd (macOS) or systemd (Linux) runs the
-// watch it is --foreground, naming that host; where neither does, the flag
-// passes and the dry run refuses for want of --apply. Each OS pins the
-// refusal it really gives, so each stays held.
+// watchNeeds is the words of the refusal for a flag the Engine's worker
+// cannot carry, the same on every system: up starts no watch of its own.
 func watchNeeds(flag string) []string {
-	switch runtime.GOOS { //nolint:forbidigo // each system's login service gives its own words
-	case "darwin":
-		return []string{flag + " with --watch needs --foreground: launchd's watch takes no flags"}
-	case "linux":
-		return []string{flag + " with --watch needs --foreground: systemd's watch takes no flags"}
-	}
-	return []string{"--watch applies each round, so it needs --apply"}
+	return []string{flag + " with --watch: the Engine's worker takes no flags"}
 }
 
 // Each of up's refusals holds through the binary, in parallel (ruling 83).

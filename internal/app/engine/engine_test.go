@@ -60,7 +60,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 	}
 }
 
-// A worker runs the fleet's watch in the foreground on its roster, with the
+// A worker runs the fleet's rounds, engine worker on its roster, with the
 // Engine's environment under the fleet's own and the fleet named; a login
 // unit carries HOME, the XDG folders and the settings asked for, and
 // nothing else of the shell's.
@@ -70,7 +70,7 @@ func TestTheEnginesUnitAndTheUnitsFromBeforeIt(t *testing.T) {
 func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 	t.Parallel()
 	f := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml", Env: map[string]string{"PATH": "/opt/acme/bin", "SKEIN_TMUX": "/opt/tmux"}}
-	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "up --apply --watch --foreground --file /srv/acme/skein.toml --log /s/acme/watch.log" {
+	if got := strings.Join(WorkerArgs(f, "/s/acme/watch.log"), " "); got != "engine worker --apply --fleet /srv/acme/skein.toml --log /s/acme/watch.log" {
 		t.Errorf("WorkerArgs = %s", got)
 	}
 	if got := WorkerArgs(f, ""); slices.Contains(got, "--log") {

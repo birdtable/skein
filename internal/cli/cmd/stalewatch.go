@@ -45,13 +45,13 @@ func watchStale(d paths.Dirs, held plan.Watching) string {
 // watchStaleLine is project's word on its watch held, "" when it runs the
 // installed skein: by its pid, why, and the one step that restarts it. A
 // watch launchd or systemd runs is run again by up --apply --watch
-// (launchd.go's stale), a foreground one only by a person.
+// (launchd.go's stale), one a person runs in a terminal only by a person.
 func watchStaleLine(d paths.Dirs, project string, held plan.Watching) string {
 	why := watchStale(d, held)
 	if why == "" {
 		return ""
 	}
-	step := "stop it where it runs (^C) and start it again: " + names.Expand(names.Tool+" {up} --apply --watch --foreground")
+	step := "stop it where it runs (^C) and start it again: " + workerLine("<skein.toml>")
 	if held.Service {
 		step = names.Expand(names.Tool+" {up} --apply --watch") + " from the installed skein runs it again"
 	}

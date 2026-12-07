@@ -51,7 +51,7 @@ func init() {
 			{Name: "seq", Type: Integer, Note: "the head's place in the machine's ledger"},
 			{Name: "hash", Type: Blob, Note: "the head's hash"},
 			{Name: "anchor_kind", Type: Text,
-				Note: "a time stamp service, a write-once store, the controller for its remotes' heads, the server"},
+				Note: "a time stamp service, a write-once store, the Engine for its remotes' heads, the server"},
 			{Name: "receipt_pointer", Type: Text, Nullable: true, Note: "NULL is a recorded gap: no receipt came back"},
 		},
 	})

@@ -1,66 +1,178 @@
-# Which domain calls which, one pair a line, caller to callee. A line naming
-# several callees is one line a callee here. Mechanism: 1 a call through a contract,
-# 2 a fact read from the record, 3 an event, 4 an API; "1,2" is both. A caller or callee is a
-# domain (D1..D30) or one of slot:Placer, slot:Account, slot:Forge, slot:Source, slot:Notifier,
-# check, learner, runner, server, form, machine. D1 and D5, and D1 and D28, resolve as
-# D1 calls D5 and D28 (1); D5 and D28 read nothing from D1.
-caller	callee	mechanism	sync	what crosses
-D1	D2	1	sync	`Effective` per agent, `ConfigVersion`
-D1	D3	1	sync	`Observation`, `Command` request and argv, through `spec.Runtime` (slot)
-D1	D4	1	sync	`Handle`, start and close requests, through `spec.Launcher` (slot)
-D1	D5	1	sync	a `Verdict` with a reason code, in R4's order
-D1	D6	1	sync	a `Verdict` with a reason code, in R4's order
-D1	D27	1	sync	a `Verdict` with a reason code, in R4's order
-D1	D28	1	sync	a `Verdict` with a reason code, in R4's order; `lease.Take` and `lease.Release` with the run as an argument
-D1	D10	1,2	sync append, async index	`Run`, `Session`, `AgentVersion`, a ledger line (`ledger.Append` is 1, the feeder is 2)
-D1	slot:Placer	1	sync	`Run`, `[]Machine` in; `Machine` out; without D16 the default is this controller, so the core imports no addition
-D2	D3	1	sync	version, capability set (`Probe`, `Caps`)
-check	D12	2	async	the earned level from `config_compare_v`, read by `check` (L4) and handed to D2 as a value; D2 imports nothing of D12
-D2	D23	1	sync	folder, digest, through `spec.Template` (slot)
-D2	D18	1	sync	a missing or unread access as `words.Of`'s one `contract.Finding`, with its fix (#2414)
-D5	slot:Account	1	sync	a `Reading` or `none` (ruling 48: not the runtime's)
-D5	D10	2	async	live sessions per label, from `agent_versions` (not from D1)
-D6	D2	1	sync	rules and hooks in force
-D6	D29	2	async, read at the call	scope, acceptance ids from `work_items`
-D6	D28	1	sync	`Lease` held?
-D6	D10	2,3	async	`decisions`, `cost_lines`, `events`
-D7	D3	1	sync	values in, a check verdict out (`Floor`, a slot)
-D8	D2	2	async	names, sessions, versions for the statement
-D8	D10	2	async	names, sessions, versions for the statement
-D9	slot:Forge	1	sync	protection, reviews, checks, through `spec.Forge`
-D9	D10	2	async	proofs, the bound decision
-D9	D2	1	sync	the level's required checks (`authority`)
-D11	slot:Source	1	sync per cursor	`Facts`, cursor, through `spec.Source`
-D11	D10	2	async	rows by natural key with `source_id` (feeder)
-D12	D10	2	async	`api_calls`, `prices` in; `cost_lines`, views out
-D12	D2	1	sync	budgets
-D13	D2	1	sync	classes, tags, residency rules
-D13	machine	1	sync	classes, tags, residency rules
-D13	D10	2	async	class and tag on rows, tombstones
-D25	D2	1	sync render	the brief and what was dropped; a brief ledger line
-D25	D29	2	sync render	the work item, for the brief
-D25	D10	2	sync render	the inbox and run log, for the brief
-D27	D12	2	async	`attention_v`
-D27	D6	1	sync	a wait read from the record and removed once its run is told (#3591)
-D28	D29	2	async	the scope
-D29	D11	1	sync per cursor	`WorkItem`s, through `spec.Source` (slot)
-D14	D10	2	async	`events`, `decisions`, `failures`
-D14	slot:Notifier	1	sync send	a notice; D14 does not depend on D24 (an addition on an addition is avoided)
-D15	D10	4	sync read, async stream	every view, every event
-D18	D23	1	sync	template, service units (slot)
-D18	machine	1	sync	template, service units
-D19	D10	2	async	the bundle's rows
-D19	D2	2	async	the bundle's rows
-D19	D13	2	async	the bundle's rows
-D20	D12	2	async	`config_compare_v`, `outcome_v`, `cause_v`
-learner	D20	4	sync	the Read API: a proposed change, never `--apply` unless the level allows (a template in the fleet, not skein: ruling 73)
-learner	D1	4	sync	the CLI as `plan`: a proposed change, never `--apply` unless the level allows
-D24	D2	1	sync	a note's sender and receiver, in the chain or a lane (G-522, #1904)
-D24	D10	1	sync	an out-of-chain note counted as one ledger line (G-522, #1904)
-D24	D3	3	async	needs-input, guard and approval events
-D24	D6	3	async	needs-input, guard and approval events
-D24	D9	3	async	needs-input, guard and approval events
-D24	slot:Notifier	1	sync send	route, note, buttons; a receipt, through `spec.Notifier`
-runner	server	4	async by cursor; sync heartbeat	facts and ledger lines by natural key (`Store.Replicate`, Stream); placements down
-form	server	4	sync read and write, async stream	the contract's shapes
-form	machine	4	sync read and write, async stream	the contract's shapes
+# Which domain depends on which, one dependency a line: from depends on to. The ids are
+# testdata/domains.tsv's, and only a pair whose two domains have code today is here.
+# kind is what from does to to, transport how it is carried, via how the code reaches it
+# (a direct import, the contract, an event table that is in the schema, or none), importer
+# and imported which domain's package imports which. A cell holds - where there is nothing
+# in the tree to name yet. message and if away are filled when the contract's messages are
+# named. pairs_test.go reads this.
+from	to	kind	transport	via	importer	imported	message	if away	settled
+CLI-1	CLI-2	sends to	in process	direct	CLI-1	CLI-2	-	-	yes
+CLI-7	CLI-1	reads	in process	direct	CLI-7	CLI-1	-	-	yes
+CLI-1	CLI-8	asks	in process	-	CLI-1	-	-	-	yes
+CLI-1	HOOK-1	starts	in process	none	-	-	-	-	yes
+CLI-1	TUI-9	starts	in process	-	CLI-1	-	-	-	yes
+CLI-2	HOST-2	asks	local socket	-	-	-	-	-	yes
+CLI-2	HOST-12	asks	local socket	-	-	-	-	-	yes
+CLI-2	ORCH-1	asks	local socket	-	-	-	-	-	yes
+CLI-4	CLI-7	sends to	in process	-	CLI-4	-	-	-	yes
+CLI-4	CLI-8	sends to	in process	-	CLI-4	-	-	-	yes
+CLI-5	CLI-1	reads	in process	direct	CLI-5	CLI-1	-	-	yes
+CLI-5	CLI-2	reads	in process	direct	CLI-5	CLI-2	-	-	yes
+CLI-5	CLI-4	asks	in process	direct	CLI-5	CLI-4	-	-	yes
+CLI-5	CLI-7	sends to	in process	-	CLI-5	-	-	-	yes
+CLI-5	CLI-8	asks	in process	-	CLI-5	-	-	-	yes
+CLI-6	CLI-2	reads	in process	direct	CLI-6	CLI-2	-	-	yes
+CLI-6	CLI-4	asks	in process	direct	CLI-6	CLI-4	-	-	yes
+CLI-6	CLI-7	sends to	in process	direct	CLI-6	CLI-7	-	-	yes
+CLI-7	CLI-2	reads	in process	direct	CLI-7	CLI-2	-	-	yes
+CLI-7	CLI-8	sends to	in process	direct	CLI-7	CLI-8	-	-	yes
+CLI-9	CLI-4	asks	in process	direct	CLI-9	CLI-4	-	-	yes
+CLI-9	CLI-7	sends to	in process	direct	CLI-9	CLI-7	-	-	yes
+CLI-9	HOST-12	asks	local socket	-	-	-	-	-	yes
+CLI-9	WEB-7	starts	loopback HTTP	contract	-	-	-	-	yes
+HOOK-1	HOOK-3	asks	in process	direct	HOOK-1	HOOK-3	-	-	yes
+HOOK-1	HOOK-4	reads	in process	direct	HOOK-1	HOOK-4	-	-	yes
+HOOK-1	CLI-2	reads	in process	direct	HOOK-1	CLI-2	-	-	yes
+TUI-3	TUI-9	sends to	in process	direct	TUI-3	TUI-9	-	-	yes
+TUI-4	TUI-3	asks	in process	direct	TUI-4	TUI-3	-	-	yes
+TUI-4	TUI-9	sends to	in process	direct	TUI-4	TUI-9	-	-	yes
+TUI-8	TUI-3	is told by	in process	-	TUI-8	-	-	-	yes
+TUI-8	TUI-9	sends to	in process	direct	TUI-8	TUI-9	-	-	yes
+TUI-8	CLI-1	reads	in process	direct	TUI-8	CLI-1	-	-	yes
+TUI-9	CLI-8	reads	in process	direct	TUI-9	CLI-8	-	-	yes
+HOOK-3	HOST-12	asks	local socket	contract	-	-	-	-	yes
+HOST-1	HOST-12	starts	in process	direct	HOST-1	HOST-12	-	-	yes
+HOST-1	HOST-2	asks	in process	direct	HOST-1	HOST-2	-	-	yes
+HOST-1	HOST-11	asks	in process	direct	HOST-1	HOST-11	-	-	yes
+HOST-1	ORCH-12	starts	in process	direct	HOST-1	ORCH-12	-	-	yes
+HOST-2	HOST-4	asks	in process	direct	HOST-2	HOST-4	-	-	yes
+HOST-2	HOST-5	asks	in process	direct	HOST-2	HOST-5	-	-	yes
+HOST-2	HOST-6	asks	in process	direct	HOST-2	HOST-6	-	-	yes
+HOST-2	HOST-3	reads	in process	direct	HOST-2	HOST-3	-	-	yes
+HOST-2	HOST-11	asks	in process	direct	HOST-2	HOST-11	-	-	yes
+HOST-2	HOST-9	sends to	in process	direct	HOST-2	HOST-9	-	-	yes
+HOST-2	HOST-8	asks	in process	direct	HOST-2	HOST-8	-	-	yes
+HOST-3	HOST-7	is told by	in process	direct	HOST-7	HOST-3	-	-	yes
+HOST-3	HOST-11	reads	in process	direct	HOST-3	HOST-11	-	-	yes
+HOST-4	HOST-11	reads	in process	direct	HOST-4	HOST-11	-	-	yes
+HOST-4	HOST-2	asks	in process	-	HOST-4	-	-	-	yes
+HOST-4	HOST-3	reads	in process	direct	HOST-4	HOST-3	-	-	yes
+HOST-5	HOST-11	reads	in process	direct	HOST-5	HOST-11	-	-	yes
+HOST-5	HOST-4	reads	in process	direct	HOST-5	HOST-4	-	-	yes
+HOST-5	HOST-6	reads	in process	direct	HOST-5	HOST-6	-	-	yes
+HOST-6	HOST-4	reads	in process	direct	HOST-6	HOST-4	-	-	yes
+HOST-6	HOST-11	asks	in process	direct	HOST-6	HOST-11	-	-	yes
+HOST-6	HOST-8	reads	in process	-	HOST-6	-	-	-	yes
+HOST-6	HOST-9	sends to	in process	direct	HOST-6	HOST-9	-	-	yes
+HOST-7	HOST-12	is told by	in process	-	HOST-12	-	-	-	yes
+HOST-7	HOST-6	reads	in process	direct	HOST-7	HOST-6	-	-	yes
+HOST-7	HOST-3	reads	in process	direct	HOST-7	HOST-3	-	-	yes
+HOST-7	HOST-9	sends to	in process	direct	HOST-7	HOST-9	-	-	yes
+HOST-7	HOST-11	reads	in process	direct	HOST-7	HOST-11	-	-	yes
+HOST-7	HOST-15	sends to	in process	-	-	-	-	-	yes
+HOST-8	HOST-2	asks	in process	-	HOST-8	-	-	-	yes
+HOST-8	HOST-3	reads	in process	direct	HOST-8	HOST-3	-	-	yes
+HOST-8	HOST-6	reads	in process	direct	HOST-8	HOST-6	-	-	yes
+HOST-8	HOST-11	asks	in process	direct	HOST-8	HOST-11	-	-	yes
+HOST-9	HOST-7	is told by	in process	direct	HOST-7	HOST-9	-	-	yes
+HOST-9	HOST-11	reads	in process	direct	HOST-9	HOST-11	-	-	yes
+HOST-9	HOST-6	reads	in process	-	HOST-9	-	-	-	yes
+HOST-12	WEB-1	is told by	loopback HTTP	contract	-	-	-	-	yes
+HOST-12	ORCH-7	asks	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-7	asks	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-1	asks	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-2	asks	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-3	reads	in process	event table agent_state	-	-	-	-	yes
+HOST-12	HOST-4	asks	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-5	reads	in process	-	-	-	-	-	yes
+HOST-12	HOST-6	reads	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-8	sends to	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-9	sends to	in process	-	HOST-12	-	-	-	yes
+HOST-12	HOST-15	reads	in process	-	HOST-12	-	-	-	yes
+HOST-15	HOST-6	reads	in process	direct	HOST-15	HOST-6	-	-	yes
+HOST-15	HOST-11	asks	in process	direct	HOST-15	HOST-11	-	-	yes
+HOST-15	HOST-3	is told by	in process	-	HOST-3	-	-	-	yes
+HOST-1	HOST-3	starts	in process	direct	HOST-1	HOST-3	-	-	yes
+HOST-1	HOST-4	starts	in process	direct	HOST-1	HOST-4	-	-	yes
+HOST-1	HOST-5	starts	in process	direct	HOST-1	HOST-5	-	-	yes
+HOST-1	HOST-6	starts	in process	direct	HOST-1	HOST-6	-	-	yes
+HOST-1	HOST-7	starts	in process	direct	HOST-1	HOST-7	-	-	yes
+HOST-1	HOST-8	starts	in process	direct	HOST-1	HOST-8	-	-	yes
+HOST-1	HOST-9	starts	in process	direct	HOST-1	HOST-9	-	-	yes
+HOST-1	HOST-15	starts	in process	direct	HOST-1	HOST-15	-	-	yes
+HOST-7	HOST-8	reads	in process	-	HOST-7	-	-	-	yes
+HOST-7	HOST-9	reads	in process	direct	HOST-7	HOST-9	-	-	yes
+HOST-15	HOST-9	reads	in process	direct	HOST-15	HOST-9	-	-	yes
+HOST-15	HOST-8	asks	in process	direct	HOST-15	HOST-8	-	-	yes
+HOST-1	ORCH-7	reads	in process	direct	HOST-1	ORCH-7	-	-	yes
+HOST-12	HOST-4	reads	in process	direct	HOST-12	HOST-4	-	-	yes
+HOST-1	HOST-9	sends to	in process	direct	HOST-1	HOST-9	-	-	yes
+HOST-7	HOST-11	asks	in process	direct	HOST-7	HOST-11	-	-	yes
+ORCH-1	ORCH-7	asks	in process	direct	ORCH-1	ORCH-7	-	-	yes
+ORCH-1	HOST-12	asks	in process	-	ORCH-12	-	-	-	yes
+ORCH-2	ORCH-1	reads	in process	direct	ORCH-2	ORCH-1	-	-	yes
+ORCH-2	ORCH-3	asks	in process	direct	ORCH-2	ORCH-3	-	-	yes
+ORCH-2	ORCH-12	sends to	in process	-	-	-	-	-	yes
+ORCH-2	ORCH-6	asks	in process	direct	ORCH-2	ORCH-6	-	-	yes
+ORCH-2	ORCH-8	asks	in process	direct	ORCH-2	ORCH-8	-	-	yes
+ORCH-2	ORCH-7	asks	in process	direct	ORCH-2	ORCH-7	-	-	yes
+ORCH-3	ORCH-1	reads	in process	direct	ORCH-3	ORCH-1	-	-	yes
+ORCH-3	ORCH-12	reads	in process	-	-	-	-	-	yes
+ORCH-3	ORCH-7	asks	in process	direct	ORCH-3	ORCH-7	-	-	yes
+ORCH-5	ORCH-2	reads	in process	event table runs	-	-	-	-	yes
+ORCH-5	ORCH-12	sends to	in process	-	-	-	-	-	yes
+ORCH-5	ORCH-1	reads	in process	direct	ORCH-5	ORCH-1	-	-	yes
+ORCH-5	ORCH-7	asks	in process	direct	ORCH-5	ORCH-7	-	-	yes
+ORCH-6	HOST-12	asks	in process	-	ORCH-12	-	-	-	yes
+ORCH-6	ORCH-8	reads	in process	direct	ORCH-6	ORCH-8	-	-	yes
+ORCH-6	ORCH-1	reads	in process	direct	ORCH-6	ORCH-1	-	-	yes
+ORCH-6	ORCH-7	asks	in process	direct	ORCH-6	ORCH-7	-	-	yes
+ORCH-7	HOST-12	asks	in process	-	ORCH-12	-	-	-	yes
+ORCH-7	ORCH-12	reads	in process	-	-	-	-	-	yes
+ORCH-8	ORCH-7	reads	in process	direct	ORCH-8	ORCH-7	-	-	yes
+ORCH-8	ORCH-1	reads	in process	direct	ORCH-8	ORCH-1	-	-	yes
+ORCH-9	ORCH-7	reads	in process	direct	ORCH-9	ORCH-7	-	-	yes
+ORCH-9	ORCH-8	reads	in process	direct	ORCH-9	ORCH-8	-	-	yes
+ORCH-9	ORCH-1	sends to	in process	direct	ORCH-9	ORCH-1	-	-	yes
+ORCH-9	ORCH-6	sends to	in process	direct	ORCH-9	ORCH-6	-	-	yes
+ORCH-11	ORCH-7	reads	in process	direct	ORCH-11	ORCH-7	-	-	yes
+ORCH-11	ORCH-6	sends to	in process	direct	ORCH-11	ORCH-6	-	-	yes
+ORCH-11	ORCH-1	reads	in process	direct	ORCH-11	ORCH-1	-	-	yes
+ORCH-11	HOST-12	asks	in process	-	ORCH-12	-	-	-	yes
+ORCH-12	HOST-1	is told by	in process	direct	HOST-1	ORCH-12	-	-	yes
+ORCH-12	HOST-12	asks	in process	-	ORCH-12	-	-	-	yes
+ORCH-12	ORCH-2	asks	in process	direct	ORCH-12	ORCH-2	-	-	yes
+ORCH-12	ORCH-7	asks	in process	direct	ORCH-12	ORCH-7	-	-	yes
+ORCH-12	ORCH-1	sends to	in process	direct	ORCH-12	ORCH-1	-	-	yes
+ORCH-12	ORCH-3	sends to	in process	direct	ORCH-12	ORCH-3	-	-	yes
+ORCH-12	ORCH-5	sends to	in process	direct	ORCH-12	ORCH-5	-	-	yes
+ORCH-12	ORCH-6	sends to	in process	direct	ORCH-12	ORCH-6	-	-	yes
+ORCH-12	ORCH-8	sends to	in process	direct	ORCH-12	ORCH-8	-	-	yes
+ORCH-12	ORCH-9	sends to	in process	direct	ORCH-12	ORCH-9	-	-	yes
+ORCH-12	ORCH-11	sends to	in process	direct	ORCH-12	ORCH-11	-	-	yes
+ORCH-2	ORCH-5	asks	in process	direct	ORCH-2	ORCH-5	-	-	yes
+ORCH-2	ORCH-11	asks	in process	direct	ORCH-2	ORCH-11	-	-	yes
+WEB-1	HOST-12	asks	loopback HTTP	contract	-	-	-	-	yes
+WEB-1	HOST-12	reads	loopback HTTP	none	-	-	-	-	yes
+WEB-2	WEB-1	reads	in process	direct	WEB-2	WEB-1	-	-	yes
+WEB-2	WEB-7	reads	in process	direct	WEB-2	WEB-7	-	-	yes
+WEB-2	WEB-8	reads	in process	direct	WEB-2	WEB-8	-	-	yes
+WEB-2	WEB-9	reads	in process	direct	WEB-2	WEB-9	-	-	yes
+WEB-2	WEB-10	reads	in process	direct	WEB-2	WEB-10	-	-	yes
+WEB-3	WEB-1	reads	in process	direct	WEB-3	WEB-1	-	-	yes
+WEB-3	WEB-7	reads	in process	direct	WEB-3	WEB-7	-	-	yes
+WEB-3	WEB-8	reads	in process	direct	WEB-3	WEB-8	-	-	yes
+WEB-3	WEB-9	reads	in process	direct	WEB-3	WEB-9	-	-	yes
+WEB-3	WEB-10	asks	in process	direct	WEB-3	WEB-10	-	-	yes
+WEB-6	WEB-1	sends to	in process	direct	WEB-6	WEB-1	-	-	yes
+WEB-6	WEB-7	reads	in process	direct	WEB-6	WEB-7	-	-	yes
+WEB-6	WEB-8	reads	in process	direct	WEB-6	WEB-8	-	-	yes
+WEB-6	WEB-9	reads	in process	direct	WEB-6	WEB-9	-	-	yes
+WEB-6	WEB-10	asks	in process	direct	WEB-6	WEB-10	-	-	yes
+WEB-7	WEB-1	reads	in process	direct	WEB-7	WEB-1	-	-	yes
+WEB-7	WEB-9	reads	in process	direct	WEB-7	WEB-9	-	-	yes
+WEB-8	WEB-1	reads	in process	direct	WEB-8	WEB-1	-	-	yes
+WEB-8	WEB-9	reads	in process	direct	WEB-8	WEB-9	-	-	yes
+WEB-8	WEB-10	asks	in process	direct	WEB-8	WEB-10	-	-	yes
+WEB-8	WEB-10	reads	in process	direct	WEB-8	WEB-10	-	-	yes
+WEB-9	WEB-10	is told by	in process	direct	WEB-10	WEB-9	-	-	yes
