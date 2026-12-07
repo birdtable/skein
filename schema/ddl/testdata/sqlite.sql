@@ -378,6 +378,16 @@ CREATE TABLE given_scopes (
   PRIMARY KEY (project, pattern, external_id)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE host_queue (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  waits_for TEXT NOT NULL CHECK (waits_for IN ('place', 'memory', 'login')),
+  reason TEXT NOT NULL,
+  since INTEGER NOT NULL,
+  PRIMARY KEY (project, machine, agent)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE host_timers (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
@@ -609,7 +619,7 @@ CREATE TABLE queue (
   work_item TEXT,
   machine TEXT,
   not_before INTEGER,
-  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at INTEGER NOT NULL,
   PRIMARY KEY (project, seq),

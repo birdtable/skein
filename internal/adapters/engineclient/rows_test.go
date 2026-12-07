@@ -22,6 +22,7 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
+	heldRows
 	fake.Queue // the fleet's queue; the tests call it one at a time
 	mu         sync.Mutex
 	rows       map[string]spec.AgentState
@@ -31,7 +32,43 @@ type rowsKeeper struct {
 	// once they are sent.
 	ledger []string
 	cut    error
-	events []spec.EngineEvent
+	// head is every machine's chain head; anchors are the rows put.
+	head    spec.Head
+	anchors []spec.AnchorRow
+	events  []spec.EngineEvent
+}
+
+// AnchorState is head and the newest row of machine.
+func (k *rowsKeeper) AnchorState(_ context.Context, machine string) (spec.AnchorState, error) {
+	out := spec.AnchorState{Head: k.head}
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out.Last = &a
+		}
+	}
+	return out, nil
+}
+
+// PutAnchor keeps row, refusing one with no kind as the store does.
+func (k *rowsKeeper) PutAnchor(_ context.Context, row spec.AnchorRow) error {
+	if row.Kind == "" {
+		return fmt.Errorf("no kind: %w", spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.anchors = append(k.anchors, row)
+	return nil
+}
+
+// Anchors are machine's rows.
+func (k *rowsKeeper) Anchors(_ context.Context, machine string) ([]spec.AnchorRow, error) {
+	var out []spec.AnchorRow
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.
@@ -156,6 +193,13 @@ func TestTheClientSendsAFleetsRows(t *testing.T) {
 	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
 		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
 	}
+	theOrchestratorsRowGoes(t, c, k, at)
+}
+
+// theOrchestratorsRowGoes holds that c's Orchestrator row reaches k whole,
+// and that a place the record refuses is ErrRefusedRow in the engine's words.
+func theOrchestratorsRowGoes(t *testing.T, c Client, k *rowsKeeper, at time.Time) {
+	t.Helper()
 	o := spec.Orchestrator{Project: "acme", Place: spec.PlaceMachine, Machine: "box", Since: at, Protocol: spec.ContractVersion}
 	if err := c.PutOrchestrator(t.Context(), o); err != nil {
 		t.Fatalf("PutOrchestrator: %v", err)

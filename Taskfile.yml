@@ -286,12 +286,12 @@ tasks:
     deps: [markers, fmt, secrets-staged]
     cmds: [{task: summary, vars: {TIER: pre-commit}}]
   tier-drain:
-    desc: A drain branch's push, gofmt over the module and the secrets scan alone (its proof is its own check), then their verdict
-    deps: [fmt, secrets]
-    cmds: ['{{.G}} judge fmt secrets']
+    desc: A drain branch's push, gofmt over the module, the secrets scan and the merges' subjects alone (its proof is its own check), then their verdict
+    deps: [fmt, secrets, merge-subjects]
+    cmds: ['{{.G}} judge fmt secrets merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests]
     cmds:
@@ -299,7 +299,7 @@ tasks:
       - {task: summary, vars: {TIER: pre-push}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
@@ -308,7 +308,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
@@ -425,6 +425,12 @@ tasks:
             for c in $(git rev-list {{.BASE}}..HEAD); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
             { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
             [ "$bad" = 0 ]
+  merge-subjects:
+    desc: No merge the push carries, that no origin ref holds yet, names an agent's branch in its subject
+    # git's default merge subject names the branches ("... into skein/<seat>-<work>"), which a public
+    # history keeps for good; commits an origin ref holds are already published, so a drain's push to
+    # main is not refused for them.
+    cmds: [{task: member, vars: {ID: merge-subjects, CMD: 'git log --merges --format="%h %s" HEAD --not --remotes=origin | {{.GATE}} merge-subjects'}}]
   register-placeholder:
     desc: No register row still holds the PR_LINK placeholder on main (G-620)
     cmds:
