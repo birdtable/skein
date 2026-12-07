@@ -1,7 +1,8 @@
 package repo
 
-// testdata/pairs.tsv holds the caller/callee pairs
-// with the mechanism each uses. This is the parse and its checks.
+// testdata/importimportpairs.tsv holds the caller/callee pairs of the numbered
+// domains with the mechanism each uses, for the import test. This is the
+// parse and its checks.
 
 import (
 	"fmt"
@@ -23,10 +24,6 @@ type pairRow struct {
 
 var domainID = regexp.MustCompile(`^D([0-9]{1,2})$`)
 
-// pairParties are the callers and callees that are not a domain: the slots a
-// domain fills, and the processes at either end of the fourth mechanism.
-var pairParties = []string{"slot:Placer", "slot:Account", "slot:Forge", "slot:Source", "slot:Notifier", "check", "learner", "runner", "server", "form", "machine"}
-
 // parsePairRow reads one row's cells: its mechanisms, its two parties and the
 // words beside them.
 func parsePairRow(n int, f []string) (r pairRow, faults []string) {
@@ -34,7 +31,7 @@ func parsePairRow(n int, f []string) (r pairRow, faults []string) {
 	for _, m := range strings.Split(f[2], ",") {
 		v, err := strconv.Atoi(m)
 		if err != nil || v < 1 || v > 4 {
-			faults = append(faults, fmt.Sprintf("pairs.tsv:%d: mechanism %q is outside 1..4", n, m))
+			faults = append(faults, fmt.Sprintf("importpairs.tsv:%d: mechanism %q is outside 1..4", n, m))
 			continue
 		}
 		r.mechanisms = append(r.mechanisms, v)
@@ -42,22 +39,22 @@ func parsePairRow(n int, f []string) (r pairRow, faults []string) {
 	for _, p := range []string{r.caller, r.callee} {
 		if m := domainID.FindStringSubmatch(p); m != nil {
 			if d, _ := strconv.Atoi(m[1]); d < 1 || d > 30 {
-				faults = append(faults, fmt.Sprintf("pairs.tsv:%d: %s is not a domain, D1..D30", n, p))
+				faults = append(faults, fmt.Sprintf("importpairs.tsv:%d: %s is not a domain, D1..D30", n, p))
 			}
-		} else if !slices.Contains(pairParties, p) {
-			faults = append(faults, fmt.Sprintf("pairs.tsv:%d: %q is neither a domain nor a named party", n, p))
+		} else {
+			faults = append(faults, fmt.Sprintf("importpairs.tsv:%d: %q is not a domain", n, p))
 		}
 	}
 	if r.sync == "" || r.crosses == "" {
-		faults = append(faults, fmt.Sprintf("pairs.tsv:%d says nothing of its sync or what crosses", n))
+		faults = append(faults, fmt.Sprintf("importpairs.tsv:%d says nothing of its sync or what crosses", n))
 	}
 	return r, faults
 }
 
 // parsePairs reads the table: a header, then a row of five tab-separated
 // cells a line; blank and # lines are skipped. A fault is a row that cannot
-// be read, a mechanism outside 1..4, a party that is neither a domain D1..D30
-// nor a named party, or a pair twice.
+// be read, a mechanism outside 1..4, a party that is not a domain D1..D30
+// or a pair twice.
 func parsePairs(text string) (rows []pairRow, faults []string) {
 	seen := map[string]int{}
 	header := false
@@ -68,13 +65,13 @@ func parsePairs(text string) (rows []pairRow, faults []string) {
 		}
 		f := strings.Split(line, "\t")
 		if len(f) != 5 {
-			faults = append(faults, fmt.Sprintf("pairs.tsv:%d wants 5 tab-separated cells, got %d", n, len(f)))
+			faults = append(faults, fmt.Sprintf("importpairs.tsv:%d wants 5 tab-separated cells, got %d", n, len(f)))
 			continue
 		}
 		if !header {
 			header = true
 			if !slices.Equal(f, []string{"caller", "callee", "mechanism", "sync", "what crosses"}) {
-				faults = append(faults, fmt.Sprintf("pairs.tsv:%d is not the header caller, callee, mechanism, sync, what crosses", n))
+				faults = append(faults, fmt.Sprintf("importpairs.tsv:%d is not the header caller, callee, mechanism, sync, what crosses", n))
 			}
 			continue
 		}
@@ -82,13 +79,13 @@ func parsePairs(text string) (rows []pairRow, faults []string) {
 		faults = append(faults, rf...)
 		key := r.caller + " -> " + r.callee
 		if first, dup := seen[key]; dup {
-			faults = append(faults, fmt.Sprintf("pairs.tsv:%d: the pair %s is also on line %d", n, key, first))
+			faults = append(faults, fmt.Sprintf("importpairs.tsv:%d: the pair %s is also on line %d", n, key, first))
 		}
 		seen[key] = n
 		rows = append(rows, r)
 	}
 	if !header {
-		faults = append(faults, "pairs.tsv has no header")
+		faults = append(faults, "importpairs.tsv has no header")
 	}
 	return rows, faults
 }
@@ -102,10 +99,10 @@ func pairCycles(rows []pairRow) []string {
 	for _, r := range rows {
 		one := slices.Contains(r.mechanisms, 1)
 		if r.caller == "D1" && (r.callee == "D5" || r.callee == "D28") && (!one || len(r.mechanisms) != 1) {
-			out = append(out, fmt.Sprintf("pairs.tsv:%d: D1 -> %s is mechanism 1 only", r.line, r.callee))
+			out = append(out, fmt.Sprintf("importpairs.tsv:%d: D1 -> %s is mechanism 1 only", r.line, r.callee))
 		}
 		if (r.caller == "D5" || r.caller == "D28") && r.callee == "D1" && one {
-			out = append(out, fmt.Sprintf("pairs.tsv:%d: %s -> D1 is a mechanism 1 call, which makes a cycle with D1 -> %s", r.line, r.caller, r.caller))
+			out = append(out, fmt.Sprintf("importpairs.tsv:%d: %s -> D1 is a mechanism 1 call, which makes a cycle with D1 -> %s", r.line, r.caller, r.caller))
 		}
 		if one && domainID.MatchString(r.caller) && domainID.MatchString(r.callee) {
 			edges[r.caller] = append(edges[r.caller], r.callee)
@@ -115,7 +112,7 @@ func pairCycles(rows []pairRow) []string {
 		if !slices.ContainsFunc(rows, func(r pairRow) bool {
 			return r.caller == "D1" && r.callee == need && slices.Equal(r.mechanisms, []int{1})
 		}) {
-			out = append(out, "pairs.tsv has no D1 -> "+need+" of mechanism 1")
+			out = append(out, "importpairs.tsv has no D1 -> "+need+" of mechanism 1")
 		}
 	}
 	state := map[string]int{} // 1 on the path, 2 done
@@ -150,15 +147,16 @@ func pairFaults(text string) []string {
 	return slices.Concat(faults, pairCycles(rows))
 }
 
-// pairs.tsv parses, has no pair twice, has D1 -> D5 and D1 -> D28
+// importpairs.tsv parses, has no pair twice, has D1 -> D5 and D1 -> D28
 // only as mechanism 1 and no mechanism 1 call back, and the check reds each of
 // those written wrong.
 //
 // What it costs when this fails: the table the domains are held to has a
 // cycle in it or a pair counted twice, so a reviewer comparing it with the
 // contracts compares it with something that cannot be right.
-func TestPairTableParses(t *testing.T) {
-	b, err := os.ReadFile(filepath.Join("testdata", "pairs.tsv"))
+func TestImportPairTableParses(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile(filepath.Join("testdata", "importpairs.tsv"))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -166,7 +164,7 @@ func TestPairTableParses(t *testing.T) {
 		t.Error(f)
 	}
 	if rows, _ := parsePairs(string(b)); len(rows) < 40 {
-		t.Errorf("pairs.tsv holds %d pairs, want the 45 or so of 7.6", len(rows))
+		t.Errorf("importpairs.tsv holds %d pairs, want the 45 or so of 7.6", len(rows))
 	}
 
 	const head = "caller\tcallee\tmechanism\tsync\twhat crosses\n"
@@ -183,7 +181,7 @@ func TestPairTableParses(t *testing.T) {
 		{"mechanism 5", head + good + "D2\tD3\t5\tsync\tv\n", `mechanism "5" is outside 1..4`},
 		{"mechanism 0", head + good + "D2\tD3\t0\tsync\tv\n", `mechanism "0" is outside 1..4`},
 		{"a domain D31", head + good + "D31\tD3\t1\tsync\tv\n", "D31 is not a domain"},
-		{"an unknown party", head + good + "D2\tthe moon\t1\tsync\tv\n", "neither a domain nor a named party"},
+		{"an unknown party", head + good + "D2\tthe moon\t1\tsync\tv\n", "is not a domain"},
 		{"a short row", head + good + "D2\tD3\t1\n", "wants 5 tab-separated cells"},
 		{"no header", good, "is not the header"},
 	} {

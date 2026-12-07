@@ -1,30 +1,30 @@
-# The 7.9 matrix, deliverables against domains: O owns, E embeds, C client, empty none.
-# Cell notes (fillers, local, server, dormant, ...) are dropped; only the letter is data.
-domain	CLI	tui	Server image	Web UI	Desktop client	Desktop server	Phone	Adapters	Schemas	Templates	Docs
-D1 roster and loop	O	E	O	C	C	E	C				
-D2 policy and level	O		E			E				C	
-D3 runtimes (slot)	O		E			E		O			
-D4 launchers (slot)	O		E			E		O			
-D5 accounts	O		O			E		E			
-D6 guards	O		E			E					
-D7 floor	O		E			E		E			
-D8 identity	O		O			E		E			
-D9 change control	O	E	E	C	C	E	C				
-D10 the record	O	C	O	C	C	E	C	E	O		
-D11 ingest	O		E			E		E			
-D12 cost	O	C	O	C	C	E	C		O		
-D13 governance	O		O			E					
-D14 incidents	O	C	O	C	C	E	C				
-D15 the seat	O	C	O	C	C	E	C		O		
-D16 placement	O		O			E					
-D17 hosting	C		O			E					
-D18 setup	O	E	E		C	E					C
-D19 evidence	O	C	O	C		E					
-D20 data for learning	O		O			E					
-D23 templates	C							E		O	
-D24 messaging	O	E	O		C	E	C	E			
-D25 brief	O		E			E					
-D27 attention	O		O			E					
-D28 leases	O		O			E					
-D29 work pattern	O		E			E		E			
-D30 proof (as a Source)	O		E			E		E			
+# Apps against product domains: O owns, C is a client, empty has nothing to do with it.
+# A column is an app with code in the tree; the PR that adds an app's first code adds its column.
+domain	Skein CLI	Skein Engine	Skein Web
+D1 roster and loop	C	O	C
+D2 policy and level	C	O	C
+D3 runtimes (slot)	C	O	
+D4 launchers (slot)		O	
+D5 accounts	C	O	C
+D6 guards	C	O	C
+D7 floor		O	
+D8 identity	C	O	C
+D9 change control		O	C
+D10 the record	C	O	C
+D11 ingest	C	O	
+D12 cost	C	O	C
+D13 governance		O	
+D14 incidents		O	C
+D15 the seat	C	O	C
+D16 placement	C	O	C
+D17 hosting		O	
+D18 setup	C	O	C
+D19 evidence	C	O	
+D20 data for learning		O	C
+D23 templates		O	
+D24 messaging	C	O	C
+D25 brief	C	O	
+D27 attention	C	O	C
+D28 leases	C	O	C
+D29 work pattern		O	
+D30 proof (as a Source)		O	

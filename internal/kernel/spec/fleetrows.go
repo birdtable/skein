@@ -1,6 +1,9 @@
 package spec
 
-import "time"
+import (
+	"errors"
+	"time"
+)
 
 // The rows a fleet's Orchestrator keeps in the fleet's database, one type
 // per table of the record: who orchestrates the fleet (fleet_orchestrator),
@@ -54,3 +57,7 @@ type Timer struct {
 	Agent       string
 	LastFiredAt time.Time
 }
+
+// ErrRefusedRow is a fleet's row the record refuses as it was given: a
+// value one of its tables' checks does not allow, or a row of no fleet.
+var ErrRefusedRow = errors.New("the record refuses the row as given")
