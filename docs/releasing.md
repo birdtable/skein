@@ -85,7 +85,7 @@ script it names must exist, and every asset it lists must be one the release bui
      the `proved-tree-<tree>` artifact a green drain run of
      `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
-   - **build:** both programs for each target, on that target's own runner, since `skein-engine`
+   - **build:** both programs for each target, on that target's own hosted runner, since `skein-engine`
      links DuckDB's C++ library through cgo and GoReleaser does not cross-build cgo: Linux on
      ubuntu 24.04 (Intel and arm), fully static, so it needs no glibc, and macOS on macOS 15
      (Intel and arm), asking for macOS 15.0 or later. Each runner builds the view's page with

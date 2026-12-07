@@ -1,0 +1,56 @@
+# Every table defined in the tree, by the package that defines it, and the one role that
+# writes it. Orchestrator: a fleet's Orchestrator (who orchestrates it, its queue, its timers).
+# Host: the Host of a machine: its agents' state, its shared room, and what its own files
+# (transcripts, hook events, the ledger, run logs) said, read on that machine.
+# tables_test.go holds the file to the tree: a table in the tree has a row, a row names a
+# table in the tree, and a table has one writing role.
+package	table	writer
+schema/record	work_items	Host
+schema/record	runs	Host
+schema/record	meta	Host
+schema/record	tool_kinds	Host
+schema/record	session_totals	Host
+schema/record	received	Host
+schema/record	backgrounds	Host
+schema/record	starts	Host
+schema/record	job_takes	Host
+schema/record	now_lines	Host
+schema/record	now_work	Host
+schema/record	work	Host
+schema/record	outcomes	Host
+schema/record	api_calls	Host
+schema/record	tool_calls	Host
+schema/record	ledger	Host
+schema/record	anchors	Host
+schema/record	tombstones	Host
+schema/record	cost_lines	Host
+schema/record	decisions	Host
+schema/record	links	Host
+schema/record	events	Host
+schema/record	messages	Host
+schema/record	compactions	Host
+schema/record	failures	Host
+schema/record	incidents	Host
+schema/record	leases	Host
+schema/record	fleet_orchestrator	Orchestrator
+schema/record	queue	Orchestrator
+schema/record	timers	Orchestrator
+schema/record	agent_state	Host
+schema/record	machine_room	Host
+schema/record	artifacts	Host
+schema/record	proofs	Host
+schema/record	minutes	Host
+schema/record	prices	Host
+schema/record	sessions	Host
+schema/record	steps	Host
+schema/record	sources	Host
+schema/record	checkpoints	Host
+schema/record	claims	Host
+schema/record	source_precedence	Host
+schema/record	machines	Host
+schema/record	agent_versions	Host
+schema/record	config_versions	Host
+schema/record	config_parts	Host
+internal/engine/store	facts	Host
+internal/engine/store	claims	Host
+internal/engine/store	cursors	Host

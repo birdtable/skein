@@ -16,15 +16,15 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 )
 
-// engine is the program as it is built, compiled once for the package.
-var engine = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
+// program is the program as it is built, compiled once for the package.
+var program = testkit.Build("cmd/skein-engine") //nolint:gochecknoglobals // one build per process
 
 // built is the program run in a home of t's own, short enough for a socket's
 // path, and that home.
 func built(t *testing.T) (*testkit.Binary, string) {
 	t.Helper()
 	home := testkit.ShortDir(t)
-	return engine.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
+	return program.Env("HOME="+home, "XDG_STATE_HOME="+filepath.Join(home, "s"), "XDG_CONFIG_HOME="+filepath.Join(home, "c")), home
 }
 
 // The program as a person runs it, through main and go-console, where the

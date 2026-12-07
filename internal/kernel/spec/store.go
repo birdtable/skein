@@ -19,7 +19,7 @@ import (
 //     never a second ledger writer.
 //   - Tombstone is the tombstones feeder.
 //   - Subscribe is its own change.
-//   - Replicate is the controller pair's.
+//   - Replicate is the Engine pair's.
 //   - Anchor, on Export, is anchor/tsa, under the Store contract
 //     suite.
 //
