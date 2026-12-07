@@ -1,9 +1,7 @@
 package acceptance
 
 import (
-	"bufio"
 	"encoding/json"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -70,7 +68,7 @@ func protectedPasses() []protectedCall {
 // session in the agent's worktree. A call that writes into the skein folder
 // or the hooks, by any editor tool, through ".." or a symlink, or by a Bash
 // redirect, tee, cp, mv, rm or sed -i, is denied with a reason and a
-// guard.decision line in the spool. A read of either, and a write anywhere
+// guard.decision event. A read of either, and a write anywhere
 // else, passes with no deny.
 //
 // What it costs when this fails: an agent rewrites the roster that bounds it
@@ -87,7 +85,7 @@ func TestProtectedPaths(t *testing.T) {
 				t.Errorf("%s: denied: %s", c.name, reason)
 			}
 			if after := pp.denies(t); after != before {
-				t.Errorf("%s: the spool holds %d deny lines, was %d", c.name, after, before)
+				t.Errorf("%s: %d deny events are held, was %d", c.name, after, before)
 			}
 		}
 	})
@@ -104,7 +102,7 @@ func TestProtectedPaths(t *testing.T) {
 				t.Errorf("%s: denied %v, reason %q", c.name, denied, reason)
 			}
 			if after := pp.denies(t); after != before+1 {
-				t.Errorf("%s: the spool holds %d deny lines, want %d", c.name, after, before+1)
+				t.Errorf("%s: %d deny events are held, want %d", c.name, after, before+1)
 			}
 		}
 	})
@@ -112,7 +110,7 @@ func TestProtectedPaths(t *testing.T) {
 
 // A protected is the machine TestProtectedPaths runs on: the binary's
 // environment, the agent's worktree, the PreToolUse entries the plugin
-// registers, and the state folder that holds the spool.
+// registers, and the state folder that holds the events.
 type protected struct {
 	env     map[string]string
 	work    string
@@ -255,35 +253,28 @@ func (p protected) call(t *testing.T, c protectedCall) (string, bool) {
 	return "", false
 }
 
-// denies counts the guard.decision lines in the state folder's spools that
-// deny.
+// denies counts the guard.decision events that deny, among those the state
+// folder holds for an Engine that is not there: a file each, in a project's
+// unsent folder.
 func (p protected) denies(t *testing.T) int {
 	t.Helper()
-	n := 0
-	err := filepath.WalkDir(p.state, func(path string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(path) != ".jsonl" || filepath.Base(filepath.Dir(path)) != "events" {
-			return err
-		}
-		f, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer func() { _ = f.Close() }()
-		sc := bufio.NewScanner(f)
-		sc.Buffer(nil, 1<<20)
-		for sc.Scan() {
-			var e struct {
-				Kind string         `json:"kind"`
-				Data map[string]any `json:"data"`
-			}
-			if json.Unmarshal(sc.Bytes(), &e) == nil && e.Kind == "guard.decision" && e.Data["decision"] == "deny" {
-				n++
-			}
-		}
-		return sc.Err()
-	})
+	files, err := filepath.Glob(filepath.Join(p.state, "*", "*", "unsent", "*.json"))
 	if err != nil {
 		t.Fatal(err)
+	}
+	n := 0
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var e struct {
+			Kind string         `json:"kind"`
+			Data map[string]any `json:"data"`
+		}
+		if json.Unmarshal(b, &e) == nil && e.Kind == "guard.decision" && e.Data["decision"] == "deny" {
+			n++
+		}
 	}
 	return n
 }
