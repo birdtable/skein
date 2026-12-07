@@ -176,7 +176,7 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	if err != nil {
 		t.Fatal(err)
 	}
-	cands, unbound := observe.Candidates(d, "acme", []observe.Member{{Name: subject, Dir: folder}})
+	cands, unbound := observe.Candidates(bound.Read, d, "acme", []observe.Member{{Name: subject, Dir: folder}})
 	lines, _, ledgerErr := ledger.Read(d, "acme")
 	p := observe.Match(reads, cands).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, alive) })
 	mine := p.Found[subject]

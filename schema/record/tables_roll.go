@@ -60,6 +60,7 @@ func init() {
 			{Name: "per_mtok_in_long", Type: Decimal, Nullable: true, Note: "past the long-context boundary"},
 			{Name: "per_mtok_out_long", Type: Decimal, Nullable: true, Note: "past the long-context boundary"},
 			{Name: "per_search", Type: Decimal, Nullable: true},
+			{Name: "version", Type: Text, Nullable: true, Note: "the price list's version; NULL for a price from no list"},
 		},
 	})
 }

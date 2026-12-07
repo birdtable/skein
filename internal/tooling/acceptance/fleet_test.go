@@ -1,14 +1,12 @@
 package acceptance
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
@@ -41,37 +39,6 @@ func fleetMachine(t *testing.T) (string, map[string]string, func(args ...string)
 func pushed(t *testing.T, dir string) {
 	t.Helper()
 	clitest.Pushed(t, dir)
-}
-
-// claudeHooks plays Claude's FileChanged hook for every agent of project:
-// a stand-down request that appears is read and delivered through the
-// binary's own hook, as skein's plugin has Claude run it (D7, C-1).
-func claudeHooks(t *testing.T, env map[string]string, project string) func() {
-	t.Helper()
-	ctx, cancel := context.WithCancel(context.Background())
-	var wg sync.WaitGroup
-	wg.Go(func() {
-		told := map[string]bool{}
-		for ctx.Err() == nil {
-			time.Sleep(50 * time.Millisecond)
-			reqs, _ := filepath.Glob(filepath.Join(env["XDG_STATE_HOME"], "skein", project, "agents", "*", "standdown"))
-			for _, p := range reqs {
-				b, err := os.ReadFile(p)
-				var r struct{ Session, Nonce string }
-				if err != nil || json.Unmarshal(b, &r) != nil || told[r.Nonce] {
-					continue
-				}
-				told[r.Nonce] = true
-				agent := filepath.Base(filepath.Dir(p))
-				e := map[string]string{"SKEIN_PROJECT": project, "SKEIN_AGENT": agent}
-				for k, v := range env {
-					e[k] = v
-				}
-				clitest.RunStdin(t, t.TempDir(), e, `{"session_id": "`+r.Session+`", "file_path": "`+p+`", "hook_event_name": "FileChanged"}`, "hook", "claude", "FileChanged")
-			}
-		}
-	})
-	return func() { cancel(); wg.Wait() }
 }
 
 // hadATurn writes the transcript of agent's last start, as Claude does at
@@ -141,7 +108,7 @@ func TestTheFleetStartsStopsAndGrowsFromTheRoster(t *testing.T) {
 		t.Errorf("in step: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	wip := filepath.Join(agents, "builder", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
@@ -312,7 +279,7 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 		t.Fatalf("a dry run asked: %v", reqs)
 	}
 
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	r = run("stop", "--all", "--apply", "--wait", "20s")
 	if r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "2 stood down clean, 1 refused, 0 not running") ||
@@ -414,7 +381,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		t.Errorf("open: exit %d:\n%s", r.Code, r.Out())
 	}
 
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	wip := filepath.Join(agents, "builder", "wip.txt")
 	_ = os.WriteFile(wip, []byte("x"), 0o600)
@@ -509,7 +476,7 @@ func TestASessionLayoutFleetStartsAndStops(t *testing.T) {
 			t.Errorf("a session fleet ran %q:\n%s", never, c)
 		}
 	}
-	done := claudeHooks(t, env, "tidy")
+	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 || !strings.Contains(r.Out(), "stood down clean") {
 		t.Fatalf("a clean stop: exit %d:\n%s", r.Code, r.Out())

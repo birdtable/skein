@@ -1,0 +1,123 @@
+package engineclient
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/engine/host/door"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// rowsKeeper owns the one fleet acme, its rows kept in memory as the
+// fleet's writer would commit them.
+type rowsKeeper struct {
+	mu   sync.Mutex
+	rows map[string]spec.AgentState
+	orch []spec.Orchestrator
+}
+
+func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
+func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
+func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
+
+func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
+	if fleet != "acme" {
+		return nil, fmt.Errorf("%q is %w by this engine", fleet, door.ErrNotOwned)
+	}
+	return k, nil
+}
+
+// PutOrchestrator keeps o, refusing a place the record does not know as
+// the store does, marked ErrRefusedRow.
+func (k *rowsKeeper) PutOrchestrator(_ context.Context, o spec.Orchestrator) error {
+	if o.Place != spec.PlaceMachine && o.Place != spec.PlaceServer {
+		return fmt.Errorf("place %q: %w", o.Place, spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.orch = append(k.orch, o)
+	return nil
+}
+
+func (k *rowsKeeper) PutAgentState(_ context.Context, a spec.AgentState) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.rows[a.Agent+"@"+a.Machine] = a
+	return nil
+}
+
+func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at time.Time) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	a, ok := k.rows[agent+"@"+machine]
+	if !ok {
+		return fmt.Errorf("%s on %s: %w", agent, machine, spec.ErrNoAgentState)
+	}
+	a.Seen = at
+	k.rows[agent+"@"+machine] = a
+	return nil
+}
+
+// An agent's state goes to the engine whole and its sign of life moves its
+// seen time; a sign of life of an agent with no row is ErrNoAgentState,
+// and a fleet the engine does not own is its refusal, in its words.
+func TestTheClientSendsAFleetsRows(t *testing.T) {
+	t.Parallel()
+	state := testkit.ShortDir(t)
+	k := &rowsKeeper{rows: map[string]spec.AgentState{}}
+	d, err := door.Open(t.Context(), door.Dir(state), k)
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+
+	c := AtSocket(state)
+	at := time.Date(2026, 12, 7, 8, 0, 0, 0, time.UTC)
+	row := spec.AgentState{Project: "acme", Agent: "hub", Machine: "box", State: spec.AgentRunning,
+		Session: "s1", Launcher: "tmux", Since: at, Seen: at}
+	if err := c.PutAgentState(t.Context(), row); err != nil {
+		t.Fatalf("PutAgentState: %v", err)
+	}
+	later := at.Add(time.Minute)
+	if err := c.SeeAgent(t.Context(), "acme", "box", "hub", later); err != nil {
+		t.Fatalf("SeeAgent: %v", err)
+	}
+	want := row
+	want.Seen = later
+	if got := k.rows["hub@box"]; !got.Seen.Equal(want.Seen) || got.State != want.State || got.Session != want.Session || got.Launcher != want.Launcher || !got.Since.Equal(want.Since) {
+		t.Errorf("the engine holds %+v, want %+v", got, want)
+	}
+	if err := c.SeeAgent(t.Context(), "acme", "box", "builder-2", later); !errors.Is(err, spec.ErrNoAgentState) {
+		t.Errorf("SeeAgent of an agent with no row: %v, want ErrNoAgentState", err)
+	}
+	err = c.SeeAgent(t.Context(), "other", "box", "hub", later)
+	if err == nil || errors.Is(err, spec.ErrNoAgentState) || !strings.Contains(err.Error(), "not owned") {
+		t.Errorf("SeeAgent in a fleet not owned: %v, want the engine's refusal, not ErrNoAgentState", err)
+	}
+}
+
+// With no engine at the socket, a fleet's rows are ErrEngineDown.
+func TestNoEngineTakesNoRows(t *testing.T) {
+	t.Parallel()
+	c := AtSocket(testkit.ShortDir(t))
+	at := time.Now()
+	if err := c.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: "hub", Machine: "box", State: spec.AgentRunning, Since: at, Seen: at}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("PutAgentState with no engine: %v, want ErrEngineDown", err)
+	}
+	if err := c.SeeAgent(t.Context(), "acme", "box", "hub", at); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("SeeAgent with no engine: %v, want ErrEngineDown", err)
+	}
+}

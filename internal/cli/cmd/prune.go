@@ -12,6 +12,7 @@ import (
 	"slices"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/app/prune"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -54,7 +55,7 @@ func Prune(o PruneOptions) int {
 // home as skein.toml sets it and its file (#2505), [disk] scratch_days, alive, the runtime's
 // reading of whether a session runs, and named, whether the roster names an agent.
 func pruneDeps(d paths.Dirs, of prune.Deps, after time.Duration, alive func(context.Context, string, string) (bool, string), named func(string) bool) prune.Deps {
-	of.Dirs, of.After, of.Alive, of.Named, of.Git, of.Now = d, after, alive, named, GitRead, fleetNow()
+	of.Registry, of.Dirs, of.After, of.Alive, of.Named, of.Git, of.Now = doctor.Registry{}, d, after, alive, named, GitRead, fleetNow()
 	return of
 }
 
