@@ -71,7 +71,7 @@ func SpoolAppend(ctx context.Context, state string, events EngineEvents, e Spool
 
 // A KindSource is an EventSource that reads the rows beside its lines by
 // kind, for a reader of one kind over a long span.
-type KindSource interface { //nolint:iface // port: implemented and asserted outside this package
+type KindSource interface {
 	EventSource
 	// OfKind is Between with the rows of other kinds left out; the lines
 	// are of every kind either way.
