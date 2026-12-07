@@ -191,6 +191,7 @@ terminal and it offers them.
 | `skein plan` | the roster against what runs, and each guard's verdict |
 | `skein up` | start what the roster names and isn't running; `--watch` keeps doing it |
 | `skein down` | take the project's watch off skein's Engine, the one login unit per user (launchd on macOS, a systemd user unit on Linux), so it does not come back at login; stops no agent |
+| `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
