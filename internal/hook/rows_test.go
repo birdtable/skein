@@ -7,6 +7,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -102,5 +104,40 @@ func TestAHooksOwnLinesAreSentAsRows(t *testing.T) { //nolint:paralleltest // se
 		if len(x.events) != 4 || len(e.rows) != want {
 			t.Errorf("%s: %d rows sent of %d lines, want %d of 4", c.name, len(e.rows), len(x.events), want)
 		}
+	}
+}
+
+// A session's start sends no row; the entry beside it sends one, the same
+// event as the start's line, and writes no second line.
+//
+// What it costs when this fails: a resumed session's last row is its old end,
+// the start waits on the engine, or the spool holds two starts.
+func TestTheEntryBesideAStartSendsItsRow(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "paused")
+	e := &takesEvents{}
+	d := x.d
+	d.Engine, d.Bind, d.Bound = e, bound.Write, bound.Read // the start's line takes its stamps from the binding
+	const start = `{"hook_event_name":"SessionStart","session_id":"s-1","source":"resume","model":"m","transcript_path":"/t"}`
+	d.In = strings.NewReader(start)
+	Run(Runtime, EvSessionStart, "", d)
+	if len(e.rows) != 0 || len(x.events) != 1 {
+		t.Fatalf("the start sent %+v and wrote %+v, want no row and its one line", e.rows, x.events)
+	}
+	d.In = strings.NewReader(start)
+	Run(Runtime, EvSessionStart, WakeAtBind, d)
+	if len(e.rows) != 1 || len(x.events) != 1 {
+		t.Fatalf("the entry beside it sent %+v, the lines %+v, want one row and no second line", e.rows, x.events)
+	}
+	line, err := spool.Held(x.events[0])
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := e.rows[0]
+	if row.ID == "" || row.TS.IsZero() {
+		t.Errorf("a row with no id or time: %+v", row)
+	}
+	row.ID, row.TS = line.ID, line.TS
+	if !reflect.DeepEqual(row, line) {
+		t.Errorf("the row is %+v and the line %+v, want the same event", row, line)
 	}
 }
