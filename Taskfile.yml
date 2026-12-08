@@ -61,6 +61,8 @@ vars:
     ./internal/adapters/runtime/claude ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
     ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs
     ./internal/kernel/paths ./internal/registry ./internal/view/read
+  # A job that runs one part of them names its packages and its tests; unset, it is all of them.
+  LINKED_RUNS: '{{default .LINKED_PKGS .SKEIN_LINKED_PKGS}}'
   # The head check's runs (#3836) take it too, 240 s when it is unset, as linked-tmp's do.
   HEAD_CHECK_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
   # A member's time is not measured with the 1-minute load above the CPUs (R6).
@@ -751,7 +753,9 @@ tasks:
           JSON: '1'
           CMD: >-
             l=$({{.G}} linktmp) && { r=0; TMPDIR=$l {{.HATCH}} tests --timeout {{.LINKED_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL
-            --json {{.OUT}}/linked-tmp.json -count=1 -timeout {{.LINKED_TIMEOUT}} {{.LINKED_PKGS}} || r=$?;
+            --json {{.OUT}}/linked-tmp.json -count=1 -timeout {{.LINKED_TIMEOUT}}
+            {{if .SKEIN_LINKED_RUN}}-run={{shellQuote .SKEIN_LINKED_RUN}}{{end}} {{if .SKEIN_LINKED_SKIP}}-skip={{shellQuote .SKEIN_LINKED_SKIP}}{{end}}
+            {{.LINKED_RUNS}} || r=$?;
             {{.G}} linkdone "$l" || true; [ $r = 0 ]; }
   parity-stamp:
     desc: The design's reference, its checker and the palette match the last full parity pass

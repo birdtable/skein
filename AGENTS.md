@@ -223,8 +223,9 @@ then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt,
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
 the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
-`gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
-`static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
+`gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli watch`,
+`static facts`. A job has three minutes on a run of the whole tree: `gate/parts.txt` splits a slow domain's tests into
+families by name, each its own go test, race and linked-TMPDIR job, and one over the time splits further. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
 not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
 the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
 and everything when a file or package can't be placed.
