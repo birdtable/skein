@@ -6,9 +6,7 @@ import (
 	"context"
 	"errors"
 	"os"
-	"os/exec"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
@@ -19,7 +17,7 @@ import (
 // skein job stop below the surface. An agent's stop of a
 // neighbour's run is refused, naming whose it is, and the run goes on; a
 // person's stop plans first, naming the run and stopping nothing, and with
-// apply ends it by a terminate to its group; an agent stops its own at
+// apply ends its tree; an agent stops its own at
 // once. A session id, a job machine.toml does not name, and a machine with
 // no job are refused.
 //
@@ -66,9 +64,8 @@ func TestStopRunsAnAgentsOwnAndAPersonsAnyAfterThePlan(t *testing.T) {
 	if err != nil || len(lines) != 1 || !strings.HasPrefix(lines[0], "stopped heavy-test slot 0: acme/builder-3's") {
 		t.Fatalf("a person's apply: %v %v", lines, err)
 	}
-	var ee *exec.ExitError
-	if err := run.Wait(); !errors.As(err, &ee) || ee.Sys().(syscall.WaitStatus).Signal() != syscall.SIGTERM {
-		t.Errorf("the run did not end by a terminate: %v", err)
+	if err := run.Wait(); err != nil {
+		t.Errorf("skein job did not end once its tree had: %v", err)
 	}
 
 	own := startHelper(t, "hold", dir, "builder-2", marked())

@@ -1,0 +1,3 @@
+body: |-
+  - `skein job stop` ends a run only by the process tree `skein job` made for it. A slot an older skein wrote, which names a process group and no tree, is refused by name and frees when its run exits.
+time: 2026-12-08T23:35:00.000000+01:00

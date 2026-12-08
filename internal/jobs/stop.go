@@ -6,15 +6,14 @@ package jobs
 // never by its command line, and ended by the tree skein job made for it
 // (launcher.HoldJob), across process groups and sessions, through go-proc's
 // EndTreeID, never by a pid or a pattern. A slot an older skein job
-// wrote names a process group instead, which is still sent a terminate, for
-// one release. Another's run is refused by name, and one whose holder can't
-// be read is refused too.
+// wrote names a process group and no tree: it is refused, since skein ends
+// no group, and it frees when its run exits. Another's run is refused by
+// name, and one whose holder can't be read is refused too.
 
 import (
 	"context"
 	"errors"
 	"fmt"
-	"syscall"
 	"time"
 
 	"github.com/birdtable/go-proc/proc"
@@ -43,8 +42,7 @@ func (o Owner) owns(h Holder) bool {
 
 // StopWait is how long Stop gives a stopped run's tree after its terminate
 // before the tree is killed, and then how long it waits for the slot to
-// read free. An old slot's group has had a terminate alone, and a
-// process that ignores it holds the slot until it exits.
+// read free.
 var StopWait = 10 * time.Second
 
 // stopPoll is how often Stop looks whether the slot is free.
@@ -60,13 +58,12 @@ var ErrNotYours = errors.New("the run is not yours")
 var ErrNoRun = errors.New("nothing to stop")
 
 // ErrUnreadOwner is a run whose holder can't be read, or that names no
-// tree and no group: Stop never guesses whose it is.
-var ErrUnreadOwner = errors.New("the run's owner or group can't be read")
+// tree: Stop never guesses whose it is, nor ends an older skein's group.
+var ErrUnreadOwner = errors.New("the run's owner or tree can't be read")
 
 // Stop ends owner's runs in the slots of dir, a job of slots slots: each
-// run's recorded tree ended, a terminate and after StopWait a kill, or an
-// old slot's group sent a terminate, then a wait of up to StopWait for its
-// slot to be free. It returns the runs it stopped. With
+// run's recorded tree ended, a terminate and after StopWait a kill, then a
+// wait of up to StopWait for its slot to be free. It returns the runs it stopped. With
 // no run of owner's it stops nothing, and the error names who holds each
 // slot, with ErrNotYours, or ErrUnreadOwner for one it can't read.
 func Stop(ctx context.Context, dir string, slots int, owner Owner) ([]Holder, error) {
@@ -117,32 +114,24 @@ func stopWhere(ctx context.Context, dir string, slots int, who string, may func(
 	return stopped, errors.Join(errs...)
 }
 
-// stopOne ends h's tree, or sends an old slot's group a terminate, and
-// waits for its slot to be free.
+// stopOne ends h's tree and waits for its slot to be free. A slot that
+// names no tree, an older skein's with a process group alone or one not
+// recorded yet, is refused: skein ends a tree, never a group.
 func stopOne(ctx context.Context, dir string, slots int, h Holder) error {
-	if h.Tree != "" {
-		end, err := endTree(proc.TreeID(h.Tree), StopWait)
-		switch {
-		case errors.Is(err, proc.ErrStale):
-			return waitFree(ctx, dir, slots, h) // the tree has gone already
-		case err != nil && len(end.Alive) == 0:
-			return fmt.Errorf("slot %d, %s's %s: ending tree %s: %w", h.Slot, h.Who(), h.Command, h.Tree, err)
-		case err != nil:
-			return fmt.Errorf("slot %d, %s's %s: tree %s was killed, and %d of its processes still run: %w", h.Slot, h.Who(), h.Command, h.Tree, len(end.Alive), err)
+	if h.Tree == "" {
+		if h.Group > 1 {
+			return fmt.Errorf("slot %d, %s's %s: %w: an older skein job recorded group %d and no tree, and skein ends no group: the slot frees when its run exits", h.Slot, h.Who(), h.Command, ErrUnreadOwner, h.Group)
 		}
-		return waitFree(ctx, dir, slots, h)
+		return fmt.Errorf("slot %d, %s's %s: %w: no tree is recorded", h.Slot, h.Who(), h.Command, ErrUnreadOwner)
 	}
-	if h.Group <= 1 {
-		return fmt.Errorf("slot %d, %s's %s: %w: no tree or process group is recorded", h.Slot, h.Who(), h.Command, ErrUnreadOwner)
-	}
-	if h.Group == ownGroup() {
-		return fmt.Errorf("slot %d, %s's %s: group %d is the caller's own, which Stop never signals", h.Slot, h.Who(), h.Command, h.Group)
-	}
-	if err := kill(-h.Group, syscall.SIGTERM); err != nil {
-		if errors.Is(err, syscall.ESRCH) {
-			return waitFree(ctx, dir, slots, h) // the group has gone already
-		}
-		return fmt.Errorf("slot %d, %s's %s: a terminate to group %d: %w", h.Slot, h.Who(), h.Command, h.Group, err)
+	end, err := endTree(proc.TreeID(h.Tree), StopWait)
+	switch {
+	case errors.Is(err, proc.ErrStale):
+		return waitFree(ctx, dir, slots, h) // the tree has gone already
+	case err != nil && len(end.Alive) == 0:
+		return fmt.Errorf("slot %d, %s's %s: ending tree %s: %w", h.Slot, h.Who(), h.Command, h.Tree, err)
+	case err != nil:
+		return fmt.Errorf("slot %d, %s's %s: tree %s was killed, and %d of its processes still run: %w", h.Slot, h.Who(), h.Command, h.Tree, len(end.Alive), err)
 	}
 	return waitFree(ctx, dir, slots, h)
 }
@@ -160,10 +149,7 @@ func waitFree(ctx context.Context, dir string, slots int, h Holder) error {
 			return nil
 		}
 		if time.Now().After(deadline) {
-			if h.Tree != "" {
-				return fmt.Errorf("slot %d, %s's %s: tree %s was ended, and the slot is still held after %s", h.Slot, h.Who(), h.Command, h.Tree, StopWait)
-			}
-			return fmt.Errorf("slot %d, %s's %s: group %d had a terminate, and the slot is still held after %s: a process of it ignores the signal", h.Slot, h.Who(), h.Command, h.Group, StopWait)
+			return fmt.Errorf("slot %d, %s's %s: tree %s was ended, and the slot is still held after %s", h.Slot, h.Who(), h.Command, h.Tree, StopWait)
 		}
 		select {
 		case <-ctx.Done():
