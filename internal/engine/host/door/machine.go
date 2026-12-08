@@ -31,7 +31,7 @@ func (c *commands) takeMachine(m spec.EngineCommand, owned []spec.EngineFleet) (
 	now := c.now()
 	c.forget(now)
 	m.ID = rand.Text()
-	a := spec.EngineApplied{Contract: spec.ContractVersion, ID: m.ID}
+	a := spec.EngineApplied{Contract: spec.DoorVersion, ID: m.ID}
 	act := spec.EngineAction{Action: m.Command, Outcome: spec.EngineActionDone}
 	switch {
 	case m.Caller != "":

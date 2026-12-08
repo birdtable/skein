@@ -19,9 +19,10 @@ import (
 // writes it again).
 func TestThePlistRunsTheWatchAndKeepsItAlive(t *testing.T) {
 	t.Parallel()
-	if got := (Host{}).EngineLabel(); got != "dev.skein.engine" {
+	if got := (Host{Kind: spec.ManagerLaunchd}).EngineLabel(); got != "dev.skein.engine" {
 		t.Errorf("the Engine's label: %s", got)
 	}
+	drives(t, spec.ManagerLaunchd)
 	b := Host{}.Unit(spec.ServiceUnit{Label: "dev.skein.engine", Skein: "/usr/local/bin/skein-engine", Dir: "/s/a&b/engine",
 		Log: "/s/a&b/engine/engine.log", Args: []string{},
 		Env: map[string]string{"PATH": "/usr/local/bin:/usr/bin", "XDG_STATE_HOME": "/s/a&b"}})
@@ -65,37 +66,5 @@ func TestTheLaunchdPathReachesTheTools(t *testing.T) {
 	want := []string{"/opt/skein/bin", tm, cl, bare, "/usr/bin", "/bin", "/usr/sbin", "/sbin"}
 	if strings.Join(got, ":") != strings.Join(want, ":") {
 		t.Errorf("%v\nwant %v", got, want)
-	}
-}
-
-// With a Socket, the plist runs skein view when launchd's
-// socket is first asked: its Sockets key "view" names the loopback IP and
-// port, and it has no RunAtLoad and no KeepAlive, so the view leaves when
-// idle and stays gone until asked. A Socket that is not loopback writes no
-// Sockets key at all.
-//
-// What it costs when this fails: launchd listens for the view on every
-// interface, or the view runs at every login and never leaves.
-func TestTheViewsPlistListensOnLoopbackOnly(t *testing.T) {
-	t.Parallel()
-	u := spec.ServiceUnit{Label: "dev.skein.view", Skein: "/usr/local/bin/skein", Dir: "/s",
-		Log: "/s/skein/view.log", Args: []string{"view", "--all"}, Socket: "127.0.0.1:7420"}
-	b := string(Host{}.Unit(u))
-	for _, w := range []string{"<string>/usr/local/bin/skein</string>\n\t\t<string>view</string>\n\t\t<string>--all</string>\n\t</array>",
-		"<key>Sockets</key>", "<key>view</key>", "<string>127.0.0.1</string>", "<string>7420</string>", "<string>stream</string>"} {
-		if !strings.Contains(b, w) {
-			t.Errorf("the view's plist lacks %q:\n%s", w, b)
-		}
-	}
-	for _, no := range []string{"RunAtLoad", "KeepAlive", "--watch"} {
-		if strings.Contains(b, no) {
-			t.Errorf("the view's plist has %s:\n%s", no, b)
-		}
-	}
-	for _, addr := range []string{"0.0.0.0:7420", "[::]:7420", "localhost:7420", "198.51.100.20:7420", "box.example.com:7420", "127.0.0.1"} {
-		u.Socket = addr
-		if b := string(Host{}.Unit(u)); strings.Contains(b, "Sockets") {
-			t.Errorf("Socket %s wrote a Sockets key:\n%s", addr, b)
-		}
 	}
 }

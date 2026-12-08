@@ -66,6 +66,7 @@ func newProject(t *testing.T, roster string) *project {
 		t.Setenv(k, t.TempDir())
 	}
 	t.Setenv("CLAUDE_CONFIG_DIR", p.claude)
+	trustHome(t, p.claude, dir, p.home)
 	t.Setenv("SKEIN_AGENT", "")
 	// a session the tests read is pid 1, which never ends: a park does not wait for it
 	swap(t, &goneWithin, 0)
@@ -87,6 +88,22 @@ func newProject(t *testing.T, roster string) *project {
 	// every agent's folder is there unless a test says otherwise (G-605)
 	swap(t, &folderReads, lifecycle.Reads(&there{}))
 	return p
+}
+
+// trustHome has the Claude home claude trust the project's home folder, by
+// its path and by dir's real one, as a start's own write leaves it: every
+// agent's folder under it is trusted unless a test writes its own
+// .claude.json, so a test of something else reads no trust dialog.
+func trustHome(t *testing.T, claude, dir, home string) {
+	t.Helper()
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := fmt.Sprintf(`{"projects":{%q:{"hasTrustDialogAccepted":true},%q:{"hasTrustDialogAccepted":true}}}`, home, filepath.Join(resolved, "home"))
+	if err := os.WriteFile(filepath.Join(claude, ".claude.json"), []byte(b), 0o600); err != nil {
+		t.Fatal(err)
+	}
 }
 
 // worktree makes agent's folder a git clone whose branch is pushed: a copy

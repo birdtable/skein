@@ -21,7 +21,7 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 	t.Parallel()
 	k := &keeper{rows: fleetRows{emptyKinds: true}}
 	h := Handler(k)
-	put := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":4,"at":"2026-12-07T09:00:00Z"}],"leases":[]}`
+	put := `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":4,"at":"2026-12-07T09:00:00Z"}],"leases":[]}`
 	if code, body := call(t, h, http.MethodPost, GivenPath, put); code != http.StatusOK {
 		t.Fatalf("a whole put: %d %s", code, body)
 	}
@@ -38,7 +38,7 @@ func TestTheDoorKeepsWhatAHostWasGiven(t *testing.T) {
 			t.Errorf("the read %s says no %s: a kind with no rows is unread", body, kind)
 		}
 	}
-	notWhole := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":-1,"at":"2026-12-07T09:00:00Z"}]}`
+	notWhole := `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"project":"acme","machine":"box","limits":[{"name":"cap","amount":-1,"at":"2026-12-07T09:00:00Z"}]}`
 	if code, body := call(t, h, http.MethodPost, GivenPath, notWhole); code != http.StatusBadRequest {
 		t.Errorf("a limit below 0: %d %s, want 400", code, body)
 	}

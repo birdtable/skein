@@ -32,7 +32,7 @@ func TestAnAnswersLinesAreRowsToo(t *testing.T) { //nolint:paralleltest // seria
 		}
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
-		ask := spec.HookAsk{Contract: spec.ContractVersion, ID: "q1", Runtime: Runtime, Event: EvPreToolUse, Guard: GuardGate,
+		ask := spec.HookAsk{Contract: spec.DoorVersion, ID: "q1", Runtime: Runtime, Event: EvPreToolUse, Guard: GuardGate,
 			Payload: []byte(bash("git push origin HEAD")),
 			Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", Config: x.d.Env.Config, LaunchContract: x.d.Env.Contract}}
 		a, err := Answer(ctx, ask, x.d.RecordsInto(ctx, put), nil)

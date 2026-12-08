@@ -138,3 +138,42 @@ func writeFile(t *testing.T, path, body string) {
 		t.Fatal(err)
 	}
 }
+
+// A session the switcher's other account wrote, in the same home, starts
+// fresh with its brief: the binding's account reaches the plan, and the start
+// names both accounts and passes no --resume, where Claude would ask whether
+// to resume another account's session (account_dialog's default).
+//
+// What it costs when this fails: the agent resumes into "This session belongs
+// to another account" and sits there, between its session and its brief.
+func TestAStartOnTheSwitchersOtherAccountStartsFresh(t *testing.T) {
+	now := time.Now()
+	t.Setenv("SKEIN_CSWAP_DIR", switcherAt(t, now, now.Add(5*24*time.Hour), 20))
+	p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[agents]\nbuilder = { kind = \"builder\", repo = \"me/acme\" }\n")
+	wt := p.worktree(t, "builder")
+	dryRun(t, false)
+	if o, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 {
+		t.Fatalf("first start: exit %d\n%s", code, o)
+	}
+	id, err := readLaunched(envDirs(t), "acme", "builder")
+	if err != nil || id == "" {
+		t.Fatalf("launched %q: %v", id, err)
+	}
+	tx := transcript.Path(p.claude, wt, id)
+	writeFile(t, tx, "{}\n")
+	if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
+		Transcript: tx, Source: "startup", Home: "default", Account: "acme-gone", At: time.Now()}); err != nil {
+		t.Fatal(err)
+	}
+	hs, _ := p.fake.List(context.Background(), "acme")
+	for _, h := range hs {
+		_ = p.fake.Close(context.Background(), h, time.Second)
+	}
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 0 {
+		t.Fatalf("second start: exit %d\n%s", code, out)
+	}
+	if argv := p.fake.Started["builder"].Argv; slices.Contains(argv, "--resume") || !strings.Contains(out, "fresh: its session ran on account acme-gone and this start runs on ") {
+		t.Errorf("resumes into the other account's session, or the plan does not say why: %v\n%s", argv, out)
+	}
+}

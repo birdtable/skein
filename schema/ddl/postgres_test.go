@@ -77,7 +77,7 @@ func TestPostgresRenders(t *testing.T) {
 	ix := record.Table{Name: "zz_marks", Kind: record.Fact, PrimaryKey: []string{"id"},
 		Columns: []record.Column{{Name: "id", Type: record.Text}, {Name: "end", Type: record.Integer}},
 		Indexes: []record.Index{{Name: "zz_marks_end", Columns: []string{"end"}, Unique: true}}}
-	if s, err := ddl.Render(ddl.Postgres, []record.Table{ix}); err != nil || !strings.Contains(s, `CREATE UNIQUE INDEX zz_marks_end ON zz_marks ("end");`) {
+	if s, err := ddl.Render(ddl.Postgres, []record.Table{ix}); err != nil || !strings.Contains(s, `CREATE UNIQUE INDEX IF NOT EXISTS zz_marks_end ON zz_marks ("end");`) {
 		t.Errorf("an index on a reserved column: %v\n%s", err, s)
 	}
 	again, err := ddl.Render(ddl.Postgres, record.Tables())
@@ -90,7 +90,7 @@ func TestPostgresRenders(t *testing.T) {
 type shape struct{ columns, key []string }
 
 var (
-	createTable = regexp.MustCompile(`(?m)^CREATE TABLE (\S+) \($`)
+	createTable = regexp.MustCompile(`^CREATE TABLE IF NOT EXISTS (\S+) \($`)
 	keyLine     = regexp.MustCompile(`^  PRIMARY KEY \((.*)\)$`)
 )
 
@@ -100,20 +100,15 @@ var (
 func shapes(t *testing.T, sql string) map[string]shape {
 	t.Helper()
 	out := map[string]shape{}
-	for _, block := range strings.Split(sql, "\n\n") {
-		lines := strings.Split(strings.TrimSpace(block), "\n")
-		for len(lines) > 1 && strings.HasPrefix(lines[0], "CREATE SEQUENCE ") { // DuckDB's surrogate key
-			lines = lines[1:]
-		}
-		m := createTable.FindStringSubmatch(lines[0])
+	lines := strings.Split(sql, "\n")
+	for i := 0; i < len(lines); i++ {
+		m := createTable.FindStringSubmatch(lines[i])
 		if m == nil {
 			continue
 		}
 		var s shape
-		for _, l := range lines[1:] {
-			if strings.HasPrefix(l, ")") {
-				break
-			}
+		for i++; i < len(lines) && !strings.HasPrefix(lines[i], ")"); i++ {
+			l := lines[i]
 			if strings.HasPrefix(l, "  FOREIGN KEY ") {
 				continue
 			}
