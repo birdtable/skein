@@ -53,11 +53,14 @@ SELECT c.id AS call_id, c.model, c."at", CASE WHEN p.from_day IS NULL THEN 0 ELS
 	// evenly over its actions. in: the next call's fresh input, what this
 	// call's results added to the context, split by result_bytes. cache_read
 	// is the rent of carrying the context and is charged to the session,
-	// never to one action.
+	// never to one action. A call that is its session's last has no next
+	// input, 0; a next call whose tokens_in or cache_write was not read
+	// leaves in_share NULL, unread and never 0.
 	RegisterView(View{
 		Name: "action_cost_v",
 		Note: "each action's share of its call's output and of the next call's fresh input, in tokens",
 		SQL: `WITH nxt AS (SELECT id, session_id, tokens_out,
+                    lead(id) OVER (PARTITION BY session_id ORDER BY seq) AS next_id,
                     lead(tokens_in + cache_write) OVER (PARTITION BY session_id ORDER BY seq) AS next_in
                FROM api_calls),
      sh  AS (SELECT a.id AS action_id, a.api_call_id AS call_id, a.tool,
@@ -68,8 +71,9 @@ SELECT c.id AS call_id, c.model, c."at", CASE WHEN p.from_day IS NULL THEN 0 ELS
                FROM tool_calls a LEFT JOIN tool_kinds k ON k.tool = a.tool)
 SELECT sh.action_id, sh.call_id, n.session_id, sh.kind, sh.tool,
        1.0 * n.tokens_out / sh.call_actions AS out_share,
-       CASE WHEN sh.call_bytes > 0 THEN 1.0 * coalesce(n.next_in, 0) * coalesce(sh.result_bytes, 0) / sh.call_bytes
-            ELSE 1.0 * coalesce(n.next_in, 0) / sh.call_actions END AS in_share
+       CASE WHEN n.next_id IS NULL THEN 0.0
+            WHEN sh.call_bytes > 0 THEN 1.0 * n.next_in * coalesce(sh.result_bytes, 0) / sh.call_bytes
+            ELSE 1.0 * n.next_in / sh.call_actions END AS in_share
   FROM sh JOIN nxt n ON n.id = sh.call_id`,
 		Reads:   []string{"tool_calls", "api_calls", "tool_kinds"},
 		Returns: []string{"action_id", "call_id", "session_id", "kind", "tool", "out_share", "in_share"},
