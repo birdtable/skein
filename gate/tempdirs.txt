@@ -101,8 +101,8 @@
 2 internal/adapters/runtime/claude/transcript/transcript_test.go
 1 internal/adapters/runtime/claude/transcript_port_test.go
 2 internal/adapters/runtime/claude/transcriptsize_test.go
-5 internal/adapters/runtime/claude/trust_test.go
-5 internal/adapters/runtime/claude/trustwrite_test.go link
+4 internal/adapters/runtime/claude/trust_test.go
+4 internal/adapters/runtime/claude/trustwrite_test.go link
 3 internal/adapters/runtime/codex/exec_test.go
 3 internal/adapters/runtime/codex/probe_test.go
 4 internal/adapters/service/contract_test.go
