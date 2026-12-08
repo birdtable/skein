@@ -154,12 +154,11 @@ func Parse(line []byte) (Event, error) {
 		return Event{}, fmt.Errorf("%w: v %d", ErrVersion, e.V)
 	case e.Kind == "" || e.TS.IsZero():
 		return Event{}, errors.New("an event with no kind or time")
+	case e.Machine == "":
+		return Event{}, errors.New("an event that names no machine")
 	}
 	if e.DataBlob != "" || e.DataBytes != 0 {
 		return Event{}, errors.New("a line that names content, which no line keeps")
-	}
-	if e.Machine == "" {
-		e.Machine = LocalMachine() // a line from before the field: this machine's, said at read time, never written back
 	}
 	return e, nil
 }
@@ -169,7 +168,7 @@ func Parse(line []byte) (Event, error) {
 // takes the epoch's milliseconds. It is unsent's, which the hook keeps.
 func NewID(t time.Time) string { return unsent.NewID(t) }
 
-// LocalMachine is this machine's name on a line that names none: its host name up to
+// LocalMachine is the machine a new event names, this one: its host name up to
 // the first dot, lower case, "local" when it has none. It is not Machine, the "_machine"
 // scope's folder. It is unsent's, which the hook keeps.
 func LocalMachine() string { return unsent.LocalMachine() }

@@ -17,7 +17,7 @@ func TestALargeEventIsCutToALine(t *testing.T) {
 	t.Parallel()
 	at := moment()
 	big := strings.Repeat("é", 20_000)
-	b, err := Encode(Event{V: 1, ID: "x", TS: at, Project: "acme", Kind: MessageSent, Src: "hook", Data: map[string]any{"text": big, "to": "hub"}})
+	b, err := Encode(Event{V: 1, ID: "x", TS: at, Machine: "box", Project: "acme", Kind: MessageSent, Src: "hook", Data: map[string]any{"text": big, "to": "hub"}})
 	if err != nil || len(b) > MaxLine || !strings.Contains(string(b), `"to":"hub"`) || !strings.Contains(string(b), "[cut]") {
 		t.Fatalf("%d bytes, %v", len(b), err)
 	}
@@ -46,7 +46,7 @@ func TestALargeEventIsCutToALine(t *testing.T) {
 func TestStepField(t *testing.T) {
 	t.Parallel()
 	at := moment()
-	b, err := Encode(Event{Project: "acme", Kind: ToolBefore, Src: "hook", TS: at, V: Version, Step: "msg_01"})
+	b, err := Encode(Event{Project: "acme", Machine: "box", Kind: ToolBefore, Src: "hook", TS: at, V: Version, Step: "msg_01"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -56,7 +56,7 @@ func TestStepField(t *testing.T) {
 	if e, err := Parse(b); err != nil || e.Step != "msg_01" {
 		t.Errorf("read back: %+v %v", e, err)
 	}
-	old := `{"v":1,"id":"x","ts":"2026-10-21T08:14:03Z","project":"acme","kind":"tool.before","src":"hook","data":{"tool":"Bash"}}`
+	old := `{"v":1,"id":"x","ts":"2026-10-21T08:14:03Z","machine":"box","project":"acme","kind":"tool.before","src":"hook","data":{"tool":"Bash"}}`
 	if e, err := Parse([]byte(old)); err != nil || e.Step != "" || e.Str("tool") != "Bash" {
 		t.Errorf("a v1 line without a step: %+v %v", e, err)
 	}
@@ -75,7 +75,7 @@ func TestStepField(t *testing.T) {
 func TestEnvelopeRunAndConfig(t *testing.T) {
 	t.Parallel()
 	at := moment()
-	b, err := Encode(Event{Project: "acme", Kind: ToolBefore, Src: "hook", TS: at, V: Version, RunID: "run-7", ConfigVer: "cfg-3"})
+	b, err := Encode(Event{Project: "acme", Machine: "box", Kind: ToolBefore, Src: "hook", TS: at, V: Version, RunID: "run-7", ConfigVer: "cfg-3"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -85,7 +85,7 @@ func TestEnvelopeRunAndConfig(t *testing.T) {
 	if e, err := Parse(b); err != nil || e.RunID != "run-7" || e.ConfigVer != "cfg-3" {
 		t.Errorf("read back: %+v %v", e, err)
 	}
-	old := `{"v":1,"id":"x","ts":"2026-10-21T08:14:03Z","project":"acme","kind":"tool.before","src":"hook","data":{"tool":"Bash"}}`
+	old := `{"v":1,"id":"x","ts":"2026-10-21T08:14:03Z","machine":"box","project":"acme","kind":"tool.before","src":"hook","data":{"tool":"Bash"}}`
 	if e, err := Parse([]byte(old)); err != nil || e.RunID != "" || e.ConfigVer != "" || e.Str("tool") != "Bash" {
 		t.Errorf("a v1 line without them: %+v %v", e, err)
 	}
