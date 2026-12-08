@@ -242,6 +242,9 @@ type PhaseRules struct {
 	Unattended bool `toml:"unattended"`
 	// Ask are the agents, by name or kind, that may still ask a person.
 	Ask []string `toml:"ask"`
+	// Tell is the notice kinds a person is still sent while unattended:
+	// [states.<name>] tell, which only [states] sets.
+	Tell []string `toml:"-"`
 	// Rollout false forbids rollout restarts in this phase; nil allows them.
 	Rollout *bool `toml:"rollout"`
 }

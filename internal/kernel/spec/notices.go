@@ -23,6 +23,12 @@ const (
 	NoticeClosed = "closed"
 )
 
+// NoticeUnattended is the Err of a held row to a person in an unattended
+// phase whose [states.<name>] tell does not list its kind: kept, counted as
+// its step, and not sent while nobody watches. It goes once the phase is
+// attended, if its ask is still open, and closes with its ask.
+const NoticeUnattended = "unattended"
+
 // A Notice is one row of the fleet's notices.
 type Notice struct {
 	Project string `json:"project"`

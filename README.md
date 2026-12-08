@@ -382,6 +382,19 @@ step, and an answered ask takes no later step. Each notice sent is a row in the 
 database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
 the project's state folder, are read no more, and `skein prune` removes them.
 
+In a state nobody watches (`unattended = true` in its `[states.<name>]`), a notice goes to its
+lead as ever, and a step to the operator is held instead of sent: its row stays, counted as its
+step, with the reason `unattended`, and goes if its ask is still open once the state is attended
+again. `tell` names the kinds a person is still sent then; it is empty by default, and `check`
+refuses a kind that is not info, ask or approval and a `tell` on a state that is not unattended.
+
+```
+# skein.toml
+[states.night]
+unattended = true
+tell       = ["approval"]   # an approval still reaches the operator at night
+```
+
 ## What the record keeps
 
 `skein.toml` says how much of each kind of content is kept, and for how long:

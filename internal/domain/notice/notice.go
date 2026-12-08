@@ -54,14 +54,21 @@ type Sender func(ctx context.Context, rows []spec.Notice, text string) error
 // the location its quiet span is, the asks open now, the rows and the
 // sender. Keep, where set, keeps a row open though its ask is gone this
 // round: an ask whose finding comes and goes within one episode.
+//
+// Unattended is a phase nobody watches, and Tell the notice kinds its
+// [states.<name>] tell still sends a person then: a row to the operator of
+// any other kind is held with spec.NoticeUnattended as its reason. A
+// message to an agent, a lead among them, is never held so.
 type Round struct {
-	Project string
-	Notify  *formation.Notify
-	Now     time.Time
-	Asks    []Ask
-	Store   spec.Notices
-	Send    Sender
-	Keep    func(spec.Notice) bool
+	Project    string
+	Notify     *formation.Notify
+	Now        time.Time
+	Asks       []Ask
+	Store      spec.Notices
+	Send       Sender
+	Keep       func(spec.Notice) bool
+	Unattended bool
+	Tell       []string
 }
 
 // A Result is what a round did: rows added, sends made (a digest is one),
@@ -309,6 +316,17 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 	for i, n := range rows {
 		at[keyOf(n)] = i
 	}
+	for i, n := range rows {
+		if !r.cut(n) || n.Err == spec.NoticeUnattended {
+			continue
+		}
+		n.Err = spec.NoticeUnattended
+		if err := r.Store.PutNotice(ctx, n); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		rows[i] = n
+	}
 	for _, b := range r.batches(rows) {
 		text, err := r.text(b)
 		if err == nil {
@@ -345,7 +363,7 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	var out [][]spec.Notice
 	for _, n := range rows {
 		switch {
-		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now):
+		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now) || r.cut(n):
 		case n.Kind == formation.NoticeInfo && n.Step > 0:
 			g := group{n.To, n.Channel}
 			digests[g] = append(digests[g], n)
@@ -359,6 +377,15 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 		out = append(out, digests[g])
 	}
 	return out
+}
+
+// cut is whether n, held or failed, waits while the phase is unattended: a
+// step to the operator, the one person a route names, of a kind the
+// state's tell does not list. A step to a lead or an agent, and a message
+// at step 0, always go.
+func (r Round) cut(n spec.Notice) bool {
+	held := n.State == spec.NoticeHeld || n.State == spec.NoticeFailed
+	return held && r.Unattended && n.Step > 0 && n.To == formation.ToOperator && !slices.Contains(r.Tell, n.Kind)
 }
 
 // text is what b's channel carries of b's lines, one per line, as its
