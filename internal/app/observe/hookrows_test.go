@@ -3,47 +3,39 @@ package observe
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// An Engine row stands only where it is later than the index's event: one at
-// the same millisecond, or earlier, keeps the index's, and an index behind
-// the spool stays unread whatever the rows say. A past moment asks the rows
-// up to that moment and takes only the roster's agents.
+// The rows say each session's last hook event from a time on, and each of
+// a roster's agents' by a past moment, asked up to that moment: a later row
+// stands over an earlier one, a row at the same millisecond keeps the first,
+// a stranger's row is not the roster's, and rows that could not be read are
+// unread.
 //
 // What it costs when this fails: status shows an agent idle on an old turn's
-// end while it works, or reads a state while the hook events are unread.
-func TestAnEngineRowStandsOnlyWhereItIsLaterThanTheIndexs(t *testing.T) {
+// end while it works, a past moment shows an event from after it, or a state
+// is read while the hook events are unread.
+func TestTheRowsSayEachSessionsAndEachAgentsLastHookEvent(t *testing.T) {
 	t.Parallel()
 	ctx := context.Background()
 	day := time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)
-	x, err := index.Open(ctx, isolate.TempDir(t), index.Options{Now: func() time.Time { return day.Add(time.Hour) }})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer x.Close()
-	dir := isolate.TempDir(t)
-	path := filepath.Join(dir, "2026-10-21.jsonl")
-	held := day.Add(5 * time.Minute)
-	appendEvent(t, path, spool.Event{V: spool.Version, ID: "a", TS: held, Project: "acme", Agent: "hub", Session: "s1", Kind: spool.TurnStart, Src: "hook"})
-	row := func(session, agent string, at time.Time) spec.LastHook {
-		return spec.LastHook{Session: session, Agent: agent, Kind: spool.TurnEnd, At: at}
+	row := func(session, agent, kind string, at time.Time) spec.LastHook {
+		return spec.LastHook{Session: session, Agent: agent, Kind: kind, At: at}
 	}
 	var rows []spec.LastHook
+	var asked []string
 	var upTo time.Time
-	hx := indexOf(x)
-	hx.Rows = func(_ context.Context, _ []string, _, to time.Time) []spec.LastHook {
-		upTo = to
-		return rows
+	var fail error
+	read := func(_ context.Context, sessions []string, _, to time.Time) ([]spec.LastHook, error) {
+		asked, upTo = sessions, to
+		return rows, fail
 	}
 	since := day.Add(-24 * time.Hour)
+	held := day.Add(5 * time.Minute)
 	for _, c := range []struct {
 		name string
 		at   time.Time
@@ -54,24 +46,28 @@ func TestAnEngineRowStandsOnlyWhereItIsLaterThanTheIndexs(t *testing.T) {
 		{"a tie but for microseconds", held.Add(300 * time.Microsecond), spool.TurnStart},
 		{"a later row", held.Add(time.Second), spool.TurnEnd},
 	} {
-		rows = []spec.LastHook{row("s1", "hub", c.at)}
-		got, err := Hooks(ctx, hx, []string{dir}, since, []string{"s1"})
-		if err != nil || got["s1"] == nil || got["s1"].Kind != c.want {
-			t.Errorf("%s: %+v %v, want %s", c.name, got["s1"], err, c.want)
+		rows = []spec.LastHook{row("s1", "hub", spool.TurnStart, held), row("s1", "hub", spool.TurnEnd, c.at)}
+		got, err := RowHooks(ctx, read, since, []string{"s1"})
+		if err != nil || got["s1"] == nil || got["s1"].Kind != c.want || len(asked) != 1 {
+			t.Errorf("%s: %+v %v (asked %v), want %s", c.name, got["s1"], err, asked, c.want)
 		}
 	}
 
 	at := day.Add(7 * time.Minute)
-	rows = []spec.LastHook{row("s2", "hub", day.Add(6*time.Minute)), row("x", "stranger", day.Add(6*time.Minute))}
-	past, err := HooksAt(ctx, hx, []string{dir}, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
+	rows = []spec.LastHook{row("s2", "hub", spool.TurnEnd, day.Add(6*time.Minute)), row("x", "stranger", spool.TurnEnd, day.Add(6*time.Minute))}
+	past, err := RowHooksAt(ctx, read, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
 	if err != nil || len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
 		t.Errorf("a past moment: %+v %v, rows asked up to %s", past, err, upTo)
 	}
 
-	appendEvent(t, path, spool.Event{V: spool.Version, ID: "b", TS: day.Add(10 * time.Minute), Project: "acme", Agent: "hub", Session: "s1", Kind: spool.TurnEnd, Src: "hook"})
-	hx.Feed = nil
-	rows = []spec.LastHook{row("s1", "hub", day.Add(11*time.Minute))}
-	if got, err := Hooks(ctx, hx, []string{dir}, since, []string{"s1"}); !errors.Is(err, ErrHooksBehind) || got != nil {
-		t.Errorf("an index behind: %+v %v, want unread", got, err)
+	if got, err := RowHooks(ctx, read, since, nil); err != nil || got != nil {
+		t.Errorf("no sessions: %+v %v, want none", got, err)
+	}
+	fail = errors.New("the engine did not answer")
+	if got, err := RowHooks(ctx, read, since, []string{"s2"}); !errors.Is(err, fail) || got != nil {
+		t.Errorf("unread rows: %+v %v, want unread", got, err)
+	}
+	if got, err := RowHooksAt(ctx, read, AtQuery{Agents: []string{"hub"}, From: since, At: at}); !errors.Is(err, fail) || got != nil {
+		t.Errorf("unread rows at a past moment: %+v %v, want unread", got, err)
 	}
 }

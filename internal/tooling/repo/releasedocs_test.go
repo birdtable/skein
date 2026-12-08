@@ -56,7 +56,7 @@ func section(s, heading string) string {
 var (
 	codeSpan     = regexp.MustCompile("`([^`\n]+)`")
 	runTarget    = regexp.MustCompile(`(?:^|\s)(make|task) ([a-z][a-z0-9-]*)`)
-	scriptPath   = regexp.MustCompile(`\bscripts/[a-z0-9][a-z0-9.-]*`)
+	scriptPath   = regexp.MustCompile(`(?:\.github/)?\bscripts/[a-z0-9][a-z0-9.-]*`)
 	taskfileTask = regexp.MustCompile(`(?m)^  ([a-z][a-z0-9-]*):$`)
 )
 

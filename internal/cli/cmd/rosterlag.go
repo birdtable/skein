@@ -138,7 +138,7 @@ func rosterUnread(why string) string {
 // rosterCurrent is the watch's step on f's roster clone, after its fetch
 // (#657): a clean clone behind its
 // origin's default branch is fast-forwarded through GitWrite, the roster's
-// own clone and nothing else, and what it applied is logged to runs.jsonl;
+// own clone and nothing else, and what it applied is logged to the ledger;
 // the round's reread then runs on the new roster. A diverged or dirty
 // clone, one that is also the main clone of a repo f's agents work in
 // (never a project clone), or one whose fast-forward fails, is left as it

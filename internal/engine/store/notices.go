@@ -97,8 +97,8 @@ func (w *Writer) OpenNotices(ctx context.Context, project string) (out []spec.No
 
 // noticeKey is what is missing from n's key.
 func noticeKey(n spec.Notice) error {
-	if n.Project == "" || n.Ask == "" || n.Step < 1 || n.Channel == "" || n.To == "" {
-		return fmt.Errorf("a notice names a project, an ask, a step from 1, a channel and a recipient: %+v", n)
+	if n.Project == "" || n.Ask == "" || n.Step < 0 || n.Channel == "" || n.To == "" {
+		return fmt.Errorf("a notice names a project, an ask, a step from 0, a channel and a recipient: %+v", n)
 	}
 	return nil
 }

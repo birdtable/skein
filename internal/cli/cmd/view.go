@@ -121,9 +121,6 @@ func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls v
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}
 	cfg.Projects, cfg.LastHooks = func() ([]registry.Project, error) { return at.scope.Served(d) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For
-	if cfg.IndexErr != nil {
-		ui.Warn("%s", con.Note("the index did not open, so transcripts are read whole (R9): "+cfg.IndexErr.Error()))
-	}
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	con.Log("serving the view on %s", con.Action(at.where))

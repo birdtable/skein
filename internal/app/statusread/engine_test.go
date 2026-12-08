@@ -65,38 +65,3 @@ func TestAStuckEngineHoldsStatusNoLongerThanItsDeadline(t *testing.T) {
 		t.Errorf("a stuck Engine: %+v", got)
 	}
 }
-
-// The Engine's rows add only the events no spool line holds, by id, in time
-// order; an Engine that does not answer leaves the lines as they are, said;
-// a fleet not on its list asks nothing.
-//
-// What it costs when this fails: a refusal is counted twice, or one only the
-// Engine recorded is not counted at all.
-func TestTheEnginesEventRowsAddOnlyWhatNoLineHolds(t *testing.T) {
-	t.Parallel()
-	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
-	ev := func(id string, minute int) spec.SpoolEvent {
-		return spec.SpoolEvent{ID: id, TS: at.Add(time.Duration(minute) * time.Minute)}
-	}
-	lines := []spec.SpoolEvent{ev("a", 0), ev("c", 2)}
-	rows := func(context.Context) ([]spec.SpoolEvent, error) {
-		return []spec.SpoolEvent{ev("a", 0), ev("b", 1)}, nil
-	}
-	ids := func(all []spec.SpoolEvent) string {
-		var out []string
-		for _, e := range all {
-			out = append(out, e.ID)
-		}
-		return strings.Join(out, " ")
-	}
-	if all, unread := withEventRows(t.Context(), true, lines, rows); ids(all) != "a b c" || unread != "" {
-		t.Errorf("merged: %q, unread %q", ids(all), unread)
-	}
-	down := func(context.Context) ([]spec.SpoolEvent, error) { return nil, spec.ErrEngineDown }
-	if all, unread := withEventRows(t.Context(), true, lines, down); ids(all) != "a c" || !strings.Contains(unread, spec.ErrEngineDown.Error()) {
-		t.Errorf("an Engine down: %q, unread %q", ids(all), unread)
-	}
-	if all, unread := withEventRows(t.Context(), false, lines, down); ids(all) != "a c" || unread != "" {
-		t.Errorf("not on the list: %q, unread %q", ids(all), unread)
-	}
-}

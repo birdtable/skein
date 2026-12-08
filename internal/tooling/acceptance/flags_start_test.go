@@ -51,8 +51,8 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	if strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry start started a session:\n%s", calls(t, env))
 	}
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")); err == nil {
-		t.Error("a dry start wrote the ledger")
+	if led := enginetest.Ledger(t, env, "tidy"); led != "" {
+		t.Errorf("a dry start wrote the ledger:\n%s", led)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder --apply: exit %d:\n%s", r.Code, r.Out())

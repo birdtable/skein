@@ -27,7 +27,7 @@ func EngineOnCall(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int 
 	if EngineCommands == nil {
 		return ui.Die("this skein has no Engine socket to take Commands from, so a worker on call has none to answer")
 	}
-	enginecmd.Answer(ctx, serve(EngineCommands(fl.Dirs.State)), fl.Roster.Project, commandDo(fl, o.Fleet), statusPoll, warned)
+	enginecmd.Answer(ctx, serve(EngineCommands(fl.Dirs.State)), spec.OnCallQueue(fl.Roster.Project), commandDo(fl, o.Fleet), statusPoll, warned)
 	return 0
 }
 

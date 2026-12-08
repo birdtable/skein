@@ -22,6 +22,8 @@ func (f *fakeBook) Add(_ context.Context, _ paths.Dirs, l Line) error {
 
 func (f *fakeBook) Lines(paths.Dirs, string) ([]Line, int, error) { return f.added, 0, f.err }
 
+func (f *fakeBook) Feed(context.Context, Store, paths.Dirs, string) error { return f.err }
+
 // Append and Read go to the wired Book, which gets a line with its schema
 // and its time and answers for both. With none wired each is ErrUnwired.
 //

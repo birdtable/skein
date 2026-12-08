@@ -1,4 +1,3 @@
 kind: Added
-body: |-
-  - `status`, the plan and the view also read each session's last hook event from the Engine, and take it where it is later than the one read from the event files.
-time: 2026-12-07T15:45:00+01:00
+body: "- As skein-engine starts again, each fleet it runs gets a ledger line saying from when to when the Engine was down."
+time: 2026-12-07T14:45:00.000000Z

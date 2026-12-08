@@ -182,7 +182,7 @@ the hook loads it through.
   the hook.
 - The morning report reads `queue.held` and `queue.admitted` events (each with the agent
   and an optional `why`) and `sample` events (`footprint`, bytes) from the spool:
-  whatever writes the queue and the sampler writes them with `spool.Append`.
+  whatever writes the queue and the sampler writes them with `spool.Send`.
 
 ## The view's contract
 

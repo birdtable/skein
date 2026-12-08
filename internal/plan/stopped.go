@@ -21,6 +21,7 @@ package plan
 // person sent wakes one asleep or parked, never a notice skein filed itself.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -31,8 +32,30 @@ import (
 	"sort"
 	"time"
 
+	"github.com/birdtable/go-files/lock"
 	"github.com/birdtable/go-files/write"
 )
+
+// holdsWithin bounds the wait for the holds file's own lock: its holders
+// each read and write one small file, so a wait this long is a fault.
+var holdsWithin = 10 * time.Second //nolint:gochecknoglobals // a test shortens it
+
+// locked runs change holding the lock of the holds at path, beside it: two
+// stops at once each read the holds the other wrote, and neither writes
+// over the other's agent.
+func locked(path string, change func() error) error {
+	if err := folderOf(path); err != nil {
+		return err
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), holdsWithin) //nolint:forbidigo // go.concurrency.1: bounded by holdsWithin; the holds' writers take no context
+	defer cancel()
+	l, err := lock.Wait(ctx, path+".lock", "")
+	if err != nil {
+		return fmt.Errorf("%s's lock: %w", filepath.Base(path), err)
+	}
+	defer l.Release() //nolint:errcheck // the lock goes with the process anyway
+	return change()
+}
 
 // A Stop is who stood an agent down, and when.
 type Stop struct {
@@ -96,14 +119,16 @@ func PutDown(path string) map[string]time.Time {
 
 // HoldStopped adds agents to the holds at path, each by by at now.
 func HoldStopped(path string, agents []string, by string, now time.Time) error {
-	holds, err := ReadStopped(path)
-	if err != nil {
-		return err
-	}
-	for _, a := range agents {
-		holds[a] = Stop{By: by, At: now.UTC()}
-	}
-	return writeStopped(path, holds)
+	return locked(path, func() error {
+		holds, err := ReadStopped(path)
+		if err != nil {
+			return err
+		}
+		for _, a := range agents {
+			holds[a] = Stop{By: by, At: now.UTC()}
+		}
+		return writeStopped(path, holds)
+	})
 }
 
 // HoldAsleep holds agent asleep at path: stood down idle, by by at now.
@@ -121,36 +146,64 @@ func HoldParked(path, agent, by, forWhom string, now time.Time) error {
 // an idle stand-down of an agent a person stopped closes it and leaves the
 // stop's hold as it was, so no note wakes it.
 func hold(path, agent string, s Stop) error {
+	return locked(path, func() error {
+		holds, err := ReadStopped(path)
+		if err != nil {
+			return err
+		}
+		if h, ok := holds[agent]; ok && !Wakes(h.Reason) {
+			return nil
+		}
+		holds[agent] = s
+		return writeStopped(path, holds)
+	})
+}
+
+// Liftable is who of the holds at path ReleaseStopped would release for
+// agents, sorted.
+func Liftable(path string, agents []string) ([]string, error) {
 	holds, err := ReadStopped(path)
 	if err != nil {
-		return err
+		return nil, err
 	}
-	if h, ok := holds[agent]; ok && !Wakes(h.Reason) {
-		return nil
+	return liftable(holds, agents), nil
+}
+
+func liftable(holds map[string]Stop, agents []string) []string {
+	var out []string
+	for a, h := range holds {
+		if (agents == nil && !Wakes(h.Reason)) || slices.Contains(agents, a) {
+			out = append(out, a)
+		}
 	}
-	holds[agent] = s
-	return writeStopped(path, holds)
+	sort.Strings(out)
+	return out
 }
 
 // ReleaseStopped takes agents out of the holds at path, and returns those it
 // released, sorted. agents nil is every person's stop, and no agent asleep
 // or parked: up --apply asks for the fleet back, and an idle agent stays
 // down until something wakes it.
-func ReleaseStopped(path string, agents []string) ([]string, error) {
+func ReleaseStopped(path string, agents []string) (out []string, err error) {
+	err = locked(path, func() error {
+		out, err = release(path, agents)
+		return err
+	})
+	return out, err
+}
+
+// release is ReleaseStopped's work, under the holds' lock.
+func release(path string, agents []string) ([]string, error) {
 	holds, err := ReadStopped(path)
 	if err != nil || len(holds) == 0 {
 		return nil, err
 	}
-	var out []string
-	for a, h := range holds {
-		if (agents == nil && !Wakes(h.Reason)) || slices.Contains(agents, a) {
-			out = append(out, a)
-			delete(holds, a)
-		}
-	}
-	sort.Strings(out)
+	out := liftable(holds, agents)
 	if len(out) == 0 {
 		return nil, nil
+	}
+	for _, a := range out {
+		delete(holds, a)
 	}
 	if len(holds) == 0 {
 		err = os.Remove(path)
@@ -164,19 +217,24 @@ func ReleaseStopped(path string, agents []string) ([]string, error) {
 // idle stand-down undone, or a note that woke it. A person's stop is left,
 // since only start and up --apply release one.
 func LetGo(path, agent string) error {
-	holds, err := ReadStopped(path)
-	if err != nil {
+	return locked(path, func() error {
+		holds, err := ReadStopped(path)
+		if err != nil {
+			return err
+		}
+		if h, ok := holds[agent]; !ok || !Wakes(h.Reason) {
+			return nil
+		}
+		_, err = release(path, []string{agent})
 		return err
-	}
-	if h, ok := holds[agent]; !ok || !Wakes(h.Reason) {
-		return nil
-	}
-	_, err = ReleaseStopped(path, []string{agent})
-	return err
+	})
 }
 
+// folderOf makes the folder the holds at path live in.
+func folderOf(path string) error { return os.MkdirAll(filepath.Dir(path), 0o700) }
+
 func writeStopped(path string, holds map[string]Stop) error {
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+	if err := folderOf(path); err != nil {
 		return err
 	}
 	b, err := json.MarshalIndent(stoppedFile{Agents: holds}, "", "  ")

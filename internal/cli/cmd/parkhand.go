@@ -2,7 +2,7 @@ package cmd
 
 // park's apply through the Engine: the command reads that the agent is
 // idle at its prompt and says it would close it; the fleet's worker parks
-// it as the caller, under the round lock, reading it idle at its prompt
+// it as the caller, in the fleet's turn, reading it idle at its prompt
 // again as it closes it, never mid turn.
 
 import (
@@ -23,7 +23,7 @@ func parkPlan(project, name string) plan.Plan {
 
 // parkHanded is park's end where the command ends here: a dry run's, or
 // the Engine's worker's park, unsaid where quiet; false where the command
-// parks name itself, in the worker or where no Engine runs.
+// parks name itself, in the worker.
 func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bool) {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+name+" --apply")))), true
@@ -42,12 +42,12 @@ func parkHanded(ctx context.Context, fl *crew, name string, quiet bool) (int, bo
 	}
 	c := spec.EngineCommand{Command: names.Park, Caller: agentEnv(), Plan: keep.Digest(), Fleet: fl.Roster.Project, File: rosterPath(fl.Roster),
 		Args: map[string]string{"agent": name, argConfig: fl.Dirs.Config, argRuntimeHome: runtimeHome(fl.Dirs.Home)}}
-	done, handed, err := hand(ctx, door, fl, c, 1)
+	done, handed, err := handUp(ctx, fl, door, c, 1)
 	switch handed {
 	case enginecmd.Untaken:
 		return tookNone(err), true
 	case enginecmd.NoWorker:
-		return 0, false
+		return engineDown(err), true
 	case enginecmd.NotAnswered:
 		if err != nil {
 			ui.Warn("the Engine: %v", err)

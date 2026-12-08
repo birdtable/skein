@@ -25,29 +25,32 @@ const (
 
 // A Notice is one row of the fleet's notices.
 type Notice struct {
-	Project string
+	Project string `json:"project"`
 	// Ask is the key of what the notice is about: one episode of one
 	// agent's finding, as the round that raised it names it.
-	Ask string
+	Ask string `json:"ask"`
 	// Step is the escalation step, from 1: the route the notice went by,
 	// among the routes for its kind, in the roster's order.
-	Step    int
-	Channel string
+	Step    int    `json:"step"`
+	Channel string `json:"channel"`
 	// Kind is info, ask or approval.
-	Kind string
+	Kind string `json:"kind"`
 	// To is who is told: the operator or an agent.
-	To string
+	To string `json:"to"`
 	// Agent is the agent the ask is about, and Text the line that tells
 	// of it.
-	Agent string
-	Text  string
-	State string
+	Agent string `json:"agent"`
+	Text  string `json:"text"`
+	State string `json:"state"`
 	// Due is when a held notice goes, Sent when it went, Closed when its
 	// ask closed, Created when the row was added.
-	Due, Sent, Closed, Created time.Time
+	Due     time.Time `json:"due"`
+	Sent    time.Time `json:"sent,omitzero"`
+	Closed  time.Time `json:"closed,omitzero"`
+	Created time.Time `json:"created"`
 	// Attempts are the sends tried; Err is the last one's failure.
-	Attempts int
-	Err      string
+	Attempts int    `json:"attempts"`
+	Err      string `json:"err,omitempty"`
 }
 
 // ErrNoticeExists is a second row for an ask, step, channel and recipient.
@@ -63,4 +66,32 @@ type Notices interface { //nolint:iface // a port: adapters/notice/fake fills it
 	PutNotice(ctx context.Context, n Notice) error
 	// OpenNotices is every row of project that is not closed.
 	OpenNotices(ctx context.Context, project string) ([]Notice, error)
+}
+
+// The paths of a fleet's notices on skein-engine's socket: a row added, a
+// row written over, and the read of a fleet's open rows.
+const (
+	EngineNoticeAddPath = "/notice/add"
+	EngineNoticePutPath = "/notice/put"
+	EngineNoticesPath   = "/notices"
+)
+
+// EngineNotice is one notice row, added or written over in the fleet its
+// Project names.
+type EngineNotice struct {
+	Contract int    `json:"contract"`
+	Notice   Notice `json:"notice"`
+}
+
+// EngineNoticesAsk asks for the fleet Project's open notices.
+type EngineNoticesAsk struct {
+	Contract int    `json:"contract"`
+	Project  string `json:"project"`
+}
+
+// EngineNotices answers an EngineNoticesAsk: the fleet's rows that are not
+// closed, by ask, step, channel and recipient.
+type EngineNotices struct {
+	Contract int      `json:"contract"`
+	Notices  []Notice `json:"notices"`
 }
