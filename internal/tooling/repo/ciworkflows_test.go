@@ -667,7 +667,7 @@ func TestADraftRunsAsItsLabelsSayAndASupersededRunIsCancelled(t *testing.T) {
 		t.Error("public-text.yml skips a draft, whose text is public once pushed")
 	}
 	for file, wants := range map[string][]string{
-		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}\n"},
+		"long-runs.yml": {"\n  group: long-runs-${{ github.ref }}\n  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}\n"},
 		"public-text.yml": {
 			"github.event.action == 'edited' && !github.event.changes.title && !github.event.changes.body && format('-unread-{0}', github.run_id)",
 			"\n  cancel-in-progress: true\n",
