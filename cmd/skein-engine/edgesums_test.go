@@ -18,27 +18,22 @@ import (
 	"github.com/birdtable/skein/internal/app/doctor"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // doctor --edges reads a week of outside calls the Engine holds through its
 // socket, more than one answer could hold as rows: 1,000 calls in the
-// machine's database, a tenth of them failed, the spool's lines holding a
-// stretch in the middle. Each call
-// is counted once, the lines' own and the Engine's sums beyond them, and
-// nothing is said unread.
+// machine's database, a tenth of them failed. Each call is counted once,
+// and nothing is said unread.
 //
 // What it costs when this fails: on a machine that has made more calls than
 // one answer holds, doctor --edges says skein-engine unread and exits
-// failed every time, or counts the calls both hold twice.
+// failed every time, or counts a call twice.
 func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
 	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
-	lines := paths.Dirs{State: filepath.Join(home, "lines")}
 	now := time.Now().UTC().Truncate(time.Second)
 	target := strings.Repeat("a", 1200) // a path's digest and more: a row as long as a call's can be
 	call := func(i int) spec.SpoolEvent {
@@ -53,11 +48,6 @@ func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 	var all []spec.SpoolEvent
 	for i := range calls {
 		all = append(all, call(i))
-		if i >= 400 && i < 600 {
-			if err := spool.AppendMachine(lines, call(i)); err != nil {
-				t.Fatal(err)
-			}
-		}
 	}
 	if n := calls * len(target); n <= 1<<20 { // the rows hold their targets at least
 		t.Fatalf("the calls' targets are %d bytes; want more than one answer of 1 MiB holds", n)
@@ -99,7 +89,7 @@ func TestDoctorReadsAWeekOfCallsTheEngineHolds(t *testing.T) {
 	c := engineclient.AtSocket(filepath.Join(home, "s", "skein"))
 	read, cancelRead := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancelRead()
-	sums, unread := doctor.CalledFrom(read, lines, c, now.Add(-doctor.EdgeWindow), now)
+	sums, unread := doctor.CalledFrom(read, c, now.Add(-doctor.EdgeWindow), now)
 	rows := doctor.Edges(nil, doctor.Uses{}, sums)
 	if len(unread) != 0 || len(rows) != 1 || rows[0].Calls != calls || rows[0].Failed != calls/10 ||
 		rows[0].Last == nil || !rows[0].Last.Equal(call(calls-1).TS) {
