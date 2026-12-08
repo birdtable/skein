@@ -45,8 +45,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	lag := ""
 	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
 	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
-		Every: func() time.Duration { return fl.Roster.SweepEvery() }, // the round when nothing changes: [sweep] every
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
