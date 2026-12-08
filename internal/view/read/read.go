@@ -25,7 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/app/factfeed"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
@@ -58,6 +58,10 @@ func (r *Reader) Close() {
 	r.bg.Unlock()
 	r.live.Wait()
 }
+
+// StateRules is the state table's rules Default hands every Config, which
+// cmd/skein wires (wire_state.go): this package does not import the table.
+var StateRules contract.Rules //nolint:gochecknoglobals // wired by cmd/skein
 
 // Config is where the readers look, and the machine they stand in for. The
 // tests fill it with fixtures; Default fills it from the environment.
@@ -94,6 +98,10 @@ type Config struct {
 	Dirs paths.Dirs
 	// MachineFile is machine.toml.
 	MachineFile string
+	// States is the state table's rules (domain/state's, handed in by
+	// cmd/skein): a past moment's state from its last hook event. Nil reads
+	// every past state unknown, saying so.
+	States contract.Rules
 	// Store keeps what the transcripts said between processes: each
 	// fleet's record, through skein-engine. Nil parses every transcript
 	// from its start, as a reader did before it. Sweep, with it, retires
@@ -212,7 +220,7 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		MachineFile: mf, States: StateRules, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
@@ -665,7 +673,7 @@ const hookDays = 24 * time.Hour
 
 // hooks are the last hook events of project's matched sessions, from
 // skein-engine's rows, with why they could not be read.
-func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
+func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
 	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
 }
 

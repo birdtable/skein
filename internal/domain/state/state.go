@@ -7,7 +7,6 @@ package state
 import (
 	"fmt"
 	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -51,28 +50,11 @@ type Facts struct {
 	Hook *HookReading
 }
 
-// A HookReading is the last hook event a session's runtime sent: which
-// session, its kind and detail, when, and whether a tool's end followed it
-// (the index's names).
-type HookReading struct {
-	Session, Kind, Detail string
-	At                    time.Time
-	ToolAfter             bool
-}
+// A HookReading is contract's: the last hook event a session's runtime sent.
+type HookReading = contract.HookReading
 
-// A Derived is a state and, for Unknown, what could not be read.
-type Derived struct {
-	State contract.State
-	Why   string
-	// Note is what the runtime adds to a known state: why a session waits
-	// (the list's waitingFor), or parked, a background session whose
-	// process the supervisor stopped and whose conversation it keeps.
-	Note string
-	// Source is the runtime's reader that said a session's state:
-	// SourceHook, spec.SourceList or spec.SourceRecord. "" where no session
-	// spoke: the ledger's word, a hold, or Unknown.
-	Source string
-}
+// A Derived is contract's: a state and, for Unknown, what could not be read.
+type Derived = contract.Derived
 
 // The list's background states, and Parked, the note on
 // an idle session with no process.

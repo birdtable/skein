@@ -8,6 +8,7 @@ package readtest
 import (
 	"context"
 	"errors"
+	statetable "github.com/birdtable/skein/internal/domain/state"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -134,6 +135,7 @@ func Config(t testing.TB) read.Config {
 		Binding:      bound.Read,
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
+		States:       statetable.Rules{},
 		Projects:     Projects,
 		Now:          func() time.Time { return Now },
 		Procs:        func() (proc.Table, error) { return Table(), nil },

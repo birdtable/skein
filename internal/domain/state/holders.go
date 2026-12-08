@@ -7,19 +7,13 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A Holder is a live process that has a session's id, by the record Claude
-// wrote for it: a second one is a hand-run `claude --resume` of a
-// conversation another process appends to.
-type Holder struct {
-	PID int
-	// Started is when the process began (the record's startedAt), zero where
-	// the record does not say.
-	Started time.Time
-}
+// A Holder is contract's: a live process that has a session's id.
+type Holder = contract.Holder
 
 // Holders are the live processes among reads whose record names sessionID,
 // in pid order: HoldersRead without what it could not read.

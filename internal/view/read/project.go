@@ -21,7 +21,6 @@ import (
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
@@ -49,7 +48,7 @@ type project struct {
 	matched observe.Project
 	// hooks are each matched session's last hook event, and hooksErr why
 	// none could be read: then the list and the records decide.
-	hooks     map[string]*state.HookReading
+	hooks     map[string]*contract.HookReading
 	hooksErr  error
 	past      pastHooks // a past moment's, read once for every agent
 	msgs      []message // joined, oldest first
@@ -394,7 +393,7 @@ var viewDrift = observe.Drift{BindingRan: true}
 // the record and the process table, then the transcripts and the binding
 // for an agent that never ran (observe.Derive). Unknown says what it could
 // not read, in the view's words.
-func (p *project) derive(ag *agent) state.Derived {
+func (p *project) derive(ag *agent) contract.Derived {
 	in := observe.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread, Transcripts: spec.Unread,
 		Hook: observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead = p.ledgerErr == nil
@@ -485,8 +484,8 @@ func (p *project) heldSince(ag *agent) (time.Time, bool) {
 // plan's own words. An account's limit reads "queued until 14:40:
 // account-1 is at 100% of its 5-hour limit": the agent says what holds it,
 // and Needs you does not, since no one can lift a limit before its reset
-// (state.NeedOf).
-func (p *project) held(ag *agent, d state.Derived) state.Derived {
+// (contract.NeedOf).
+func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	if at, ok := p.asleep[ag.a.Name]; ok && d.State == contract.Idle {
 		// asked to stand down and still at its prompt: the hook has read
 		// nothing yet, in status's words
