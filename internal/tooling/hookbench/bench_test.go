@@ -52,7 +52,7 @@ func TestMedianAndPeakOverFixedLists(t *testing.T) {
 }
 
 func TestRunRefusesNoRuns(t *testing.T) {
-	if _, err := Run("x", 0); err == nil {
+	if _, err := Run(t.Context(), "x", 0); err == nil {
 		t.Error("Run with 0 runs gave no error")
 	}
 }

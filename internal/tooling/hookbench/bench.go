@@ -110,7 +110,7 @@ func (r Result) String() string {
 // inits are the first run's. One run more, untimed, reads the peak memory as
 // go-proc counts it on this system: on Linux that run takes a cgroup of its
 // own, which a timed start would pay for.
-func Run(bin string, runs int, env ...string) (Result, error) {
+func Run(ctx context.Context, bin string, runs int, env ...string) (Result, error) {
 	if runs < 1 {
 		return Result{}, fmt.Errorf("hookbench: runs must be at least 1, got %d", runs)
 	}
@@ -126,7 +126,7 @@ func Run(bin string, runs int, env ...string) (Result, error) {
 		c.Stdin = strings.NewReader("{}")
 		t0 := time.Now()
 		// The hook fails open; its exit code is not the measure.
-		r, err := proc.Run(context.Background(), c)
+		r, err := proc.Run(ctx, c)
 		walls = append(walls, float64(time.Since(t0).Microseconds())/1000)
 		if err != nil && r.Code == -1 {
 			return Result{}, fmt.Errorf("hookbench: %s did not run: %w", bin, err)
@@ -137,7 +137,7 @@ func Run(bin string, runs int, env ...string) (Result, error) {
 		}
 	}
 	c.Stdin, c.ReadPeak = strings.NewReader("{}"), true
-	if r, err := proc.Run(context.Background(), c); err == nil && r.PeakRead {
+	if r, err := proc.Run(ctx, c); err == nil && r.PeakRead {
 		res.PeakKiB, res.PeakKind = r.Peak/1024, string(r.PeakKind)
 	}
 	res.MedianMS, res.P99MS, res.MinMS = Median(walls), P99(walls), slices.Min(walls)

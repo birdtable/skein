@@ -6,6 +6,7 @@ package main
 // exits 1; -size-max holds the binary's size, in bytes.
 
 import (
+	"context"
 	"flag"
 	"fmt"
 	"io"
@@ -14,11 +15,11 @@ import (
 )
 
 func main() {
-	os.Exit(run(os.Args[1:], os.Stdout, os.Stderr)) //nolint:forbidigo // the tool's one exit, and its two streams
+	os.Exit(run(context.Background(), os.Args[1:], os.Stdout, os.Stderr)) //nolint:forbidigo // the tool's one exit, its two streams and its run's context
 }
 
 // run is the tool: 0, or 1 on a run that fails or a p99 over its budget, 2 on bad usage.
-func run(args []string, stdout, stderr io.Writer) int {
+func run(ctx context.Context, args []string, stdout, stderr io.Writer) int {
 	f := flag.NewFlagSet("hookbench", flag.ContinueOnError)
 	f.SetOutput(stderr)
 	bin := f.String("bin", "./skein", "the skein binary to time")
@@ -31,7 +32,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 	if f.Parse(args) != nil {
 		return 2
 	}
-	r, err := bench(*bin, *runs, *limit > 0 || *bestMax > 0)
+	r, err := bench(ctx, *bin, *runs, *limit > 0 || *bestMax > 0)
 	if err != nil {
 		_, _ = fmt.Fprintln(stderr, err) //nolint:errcheck // nothing left to tell a failed write to
 		return 1
@@ -57,7 +58,7 @@ func run(args []string, stdout, stderr io.Writer) int {
 }
 
 // bench is Run, in an empty home when emptyHome is set.
-func bench(bin string, runs int, emptyHome bool) (Result, error) {
+func bench(ctx context.Context, bin string, runs int, emptyHome bool) (Result, error) {
 	var env []string
 	if emptyHome {
 		home, err := os.MkdirTemp("", "hookbench-*")
@@ -67,5 +68,5 @@ func bench(bin string, runs int, emptyHome bool) (Result, error) {
 		defer func() { _ = os.RemoveAll(home) }() //nolint:errcheck // a temporary home left behind costs nothing
 		env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_STATE_HOME=" + home, "CLAUDE_CONFIG_DIR=" + home}
 	}
-	return Run(bin, runs, env...)
+	return Run(ctx, bin, runs, env...)
 }
