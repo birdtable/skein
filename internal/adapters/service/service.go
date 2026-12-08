@@ -47,7 +47,8 @@ const probeName = "skein-probe"
 // manager is the login service manager go-proc/service drives here, read
 // from the plan it renders for a unit: a systemd service is its name with
 // .service, a launchd agent a plist. A system it drives none of, or whose
-// unit folder it cannot find, is none.
+// unit folder it cannot find, is none. go-proc/service has no call that
+// names its manager; this probe goes when one ships.
 func manager() spec.ServiceManager {
 	p, err := gp.Description{Name: probeName, Argv: []string{"/" + probeName}}.Plan()
 	switch {
