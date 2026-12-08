@@ -39,7 +39,7 @@ func importsOffTable() map[string]string {
 		"ORCH-2 -> HOST-9":  "plan imports facts/ledger",
 		"ORCH-7 -> HOST-3":  "view/read imports app/observe; view/read imports domain/state",
 		"ORCH-7 -> HOST-7":  "view/read imports domain/guard",
-		"ORCH-7 -> HOST-9":  "view/read imports facts/ledger; view/read imports facts/spool",
+		"ORCH-7 -> HOST-9":  "view/read imports facts/ledger",
 		"ORCH-7 -> ORCH-1":  "engine/orchestrator/anchoring imports formation; view/read imports config; view/read imports formation",
 		"ORCH-7 -> ORCH-2":  "view/read imports plan",
 	}
