@@ -12,8 +12,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/clock"
 )
 
-// A Holder is a live process that has a session's id, by the record Claude
-// wrote for it: a second one is a hand-run `claude --resume` of a
+// A Holder is a live process that has a session's id, by the record the
+// runtime wrote for it: a second one is a hand-run resume of a
 // conversation another process appends to.
 type Holder struct {
 	PID int
