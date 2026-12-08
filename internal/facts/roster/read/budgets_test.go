@@ -6,15 +6,16 @@ import (
 	"testing"
 )
 
-// The 11.6 example [budgets] is read with each budget's limit and line; a
-// budget that names no mode is warn, and one that says refuse keeps it with
-// its line; a kind's per_item wins over the project's whole, and the
-// project's other budgets stand. A mode the domain will refuse is kept as
-// written; a key or a limit of the wrong shape is a finding.
+// The 11.6 example [budgets] is read with each budget's limit and line, and
+// warn_at; a kind's per_run and per_item win over the project's whole, and
+// the project's other budgets and warn_at stand. A mode is a finding, since a
+// budget warns and never stops; a key or a limit of the wrong shape is a
+// finding too.
 //
-// What it costs when this fails: a budget written without a mode refuses
-// starts, or a reviewer kind's small per_item is lost under the project's.
+// What it costs when this fails: a budget stops an agent nobody asked to
+// stop, or a reviewer kind's small budget is lost under the project's.
 func TestBudgetsCfg(t *testing.T) {
+	t.Parallel()
 	src, err := os.ReadFile("testdata/budgets.toml")
 	if err != nil {
 		t.Fatal(err)
@@ -24,41 +25,40 @@ func TestBudgetsCfg(t *testing.T) {
 		t.Fatalf("the example: %v %v", err, finds)
 	}
 	p := func(line int) Source { return Source{Level: Project, File: "skein.toml", Line: line} }
-	want := BudgetsTable{
-		KeySkeinOverhead: {TokensShare: 0.03, HookMsP99: 300, Mode: ModeWarn, At: p(6)},
-		KeyPerRun:        {Tokens: 2_000_000, Mode: "refuse", At: p(7), ModeAt: p(7)},
-		KeyPerItem:       {Tokens: 500_000, Mode: ModeWarn, At: p(8)},
-	}
+	want := BudgetsTable{WarnAt: 90, Limits: map[string]Limit{
+		KeySkeinOverhead: {TokensShare: 0.03, HookMsP99: 300, At: p(6)},
+		KeyPerRun:        {Tokens: 2_000_000, At: p(7)},
+		KeyPerItem:       {Tokens: 500_000, At: p(8)},
+	}}
 	if !reflect.DeepEqual(project, want) {
 		t.Errorf("the example:\n%+v\nwant\n%+v", project, want)
 	}
 
-	kind, finds, err := Budgets("kind", "kinds/reviewer.toml", []byte("model = \"opus\"\nbudget = { per_item = { tokens = 100_000, mode = \"refuse\" } }\n"))
+	kind, finds, err := Budgets("kind", "kinds/reviewer.toml", []byte("model = \"opus\"\nbudget = { per_run = { tokens = 300_000 }, per_item = { tokens = 100_000 } }\n"))
 	if err != nil || len(finds) != 0 {
 		t.Fatalf("the kind: %v %v", err, finds)
 	}
 	k := Source{Level: "kind", File: "kinds/reviewer.toml", Line: 2}
 	got := ResolveBudgets(project, kind)
-	if got[KeyPerItem] != (Limit{Tokens: 100_000, Mode: "refuse", At: k, ModeAt: k}) || got[KeyPerRun] != want[KeyPerRun] || got[KeySkeinOverhead] != want[KeySkeinOverhead] {
-		t.Errorf("a kind's per_item over the project's:\n%+v", got)
+	if got.Limits[KeyPerItem] != (Limit{Tokens: 100_000, At: k}) || got.Limits[KeyPerRun] != (Limit{Tokens: 300_000, At: k}) ||
+		got.Limits[KeySkeinOverhead] != want.Limits[KeySkeinOverhead] || got.WarnAt != 90 {
+		t.Errorf("a kind's budgets over the project's:\n%+v", got)
 	}
 	if got := ResolveBudgets(project, BudgetsTable{}); !reflect.DeepEqual(got, want) {
 		t.Errorf("a kind with no budget keeps the project's:\n%+v", got)
 	}
 
-	stop, finds, err := Budgets(Project, "skein.toml", []byte("[budgets]\nper_run = { tokens = 10, mode = \"stop\" }\n"))
-	if err != nil || len(finds) != 0 || stop[KeyPerRun].Mode != "stop" || stop[KeyPerRun].ModeAt.Line != 2 {
-		t.Errorf("a mode the domain judges is kept as written: %+v %v %v", stop, finds, err)
-	}
-	_, finds, err = Budgets(Project, "skein.toml", []byte("[budgets]\nper_runn = { tokens = 10 }\nper_item = { tokens = 0 }\n"))
+	_, finds, err = Budgets(Project, "skein.toml", []byte("[budgets]\nper_runn = { tokens = 10 }\nper_item = { tokens = 0 }\nper_run = { tokens = 10, mode = \"refuse\" }\nwarn_at = 120\n"))
 	wantFinds := []Finding{
-		{At: p(2), Key: "per_runn", Text: "budgets holds no key per_runn; its keys are skein_overhead, per_run, per_item. Did you mean per_run?"},
+		{At: p(2), Key: "per_runn", Text: "budgets holds no key per_runn; its keys are skein_overhead, per_run, per_item, warn_at. Did you mean per_run?"},
 		{At: p(3), Key: KeyPerItem, Text: "budgets.per_item: tokens is a count, 1 or more"},
+		{At: p(4), Key: KeyPerRun, Text: "budgets.per_run: " + NoMode},
+		{At: p(5), Key: KeyWarnAt, Text: "budgets.warn_at: warn_at is a percent of a budget, 1 to 100, such as 80"},
 	}
 	if err != nil || !reflect.DeepEqual(finds, wantFinds) {
 		t.Errorf("findings:\n%v\nwant\n%v", finds, wantFinds)
 	}
-	if _, finds, _ := Budgets("kind", "kinds/reviewer.toml", []byte("budget = { per_run = { tokens = 10 } }\n")); len(finds) != 1 {
-		t.Errorf("a kind sets per_item only: %v", finds)
+	if _, finds, _ := Budgets("kind", "kinds/reviewer.toml", []byte("budget = { warn_at = 50 }\n")); len(finds) != 1 {
+		t.Errorf("a kind sets per_run and per_item only: %v", finds)
 	}
 }

@@ -1,0 +1,114 @@
+package usage
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/budget"
+	"github.com/birdtable/skein/internal/facts/roster/read"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// roster is acme's: a hub and a builder.
+const roster = `project  = "acme"
+skein    = "0.1"
+launcher = "tmux"
+cap      = 4
+
+[agents]
+hub       = { kind = "orchestrator", repo = "acme/hq" }
+builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
+`
+
+// tree is the roster files given, loaded as config loads them.
+func tree(t *testing.T, files map[string]string) (*config.Tree, error) {
+	t.Helper()
+	root := isolate.TempDir(t)
+	for name, body := range files {
+		p := filepath.Join(root, "roster", name)
+		if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return config.Load(config.Paths{Roster: filepath.Join(root, "roster", "skein.toml"), Machine: filepath.Join(root, "machine.toml")})
+}
+
+func mustTree(t *testing.T, files map[string]string) *config.Tree {
+	t.Helper()
+	tr, err := tree(t, files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return tr
+}
+
+// Each usage setting's default is read from the one place that defines it: a
+// roster that sets no [budgets] has no per_run and no per_item, none and
+// never 0, and its warn_at is domain/budget's WarnAt, 80. A project's
+// [budgets] is every agent's, a kind file's budget wins for its own agents,
+// and warn_at holds where set.
+//
+// What it costs when this fails: an agent with no budget reads as one spent
+// at 0, or a reviewer kind's small per_run is lost under the project's.
+func TestUsageSettingsDefaults(t *testing.T) {
+	t.Parallel()
+	bare := mustTree(t, map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
+	b, unread := Budgets(bare, "builder")
+	if unread != "" {
+		t.Errorf("a roster with no [budgets] read as unread: %s", unread)
+	}
+	if _, set := b.Limits[read.KeyPerRun]; set {
+		t.Errorf("per_run with no [budgets]: %+v", b)
+	}
+	if _, set := b.Limits[read.KeyPerItem]; set {
+		t.Errorf("per_item with no [budgets]: %+v", b)
+	}
+	if b.WarnAt != 0 || budget.WarnAt != 80 {
+		t.Errorf("warn_at with no [budgets] is domain/budget's WarnAt, 80: %d, %d", b.WarnAt, budget.WarnAt)
+	}
+
+	set := mustTree(t, map[string]string{
+		"skein.toml":            roster + "\n[budgets]\nper_run = { tokens = 2_000_000 }\nper_item = { tokens = 500_000 }\nwarn_at = 90\n",
+		"kinds/builder.toml":    "model = \"opus\"\nbudget = { per_run = { tokens = 300_000 } }\n",
+		"kinds/orchestrator.md": "x\n",
+	})
+	builder, _ := Budgets(set, "builder")
+	hub, _ := Budgets(set, "orchestrator")
+	if builder.Limits[read.KeyPerRun].Tokens != 300_000 || builder.Limits[read.KeyPerItem].Tokens != 500_000 || builder.WarnAt != 90 {
+		t.Errorf("a builder's budgets, its kind's per_run over the project's: %+v", builder)
+	}
+	if hub.Limits[read.KeyPerRun].Tokens != 2_000_000 || hub.WarnAt != 90 {
+		t.Errorf("the hub's budgets, the project's: %+v", hub)
+	}
+}
+
+// A budget's mode is a finding check refuses, naming its line and why: a
+// budget warns and never stops, and stopping is a person's call. A malformed
+// budget in a kind file is one at its line too, and an agent's budgets from
+// such a file are unread, naming it: never none, never a guess.
+//
+// What it costs when this fails: a roster that still says mode = "refuse"
+// believes skein will stop an agent it never stops.
+func TestABudgetsModeIsRefused(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct{ file, body, want string }{
+		{"skein.toml", roster + "\n[budgets]\nper_run = { tokens = 10, mode = \"refuse\" }\n", "skein.toml:11: budgets.per_run: " + read.NoMode},
+		{"kinds/builder.toml", "budget = { per_item = { tokens = 0 } }\n", "kinds/builder.toml:1: budget.per_item: tokens is a count, 1 or more"},
+	} {
+		files := map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
+		files[c.file] = c.body
+		tr := mustTree(t, files)
+		if got := strings.Join(BudgetFindings(tr), "\n"); !strings.Contains(got, c.want) {
+			t.Errorf("%s: %q, want %q", c.file, got, c.want)
+		}
+		if b, unread := Budgets(tr, "builder"); !strings.Contains(unread, c.want) || b.Limits[read.KeyPerRun].Tokens != 0 {
+			t.Errorf("%s: a file with a finding is unread, never a budget: %+v, %q", c.file, b, unread)
+		}
+	}
+}

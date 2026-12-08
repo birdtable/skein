@@ -117,8 +117,11 @@ type Formation struct {
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
 	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
-	RunsWarnPerHour int    `toml:"runs_warn_per_hour"`
-	Phase           *Phase `toml:"phase"`
+	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// Budgets is [budgets], read and checked through facts/roster/read by
+	// config's load: skein's overhead, per_run, per_item and warn_at.
+	Budgets map[string]any `toml:"budgets"`
+	Phase   *Phase         `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
 	// Notify is [notify]: who is told what, by which channel and when.

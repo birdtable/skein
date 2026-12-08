@@ -504,6 +504,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   nothing and holds no credential. Today the key is read and checked, and no start runs
   over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.
+- **Budgets.** `[budgets]` in skein.toml sets a run's tokens (`per_run = { tokens = 2_000_000 }`)
+  and a work item's (`per_item`), and `warn_at`, the percent of a budget at which skein warns
+  (80 when unset). A kind's file may set its own: `budget = { per_run = { tokens = 300_000 } }`.
+  A budget warns and never stops an agent: stopping is yours, so `check` refuses a `mode`. A
+  budget nothing sets is none; one that can't be read is unread, never 0.
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
   origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
