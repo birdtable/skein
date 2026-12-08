@@ -47,8 +47,8 @@ func (c Client) HandNotes(ctx context.Context, project, machine, agent string, i
 		Agent: agent, IDs: ids, At: at})
 }
 
-// DropNotes is spec.InboxRows': ids of agent's notes let go.
-func (c Client) DropNotes(ctx context.Context, project, machine, agent string, ids []string) error {
+// DropNotes is spec.InboxRows': l's notes of agent's inbox let go.
+func (c Client) DropNotes(ctx context.Context, project, machine, agent string, l spec.LetGo) error {
 	return c.write(ctx, spec.EngineInboxDropPath, spec.EngineInboxAsk{Contract: spec.ContractVersion, Project: project, Machine: machine,
-		Agent: agent, IDs: ids})
+		Agent: agent, IDs: l.IDs, At: l.At, Why: l.Why})
 }

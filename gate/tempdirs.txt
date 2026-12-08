@@ -236,7 +236,6 @@
 1 internal/surfaces/cli/root/root_uid_test.go
 1 internal/surfaces/cli/root/runlog_test.go
 5 internal/surfaces/cli/root/wizard_test.go
-4 internal/talk/talk_test.go
 2 internal/tooling/acceptance/access_git_test.go
 2 internal/tooling/acceptance/account_reader_test.go
 8 internal/tooling/acceptance/account_test.go

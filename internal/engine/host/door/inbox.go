@@ -114,5 +114,5 @@ func dropNotes(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
 	if err != nil {
 		return err
 	}
-	return in.DropNotes(ctx, m.Project, m.Machine, m.Agent, m.IDs)
+	return in.DropNotes(ctx, m.Project, m.Machine, m.Agent, spec.LetGo{IDs: m.IDs, At: m.At, Why: m.Why})
 }
