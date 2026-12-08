@@ -339,3 +339,36 @@ func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
 	mu.Unlock()
 	until(t, s, read, "tidy's second worker on call", func() bool { return ran(runs, "tidy") == 2 })
 }
+
+// A fleet's worker that ends at every start runs again after a pause that
+// doubles with each end in the window, and once it has ended Most times
+// in the window it is held, said once, and not run again.
+//
+// What it costs when this fails: a worker that cannot run is started again
+// every ten seconds for as long as the Engine runs, each start a process
+// and a database open, and nobody is told it never stays up.
+func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	runs := filepath.Join(dir, "runs")
+	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
+	s := newSaid()
+	inBackground(t, spec.Workers{
+		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
+		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
+		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
+		Fleets:  func() ([]spec.Fleet, error) { return fleets, nil },
+		Every:   20 * time.Millisecond, Again: 20 * time.Millisecond, Grace: 10 * time.Second, Say: s.say,
+		Most: 4, Window: time.Hour,
+	})
+	until(t, s, nil, "fleet d's worker held", func() bool { return s.has("held: it ended 4 times in 1h0m0s") })
+	for _, pause := range []string{"runs again in 20ms", "runs again in 40ms", "runs again in 80ms"} {
+		if s.count(pause) != 1 {
+			t.Errorf("%q said %d times:\n%s", pause, s.count(pause), s)
+		}
+	}
+	time.Sleep(200 * time.Millisecond) // past the next pause it would have had
+	if s.count("held:") != 1 || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
+		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran(runs, "d"), s)
+	}
+}

@@ -522,7 +522,10 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
   `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
-  writes both into an installed unit.
+  writes both into an installed unit. A fleet's worker that ends is run again by the Engine
+  after `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
+  (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+  Engine's log, until its fleet is handed over again or the Engine starts again.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless

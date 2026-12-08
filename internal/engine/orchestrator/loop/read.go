@@ -52,8 +52,9 @@ type Log interface {
 	// Ending is whether skein asked the agent's last run to stand down, and
 	// whether that run ended by itself.
 	Ending(agent string) (asked, finished bool)
-	// LastRan is when the agent was last started, zero for never.
-	LastRan(agent string) time.Time
+	// Runs is when the agent was last started, zero for never, and when
+	// each of its runs that skein did not end began, for the restart bound.
+	Runs(agent string) plan.Runs
 	// Tickets reads agents' open tickets, as the log names them.
 	Tickets() Tickets
 }
@@ -140,6 +141,7 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	w.Agents = c.Agents
 	w.Pick = h.Pick
 	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
+	w.Sweep.Max, w.Sweep.Window, w.Sweep.Gap = f.RestartBound()
 	c.World = w
 	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
 	c.observeCrash(&c.World, h)
