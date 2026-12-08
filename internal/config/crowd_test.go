@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -73,7 +74,7 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 				files[k] = v
 			}
 			tr := mustTree(t, files)
-			ws := tr.Warnings()
+			ws := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }) // an inert key is named until its release
 			if c.quiet {
 				if len(ws) > 0 {
 					t.Errorf("warned: %v", ws)

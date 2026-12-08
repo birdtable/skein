@@ -7,4 +7,5 @@ run logs  acme/hq:docs/runs  [runs]
   warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
   warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
 --- stderr
+warning: kinds/reviewer.toml:5: ttl is read and nothing acts on it in this version: no throwaway is stopped at its ttl yet
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up

@@ -18,4 +18,4 @@ an instance of reviewer  kind reviewer  config af1b27302ef4
   instructions     machine.md                         machine
                    skein.md                           project
 
-  unset, so Claude's own: resume_max, subagent_model, permission_mode, allow, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, priority, idle_timeout, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+  unset, so Claude's own: resume_max, subagent_model, permission_mode, allow, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, priority, idle_timeout, park_after, idle_notice_after, start_prompt, chrome, cross_session_inbound, message_max

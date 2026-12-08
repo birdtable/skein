@@ -83,7 +83,7 @@ func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 			t.Errorf("%s holds %d lines of keys: the example is meant to be a handful", s.show, n)
 		}
 	}
-	if w := tr.Warnings(); len(w) > 0 {
+	if w := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }); len(w) > 0 { // an inert key is named until its release
 		t.Errorf("the example warns: %v", w)
 	}
 	web := resolve(t, tr, "web-builder")

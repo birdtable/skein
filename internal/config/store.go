@@ -176,18 +176,7 @@ func Diff(old, now Effective) []Change {
 	return out
 }
 
-// Unacted are the keys that are resolved, hashed and shown, and that nothing
-// acts on, each with its register id: a change to one takes nothing.
-// None now: resume_max is read by the start's resume-or-fresh rule.
-var Unacted = map[string]string{keyWakeWindow: "G-534"}
-
-// NothingYet is what a change to an Unacted key takes.
-func NothingYet(field string) string { return "nothing: not acted on (" + Unacted[field] + ")" }
-
 func applies(field string) string {
-	if _, ok := Unacted[field]; ok {
-		return NothingYet(field)
-	}
 	switch field {
 	case keyIdle, keyParkAfter, keyIdleNotice:
 		return NextRound
@@ -265,7 +254,6 @@ func Fields(e Effective) []Field {
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
-		{keyWakeWindow, e.WakeWindow},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},
 		{keyChrome, triText(e.Chrome)},

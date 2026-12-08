@@ -117,7 +117,6 @@ const (
 	keyIdle           = "idle_timeout"
 	keyParkAfter      = "park_after"
 	keyIdleNotice     = "idle_notice_after"
-	keyWakeWindow     = "wake_window"
 	keyResumeMax      = "resume_max"
 	keyContext        = "context"
 	keyContextMax     = "context_max"
@@ -153,6 +152,10 @@ var Inbounds = []string{"accept", "hold", "refuse"}
 // renamed are keys skein once read under another name: the old name is
 // told the new one, not "not a key skein knows".
 var renamed = map[string]string{"inbound": keyInbound}
+
+// keyBudget is a kind's budget = { per_item = ... }: read past, and named
+// by check as inert until its token ceiling is built.
+const keyBudget = "budget"
 
 // MessageWindow is the window message_max counts over.
 const MessageWindow = 10 * time.Minute
@@ -204,9 +207,6 @@ var keys = []key{
 	// before the agent it reports to is told. Unset or never tells
 	// no one: the roster opts in.
 	{name: keyIdleNotice, typ: tString, levels: pka, check: duration},
-	// How long a note to an idle agent may wait for the next one, so several
-	// cost one wake; 0 wakes per note.
-	{name: keyWakeWindow, typ: tString, levels: pka, check: durationOrZero},
 	{name: keyRemote, typ: tBool, levels: pka},
 	{name: keyStartPrompt, typ: tString, levels: pka},
 	// Claude in Chrome: true passes --chrome, false --no-chrome, and unset

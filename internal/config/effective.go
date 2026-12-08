@@ -88,11 +88,8 @@ type Effective struct {
 	// IdleNoticeAfter is how long a lead idles at its prompt before its own
 	// lead is told that its team stands down: "" or never tells no one.
 	IdleNoticeAfter string `json:"idleNoticeAfter,omitempty"`
-	// WakeWindow is how long a note to an idle agent waits for the next, "20s";
-	// "0" wakes per note, "" is the default.
-	WakeWindow    string `json:"wakeAfter,omitempty"`
-	RemoteControl bool   `json:"remoteControl"` // --remote-control=
-	StartPrompt   string `json:"startPrompt,omitempty"`
+	RemoteControl   bool   `json:"remoteControl"` // --remote-control=
+	StartPrompt     string `json:"startPrompt,omitempty"`
 	// Chrome is Claude in Chrome: true --chrome, false --no-chrome, nil
 	// unset, Claude's own default.
 	Chrome *bool `json:"chrome,omitempty"`
@@ -254,7 +251,6 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
-	e.WakeWindow = str(keyWakeWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
 	e.AccountResume, _ = got[keyAccountResume].(bool)

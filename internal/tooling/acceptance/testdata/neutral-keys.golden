@@ -38,7 +38,6 @@ unplaced    addDirs          add_dirs                 yes
 unplaced    accountResume    account_resume           no
 unplaced    priority         priority                 yes
 unplaced    idleNoticeAfter  idle_notice_after        no
-unplaced    wakeAfter        wake_window              no
 unplaced    startPrompt      start_prompt             no
 unplaced    env              env                      no
 unplaced    messageMax       message_max              no

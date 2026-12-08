@@ -1,5 +1,8 @@
 ok  3 agents, 2 teams, 2 kinds, depth 3
 warning: acme.toml: 59 lines of settings, more than 40: each agent's settings belong in kinds/<kind>.toml and agents/<name>.toml; skein check --suggest shows the split
+warning: acme.toml:5: standdown is read and nothing acts on it in this version: no stand-down reads it
+warning: acme.toml:69: ttl is read and nothing acts on it in this version: no throwaway is stopped at its ttl yet
+warning: acme.toml:79: ttl is read and nothing acts on it in this version: no throwaway is stopped at its ttl yet
 warning: acme.toml:45: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
 The split, with every agent's config as it is now. Nothing is written.
 

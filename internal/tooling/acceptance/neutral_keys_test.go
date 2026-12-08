@@ -70,7 +70,6 @@ var neutralKeys = []keyClass{
 	{"accountResume", "account_resume", unplaced},
 	{"priority", "priority", unplaced},
 	{"idleNoticeAfter", "idle_notice_after", unplaced},
-	{"wakeAfter", "wake_window", unplaced},
 	{"startPrompt", "start_prompt", unplaced},
 	{"env", "env", unplaced},
 	{"messageMax", "message_max", unplaced},
