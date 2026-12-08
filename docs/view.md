@@ -13,8 +13,7 @@ skein view
 tailscale serve --bg http://127.0.0.1:7420
 ```
 
-On macOS, `skein setup --apply` takes away the launchd agent that served the page before the
-Engine did, so the Engine can take its address. `?demo=1` shows the page on made-up data.
+`?demo=1` shows the page on made-up data.
 
 <!-- view-screens -->
 <p align="center"><picture>

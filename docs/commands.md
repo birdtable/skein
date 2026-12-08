@@ -50,7 +50,7 @@ under it; a top agent and a person act on anyone.
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
-| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
+| `skein prune` | the agents' folders in skein's state that may go |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein version` | this build |
