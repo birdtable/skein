@@ -243,7 +243,9 @@ After a push to a ready drain, set it back to draft and ready again, or give a l
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
 labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
-run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+run on a ref cancels the one before it, never a drain's, main's or a tag's, and so do `weekly-hunt.yml`'s and
+`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
 share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
