@@ -1452,10 +1452,6 @@ linters:
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/facts/runlog' is not allowed
-      # hook -> facts/spool
-      - path: (^|/)internal/hook/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/facts/spool' is not allowed
       # hook -> machine
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
