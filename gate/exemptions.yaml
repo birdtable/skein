@@ -321,34 +321,6 @@ exemptions:
     exit: internal/tooling/clitest/run_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-tooling-hookbench-main
-    rule: arch.ports.24
-    path: internal/tooling/hookbench/main.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/tooling/hookbench/main.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-hookbench-rss-unix
-    rule: arch.ports.24
-    path: internal/tooling/hookbench/rss_unix.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/tooling/hookbench/rss_unix.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-hookbench-rss-unix-test
-    rule: arch.ports.24
-    path: internal/tooling/hookbench/rss_unix_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/tooling/hookbench/rss_unix_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-hookbench-rss-windows
-    rule: arch.ports.24
-    path: internal/tooling/hookbench/rss_windows.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/tooling/hookbench/rss_windows.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-tooling-isolate-program
     rule: arch.ports.24
     path: internal/tooling/isolate/program.go
