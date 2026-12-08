@@ -113,7 +113,7 @@ func TestHelperRun(t *testing.T) {
 		os.Exit(0) //nolint:revive // helper-child: this test binary runs itself as the child
 	case "quiet", "stubborn-quiet": // the command: runs until its tree is ended, saying nothing
 		if mode == "stubborn-quiet" {
-			signal.Ignore(syscall.SIGTERM)
+			signal.Ignore(syscall.SIGTERM) //nolint:forbidigo // helper-child: a command that ignores the terminate, which the stop's kill after StopWait is for
 		}
 		// ready once its signals are as they will stay, so a stop never races the Ignore
 		if err := os.WriteFile(commandReady(), nil, 0o600); err != nil {
