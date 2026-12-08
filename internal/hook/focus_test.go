@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/talk"
 )
 
@@ -45,7 +46,7 @@ func TestATypedFocusIsRecordedAsTheTurnAndAnsweredOnce(t *testing.T) {
 		if code := x.run("UserPromptExpansion", "", typed(c.line)); code != 0 || said(t, x.out.String()) != c.want {
 			t.Errorf("%s on expansion: exit %d, printed %q, want %q", c.line, code, x.out.String(), c.want)
 		}
-		if len(x.events) != 2 || x.events[0].Kind != spool.TurnStart || x.events[0].Str("head") != c.line {
+		if len(x.events) != 2 || x.events[0].Kind != spec.SpoolTurnStart || x.events[0].Str("head") != c.line {
 			t.Errorf("%s: recorded %+v", c.line, x.events)
 		}
 	}

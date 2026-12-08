@@ -12,39 +12,27 @@ import (
 // sendWait is how long one event may take to reach events.
 const sendWait = 250 * time.Millisecond
 
-// Keep holds e as an event with no row yet, as its row will hold it, for
-// skein-engine to take in (facts/unsent). An event of no project has no rows,
-// and is not held.
-func Keep(d paths.Dirs, e Event) error {
-	held, err := Held(e)
-	if err != nil {
-		return err
-	}
-	_, err = unsent.Hold(d.State, held)
-	return err
-}
-
-// Send gives e to events, and holds it as unsent from before the send until
-// its row is written, so a lost send, or no events to send to, leaves it for
-// skein-engine. A send that fails is not an error. A forge call is a count
-// that may be lost, and is not held.
+// Send gives e to events as its row, its data too large for a row as
+// content, and holds it as unsent, data whole, only when the send fails or
+// there are no events to send to, for skein-engine to take in. A send that
+// fails is not an error. A forge call is a count that may be lost, and is
+// not held.
 func Send(ctx context.Context, events spec.EngineEvents, d paths.Dirs, e Event) error {
-	held, err := Held(e)
+	e = unsent.Filled(e)
+	row, payload, err := unsent.Content(e)
 	if err != nil {
 		return err
 	}
-	sent, kept := func() {}, error(nil)
-	if held.Kind != ForgeCall {
-		sent, kept = unsent.Hold(d.State, held)
+	if events != nil {
+		ctx, cancel := context.WithTimeout(ctx, sendWait)
+		defer cancel()
+		if events.PutEvent(ctx, row, payload) == nil {
+			return nil
+		}
 	}
-	if events == nil {
-		return kept
-	}
-	ctx, cancel := context.WithTimeout(ctx, sendWait)
-	defer cancel()
-	if events.PutEvent(ctx, held, nil) == nil {
-		sent()
+	if e.Kind == ForgeCall {
 		return nil
 	}
-	return kept
+	_, err = unsent.Hold(d.State, e)
+	return err
 }
