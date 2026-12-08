@@ -3,3 +3,8 @@ dialogs: a start that avoids or reports the account dialog
 stall: the Orchestrator's sweep, which restarts a stalled agent or names it to its lead
 send: send delivering a queued note with no second command
 notices: the notice exceptions, so only a configured exception reaches a person
+heavy slot: a heavy-slot holder gone quiet shown as stalled and named to its lead
+budget: the lead told once, through its inbox, at 80% of an item's budget
+repeat notice: a notice sent once per episode, never again while the agent works
+context: a lead warned before an agent's context reaches its limit
+store: the store keeping rows and files only for machine.toml's keep_days
