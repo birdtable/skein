@@ -22,7 +22,10 @@ type holdingDoor struct{ *fakeDoor }
 func (h holdingDoor) Applied(ctx context.Context, id string, wait time.Duration) (spec.EngineApplied, bool, error) {
 	a, done, err := h.fakeDoor.Applied(ctx, id, wait)
 	if err == nil && !done {
-		time.Sleep(wait)
+		select {
+		case <-time.After(wait):
+		case <-ctx.Done():
+		}
 	}
 	return a, done, err
 }
@@ -64,7 +67,7 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 	sig := make(chan os.Signal, 1)
 	signal.Notify(sig, os.Interrupt)
 	signal.Stop(sig)
-	for _, tc := range []struct {
+	for _, tc := range []struct { //nolint:paralleltest // serial: each case swaps EngineDoor
 		name, roster, says string
 		door               *fakeDoor
 		wait, within       time.Duration
