@@ -254,8 +254,8 @@ func TestIDsSortByTime(t *testing.T) {
 	}
 }
 
-// Parse never panics, what it accepts encodes again, and a blob it reads
-// has a size a blob could have.
+// Parse never panics, what it accepts encodes again, and it accepts no
+// line that names content.
 func FuzzParse(f *testing.F) {
 	f.Add([]byte(`{"v":1,"id":"x","ts":"2026-10-21T08:14:03Z","project":"acme","kind":"tool.before","src":"hook","data":{"tool":"Bash"}}`))
 	f.Add([]byte(`{"v":2}`))
@@ -268,8 +268,8 @@ func FuzzParse(f *testing.F) {
 		if err != nil {
 			return
 		}
-		if (e.DataBlob != "") != (e.DataBytes > 0) || e.DataBytes < 0 || e.DataBytes > MaxBlob {
-			t.Errorf("Parse read a blob of %d bytes under %q", e.DataBytes, e.DataBlob)
+		if e.DataBlob != "" || e.DataBytes != 0 {
+			t.Errorf("Parse read a line naming content of %d bytes under %q", e.DataBytes, e.DataBlob)
 		}
 		if _, err := Encode(e); err != nil && !strings.Contains(err.Error(), "does not fit") {
 			t.Errorf("a parsed event does not encode: %v", err)

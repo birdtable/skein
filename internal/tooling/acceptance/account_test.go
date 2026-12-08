@@ -29,7 +29,7 @@ func twoHomes(t *testing.T) (root, office string, env map[string]string, run fun
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	body := "[accounts]\nhomes = [{ label = \"office\", dir = \"" + office + "\", account = \"1\" }, { label = \"spare\", dir = \"" + spare + "\" }]\n\n[guards]\naccount = false\n"
-	if err := os.WriteFile(mt, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(mt, enginetest.Machine(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -200,7 +200,7 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = clitest.SignedIn(t, t.TempDir())
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
-	if err := os.WriteFile(mt, []byte("[guards]\naccount = true\n"), 0o600); err != nil {
+	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "limit, until") {

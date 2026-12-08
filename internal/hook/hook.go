@@ -5,7 +5,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/brief"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -38,7 +37,7 @@ func run(runtime, event, guard string, d Deps) (code int) {
 	if line := d.Env.Mismatch(); line != "" && d.Env.Skein() {
 		// A hook that only records fails open (R9): the event is dropped for
 		// a line doctor reads, and the exit is 0. A closed guard refuses.
-		d.record(in, spool.ContractMismatch, map[string]any{"line": line, "brief": d.Env.Contract, "binary": strconv.Itoa(brief.Contract), "event": event})
+		d.record(in, spec.SpoolContractMismatch, map[string]any{"line": line, "brief": d.Env.Contract, "binary": strconv.Itoa(brief.Contract), "event": event})
 		if guard != "" {
 			return refuse(d, line)
 		}
@@ -136,6 +135,6 @@ func clearOutput(in spec.Event, d Deps) {
 		return
 	}
 	if err := d.reply(EvPostToolUse, r); err != nil {
-		d.record(in, spool.GuardUnread, map[string]any{keyReason: "the output was not cleared: " + err.Error(), keyTool: in.Tool})
+		d.record(in, spec.SpoolGuardUnread, map[string]any{keyReason: "the output was not cleared: " + err.Error(), keyTool: in.Tool})
 	}
 }
