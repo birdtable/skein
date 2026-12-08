@@ -39,6 +39,9 @@ type Watcher struct {
 	Round    func(ctx context.Context, why string) (Plan, error)
 	Triggers []Trigger
 	Floor    time.Duration
+	// Every, when set, is the floor read again before each wait: the
+	// roster's [sweep] every, which a person may change while it runs.
+	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
 	// round a trigger starts (Gap, the const); the floor and a held
 	// start's lift time are not held back by it.
@@ -73,6 +76,11 @@ func (w *Watcher) Run(ctx context.Context) error {
 		var lift <-chan time.Time
 		if next := p.Next(); next != nil {
 			lift = time.After(max(time.Until(*next), time.Second))
+		}
+		if w.Every != nil {
+			if d := w.Every(); d > 0 {
+				floor = d
+			}
 		}
 		select {
 		case <-ctx.Done():

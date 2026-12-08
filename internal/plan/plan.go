@@ -281,6 +281,10 @@ type Observed struct {
 	// last SessionStart was a /clear, which minted a new session.
 	Ended   string
 	Cleared bool
+	// Live is the work an on-demand agent that is down still holds, in
+	// words: its open ticket, or what its folder holds unsaved. "" is none,
+	// or none read, which restarts nothing (R5).
+	Live string
 	// Holding are the live processes whose session records name Session,
 	// the agent's own (OwnPID, its binding's) among them: more than one is
 	// a hand-run resume of its conversation (#315). HoldersUnread is why
@@ -331,6 +335,10 @@ type World struct {
 	// BootUnread says why: the plan then reads no process as a crash (R9).
 	Boot       time.Time
 	BootUnread string
+	// Sweep is the roster's [sweep] restart: whether a round starts again
+	// an on-demand agent that went down with live work, and the least time
+	// since its last start before it does.
+	Sweep Sweep
 	// Context is the context size at agent's last reply, in tokens, asked
 	// only of an agent about to resume: nil, or false for one that can't be
 	// read, never reads it past resume_max (R5).
@@ -708,6 +716,10 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		act.Then, act.Reason = restart(w, a, o)
 		act.Reason = fmt.Sprintf("the host rebooted at %s after its last start at %s, with no end recorded: a crash, not an exit; %s",
 			w.Boot.UTC().Format("15:04Z"), o.RanAt.UTC().Format("15:04Z"), act.Reason)
+	case o.Dead && !o.Closed && a.OnDemand && revives(w, a, o, now):
+		act.Do = Restart
+		act.Then, act.Reason = restart(w, a, o)
+		act.Reason = "on-demand, down with live work (" + o.Live + "): [sweep] restart; " + act.Reason
 	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
 		// Closed once, and the launcher still lists it: a second close
 		// ends nothing and writes a line every round (#417).
@@ -732,6 +744,8 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	case a.OnDemand && a.Held > 0:
 		act.Do, act.Reason = woken(w, a, o)
 		act.Dispatch = true
+	case a.OnDemand && revives(w, a, o, now):
+		act.Do, act.Reason = comes(w, a, o, "on-demand, down with live work ("+o.Live+"): [sweep] restart")
 	case a.OnDemand && a.HeldUnread != "":
 		act.Do, act.Reason = Leave, "on-demand; its inbox is unread, so nothing wakes it: "+a.HeldUnread
 	case a.OnDemand && a.Asleep:
@@ -753,6 +767,26 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		act.Reason += "; " + a.Stopped
 	}
 	return act, true
+}
+
+// A Sweep is the roster's [sweep] restart, as the plan reads it.
+type Sweep struct {
+	Restart bool
+	After   time.Duration
+}
+
+// revives is whether a down on-demand agent starts again for the work it
+// still holds: it went down by a crash or an exit of its own, not by a stop,
+// a park or a stand-down a person or a lead asked since its last start, and
+// not so soon after that start that it would start every round.
+func revives(w World, a Agent, o Observed, now time.Time) bool {
+	if !w.Sweep.Restart || o.Live == "" || a.Instance || a.Adopted || a.Asleep || a.Parked || a.Stopped != "" {
+		return false
+	}
+	if o.Ended == EndedAsked {
+		return false
+	}
+	return o.RanAt.IsZero() || now.Sub(o.RanAt) >= w.Sweep.After
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.
