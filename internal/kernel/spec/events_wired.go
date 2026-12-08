@@ -16,7 +16,7 @@ var (
 // RegisterEvents wires at as the build's spool, the one under a state
 // folder, and returns a function that puts back what was wired before, for
 // a test's cleanup. The Orchestrator reads the spool through it and imports
-// no facts/spool (D1).
+// no facts/event (D1).
 func RegisterEvents(at func(state string) EventSource) (restore func()) {
 	eventsMu.Lock()
 	defer eventsMu.Unlock()
@@ -44,7 +44,7 @@ func WiredEvents(state string) (EventSource, error) {
 // a state folder, given to the engine's events where they are not nil, and
 // returns a function that puts back what was wired
 // before, for a test's cleanup. The Orchestrator's watch step records each
-// notice through it and imports no facts/spool (D1).
+// notice through it and imports no facts/event (D1).
 func RegisterSpoolAppend(appendTo func(ctx context.Context, state string, events EngineEvents, e SpoolEvent) error) (restore func()) {
 	eventsMu.Lock()
 	defer eventsMu.Unlock()

@@ -15,14 +15,14 @@ import (
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // machineRecord is the recorder's events on their way to the
 // engine; main flushes it as the program ends.
-var machineRecord = &spool.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
+var machineRecord = &event.Batch{} //nolint:gochecknoglobals // as recorder: this file wires it
 
 // hookWait is the longest a hook waits for the Engine's event rows.
 const hookWait = 100 * time.Millisecond
@@ -32,8 +32,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// wire_gitread.go reads its home (#3455).
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
-	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
-	spool.Register()
+	recorder.Append = onApply(func(e event.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
+	event.Register()
 	spec.RegisterEvents(events) // reads of the Engine's rows
 }
 
@@ -49,8 +49,8 @@ func events(state string) spec.EventSource {
 
 // onApply is write, where the run that is going is applied (the session's DryRun is
 // false only after --apply) or is the hook, and nothing elsewhere.
-func onApply(write func(spool.Event) error) func(spool.Event) error {
-	return func(e spool.Event) error {
+func onApply(write func(event.Event) error) func(event.Event) error {
+	return func(e event.Event) error {
 		if cmd.Console().DryRun() && !isHook(os.Args[1:]) {
 			return nil
 		}

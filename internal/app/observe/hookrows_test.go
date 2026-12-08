@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -41,12 +41,12 @@ func TestTheRowsSayEachSessionsAndEachAgentsLastHookEvent(t *testing.T) {
 		at   time.Time
 		want string
 	}{
-		{"an older row", held.Add(-time.Minute), spool.TurnStart},
-		{"a tie", held, spool.TurnStart},
-		{"a tie but for microseconds", held.Add(300 * time.Microsecond), spool.TurnStart},
-		{"a later row", held.Add(time.Second), spool.TurnEnd},
+		{"an older row", held.Add(-time.Minute), event.TurnStart},
+		{"a tie", held, event.TurnStart},
+		{"a tie but for microseconds", held.Add(300 * time.Microsecond), event.TurnStart},
+		{"a later row", held.Add(time.Second), event.TurnEnd},
 	} {
-		rows = []spec.LastHook{row("s1", "hub", spool.TurnStart, held), row("s1", "hub", spool.TurnEnd, c.at)}
+		rows = []spec.LastHook{row("s1", "hub", event.TurnStart, held), row("s1", "hub", event.TurnEnd, c.at)}
 		got, err := RowHooks(ctx, read, since, []string{"s1"})
 		if err != nil || got["s1"] == nil || got["s1"].Kind != c.want || len(asked) != 1 {
 			t.Errorf("%s: %+v %v (asked %v), want %s", c.name, got["s1"], err, asked, c.want)
@@ -54,7 +54,7 @@ func TestTheRowsSayEachSessionsAndEachAgentsLastHookEvent(t *testing.T) {
 	}
 
 	at := day.Add(7 * time.Minute)
-	rows = []spec.LastHook{row("s2", "hub", spool.TurnEnd, day.Add(6*time.Minute)), row("x", "stranger", spool.TurnEnd, day.Add(6*time.Minute))}
+	rows = []spec.LastHook{row("s2", "hub", event.TurnEnd, day.Add(6*time.Minute)), row("x", "stranger", event.TurnEnd, day.Add(6*time.Minute))}
 	past, err := RowHooksAt(ctx, read, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
 	if err != nil || len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
 		t.Errorf("a past moment: %+v %v, rows asked up to %s", past, err, upTo)

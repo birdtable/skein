@@ -8,7 +8,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -29,7 +29,7 @@ func (inboxAt) Wake(Env, spec.Event) (string, error) { return "", nil }
 type start struct {
 	d        Deps
 	bindings []bound.Binding
-	events   []spool.Event
+	events   []event.Event
 }
 
 func newStart(agent string) *start {
@@ -40,7 +40,7 @@ func newStart(agent string) *start {
 		Load:     func(string) (*Project, error) { return &Project{Tree: &config.Tree{}}, nil },
 		Brief:    func(_ context.Context, _ *Project, agent string) string { return "you are          " + agent },
 		Watchers: []Watcher{inboxAt{path: "/state/agents/" + agent + "/inbox.jsonl"}},
-		Record:   func(_ paths.Dirs, e spool.Event) error { s.events = append(s.events, e); return nil },
+		Record:   func(_ paths.Dirs, e event.Event) error { s.events = append(s.events, e); return nil },
 		Bind:     func(_ paths.Dirs, b bound.Binding) error { s.bindings = append(s.bindings, b); return nil },
 	}
 	return s
@@ -77,7 +77,7 @@ func startBindsRecordsAndBriefs(t *testing.T) {
 	if len(s.bindings) != 1 || s.bindings[0].Config != "3f2a9c1d0e4b" || s.bindings[0].SessionID != "s1" {
 		t.Errorf("%+v", s.bindings)
 	}
-	if len(s.events) != 1 || s.events[0].Kind != spool.SessionStart || s.events[0].Str("config") != "3f2a9c1d0e4b" || s.events[0].Str("model") != "sonnet" {
+	if len(s.events) != 1 || s.events[0].Kind != event.SessionStart || s.events[0].Str("config") != "3f2a9c1d0e4b" || s.events[0].Str("model") != "sonnet" {
 		t.Errorf("%+v", s.events)
 	}
 	if r.Brief != "you are          builder-2" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/inbox.jsonl" {
@@ -179,7 +179,7 @@ func TestAnUnreadableProjectStillWatchesTheInbox(t *testing.T) {
 	if briefed || r.Brief != "" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/inbox.jsonl" {
 		t.Errorf("briefed %v: %+v", briefed, r)
 	}
-	if len(s.events) != 1 || s.events[0].Kind != spool.SessionStart {
+	if len(s.events) != 1 || s.events[0].Kind != event.SessionStart {
 		t.Errorf("the start was not recorded: %+v", s.events)
 	}
 }

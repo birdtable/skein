@@ -32,7 +32,7 @@ func unknownToPolicy() map[string]string {
 		"internal/adapters/anchor": "the record", "internal/app/edges": "the record",
 		"internal/app/jobtake": "the record", "internal/app/runrecord": "the record",
 		"internal/engine/store": "the record", "internal/facts/clirun": "the record",
-		"internal/facts/ledger": "the record", "internal/facts/spool": "the record",
+		"internal/facts/ledger": "the record", "internal/facts/event": "the record",
 		"internal/tooling/acceptance/noloss": "the record",
 		"internal/tooling/differential":      "the record", "schema": "the record",
 

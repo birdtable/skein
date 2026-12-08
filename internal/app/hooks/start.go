@@ -5,7 +5,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,7 +25,7 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	if perr == nil && p.Tree.Machine.Awake() && d.Awake != nil && d.Env.PID > 0 {
 		data["awake"] = d.Awake(d.Env.PID)
 	}
-	_ = RecordKind(ctx, ev, spool.SessionStart, data, d) //nolint:errcheck // fails open
+	_ = RecordKind(ctx, ev, event.SessionStart, data, d) //nolint:errcheck // fails open
 	var r spec.Reply
 	if perr == nil && d.Brief != nil {
 		r.Brief = d.Brief(ctx, p, d.Env.Agent)

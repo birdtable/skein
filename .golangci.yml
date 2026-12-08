@@ -1408,10 +1408,10 @@ linters:
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/facts/runlog' is not allowed
-      # cli/cmd -> facts/spool
+      # cli/cmd -> facts/event
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
-        text: github\.com/birdtable/skein/internal/facts/spool' is not allowed
+        text: github\.com/birdtable/skein/internal/facts/event' is not allowed
       # cli/cmd -> machine
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]

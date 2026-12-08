@@ -12,7 +12,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -110,13 +110,13 @@ func TestDoctorNamesAnUntrustedAgentFolder(t *testing.T) {
 func TestDoctorNamesAContractMismatchPerAgentWithItsFix(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	at := time.Now().Add(-time.Hour).UTC()
-	for _, e := range []spool.Event{
+	for _, e := range []event.Event{
 		{Agent: "hub", Data: map[string]any{"brief": "1", "binary": "2"}, TS: at.Add(-time.Minute)},
 		{Agent: "hub", Data: map[string]any{"brief": "1", "binary": "3"}, TS: at}, // the latest wins
 		{Agent: "builder", Data: map[string]any{"brief": "3", "binary": "2"}, TS: at},
 	} {
-		e.Project, e.Kind, e.Src = "acme", spool.ContractMismatch, "hook"
-		if err := spool.Append(envDirs(t), e); err != nil {
+		e.Project, e.Kind, e.Src = "acme", event.ContractMismatch, "hook"
+		if err := book.Append(envDirs(t), e); err != nil {
 			t.Fatal(err)
 		}
 	}

@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/notice/fake"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -16,8 +16,8 @@ import (
 // or a refused second row read as a failure, and a person told twice.
 func TestWrapNotices(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
-	var got []spool.Event
-	rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+	var got []event.Event
+	rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 	w, err := WrapNotices(fake.New(), rec, EngineDoorLink())
 	if err != nil {
 		t.Fatal(err)

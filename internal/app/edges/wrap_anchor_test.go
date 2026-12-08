@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -28,8 +28,8 @@ func TestWrapAnchor(t *testing.T) { //nolint:paralleltest // serial: it takes th
 	head := spec.Head{Seq: 3, Hash: "ab"}
 	link := Link{Adapter: "anchor/tsa", Direction: "out, network", Protocol: "RFC 3161 over HTTP", R9: "open"}
 	for _, want := range []error{nil, boom} {
-		var got []spool.Event
-		rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+		var got []event.Event
+		rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 		build := func() (spec.Anchor, error) { return stubAnchor{err: want}, nil }
 		w, err := WrapAnchor(build, rec, link, "https://tsa.example.com/stamp")
 		if err != nil {

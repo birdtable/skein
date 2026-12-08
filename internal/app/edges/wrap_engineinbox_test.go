@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -47,7 +47,7 @@ func (f *inboxRows) DropNotes(context.Context, string, string, string, []string)
 func TestTheInboxWrapperCarriesEachCallAndRecordsAReadOnlyWhereItFails(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	events := 0
-	rec := &Recorder{Project: "acme", Append: func(spool.Event) error { events++; return nil }}
+	rec := &Recorder{Project: "acme", Append: func(event.Event) error { events++; return nil }}
 	ctx := context.Background()
 	inner := &inboxRows{}
 	in, err := WrapInboxRows(inner, rec, EngineDoorLink())

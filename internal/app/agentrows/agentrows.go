@@ -15,7 +15,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -136,4 +136,4 @@ func New(rows spec.EngineRows, project string) *Sender {
 
 // Machine is the name this machine's rows and given copies go under, the
 // one its ledger chain has.
-func Machine() string { return spool.LocalMachine() }
+func Machine() string { return event.LocalMachine() }

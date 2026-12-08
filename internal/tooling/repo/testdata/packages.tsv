@@ -156,12 +156,12 @@ internal/facts/binding	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
 internal/facts/configrecord/legacy	ORCH-1
+internal/facts/event	HOST-9
 internal/facts/inbox	HOST-8
 internal/facts/ledger	HOST-9
 internal/facts/roster/read	ORCH-1
 internal/facts/roster/read/fuzz	ORCH-1
 internal/facts/runlog	HOST-11
-internal/facts/spool	HOST-9
 internal/facts/unsent	HOST-9
 internal/formation	ORCH-1
 internal/hook	HOOK-1
@@ -224,6 +224,7 @@ internal/tooling/acceptance/noloss	tooling
 internal/tooling/ask	tooling
 internal/tooling/clitest	tooling
 internal/tooling/differential	tooling
+internal/tooling/eventbook	tooling
 internal/tooling/firstcall	tooling
 internal/tooling/fixtures	tooling
 internal/tooling/gate	tooling

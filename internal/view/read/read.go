@@ -26,7 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -190,7 +190,7 @@ func Default(d paths.Dirs) (Config, error) {
 		}
 		open := func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }
 		f := factfeed.New(context.Background(), factfeed.Options{Rows: FactRows(d.State), Fleets: fleetsOf(open, time.Now), //nolint:forbidigo // the view's store outlives every answer
-			Resolve: owners.Resolve, Machine: spool.LocalMachine(),
+			Resolve: owners.Resolve, Machine: event.LocalMachine(),
 			Read: spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}})
 		store, sweep = f, f.Sweep
 	}

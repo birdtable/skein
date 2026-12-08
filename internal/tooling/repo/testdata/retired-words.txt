@@ -133,8 +133,6 @@ internal/engine/orchestrator/loop/crew.go	the watch	1
 internal/engine/orchestrator/loop/stop.go	the watch	1
 internal/facts/inbox/inbox.go	the watch	1
 internal/facts/ledger/words.go	the watch	1
-internal/facts/spool/spool.go	the watch	2
-internal/facts/spool/spool_test.go	the watch	1
 internal/hook/brief_test.go	the watch	1
 internal/hook/focus.go	the watch	1
 internal/hook/held_test.go	the watch	2

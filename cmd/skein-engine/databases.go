@@ -14,8 +14,8 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -115,7 +115,7 @@ func writeGap(ctx context.Context, path, project string, taken time.Time) (err e
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	head, err := db.Head(ctx, machine)
 	if err != nil {
 		return err

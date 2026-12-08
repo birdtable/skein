@@ -8,11 +8,11 @@ package main
 import (
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
-	inbox.Use(inbox.Rows{Open: inboxRows, Machine: spool.LocalMachine, Now: time.Now})
+	inbox.Use(inbox.Rows{Open: inboxRows, Machine: event.LocalMachine, Now: time.Now})
 	inbox.Register()
 }

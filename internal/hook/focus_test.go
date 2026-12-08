@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/talk"
 )
@@ -167,7 +166,7 @@ func TestAFocusIsReadFromTheExpansionByItsQualifiedNameOnly(t *testing.T) {
 func TestAHeldNoteIsDeliveredOnceTheOperatorUnfocuses(t *testing.T) {
 	x := newFixture(t, "shop-lead", "building")
 	x.d.Now = time.Now
-	x.d.Record = spool.Append
+	x.d.Record = book.Append
 	path, _ := inbox.Path(x.d.Dirs, "acme", "shop-lead")
 	payload := `{"hook_event_name":"FileChanged","file_path":` + quote(path) + `,"event":"change"}`
 

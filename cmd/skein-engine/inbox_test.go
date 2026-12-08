@@ -10,8 +10,8 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -37,7 +37,7 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	if _, err := c.Own(ctx, "acme", file); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
-	machine, at := spool.LocalMachine(), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	machine, at := event.LocalMachine(), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	if err := c.PutAgentState(ctx, spec.AgentState{Project: "acme", Agent: "builder-2", Machine: machine, State: spec.AgentRunning,
 		Session: "s-1", Launcher: "tmux", Since: at, Seen: at}); err != nil {
 		t.Fatalf("builder-2's row: %v", err)
@@ -90,5 +90,5 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 // given.
 func tableInbox() inbox.Rows {
 	return inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
-		Machine: spool.LocalMachine, Now: time.Now}
+		Machine: event.LocalMachine, Now: time.Now}
 }

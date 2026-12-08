@@ -39,6 +39,7 @@ domain      internal/standdown
 kernel      internal/kernel/...
 tooling     internal/tooling/ask
 tooling     internal/tooling/clitest
+tooling     internal/tooling/eventbook
 tooling     internal/tooling/firstcall
 tooling     internal/tooling/fixtures
 tooling     internal/tooling/golive/...
