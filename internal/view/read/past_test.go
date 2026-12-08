@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -92,9 +93,9 @@ func pastRows(string) observe.HookRows {
 //
 // What it costs when this fails: the view keeps a second copy of the state
 // rules, which drifts from status's, or a view wired without them guesses.
-func TestAPastStateIsTheHandedRulesWord(t *testing.T) {
+func TestAPastStateIsTheHandedRulesWord(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets XDG_STATE_HOME
 	cfg := readtest.Config(t)
-	cfg.Dirs.State = t.TempDir()
+	cfg.Dirs.State = isolate.TempDir(t)
 	cfg.LastHooks = pastRows
 	for name, c := range map[string]struct {
 		rules      contract.Rules

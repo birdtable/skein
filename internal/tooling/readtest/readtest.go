@@ -8,7 +8,6 @@ package readtest
 import (
 	"context"
 	"errors"
-	statetable "github.com/birdtable/skein/internal/domain/state"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -23,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	statetable "github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"

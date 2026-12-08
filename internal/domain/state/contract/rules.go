@@ -54,6 +54,8 @@ type Rules interface {
 	Others(hs []Holder, pid int, ownGone bool) []Holder
 }
 
+var _ Rules = FakeRules{}
+
 // FakeRules answers what it is set to.
 type FakeRules struct {
 	Said    Derived

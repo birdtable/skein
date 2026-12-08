@@ -244,7 +244,7 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 }
 
 // needWords are each need as the list says it.
-var needWords = map[contract.Need]string{
+var needWords = map[contract.Need]string{ //nolint:gochecknoglobals // a table, read only
 	contract.NeedPermission: "waiting on a permission prompt",
 	contract.NeedQuestion:   "waiting on an answer",
 	contract.NeedLogin:      "waiting on a trust or login step",
