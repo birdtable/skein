@@ -22,6 +22,18 @@ type Record struct {
 	// Anchor is where the head of the fleet's chain is sent, and how often;
 	// nil sends it nowhere.
 	Anchor *Anchoring `toml:"anchor" json:"anchor,omitempty"`
+	// KeepDays is how many days the fleet's database keeps a session's
+	// detail; nil leaves it to machine.toml's [store] keep_days.
+	KeepDays *int `toml:"keep_days" json:"keep_days,omitempty"`
+}
+
+// KeepDays is [record] keep_days, and whether the roster sets it: where it
+// does not, machine.toml's [store] keep_days is the fleet's.
+func (f *Formation) KeepDays() (int, bool) {
+	if f == nil || f.Record == nil || f.Record.KeepDays == nil {
+		return 0, false
+	}
+	return *f.Record.KeepDays, true
 }
 
 // A Retention is one class's: after For, a span like 400d or 7y, only Then
@@ -69,6 +81,11 @@ func (f *Formation) checkRecord() []error {
 		}
 		if then := lessThan(name); !slices.Contains(then, r.Then) {
 			bad(key, "retention.%s: then %q does not keep less than %s: one of %s", name, r.Then, name, strings.Join(then, ", "))
+		}
+	}
+	if n := f.Record.KeepDays; n != nil {
+		if err := retain.CheckDays("keep_days", *n); err != nil {
+			bad("record.keep_days", "%v", err)
 		}
 	}
 	f.checkAnchor(bad)

@@ -64,6 +64,7 @@ func TestATableIsCheckedAsItIsRegistered(t *testing.T) {
 		want string
 	}{
 		{Table{Name: "x", Kind: "view", Columns: ok.Columns}, `kind "view"`},
+		{Table{Name: "x", Kind: Fact, Class: "weekly", Columns: ok.Columns}, `class "weekly"`},
 		{Table{Name: "x", Kind: Fact}, "no columns"},
 		{Table{Name: "x", Kind: Fact, Columns: []Column{{Name: "a", Type: Text}, {Name: "a", Type: Text}}}, "named twice"},
 		{Table{Name: "x", Kind: Fact, Columns: []Column{{Name: "a", Type: "uuid"}}}, `type "uuid"`},

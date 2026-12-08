@@ -97,6 +97,11 @@ type Config struct {
 	Engine Engine `toml:"engine"`
 	// Backup is [backup]: where the databases are backed up to.
 	Backup Backup `toml:"backup"`
+	// Store is [store]: how long the databases keep a session's detail, and
+	// how often the Engine sweeps them (store.go).
+	Store Store `toml:"store"`
+	// Inbox is [inbox]: how long a long note's file is kept once delivered.
+	Inbox Inbox `toml:"inbox"`
 }
 
 // Forge is [forge] (#3586). Share is how many calls of the forge's program
@@ -692,6 +697,7 @@ func (c Config) check() error {
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
 	errs = append(errs, c.Backup.check()...)
+	errs = append(errs, c.checkStore()...)
 	if n := c.Notify; n != nil {
 		errs = append(errs, n.check()...)
 	}

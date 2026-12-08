@@ -399,6 +399,35 @@ required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot
 written, and both keys are part of each agent's configuration version. Nothing deletes or
 rewrites content by them yet.
 
+The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is
+kept `keep_days` days, 400 when unset; the facts of a run (sessions, starts, totals,
+decisions, messages, outcomes and the rest) and the ledger are never aged out. A fleet's
+database takes `keep_days` under `[record]` in its `skein.toml`, and otherwise `keep_days`
+under `[store]` in machine.toml:
+
+```
+# skein.toml
+[record]
+keep_days = 400
+
+# machine.toml
+[store]
+keep_days   = 400    # each fleet whose skein.toml sets none
+sweep_every = "24h"  # a duration of 1h or more
+
+[inbox]
+note_keep_days = 7   # a long note's file, after its delivery
+```
+
+`skein-engine` sweeps each owned fleet's database at its start and once every `sweep_every`:
+it deletes the detail older than `keep_days` of each session whose total Claude has written,
+and of none, keeps a row a kept decision or message points at, and writes one ledger line,
+`swept`, per table, with the cut-off, the count, the rows kept for a session with no total yet,
+and the setting and its file's version that set the rule. Then it checkpoints, so the file gives
+the space back. A long note's file goes `note_keep_days` after the last note naming it was
+taken. `check` refuses a `keep_days` or `note_keep_days` under 1 and a `sweep_every` under an
+hour, naming the key.
+
 `anchor` sends the head of this machine's [ledger chain](docs/ledger-chain.md#anchors)
 somewhere skein cannot rewrite it:
 

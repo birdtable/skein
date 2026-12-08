@@ -14,6 +14,7 @@ func TestTheRecordKeysAreRead(t *testing.T) {
 [record]
 classes = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
 retention = { full = { for = "400d", then = "redacted" }, pointer = { for = "7y", then = "nothing" } }
+keep_days = 90
 `))
 	if err != nil {
 		t.Fatal(err)
@@ -23,6 +24,9 @@ retention = { full = { for = "400d", then = "redacted" }, pointer = { for = "7y"
 	}
 	if got := f.Record.Retention["full"]; got != (Retention{For: "400d", Then: "redacted"}) {
 		t.Errorf("retention.full = %+v", got)
+	}
+	if n, set := f.KeepDays(); n != 90 || !set {
+		t.Errorf("keep_days = %d, %v", n, set)
 	}
 	f, err = Parse("skein.toml", []byte(recordBase))
 	if err != nil || f.Record != nil {
@@ -47,6 +51,7 @@ func TestARecordKeySkeinCannotApplyIsRefused(t *testing.T) {
 		{`retention = { full = { for = "1y", then = "full" } }`, `then "full" does not keep less than full`},
 		{`retention = { pointer = { for = "1y", then = "pointer" } }`, `does not keep less than pointer: one of nothing`},
 		{`retention = { full = { for = "1y", then = "digest" } }`, `then "digest" does not keep less`},
+		{`keep_days = 0`, `[record] keep_days is 0`},
 		{`retenton = { full = { for = "1y", then = "nothing" } }`, `record.retenton is not a key skein knows`},
 	} {
 		_, err := Parse("skein.toml", []byte(recordBase+"[record]\n"+c.record+"\n"))
