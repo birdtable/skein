@@ -4,6 +4,7 @@ import (
 	"errors"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -16,13 +17,13 @@ func TestAHeldStartReadsAsQueued(t *testing.T) {
 	t.Parallel()
 	q := &heldfake.Queue{}
 	for _, agent := range []string{"builder-2", "hub"} {
-		if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: "box", Agent: agent,
+		if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: agent,
 			WaitsFor: spec.WaitsForPlace, Reason: "machine cap 1 reached"}); err != nil {
 			t.Fatal(err)
 		}
 	}
 	open := func(string) spec.EngineHostQueue { return q }
-	held := statusread.ReadHeld(t.Context(), true, open, "", "acme", "box")
+	held := statusread.ReadHeld(t.Context(), true, open, "", "acme")
 	for agent, want := range map[string]contract.State{"builder-2": contract.Queued, "hub": contract.Working, "e2e": contract.Exited} {
 		state, why, note := string(contract.Exited), "", "ended"
 		if agent == "hub" {
@@ -33,11 +34,11 @@ func TestAHeldStartReadsAsQueued(t *testing.T) {
 			t.Errorf("%s reads %q %q %q, want %q", agent, state, why, note, want)
 		}
 	}
-	if got := statusread.ReadHeld(t.Context(), false, open, "", "acme", "box"); got.Reasons != nil || got.Unread != "" {
+	if got := statusread.ReadHeld(t.Context(), false, open, "", "acme"); got.Reasons != nil || got.Unread != "" {
 		t.Errorf("a fleet not asked reads %+v", got)
 	}
 	q.Down = errors.New("no socket")
-	if got := statusread.ReadHeld(t.Context(), true, open, "", "acme", "box"); got.Unread == "" {
+	if got := statusread.ReadHeld(t.Context(), true, open, "", "acme"); got.Unread == "" {
 		t.Error("an Engine that does not answer is said nowhere")
 	}
 }

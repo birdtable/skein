@@ -8,9 +8,9 @@ package cmd
 import (
 	"context"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -39,5 +39,5 @@ func sendGiven(ctx context.Context, c *crew, versions *lifecycle.Recorder, copie
 	if err != nil {
 		return err
 	}
-	return copies.PutGiven(ctx, c.Roster.Project, spool.LocalMachine(), spec.Given{Config: rows, Limits: loop.Limits(c.Roster, c.Tree.Machine.Cap, at)})
+	return copies.PutGiven(ctx, c.Roster.Project, agentrows.Machine(), spec.Given{Config: rows, Limits: loop.Limits(c.Roster, c.Tree.Machine.Cap, at)})
 }
