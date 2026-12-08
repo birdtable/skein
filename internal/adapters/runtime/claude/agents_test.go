@@ -13,7 +13,7 @@ import (
 )
 
 // derived is what an entry of the list derives to, with its process alive.
-func derived(l Listed) state.Derived {
+func derived(l Listed) contract.Derived {
 	rd := l.read("")
 	alive := spec.Unread
 	if rd.Err == nil && rd.Record.PID > 0 {

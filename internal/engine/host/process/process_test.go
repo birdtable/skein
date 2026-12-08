@@ -85,7 +85,7 @@ func TestRunListensThenStopsCleanly(t *testing.T) {
 		t.Fatal(err)
 	}
 	var owned spec.EngineFleets
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	if code := ask(t, addr, door.OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":%q}`, c, file), &owned); code != http.StatusOK ||
 		len(owned.Fleets) != 1 || owned.Fleets[0] != (spec.EngineFleet{Name: "acme", File: file, Since: at}) {
 		t.Errorf("own acme: %d %+v", code, owned)

@@ -5,22 +5,22 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"runtime"
 	"slices"
 	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// onMac skips a test of launchd's verbs off macOS: go-proc/service drives
-// the system it runs on, and launchctl is macOS's.
-func onMac(t *testing.T) {
+// drives skips a test of m's verbs or units where go-proc/service drives
+// another manager: it renders and runs the one here alone.
+func drives(t *testing.T, m spec.ServiceManager) {
 	t.Helper()
-	if runtime.GOOS != "darwin" { //nolint:forbidigo // go-proc/service drives the system it runs on, and launchctl is macOS's
-		t.Skip("go-proc/service drives launchctl on macOS only") //nolint:forbidigo // as above
+	if here := manager(); here != m {
+		t.Skipf("go-proc/service drives %q here, not %s", here, m) //nolint:forbidigo // tests.admission.5: a unit of another system is neither rendered nor run here
 	}
 }
 
@@ -49,7 +49,7 @@ func printed(t *testing.T, name string) Host {
 // runs, and up runs it again.
 func TestLaunchctlPrintOfARunningWatchReadsAsRunning(t *testing.T) {
 	t.Parallel()
-	onMac(t)
+	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
 	j, err := printed(t, "launchctl-print-running.txt").State(ctx, "dev.skein.acme")
 	if err != nil || !j.Installed || j.Phase != spec.PhaseRunning || j.PID != 41448 || j.Path != "/Users/you/Library/LaunchAgents/dev.skein.acme.plist" {
@@ -70,7 +70,7 @@ func TestLaunchctlPrintOfARunningWatchReadsAsRunning(t *testing.T) {
 // doctor says nothing while the fleet has no watch.
 func TestLaunchctlPrintOfARefusedSpawnReadsAsCodeSigned(t *testing.T) {
 	t.Parallel()
-	onMac(t)
+	drives(t, spec.ManagerLaunchd)
 	j, err := printed(t, "launchctl-print-refused.txt").State(context.Background(), "dev.skein.acme")
 	if err != nil || !j.Installed || j.Phase != spec.PhaseFailed || j.PID != 0 || j.Reason != "OS_REASON_CODESIGNING" {
 		t.Errorf("refused: %+v %v", j, err)
@@ -86,10 +86,10 @@ func TestLaunchctlPrintOfARefusedSpawnReadsAsCodeSigned(t *testing.T) {
 // What it costs when this fails: the watch is never loaded, a refused one
 // stays down after make install, or down leaves it to come back at login.
 func TestTheWatchIsInstalledRestartedAndRemoved(t *testing.T) {
-	onMac(t)
+	drives(t, spec.ManagerLaunchd)
 	ctx := context.Background()
+	fake := standin.Place(t, t.TempDir(), "launchctl") // built before HOME moves, which the go that builds it reads
 	t.Setenv("HOME", t.TempDir())
-	fake := standin.Place(t, t.TempDir(), "launchctl")
 	dir := t.TempDir()
 	t.Setenv("SKEIN_LAUNCHCTL", fake)
 	t.Setenv("SKEIN_FAKE_LAUNCHCTL_DIR", dir)
@@ -183,5 +183,36 @@ func TestTheRunnerNeverRunsTheMachinesToolInATest(t *testing.T) {
 	calls, _ := os.ReadFile(filepath.Join(dir, "calls.log"))
 	if err != nil || code != 113 || string(calls) != "print gui/501/com.example.skein.acme\n" {
 		t.Errorf("the fake did not run (%d, %v): %q", code, err, calls)
+	}
+}
+
+// A log an older unit left readable by others is made the owner's alone
+// before the install, which go-proc/service otherwise refuses; one already
+// the owner's is left, and a missing one is go-proc/service's to make.
+//
+// What it costs when this fails: the first up --apply --watch after an
+// upgrade refuses the Engine's unit over a log the system wrote at 0644.
+func TestAnOlderUnitsLogIsMadeTheOwnersAlone(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	if err := ownersLog(filepath.Join(dir, "missing.log")); err != nil {
+		t.Errorf("a missing log: %v", err)
+	}
+	for _, c := range []struct {
+		mode, want os.FileMode
+	}{{0o644, 0o600}, {0o600, 0o600}, {0o640, 0o600}, {0o400, 0o400}} {
+		log := filepath.Join(dir, strconv.FormatUint(uint64(c.mode), 8)+".log")
+		if err := os.WriteFile(log, []byte("x\n"), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Chmod(log, c.mode); err != nil {
+			t.Fatal(err)
+		}
+		if err := ownersLog(log); err != nil {
+			t.Errorf("%o: %v", c.mode, err)
+		}
+		if fi, err := os.Stat(log); err != nil || fi.Mode().Perm() != c.want {
+			t.Errorf("%o: the log is %v, want %o (%v)", c.mode, fi.Mode().Perm(), c.want, err)
+		}
 	}
 }

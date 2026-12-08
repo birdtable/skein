@@ -42,7 +42,7 @@ func owned(t *testing.T, addr string) []string {
 		t.Fatal(err)
 	}
 	var m spec.EngineFleets
-	if err := json.Unmarshal(b, &m); err != nil || resp.StatusCode != http.StatusOK || m.Contract != spec.ContractVersion {
+	if err := json.Unmarshal(b, &m); err != nil || resp.StatusCode != http.StatusOK || m.Contract != spec.DoorVersion {
 		t.Fatalf("the fleets: %d %q %v", resp.StatusCode, b, err)
 	}
 	names := make([]string, 0, len(m.Fleets))
@@ -95,7 +95,7 @@ func TestTheEngineListsAFleetUntilItLetsItGo(t *testing.T) {
 		t.Errorf("once it owns acme: %v", got)
 	}
 
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	letGo := fmt.Sprintf(`{"contract":%d,"name":"acme"}`, c)
 	row := fmt.Sprintf(`{"contract":%d,"project":"acme","agent":"builder-2","machine":"box",`+
 		`"state":"running","launcher":"tmux","since":"2026-12-07T06:00:00Z","seen":"2026-12-07T06:00:00Z"}`, c)

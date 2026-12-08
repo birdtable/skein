@@ -1,0 +1,10 @@
+spec.EngineApplied
+contract int
+id string
+actions []spec.EngineAction
+actions[].action string
+actions[].outcome string
+actions[].reason string omitempty
+replan []string omitempty
+declined string omitempty
+code int

@@ -1,0 +1,9 @@
+spec.EngineMessage
+contract int
+project string
+id string
+from string
+to string
+text string
+thread string omitempty
+at time.Time
