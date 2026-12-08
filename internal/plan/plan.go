@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -497,7 +496,7 @@ func atPrompt(o Observed) bool {
 }
 
 // Make is the plan for w: every agent's action, the queue in order.
-func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) Plan {
+func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time) Plan {
 	p := Plan{Schema: Schema, Project: w.Project, Actions: []Action{}}
 	if w.Unread != "" {
 		p.Unread = w.Unread
@@ -509,35 +508,7 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 		byName[a.Name] = a
 	}
 	pick := picker(w, byName)
-	var cands []Action
-	for _, a := range w.Agents {
-		act, ok := classify(w, a, w.Observed[a.Name], now)
-		switch {
-		case !ok:
-		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
-			// Without the list, idle is the records' word alone: nothing
-			// is stood down on it (R5).
-			act.Do = Leave
-			act.Reason = "held by the launcher; its state is unread: " + w.NoList
-			p.Actions = append(p.Actions, act)
-		case w.NoList != "" && act.Starts():
-			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "claude's session list is unread: " + w.NoList
-			p.Actions = append(p.Actions, act)
-		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
-			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
-			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
-			p.Actions = append(p.Actions, act)
-		case w.NoLedger != "" && act.Starts():
-			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "the ledger is unread: " + w.NoLedger
-			p.Actions = append(p.Actions, act)
-		case act.Starts():
-			cands = append(cands, act)
-		default:
-			p.Actions = append(p.Actions, act)
-		}
-	}
+	cands := p.sorted(w, now)
 	since := func(name string) time.Time {
 		if t, ok := w.Since[name]; ok {
 			return t
@@ -568,23 +539,16 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 			p.Actions = append(p.Actions, act)
 			continue
 		}
-		s := contract.Start{Project: w.Project, Agent: a.Name, Account: a.Pin(), Resume: act.Then == Resume || act.Do == Resume,
-			Kind: a.Kind, Team: a.Team, KindMax: a.Effective.Limits.KindMax, Model: a.Effective.Model, Fleet: &fleet, PastLimit: a.PastLimit}
-		x := pick(a.Name)
-		s.Acct, s.PickErr = x.acct, x.err
-		s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
-		first, all := guard.Check(ctx, guards, s)
+		s := startOf(w, a, act, &fleet, pick(a.Name))
+		first, all := contract.Check(ctx, guards, s)
 		act.Verdicts = all
-		var bytes int64
-		for _, v := range all {
-			bytes = max(bytes, v.Bytes)
-		}
+		bytes := mostBytes(all)
 		if first != nil {
 			pos++
 			act.Do, act.Position, act.Code, act.Guard, act.Until = Queued, pos, first.Code(), first.Guard, first.Until
 			act.Then, act.Fresh = "", a.Fresh
 			act.Reason = first.Reason
-			if guard.Room(first.Guard) {
+			if spec.GuardRoom(first.Guard) {
 				blocked = a.Name
 			}
 			p.Actions = append(p.Actions, act)
@@ -601,6 +565,61 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 	}
 	carryAccounts(&p, w, pick)
 	return p
+}
+
+// sorted puts each agent's action that is no start into p, in roster order,
+// and returns the starts left to check against the guards. Without claude's
+// list or the ledger a start is refused, or waits for the Engine, here.
+func (p *Plan) sorted(w World, now time.Time) []Action {
+	var cands []Action
+	for _, a := range w.Agents {
+		act, ok := classify(w, a, w.Observed[a.Name], now)
+		switch {
+		case !ok:
+		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
+			// Without the list, idle is the records' word alone: nothing
+			// is stood down on it (R5).
+			act.Do = Leave
+			act.Reason = "held by the launcher; its state is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoList != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "claude's session list is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
+			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
+			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "the ledger is unread: " + w.NoLedger
+			p.Actions = append(p.Actions, act)
+		case act.Starts():
+			cands = append(cands, act)
+		default:
+			p.Actions = append(p.Actions, act)
+		}
+	}
+	return cands
+}
+
+// startOf is a's start, act, as the guards read it against fleet as counted
+// so far, on the account x picked.
+func startOf(w World, a Agent, act Action, fleet *contract.Fleet, x picked) contract.Start {
+	s := contract.Start{Project: w.Project, Agent: a.Name, Account: a.Pin(), Resume: act.Then == Resume || act.Do == Resume,
+		Kind: a.Kind, Team: a.Team, KindMax: a.Effective.Limits.KindMax, Model: a.Effective.Model, Fleet: fleet, PastLimit: a.PastLimit}
+	s.Acct, s.PickErr = x.acct, x.err
+	s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
+	return s
+}
+
+// mostBytes is the most memory any verdict in all says the start takes.
+func mostBytes(all []contract.Verdict) int64 {
+	var bytes int64
+	for _, v := range all {
+		bytes = max(bytes, v.Bytes)
+	}
+	return bytes
 }
 
 // lifted is whether --past-limit let a guard's refusal through.

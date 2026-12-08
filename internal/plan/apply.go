@@ -8,7 +8,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -140,7 +139,7 @@ func Apply(ctx context.Context, p Plan, agents []Agent, obs map[string]Observed,
 				// held, as the holder guard holds it: logged once while it
 				// holds, and the next round reads again
 				r.Err = err.Error()
-				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: guard.NameHolder, Reason: err.Error()})
+				d.held(p.Project, Action{Do: Queued, Agent: a.Name, Guard: spec.GuardHolder, Reason: err.Error()})
 				out = append(out, r)
 				continue
 			case err != nil:
