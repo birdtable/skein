@@ -1,0 +1,39 @@
+package formation
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// [sweep] unset is a round each minute and the restart on, 30m after a
+// start; each key set is read; and a value that is not a time, or an every
+// outside 10s to 1h, is refused, naming the key.
+func TestSweepDefaultsAndItsCheck(t *testing.T) {
+	t.Parallel()
+	f, err := Parse("skein.toml", []byte(base+builder))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on, after := f.SweepRestart(); f.SweepEvery() != DefaultSweepEvery || on != DefaultSweepRestart || after != DefaultRestartAfter ||
+		DefaultSweepEvery != time.Minute || !DefaultSweepRestart || DefaultRestartAfter != 30*time.Minute {
+		t.Errorf("unset: %v, %v, %v", f.SweepEvery(), on, after)
+	}
+	f, err = Parse("skein.toml", []byte(base+"[sweep]\nevery = \"5m\"\nrestart = false\nrestart_after = \"2h\"\n"+builder))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if on, after := f.SweepRestart(); f.SweepEvery() != 5*time.Minute || on || after != 2*time.Hour {
+		t.Errorf("set: %v, %v, %v", f.SweepEvery(), on, after)
+	}
+	for _, c := range []struct{ table, want string }{
+		{"every = \"soon\"", `[sweep] every "soon" is not a time`},
+		{"every = \"5s\"", `[sweep] every "5s" is outside 10s to 1h`},
+		{"every = \"2h\"", `[sweep] every "2h" is outside 10s to 1h`},
+		{"restart_after = \"later\"", `[sweep] restart_after "later" is not a time`},
+	} {
+		if _, err := Parse("skein.toml", []byte(base+"[sweep]\n"+c.table+"\n"+builder)); err == nil || !strings.Contains(err.Error(), c.want) {
+			t.Errorf("%s: %v", c.table, err)
+		}
+	}
+}

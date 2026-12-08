@@ -77,7 +77,7 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 			con.Change("unload %s  its %s changed", label, unitWord())
 		}
 	}
-	switch why := stale(job); {
+	switch why := engine.Stale(job); {
 	case !job.Installed || changed:
 		if code := stopLoose(ctx, d, job.Installed); code != 0 {
 			return code

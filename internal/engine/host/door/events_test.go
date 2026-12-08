@@ -19,8 +19,8 @@ import (
 func TestAnEventNeedsNoOwnedFleet(t *testing.T) {
 	t.Parallel()
 	h := Handler(&keeper{})
-	head := func(rest string) string { return fmt.Sprintf(`{"contract":%d,%s}`, spec.ContractVersion, rest) }
-	one, err := json.Marshal(spec.EngineEvent{Contract: spec.ContractVersion, Event: spec.SpoolEvent{ID: "e-1", Project: "tidy"}})
+	head := func(rest string) string { return fmt.Sprintf(`{"contract":%d,%s}`, spec.DoorVersion, rest) }
+	one, err := json.Marshal(spec.EngineEvent{Contract: spec.DoorVersion, Event: spec.SpoolEvent{ID: "e-1", Project: "tidy"}})
 	if err != nil {
 		t.Fatal(err)
 	}

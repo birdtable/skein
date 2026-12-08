@@ -73,7 +73,6 @@
 2 internal/adapters/machine/disk_test.go
 2 internal/adapters/machine/gpu_test.go
 3 internal/adapters/machine/lock_test.go
-1 internal/adapters/machine/platform_windows_test.go
 10 internal/adapters/machine/pool_test.go
 1 internal/adapters/machine/reader_test.go
 8 internal/adapters/machine/trusted_test.go link
@@ -149,7 +148,7 @@
 2 internal/cli/cmd/job_test.go
 2 internal/cli/cmd/jobtake_test.go
 1 internal/cli/cmd/json_test.go
-5 internal/cli/cmd/launchd_test.go
+4 internal/cli/cmd/launchd_test.go
 1 internal/cli/cmd/launcherfor_test.go
 1 internal/cli/cmd/licence_test.go
 1 internal/cli/cmd/main_test.go
@@ -237,7 +236,6 @@
 1 internal/surfaces/cli/root/root_uid_test.go
 1 internal/surfaces/cli/root/runlog_test.go
 5 internal/surfaces/cli/root/wizard_test.go
-4 internal/talk/talk_test.go
 2 internal/tooling/acceptance/access_git_test.go
 2 internal/tooling/acceptance/account_reader_test.go
 8 internal/tooling/acceptance/account_test.go

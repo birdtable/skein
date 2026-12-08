@@ -1,0 +1,10 @@
+spec.EngineAnchorList
+contract int
+anchors []spec.EngineAnchorRow
+anchors[].machine string
+anchors[].at time.Time
+anchors[].seq uint64
+anchors[].hash string
+anchors[].kind string
+anchors[].receipt string omitempty
+anchors[].reason string omitempty

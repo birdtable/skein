@@ -1,4 +1,4 @@
-CREATE TABLE claims (
+CREATE TABLE IF NOT EXISTS claims (
   entity_kind TEXT NOT NULL,
   entity_id TEXT NOT NULL,
   field TEXT NOT NULL,
@@ -9,8 +9,7 @@ CREATE TABLE claims (
   at BIGINT NOT NULL,
   PRIMARY KEY (entity_kind, entity_id, field, source_id, at_offset)
 );
-
-CREATE TABLE ledger (
+CREATE TABLE IF NOT EXISTS ledger (
   machine TEXT NOT NULL,
   seq BIGINT NOT NULL,
   at BIGINT NOT NULL,
@@ -31,8 +30,7 @@ CREATE TABLE ledger (
   at_offset BIGINT,
   PRIMARY KEY (machine, seq)
 );
-
-CREATE TABLE prices (
+CREATE TABLE IF NOT EXISTS prices (
   model TEXT NOT NULL,
   from_day TEXT NOT NULL CHECK (from_day ~ '^[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]$'),
   currency TEXT NOT NULL DEFAULT 'USD',
@@ -47,8 +45,7 @@ CREATE TABLE prices (
   version TEXT,
   PRIMARY KEY (model, from_day)
 );
-
-CREATE TABLE sessions (
+CREATE TABLE IF NOT EXISTS sessions (
   id TEXT NOT NULL,
   machine TEXT NOT NULL,
   kind TEXT NOT NULL CHECK (kind IN ('main', 'subagent')),
@@ -68,8 +65,7 @@ CREATE TABLE sessions (
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
   PRIMARY KEY (id)
 );
-
-CREATE TABLE sources (
+CREATE TABLE IF NOT EXISTS sources (
   id BIGINT GENERATED ALWAYS AS IDENTITY NOT NULL,
   machine TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -92,7 +88,18 @@ CREATE TABLE sources (
   refused_at BIGINT,
   PRIMARY KEY (id)
 );
-
-ALTER TABLE sessions ADD FOREIGN KEY (parent_session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
-ALTER TABLE sessions ADD FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED;
-ALTER TABLE claims ADD FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'claims_source_id_fkey' AND conrelid = 'claims'::regclass) THEN
+    ALTER TABLE claims ADD CONSTRAINT claims_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sessions_parent_session_id_fkey' AND conrelid = 'sessions'::regclass) THEN
+    ALTER TABLE sessions ADD CONSTRAINT sessions_parent_session_id_fkey FOREIGN KEY (parent_session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'sessions_source_id_fkey' AND conrelid = 'sessions'::regclass) THEN
+    ALTER TABLE sessions ADD CONSTRAINT sessions_source_id_fkey FOREIGN KEY (source_id) REFERENCES sources (id) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;

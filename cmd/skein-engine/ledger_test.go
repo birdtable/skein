@@ -52,7 +52,7 @@ func TestAnUnownedFleetRecordsAndReadsItsLedger(t *testing.T) {
 	_, after, _ := strings.Cut(said.String(), "listening at ")
 	addr, _, _ := strings.Cut(after, "\n") // a later line may be there already
 
-	line := fmt.Sprintf(`{"contract":%d,"project":"acme","line":{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z","reason":"one"}}`, spec.ContractVersion)
+	line := fmt.Sprintf(`{"contract":%d,"project":"acme","line":{"project":"acme","machine":"box","action":"sent","at":"2026-01-02T03:04:05Z","reason":"one"}}`, spec.DoorVersion)
 	if code, body := post(t, addr, door.LedgerPath, line); code != http.StatusOK {
 		t.Fatalf("record: %d %s", code, body)
 	}

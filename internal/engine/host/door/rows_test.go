@@ -24,7 +24,7 @@ func TestARowAndASignOfLifeReachTheFleetsWriter(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	done := fmt.Sprintf(`{"contract":%d}`, c)
 	put := fmt.Sprintf(`{"contract":%d,"project":"acme","agent":"builder-2","machine":"box","state":"running",`+
 		`"session":"s-1","launcher":"tmux","since":"2026-12-07T06:00:00Z","seen":"2026-12-07T06:00:00Z"}`, c)
@@ -54,7 +54,7 @@ func TestARowAndASignOfLifeReachTheFleetsWriter(t *testing.T) {
 // nobody recorded for a write, and never puts its row.
 func TestAWriteWithNoRowOrNoFleetIsRefused(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	for name, tc := range map[string]struct {
 		path, body string
 		status     int
@@ -66,9 +66,9 @@ func TestAWriteWithNoRowOrNoFleetIsRefused(t *testing.T) {
 		"a fleet not owned": {AgentStatePath, fmt.Sprintf(`{"contract":%d,"project":"tidy","agent":"hub","machine":"box","state":"running",`+
 			`"launcher":"tmux","since":"2026-12-07T06:00:00Z","seen":"2026-12-07T06:00:00Z"}`, c), http.StatusNotFound, `"tidy" is not owned`, true},
 		"a state of another contract": {AgentStatePath, fmt.Sprintf(`{"contract":%d,"project":"acme"}`, c+1),
-			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
+			http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1)), false},
 		"a sign of life of another contract": {SeenPath, fmt.Sprintf(`{"contract":%d,"project":"acme"}`, c+1),
-			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
+			http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1)), false},
 		"a GET of a sign of life": {SeenPath, "", http.StatusMethodNotAllowed, "", false},
 	} {
 		k := &keeper{}
@@ -103,7 +103,7 @@ func TestTheReadOfAFleetsAgentsAnswersItsRows(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	at := time.Date(2026, 12, 7, 6, 0, 0, 0, time.UTC)
 	for _, a := range []string{"hub", "builder-2"} {
 		if err := k.rows.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: a, Machine: "box", State: spec.AgentRunning,

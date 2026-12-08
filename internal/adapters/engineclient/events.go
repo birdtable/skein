@@ -23,7 +23,7 @@ var (
 // does not own the fleet, spec.ErrRefusedRow where the record refuses the
 // event. A caller with less time than Timeout gives ctx its own deadline.
 func (c Client) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
-	body, err := json.Marshal(spec.EngineEvent{Contract: spec.ContractVersion, Event: e, Payload: payload})
+	body, err := json.Marshal(spec.EngineEvent{Contract: spec.DoorVersion, Event: e, Payload: payload})
 	if err != nil {
 		return err
 	}
@@ -41,7 +41,7 @@ func (c Client) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte)
 // PutMachineEvents sends events, which no fleet holds, to the machine's
 // database, and returns once the engine has committed them.
 func (c Client) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) error {
-	body, err := json.Marshal(spec.EngineMachineEvents{Contract: spec.ContractVersion, Events: events})
+	body, err := json.Marshal(spec.EngineMachineEvents{Contract: spec.DoorVersion, Events: events})
 	if err != nil {
 		return err
 	}

@@ -9,5 +9,5 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-204)
-	cmd.Service = service.New()
+	cmd.UseService(service.New())
 }

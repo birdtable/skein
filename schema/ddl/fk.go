@@ -1,7 +1,6 @@
 package ddl
 
 import (
-	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/schema/record"
@@ -18,9 +17,6 @@ type ForeignKey struct {
 	Ref        string
 	RefColumns []string
 }
-
-// deferred is how every key is checked: at commit, never per statement.
-const deferred = "DEFERRABLE INITIALLY DEFERRED"
 
 // Unenforced are the relations no foreign key can hold, each with why,
 // by relationName. A key needs a target that is a key of its table and
@@ -59,9 +55,4 @@ func ForeignKeys(tables []record.Table) []ForeignKey {
 		out = append(out, ForeignKey{Table: r.From.Table, Columns: r.From.Columns, Ref: r.To.Table, RefColumns: r.To.Columns})
 	}
 	return out
-}
-
-// keysOf are the keys of fks whose table is t.
-func keysOf(t string, fks []ForeignKey) []ForeignKey {
-	return slices.DeleteFunc(slices.Clone(fks), func(k ForeignKey) bool { return k.Table != t })
 }
