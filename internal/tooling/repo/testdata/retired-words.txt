@@ -148,8 +148,6 @@ internal/plan/plan_test.go	the watch	1
 internal/plan/plan_watch_test.go	the watch	4
 internal/plan/stopped.go	the watch	1
 internal/plan/stopped_test.go	the watch	1
-internal/plan/terminate_unix.go	the watch	1
-internal/plan/terminate_windows.go	the watch	1
 internal/plan/watch.go	the watch	3
 internal/standdown/standdown.go	the watch	1
 internal/standdown/standdown_test.go	the watch	1

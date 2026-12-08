@@ -1,7 +1,6 @@
 package loop
 
 import (
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
@@ -29,7 +28,7 @@ func HostRoundOf(p plan.Plan) spec.HostRound {
 				break
 			}
 			s.WaitsFor = waitsFor(a.Guard)
-			if guard.Room(a.Guard) {
+			if spec.GuardRoom(a.Guard) {
 				head = s.WaitsFor
 			}
 		case plan.Wait, plan.Refused, plan.Blocked:
@@ -48,11 +47,11 @@ const behind = "queue"
 // machine, empty where it is none of the machine's.
 func waitsFor(name string) string {
 	switch name {
-	case guard.NameMachine:
+	case spec.GuardMachine:
 		return spec.WaitsForPlace
-	case guard.NameMemory:
+	case spec.GuardMemory:
 		return spec.WaitsForMemory
-	case guard.NameAccount:
+	case spec.GuardAccount:
 		return spec.WaitsForLogin
 	}
 	return ""

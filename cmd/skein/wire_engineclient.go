@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -92,6 +93,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	read.FactRows = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	read.Machine = event.LocalMachine
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.

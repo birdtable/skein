@@ -131,8 +131,8 @@ func TestAnotherContractIsRefused(t *testing.T) {
 		t.Errorf("this contract: %v", err)
 	}
 	err := contract(spec.ContractVersion + 1)
-	want := reasons.ContractMismatch(strconv.Itoa(spec.ContractVersion), strconv.Itoa(spec.ContractVersion+1))
-	if err == nil || err.Error() != want {
+	want := reasons.DoorMismatch(strconv.Itoa(spec.ContractVersion+1), strconv.Itoa(spec.ContractVersion))
+	if !errors.Is(err, spec.ErrDoorMismatch) || err.Error() != want {
 		t.Errorf("another contract: %v, want %q", err, want)
 	}
 }

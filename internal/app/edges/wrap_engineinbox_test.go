@@ -34,7 +34,7 @@ func (f *inboxRows) HandNotes(context.Context, string, string, string, []string,
 	return f.Down
 }
 
-func (f *inboxRows) DropNotes(context.Context, string, string, string, []string) error {
+func (f *inboxRows) DropNotes(context.Context, string, string, string, spec.LetGo) error {
 	f.calls = append(f.calls, "drop")
 	return f.Down
 }
@@ -62,7 +62,7 @@ func TestTheInboxWrapperCarriesEachCallAndRecordsAReadOnlyWhereItFails(t *testin
 		t.Errorf("held %+v, %v", got, err)
 	}
 	if err := errors.Join(in.HandNotes(ctx, "acme", "box", "builder-2", []string{"send-1"}, time.Time{}),
-		in.DropNotes(ctx, "acme", "box", "builder-2", []string{"send-1"})); err != nil {
+		in.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"send-1"}})); err != nil {
 		t.Fatal(err)
 	}
 	if events != 3 || len(inner.calls) != 4 {

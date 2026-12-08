@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -118,7 +119,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	stall, wait := mc.Notify.Durations()
 	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
-	held, onDisk, jobsUnread := plan.SlotsHeld(st.dirs, f.Project, mc.JobSlots())
+	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
 	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
 	put := plan.PutDown(stopped)
 	for _, a := range f.Agents {
