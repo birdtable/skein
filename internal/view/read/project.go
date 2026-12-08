@@ -20,9 +20,8 @@ import (
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -59,7 +58,7 @@ type project struct {
 	// ledger is runs.jsonl's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
-	ledger    []ledger.Line
+	ledger    []spec.LedgerLine
 	ledgerErr error
 	// stops are the agents a person's skein stop holds down (stopped.json):
 	// held by you, until start or up releases them.
@@ -102,7 +101,7 @@ type agent struct {
 func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
 	p.rows = w.r.cfg.LastHooks != nil
-	p.ledger, _, p.ledgerErr = ledger.Read(w.r.dirs(), f.Project)
+	p.ledger, _, p.ledgerErr = readLedger(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
 		p.unread = append(p.unread, unread("the run ledger", api.FromRunLog, p.ledgerErr.Error()))
 	}
@@ -386,6 +385,14 @@ func (p *project) pickCurrent(ag *agent) {
 	}
 }
 
+// heard is whether the hook events may say an agent of the project ran:
+// the rows hold an event of its sessions. With none, or with rows that
+// could not be read, an agent whose transcripts hold nothing never ran: a
+// session that sends a hook event writes a transcript too.
+func (p *project) heard() bool {
+	return p.rows && len(p.hooks) > 0
+}
+
 // viewDrift is the view's side of each question it and status decide
 // apart today (observed.Drift): each is a ticket.
 func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
@@ -413,7 +420,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 	switch {
 	case ag.listed > 0:
 		in.Transcripts = spec.Yes
-	case ag.filesErr == nil && !p.rows:
+	case ag.filesErr == nil && !p.heard():
 		in.Transcripts = spec.No
 	}
 	if p.w.r.cfg.Untrusted != nil {
@@ -437,7 +444,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 		d.Why = "its transcripts could not be read"
 		if ag.filesErr != nil {
 			d.Why += ": " + ag.filesErr.Error()
-		} else if p.rows {
+		} else if p.heard() {
 			d.Why = "its transcripts hold nothing, and whether the hook events say it ran is not read"
 		}
 	}
@@ -463,22 +470,26 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	return holds, asleep, err
 }
 
-// holding is the ledger's hold on ag that still stands (ledger.Holding), as
-// the last plan logged it; none when the ledger could not be read.
-func (p *project) holding(ag *agent) (ledger.Line, bool) {
+// holding is the ledger's hold on ag that still stands
+// (spec.LedgerHoldingAt), as the last plan logged it; none when the ledger
+// could not be read.
+func (p *project) holding(ag *agent) (spec.LedgerLine, bool) {
 	if p.ledgerErr != nil {
-		return ledger.Line{}, false
+		return spec.LedgerLine{}, false
 	}
-	return ledger.Holding(p.ledger, ag.a.Name)
+	if i, ok := spec.LedgerHoldingAt(p.ledger, ag.a.Name); ok {
+		return p.ledger[i], true
+	}
+	return spec.LedgerLine{}, false
 }
 
-// heldSince is when the hold on ag began (ledger.HeldSince); none when the
+// heldSince is when the hold on ag began (spec.LedgerHeldSince); none when the
 // ledger could not be read.
 func (p *project) heldSince(ag *agent) (time.Time, bool) {
 	if p.ledgerErr != nil {
 		return time.Time{}, false
 	}
-	return ledger.HeldSince(p.ledger, ag.a.Name)
+	return spec.LedgerHeldSince(p.ledger, ag.a.Name)
 }
 
 // held says why a held agent is down, and why a queued one waits, in the
@@ -510,7 +521,7 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 // heldByLimit is whether an account's limit is what holds ag back.
 func (p *project) heldByLimit(ag *agent) bool {
 	l, ok := p.holding(ag)
-	return ok && strings.HasPrefix(l.Reason, guard.LimitMark)
+	return ok && strings.HasPrefix(l.Reason, guardcontract.LimitMark)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the
@@ -519,7 +530,7 @@ func (p *project) ended(ag *agent) (ran, clean spec.Tri) {
 	if p.ledgerErr != nil {
 		return spec.Unread, spec.Unread
 	}
-	return ledger.Ended(p.ledger, ag.a.Name)
+	return spec.LedgerEnded(p.ledger, ag.a.Name)
 }
 
 // noEnd says why the ledger could not say how a session ended.
@@ -607,4 +618,14 @@ func fileID(f tfile) (transcriptfact.FileID, error) {
 		return transcriptfact.FileID{}, err
 	}
 	return rd.FileID(f.path)
+}
+
+// readLedger is every line of project's ledger under d, as the build wired
+// it (spec.WiredLedgerBook).
+func readLedger(d paths.Dirs, project string) ([]spec.LedgerLine, int, error) {
+	b, err := spec.WiredLedgerBook(d.State)
+	if err != nil {
+		return nil, 0, err
+	}
+	return b.LedgerLines(project)
 }

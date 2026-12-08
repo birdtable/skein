@@ -1,0 +1,3 @@
+lines, one JSON object each
+each:
+json.RawMessage

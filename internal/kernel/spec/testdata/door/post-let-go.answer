@@ -1,0 +1,6 @@
+spec.EngineFleets
+contract int
+fleets []spec.EngineFleet
+fleets[].name string
+fleets[].file string
+fleets[].since time.Time

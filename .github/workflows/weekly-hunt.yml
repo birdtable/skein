@@ -21,9 +21,11 @@ on:
 permissions:
   contents: read
 
+# A newer run of the same kind on the same branch cancels the one before it; a run on main or a
+# tag is never cancelled.
 concurrency:
   group: weekly-hunt-${{ github.ref }}
-  cancel-in-progress: ${{ !startsWith(github.head_ref, 'drain-') }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}
 
 env:
   GOFLAGS: -mod=mod

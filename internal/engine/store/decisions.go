@@ -8,7 +8,6 @@ import (
 	"database/sql"
 	"errors"
 	"fmt"
-	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/schema/ddl"
@@ -20,9 +19,9 @@ import (
 const sourceHook = "hook"
 
 // sourcesTable is the record's sources, which every decision points into,
-// as schema/ddl renders it for DuckDB, made only where it is missing. Its id
-// is numbered by a sequence, so it is two statements, which recordTable
-// refuses.
+// as schema/ddl renders it for DuckDB, made only where it is missing, its
+// sequence too. Its id is numbered by that sequence, so it is two
+// statements, which recordTable refuses.
 func sourcesTable() (string, error) {
 	for _, t := range record.Tables() {
 		if t.Name != "sources" {
@@ -32,8 +31,7 @@ func sourcesTable() (string, error) {
 		if err != nil {
 			return "", err
 		}
-		return strings.NewReplacer("CREATE SEQUENCE ", "CREATE SEQUENCE IF NOT EXISTS ",
-			"CREATE TABLE ", "CREATE TABLE IF NOT EXISTS ").Replace(s), nil
+		return s, nil
 	}
 	return "", errors.New("the record holds no table sources")
 }

@@ -18,6 +18,11 @@ on:
 permissions:
   contents: read
 
+# A run for one tag waits for the one before it, never cancelling it: it checks a released version.
+concurrency:
+  group: go-live-${{ github.event.inputs.tag }}
+  cancel-in-progress: false
+
 jobs:
   install:
     if: ${{ !github.event.repository.private }}

@@ -18,6 +18,9 @@ import (
 // A Bound is what an agent's binding records, as a read asks of it.
 type Bound struct {
 	Session, Transcript, Home string
+	// Account is the label of the account the session ran on at its start,
+	// "" where the launch said none.
+	Account string
 	// CommandHome is the home a command put the agent on, "" for none, and
 	// By the binding's word for that.
 	CommandHome, By string
@@ -139,9 +142,11 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.MarkAccount()
 	w.Agents = c.Agents
 	w.Pick = h.Pick
+	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
 	c.World = w
 	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
 	c.observeCrash(&c.World, h)
+	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads are bounded, as the tickets' above
 }
 
 // markFromLog marks w and the agents with what the ledger holds. It says who
@@ -251,7 +256,7 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	var tx string
 	if b, err := h.Bound(agent); err == nil && b.Session != "" {
 		o.Session, tx = b.Session, b.Transcript
-		o.Home, o.BoundTranscript = b.Home, b.Transcript
+		o.Home, o.BoundTranscript, o.Account = b.Home, b.Transcript, b.Account
 		if b.Closed {
 			o.Transcript = b.Transcript
 		}

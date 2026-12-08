@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -128,5 +129,61 @@ func TestTheRuleForAStartOnAnotherAccount(t *testing.T) {
 				t.Errorf("%s: resumes by %q, want %q", c.name, tx, c.tx)
 			}
 		}
+	}
+}
+
+// The account rule inside one home: where the switcher moved the home's
+// login, so the account a start runs on is not the one that wrote the
+// session, the start is fresh with its brief by default (account_dialog's
+// one default, config.DefaultAccountDialog), and resumes into Claude's
+// dialog only with account_dialog = report. An unread side is no change:
+// it resumes, and on a home the switcher rewrites says which side was unread.
+//
+// What it costs when this fails: a start resumes into "This session belongs
+// to another account", and the agent sits at the dialog between its session
+// and its brief until a person answers it.
+func TestTheRuleForAStartWhoseAccountTheSwitcherChanged(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	base := Observed{Session: "s-1234567890", Conversation: spec.Yes, Home: "main", Account: "work"}
+	for _, c := range []struct {
+		name   string
+		o      Observed
+		to     spec.Account
+		dialog string
+		do     string
+		why    string
+	}{
+		{"switched, the default", base, spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
+			"fresh: its session ran on account work and this start runs on play, where Claude would ask whether to resume another account's session"},
+		{"switched, fresh set", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogFresh, Start,
+			"fresh: its session ran on account work and this start runs on play"},
+		{"switched, report", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogReport, Resume,
+			"resume: its session ran on account work and this start runs on play, so Claude asks whether to resume another account's session, and its lead is told (account_dialog = report)"},
+		{"a binding with no home read", with(base, func(o *Observed) { o.Home = "" }), spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,
+			"fresh: its session ran on account work and this start runs on play"},
+		{"the same account", base, spec.Account{Home: "main", Label: "work", Switched: true}, "", Resume,
+			"resume: its conversation, session s-123456"},
+		{"the account it ran on unread", with(base, func(o *Observed) { o.Account = "" }), spec.Account{Home: "main", Label: "play", Switched: true}, "", Resume,
+			"resume: its conversation, session s-123456; the account it ran on is unread"},
+		{"the account it would run on unread", base, spec.Account{Home: "main", Switched: true}, "", Resume,
+			"resume: its conversation, session s-123456; the account it would run on is unread"},
+		{"a home no switcher rewrites, unread", with(base, func(o *Observed) { o.Account = "" }), spec.Account{Home: "main", Label: "play"}, "", Resume,
+			"resume: its conversation, session s-123456"},
+	} {
+		a := agent("hub", "lead", "", "", 0, 0)
+		a.Effective.AccountDialog = c.dialog
+		w := World{Project: "acme", Agents: []Agent{a}, Observed: map[string]Observed{"hub": c.o},
+			Pick: func(string) (spec.Account, error) { return c.to, nil }}
+		got := Make(ctx, w, guards(9), t0).Actions[0]
+		if got.Do != c.do || !strings.Contains(got.Reason, c.why) {
+			t.Errorf("%s: %s %q, want %s with %q", c.name, got.Do, got.Reason, c.do, c.why)
+		}
+		if c.do == Resume && c.why == "resume: its conversation, session s-123456" && strings.Contains(got.Reason, "unread") {
+			t.Errorf("%s: %q says unread", c.name, got.Reason)
+		}
+	}
+	if config.DefaultAccountDialog != config.AccountDialogFresh {
+		t.Errorf("account_dialog's default is %q, want %q: the row's default avoids the dialog", config.DefaultAccountDialog, config.AccountDialogFresh)
 	}
 }

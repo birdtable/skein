@@ -243,7 +243,9 @@ After a push to a ready drain, set it back to draft and ready again, or give a l
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
 labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
-run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+run on a ref cancels the one before it, never a drain's, main's or a tag's, and so do `weekly-hunt.yml`'s and
+`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
 share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
@@ -321,7 +323,13 @@ rows read, and an agent none from before such an event of a session. With an Eng
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
-(G-604).
+(G-604). The one thing skein writes in a runtime's own file is a folder's trust: before a start,
+in the config home it starts in, the folder it starts in (its worktree, an instance's folder, a
+dir the roster names) and the folders it adds (add_dirs, its scratch) are marked trusted, one key
+a folder (Claude's `projects["<folder>"].hasTrustDialogAccepted`), every other byte kept and the
+plan saying so first, so no trust dialog waits on a person (#3489's reversal). Never a credential,
+a login or an account. `trust_folders = false` in skein.toml turns it off, and the dialog is a
+person's again.
 
 **R7. The engine names no project.** Project names, people, machines and repos live in a
 project's own config. A repo test fails if the engine or its templates name one. It keeps a
@@ -404,7 +412,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            temp folder for skein), to this account alone, records the
                            socket's path in the state folder's engine/socket, where every
                            client reads it, answers "are you up" with the
-                           contract version, owns and lets go the fleets it is told to, each
+                           door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
                            its own (the skein beside it, engine worker), kept in its
                            fleets.json so a restart owns them again, and says which,

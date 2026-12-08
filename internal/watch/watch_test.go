@@ -237,7 +237,7 @@ func TestAnAgentAtTheTrustDialogPagesAtOnce(t *testing.T) {
 // A wait the runtime calls "dialog open" is named by the hook's own
 // attention event: idle at its prompt is not a dialog, a permission names its
 // tool, and no event or a type skein does not know says it is unread, never a
-// dialog.
+// dialog. Each names the agent's kind, or that it is unread.
 //
 // What it costs when this fails: a lead reads an idle agent as a dialog,
 // fetches a person instead of sending a message, and the agent sits.
@@ -249,10 +249,10 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 		data map[string]any
 		want string
 	}{
-		"idle":       {map[string]any{"why": "idle", "type": "idle_prompt"}, "idle at its prompt (idle_prompt), not at a dialog"},
-		"permission": {map[string]any{"why": "permission", "type": "permission_prompt", "tool": "Bash"}, "permission prompt for Bash (permission_prompt)"},
-		"unknown":    {map[string]any{"why": "new_kind", "type": "new_kind"}, "waiting, hook type new_kind (not one skein knows)"},
-		"no type":    {map[string]any{}, "the runtime says a dialog is open; the hook's type is unread"},
+		"idle":       {map[string]any{"why": "idle", "type": "idle_prompt"}, "idle at its prompt (idle_prompt), not at a dialog; its kind is builder"},
+		"permission": {map[string]any{"why": "permission", "type": "permission_prompt", "tool": "Bash"}, "permission prompt for Bash (permission_prompt); its kind is builder"},
+		"unknown":    {map[string]any{"why": "new_kind", "type": "new_kind"}, "waiting, hook type new_kind (not one skein knows); its kind is builder"},
+		"no type":    {map[string]any{}, "the runtime says a dialog is open; the hook's type is unread; its kind is builder"},
 	} {
 		f := Assess(a, []spec.SpoolEvent{ev(0, spec.SpoolAttention, c.data)}, t0.Add(time.Minute), Defaults)
 		if len(f) != 1 || f[0].Detail != c.want || strings.Contains(f[0].Detail, "dialog open") {
@@ -262,6 +262,10 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 	f := Assess(a, nil, t0, Defaults)
 	if len(f) != 1 || !strings.Contains(f[0].Detail, "type unread") {
 		t.Errorf("no event: %+v", f)
+	}
+	a.Kind = ""
+	if f := Assess(a, nil, t0, Defaults); len(f) != 1 || !strings.HasSuffix(f[0].Detail, "; its kind is unread") || f[0].Lead != "shop-lead" {
+		t.Errorf("no kind: %+v", f)
 	}
 }
 

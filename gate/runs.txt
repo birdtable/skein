@@ -7,8 +7,7 @@
 
 claude internal/adapters/runtime/claude
 codex internal/adapters/runtime/codex
-git internal/adapters/git internal/adapters/gitread
-go internal/tooling/gate
+go internal/adapters/hatch internal/tooling/gate
 hatch internal/adapters/hatch
 ioreg internal/adapters/machine
 lsappinfo internal/adapters/machine

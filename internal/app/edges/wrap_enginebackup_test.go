@@ -14,7 +14,7 @@ import (
 type stubBackups struct{ err error }
 
 func (s stubBackups) Held(context.Context) (spec.EngineFleets, error) {
-	return spec.EngineFleets{Contract: spec.ContractVersion}, s.err
+	return spec.EngineFleets{Contract: spec.DoorVersion}, s.err
 }
 
 func (s stubBackups) Backup(_ context.Context, folder string, _ int) ([]spec.DatabaseBackup, error) {
