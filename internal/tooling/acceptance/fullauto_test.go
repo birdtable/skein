@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 11
+const fullAutoMostWaiting = 10
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -80,10 +80,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "context", "a lead warned before an agent's context reaches its limit")
 	})
-	t.Run("digest", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "digest", "low-urgency notes to a person batched in a digest and held in quiet hours")
-	})
+	t.Run("quiet", fullAutoQuiet)
 	t.Run("store", func(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")
