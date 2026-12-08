@@ -7,10 +7,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/birdtable/go-files/write"
@@ -43,15 +41,16 @@ func hex4() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Run starts a throwaway instance of a kind, queued up to --wait.
-func Run(o RunOptions) int {
+// Run starts a throwaway instance of a kind, queued up to --wait, until
+// ctx ends: the command tree's, which a signal ends, or the worker's.
+func Run(ctx context.Context, o RunOptions) int {
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	return run(o)
+	return run(ctx, o)
 }
 
-func run(o RunOptions) int {
+func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the context is the caller's now; the body is as complex as it was, and a split would grow the surface past its budget
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
@@ -82,8 +81,6 @@ func run(o RunOptions) int {
 		why = "no task given; its start prompt"
 	}
 	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.Roster.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	try := func(ctx context.Context) (bool, string, error) {
 		fl.read(ctx)
 		only(fl, name)
