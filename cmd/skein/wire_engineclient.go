@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -20,9 +21,10 @@ import (
 )
 
 // machineSums is the read of the sums of the machine's events, recorded as
-// every request is: the read is one more call in a later read's sums.
+// every request is: the read is one more call in a later read's sums. A
+// machine with no database is asked nothing.
 func machineSums(state string) spec.MachineEventSums {
-	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	return linked(edges.WrapMachineEventSums(engineclient.MachineSumsAt(state), recorder, edges.EngineDoorLink()))
 }
 
 // machineEvents is where the recorder's own events go. Not recorded: the
@@ -91,6 +93,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	read.FactRows = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	read.Machine = spool.LocalMachine
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.

@@ -20,7 +20,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
@@ -132,7 +131,7 @@ type Agent struct {
 	// queue line that kept it, or from the binding of a session a command
 	// started (AccountBound). "" leaves the roster's pin.
 	Account string
-	// AccountBy is bound.AccountByCommand while Account is set, else "".
+	// AccountBy is spec.AccountByCommand while Account is set, else "".
 	AccountBy string
 	// AccountBound is an Account read from the binding, not asked for now.
 	AccountBound bool
@@ -172,7 +171,7 @@ func (a Agent) Asked() string {
 // OnAccount is a put on acct by a command's --account, "" for none.
 func (a Agent) OnAccount(acct string) Agent {
 	if acct != "" {
-		a.Account, a.AccountBy, a.AccountBound, a.AccountAsked = acct, bound.AccountByCommand, false, true
+		a.Account, a.AccountBy, a.AccountBound, a.AccountAsked = acct, spec.AccountByCommand, false, true
 	}
 	return a
 }
@@ -180,7 +179,7 @@ func (a Agent) OnAccount(acct string) Agent {
 // QueuedOn is a on the account its queued start was asked for with, for the
 // start that runs it.
 func (a Agent) QueuedOn(acct string) Agent {
-	a.Account, a.AccountBy, a.AccountBound = acct, bound.AccountByCommand, false
+	a.Account, a.AccountBy, a.AccountBound = acct, spec.AccountByCommand, false
 	return a
 }
 

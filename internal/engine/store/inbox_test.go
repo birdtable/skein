@@ -3,6 +3,7 @@
 package store
 
 import (
+	"database/sql"
 	"errors"
 	"slices"
 	"sync"
@@ -15,14 +16,16 @@ import (
 // The Host's inbox holds an agent's notes until its session takes them: a
 // note is read back whole, by the mark each was given as it was held, the
 // marks rising; a note held again by its id changes nothing and keeps its
-// mark; a handed note keeps the first time it was handed, a
-// dropped one is gone, another agent's or machine's notes are not this
-// agent's, and a note with no id is refused. Each write is told as a move
-// of inbox.
+// mark; a handed note keeps the first time it was handed; a note taken or
+// dropped is no longer read, and its row stays with its text, when it went
+// and, for a drop, why, its first mark kept; another agent's or machine's
+// notes are not this agent's, and a note with no id, or let go at no time,
+// is refused. Each write is told as a move of inbox.
 //
 // What it costs when this fails: a note reaches the session twice, never,
 // or out of order, or a quiet one wakes the agent; or a held note is lost
-// as the engine restarts, since the inbox is no longer a file.
+// as the engine restarts, since the inbox is no longer a file; or a note
+// taken or dropped leaves no record of what it said.
 func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)
@@ -73,10 +76,32 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	first.Handed, second.Handed = at.Add(time.Hour), at.Add(time.Hour)
 	held("handed", second, first, quiet)
 
-	if err := w.DropNotes(ctx, "acme", "box", "builder-2", []string{"send-1", "watch-3", "never"}); err != nil {
+	if err := w.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"watch-3", "never"}, At: at.Add(3 * time.Hour)}); err != nil {
 		t.Fatal(err)
 	}
-	held("dropped", second)
+	if err := w.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"send-1"}, At: at.Add(4 * time.Hour), Why: "withdrawn by hub"}); err != nil {
+		t.Fatal(err)
+	}
+	if err := w.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"send-1", "watch-3"}, At: at.Add(5 * time.Hour), Why: "again"}); err != nil {
+		t.Fatal(err)
+	}
+	held("taken and dropped", second)
+	for _, want := range []struct {
+		id, text, why string
+		taken         time.Time
+	}{{"watch-3", "take watch-3", "", at.Add(3 * time.Hour)}, {"send-1", "take send-1", "withdrawn by hub", at.Add(4 * time.Hour)}} {
+		var text string
+		var why sql.NullString
+		var taken sql.NullTime
+		err := w.s.db.QueryRowContext(ctx, `SELECT "text", dropped_why, taken_at FROM inbox WHERE project = 'acme' AND machine = 'box' AND agent = 'builder-2' AND id = ?`,
+			want.id).Scan(&text, &why, &taken)
+		if err != nil || text != want.text || why.String != want.why || !taken.Time.Equal(want.taken) {
+			t.Errorf("%s's row once let go: %q, %q, taken %v (%v); want %q, %q, taken %v", want.id, text, why.String, taken.Time, err, want.text, want.why, want.taken)
+		}
+	}
+	if err := w.DropNotes(ctx, "acme", "box", "builder-2", spec.LetGo{IDs: []string{"send-2"}}); !errors.Is(err, spec.ErrRefusedRow) {
+		t.Errorf("a take at no time: %v, want ErrRefusedRow", err)
+	}
 	if got, err := w.HeldNotes(ctx, "acme", "box", "hub"); err != nil || len(got) != 1 || got[0].Seq == 0 || got[0].ID != other.ID {
 		t.Errorf("hub's inbox is %+v (%v), want only %+v", got, err, other)
 	}
@@ -87,7 +112,7 @@ func TestTheInboxHoldsAnAgentsNotesUntilTheyAreTaken(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(told) != 9 || slices.ContainsFunc(told, func(s string) bool { return s != inboxTable }) {
-		t.Errorf("the inbox's writes told %v, want inbox for each of 9 commits", told)
+	if len(told) != 11 || slices.ContainsFunc(told, func(s string) bool { return s != inboxTable }) {
+		t.Errorf("the inbox's writes told %v, want inbox for each of 11 commits", told)
 	}
 }

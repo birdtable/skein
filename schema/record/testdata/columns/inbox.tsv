@@ -12,3 +12,5 @@ hold	text	yes	0
 seq	integer	no	0
 at	time	no	0
 handed_at	time	yes	0
+taken_at	time	yes	0
+dropped_why	text	yes	0
