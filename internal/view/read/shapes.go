@@ -182,8 +182,8 @@ func (p *project) sources(live bool) []api.Source {
 // common is what every project shape could not read, said once.
 func (p *project) common(live bool) []api.Unread {
 	var out []api.Unread
-	if !p.spool {
-		out = append(out, unread("the spool", api.FromHook, "no data: this project has no spool yet"))
+	if !p.rows {
+		out = append(out, unread("the hook events", api.FromHook, "no data: the view reads no hook events"))
 	}
 	switch {
 	case live && p.hooksErr != nil:

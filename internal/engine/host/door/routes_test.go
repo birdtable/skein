@@ -260,8 +260,8 @@ func TestARequestTheEngineCannotReadIsRefusedBeforeTheKeeper(t *testing.T) {
 		says               string
 	}{
 		"another contract": {http.MethodPost, OwnPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c+1), http.StatusConflict,
-			reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c))},
-		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.ContractMismatch("0", strconv.Itoa(c))},
+			reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1))},
+		"no contract":  {http.MethodPost, LetGoPath, `{"name":"acme"}`, http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), "0")},
 		"not JSON":     {http.MethodPost, OwnPath, `own acme`, http.StatusBadRequest, "not the message /own takes"},
 		"a field more": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme","file":"/w/s.toml"}`, c), http.StatusBadRequest, `unknown field "file"`},
 		"two messages": {http.MethodPost, LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"a"}{"contract":%d,"name":"b"}`, c, c), http.StatusBadRequest, "more than one message"},

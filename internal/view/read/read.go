@@ -26,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -190,7 +189,7 @@ func Default(d paths.Dirs) (Config, error) {
 		}
 		open := func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }
 		f := factfeed.New(context.Background(), factfeed.Options{Rows: FactRows(d.State), Fleets: fleetsOf(open, time.Now), //nolint:forbidigo // the view's store outlives every answer
-			Resolve: owners.Resolve, Machine: spool.LocalMachine(),
+			Resolve: owners.Resolve, Machine: Machine(),
 			Read: spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}})
 		store, sweep = f, f.Sweep
 	}
@@ -223,6 +222,11 @@ func Default(d paths.Dirs) (Config, error) {
 // folder, which cmd/skein registers; nil keeps no transcript between
 // processes, and each is read from its start.
 var FactRows func(state string) spec.FactRows //nolint:gochecknoglobals // the binary's wiring, as cmd.EngineReads
+
+// Machine is this machine's name, as the hook's events spell it, which
+// cmd/skein registers beside FactRows; a transcript the store reads with no
+// machine of its own is taken to be this one's.
+var Machine = func() string { return "local" } //nolint:gochecknoglobals // the binary's wiring, as FactRows
 
 // fleetsTTL is how long the store's fleets are read once for.
 const fleetsTTL = 30 * time.Second
@@ -675,23 +679,6 @@ func (w *world) hookRows(project string) observe.HookRows {
 		return nil
 	}
 	return w.r.cfg.LastHooks(project)
-}
-
-// spool is the oldest day the project's spool holds, nil with no spool.
-func (r *Reader) spool(project string) (*time.Time, bool) {
-	dir := filepath.Join(r.cfg.Dirs.State, project, "events")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, false
-	}
-	var oldest *time.Time
-	for _, e := range entries {
-		day := strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".gz"), ".jsonl")
-		if t, err := time.Parse("2006-01-02", day); err == nil && (oldest == nil || t.Before(*oldest)) {
-			oldest = &t
-		}
-	}
-	return oldest, true
 }
 
 // agentDirs are the folders a declared agent's transcripts can be in,
