@@ -40,6 +40,6 @@ func eventRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.ContractVersion})
+		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.DoorVersion})
 	})
 }

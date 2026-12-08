@@ -40,7 +40,7 @@ func (r *Reader) History(ctx context.Context, name string, win Window, bucket st
 	}
 	h := api.History{Schema: api.Schema, Project: name, From: win.From, To: win.To, Bucket: bucket, Buckets: []api.Bucket{},
 		Unread: []api.Unread{unread("the states at each bucket's end", api.FromHook, "they rebuild from the hook events by bucket, which history does not read (G-638)")}}
-	h.Range.Spool, h.Range.Transcript = p.spoolFrom, p.oldestTranscript()
+	h.Range.Transcript = p.oldestTranscript()
 	// The transcripts reach back to the oldest one still there. Claude
 	// sweeps those older than cleanupPeriodDays, so before it a bucket has
 	// no source: a gap, labelled, never quiet.
@@ -48,10 +48,10 @@ func (r *Reader) History(ctx context.Context, name string, win Window, bucket st
 		h.Unread = append(h.Unread, unread("history before "+o.Format(time.RFC3339), api.FromTranscript,
 			fmt.Sprintf("no data: the oldest transcript left starts there, and Claude keeps them %d days (cleanupPeriodDays)", r.cleanup(r.cfg.claudeDirs()...))))
 	}
-	if p.spool {
-		h.Unread = append(h.Unread, unread("history from the spool", api.FromHook, "history does not read the hook events by bucket (G-638)"))
+	if p.rows {
+		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "history does not read the hook events by bucket (G-638)"))
 	} else {
-		h.Unread = append(h.Unread, unread("history from the spool", api.FromHook, "no data: the project has no spool"))
+		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "no data: the view reads no hook events"))
 	}
 	for t := start; t.Before(win.To); t = t.Add(size) {
 		b := api.Bucket{Start: t, Sources: []api.Source{}, States: map[string]int{}}

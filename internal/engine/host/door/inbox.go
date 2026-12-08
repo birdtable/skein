@@ -76,7 +76,7 @@ func inboxHead(m *spec.EngineInboxAsk) (contract *int, fleet string) { return &m
 func heldNotes(ctx context.Context, k Keeper, m *spec.EngineInboxAsk) (spec.EngineInbox, error) {
 	rows, err := k.Ledger(m.Project, false)
 	if err != nil || rows == nil {
-		return spec.EngineInbox{Contract: spec.ContractVersion, Notes: []spec.EngineNote{}}, err
+		return spec.EngineInbox{Contract: spec.DoorVersion, Notes: []spec.EngineNote{}}, err
 	}
 	in, err := inbox(rows)
 	if err != nil {
@@ -92,7 +92,7 @@ func heldNotes(ctx context.Context, k Keeper, m *spec.EngineInboxAsk) (spec.Engi
 		e.Contract = 0
 		notes = append(notes, e)
 	}
-	return spec.EngineInbox{Contract: spec.ContractVersion, Notes: notes}, nil
+	return spec.EngineInbox{Contract: spec.DoorVersion, Notes: notes}, nil
 }
 
 func handNotes(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
@@ -114,5 +114,5 @@ func dropNotes(ctx context.Context, r Rows, m *spec.EngineInboxAsk) error {
 	if err != nil {
 		return err
 	}
-	return in.DropNotes(ctx, m.Project, m.Machine, m.Agent, m.IDs)
+	return in.DropNotes(ctx, m.Project, m.Machine, m.Agent, spec.LetGo{IDs: m.IDs, At: m.At, Why: m.Why})
 }

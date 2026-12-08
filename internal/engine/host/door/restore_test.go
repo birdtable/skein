@@ -34,7 +34,7 @@ func TestTheRestoreRouteTakesAWholePath(t *testing.T) {
 	restoreRoute(mux, k)
 	post := func(backup string) *httptest.ResponseRecorder {
 		w := httptest.NewRecorder()
-		body := `{"contract":` + strconv.Itoa(spec.ContractVersion) + `,"name":"acme","backup":` + strconv.Quote(backup) + `}`
+		body := `{"contract":` + strconv.Itoa(spec.DoorVersion) + `,"name":"acme","backup":` + strconv.Quote(backup) + `}`
 		mux.ServeHTTP(w, httptest.NewRequestWithContext(t.Context(), http.MethodPost, spec.EngineRestorePath, strings.NewReader(body)))
 		return w
 	}

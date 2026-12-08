@@ -54,7 +54,7 @@ func served(t *testing.T, s *httptest.Server, method, path string, v, out any) i
 
 // startCmd is a person's start of hub in acme, its plan's digest d.
 func startCmd(d string) spec.EngineCommand {
-	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "acme", File: "/box/acme/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: d}
+	return spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "acme", File: "/box/acme/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: d}
 }
 
 // A Command is held only for a fleet the engine owns whose worker asks:
@@ -70,8 +70,8 @@ func TestACommandNeedsAWorkerThatAsks(t *testing.T) {
 	now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	s := commandDoor(t, &now)
 	for name, c := range map[string]spec.EngineCommand{
-		"the machine":    {Contract: spec.ContractVersion, Command: "stop", Plan: "d"},
-		"not owned":      {Contract: spec.ContractVersion, Fleet: "tidy", Command: "start", Plan: "d"},
+		"the machine":    {Contract: spec.DoorVersion, Command: "stop", Plan: "d"},
+		"not owned":      {Contract: spec.DoorVersion, Fleet: "tidy", Command: "start", Plan: "d"},
 		"no worker yet":  startCmd("d"),
 		"another engine": {Contract: 9, Fleet: "acme", Command: "start", Plan: "d"},
 	} {
@@ -130,7 +130,7 @@ func TestACommandIsHandedOnAndAnswered(t *testing.T) {
 	if code := served(t, s, http.MethodGet, AppliedPath+"/"+q.ID, nil, nil); code != http.StatusAccepted {
 		t.Errorf("a Command not done yet: %d, want 202", code)
 	}
-	done := spec.EngineApplied{Contract: spec.ContractVersion, ID: q.ID, Code: 5,
+	done := spec.EngineApplied{Contract: spec.DoorVersion, ID: q.ID, Code: 5,
 		Actions: []spec.EngineAction{{Action: "start hub", Outcome: spec.EngineActionRefused, Reason: "the cap"}}}
 	if code := served(t, s, http.MethodPost, AppliedPath, done, nil); code != http.StatusOK {
 		t.Fatalf("the worker's answer: %d", code)
@@ -145,7 +145,7 @@ func TestACommandIsHandedOnAndAnswered(t *testing.T) {
 	if code := served(t, s, http.MethodGet, AppliedPath+"/nope", nil, nil); code != http.StatusNotFound {
 		t.Errorf("what was done with no Command: %d, want 404", code)
 	}
-	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: "nope"}, nil); code != http.StatusNotFound {
+	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.DoorVersion, ID: "nope"}, nil); code != http.StatusNotFound {
 		t.Errorf("an answer for no Command: %d, want 404", code)
 	}
 }
@@ -179,7 +179,7 @@ func TestACommandNoWorkerTookInTimeIsNeverApplied(t *testing.T) {
 		len(a.Actions) != 1 || a.Actions[0].Outcome != spec.EngineActionNotTaken {
 		t.Errorf("the late Command's caller read %d %+v, want not taken, code 4", code, a)
 	}
-	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.ContractVersion, ID: late.ID}, nil); code != http.StatusConflict {
+	if code := served(t, s, http.MethodPost, AppliedPath, spec.EngineApplied{Contract: spec.DoorVersion, ID: late.ID}, nil); code != http.StatusConflict {
 		t.Errorf("a worker's answer for the late Command: %d, want 409", code)
 	}
 	var unasked spec.EngineQueued
@@ -212,7 +212,7 @@ func TestAFleetNotOwnedIsPutOnCallForItsCommand(t *testing.T) {
 	t.Cleanup(s.Close)
 
 	env := map[string]string{"PATH": "/opt/tidy/bin:/usr/bin", "SKEIN_TMUX": "/opt/tmux"}
-	tidy := spec.EngineCommand{Contract: spec.ContractVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
+	tidy := spec.EngineCommand{Contract: spec.DoorVersion, Fleet: "tidy", File: "/box/tidy/skein.toml", Command: "start", Args: map[string]string{"agent": "hub"}, Plan: "d", Env: env}
 	var q spec.EngineQueued
 	if got := served(t, s, http.MethodPost, ApplyPath, tidy, &q); got != http.StatusOK || q.ID == "" {
 		t.Fatalf("a Command for tidy, not owned: %d %+v, want it taken", got, q)

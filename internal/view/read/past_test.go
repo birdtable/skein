@@ -7,9 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -66,16 +65,16 @@ func TestAPastSnapshotIsEachAgentsHookEventsByThen(t *testing.T) {
 // pastRows are acme's rows: hub began a turn three hours before the
 // fixtures' moment and asked for a permission two hours before; shop-lead's
 // session ended in between.
-func pastRows(string) observe.HookRows {
+func pastRows(string) observed.HookRows {
 	return func(_ context.Context, _ []string, from, to time.Time) ([]spec.LastHook, error) {
 		var out []spec.LastHook
 		for _, e := range []struct {
 			agent, session, kind, why string
 			ago                       time.Duration
 		}{
-			{"hub", "11111111-1111-4111-8111-111111111111", spool.TurnStart, "", 3 * time.Hour},
-			{"shop-lead", "22222222-2222-4222-8222-222222222222", spool.SessionEnd, "", 150 * time.Minute},
-			{"hub", "11111111-1111-4111-8111-111111111111", spool.Attention, "permission", 2 * time.Hour},
+			{"hub", "11111111-1111-4111-8111-111111111111", spec.SpoolTurnStart, "", 3 * time.Hour},
+			{"shop-lead", "22222222-2222-4222-8222-222222222222", spec.SpoolSessionEnd, "", 150 * time.Minute},
+			{"hub", "11111111-1111-4111-8111-111111111111", spec.SpoolAttention, "permission", 2 * time.Hour},
 		} {
 			if at := readtest.Now.Add(-e.ago); !at.Before(from) && !at.After(to) {
 				out = append(out, spec.LastHook{Agent: e.agent, Session: e.session, Kind: e.kind, Why: e.why, At: at})

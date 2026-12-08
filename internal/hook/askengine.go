@@ -74,7 +74,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	}
 	e, id := d.Env, hooks.NewID(d.Now())
 	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
-		Contract: spec.ContractVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
+		Contract: spec.DoorVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
 		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
 		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
 			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,
@@ -85,6 +85,8 @@ func askEngine(runtime, event, guard string, d Deps) int {
 		return unanswered(event, late(limit), d)
 	case errors.Is(err, spec.ErrEngineDown):
 		return unanswered(event, notUp, d)
+	case errors.Is(err, spec.ErrDoorMismatch):
+		return unanswered(event, err.Error()+", so this tool call is refused", d)
 	case err != nil:
 		return unanswered(event, fmt.Sprintf("skein-engine gave no answer, so this tool call is refused: %v", err), d)
 	}

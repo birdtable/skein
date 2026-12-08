@@ -1,0 +1,7 @@
+spec.EngineFactsRound
+contract int
+round spec.FactRound
+round.Written []fact.FileID
+round.Refused []spec.FactRefused
+round.Refused[].ID fact.FileID
+round.Refused[].At int64

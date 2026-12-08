@@ -35,7 +35,7 @@ func (r *fleetRows) PutOrchestrator(_ context.Context, o spec.Orchestrator) erro
 // or is recorded into a fleet this engine does not own.
 func TestTheOrchestratorReachesTheFleetsWriter(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	k := &keeper{}
 	h := Handler(k)
 	put := fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","machine":"box","since":"2026-12-07T06:00:00Z","protocol":1}`, c)
@@ -59,7 +59,7 @@ func TestTheOrchestratorReachesTheFleetsWriter(t *testing.T) {
 		"a place the record does not know": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"cloud","since":"2026-12-07T06:00:00Z","protocol":1}`, c),
 			http.StatusBadRequest, spec.ErrRefusedRow.Error(), true},
 		"another contract": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","since":"2026-12-07T06:00:00Z","protocol":1}`, c+1),
-			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
+			http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1)), false},
 		"a field the message has not": {fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","term":2}`, c),
 			http.StatusBadRequest, `unknown field "term"`, false},
 	} {

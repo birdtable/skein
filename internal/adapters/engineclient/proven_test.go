@@ -80,7 +80,7 @@ func refused(t *testing.T, err error) {
 func TestAPlantedSocketIsRefusedAndToldNothing(t *testing.T) {
 	t.Parallel()
 	state, sent := planted(t, 0o700)
-	_, err := HookAt(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.ContractVersion})
+	_, err := HookAt(state).AskHook(t.Context(), spec.HookAsk{Contract: spec.DoorVersion})
 	refused(t, err)
 	if b := <-sent; len(b) != 0 {
 		t.Errorf("the planted socket was sent %q", b)

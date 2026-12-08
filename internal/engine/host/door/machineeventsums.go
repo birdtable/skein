@@ -27,6 +27,6 @@ func machineEventSumsRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineEventSums{Contract: spec.ContractVersion, Sums: got})
+		answer(w, http.StatusOK, spec.EngineEventSums{Contract: spec.DoorVersion, Sums: got})
 	})
 }

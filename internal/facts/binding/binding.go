@@ -26,8 +26,8 @@ type Binding = spec.Binding
 
 // Who chose a session's home (Binding.AccountBy, SKEIN_ACCOUNT_BY).
 const (
-	AccountByCommand = "command"
-	AccountByRoster  = "roster"
+	AccountByCommand = spec.AccountByCommand
+	AccountByRoster  = spec.AccountByRoster
 )
 
 // Schema is the shape this build writes.

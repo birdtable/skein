@@ -1,6 +1,6 @@
 // Package door is skein-engine's socket: a Unix socket in a folder only its
 // owner may enter, which answers "are you up" with the contract the engine
-// speaks, spec.ContractVersion, and takes "own this fleet", "let it go" and
+// speaks, spec.DoorVersion, and takes "own this fleet", "let it go" and
 // the read of what the engine owns, which a Keeper answers. go-files' trust
 // makes the folder private, or refuses one that is not, go-socket's listen
 // makes the socket in it, and go-socket's peer closes a connection from

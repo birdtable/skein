@@ -1,0 +1,5 @@
+spec.EngineDelivered
+contract int
+delivered time.Time omitzero
+session string omitempty
+held string omitempty
