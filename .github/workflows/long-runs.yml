@@ -85,8 +85,8 @@ jobs:
           [ "$count" -le 1000 ] || { echo "count: $count is over 1000" >&2; exit 1; }
           go test -count="$count" -timeout 45m ${GO_TEST_RUN:+-run "$GO_TEST_RUN"} ./...
 
-  # Every package under the race detector, on Linux, a job for each domain of gate/domains.txt, or for each
-  # part of one that gate/parts.txt splits.
+  # Every package under the race detector, on Linux, a job a domain of gate/domains.txt. cli's tests
+  # are two jobs by name; a run by hand that names its tests runs them all in cli fleet.
   race:
     if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
     name: race ${{ matrix.part }}
@@ -95,7 +95,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [gate fan-out, gate select, gate other, cli watch, cli up-status, cli stop-park, cli doctor, cli start, cli other, acceptance fleet, acceptance other, repo, adapters, engine, facts, app, surfaces, view, domain, kernel, tooling]
+        part: [gate, cli fleet, cli other, acceptance, repo, adapters, engine, facts, app, surfaces, view, domain, kernel, tooling]
     defaults:
       run:
         shell: bash
@@ -114,6 +114,7 @@ jobs:
       - name: go test -race, every package of the part
         env:
           PART: ${{ matrix.part }}
+          CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
         run: |
           count="${GO_TEST_COUNT:-1}"
           case "$count" in ''|0*|*[!0-9]*|[0-9][0-9][0-9][0-9][0-9]*) echo "count: $count is not a whole number from 1 to 1000" >&2; exit 1;; esac
@@ -121,19 +122,14 @@ jobs:
           list=$(DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
           pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $PART"; exit 1; }
-          # a run by hand that names its tests runs them once a domain, in its "other" part or its
-          # only one
           args=()
-          if [ -z "${GO_TEST_RUN:-}" ]; then
-            flags=$(bash .github/scripts/parts.sh flags)
-            while IFS= read -r a; do [ -z "$a" ] || args+=("$a"); done <<<"$flags"
-          else
-            case "$PART" in
-            *" other") ;;
-            *" "*) echo "the named tests run in ${PART%% *} other"; exit 0 ;;
-            esac
-            args=(-run "$GO_TEST_RUN")
-          fi
+          case "$PART" in
+          "cli fleet") args=(-run "${GO_TEST_RUN:-$CLI_FLEET}") ;;
+          "cli other")
+            [ -z "${GO_TEST_RUN:-}" ] || { echo "the named tests run in cli fleet"; exit 0; }
+            args=(-skip "$CLI_FLEET") ;;
+          *) [ -z "${GO_TEST_RUN:-}" ] || args=(-run "$GO_TEST_RUN") ;;
+          esac
           go test -race -count="$count" -timeout 45m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
   # The store's writer for five minutes: session after session on one database file, closed and
