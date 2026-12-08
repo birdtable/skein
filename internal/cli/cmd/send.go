@@ -337,7 +337,7 @@ func wake(fl *crew, name string, more int) int {
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is queued %s: %s waits in its inbox, and %s wakes it when room frees", name, ordinal(a.Position), notes,
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
 			names.Expand(names.Tool+" {up} --apply --watch")))))
 	}
 	keep := stepsFor(p, name)

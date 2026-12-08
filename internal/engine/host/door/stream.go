@@ -35,7 +35,7 @@ func streamRoute(mux *http.ServeMux, k Keeper) {
 		w.Header().Set("Content-Type", "application/x-ndjson")
 		w.WriteHeader(http.StatusOK)
 		enc, flush := json.NewEncoder(w), http.NewResponseController(w)
-		if enc.Encode(spec.EngineUp{Contract: spec.ContractVersion}) != nil || flush.Flush() != nil {
+		if enc.Encode(spec.EngineUp{Contract: spec.DoorVersion}) != nil || flush.Flush() != nil {
 			return
 		}
 		for m := range moved {

@@ -167,3 +167,14 @@ func OldProjects(svc spec.Service, theirs ...string) ([]string, error) {
 	}
 	return out, nil
 }
+
+// Stale is why the Engine's loaded unit should run again, "" when it need
+// not: it does not run. One whose program is replaced, as by an upgrade,
+// ends by itself and its unit starts the new one, and so does a worker
+// whose skein is (the commands' stale watch), so neither is stale here.
+func Stale(job spec.ServiceJob) string {
+	if job.PID == 0 {
+		return "loaded, and its watch does not run"
+	}
+	return ""
+}

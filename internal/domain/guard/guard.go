@@ -9,27 +9,15 @@ import (
 	"context"
 
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/kernel/seam"
 )
 
-// Registry is the guards a command asks, in order.
-type Registry = seam.Registry[contract.Guard]
+// Registry is the guards a command asks, in order (contract.Registry).
+type Registry = contract.Registry
 
-// Check asks every guard in r, in order, and returns every verdict and the
-// first refusal's. Each is asked even after one refuses, so the plan says
-// everything that holds the start back at once.
+// Check is contract.Check: every guard in r asked, in order, every verdict
+// and the first refusal's.
 func Check(ctx context.Context, r *Registry, s contract.Start) (first *contract.Verdict, all []contract.Verdict) {
-	for _, g := range r.All() {
-		v := g.Check(ctx, s)
-		v.Guard = g.Name()
-		all = append(all, v)
-	}
-	for i := range all {
-		if all[i].Refused {
-			return &all[i], all
-		}
-	}
-	return nil, all
+	return contract.Check(ctx, r, s)
 }
 
 // Fake is a guard that answers what it is set to, for the tests of the

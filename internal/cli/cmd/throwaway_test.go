@@ -32,7 +32,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	p.session(t, map[string]string{"hub": "idle"})
 	t.Setenv("SKEIN_AGENT", "hub")
 	dryRun(t, false)
-	out, code := capture(t, func() int { return Run(RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
+	out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "builder", Task: "list callers"}) })
 	if code != 0 {
 		t.Fatalf("exit %d\n%s", code, out)
 	}
