@@ -1,0 +1,10 @@
+spec.EngineRoom
+contract int
+holdings []spec.EngineHoldRoom
+holdings[].contract int
+holdings[].machine string
+holdings[].resource string
+holdings[].holder string
+holdings[].project string omitempty
+holdings[].amount int64
+holdings[].since time.Time

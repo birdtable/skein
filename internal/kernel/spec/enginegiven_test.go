@@ -37,7 +37,7 @@ func TestTheGivenCopiesCrossTheSocketAsTheyWere(t *testing.T) {
 	if err := json.Unmarshal(b, &m); err != nil {
 		t.Fatal(err)
 	}
-	if got := m.Given(); !reflect.DeepEqual(got, g) || m.Project != "acme" || m.Contract != ContractVersion {
+	if got := m.Given(); !reflect.DeepEqual(got, g) || m.Project != "acme" || m.Contract != DoorVersion {
 		t.Errorf("the put reads back as %+v for %q (contract %d), want %+v for acme", got, m.Project, m.Contract, g)
 	}
 	if u := g.Unread(); u.Limits != nil || u.Scopes != nil || len(u.Config) != 1 || len(u.Leases) != 1 || len(u.Approvals) != 1 {

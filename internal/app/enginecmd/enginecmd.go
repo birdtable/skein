@@ -147,10 +147,11 @@ func (e endsIdle) Pending(ctx context.Context, fleet string, wait time.Duration)
 
 // Outcome is what a worker did, ending on code: each line its apply wrote
 // to the run log, the action it names done, or refused or failed with its
-// reason. A line is a ledger.Line, handed in as the run log's writer took
-// it, or a spec.EngineAction the worker's command said itself, kept as it
-// is; any other value is left out, and so is a blocked start, whose line
-// and finding are the plan's, which the caller printed before it handed on.
+// reason. A line is a ledger.Line or a spec.LedgerLine, handed in as the
+// run log's writer took it, or a spec.EngineAction the worker's command
+// said itself, kept as it is; any other value is left out, and so is a
+// blocked start, whose line and finding are the plan's, which the caller
+// printed before it handed on.
 func Outcome(told []any, code int) spec.EngineApplied {
 	out := spec.EngineApplied{Code: code, Actions: []spec.EngineAction{}}
 	for _, v := range told {
@@ -159,6 +160,9 @@ func Outcome(told []any, code int) spec.EngineApplied {
 			continue
 		}
 		l, ok := v.(ledger.Line)
+		if s, isSpec := v.(spec.LedgerLine); isSpec {
+			l, ok = ledger.LineOf(s), true
+		}
 		if !ok || l.Action == ledger.Blocked {
 			continue
 		}

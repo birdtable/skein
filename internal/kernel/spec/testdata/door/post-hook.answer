@@ -1,0 +1,7 @@
+spec.HookAnswer
+contract int
+decision spec.HookDecision
+reason string omitempty
+stdout []uint8 omitempty
+stderr []uint8 omitempty
+exit int omitempty

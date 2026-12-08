@@ -45,7 +45,7 @@ func TestASecondEngineIsRefusedWhileTheFirstRuns(t *testing.T) {
 		t.Errorf("the refused engine said it listens (%v) or opened %v", told, o.said())
 	}
 	var up spec.EngineUp
-	if code := ask(t, addr, door.UpPath, "", &up); code != http.StatusOK || up.Contract != spec.ContractVersion {
+	if code := ask(t, addr, door.UpPath, "", &up); code != http.StatusOK || up.Contract != spec.DoorVersion {
 		t.Errorf("the first, after the second was refused: %d %+v", code, up)
 	}
 

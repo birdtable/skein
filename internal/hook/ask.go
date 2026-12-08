@@ -50,7 +50,7 @@ func Answer(ctx context.Context, ask spec.HookAsk, d Deps, says spec.StandDownSa
 		}
 	}
 	code := Run(ask.Runtime, ask.Event, ask.Guard, d.Told(says)) //nolint:contextcheck // ctx goes in d.Ctx, which Run reads
-	a := spec.HookAnswer{Contract: spec.ContractVersion, Decision: spec.HookAllow, Stdout: out.take(), Stderr: errw.take(), Exit: code}
+	a := spec.HookAnswer{Contract: spec.DoorVersion, Decision: spec.HookAllow, Stdout: out.take(), Stderr: errw.take(), Exit: code}
 	if reason := why.take(); reason != "" {
 		a.Decision, a.Reason = spec.HookRefuse, reason
 	}
