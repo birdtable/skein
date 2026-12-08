@@ -3,7 +3,6 @@ package repo
 import (
 	"os"
 	"path"
-	"path/filepath"
 	"regexp"
 	"slices"
 	"strings"
@@ -256,7 +255,7 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 		t.Error("test.yml's os job does not run on macOS alone: Windows is WSL's, as Linux (docs/wsl.md)")
 	}
 	// the jobs that run are the domains and race parts changes.sh found in the change
-	for job, want := range map[string]string{"go-test": "fromJSON(needs.changes.outputs.test_parts)", "proof-linked": "fromJSON(needs.changes.outputs.linked_parts)", "static-domain": "fromJSON(needs.changes.outputs.domains)", "race-part": "fromJSON(needs.changes.outputs.race_parts)"} {
+	for job, want := range map[string]string{"go-test": "fromJSON(needs.changes.outputs.domains)", "static-domain": "fromJSON(needs.changes.outputs.domains)", "race-part": "fromJSON(needs.changes.outputs.race_parts)"} {
 		if !strings.Contains(strings.Join(jobs[job], "\n"), want) {
 			t.Errorf("test.yml's job %s does not take its matrix from %s", job, want)
 		}
@@ -930,8 +929,9 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 	t.Parallel()
 	job := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["race-part"], "\n")
 	_, script, found := strings.Cut(job, "        run: |\n          all=()")
-	if !found {
-		t.Fatal("test.yml's race-part has no script over its part")
+	pattern := regexp.MustCompile(`CLI_FLEET: '([^'/]+)'`).FindStringSubmatch(job)
+	if !found || pattern == nil {
+		t.Fatal("test.yml's race-part has no script over its part, or no CLI_FLEET pattern")
 	}
 	var list []string
 	for l := range strings.SplitSeq(readRepoFile(t, "gate/race.txt"), "\n") {
@@ -939,9 +939,21 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 			list = append(list, "./"+l)
 		}
 	}
+	parts := []string{}
+	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
+		f := strings.Fields(line)
+		if len(f) != 2 || strings.HasPrefix(line, "#") || slices.Contains(parts, f[0]) {
+			continue
+		}
+		parts = append(parts, f[0])
+	}
+	if i := slices.Index(parts, "cli"); i >= 0 {
+		parts = append(slices.Delete(parts, i, i+1), "cli fleet", "cli other")
+	}
 	var got []string
-	for _, part := range ciParts(t, ciDomains(t)...) {
-		out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "FULL=true", "RACE="}, "",
+	cli := map[string][]string{}
+	for _, part := range parts {
+		out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "FULL=true", "RACE=", "CLI_FLEET=" + pattern[1]}, "",
 			"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\nall=()"+script)
 		if code != 0 {
 			// a domain with no package in the race list has no job
@@ -950,11 +962,24 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 			}
 			t.Fatalf("race %s: exit %d:\n%s", part, code, out)
 		}
-		got = append(got, ciPartPackages(t, "race-part", part, out)...)
+		words := strings.Fields(out)
+		pkgs := slices.DeleteFunc(slices.Clone(words), func(w string) bool { return !strings.HasPrefix(w, "./") })
+		if strings.HasPrefix(part, "cli ") {
+			cli[part] = words
+			if part == "cli other" {
+				continue // the same packages as cli fleet, its other tests
+			}
+		}
+		got = append(got, pkgs...)
 	}
 	slices.Sort(got)
 	if want := slices.Sorted(slices.Values(list)); !slices.Equal(got, want) {
 		t.Errorf("the race jobs run %q, want %q", got, want)
+	}
+	for part, flag := range map[string]string{"cli fleet": "-run", "cli other": "-skip"} {
+		if i := slices.Index(cli[part], flag); i < 0 || i+1 >= len(cli[part]) || cli[part][i+1] != pattern[1] {
+			t.Errorf("race %s does not give go test %s %s: %q", part, flag, pattern[1], cli[part])
+		}
 	}
 }
 
@@ -965,7 +990,7 @@ func TestTheRaceJobsHoldTheWholeRaceList(t *testing.T) {
 // race over the whole tree is one job again and takes as long as all of them.
 func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 	t.Parallel()
-	var all, under []string
+	var parts, domains, all, under []string
 	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
 		f := strings.Fields(line)
 		if len(f) != 2 || strings.HasPrefix(line, "#") {
@@ -974,8 +999,17 @@ func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 		// one package a row stands for the row
 		pkg := strings.TrimSuffix(f[1], "/...")
 		under, all = append(under, pkg), append(all, "./"+pkg)
+		if !slices.Contains(domains, f[0]) {
+			domains = append(domains, f[0])
+		}
 	}
-	parts := ciParts(t, ciDomains(t)...)
+	for _, d := range domains {
+		if d == "cli" {
+			parts = append(parts, "cli fleet", "cli other")
+			continue
+		}
+		parts = append(parts, d)
+	}
 	for file, id := range map[string]string{".github/workflows/test.yml": "race-all", ".github/workflows/long-runs.yml": "race"} {
 		job := strings.Join(ciJobs(readRepoFile(t, file))[id], "\n")
 		if want := "part: [" + strings.Join(parts, ", ") + "]"; !strings.Contains(job, want) {
@@ -988,196 +1022,29 @@ func TestRaceOverEveryPackageIsAJobADomain(t *testing.T) {
 		} else {
 			script = "list=$(DOMAIN=" + script
 		}
-		if !found {
-			t.Fatalf("%s: job %s has no script over its part", file, id)
+		pattern := regexp.MustCompile(`CLI_FLEET: '([^'/]+)'`).FindStringSubmatch(job)
+		if !found || pattern == nil {
+			t.Fatalf("%s: job %s has no script over its part, or no CLI_FLEET pattern", file, id)
 		}
 		var got []string
 		for _, part := range parts {
-			out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "DOMAIN_ALL=" + strings.Join(under, "\n")}, "",
+			out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part, "DOMAIN_ALL=" + strings.Join(under, "\n"), "CLI_FLEET=" + pattern[1]}, "",
 				"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' \"$@\"; }\n"+script)
 			if code != 0 {
 				t.Fatalf("%s: %s %s: exit %d:\n%s", file, id, part, code, out)
 			}
-			got = append(got, ciPartPackages(t, file+": "+id, part, out)...)
+			words := strings.Fields(out)
+			flag := map[string]string{"cli fleet": "-run", "cli other": "-skip"}[part]
+			if i := slices.Index(words, flag); flag != "" && (i < 0 || i+1 >= len(words) || words[i+1] != pattern[1]) {
+				t.Errorf("%s: %s %s does not give go test %s %s: %q", file, id, part, flag, pattern[1], words)
+			}
+			if part != "cli other" { // the same packages as cli fleet, its other tests
+				got = append(got, slices.DeleteFunc(words, func(w string) bool { return !strings.HasPrefix(w, "./") })...)
+			}
 		}
 		slices.Sort(got)
 		if want := slices.Sorted(slices.Values(all)); !slices.Equal(got, want) {
 			t.Errorf("%s: job %s runs %q, want %q", file, id, got, want)
-		}
-	}
-}
-
-// ciDomains is gate/domains.txt's domains, in its order.
-func ciDomains(t *testing.T) []string {
-	t.Helper()
-	var domains []string
-	for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
-		if f := strings.Fields(line); len(f) == 2 && !strings.HasPrefix(line, "#") && !slices.Contains(domains, f[0]) {
-			domains = append(domains, f[0])
-		}
-	}
-	return domains
-}
-
-// ciParts is the parts .github/scripts/parts.sh gives those domains.
-func ciParts(t *testing.T, domains ...string) []string {
-	t.Helper()
-	out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "DOMAINS=" + strings.Join(domains, " ")}, "", "bash", ".github/scripts/parts.sh", "list")
-	if code != 0 {
-		t.Fatalf("parts.sh list: exit %d:\n%s", code, out)
-	}
-	return strings.Split(strings.TrimSpace(out), "\n")
-}
-
-// ciPartFlags is the go test flags parts.sh gives a part.
-func ciPartFlags(t *testing.T, part string) []string {
-	t.Helper()
-	out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part}, "", "bash", ".github/scripts/parts.sh", "flags")
-	if code != 0 {
-		t.Fatalf("parts.sh flags of %s: exit %d:\n%s", part, code, out)
-	}
-	return strings.Fields(out)
-}
-
-// ciPartPackages holds what a job's script gave go test for a part to the part's flags, and returns
-// its packages for the one part of each domain that counts them: every part of a domain runs the
-// same packages, each its own tests.
-func ciPartPackages(t *testing.T, job, part, out string) []string {
-	t.Helper()
-	words := strings.Fields(out)
-	for _, flag := range []string{"-run", "-skip"} {
-		var got, want string
-		if i := slices.Index(words, flag); i >= 0 && i+1 < len(words) {
-			got = words[i+1]
-		}
-		flags := ciPartFlags(t, part)
-		if i := slices.Index(flags, flag); i >= 0 {
-			want = flags[i+1]
-		}
-		if got != want {
-			t.Errorf("%s: %s gives go test %s %q, want %q", job, part, flag, got, want)
-		}
-	}
-	if strings.Contains(part, " ") && !strings.HasSuffix(part, " other") {
-		return nil
-	}
-	return slices.DeleteFunc(words, func(w string) bool { return !strings.HasPrefix(w, "./") })
-}
-
-// Each test of a split domain is in exactly one of its parts: gate/parts.txt's rows name a domain
-// of the map and a pattern go test reads, a part's flags take its pattern and leave out the rows
-// before it, and no part is empty.
-//
-// What it costs when this fails: a job runs nothing and is green, or a test runs in no job or twice.
-func TestEveryTestOfASplitDomainIsInOnePart(t *testing.T) {
-	t.Parallel()
-	type row struct{ family, pattern string }
-	rows := map[string][]row{}
-	for line := range strings.SplitSeq(readRepoFile(t, "gate/parts.txt"), "\n") {
-		if line == "" || strings.HasPrefix(line, "#") {
-			continue
-		}
-		f := strings.Fields(line)
-		if len(f) != 3 || strings.Contains(f[2], "/") || f[1] == "other" || !slices.Contains(ciDomains(t), f[0]) {
-			t.Fatalf("gate/parts.txt: %q is not \"<domain> <family> <pattern>\"", line)
-		}
-		rows[f[0]] = append(rows[f[0]], row{f[1], f[2]})
-	}
-	declared := regexp.MustCompile(`(?m)^func (Test[A-Z0-9_]\w*)\(`)
-	for domain, parts := range rows {
-		var names []string
-		for line := range strings.SplitSeq(readRepoFile(t, "gate/domains.txt"), "\n") {
-			f := strings.Fields(line)
-			if len(f) != 2 || f[0] != domain {
-				continue
-			}
-			dir, under := strings.CutSuffix(f[1], "/...")
-			err := filepath.WalkDir(filepath.Join(root(t), dir), func(file string, d os.DirEntry, err error) error {
-				if err != nil {
-					return err
-				}
-				if d.IsDir() && file != filepath.Join(root(t), dir) && (!under || d.Name() == "testdata") {
-					return filepath.SkipDir
-				}
-				if strings.HasSuffix(file, "_test.go") {
-					b, err := os.ReadFile(file)
-					if err != nil {
-						return err
-					}
-					for _, m := range declared.FindAllStringSubmatch(string(b), -1) {
-						names = append(names, m[1])
-					}
-				}
-				return nil
-			})
-			if err != nil {
-				t.Fatal(err)
-			}
-		}
-		var earlier []string
-		for _, p := range append(parts, row{family: "other"}) {
-			var want []string
-			if p.pattern != "" {
-				want = append(want, "-run", p.pattern)
-			}
-			if len(earlier) > 0 {
-				want = append(want, "-skip", strings.Join(earlier, "|"))
-			}
-			if got := ciPartFlags(t, domain+" "+p.family); !slices.Equal(got, want) {
-				t.Errorf("%s %s: flags %q, want %q", domain, p.family, got, want)
-			}
-			n := len(names)
-			if p.pattern != "" {
-				re := regexp.MustCompile(p.pattern)
-				names = slices.DeleteFunc(names, func(name string) bool { return re.MatchString(name) })
-				n -= len(names)
-				earlier = append(earlier, p.pattern)
-			}
-			if n == 0 {
-				t.Errorf("%s %s runs no test", domain, p.family)
-			}
-		}
-	}
-}
-
-// The linked-TMPDIR jobs of a whole tree run every one of linked-tmp's packages, each through the
-// Taskfile's member, with the part's packages and tests.
-//
-// What it costs when this fails: a package that resolves a folder through its links is never run
-// under a linked TMPDIR, and the proof is green.
-func TestTheLinkedTmpJobsHoldEveryPackageOfTheList(t *testing.T) {
-	t.Parallel()
-	job := strings.Join(ciJobs(readRepoFile(t, ".github/workflows/test.yml"))["proof-linked"], "\n")
-	_, script, found := strings.Cut(job, "        run: |\n          held=")
-	if !found {
-		t.Fatal("test.yml's proof-linked has no script over its part")
-	}
-	listed, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH")}, "", "bash", ".github/scripts/parts.sh", "linked")
-	want := strings.Fields(listed)
-	if code != 0 || len(want) == 0 {
-		t.Fatalf("parts.sh linked: exit %d:\n%s", code, listed)
-	}
-	var got []string
-	for _, part := range ciParts(t, ciDomains(t)...) {
-		out, code := isolate.Exec(t, root(t), []string{"PATH=" + os.Getenv("PATH"), "PART=" + part}, "",
-			"bash", "-c", "set -euo pipefail\ngo() { printf '%s\\n' $SKEIN_LINKED_PKGS ${SKEIN_LINKED_RUN:+-run \"$SKEIN_LINKED_RUN\"} ${SKEIN_LINKED_SKIP:+-skip \"$SKEIN_LINKED_SKIP\"}; }\nheld="+script)
-		if code != 0 {
-			if strings.Contains(out, "no package of linked-tmp is in "+part) {
-				continue
-			}
-			t.Fatalf("linked TMPDIR %s: exit %d:\n%s", part, code, out)
-		}
-		got = append(got, ciPartPackages(t, "proof-linked", part, out)...)
-	}
-	slices.Sort(got)
-	slices.Sort(want)
-	if !slices.Equal(got, want) {
-		t.Errorf("the linked TMPDIR jobs run %q, want %q", got, want)
-	}
-	taskfile := readRepoFile(t, "Taskfile.yml")
-	for _, w := range []string{"default .LINKED_PKGS .SKEIN_LINKED_PKGS", "-run={{shellQuote .SKEIN_LINKED_RUN}}", "-skip={{shellQuote .SKEIN_LINKED_SKIP}}", "{{.LINKED_RUNS}}"} {
-		if !strings.Contains(taskfile, w) {
-			t.Errorf("Taskfile.yml's linked-tmp lacks %q", w)
 		}
 	}
 }
