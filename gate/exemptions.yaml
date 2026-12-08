@@ -207,27 +207,6 @@ exemptions:
     exit: internal/adapters/runtime/claude/read/nowait_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-adapters-service-service
-    rule: arch.ports.24
-    path: internal/adapters/service/service.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/adapters/service/service.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-service-service-test
-    rule: arch.ports.24
-    path: internal/adapters/service/service_test.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/adapters/service/service_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-service-systemd-test
-    rule: arch.ports.24
-    path: internal/adapters/service/systemd_test.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/adapters/service/systemd_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-cli-cmd-fleetrun
     rule: arch.ports.24
     path: internal/cli/cmd/fleetrun.go
@@ -249,20 +228,6 @@ exemptions:
     exit: internal/cli/cmd/job.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-cli-cmd-launchd
-    rule: arch.ports.24
-    path: internal/cli/cmd/launchd.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/cli/cmd/launchd.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-launchd-test
-    rule: arch.ports.24
-    path: internal/cli/cmd/launchd_test.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/cli/cmd/launchd_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-cli-cmd-root-other
     rule: arch.ports.24
     path: internal/cli/cmd/root_other.go
@@ -282,20 +247,6 @@ exemptions:
     path: internal/cli/cmd/root_windows_test.go
     reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
     exit: internal/cli/cmd/root_windows_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-watchhost
-    rule: arch.ports.24
-    path: internal/cli/cmd/watchhost.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/cli/cmd/watchhost.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-watchhost-test
-    rule: arch.ports.24
-    path: internal/cli/cmd/watchhost_test.go
-    reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
-    exit: internal/cli/cmd/watchhost_test.go
     owner: skein
     expires: "2027-06-30"
   - id: os-facts-binding-nowait-test

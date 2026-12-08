@@ -14,7 +14,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	goruntime "runtime"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -27,11 +26,20 @@ import (
 )
 
 // launchdHere is whether this machine runs a watch under a login service:
-// launchd on macOS, systemd's user manager on Linux (watchhost.go).
-var launchdHere = goruntime.GOOS == "darwin" || systemdHere //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
+// launchd on macOS, systemd's user manager on Linux (watchhost.go), as
+// UseService reads it from the Service.
+var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // Service is the watch's host, launchd here, as cmd/skein wires it (#781).
 var Service spec.Service
+
+// UseService wires s as the host of the Engine's unit, and whether it drives a login
+// service here, and which, from s's own word.
+func UseService(s spec.Service) {
+	Service = s
+	m := s.Manager()
+	launchdHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
+}
 
 // WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
 var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
