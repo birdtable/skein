@@ -27,16 +27,11 @@ var machineFlagRows = []flagRow{
 	// Only what every OS prints: the watch's line is launchd's, macOS's alone,
 	// and TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack holds it there.
 	{name: "doctor reads and says what it could not read, not ready", args: []string{"doctor"}, flags: []string{"doctor"}, files: roster(),
-		code: ending.Code(ending.NotReady), stdout: []string{"index", "account guard"}},
+		code: ending.Code(ending.NotReady), stdout: []string{"machine.toml", "account guard"}},
 	{name: "doctor --json is the machine-readable form", args: []string{"doctor", "--json"}, flags: []string{"--json"}, files: roster(),
 		code: ending.Code(ending.NotReady), stdout: []string{`"schema": 1`, `"homes"`, `"builder"`}},
-	{name: "doctor --rebuild-index says what it would rebuild and writes nothing", args: []string{"doctor", "--rebuild-index"}, flags: []string{"--rebuild-index"}, files: roster(),
-		stdout: []string{"would rebuild", "the index", "dry run, nothing changed", "skein doctor --rebuild-index --apply"}},
-	// A machine with nothing to read rebuilds an empty index.
-	{name: "doctor --rebuild-index --apply rebuilds the index", args: []string{"doctor", "--rebuild-index", "--apply"}, flags: []string{"--rebuild-index", "--apply"}, files: roster(),
-		stdout: []string{"rebuild    the index", "rebuilt the index: 0 transcripts"}},
-	{name: "doctor --apply without --rebuild-index only reads", args: []string{"doctor", "--apply"}, flags: []string{"--apply"}, files: roster(),
-		code: ending.Code(ending.NotReady), stdout: []string{"account guard"}},
+	{name: "doctor --apply is refused: doctor changes nothing", args: []string{"doctor", "--apply"}, flags: []string{"--apply"}, files: roster(),
+		code: ending.Code(ending.Usage), stderr: []string{"unknown flag: --apply"}},
 	{name: "doctor SKEIN_FILE names the roster", args: []string{"doctor", "--json"}, flags: []string{"--json"},
 		files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: ending.Code(ending.NotReady), stdout: []string{`"builder"`}},
 	// doctor reads the machine, so a project it is not given is no refusal:

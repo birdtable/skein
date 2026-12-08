@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/redact"
@@ -138,7 +137,7 @@ func watchers(dirs paths.Dirs, says spec.StandDownSayer, told func(spec.Event, m
 // The hook names no runtime.
 func (d Deps) Told(says spec.StandDownSayer) Deps {
 	rec := d
-	d.Says, d.Watchers = says, watchers(d.Dirs, says, func(in spec.Event, data map[string]any) { rec.record(in, spool.GuardDecision, data) })
+	d.Says, d.Watchers = says, watchers(d.Dirs, says, func(in spec.Event, data map[string]any) { rec.record(in, spec.SpoolGuardDecision, data) })
 	return d
 }
 
@@ -157,7 +156,6 @@ func Machine(d paths.Dirs) Deps {
 		Load:   func(name string) (*Project, error) { return LoadProject(d, name) },
 		Screen: ReadScreen,
 		Engine: engineOf(d),
-		Sends:  hooks.SendsUnder(d),
 		PushedRoster: func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
 			return pushedRoster(ctx, d, project, dir, src, commits)
 		},
@@ -176,7 +174,7 @@ func Machine(d paths.Dirs) Deps {
 			return s.Branch
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
-		Record:   spool.Append,
+		Record:   hooks.KeepUnsent,
 		Bind:     bound.Write,
 		Bound:    bound.Read,
 		Jobs:     MachineJobs(d),
@@ -228,7 +226,7 @@ func failed(p any, event, guard string, in spec.Event, d Deps) int {
 	if guard != "" {
 		return refuse(d, "skein: the guard failed: "+what)
 	}
-	d.record(in, spool.GuardUnread, map[string]any{keyReason: "the hook failed: " + what, "event": event})
+	d.record(in, spec.SpoolGuardUnread, map[string]any{keyReason: "the hook failed: " + what, "event": event})
 	return 0
 }
 

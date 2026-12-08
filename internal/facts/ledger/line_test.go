@@ -3,8 +3,6 @@ package ledger
 import (
 	"bytes"
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -98,18 +96,9 @@ func TestLine(t *testing.T) {
 // skips a schema 3 one as no line it can read.
 func TestLineReadTakesBothSchemas(t *testing.T) {
 	d := paths.Dirs{State: t.TempDir()}
-	p, err := Path(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		t.Fatal(err)
-	}
 	old := schema1(t)[0]
 	three := `{"schema":3,"at":"2026-11-02T22:31:00Z","project":"acme","action":"started","reason":"r"}`
-	if err := os.WriteFile(p, []byte(string(old)+"\n"+three+"\n"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	plant(t, d, []byte(string(old)+"\n"+three+"\n"))
 	if err := Append(d, Line{Project: "acme", Agent: "hub", Action: Started, Reason: "declared", Machine: "box", Seq: 1,
 		At: time.Date(2026, 11, 2, 22, 32, 0, 0, time.UTC)}); err != nil {
 		t.Fatal(err)

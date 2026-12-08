@@ -1,0 +1,167 @@
+// Package unsent keeps each event whose row was not written, one file under
+// the project's folder in skein's state, its data whole. A hook writes the
+// file only when its send fails or is skipped; another writer may hold it
+// from before its send until the row is written. skein-engine takes the
+// files in. While a session has one, its rows are behind what happened.
+package unsent
+
+import (
+	"encoding/json"
+	"errors"
+	"io/fs"
+	"net/url"
+	"os"
+	"path/filepath"
+	"strings"
+
+	"github.com/birdtable/go-files/write"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// A file's name is its session, a comma and the event's id, both escaped, so
+// neither holds a comma. A file the record refused is kept under refused.
+const (
+	folder  = "unsent"
+	ending  = ".json"
+	refused = ".refused"
+)
+
+// Hold writes e's file under skein's state folder state, and returns what
+// removes it, for once e's row is written. An event of no project has no
+// rows, and no file.
+func Hold(state string, e spec.SpoolEvent) (sent func(), err error) {
+	if e.Project == "" {
+		return func() {}, nil
+	}
+	if state == "" || !paths.IsName(e.Project) {
+		return func() {}, errors.New("an unsent event has nowhere to be kept")
+	}
+	dir := filepath.Join(state, e.Project, folder)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return func() {}, err
+	}
+	b, err := json.Marshal(e)
+	if err != nil {
+		return func() {}, err
+	}
+	path := filepath.Join(dir, url.QueryEscape(e.Session)+","+url.QueryEscape(e.ID)+ending)
+	if err := write.File(path, b, write.Mode(0o600), write.NoSync()); err != nil {
+		return func() {}, err
+	}
+	return func() { _ = os.Remove(path) }, nil //nolint:errcheck // one left behind is sent again, which changes nothing
+}
+
+// Sessions is each session of project that has an event with no row. An
+// error is a folder that can't be read, so no session's rows are known to be
+// whole.
+func Sessions(state, project string) (map[string]bool, error) {
+	names, err := held(filepath.Join(state, project, folder))
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]bool{}
+	for _, n := range names {
+		escaped, _, ok := strings.Cut(n, ",")
+		if !ok {
+			continue
+		}
+		if s, err := url.QueryUnescape(escaped); err == nil {
+			out[s] = true
+		}
+	}
+	return out, nil
+}
+
+// held is the names of the events' files in dir, none where it is not there.
+func held(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	var out []string
+	for _, f := range entries {
+		n := f.Name() // a write's own temporary file starts with a dot
+		if !strings.HasPrefix(n, ".") && (strings.HasSuffix(n, ending) || strings.HasSuffix(n, refused)) {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+// TakeIn gives put each unsent event of every project under state as its
+// row is put, with its content (Content), and removes the file of each one
+// put writes. One whose data is past MaxContent is refused. One put refuses for good
+// (spec.ErrRefusedRow) is kept and not given again; any other stays for the
+// next call. It returns what could not be taken in.
+func TakeIn(state string, put func(spec.SpoolEvent, []byte) error) error {
+	projects, err := os.ReadDir(state)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, p := range projects {
+		if !p.IsDir() || !paths.IsName(p.Name()) {
+			continue
+		}
+		dir := filepath.Join(state, p.Name(), folder)
+		names, err := held(dir)
+		if err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		for _, n := range names {
+			if !strings.HasSuffix(n, ending) {
+				continue
+			}
+			if err := take(filepath.Join(dir, n), p.Name(), put); err != nil {
+				errs = append(errs, err)
+				if !errors.Is(err, spec.ErrRefusedRow) {
+					break // this project's database takes none just now
+				}
+			}
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// take is TakeIn of one file of project. One that is not an event of its
+// project is refused.
+func take(path, project string, put func(spec.SpoolEvent, []byte) error) error {
+	b, err := os.ReadFile(path) //nolint:gosec // a name read from skein's own folder
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil // its send was answered meanwhile
+	}
+	if err != nil {
+		return err
+	}
+	var e spec.SpoolEvent
+	if err = json.Unmarshal(b, &e); err != nil || e.Project != project {
+		err = errors.Join(spec.ErrRefusedRow, err)
+	} else if row, payload, cerr := Content(e); cerr != nil {
+		err = errors.Join(spec.ErrRefusedRow, cerr)
+	} else {
+		err = put(row, payload)
+	}
+	switch {
+	case err == nil:
+		err = os.Remove(path)
+	case errors.Is(err, spec.ErrRefusedRow):
+		aside := write.File(strings.TrimSuffix(path, ending)+refused, b, write.Mode(0o600), write.NoSync())
+		if aside == nil {
+			aside = os.Remove(path)
+		}
+		return errors.Join(err, aside)
+	}
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	return err
+}

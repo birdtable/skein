@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -37,7 +38,7 @@ func heavyTestMachine(t *testing.T) map[string]string {
 	_, env, _ := grown(t)
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
-	_ = os.WriteFile(mt, []byte("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
+	_ = os.WriteFile(mt, enginetest.Machine("[jobs.heavy-test]\nslots = 1\ncommands = [\"Bash(npm test *)\"]\n"), 0o600)
 	return env
 }
 

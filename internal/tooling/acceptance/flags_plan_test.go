@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -26,9 +27,9 @@ func acmeRoster() string {
 func planFlagRows() []flagRow {
 	file := acmeRoster()
 	return []flagRow{
-		{name: "plan on acme ends failed and counts what it would do", args: []string{"plan", "--file", file}, flags: []string{"--file"},
+		{name: "plan on acme ends failed and counts what it would do", engine: true, args: []string{"plan", "--file", file}, flags: []string{"--file"},
 			code: ending.Code(ending.Failed), stdout: []string{"plan acme: 0 to start, 3 queued"}},
-		{name: "plan --json is schema 1 and ends failed", args: []string{"plan", "--json", "--file", file}, flags: []string{"--json"},
+		{name: "plan --json is schema 1 and ends failed", engine: true, args: []string{"plan", "--json", "--file", file}, flags: []string{"--json"},
 			code: ending.Code(ending.Failed), stdout: []string{`"schema": 1`, `"project": "acme"`}},
 		{name: "plan --capacity with no machine.toml ends not ready", args: []string{"plan", "--capacity", "mini", "--file", file}, flags: []string{"--capacity"},
 			code: ending.Code(ending.NotReady), stderr: []string{"no machine.toml, so no profile to plan for"}},
@@ -63,6 +64,7 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 			t.Fatalf("%v: exit %d:\n%s", args, r.Code, r.Out())
 		}
 	}
+	enginetest.Settled(t, env)
 	watched := []string{dir, env["XDG_DATA_HOME"], env["XDG_STATE_HOME"], env["XDG_CONFIG_HOME"], env["CLAUDE_CONFIG_DIR"]}
 	before := make([]map[string]string, len(watched))
 	for i, w := range watched {
@@ -77,12 +79,12 @@ func TestPlanOfASettledFleetExitsZeroAndWritesNothing(t *testing.T) {
 	for i, w := range watched {
 		after := tree(t, w)
 		for p, sum := range after {
-			if before[i][p] != sum && !derived(p) {
+			if before[i][p] != sum {
 				t.Errorf("a plan changed %s", filepath.Join(w, p))
 			}
 		}
 		for p := range before[i] {
-			if _, ok := after[p]; !ok && !derived(p) {
+			if _, ok := after[p]; !ok {
 				t.Errorf("a plan removed %s", filepath.Join(w, p))
 			}
 		}
@@ -103,7 +105,7 @@ func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := "[profiles.mini]\nram = \"16GB\"\ncores = 8\nreserve = \"2GB\"\nheadroom = 0.2\n"
-	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte(profile), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), enginetest.Machine(profile), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"plan", "--capacity", "mini", "--file", acmeRoster()}, {"plan", "--capacity", "mini", "--json", "--file", acmeRoster()}} {
@@ -112,10 +114,4 @@ func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 			t.Errorf("%v: exit %d, want failed naming the profile and the unread cost:\n%s", args, r.Code, r.Out())
 		}
 	}
-}
-
-// derived is the index under the state folder: a cache of what was read,
-// which every read refreshes and no one reads as the project's.
-func derived(p string) bool {
-	return strings.HasPrefix(filepath.ToSlash(p), "skein/index/")
 }

@@ -72,8 +72,6 @@ type Inputs struct {
 	Agents     []Agent
 	Events     spec.SpoolRead
 	EventsErr  string
-	// Runs are runs.jsonl's lines in the span, as text.
-	Runs []string
 	// Logs are the run logs read, by path; LogsErr why some were not, a
 	// line a place.
 	Logs     map[string]string
@@ -492,10 +490,6 @@ func (r *Report) refusals(in Inputs) {
 	}
 }
 
-// restartLine is runs.jsonl's restart. Nothing writes one, so every
-// restart it reads comes from the spool's session.start.
-var restartLine = regexp.MustCompile(`restarted ([a-z][a-z0-9-]{0,39}): config ([0-9a-f]{7,12}) → ([0-9a-f]{7,12})`)
-
 func (r *Report) restarts(in Inputs) {
 	last := map[string]string{}
 	started := map[string]bool{}
@@ -516,16 +510,6 @@ func (r *Report) restarts(in Inputs) {
 			r.Restarts = append(r.Restarts, rs)
 		}
 		started[e.Agent], last[e.Agent] = true, cfg
-	}
-	for _, l := range in.Runs {
-		if m := restartLine.FindStringSubmatch(l); m != nil {
-			dup := slices.ContainsFunc(r.Restarts, func(x Restart) bool {
-				return x.Agent == m[1] && strings.HasPrefix(x.From, m[2]) && strings.HasPrefix(x.To, m[3])
-			})
-			if !dup {
-				r.Restarts = append(r.Restarts, Restart{Agent: m[1], Source: "runs.jsonl", From: m[2], To: m[3]})
-			}
-		}
 	}
 }
 

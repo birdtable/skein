@@ -15,9 +15,10 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/phase"
 )
 
@@ -42,7 +43,7 @@ type fixture struct {
 	t        *testing.T
 	d        Deps
 	phase    *phase.Fake
-	events   []spool.Event
+	events   []spec.SpoolEvent
 	bindings []state.Binding
 	out, err bytes.Buffer
 	outgoing []string
@@ -70,7 +71,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 		Now: func() time.Time { return at }, Ctx: context.Background(),
 		Env:   Env{Project: "acme", Agent: agent, StartID: "01JAB3G0C4M7N2P5Q8R1S6T9V3", Config: "3f2a9c1d0e4b", PID: 0},
 		Dirs:  dirs,
-		Sends: hooks.SendsUnder(dirs),
+		Sends: &contract.Kept{},
 		Load: func(string) (*Project, error) {
 			if x.loadErr != nil {
 				return nil, x.loadErr
@@ -89,7 +90,7 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 		Remote:    func(context.Context, string) (string, error) { return "", errors.New("no origin") },
 		Branch:    func(_ context.Context, dir string) string { return "skein/" + filepath.Base(dir) },
 		Watchers:  []Watcher{&Inbox{Dirs: dirs}},
-		Record:    func(_ paths.Dirs, e spool.Event) error { x.events = append(x.events, e); return nil },
+		Record:    func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, e); return nil },
 		Bind:      func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
 	}}
 	return x
@@ -181,7 +182,7 @@ func (x *fixture) broken(what, why, payload string) string {
 	err := errors.New(why)
 	switch what {
 	case failSpool:
-		x.d.Record = func(paths.Dirs, spool.Event) error { return err }
+		x.d.Record = func(paths.Dirs, spec.SpoolEvent) error { return err }
 	case failProject:
 		x.loadErr = err
 	case failPhase:

@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -50,8 +51,8 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	if strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry start started a session:\n%s", calls(t, env))
 	}
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")); err == nil {
-		t.Error("a dry start wrote the ledger")
+	if led := enginetest.Ledger(t, env, "tidy"); led != "" {
+		t.Errorf("a dry start wrote the ledger:\n%s", led)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder --apply: exit %d:\n%s", r.Code, r.Out())
@@ -149,7 +150,7 @@ func TestAQueuedStartSaysItsPlaceAndAnUnreadListRefusesIt(t *testing.T) {
 	if err := os.MkdirAll(filepath.Join(env["XDG_CONFIG_HOME"], "skein"), 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), []byte("cap = 1\n"), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), enginetest.Machine("cap = 1\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"start", "hub"}, {"start", "hub", "--apply"}} {

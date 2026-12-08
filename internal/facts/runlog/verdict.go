@@ -48,15 +48,6 @@ var atSHA = regexp.MustCompile(`^at\s+([0-9a-f]{7,40})(?:$|[\s—-])`)
 // dashLead is the dash, spaced or not, that opens a note.
 var dashLead = regexp.MustCompile(`^(?:—|--|-)\s*`)
 
-// E2EVerdict is the E2E role's verdict line up to its
-// subject, with verb in its place: `E2E (<agent>): <verb> <ticket> [at
-// <sha>]`, the form DefaultVerdicts give the index. Its ticket is greedy
-// and nothing after it is anchored, so a hyphen in it never ends it, as
-// in ParseVerdict.
-func E2EVerdict(verb string) string {
-	return `(?:^|[\s*_>-])E2E \((?P<agent>[a-z][a-z0-9-]{0,39})\):\s*` + verb + `\s+(?P<ticket>\S+)(?:\s+at\s+(?P<sha>[0-9a-f]{7,40}))?`
-}
-
 // verdictShaped is a line that opens as a verdict does, "E2E (<agent>):",
 // whatever follows: the lines Verdicts counts when they do not read as
 // one. Prose that names the E2E role, "we asked E2E (e2e) about

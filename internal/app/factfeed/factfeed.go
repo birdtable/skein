@@ -19,6 +19,7 @@ import (
 	"cmp"
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"slices"
 	"sync"
@@ -84,6 +85,15 @@ type key struct {
 
 func keyOf(id transcriptfact.FileID) key { return key{id.Machine, id.Dev, id.Ino} }
 
+// own is id read on f's machine where it names none: a parser names the
+// file, the feeder the machine that read it.
+func (f *Feeder) own(id transcriptfact.FileID) transcriptfact.FileID {
+	if id.Machine == "" {
+		id.Machine = f.o.Machine
+	}
+	return id
+}
+
 type note struct {
 	id       transcriptfact.FileID
 	path     string
@@ -104,6 +114,7 @@ func New(ctx context.Context, o Options) *Feeder {
 // state to go on from. A note still queued is nothing to go on from. A
 // read that fails is its error, never nothing held.
 func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcriptfact.Held, bool, error) {
+	id = f.own(id)
 	k := keyOf(id)
 	f.mu.Lock()
 	_, queued := f.notes[k]
@@ -118,7 +129,12 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 	}
 	for _, fleet := range fleets {
 		held, ok, err := f.o.Rows.FactsHeld(ctx, fleet, id, f.o.Read)
-		if err != nil {
+		switch {
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts):
+			continue // a fleet the engine does not keep, or keeps no facts of, holds no file
+		case errors.Is(err, spec.ErrEngineDown):
+			return transcriptfact.Held{}, false, nil // nothing is held while it is down: the file is read from its start
+		case err != nil:
 			return transcriptfact.Held{}, false, err
 		}
 		if ok {
@@ -134,7 +150,7 @@ func (f *Feeder) Resume(ctx context.Context, id transcriptfact.FileID) (transcri
 // Refused is whether a note of the file was refused since Refused last said
 // so: its feeder reads it again from Resume.
 func (f *Feeder) Refused(id transcriptfact.FileID) bool {
-	k := keyOf(id)
+	k := keyOf(f.own(id))
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	told := f.told[k]
@@ -146,6 +162,7 @@ func (f *Feeder) Refused(id transcriptfact.FileID) bool {
 // facts, and the parser's state at to, nil for none. A file noted twice
 // before its put is one note, from the first from, with every fact.
 func (f *Feeder) Note(id transcriptfact.FileID, path string, from, to int64, state []byte, facts transcriptfact.Facts) {
+	id = f.own(id)
 	k := keyOf(id)
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -222,7 +239,9 @@ func (f *Feeder) Flush(ctx context.Context) error {
 	}
 	var failed error
 	for _, fleet := range slices.Sorted(maps.Keys(byFleet)) {
-		if err := f.put(ctx, fleet, byFleet[fleet], sweeps); err != nil {
+		switch err := f.put(ctx, fleet, byFleet[fleet], sweeps); {
+		case errors.Is(err, spec.ErrEngineNotOwned), errors.Is(err, spec.ErrNoFacts): // stored nowhere, as a file of no fleet
+		case err != nil:
 			failed = cmp.Or(failed, err)
 			f.requeue(byFleet[fleet], nil)
 		}

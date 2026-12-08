@@ -27,7 +27,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/hook"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -59,8 +58,7 @@ func TestMain(m *testing.M) {
 	accounts.Wire()                      // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
-	phase.Wire()                         // and the phase and run logs the view's reader asks for
-	runlog.Wire(gitread.DefaultBranch{}) // (wire_gitread.go)
+	phase.Wire()                         // and the phase the view's reader asks for (wire_gitread.go)
 	// the disk guard reads a disk of the test's own, never the machine's,
 	// so a box low on space plans as any other (#3475)
 	machineInfo = func(state string) machine.Info { i := machine.Read(state); i.Disk = roomyDisk; return i }
@@ -110,10 +108,6 @@ func TestMain(m *testing.M) {
 				panic(err)
 			}
 		}
-		// the index is the test's own, never the machine's
-		openIndex = func(paths.Dirs) (*index.Index, error) {
-			return index.Open(context.Background(), tmp+"/index", index.Options{Format: transcript.CheckpointVersion})
-		}
 		// the launchers and the runtime, as cmd/skein's wire registers them (#787, #782 to #784, #844)
 		if err := errors.Join(tmux.Register(spec.Wired), superset.Register(spec.Wired), claude.Register(spec.Wired, "")); err != nil {
 			panic(err)
@@ -148,8 +142,11 @@ type tests func() int
 func (f tests) Run() int { return f() }
 
 // wiredEvents is the build's event source, as cmd/skein wires it, reading
-// whichever list and rows a test has put in place when it is asked.
+// the rows of the test's EngineReads. A test that sets none has an Engine
+// that holds a row for every line of the state folder's spool.
 func wiredEvents(state string) spec.EventSource {
-	return statusread.Events{State: state, Lines: spool.Source{Dirs: paths.Dirs{State: state}}, List: Engine.List,
-		Reads: EngineReads}
+	if EngineReads == nil {
+		return spool.Source{Dirs: paths.Dirs{State: state}}
+	}
+	return statusread.Events{State: state, List: Engine.List, Reads: EngineReads}
 }

@@ -51,14 +51,6 @@ func (d Deps) startData(ev spec.Event) map[string]any {
 	return data
 }
 
-// StartEvent is the event of the start ev for the entry beside the start's
-// own, which runs at the same time: it writes no binding, and takes its
-// stamps from the environment rather than a binding half written. It says
-// nothing of what the start bound or of holding the machine awake.
-func StartEvent(ev spec.Event, d Deps) spool.Event {
-	return line(ev, spool.SessionStart, d.startData(ev), stamps{run: d.runID(ev, d.Env.Run), config: d.Env.Config}, d)
-}
-
 // shimPath is the folder the forge program's shim is in for the session's
 // agent, made where it is missing, which the start puts first on the
 // session's PATH so each call of the forge is counted (#3586); none for a

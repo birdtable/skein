@@ -1,0 +1,151 @@
+package cmd
+
+// A person's command that hands its round to the Engine starts the Engine
+// where it does not answer: through its unit where one is installed, else
+// skein-engine beside this skein, started as a terminal would start it. One
+// that can't be brought up within spec.EngineStartWait refuses, saying what
+// failed and how to start it by hand: the command no longer runs its own
+// round while the Engine is down. An agent's command and the Engine's
+// worker hand nothing (commandDoor), so neither starts or waits on it.
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"os"
+	"path/filepath"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/engine"
+	"github.com/birdtable/skein/internal/app/enginecmd"
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+)
+
+// RunEngine starts the Engine's program detached, its output added to log,
+// and is its process; cmd/skein wires it. Unwired, no Engine is started
+// where no service runs it.
+var RunEngine func(program, log string, env []string) (int, error) //nolint:gochecknoglobals // wired by cmd/skein
+
+// bringUp starts the Engine, which does not answer on door, and waits
+// spec.EngineStartWait for it. Its error wraps spec.ErrEngineDown and says
+// what failed and how to start it by hand.
+func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor) error {
+	err := startIt(ctx, d)
+	if err == nil {
+		err = door.Await(ctx, time.Now().Add(spec.EngineStartWait))
+	}
+	if err != nil {
+		return fmt.Errorf("%w, and could not be started: %w. %s", spec.ErrEngineDown, err, reasons.StartIt())
+	}
+	return nil
+}
+
+// loadedUnit is the label of the Engine's unit where launchd has it
+// installed, the one a start goes through (startIt), and "" otherwise or
+// where it could not be read.
+func loadedUnit(ctx context.Context) string {
+	l := launchd()
+	if !launchdHere || l == nil {
+		return ""
+	}
+	if job, err := l.State(ctx, l.EngineLabel()); err == nil && job.Installed {
+		return l.EngineLabel()
+	}
+	return ""
+}
+
+// startIt starts the Engine through its installed unit, or, with none, the
+// program beside this skein, each said as a change.
+func startIt(ctx context.Context, d paths.Dirs) error {
+	if l := launchd(); launchdHere && l != nil {
+		label := l.EngineLabel()
+		job, err := l.State(ctx, label)
+		if err != nil {
+			return fmt.Errorf("whether %s is loaded could not be read: %w", label, err)
+		}
+		if job.Installed {
+			con.Change("start %s  the Engine, which does not answer on its socket", label)
+			if job.Phase == spec.PhaseRunning {
+				return nil
+			}
+			return l.Start(ctx, label)
+		}
+	}
+	program, err := engineProgram()
+	if err != nil {
+		return err
+	}
+	con.Change("start %s  the Engine, which does not answer and has no %s to start it", program, unitWord())
+	if RunEngine == nil || d.State == "" {
+		return errors.New("this skein can't start a program, or has no state folder")
+	}
+	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
+	pid, err := RunEngine(program, log, os.Environ()) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
+	if err == nil {
+		con.Info("%s", con.Note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, pid, upWatchLine(), engineStopLine(false, false), log)))
+	}
+	return err
+}
+
+// handUp is hand, where the Engine is down started first (bringUp) and c
+// handed again; one that can't be started is NoWorker with bringUp's
+// error, which engineDown refuses.
+func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
+	done, handed, err := hand(ctx, door, fl, c, actions)
+	if handed != enginecmd.NoWorker {
+		return done, handed, err
+	}
+	if err := bringUp(ctx, fl.Dirs, door); err != nil {
+		return done, handed, err
+	}
+	return hand(ctx, door, fl, c, actions)
+}
+
+// engineDown is a person's command refused, not ready, where the Engine is
+// down and could not be started: err says what failed and how to start it.
+func engineDown(err error) int {
+	return ending.As(ending.NotReady, ui.End(ui.Refused(err.Error())))
+}
+
+// looseEngine is doctor's line while the Engine answers and no unit is
+// installed to start it at login, as a command's start leaves it.
+func looseEngine(ctx context.Context, d paths.Dirs) []string {
+	if EngineDoor == nil || d.State == "" || EngineDoor(d.State).Up(ctx) != nil || unitInstalled(ctx) {
+		return nil
+	}
+	return []string{engine.Program + " runs, started by a command, not kept up at login: " + upWatchLine() + " keeps it"}
+}
+
+// unitInstalled is whether the Engine's unit is installed; one that can't
+// be read counts as installed, so nothing is said or stopped for it.
+func unitInstalled(ctx context.Context) bool {
+	l := launchd()
+	if !launchdHere || l == nil {
+		return false
+	}
+	job, err := l.State(ctx, l.EngineLabel())
+	return err != nil || job.Installed
+}
+
+// stopLoose stops an Engine that answers while its unit is not installed,
+// as a command's start leaves it, before the unit is loaded: the unit's
+// Engine would find the engine's lock held, fail, and be started again and
+// again. One Engine runs, under the unit; its fleets are its list's, which
+// the unit's Engine owns again.
+func stopLoose(ctx context.Context, d paths.Dirs, installed bool) int {
+	if installed || EngineDoor == nil || d.State == "" {
+		return 0
+	}
+	door := EngineDoor(d.State)
+	owned, err := door.Fleets(ctx)
+	if err != nil {
+		return 0 // none answers, so none holds the lock
+	}
+	con.Change("stop the Engine  it runs with no %s, and the one loaded now is the one Engine", unitWord())
+	return stopEngine(ctx, door, owned.Fleets, d.State)
+}

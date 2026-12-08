@@ -1,13 +1,9 @@
 package ledger
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -100,32 +96,20 @@ func TestLastRanIsAStartNothingEndedSince(t *testing.T) {
 	}
 }
 
-// A line past MaxLine is passed over and counted in bad, and
-// the lines after it are read; a torn last line is counted too. Before
-// lines.From, an over-long line ended the read with bufio.ErrTooLong.
+// A guard's decision about an agent leaves what its run's lines say.
 //
-// What it costs when this fails: one long line hides every line after it
-// from status and the plan, or a torn tail reads as a clean log.
-func TestReadPassesOverALongLineAndCountsIt(t *testing.T) {
+// What it costs when this fails: the first guarded call after a start makes
+// the agent read as one that never ran, and one after a close opens it again.
+func TestADecisionLineEndsNoRunAndOpensNoClose(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: t.TempDir()}
-	p, err := Path(d)
-	if err != nil {
-		t.Fatal(err)
+	at := time.Date(2026, 10, 28, 0, 23, 0, 0, time.UTC)
+	decided := Line{Agent: "lead-1", Action: spec.LedgerDecision, At: at.Add(time.Minute)}
+	started := []Line{{Agent: "lead-1", Action: Started, At: at}, decided}
+	if got := LastRan(started, "lead-1"); !got.Equal(at) {
+		t.Errorf("started, then a decision: last ran %v, want %v", got, at)
 	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	ok := func(agent string) string {
-		return `{"schema":2,"at":"2026-12-03T09:00:00Z","project":"acme","agent":"` + agent + `","action":"started","reason":"r"}` + "\n"
-	}
-	long := `{"schema":2,"at":"2026-12-03T09:00:00Z","project":"acme","agent":"x","action":"started","reason":"` + strings.Repeat("x", MaxLine) + `"}` + "\n"
-	body := ok("hub") + long + ok("builder-2") + `{"schema":2,"at":`
-	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	got, bad, err := Read(d, "acme")
-	if err != nil || bad != 2 || len(got) != 2 || got[0].Agent != "hub" || got[1].Agent != "builder-2" {
-		t.Fatalf("%v bad %d %+v", err, bad, got)
+	closed := []Line{{Agent: "lead-1", Action: Closed, At: at}, decided}
+	if !ClosedSince(closed, "lead-1") {
+		t.Error("closed, then a decision: reads as open")
 	}
 }

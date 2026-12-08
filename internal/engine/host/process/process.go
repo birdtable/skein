@@ -64,6 +64,9 @@ type Config struct {
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
+	// Down writes each owned fleet's line for the time the engine was down,
+	// as it starts again; nil writes none.
+	Down DownLine
 	// Registered is whether this machine has set the fleet up, which has a
 	// database made for it on its first question; nil has none registered.
 	Registered func(fleet string) (bool, error)
@@ -73,15 +76,24 @@ type Config struct {
 	// clock fires.
 	Say func(format string, a ...any)
 	// Machine, State and Inbox are the Host's: this machine's name, which a
-	// decision's record gives too, skein's state folder and the agents'
-	// inboxes in it. With all three and
+	// decision's record gives too, skein's state folder, and the agents'
+	// inboxes over a fleet's inbox table, nil where its database keeps
+	// none. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
 	Machine string
 	State   string
-	Inbox   spec.Inbox
+	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
+	// TakeIn, when not nil, gives put each event whose row was not written
+	// where it happened, with the content its row names, and forgets the
+	// ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// StartedBy is who started this run, spec.EngineStartedByService or
+	// ByHand; by hand when "". Each run is kept in the machine's database
+	// (runs.go) under Machine.
+	StartedBy string
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
@@ -116,9 +128,12 @@ func Run(ctx context.Context, c Config) (err error) {
 		return err
 	}
 	defer func() { err = errors.Join(err, closeDatabases()) }()
+	seen, stopped := fl.recordsRun(ctx, c, now)
+	defer func() { stopped(err) }() // before the databases close
 	if err := ownListed(ctx, c, fl); err != nil {
 		return err
 	}
+	fl.saysDown(ctx, c, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
@@ -132,7 +147,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say)() // beat.go
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
@@ -141,11 +156,14 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
-	go func() { <-ctx.Done(); fl.stream.stop() }() // a reader's stream ends as the door closes, never holding it open
+	taken := make(chan struct{})
+	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
+	<-taken
 	return errors.Join(err, <-ended, <-served)
 }
 

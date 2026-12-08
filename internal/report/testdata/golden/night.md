@@ -38,7 +38,6 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 ## Restarts
 
 - 02:10 builder-2, resume: config 3f2a9c1 → 9c1d044 (context (restart, resume))
-- hub, runs.jsonl: config 0000000 → 1111111
 
 ## Tokens and RAM per role
 

@@ -1,6 +1,7 @@
 package acceptance
 
 import (
+	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -9,6 +10,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -102,28 +105,40 @@ func TestCommandParity(t *testing.T) {
 // cap of 0, so a start is held by R4's first machine check.
 func parityRun(t *testing.T, action string, args []string) string {
 	t.Helper()
-	_, env, run := unkeptFleetMachine(t) // the table is of a machine with no Engine
+	_, env, run := fleetMachine(t) // the table reads the ledger, which the Engine keeps
 	setUpTidy(t, env, run)
 	machineToml := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	if err := os.MkdirAll(filepath.Dir(machineToml), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(machineToml, []byte("cap = 0\n"), 0o600); err != nil {
+	if err := os.WriteFile(machineToml, enginetest.Machine("cap = 0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	ledger := filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")
-	before := ledgerLines(ledger)
+	before := ledgerLines(t, env)
 	r := run(args...)
-	return parityRow(action, args, r, ledgerLines(ledger)[len(before):], env)
+	return parityRow(action, args, r, ledgerLines(t, env)[len(before):], env)
 }
 
-// ledgerLines are the ledger's lines now, none when it is not there yet.
-func ledgerLines(path string) []string {
-	b, err := os.ReadFile(path) //nolint:gosec // the test's own state folder
-	if err != nil {
-		return nil
+// ledgerLines are the ledger's lines now, each with its members in
+// ledger.Line's order, where the Engine sends them in the order of their
+// names, and without its machine, which is the host's name.
+func ledgerLines(t *testing.T, env map[string]string) []string {
+	t.Helper()
+	out := lines(enginetest.Ledger(t, env, "tidy"))
+	type plain ledger.Line // its fields, without the order it was read in
+	for i, s := range out {
+		var l ledger.Line
+		if err := json.Unmarshal([]byte(s), &l); err != nil {
+			t.Fatalf("a ledger line: %v: %s", err, s)
+		}
+		l.Machine = ""
+		b, err := json.Marshal(plain(l))
+		if err != nil {
+			t.Fatal(err)
+		}
+		out[i] = string(b)
 	}
-	return strings.Split(strings.TrimSuffix(string(b), "\n"), "\n")
+	return out
 }
 
 var (

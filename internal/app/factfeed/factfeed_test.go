@@ -2,6 +2,7 @@ package factfeed
 
 import (
 	"bytes"
+	"context"
 	"reflect"
 	"testing"
 	"time"
@@ -197,5 +198,100 @@ func TestASweepAloneReachesEveryFleet(t *testing.T) {
 		if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), id); err != nil || ok {
 			t.Errorf("a file the sweep did not see still resumes (%v, %v)", ok, err)
 		}
+	}
+}
+
+// notOwned is rows of an engine that keeps acme, not tidy, and bare in a
+// database that keeps no facts.
+type notOwned struct{ *factfake.FactRows }
+
+func (r notOwned) FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read spec.FactRead) (transcriptfact.Held, bool, error) {
+	switch project {
+	case "tidy":
+		return transcriptfact.Held{}, false, spec.ErrEngineNotOwned
+	case "bare":
+		return transcriptfact.Held{}, false, spec.ErrNoFacts
+	}
+	return r.FactRows.FactsHeld(ctx, project, id, read)
+}
+
+func (r notOwned) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	switch project {
+	case "tidy":
+		return spec.FactRound{}, spec.ErrEngineNotOwned
+	case "bare":
+		return spec.FactRound{}, spec.ErrNoFacts
+	}
+	return r.FactRows.PutFacts(ctx, project, notes, sweeps)
+}
+
+// A parser names a file with no machine: the feeder puts it as read on its
+// own, and it resumes by the parser's name of it. A fleet the engine does
+// not keep is passed over, by a resume and by a flush, which stores its
+// files nowhere and fails nothing.
+//
+// What it costs when this fails: every transcript is refused for naming
+// no machine and read from its start, or one fleet the engine has not
+// taken stops every other's.
+func TestAFileIsReadOnTheFeedersMachineAndAnUnkeptFleetIsPassedOver(t *testing.T) {
+	t.Parallel()
+	rows := notOwned{&factfake.FactRows{}}
+	f := feeder(t, rows, PutCap, sessions())
+	head := bytes.Repeat([]byte("{}\n"), 400)
+	acme := transcriptfact.Named("", "/h/.claude/projects/a/s1.jsonl", int64(len(head)), head)
+	tidy := transcriptfact.Named("", "/h/.claude/projects/b/s2.jsonl", int64(len(head)), head)
+	f.Note(acme, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("a"), said("s1", 0))
+	f.Note(tidy, "/h/.claude/projects/b/s2.jsonl", 0, 100, []byte("t"), said("s2", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatalf("a flush with a fleet the engine does not keep: %v", err)
+	}
+	if held, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), acme); err != nil || !ok || held.Offset != 100 {
+		t.Errorf("a file named with no machine resumes at %d (%v, %v), want 100", held.Offset, ok, err)
+	}
+	if _, ok, err := feeder(t, rows, PutCap, sessions()).Resume(t.Context(), tidy); err != nil || ok {
+		t.Errorf("a file of a fleet the engine does not keep resumes (%v, %v)", ok, err)
+	}
+}
+
+// downRows is an engine that does not answer.
+type downRows struct{}
+
+func (downRows) FactsHeld(context.Context, string, transcriptfact.FileID, spec.FactRead) (transcriptfact.Held, bool, error) {
+	return transcriptfact.Held{}, false, spec.ErrEngineDown
+}
+
+func (downRows) PutFacts(context.Context, string, []spec.FactNote, []spec.FactSweep) (spec.FactRound, error) {
+	return spec.FactRound{}, spec.ErrEngineDown
+}
+
+// A fleet whose database keeps no facts holds no file and takes none: a
+// resume passes it over to the next fleet, and a flush stores its files
+// nowhere. An engine that is down holds nothing: a resume says so, without
+// an error, and the file is read from its start.
+//
+// What it costs when this fails: a machine whose engine is down, or one
+// fleet on a database of an older make, shows no transcript at all.
+func TestAFleetWithNoFactsAndADownEngineHoldNothing(t *testing.T) {
+	t.Parallel()
+	head := bytes.Repeat([]byte("{}\n"), 400)
+	rows := notOwned{&factfake.FactRows{}}
+	who := map[string][2]string{"s1": {"acme", "builder-2"}, "s4": {"bare", "hub"}}
+	mk := func(r spec.FactRows) *Feeder {
+		return New(t.Context(), Options{Rows: r, Fleets: func() []string { return []string{"bare", "acme"} }, Read: read(), Machine: "box",
+			After: time.Hour, Resolve: func(s string) (string, string, bool) { w, ok := who[s]; return w[0], w[1], ok }})
+	}
+	acme := transcriptfact.Named("", "/h/.claude/projects/a/s1.jsonl", int64(len(head)), head)
+	bare := transcriptfact.Named("", "/h/.claude/projects/b/s4.jsonl", int64(len(head)), head)
+	f := mk(rows)
+	f.Note(acme, "/h/.claude/projects/a/s1.jsonl", 0, 100, []byte("a"), said("s1", 0))
+	f.Note(bare, "/h/.claude/projects/b/s4.jsonl", 0, 100, []byte("b"), said("s4", 0))
+	if err := f.Flush(t.Context()); err != nil {
+		t.Fatalf("a flush with a fleet that keeps no facts: %v", err)
+	}
+	if held, ok, err := mk(rows).Resume(t.Context(), acme); err != nil || !ok || held.Offset != 100 {
+		t.Errorf("a file past a fleet that keeps no facts resumes at %d (%v, %v), want 100", held.Offset, ok, err)
+	}
+	if _, ok, err := mk(downRows{}).Resume(t.Context(), acme); err != nil || ok {
+		t.Errorf("a resume with the engine down: held %v, %v; want nothing held and no error", ok, err)
 	}
 }

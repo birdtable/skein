@@ -4,14 +4,13 @@ import "slices"
 
 // The limits of the caches a Reader keeps, so a long-running view never
 // grows without end. Each is far above what one machine holds: a worktree
-// a running agent works in, a project the machine serves, a place its run
-// logs live. Past it, the key written longest ago goes, and is read again
+// a running agent works in, a project the machine serves. Past it, the key
+// written longest ago goes, and is read again
 // when it is asked for.
 const (
-	gitLimit     = 1024
-	trustLimit   = 1024
-	phasesLimit  = 256
-	fedLogsLimit = 256
+	gitLimit    = 1024
+	trustLimit  = 1024
+	phasesLimit = 256
 )
 
 // capped is a map of at most limit keys: a write of a new key past the
@@ -63,6 +62,5 @@ func (r *Reader) caches() []cache {
 		{"git", r.git.limit, r.git.len},
 		{"trust", r.trust.limit, r.trust.len},
 		{"phases", r.phases.limit, r.phases.len},
-		{"fedLogs", r.fedLogs.limit, r.fedLogs.len},
 	}
 }

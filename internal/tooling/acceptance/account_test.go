@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -28,7 +29,7 @@ func twoHomes(t *testing.T) (root, office string, env map[string]string, run fun
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
 	_ = os.MkdirAll(filepath.Dir(mt), 0o700)
 	body := "[accounts]\nhomes = [{ label = \"office\", dir = \"" + office + "\", account = \"1\" }, { label = \"spare\", dir = \"" + spare + "\" }]\n\n[guards]\naccount = false\n"
-	if err := os.WriteFile(mt, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(mt, enginetest.Machine(body), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -199,7 +200,7 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = clitest.SignedIn(t, t.TempDir())
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
-	if err := os.WriteFile(mt, []byte("[guards]\naccount = true\n"), 0o600); err != nil {
+	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "limit, until") {
@@ -219,9 +220,9 @@ func TestPastLimitStartsAHeldAgentAndTheLedgerSaysSo(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(env["SKEIN_FAKE_TMUX_DIR"], "sessions", "tidy_builder")); err != nil {
 		t.Errorf("no session started: %v", err)
 	}
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
+	led := enginetest.Ledger(t, env, "tidy")
 	var found bool
-	for _, l := range strings.Split(string(led), "\n") {
+	for l := range strings.SplitSeq(led, "\n") {
 		found = found || strings.Contains(l, `"action":"started"`) && strings.Contains(l, `"past_limit":true`)
 	}
 	if !found {
@@ -283,8 +284,8 @@ func TestAQueuedAccountStartKeepsItsHomeThroughTheRelease(t *testing.T) {
 	if r := run("start", "builder", "--account", "office", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "starts on office: asked for with --account") {
 		t.Fatalf("held at the reserve: exit %d:\n%s", r.Code, r.Out())
 	}
-	led, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(led), `"account":"office"`) {
+	led := enginetest.Ledger(t, env, "tidy")
+	if !strings.Contains(led, `"account":"office"`) {
 		t.Errorf("the queue line does not keep the account:\n%s", led)
 	}
 	if r := run("start", "builder", "--past-limit", "--apply"); r.Code != 0 {
