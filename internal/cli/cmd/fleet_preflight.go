@@ -6,7 +6,6 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/view/read"
@@ -35,8 +34,7 @@ func (fl *crew) inbound() []string {
 		}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
-	out = append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed())...)
-	return append(out, plan.CapBelow(fl.Roster, fl.Tree.Machine.Cap, guard.Seats)...)
+	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed())...), plan.CapBelow(fl.Roster, fl.Tree.Machine.Cap)...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's

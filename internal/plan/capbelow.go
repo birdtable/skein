@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/formation"
 )
 
@@ -13,9 +14,8 @@ import (
 // each team's share is of that cap, so a raised machine cap gives a team no
 // seat. It names the seats each team's share gives at each cap. A lower
 // project cap can be meant, so it is said as a fact, never refused. None
-// when the machine sets no cap or the project's is not below it. seats is
-// a team's seats under a cap, R4's share guard's.
-func CapBelow(f *formation.Formation, machineCap *int, seats func(share float64, limit int) int) []string {
+// when the machine sets no cap or the project's is not below it.
+func CapBelow(f *formation.Formation, machineCap *int) []string {
 	if f == nil || machineCap == nil || f.Cap <= 0 || f.Cap >= *machineCap {
 		return nil
 	}
@@ -30,7 +30,7 @@ func CapBelow(f *formation.Formation, machineCap *int, seats func(share float64,
 	for _, name := range teams {
 		share := f.Teams[name].Share
 		each = append(each, fmt.Sprintf("team %s's share %g gives %d seats at %d and %d at %d",
-			name, share, seats(share, f.Cap), f.Cap, seats(share, *machineCap), *machineCap))
+			name, share, guardcontract.Seats(share, f.Cap), f.Cap, guardcontract.Seats(share, *machineCap), *machineCap))
 	}
 	if len(each) > 0 {
 		line += ": " + strings.Join(each, "; ")
