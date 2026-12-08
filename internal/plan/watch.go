@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -133,11 +133,17 @@ func Changed(poll time.Duration, paths ...string) Trigger {
 }
 
 // A Ledger reads a fleet's ledger as it stands.
-type Ledger func() ([]ledger.Line, int, error)
+type Ledger func() ([]spec.LedgerLine, int, error)
 
-// LedgerOf is project's ledger under d.
+// LedgerOf is project's ledger under d, as the build wired it.
 func LedgerOf(d paths.Dirs, project string) Ledger {
-	return func() ([]ledger.Line, int, error) { return ledger.Read(d, project) }
+	return func() ([]spec.LedgerLine, int, error) {
+		b, err := spec.WiredLedgerBook(d.State)
+		if err != nil {
+			return nil, 0, err
+		}
+		return b.LedgerLines(project)
+	}
 }
 
 // where is how far a ledger had got at one read: its lines, those that did
@@ -160,7 +166,7 @@ func since(read Ledger, was where) (where, bool) {
 		return now, true
 	}
 	for _, l := range lines[was.lines:] {
-		if l.Action != ledger.Watch {
+		if l.Action != spec.LedgerWatch {
 			return now, true
 		}
 	}

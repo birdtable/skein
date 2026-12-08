@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -59,7 +58,7 @@ type project struct {
 	// ledger is runs.jsonl's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
-	ledger    []ledger.Line
+	ledger    []spec.LedgerLine
 	ledgerErr error
 	// stops are the agents a person's skein stop holds down (stopped.json):
 	// held by you, until start or up releases them.
@@ -102,7 +101,7 @@ type agent struct {
 func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
 	p.spoolFrom, p.spool = w.r.spool(f.Project)
-	p.ledger, _, p.ledgerErr = ledger.Read(w.r.dirs(), f.Project)
+	p.ledger, _, p.ledgerErr = readLedger(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
 		p.unread = append(p.unread, unread("the run ledger", api.FromRunLog, p.ledgerErr.Error()))
 	}
@@ -463,22 +462,26 @@ func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]t
 	return holds, asleep, err
 }
 
-// holding is the ledger's hold on ag that still stands (ledger.Holding), as
-// the last plan logged it; none when the ledger could not be read.
-func (p *project) holding(ag *agent) (ledger.Line, bool) {
+// holding is the ledger's hold on ag that still stands
+// (spec.LedgerHoldingAt), as the last plan logged it; none when the ledger
+// could not be read.
+func (p *project) holding(ag *agent) (spec.LedgerLine, bool) {
 	if p.ledgerErr != nil {
-		return ledger.Line{}, false
+		return spec.LedgerLine{}, false
 	}
-	return ledger.Holding(p.ledger, ag.a.Name)
+	if i, ok := spec.LedgerHoldingAt(p.ledger, ag.a.Name); ok {
+		return p.ledger[i], true
+	}
+	return spec.LedgerLine{}, false
 }
 
-// heldSince is when the hold on ag began (ledger.HeldSince); none when the
+// heldSince is when the hold on ag began (spec.LedgerHeldSince); none when the
 // ledger could not be read.
 func (p *project) heldSince(ag *agent) (time.Time, bool) {
 	if p.ledgerErr != nil {
 		return time.Time{}, false
 	}
-	return ledger.HeldSince(p.ledger, ag.a.Name)
+	return spec.LedgerHeldSince(p.ledger, ag.a.Name)
 }
 
 // held says why a held agent is down, and why a queued one waits, in the
@@ -519,7 +522,7 @@ func (p *project) ended(ag *agent) (ran, clean spec.Tri) {
 	if p.ledgerErr != nil {
 		return spec.Unread, spec.Unread
 	}
-	return ledger.Ended(p.ledger, ag.a.Name)
+	return spec.LedgerEnded(p.ledger, ag.a.Name)
 }
 
 // noEnd says why the ledger could not say how a session ended.
@@ -607,4 +610,14 @@ func fileID(f tfile) (transcriptfact.FileID, error) {
 		return transcriptfact.FileID{}, err
 	}
 	return rd.FileID(f.path)
+}
+
+// readLedger is every line of project's ledger under d, as the build wired
+// it (spec.WiredLedgerBook).
+func readLedger(d paths.Dirs, project string) ([]spec.LedgerLine, int, error) {
+	b, err := spec.WiredLedgerBook(d.State)
+	if err != nil {
+		return nil, 0, err
+	}
+	return b.LedgerLines(project)
 }

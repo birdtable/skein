@@ -213,5 +213,5 @@ func pass(d time.Duration) {
 
 // ledgerOf is acme's ledger under state, in the Book of these tests.
 func ledgerOf(state string) Ledger {
-	return func() ([]ledger.Line, int, error) { return ledger.Read(paths.Dirs{State: state}, "acme") }
+	return LedgerOf(paths.Dirs{State: state}, "acme")
 }
