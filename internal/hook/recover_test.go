@@ -5,9 +5,9 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/phase"
 )
 
@@ -25,9 +25,9 @@ func TestAPanicFailsAsR9Says(t *testing.T) {
 		if code := x.run("SessionStart", "", `{"session_id":"s1","source":"startup"}`); code != 0 {
 			t.Fatalf("exit %d, want 0", code)
 		}
-		var unread []spool.Event
+		var unread []spec.SpoolEvent
 		for _, e := range x.events {
-			if e.Kind == spool.GuardUnread {
+			if e.Kind == spec.SpoolGuardUnread {
 				unread = append(unread, e)
 			}
 		}
@@ -46,7 +46,7 @@ func TestAPanicFailsAsR9Says(t *testing.T) {
 		y.run("SessionStart", "", `{"session_id":"s1","source":"startup"}`)
 		masked := false
 		for _, e := range y.events {
-			if r := e.Str("reason"); e.Kind == spool.GuardUnread {
+			if r := e.Str("reason"); e.Kind == spec.SpoolGuardUnread {
 				masked = !strings.Contains(r, token) && strings.Contains(r, "[redacted: github-app-token]")
 			}
 		}

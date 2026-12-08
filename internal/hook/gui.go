@@ -7,7 +7,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -45,7 +44,7 @@ func guiHeld(in spec.Event, d Deps) bool {
 	case v.measured:
 		decision = measured
 	}
-	d.record(in, spool.GuardDecision, map[string]any{keyGuard: GuardGUI, keyDecision: decision, keyReason: v.reason, keyTool: in.Tool})
+	d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: GuardGUI, keyDecision: decision, keyReason: v.reason, keyTool: in.Tool})
 	if v.deny {
 		_ = d.reply(EvPreToolUse, spec.Reply{Deny: v.reason}) //nolint:errcheck // fails open (R9)
 	}
