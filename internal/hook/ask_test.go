@@ -18,12 +18,15 @@ import (
 func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for name, c := range map[string]struct {
 		phase, event, guard, payload, contract string
+		door                                   int
 		want                                   spec.HookDecision
 	}{
 		"a command the gate lets through": {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), want: spec.HookAllow},
 		"a push in a paused phase":        {phase: "paused", event: EvPreToolUse, guard: GuardGate, payload: bash("git push origin HEAD"), want: spec.HookRefuse},
 		"a launch of another contract":    {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"), contract: strconv.Itoa(spec.ContractVersion + 1), want: spec.HookRefuse},
 		"an event that is only recorded":  {phase: "building", event: EvUserPromptSubmit, payload: `{"session_id":"s1","prompt":"hello"}`, want: spec.HookAllow},
+		"a session launched before the door moved": {phase: "building", event: EvPreToolUse, guard: GuardGate, payload: bash("ls"),
+			contract: strconv.Itoa(spec.ContractVersion), door: spec.DoorVersion + 1, want: spec.HookAllow},
 	} {
 		own := newFixture(t, "builder-2", c.phase)
 		own.d.Env.Contract = c.contract
@@ -32,8 +35,12 @@ func TestAnAnswerIsWhatTheHookItselfSays(t *testing.T) { //nolint:paralleltest /
 		x := newFixture(t, "builder-2", c.phase)
 		who := x.d.Env
 		x.d.Env = Env{Project: "tidy", Agent: "hub"} // the answering process's, which the question replaces
+		door := spec.DoorVersion
+		if c.door != 0 {
+			door = c.door
+		}
 		got, err := Answer(context.Background(), spec.HookAsk{
-			Contract: spec.ContractVersion, Runtime: Runtime, Event: c.event, Guard: c.guard, Payload: []byte(c.payload),
+			Contract: door, Runtime: Runtime, Event: c.event, Guard: c.guard, Payload: []byte(c.payload),
 			Caller: spec.HookCaller{Project: who.Project, Agent: who.Agent, StartID: who.StartID, Config: who.Config, LaunchContract: c.contract},
 		}, x.d, x.d.Says)
 		if err != nil {

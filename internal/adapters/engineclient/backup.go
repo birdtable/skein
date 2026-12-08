@@ -31,7 +31,7 @@ func (c Client) Last(ctx context.Context, folder string) ([]spec.DatabaseBackup,
 // Backup asks the engine to back its databases up into folder, keeping the
 // newest keep of each, and waits for it, up to BackupTimeout.
 func (c Client) Backup(ctx context.Context, folder string, keep int) ([]spec.DatabaseBackup, error) {
-	body, err := json.Marshal(spec.EngineBackup{Contract: spec.ContractVersion, Folder: folder, Keep: keep})
+	body, err := json.Marshal(spec.EngineBackup{Contract: spec.DoorVersion, Folder: folder, Keep: keep})
 	if err != nil {
 		return nil, err
 	}

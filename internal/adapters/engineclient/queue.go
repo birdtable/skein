@@ -20,7 +20,7 @@ func (c Client) PutQueued(ctx context.Context, q spec.Queued) error {
 // engine has committed them: spec.ErrEngineNotOwned when it does not own
 // the fleet.
 func (c Client) Queued(ctx context.Context, project string) ([]spec.Queued, error) {
-	body, err := json.Marshal(spec.EngineQueueAsk{Contract: spec.ContractVersion, Project: project})
+	body, err := json.Marshal(spec.EngineQueueAsk{Contract: spec.DoorVersion, Project: project})
 	if err != nil {
 		return nil, err
 	}

@@ -1,0 +1,18 @@
+spec.EngineNotice
+contract int
+notice spec.Notice
+notice.project string
+notice.ask string
+notice.step int
+notice.channel string
+notice.kind string
+notice.to string
+notice.agent string
+notice.text string
+notice.state string
+notice.due time.Time
+notice.sent time.Time omitzero
+notice.closed time.Time omitzero
+notice.created time.Time
+notice.attempts int
+notice.err string omitempty

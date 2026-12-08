@@ -1,0 +1,9 @@
+spec.EngineEventsAsk
+contract int
+project string
+kind string
+from time.Time
+to time.Time
+after *spec.EventCursor omitempty
+after.at time.Time
+after.id string

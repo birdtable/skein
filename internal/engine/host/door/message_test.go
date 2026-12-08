@@ -46,7 +46,7 @@ func TestAMessageIsHandedToTheHost(t *testing.T) {
 	h := Handler(k)
 	msg := func(project, id, to string) string {
 		return fmt.Sprintf(`{"contract":%d,"project":%q,"id":%q,"from":"hub","to":%q,"text":"take the next ticket","at":"2026-12-07T08:59:00Z"}`,
-			spec.ContractVersion, project, id, to)
+			spec.DoorVersion, project, id, to)
 	}
 	code, body := call(t, h, http.MethodPost, spec.EngineMessagePath, msg("acme", "m1", "builder-2"))
 	if code != http.StatusOK || !strings.Contains(body, `"delivered":"2026-12-07T09:00:00Z","session":"s-1"`) ||
@@ -61,7 +61,7 @@ func TestAMessageIsHandedToTheHost(t *testing.T) {
 		{"a message to no one", msg("acme", "m2", ""), http.StatusBadRequest},
 		{"a message for another machine's agent", msg("acme", "m3", "lead"), http.StatusConflict},
 		{"a message for a fleet not owned", msg("tidy", "m4", "hub"), http.StatusNotFound},
-		{"a message of another contract", strings.Replace(msg("acme", "m5", "hub"), fmt.Sprintf(`"contract":%d`, spec.ContractVersion), `"contract":0`, 1), http.StatusConflict},
+		{"a message of another contract", strings.Replace(msg("acme", "m5", "hub"), fmt.Sprintf(`"contract":%d`, spec.DoorVersion), `"contract":0`, 1), http.StatusConflict},
 	} {
 		if code, body := call(t, h, http.MethodPost, spec.EngineMessagePath, c.body); code != c.status {
 			t.Errorf("%s: %d %s, want %d", c.what, code, body, c.status)
