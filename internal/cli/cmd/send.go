@@ -12,7 +12,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -23,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/app/outchain"
 	"github.com/birdtable/skein/internal/app/owners"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
@@ -73,9 +73,11 @@ func Send(o SendOptions) int {
 	}
 	text := strings.TrimSpace(o.Text)
 	if o.BodyFile != "" {
-		if text, code = readBody(o.BodyFile); code != 0 {
-			return code
+		body, err := loop.NoteBody(o.BodyFile, os.Stdin, inbox.MaxBody)
+		if err != nil {
+			return ending.As(ending.Usage, ui.Die("%v", err))
 		}
+		text = body
 	}
 	if text == "" {
 		return ending.As(ending.Usage, ui.Die("the note is empty: %s", names.Expand(names.Tool+" {send} "+o.Name+" \"<text>\"")))
@@ -100,7 +102,7 @@ func Send(o SendOptions) int {
 		return code
 	}
 	from := caller()
-	ticket, bad := noteTicket(o.Ticket, text)
+	ticket, bad := loop.NoteTicket(o.Ticket, text)
 	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket}
 	if bad {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
@@ -146,16 +148,6 @@ func Send(o SendOptions) int {
 		return 0
 	}
 	return wake(fl, o.Name, 0)
-}
-
-// noteTicket is the ticket a note is about: the one --ticket names, else the
-// first in its text. bad says --ticket named none.
-func noteTicket(flag, text string) (ticket string, bad bool) {
-	if flag == "" {
-		return ledger.TicketOf(text), false
-	}
-	t, ok := ledger.TicketRef(flag)
-	return t, !ok
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on
@@ -239,28 +231,6 @@ func withdraw(d paths.Dirs, o SendOptions) int {
 	}
 	_ = ledger.Append(fl.Dirs, ledger.DropLine(at, fl.Roster.Project, o.Name, n.ID, n.From, n.Ticket, why, from)) //nolint:errcheck // the note is out; the ledger line is its record
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
-}
-
-// readBody is a long note's text from path, or from stdin for "-", at
-// most inbox.MaxBody.
-func readBody(path string) (string, int) {
-	var r io.Reader = os.Stdin
-	if path != "-" {
-		f, err := os.Open(path) //nolint:gosec // the file the sender named
-		if err != nil {
-			return "", ending.As(ending.Usage, ui.Die("could not read the note's file: %v", err))
-		}
-		defer func() { _ = f.Close() }()
-		r = f
-	}
-	b, err := io.ReadAll(io.LimitReader(r, inbox.MaxBody+1))
-	switch {
-	case err != nil:
-		return "", ending.As(ending.Usage, ui.Die("could not read the note's file: %v", err))
-	case len(b) > inbox.MaxBody:
-		return "", ending.As(ending.Usage, ui.Die("the note's file holds more than %d bytes: a note is a brief, not a log", inbox.MaxBody))
-	}
-	return strings.TrimSpace(string(b)), 0
 }
 
 // declared refuses a name the roster does not declare.
@@ -383,7 +353,7 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 		// the hook has not taken them: an idle session may not run it, and
 		// "delivers" said so with nothing held back (#239)
 		unloaded := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
-		if done, ok := parkForNotes(ctx, fl, name); ok {
+		if done, ok := fl.ParkForNotes(ctx, name, fl.read, parkWithin); ok {
 			done = unloaded + "; " + done
 			told(enginecmd.Nudged(name, done))
 			return ui.End(ui.Done(done))
@@ -395,20 +365,4 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	done := notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
-}
-
-// parkForNotes parks name, idle at its prompt with notes its hook did not
-// take, so the fleet's next round resumes it with them: what was done, and
-// whether it was. Never one a person is with, nor one mid turn.
-func parkForNotes(ctx context.Context, fl *crew, name string) (string, bool) {
-	a := plan.Named(fl.Agents, name)
-	if fl.withYou(name) != "" || fl.Unparkable(a) != "" {
-		return "", false
-	}
-	if refused, err := parkClose(ctx, fl, a); err != nil || refused != "" {
-		return "", false
-	}
-	why := "parked at its prompt by " + caller() + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
-	logStop(fl, name, parkedAction, why) //nolint:contextcheck // the record is written whatever the context says
-	return why, true
 }
