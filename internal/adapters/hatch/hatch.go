@@ -178,8 +178,9 @@ func lastLine(s string) string {
 
 // program is the hatch to run in dir and the arguments ahead of its own:
 // Var when it is set, which must be an absolute path; else, where dir holds
-// PinFile, go tool of the hatch it pins; else hatch on PATH. Under go test
-// only Var is run.
+// PinFile, go tool of the hatch it pins (Pinned); else hatch on PATH;
+// spec.ErrNoArmer where the one it needs is not on PATH. Under go test only
+// Var is run.
 func program(dir string) (string, []string, error) {
 	if p := os.Getenv(Var); p != "" { //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
 		if !filepath.IsAbs(p) {
@@ -190,22 +191,28 @@ func program(dir string) (string, []string, error) {
 	if testing.Testing() {
 		return "", nil, ErrInTest
 	}
-	return choose(dir, exec.LookPath)
-}
-
-// choose is program past Var: the pinned hatch through go where dir holds
-// PinFile, else hatch on PATH, each found by look; spec.ErrNoArmer where
-// the one it needs is not found.
-func choose(dir string, look func(string) (string, error)) (string, []string, error) {
-	name, pre := binary, []string(nil)
-	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(PinFile))); err == nil {
-		name, pre = goBinary, []string{"tool", "-modfile=" + PinFile, binary}
+	var p string
+	var err error
+	pre := Pinned(dir)
+	if pre != nil {
+		p, err = exec.LookPath(goBinary)
+	} else {
+		p, err = exec.LookPath(binary)
 	}
-	p, err := look(name)
 	if err != nil {
 		return "", nil, spec.ErrNoArmer
 	}
 	return p, pre, nil
+}
+
+// Pinned is the arguments ahead of hatch's own where dir holds PinFile,
+// which go runs as the hatch it pins, or nil where it pins none and hatch
+// on PATH runs.
+func Pinned(dir string) []string {
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(PinFile))); err != nil {
+		return nil
+	}
+	return []string{"tool", "-modfile=" + PinFile, binary}
 }
 
 // Env is environ as go-gitrun's gitenv.Env makes it, which the ticket names:
