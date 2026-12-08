@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -29,8 +28,8 @@ func guiFixture(t *testing.T, toml string, screen spec.Screen) (*fixture, *int) 
 }
 
 // guiDecisions are the GUI guard's records among the step's events.
-func guiDecisions(x *fixture) []spool.Event {
-	var out []spool.Event
+func guiDecisions(x *fixture) []spec.SpoolEvent {
+	var out []spec.SpoolEvent
 	for _, e := range x.events {
 		if e.Kind == "guard.decision" && e.Str("guard") == GuardGUI {
 			out = append(out, e)

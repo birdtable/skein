@@ -187,7 +187,7 @@ func TestAdoptTakesASessionFromEitherHome(t *testing.T) {
 	files := map[string]string{
 		filepath.Join(env["CLAUDE_CONFIG_DIR"], "fake-agents.json"):    entry("aaaaaaaa-1111-4111-8111-111111111111", "spike", outside),
 		filepath.Join(work, "fake-agents.json"):                        entry("bbbbbbbb-1111-4111-8111-111111111111", "poc", filepath.Join(home, "agents", "poc")),
-		filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"): "[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n",
+		filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"): string(enginetest.Machine("[accounts]\nhomes = [{ label = \"work\", dir = \"" + work + "\" }]\n")),
 	}
 	for p, body := range files {
 		_ = os.MkdirAll(filepath.Dir(p), 0o700)
