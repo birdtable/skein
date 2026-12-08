@@ -91,7 +91,7 @@ func Send(o SendOptions) int {
 	}
 	fl, code := openFleet(d, o.File)
 	if fl != nil {
-		fl, code = woken(fl) // a wake plans, and the plan reads the ledger, which the Engine keeps
+		fl, code = woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own; a wake plans, and the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code

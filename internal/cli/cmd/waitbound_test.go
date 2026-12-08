@@ -99,9 +99,9 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 				var code int
 				synctest.Test(t, func(t *testing.T) {
 					bubble = t.Context()
-					start := time.Now()
+					start := fleetNow() // the bubble's clock
 					code = tc.run(p.file, tc.wait)
-					took = time.Since(start)
+					took = fleetNow().Sub(start)
 				})
 				return code
 			})
