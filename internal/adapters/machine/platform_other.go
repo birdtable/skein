@@ -1,23 +1,13 @@
 package machine
 
-// What go-proc reads of this machine on every system, and the one figure
-// it does not read yet: the kernel's version line, which wsl.go reads WSL
-// from.
+// The one figure of this machine go-proc does not read yet: the kernel's
+// version line, which wsl.go reads WSL from.
 
 import (
 	"errors"
 	"io/fs"
 	"os"
-
-	"github.com/birdtable/go-proc/load"
-	"github.com/birdtable/go-proc/memory"
 )
-
-// platformMemory is go-proc's reading of this machine's memory (A-31).
-func platformMemory() (memory.Reading, error) { return memory.Read() }
-
-// onlineCores is go-proc's count of this machine's cores online.
-func onlineCores() (int, error) { return load.Online() }
 
 // kernelVersion is the running kernel's version line, for wsl.go. none is a
 // machine with no /proc at all, so no Linux kernel (macOS, and Windows

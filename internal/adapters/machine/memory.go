@@ -16,8 +16,15 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/go-proc/load"
 	"github.com/birdtable/go-proc/memory"
 )
+
+// platformMemory is go-proc's reading of this machine's memory (A-31).
+func platformMemory() (memory.Reading, error) { return memory.Read() }
+
+// onlineCores is go-proc's count of this machine's cores online.
+func onlineCores() (int, error) { return load.Online() }
 
 // psiStalled is the share of the last ten seconds, in percent, past which a
 // stall on memory raises the pressure word: some task stalled is elevated,
