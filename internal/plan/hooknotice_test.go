@@ -6,6 +6,7 @@ import (
 	"testing"
 
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
+	"github.com/birdtable/skein/internal/app/lifecycle/hooknotice"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -49,6 +50,10 @@ func TestApplyTellsTheLeadOnceOfAHookThatCannotRun(t *testing.T) { //nolint:para
 	x := &applied{l: fakelauncher.New()}
 	d := x.deps()
 	d.Dirs = paths.Dirs{State: isolate.TempDir(t)}
+	d.Hooks = func(ctx context.Context, s HookStart) error {
+		_, err := hooknotice.Start(ctx, d.Dirs, hooknotice.Starting{Project: s.Project, Agent: s.Agent, Repo: s.Dir, Lead: s.Lead, Dir: s.Dir, Path: s.Path, Now: s.Now})
+		return err
+	}
 	agents := []Agent{agent("b1", "builder", "core", "lead-a", 0, 0), agent("b2", "builder", "core", "lead-a", 1, 0)}
 	p := Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "b1", Reason: "declared, not running"}, {Do: Start, Agent: "b2", Reason: "declared, not running"}}}
 	for i := range 2 {

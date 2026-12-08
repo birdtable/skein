@@ -76,6 +76,10 @@ type Deps struct {
 	// it, and carry does it: the machine that hosts the agent says whether
 	// it is already so. nil calls carry.
 	Host func(ctx context.Context, a spec.HostAction, carry func(context.Context) (string, error)) (string, error)
+	// Hooks, when set, tells a launched start's lead of each hook of its
+	// repo that cannot run for want of a program, once (#1792). nil tells
+	// nobody.
+	Hooks func(ctx context.Context, s HookStart) error
 }
 
 // carried is carry for act, through d.Host where one is set, as do (one of
