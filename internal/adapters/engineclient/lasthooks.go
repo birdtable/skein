@@ -13,7 +13,7 @@ var _ spec.EngineLastHooks = Client{}
 // LastHooks is q's last hook event per session: spec.ErrEngineNotOwned when
 // the engine does not own the fleet.
 func (c Client) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
-	q.Contract = spec.ContractVersion
+	q.Contract = spec.DoorVersion
 	body, err := json.Marshal(q)
 	if err != nil {
 		return nil, err

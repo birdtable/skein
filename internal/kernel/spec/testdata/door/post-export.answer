@@ -1,0 +1,7 @@
+spec.EngineExported
+contract int
+folder string
+tables []spec.ExportedTable
+tables[].name string
+tables[].file string
+tables[].rows int64

@@ -34,7 +34,7 @@ func TestDuckDBRenders(t *testing.T) {
 		}
 	}
 	for _, must := range []string{
-		"CREATE SEQUENCE sources_id_seq;\nCREATE TABLE sources (\n  id BIGINT DEFAULT nextval('sources_id_seq') NOT NULL,",
+		"CREATE SEQUENCE IF NOT EXISTS sources_id_seq;\nCREATE TABLE IF NOT EXISTS sources (\n  id BIGINT DEFAULT nextval('sources_id_seq') NOT NULL,",
 		`  "at" TIMESTAMPTZ NOT NULL CHECK (epoch_ms("at") BETWEEN 1000000000000 AND 100000000000000),`,
 		`  ended_at TIMESTAMPTZ CHECK (ended_at IS NULL OR ended_at >= "at"),`,
 		"  disputed BOOLEAN DEFAULT false NOT NULL,",
@@ -71,21 +71,20 @@ func TestDuckDBRenders(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	want := `CREATE TABLE zz_marks (
+	want := `CREATE TABLE IF NOT EXISTS zz_marks (
   id VARCHAR NOT NULL CHECK (id <> 'at' AND id <> "end"),
   "at" TIMESTAMPTZ NOT NULL,
   "end" BIGINT NOT NULL,
   "on" BOOLEAN DEFAULT true NOT NULL,
   amount DECIMAL(18, 9),
   ids VARCHAR[],
-  body BLOB NOT NULL CHECK (octet_length(body) < 9 AND octet_length(body ) > 0),
+  body BLOB NOT NULL CHECK (octet_length(body) < 9 AND octet_length( body ) > 0),
   n DOUBLE NOT NULL CHECK (n >= 0),
   doc JSON,
   minute_at TIMESTAMPTZ NOT NULL CHECK (epoch_ms(minute_at) % 60000 = 0),
   PRIMARY KEY (id, "at")
 );
-CREATE UNIQUE INDEX zz_marks_end ON zz_marks ("end", "on");
-
+CREATE UNIQUE INDEX IF NOT EXISTS zz_marks_end ON zz_marks ("end", "on");
 `
 	if got != want {
 		t.Errorf("the made-up table renders\n%s\nwant\n%s", got, want)
@@ -96,8 +95,8 @@ CREATE UNIQUE INDEX zz_marks_end ON zz_marks ("end", "on");
 		want string
 	}{
 		{record.Column{Name: "b", Type: record.Bool, Default: new("2")}, "not 0 or 1"},
-		{record.Column{Name: "w", Type: record.Time, Default: new("0")}, "has a DEFAULT"},
-		{record.Column{Name: "l", Type: record.TextList, Default: new("'[]'")}, "has a DEFAULT"},
+		{record.Column{Name: "w", Type: record.Time, Default: new("0")}, "has a default"},
+		{record.Column{Name: "l", Type: record.TextList, Default: new("'[]'")}, "has a default"},
 		{record.Column{Name: "u", Type: "uuid"}, `type "uuid"`},
 	} {
 		bad := record.Table{Name: "zz_bad", Kind: record.Fact, Columns: []record.Column{c.col}}

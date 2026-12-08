@@ -16,7 +16,8 @@ import (
 // on-demand builder is left by plan until a note is sent to it; a dry send
 // posts and starts nothing; send --apply posts, logs a sent line and
 // starts it with the note as its first prompt, taken once it launched; a
-// second send to it running nudges its hook and starts nothing; and a stop
+// second send to it running nudges its hook, whose silence parks it for the
+// next round, which resumes it with the note; and a stop
 // holds it down whatever is sent, until start, which carries the note.
 //
 // What it costs when this fails: a lead's work sent to a sleeping agent is
@@ -66,14 +67,22 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	}
 
 	// No hook runs here to take the note, so send's wait for one is cut
-	// from 5 s to what still shows the note was not taken (#3844).
+	// from 5 s to what still shows the note was not taken (#3844). Idle at
+	// its prompt, it is parked, and the next round resumes it with the note:
+	// nobody runs a second command for it (#4694).
 	env["SKEIN_SEND_WAIT"] = "300ms"
-	if r := run("send", "builder", "and ticket 42", "--apply"); r.Code == 0 || !namesWhatHoldsIt(r.Out()) {
+	if r := run("send", "builder", "and ticket 42", "--apply"); r.Code != 0 || !parkedForTheNote(r.Out()) {
 		t.Fatalf("a send to it running, whose hook takes nothing: exit %d:\n%s", r.Code, r.Out())
 	}
 	delete(env, "SKEIN_SEND_WAIT")
 	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 {
-		t.Errorf("a send to a running agent started it again:\n%s", c)
+		t.Errorf("a send to a running agent started it again at once:\n%s", c)
+	}
+	if r := run("up", "--apply"); r.Code != 0 {
+		t.Fatalf("the next round: exit %d:\n%s", r.Code, r.Out())
+	}
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 2 || !strings.Contains(c[strings.LastIndex(c, "new-session -d -s tidy_builder"):], "and ticket 42") {
+		t.Errorf("the round did not resume the parked agent with the note its hook did not take:\n%s", c)
 	}
 
 	done := clitest.ClaudeHooks(t, env, "tidy")
@@ -84,13 +93,13 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	if r := run("send", "builder", "ticket 43", "--apply"); r.Code != ending.Code(ending.Refused) || !strings.Contains(r.Out(), "not woken") || !strings.Contains(r.Out(), "waits in its inbox") {
 		t.Fatalf("a send to a stopped agent: exit %d:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 1 {
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 2 {
 		t.Errorf("a message woke what a stop held down:\n%s", c)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != 0 {
 		t.Fatalf("start: exit %d:\n%s", r.Code, r.Out())
 	}
-	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 2 || !strings.Contains(c, "ticket 43") {
+	if c := calls(t, env); strings.Count(c, "new-session -d -s tidy_builder") != 3 || !strings.Contains(c, "ticket 43") {
 		t.Errorf("start does not carry the notes held while it was stopped:\n%s", c)
 	}
 }
@@ -158,9 +167,10 @@ func TestALeadsSendMessageToAnAsleepBuilderStartsItWithTheMessage(t *testing.T) 
 	}
 }
 
-// namesWhatHoldsIt is whether a refused send says why the note stayed held
-// and what delivers it.
-func namesWhatHoldsIt(out string) bool {
-	return strings.Contains(out, "has not delivered") && strings.Contains(out, "ook is not loaded") &&
-		strings.Contains(out, "park builder --apply, then release builder --apply")
+// parkedForTheNote is whether a send whose hook took nothing says why the
+// note stayed held and that skein parked the agent for its next round, and
+// names no second command.
+func parkedForTheNote(out string) bool {
+	return strings.Contains(out, "has not delivered") && strings.Contains(out, "hook is not loaded") &&
+		strings.Contains(out, "the fleet's next round resumes it with them") && !strings.Contains(out, "release builder")
 }

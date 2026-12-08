@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // doctor reads, and changes nothing: the claude version and whether skein
@@ -216,9 +217,24 @@ func TestPlanNamesAStartThatWouldSitAtTheTrustDialog(t *testing.T) {
 		return ""
 	})
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
-	says(t, "plan", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", "this start sits at its trust dialog", "once per clone")
+	says(t, "plan", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", "this start sits at its trust dialog", "--apply trusts it first", "once per clone")
 	if strings.Contains(out, "hub: Claude") {
 		t.Errorf("plan named a trusted folder:\n%s", out)
+	}
+
+	// trust_folders = false: the apply writes no trust, and the plan says the
+	// dialog is a person's
+	roster, err := os.ReadFile(p.file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(p.file, []byte(strings.Replace(string(roster), "cap = 2\n", "cap = 2\ntrust_folders = false\n", 1)), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, _ = capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+	says(t, "plan with trust_folders off", out, "builder: the runtime in default has not trusted /box/acme/agents/builder", plan.NoTrustLine)
+	if strings.Contains(out, "--apply trusts it first") {
+		t.Errorf("plan with trust_folders off promises a trust write:\n%s", out)
 	}
 }
 
@@ -243,6 +259,10 @@ func TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog(t *testing.T) {
 	p.worktree(t, "builder")
 	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "" })
 	global := filepath.Join(p.claude, ".claude.json")
+	before, err := os.ReadFile(global)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.312")
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
@@ -251,8 +271,8 @@ func TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog(t *testing.T) {
 	if strings.Contains(out, "builder: the runtime in default has not accepted") {
 		t.Errorf("plan named a start that is not in bypass mode:\n%s", out)
 	}
-	if _, err := os.Stat(global); err == nil {
-		t.Error("a plan wrote Claude's state file")
+	if after, err := os.ReadFile(global); err != nil || string(after) != string(before) {
+		t.Errorf("a plan wrote Claude's state file: %v\n%s", err, after)
 	}
 
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.400")

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
@@ -52,6 +53,7 @@ func analyzed(t *testing.T, tool, path string) (int, []string) {
 // ignores or refuses goes out, and on Linux the Engine never starts at login.
 func TestTheSystemdUnitIsOneSystemdAnalyzeAccepts(t *testing.T) {
 	t.Parallel()
+	drives(t, spec.ManagerSystemd)
 	tool, err := exec.LookPath("systemd-analyze")
 	if err != nil {
 		t.Skip("systemd-analyze is not installed here; the Linux box runs this") //nolint:forbidigo // tests.admission.5: the check needs systemd's own tool, which a Mac and the Linux container lack
@@ -64,7 +66,7 @@ func TestTheSystemdUnitIsOneSystemdAnalyzeAccepts(t *testing.T) {
 	isolate.WriteProgram(t, skein, []byte("#!/bin/sh\nexit 0\n"), 0o700)
 	u := unitFor()
 	u.Skein, u.Dir, u.Log = skein, dir, filepath.Join(dir, "engine.log")
-	body := Host{GOOS: "linux"}.Unit(u)
+	body := Host{Kind: spec.ManagerSystemd}.Unit(u)
 
 	write := func(name string, b []byte) string {
 		t.Helper()

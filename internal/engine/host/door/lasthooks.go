@@ -28,7 +28,7 @@ func lastHooksRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineLastHookRows{Contract: spec.ContractVersion, Hooks: got})
+		answer(w, http.StatusOK, spec.EngineLastHookRows{Contract: spec.DoorVersion, Hooks: got})
 	})
 }
 

@@ -161,7 +161,7 @@ func startFromArgs(_ context.Context, file string, args map[string]string) int {
 }
 
 // runFromArgs is run's options from a Command's args: one try, no wait.
-func runFromArgs(_ context.Context, file string, args map[string]string) int {
-	past, _ := strconv.ParseBool(args[argPastLimit])                                                                       //nolint:errcheck // absent is false
-	return Run(RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args[accountKey]}) //nolint:contextcheck // run takes no context: it makes its own, as its command does
+func runFromArgs(ctx context.Context, file string, args map[string]string) int {
+	past, _ := strconv.ParseBool(args[argPastLimit]) //nolint:errcheck // absent is false
+	return Run(ctx, RunOptions{File: file, Kind: args["kind"], Task: args["task"], PastLimit: past, Account: args[accountKey]})
 }

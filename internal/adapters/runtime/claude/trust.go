@@ -104,25 +104,17 @@ func ParseTrusted(b []byte, root, upTo string) (spec.Tri, error) {
 	}
 }
 
-// Untrusted is the root of dir's repository where every home was read and
-// none trusts it, "" otherwise, or where dir is in no repository: an agent
-// started there sits at Claude's trust dialog, which only a person answers.
-// git reads the root; with none, nothing is untrusted, since a
+// Untrusted is the folder Claude looks up for dir (AddedKey: the root of
+// dir's repository, or dir itself where it is in none, as an instance's own
+// folder is) where every home was read and none trusts it, "" otherwise: an
+// agent started there sits at Claude's trust dialog, which only a person
+// answers. git reads the root; with none, nothing is untrusted, since a
 // guess here pages a person.
 func Untrusted(ctx context.Context, git spec.Git, homes []Home, dir string) string {
-	if dir == "" || len(homes) == 0 || git == nil {
+	if git == nil {
 		return ""
 	}
-	root, err := git.Root(ctx, dir)
-	if err != nil {
-		return ""
-	}
-	for _, h := range homes {
-		if t, err := Trusted(h, root); err != nil || t != spec.No {
-			return ""
-		}
-	}
-	return root
+	return UntrustedAdded(ctx, git, homes, dir)
 }
 
 // UntrustedIn is Untrusted for the one home labelled label among homes, ""

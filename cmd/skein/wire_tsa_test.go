@@ -63,7 +63,7 @@ func TestTheWiredTimeStampServiceAnchorsAFleet(t *testing.T) { //nolint:parallel
 
 	state, now := isolate.TempDir(t), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	fleet := anchoring.Fleet{
-		Record: &formation.Anchoring{To: srv.URL}, Project: "acme", Machine: "box", State: state,
+		Setting: anchoring.Setting{Kind: formation.AnchorService, To: srv.URL, Every: formation.DefaultAnchorEvery}, Project: "acme", Machine: "box", State: state,
 		Now: func() time.Time { return now },
 	}
 	if err := fleet.Run(t.Context()); err != nil {

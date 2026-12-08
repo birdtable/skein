@@ -28,7 +28,7 @@ func keptRoutes(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineSentCount{Contract: spec.ContractVersion, Before: n})
+		answer(w, http.StatusOK, spec.EngineSentCount{Contract: spec.DoorVersion, Before: n})
 	})
 	ask(mux, k, spec.EngineWaitsPath, func(m *spec.EngineWaitsAsk) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineWaitsAsk) (any, error) {
@@ -36,7 +36,7 @@ func keptRoutes(mux *http.ServeMux, k Keeper) {
 			if ws == nil {
 				ws = []spec.Wait{}
 			}
-			return spec.EngineWaits{Contract: spec.ContractVersion, Rows: ws}, err
+			return spec.EngineWaits{Contract: spec.DoorVersion, Rows: ws}, err
 		})
 	head := func(m *spec.EngineWait) (*int, string) { return &m.Contract, m.Project }
 	write(mux, k, spec.EngineWaitPath, head, func(ctx context.Context, r Rows, m *spec.EngineWait) error {
