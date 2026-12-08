@@ -11,6 +11,21 @@ import (
 // has not trusted when skein.toml's trust_folders is false.
 const NoTrustLine = "trust_folders is false in skein.toml, so --apply writes no trust and a person answers the dialog"
 
+// UntrustedLine is the plan's line for act, a start whose folder's root its
+// home has not trusted: what --apply does about it. refusal is why the home's
+// file would not be written, "" when it can; write names the write, as
+// ", setting ..." or ""; trusts false is trust_folders off.
+func UntrustedLine(act Action, root, refusal, write string, trusts bool) string {
+	then := "--apply trusts it first" + write + " (once per clone)"
+	switch {
+	case !trusts:
+		then = NoTrustLine
+	case refusal != "":
+		then = "--apply refuses this start, since " + refusal
+	}
+	return fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: %s", act.Agent, act.Home, root, then)
+}
+
 // AddedTrusts is a line for each directory an apply of p would trust beyond
 // the folder each start is made in (R1), as rt names the write. adds says
 // what a start of agent in home hands the runtime, and the root its folder's

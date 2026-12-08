@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -56,15 +55,7 @@ func (fl *crew) untrustedStarts(ctx context.Context, p plan.Plan) []string {
 			continue
 		}
 		if root := untrustedIn(ctx, GitRead, fl.Homes, act.Home, dir); root != "" {
-			if !fl.Roster.Trusts() {
-				out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: %s", act.Agent, act.Home, root, plan.NoTrustLine))
-				continue
-			}
-			if why := fl.writeRefusal(act.Home); why != "" {
-				out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: --apply refuses this start, since %s", act.Agent, act.Home, root, why))
-				continue
-			}
-			out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: --apply trusts it first%s (once per clone)", act.Agent, act.Home, root, fl.trustWrite(act.Home, root)))
+			out = append(out, plan.UntrustedLine(act, root, fl.writeRefusal(act.Home), fl.trustWrite(act.Home, root), fl.Roster.Trusts())) //nolint:contextcheck // only the runtime is read here: nothing is woken
 		}
 	}
 	return out
