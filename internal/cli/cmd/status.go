@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -44,6 +45,8 @@ type StatusReport struct {
 	// so what was pushed to it is not what runs, "" when it is in step or
 	// can't be told.
 	Roster string `json:"roster,omitempty"`
+	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
+	LastRound string `json:"lastRound,omitempty"`
 }
 
 // AgentStatus is one declared agent.
@@ -152,6 +155,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
 	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
+	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
@@ -171,6 +175,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
+		r.LastRound, r.Unread = statusread.LastRound(d, f.Project, r.Unread)
 	}
 	return r, code
 }

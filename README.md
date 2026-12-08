@@ -523,6 +523,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
   `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
   writes both into an installed unit.
+- **A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set,
+  at least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker,
+  which the Engine runs again. The Engine asks its own door "are you up" every `door_every`
+  (`"1m"`, at least `"10s"`), and one that does not answer within `door_limit` (`"30s"`, at
+  least `"5s"`) ends the Engine the same way, stacks in its log, for its unit to start again.
+  Each is an `[engine]` key in machine.toml, a time in whole seconds. `skein status` says
+  when the fleet's worker last finished a round.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
