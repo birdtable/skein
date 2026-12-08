@@ -12,7 +12,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -30,7 +29,7 @@ func TestARecordingHookFailsOpen(t *testing.T) {
 			t.Errorf("exit %d", code)
 		}
 	}
-	x.d.Record = func(paths.Dirs, spool.Event) error { return os.ErrPermission }
+	x.d.Record = func(paths.Dirs, spec.SpoolEvent) error { return os.ErrPermission }
 	if code := x.run("PreToolUse", "", bash("ls")); code != 0 || x.out.Len() != 0 {
 		t.Errorf("an unwritable spool: exit %d", code)
 	}
@@ -69,7 +68,7 @@ func TestTheMachinesDepsKeepTheEvent(t *testing.T) { //nolint:paralleltest // se
 		t.Fatal("exit")
 	}
 	var kept []spec.SpoolEvent
-	if err := unsent.TakeIn(d.Dirs.State, func(e spec.SpoolEvent) error { kept = append(kept, e); return nil }); err != nil {
+	if err := unsent.TakeIn(d.Dirs.State, func(e spec.SpoolEvent, _ []byte) error { kept = append(kept, e); return nil }); err != nil {
 		t.Fatal(err)
 	}
 	if len(kept) != 1 || kept[0].Data["target"] != "/w/a.go" {
@@ -188,10 +187,10 @@ func TestTheRateGuardSaysBatchIt(t *testing.T) {
 	}
 	var sent, denies int
 	for _, e := range x.events {
-		if e.Kind == spool.MessageSent {
+		if e.Kind == spec.SpoolMessageSent {
 			sent++
 		}
-		if e.Kind == spool.GuardDecision {
+		if e.Kind == spec.SpoolGuardDecision {
 			denies++
 		}
 	}
@@ -214,7 +213,7 @@ func TestTheRateGuardSaysBatchIt(t *testing.T) {
 	if e2e.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_input":{"to":"hub","message":"x"}}`); denied(t, e2e) != "" {
 		t.Error("a count it could not keep refused the message")
 	}
-	if k := e2e.kinds(); len(k) < 2 || k[1] != spool.GuardUnread {
+	if k := e2e.kinds(); len(k) < 2 || k[1] != spec.SpoolGuardUnread {
 		t.Errorf("no guard.unread: %v", k)
 	}
 }

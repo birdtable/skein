@@ -449,8 +449,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            its reason; spool/, an event's shape, redacted and capped, and
                            its sending to skein-engine; it writes no day file, and reads
                            the ones on disk for the readers still on them; unsent/,
-                           a file per event with no row yet, which skein-engine takes in
-                           and which keeps its session's rows from being read until then;
+                           a file per event whose send failed or was skipped, which
+                           skein-engine takes in, its large data as content, and which
+                           keeps its session's rows from being read until then;
                            inbox/, notes to an agent, kept by skein-engine in its fleet's
                            inbox table and delivered by its FileChanged hook, which watches
                            the agent's wake file; runlog/, the run logs on the default

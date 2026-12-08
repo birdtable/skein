@@ -26,7 +26,7 @@ func (f *Fleets) takeIn(ctx context.Context, c Config) {
 	last := ""
 	for {
 		why := ""
-		if err := c.TakeIn(func(e spec.SpoolEvent) error { return f.putUnsent(ctx, e) }); err != nil {
+		if err := c.TakeIn(func(e spec.SpoolEvent, payload []byte) error { return f.putUnsent(ctx, e, payload) }); err != nil {
 			why = err.Error()
 		}
 		if why != "" && why != last {
@@ -41,8 +41,9 @@ func (f *Fleets) takeIn(ctx context.Context, c Config) {
 	}
 }
 
-// putUnsent writes e's row in its fleet's database.
-func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent) error {
+// putUnsent writes e's row, and the content it names, in its fleet's
+// database.
+func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
 	rows, err := f.Ledger(e.Project, true)
 	if err != nil {
 		return err
@@ -53,5 +54,5 @@ func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent) error {
 	}
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), unsentEvery)
 	defer cancel()
-	return record.PutEvent(ctx, e, nil)
+	return record.PutEvent(ctx, e, payload)
 }

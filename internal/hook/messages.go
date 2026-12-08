@@ -7,7 +7,6 @@ package hook
 import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -23,7 +22,7 @@ func preToolUse(in spec.Event, d Deps) {
 	out, answered := hooks.ToolBefore(d.ctx(), in, d.Deps, func(in spec.Event) bool {
 		if in.Tool == ToolBash {
 			if why := killDenied(in.Command, d); why != "" {
-				d.record(in, spool.GuardDecision, map[string]any{keyGuard: "kill", keyDecision: deny, keyReason: why, keyTool: in.Tool})
+				d.record(in, spec.SpoolGuardDecision, map[string]any{keyGuard: "kill", keyDecision: deny, keyReason: why, keyTool: in.Tool})
 				_ = d.reply(EvPreToolUse, spec.Reply{Deny: why}) //nolint:errcheck // fails open: the roster's own rule still denies it
 				return true
 			}
