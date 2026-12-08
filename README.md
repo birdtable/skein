@@ -224,7 +224,7 @@ terminal and it offers them.
 | who may | inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents under it; a top agent and a person act on anyone |
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
-| `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs a running watch |
+| `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs the project on the Engine (`skein up --apply --watch`), whose rounds read it |
 | `skein stop A B C` | stand several agents down, each checked on its own |
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |

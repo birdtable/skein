@@ -31,3 +31,22 @@ func TestTheNotUpLinesNameARealCommand(t *testing.T) { //nolint:paralleltest // 
 		}
 	}
 }
+
+// The command the door's mismatch tells a person to type is the Engine's
+// restart, one the tree runs, and the sentence ends with it.
+//
+// What it costs when this fails: an Engine of the release before keeps
+// refusing every tool call, and the line it gives finds no command.
+func TestTheDoorMismatchNamesARealCommand(t *testing.T) { //nolint:paralleltest // newRoot sets the package's rerun, which other tests read
+	words := strings.Fields(reasons.RestartEngine())
+	if len(words) < 2 || words[0] != names.Tool {
+		t.Fatalf("%q is not a %s command", reasons.RestartEngine(), names.Tool)
+	}
+	c, rest, err := newRoot("", "").Find(words[1:])
+	if err != nil || len(rest) != 0 || c.CommandPath() != reasons.RestartEngine() || c.RunE == nil && c.Run == nil {
+		t.Fatalf("%q finds %q (args %v, %v), not a command that runs", reasons.RestartEngine(), c.CommandPath(), rest, err)
+	}
+	if line := reasons.DoorMismatch("3", "2"); !strings.HasSuffix(line, reasons.RestartEngine()) || !strings.Contains(line, "skein-engine") {
+		t.Errorf("%q does not name the Engine and end with the command that restarts it", line)
+	}
+}

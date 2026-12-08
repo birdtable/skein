@@ -3,10 +3,12 @@ package hook
 import (
 	"context"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -78,6 +80,47 @@ func TestWithNoAnswerAToolCallIsRefusedAndNothingIsWritten(t *testing.T) { //nol
 		}
 		if len(x.events) != 0 || len(x.bindings) != 0 {
 			t.Errorf("%s: recorded %v and bound %d", name, x.kinds(), len(x.bindings))
+		}
+	}
+}
+
+// doorMismatched is the client's refusal of an Engine of another door number:
+// spec.ErrDoorMismatch, its text the door's sentence alone.
+type doorMismatched string
+
+func (m doorMismatched) Error() string      { return string(m) }
+func (doorMismatched) Is(target error) bool { return target == spec.ErrDoorMismatch }
+
+// An Engine of another door number refuses a tool call with the door's own
+// sentence, which names the Engine and the line to type, and any other event
+// passes; the hook starts, restarts and records nothing.
+//
+// What it costs when this fails: the agent reads that the Engine gave no
+// answer, or to update the plugin, while the Engine of the release before
+// is the one to restart.
+func TestADoorMismatchRefusesAToolCallWithItsSentence(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	line := reasons.DoorMismatch(strconv.Itoa(spec.ContractVersion+1), strconv.Itoa(spec.ContractVersion))
+	for name, c := range map[string]struct {
+		event, guard, payload string
+		refused               bool
+	}{
+		"a guarded tool call":  {EvPreToolUse, GuardGate, bash("ls"), true},
+		"a recorded tool call": {EvPreToolUse, "", bash("ls"), true},
+		"a prompt":             {EvUserPromptSubmit, "", `{"session_id":"s1","prompt":"hello"}`, false},
+	} {
+		x := newFixture(t, "builder-2", "building")
+		e := &asked{err: doorMismatched(line)}
+		x.d.Engine = e
+		code := x.run(c.event, c.guard, c.payload)
+		said := x.out.String() + x.err.String()
+		switch {
+		case c.refused && (!strings.Contains(said, line) || !strings.Contains(said, "skein engine restart") || !strings.Contains(said, `"deny"`) && code != 2):
+			t.Errorf("%s: %d, %q, want it refused saying %q", name, code, said, line)
+		case !c.refused && (code != 0 || said != ""):
+			t.Errorf("%s: %d, %q, want it to pass in silence", name, code, said)
+		}
+		if len(e.asks) != 1 || len(x.events) != 0 || len(x.bindings) != 0 {
+			t.Errorf("%s: asked %d times, recorded %v and bound %d", name, len(e.asks), x.kinds(), len(x.bindings))
 		}
 	}
 }

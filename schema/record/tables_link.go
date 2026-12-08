@@ -62,7 +62,7 @@ func init() {
 	})
 	Register(Table{
 		Name: "inbox", Kind: Live, PrimaryKey: []string{"project", "machine", "agent", "id"},
-		Note: "one note a Host holds for an agent on its machine, until the agent's session has taken it; only the Host writes it",
+		Note: "one note a Host holds for an agent on its machine, held until the agent's session has taken it and kept after, marked; only the Host writes it",
 		Columns: []Column{
 			{Name: "project", Type: Text, Note: "the fleet"},
 			{Name: "machine", Type: Text, Note: "the machine whose Host keeps it"},
@@ -77,6 +77,8 @@ func init() {
 			{Name: "seq", Type: Integer, Note: "the agent's note mark, which orders the inbox: the greatest of its last plus one and the writer's clock in microseconds, so a mark, never a count to sum or subtract"},
 			{Name: "at", Type: Time, Note: "when it was sent"},
 			{Name: "handed_at", Type: Time, Nullable: true, Note: "when a delivery first handed it out, not yet confirmed as taken"},
+			{Name: "taken_at", Type: Time, Nullable: true, Note: "when it left the inbox, taken by the agent's session or dropped unread; the row and its text stay, and the inbox no longer reads it"},
+			{Name: "dropped_why", Type: Text, Nullable: true, Note: "why it was dropped unread, as the ledger's drop line says; null for a note the session took"},
 		},
 	})
 }
