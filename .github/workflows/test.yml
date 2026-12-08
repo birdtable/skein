@@ -10,7 +10,7 @@
 # - A drain's pull request (a drain-* branch of this repo), the merge queue and a pull request
 #   labelled ci:full: a changes job reads the diff against the base (.github/scripts/changes.sh,
 #   over the gate's own selection, task select) and the rest run what it names, which for a drain
-#   is the whole tree: go test and the race list, a job a domain (gate/domains.txt), static (gofmt, go vet and
+#   is the whole tree: go test and the race list, a job a domain (gate/domains.txt) or a part of one (gate/parts.txt), static (gofmt, go vet and
 #   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
 #   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences), the
 #   docs job, and proof, the one full proof of the merged tree, on ubuntu: vet and build for every
@@ -25,9 +25,9 @@
 #   runs again. A v* tag runs verdict, which looks for the artifact of a green drain or merge-queue
 #   run of this workflow, in this repo, that tested this very tree, and is red without one.
 # - ci:os runs go test on macOS in one job, on a drain's pull request or beside ci:full, and
-#   ci:race-all every package under the race detector on a drain's. ci:full is the Linux whole tree:
-#   race on every package too, and never macOS. Neither job is a required check. Windows, macOS,
-#   race on every package and the long runs are long-runs.yml's, every night.
+#   ci:race-all every package under the race detector on a drain's, a job a domain. ci:full is the
+#   Linux whole tree, never macOS. Neither is a required check. Windows, macOS, race on every package
+#   and the long runs are long-runs.yml's, every night.
 #
 # A pull request's run starts only when it is labelled or marked ready. Opening one, pushing to it
 # and reopening it start nothing, so a draft leaves no skipped run in the Actions list (GitHub
@@ -107,7 +107,9 @@ jobs:
       pkgs: ${{ steps.what.outputs.pkgs }}
       race: ${{ steps.what.outputs.race }}
       domains: ${{ steps.what.outputs.domains }}
+      test_parts: ${{ steps.what.outputs.test_parts }}
       race_parts: ${{ steps.what.outputs.race_parts }}
+      linked_parts: ${{ steps.what.outputs.linked_parts }}
       systems: ${{ steps.what.outputs.systems }}
       page: ${{ steps.what.outputs.page }}
       linked: ${{ steps.what.outputs.linked }}
@@ -144,10 +146,14 @@ jobs:
   # in the order they stand.
   proof-linked:
     if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && needs.changes.outputs.linked == 'true' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
-    name: linked TMPDIR
+    name: linked TMPDIR ${{ matrix.part }}
     needs: [changes]
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: ${{ fromJSON(needs.changes.outputs.linked_parts) }}
     defaults:
       run:
         shell: bash
@@ -165,21 +171,34 @@ jobs:
 
       - uses: ./.github/actions/go-cache
 
-      - name: linked TMPDIR
-        run: go tool -modfile=tools/task.mod task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all
+      - name: linked TMPDIR, the part's packages
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          held=$(bash .github/scripts/parts.sh linked)
+          list=$(PKGS=$(tr '\n' ' ' <<<"$held") DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+          [ -n "$list" ] || { echo "no package of linked-tmp is in $PART"; exit 1; }
+          flags=$(bash .github/scripts/parts.sh flags)
+          SKEIN_LINKED_PKGS=$(tr '\n' ' ' <<<"$list")
+          SKEIN_LINKED_RUN=$(awk 'f { print; exit } $0 == "-run" { f = 1 }' <<<"$flags")
+          SKEIN_LINKED_SKIP=$(awk 'f { print; exit } $0 == "-skip" { f = 1 }' <<<"$flags")
+          export SKEIN_LINKED_PKGS SKEIN_LINKED_RUN SKEIN_LINKED_SKIP
+          go tool -modfile=tools/task.mod task run IDS=linked-tmp TESTALL=1 FULL=1 SKEIN_VERIFY=all
 
-  # go test, a job a domain of gate/domains.txt, named for it: every domain on a whole-tree run,
-  # and otherwise those that hold a package the change reaches (changes.sh's `domains`).
+  # go test, a job a domain of gate/domains.txt, or a job for each part gate/parts.txt gives a
+  # slow one, named for it: every domain on a whole-tree run, and otherwise those that hold a
+  # package the change reaches (changes.sh's `test_parts`). A job's budget is three minutes on a
+  # whole-tree run; one over it splits, by what it tests.
   go-test:
-    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.domains != '[]' }}
+    if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.test_parts != '[]' }}
     needs: [changes]
-    name: go test ${{ matrix.domain }}
+    name: go test ${{ matrix.part }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        domain: ${{ fromJSON(needs.changes.outputs.domains) }}
+        part: ${{ fromJSON(needs.changes.outputs.test_parts) }}
     defaults:
       run:
         shell: bash
@@ -202,18 +221,20 @@ jobs:
 
       - name: go test
         env:
-          DOMAIN: ${{ matrix.domain }}
+          PART: ${{ matrix.part }}
           PKGS: ${{ needs.changes.outputs.pkgs }}
         run: |
-          list=$(bash .github/scripts/domains.sh)
+          list=$(DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
           pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
-          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $DOMAIN to test"; exit 1; }
-          go test -count=1 -timeout 20m "${pkgs[@]}"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $PART to test"; exit 1; }
+          flags=$(bash .github/scripts/parts.sh flags)
+          args=(); while IFS= read -r a; do [ -z "$a" ] || args+=("$a"); done <<<"$flags"
+          go test -count=1 -timeout 20m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
   # gate/race.txt: the packages whose own code runs goroutines or holds a lock, one a line.
   # TestTheRaceListHoldsEveryConcurrentPackage keeps it whole. A change that reaches some of
-  # them runs those under it, a job a domain. cli's tests are two jobs by name: those CLI_FLEET
-  # matches, and every other (-run and -skip of the one pattern, so none is in both or neither).
+  # them runs those under it, a job a domain, or a job for each part gate/parts.txt gives one.
+
   race-part:
     if: ${{ !github.event.repository.private && github.event_name != 'push' && needs.changes.outputs.test == 'true' && needs.changes.outputs.race_parts != '[]' }}
     needs: [changes]
@@ -247,7 +268,6 @@ jobs:
           FULL: ${{ needs.changes.outputs.full }}
           RACE: ${{ needs.changes.outputs.race }}
           PART: ${{ matrix.part }}
-          CLI_FLEET: '^Test.*(Up|Start|Stop|Plan|Watch|Park|Send|Adopt)'
         run: |
           all=()
           if [ "$FULL" = true ]; then
@@ -262,11 +282,8 @@ jobs:
           list=$(PKGS="${all[*]}" DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
           pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
           [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of the race list is in $PART"; exit 1; }
-          args=()
-          case "$PART" in
-          "cli fleet") args=(-run "$CLI_FLEET") ;;
-          "cli other") args=(-skip "$CLI_FLEET") ;;
-          esac
+          flags=$(bash .github/scripts/parts.sh flags)
+          args=(); while IFS= read -r a; do [ -z "$a" ] || args+=("$a"); done <<<"$flags"
           go test -race -count=1 -timeout 20m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
   # The one check that stands for the race jobs: red unless every one succeeded.
@@ -406,6 +423,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          # golangci-lint reports only the lines changed since .golangci.yml's new-from-rev, and
+          # without that commit it reports every line
+          fetch-depth: 0
 
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
@@ -741,14 +761,19 @@ jobs:
           echo "go test macOS: $RESULTS"
           [ "$RESULTS" = success ] || exit 1
 
-  # Every package under the race detector, on a drain labelled ci:race-all, or a pull request
-  # labelled ci:full.
+  # Every package under the race detector, a job a domain of gate/domains.txt, on a drain labelled
+  # ci:race-all. ci:full does not run it: the race jobs hold the race list, and long-runs.yml runs
+  # every package each night.
   race-all:
-    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all'))) }}
-    name: race every package
+    if: ${{ !github.event.repository.private && needs.changes.outputs.skip != 'true' && github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true && contains(github.event.pull_request.labels.*.name, 'ci:race-all') }}
+    name: race every package, ${{ matrix.part }}
     needs: [changes]
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [gate fan-out, gate select, gate other, cli watch, cli up-status, cli stop-park, cli doctor, cli start, cli other, acceptance fleet, acceptance other, repo, adapters, engine, facts, app, surfaces, view, domain, kernel, tooling]
     defaults:
       run:
         shell: bash
@@ -769,8 +794,16 @@ jobs:
       - name: fill the module cache
         run: go mod tidy -diff
 
-      - name: go test -race, every package
-        run: go test -race -count=1 -timeout 25m ./...
+      - name: go test -race, every package of the part
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          list=$(DOMAIN="${PART%% *}" bash .github/scripts/domains.sh)
+          pkgs=(); while IFS= read -r p; do [ -z "$p" ] || pkgs+=("$p"); done <<<"$list"
+          [ "${#pkgs[@]}" -gt 0 ] || { echo "no package of $PART"; exit 1; }
+          flags=$(bash .github/scripts/parts.sh flags)
+          args=(); while IFS= read -r a; do [ -z "$a" ] || args+=("$a"); done <<<"$flags"
+          go test -race -count=1 -timeout 25m ${args[@]+"${args[@]}"} "${pkgs[@]}"
 
   # A tag's run tests nothing again: this finds the proof of its tree. The artifact
   # counts only when GitHub's record of the run that uploaded it says this repository's test.yml,
