@@ -1,0 +1,10 @@
+spec.EngineCommand
+contract int
+id string omitempty
+fleet string
+file string omitempty
+command string
+args map[string]string omitempty
+plan string
+caller string
+env map[string]string omitempty

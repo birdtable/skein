@@ -74,7 +74,7 @@ func Handler(k Keeper) http.Handler { return handler(k, nil) }
 func handler(k Keeper, stop func()) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET "+UpPath, func(w http.ResponseWriter, _ *http.Request) {
-		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.ContractVersion})
+		answer(w, http.StatusOK, spec.EngineUp{Contract: spec.DoorVersion})
 	})
 	mux.HandleFunc("GET "+FleetsPath, func(w http.ResponseWriter, _ *http.Request) {
 		answer(w, http.StatusOK, fleets(k.Owned()))
@@ -135,8 +135,8 @@ func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contra
 		refuse(w, http.StatusBadRequest, fmt.Errorf("the request holds more than one message for %s", r.URL.Path))
 		return false
 	}
-	if *contract != spec.ContractVersion {
-		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.ContractVersion))))
+	if *contract != spec.DoorVersion {
+		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.DoorVersion))))
 		return false
 	}
 	return true
@@ -175,12 +175,12 @@ func fleets(owned []spec.EngineFleet) spec.EngineFleets {
 	if owned == nil {
 		owned = []spec.EngineFleet{}
 	}
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: owned}
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: owned}
 }
 
 // refuse answers err with status.
 func refuse(w http.ResponseWriter, status int, err error) {
-	answer(w, status, spec.EngineRefusal{Contract: spec.ContractVersion, Error: err.Error()})
+	answer(w, status, spec.EngineRefusal{Contract: spec.DoorVersion, Error: err.Error()})
 }
 
 // answer writes v as JSON with status.

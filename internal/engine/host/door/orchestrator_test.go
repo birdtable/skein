@@ -35,7 +35,7 @@ func (r *fleetRows) PutOrchestrator(_ context.Context, o spec.Orchestrator) erro
 // or is recorded into a fleet this engine does not own.
 func TestTheOrchestratorReachesTheFleetsWriter(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	k := &keeper{}
 	h := Handler(k)
 	put := fmt.Sprintf(`{"contract":%d,"project":"acme","place":"machine","machine":"box","since":"2026-12-07T06:00:00Z","protocol":1}`, c)

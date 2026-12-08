@@ -74,7 +74,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 	}
 	e, id := d.Env, spool.NewID(d.Now())
 	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
-		Contract: spec.ContractVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
+		Contract: spec.DoorVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
 		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
 		Caller: spec.HookCaller{Project: e.Project, Agent: e.Agent, Run: e.Run, StartID: e.StartID, InstanceOf: e.InstanceOf,
 			Config: e.Config, LaunchContract: e.Contract, Home: e.Home, Account: e.Account, AccountBy: e.AccountBy,

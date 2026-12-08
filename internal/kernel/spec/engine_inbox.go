@@ -34,7 +34,7 @@ type EngineNote struct {
 
 // NoteOf is n on the socket, carrying the contract.
 func NoteOf(n HeldNote) EngineNote {
-	return EngineNote{Contract: ContractVersion, Project: n.Project, Machine: n.Machine, Agent: n.Agent, ID: n.ID, At: n.At,
+	return EngineNote{Contract: DoorVersion, Project: n.Project, Machine: n.Machine, Agent: n.Agent, ID: n.ID, At: n.At,
 		From: n.From, Text: n.Text, Ticket: n.Ticket, Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold, Handed: n.Handed, Seq: n.Seq}
 }
 

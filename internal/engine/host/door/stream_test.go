@@ -49,7 +49,7 @@ func TestTheStreamAnswersItsCommitsAsLines(t *testing.T) {
 	h := Handler(f)
 	code, body := call(t, h, http.MethodGet, spec.EngineStreamPath+"?run=r1&seq=6", "")
 	want := fmt.Sprintf("{\"contract\":%d}\n{\"project\":\"acme\",\"table\":\"agent_state\",\"cursor\":{\"run\":\"r1\",\"seq\":7}}\n"+
-		"{\"project\":\"tidy\",\"table\":\"\",\"cursor\":{\"run\":\"r1\",\"seq\":7}}\n", spec.ContractVersion)
+		"{\"project\":\"tidy\",\"table\":\"\",\"cursor\":{\"run\":\"r1\",\"seq\":7}}\n", spec.DoorVersion)
 	if code != http.StatusOK || body != want || f.after != (spec.StreamCursor{Run: "r1", Seq: 6}) {
 		t.Errorf("a stream from r1/6: %d, asked from %+v\n%s", code, f.after, body)
 	}

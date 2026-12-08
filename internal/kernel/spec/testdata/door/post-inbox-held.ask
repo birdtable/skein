@@ -1,0 +1,7 @@
+spec.EngineInboxAsk
+contract int
+project string
+machine string
+agent string
+ids []string omitempty
+at time.Time omitzero

@@ -22,7 +22,7 @@ func (c Client) HoldNote(ctx context.Context, n spec.HeldNote) error {
 // engine has committed them; spec.ErrEngineNotOwned when it does not own
 // the fleet.
 func (c Client) HeldNotes(ctx context.Context, project, machine, agent string) ([]spec.HeldNote, error) {
-	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.ContractVersion, Project: project, Machine: machine, Agent: agent})
+	body, err := json.Marshal(spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine, Agent: agent})
 	if err != nil {
 		return nil, err
 	}
@@ -43,12 +43,12 @@ func (c Client) HeldNotes(ctx context.Context, project, machine, agent string) (
 // HandNotes is spec.InboxRows': ids of agent's notes marked handed out at
 // at, the first time kept.
 func (c Client) HandNotes(ctx context.Context, project, machine, agent string, ids []string, at time.Time) error {
-	return c.write(ctx, spec.EngineInboxHandPath, spec.EngineInboxAsk{Contract: spec.ContractVersion, Project: project, Machine: machine,
+	return c.write(ctx, spec.EngineInboxHandPath, spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine,
 		Agent: agent, IDs: ids, At: at})
 }
 
 // DropNotes is spec.InboxRows': ids of agent's notes let go.
 func (c Client) DropNotes(ctx context.Context, project, machine, agent string, ids []string) error {
-	return c.write(ctx, spec.EngineInboxDropPath, spec.EngineInboxAsk{Contract: spec.ContractVersion, Project: project, Machine: machine,
+	return c.write(ctx, spec.EngineInboxDropPath, spec.EngineInboxAsk{Contract: spec.DoorVersion, Project: project, Machine: machine,
 		Agent: agent, IDs: ids})
 }
