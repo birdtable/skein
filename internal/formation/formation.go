@@ -1153,6 +1153,18 @@ type RepoSettings struct {
 	// and which skein only reads; or workspace.HooksNone. Unset, skein arms hooks or .githooks
 	// where origin's default branch holds one.
 	Hooks string `toml:"hooks"`
+	// Rearm is whether each round, a start's or not, reads whether the
+	// repo's main clone is still armed from origin's default branch and
+	// arms it again where it is not: a bump of the pinned hatch on that
+	// branch reads unarmed to every push until then. Unset is true; false
+	// arms the clone only ahead of a start, as before.
+	Rearm *bool `toml:"rearm"`
+}
+
+// RepoRearms is repo's rearm setting: true unless set false.
+func (f *Formation) RepoRearms(repo string) bool {
+	r := f.Repos[repo].Rearm
+	return r == nil || *r
 }
 
 // RepoHooks is repo's hooks setting: a folder, a tool, workspace.HooksNone,
@@ -1190,6 +1202,9 @@ func (f *Formation) checkRepos() []error {
 			errs = append(errs, f.errAt(line, "[repos.%q]: %q is not owner/name", repo, repo))
 		}
 		h := f.Repos[repo].Hooks
+		if r := f.Repos[repo].Rearm; r != nil && *r && (h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h)) {
+			errs = append(errs, f.errAt(line, "[repos.%q] rearm = true arms nothing: hooks %q is not a folder skein arms", repo, h))
+		}
 		if h == "" || h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h) {
 			continue
 		}
