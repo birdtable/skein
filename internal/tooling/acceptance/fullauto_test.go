@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 5
+const fullAutoMostWaiting = 10
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -41,8 +41,9 @@ func waitingOn(t *testing.T, part, row string) {
 // A fleet in a full-auto state, through the real binary and the fakes alone: nothing reaches a
 // person. A question from every rung of the chain is refused and sent up it; the folder a start
 // makes is trusted before the session opens, so no dialog stands in front of the brief; a
-// stalled agent, a queued note and a notice end without a person, each as its waiting line says
-// until the change that makes it hold lands.
+// stalled agent, a queued note and a notice end without a person; and over weeks, a stalled
+// heavy job, a spent budget, a filling context and the store's growth each end without one too,
+// each as its waiting line says until the change that makes it hold lands.
 //
 // What it costs when this fails: a fleet left to run overnight stops at a question, a dialog or
 // a stall that waits for a person who is asleep, and the night's work is lost.
@@ -61,6 +62,28 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 	t.Run("notices", func(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "notices", "the notice exceptions, so only a configured exception reaches a person")
+	})
+	// the long run: weeks unattended, each part a change that lets the fleet run that long alone
+	t.Run("heavy slot", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "heavy slot", "a heavy-slot holder gone quiet shown as stalled and named to its lead")
+	})
+	t.Run("budget", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "budget", "the lead told once, through its inbox, at 80% of an item's budget")
+	})
+	t.Run("repeat notice", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "repeat notice", "a notice sent once per episode, never again while the agent works")
+	})
+	t.Run("context", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "context", "a lead warned before an agent's context reaches its limit")
+	})
+	t.Run("quiet", fullAutoQuiet)
+	t.Run("store", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")
 	})
 }
 
