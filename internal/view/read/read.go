@@ -677,23 +677,6 @@ func (w *world) hookRows(project string) observe.HookRows {
 	return w.r.cfg.LastHooks(project)
 }
 
-// spool is the oldest day the project's spool holds, nil with no spool.
-func (r *Reader) spool(project string) (*time.Time, bool) {
-	dir := filepath.Join(r.cfg.Dirs.State, project, "events")
-	entries, err := os.ReadDir(dir)
-	if err != nil {
-		return nil, false
-	}
-	var oldest *time.Time
-	for _, e := range entries {
-		day := strings.TrimSuffix(strings.TrimSuffix(e.Name(), ".gz"), ".jsonl")
-		if t, err := time.Parse("2006-01-02", day); err == nil && (oldest == nil || t.Before(*oldest)) {
-			oldest = &t
-		}
-	}
-	return oldest, true
-}
-
 // agentDirs are the folders a declared agent's transcripts can be in,
 // under every config home the view reads (transcriptDirs).
 func (w *world) agentDirs(dir string, b *spec.Binding) []string {
