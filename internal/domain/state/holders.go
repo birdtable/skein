@@ -4,20 +4,15 @@ import (
 	"fmt"
 	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A Holder is contract's: a live process that has a session's id.
-type Holder = contract.Holder
-
 // Holders are the live processes among reads whose record names sessionID,
 // in pid order: HoldersRead without what it could not read.
-func Holders(reads []spec.SessionRead, sessionID string, alive spec.Liveness) []Holder {
+func Holders(reads []spec.SessionRead, sessionID string, alive spec.Liveness) []contract.Holder {
 	hs, _ := HoldersRead(reads, sessionID, alive)
 	return hs
 }
@@ -29,11 +24,11 @@ func Holders(reads []spec.SessionRead, sessionID string, alive spec.Liveness) []
 // names no session, or another, is not the session's and is not said. ""
 // names no session and has no holders. alive checks each pid by its start
 // time, so a record its process outlived is not one.
-func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness) ([]Holder, []string) {
+func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness) ([]contract.Holder, []string) {
 	if sessionID == "" {
 		return nil, nil
 	}
-	var out []Holder
+	var out []contract.Holder
 	var unread []string
 	add := func(r spec.Session) {
 		if r.SessionID != sessionID || r.PID <= 0 {
@@ -46,10 +41,10 @@ func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness
 			unread = append(unread, fmt.Sprintf("whether pid %d is still the process that wrote its record of session %s", r.PID, sessionID))
 			return
 		}
-		if slices.ContainsFunc(out, func(h Holder) bool { return h.PID == r.PID }) {
+		if slices.ContainsFunc(out, func(h contract.Holder) bool { return h.PID == r.PID }) {
 			return
 		}
-		h := Holder{PID: r.PID}
+		h := contract.Holder{PID: r.PID}
 		if ms := r.StartedAt; ms > 0 {
 			h.Started = time.UnixMilli(ms)
 		}
@@ -80,65 +75,8 @@ func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness
 			add(r)
 		}
 	}
-	slices.SortFunc(out, func(a, b Holder) int { return a.PID - b.PID })
+	slices.SortFunc(out, func(a, b contract.Holder) int { return a.PID - b.PID })
 	return out, unread
-}
-
-// Others are hs without the process pid: an agent's own. With no pid
-// known (an agent whose SessionStart never bound one) a lone holder may be
-// the agent itself, so none is another's; two are. A caller that knows the
-// agent's own process is gone says so with ownGone, and every holder is
-// another's.
-func Others(hs []Holder, pid int, ownGone bool) []Holder {
-	if pid <= 0 && !ownGone && len(hs) < 2 {
-		return nil
-	}
-	return slices.DeleteFunc(slices.Clone(hs), func(h Holder) bool { return h.PID == pid })
-}
-
-// Several is the note on a session more than one process holds, "session
-// held by 2 processes: pids 41, 52", and "" for one or none.
-func Several(hs []Holder) string {
-	if len(hs) < 2 {
-		return ""
-	}
-	pids := make([]string, len(hs))
-	for i, h := range hs {
-		pids[i] = fmt.Sprint(h.PID)
-	}
-	return fmt.Sprintf("session held by %d processes: pids %s", len(hs), strings.Join(pids, ", "))
-}
-
-// Outside is the note on a session held by a process beside the agent's own
-// (own, the pid its binding names): "its session is also held by pid 52,
-// since 07:08Z, a process skein did not bind to it". It says nothing where
-// the agent's own process is not among the holders, since the agent is then
-// down and the holder is the one that waits it out, and nothing
-// where no other holds the session. With no own pid known it cannot say which
-// is which, and says Several's count instead.
-func Outside(hs []Holder, own int) string {
-	if own <= 0 {
-		return Several(hs)
-	}
-	if !slices.ContainsFunc(hs, func(h Holder) bool { return h.PID == own }) {
-		return ""
-	}
-	others := Others(hs, own, false)
-	if len(others) == 0 {
-		return ""
-	}
-	parts := make([]string, len(others))
-	for i, h := range others {
-		parts[i] = fmt.Sprintf("pid %d", h.PID)
-		if !h.Started.IsZero() {
-			parts[i] += ", since " + clock.HM(h.Started)
-		}
-	}
-	tail := ", a process skein did not bind to it"
-	if len(others) > 1 {
-		tail = ", processes skein did not bind to it"
-	}
-	return "its session is also held by " + strings.Join(parts, "; ") + tail
 }
 
 // Running are the live processes that are agent name's session now, whoever
@@ -148,16 +86,16 @@ func Outside(hs []Holder, own int) string {
 // A command line says no folder, so a name there alone is not matched:
 // another project's agent may share it. What could not be read is said, one
 // line each, as HoldersRead says it, never none.
-func Running(reads []spec.SessionRead, claims []spec.Session, name, dir, session string, alive spec.Liveness) ([]Holder, []string) {
+func Running(reads []spec.SessionRead, claims []spec.Session, name, dir, session string, alive spec.Liveness) ([]contract.Holder, []string) {
 	out, unread := HoldersRead(reads, session, alive)
-	add := func(h Holder) {
-		if !slices.ContainsFunc(out, func(o Holder) bool { return o.PID == h.PID }) {
+	add := func(h contract.Holder) {
+		if !slices.ContainsFunc(out, func(o contract.Holder) bool { return o.PID == h.PID }) {
 			out = append(out, h)
 		}
 	}
 	for _, c := range claims {
 		if session != "" && c.SessionID == session && c.PID > 0 {
-			add(Holder{PID: c.PID})
+			add(contract.Holder{PID: c.PID})
 		}
 	}
 	named := func(r spec.Session) {
@@ -173,7 +111,7 @@ func Running(reads []spec.SessionRead, claims []spec.Session, name, dir, session
 		default:
 			// it runs: the record's process holds the name
 		}
-		h := Holder{PID: r.PID}
+		h := contract.Holder{PID: r.PID}
 		if r.StartedAt > 0 {
 			h.Started = time.UnixMilli(r.StartedAt)
 		}
@@ -188,7 +126,7 @@ func Running(reads []spec.SessionRead, claims []spec.Session, name, dir, session
 			named(r)
 		}
 	}
-	slices.SortFunc(out, func(a, b Holder) int { return a.PID - b.PID })
+	slices.SortFunc(out, func(a, b contract.Holder) int { return a.PID - b.PID })
 	return out, unread
 }
 

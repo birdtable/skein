@@ -1,6 +1,7 @@
 package state
 
 import (
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"os"
 	"path/filepath"
 	"strings"
@@ -35,18 +36,18 @@ func TestHoldersAreTheLiveProcessesOfASession(t *testing.T) {
 	if len(hs) != 2 || hs[0].PID != 20 || hs[1].PID != 30 || hs[0].Started.IsZero() {
 		t.Fatalf("holders: %+v", hs)
 	}
-	if got := Several(hs); got != "session held by 2 processes: pids 20, 30" {
+	if got := contract.Several(hs); got != "session held by 2 processes: pids 20, 30" {
 		t.Errorf("note: %q", got)
 	}
-	if o := Others(hs, 30, false); len(o) != 1 || o[0].PID != 20 || len(hs) != 2 {
+	if o := contract.Others(hs, 30, false); len(o) != 1 || o[0].PID != 20 || len(hs) != 2 {
 		t.Errorf("others: %+v of %+v", o, hs)
 	}
 	// no own pid known: a lone holder may be the agent itself, two are not,
 	// and with the agent's own process gone every holder is another's
-	if len(Others(hs[:1], 0, false)) != 0 || len(Others(hs, 0, false)) != 2 || len(Others(hs[:1], 0, true)) != 1 {
-		t.Errorf("others of an unbound agent: %+v", Others(hs, 0, false))
+	if len(contract.Others(hs[:1], 0, false)) != 0 || len(contract.Others(hs, 0, false)) != 2 || len(contract.Others(hs[:1], 0, true)) != 1 {
+		t.Errorf("others of an unbound agent: %+v", contract.Others(hs, 0, false))
 	}
-	if Several(Holders(reads, "s2", alive)) != "" || Holders(reads, "", alive) != nil {
+	if contract.Several(Holders(reads, "s2", alive)) != "" || Holders(reads, "", alive) != nil {
 		t.Error("one process, or no session, is not several")
 	}
 }
@@ -115,20 +116,20 @@ func TestHoldersKeyARecordByTheSessionItNames(t *testing.T) {
 // and cannot tell which of the two is the stray.
 func TestASecondProcessOnASessionIsNamedApartFromTheAgentsOwn(t *testing.T) {
 	at := time.UnixMilli(1792500000000)
-	own, stray, other := Holder{PID: 41, Started: at}, Holder{PID: 52, Started: at.Add(time.Hour)}, Holder{PID: 63}
+	own, stray, other := contract.Holder{PID: 41, Started: at}, contract.Holder{PID: 52, Started: at.Add(time.Hour)}, contract.Holder{PID: 63}
 	for name, c := range map[string]struct {
-		hs   []Holder
+		hs   []contract.Holder
 		own  int
 		want string
 	}{
-		"a stray beside the agent": {[]Holder{own, stray}, 41, "its session is also held by pid 52, since 13:40Z, a process skein did not bind to it"},
-		"two strays":               {[]Holder{own, stray, other}, 41, "its session is also held by pid 52, since 13:40Z; pid 63, processes skein did not bind to it"},
-		"the agent's own is gone":  {[]Holder{stray}, 41, ""}, // the holder that waits it out is withOutside's to name
-		"its own pid unknown":      {[]Holder{own, stray}, 0, "session held by 2 processes: pids 41, 52"},
-		"only the agent's own":     {[]Holder{own}, 41, ""},
+		"a stray beside the agent": {[]contract.Holder{own, stray}, 41, "its session is also held by pid 52, since 13:40Z, a process skein did not bind to it"},
+		"two strays":               {[]contract.Holder{own, stray, other}, 41, "its session is also held by pid 52, since 13:40Z; pid 63, processes skein did not bind to it"},
+		"the agent's own is gone":  {[]contract.Holder{stray}, 41, ""}, // the holder that waits it out is withOutside's to name
+		"its own pid unknown":      {[]contract.Holder{own, stray}, 0, "session held by 2 processes: pids 41, 52"},
+		"only the agent's own":     {[]contract.Holder{own}, 41, ""},
 		"nothing":                  {nil, 41, ""},
 	} {
-		if got := Outside(c.hs, c.own); got != c.want {
+		if got := contract.Outside(c.hs, c.own); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}

@@ -2,7 +2,7 @@ package read
 
 // A past moment's state: each agent's last
 // hook event by then, read from skein-engine's rows as the live state's is,
-// by the same rule (contract.Rules.Past). The hook events are the one source a past
+// by the same rule (contract.Past). The hook events are the one source a past
 // moment has: the session list and the records say only what runs now.
 
 import (
@@ -45,12 +45,8 @@ func (p *project) hooksAt(at time.Time) map[string]*contract.HookReading {
 // pastState is ag's state at the past moment at, from its last hook event
 // by then; unknown, saying why, where none was read or it says none.
 func (p *project) pastState(ag *agent, at time.Time) contract.Derived {
-	rules := p.w.r.cfg.States
-	if rules == nil {
-		return contract.Derived{State: contract.Unknown, Why: "this view was given no state rules, so no past state is read"}
-	}
 	h := p.hooksAt(at)[ag.a.Name]
-	if d, ok := rules.Past(h); ok {
+	if d, ok := contract.Past(h); ok {
 		return d
 	}
 	if h != nil {

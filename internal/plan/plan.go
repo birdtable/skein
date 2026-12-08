@@ -23,7 +23,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -284,7 +283,7 @@ type Observed struct {
 	// the agent's own (OwnPID, its binding's) among them: more than one is
 	// a hand-run resume of its conversation (#315). HoldersUnread is why
 	// they could not be read.
-	Holding       []state.Holder
+	Holding       []statecontract.Holder
 	OwnPID        int
 	HoldersUnread string
 }
@@ -664,7 +663,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		if o.State == "" || o.State == statecontract.Unknown {
 			act.Reason = "held by the launcher; its state is unknown: " + o.Why
 		}
-		if n := state.Outside(o.Holding, o.OwnPID); n != "" {
+		if n := statecontract.Outside(o.Holding, o.OwnPID); n != "" {
 			act.Reason += "; " + n
 		}
 		act = withAccountNote(idleStandDown(act, a, o, now), a, o)
@@ -876,7 +875,7 @@ func holdersOf(o Observed, resume bool) (string, []contract.Held, string) {
 		return "", nil, ""
 	}
 	var held []contract.Held
-	for _, h := range state.Others(o.Holding, o.OwnPID, !o.Held || o.Dead) {
+	for _, h := range statecontract.Others(o.Holding, o.OwnPID, !o.Held || o.Dead) {
 		held = append(held, contract.Held{PID: h.PID, Started: h.Started})
 	}
 	return o.Session, held, o.HoldersUnread

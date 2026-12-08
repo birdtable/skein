@@ -9,9 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
 )
@@ -83,33 +81,5 @@ func pastRows(string) observe.HookRows {
 			}
 		}
 		return out, nil
-	}
-}
-
-// A past state is what the state rules the view is handed say, never a
-// table of its own: a fake's word is the agent's state, and a view given no
-// rules reads every past agent unknown, saying it was given none.
-//
-// What it costs when this fails: the view keeps a second copy of the state
-// rules, which drifts from status's, or a view wired without them guesses.
-func TestAPastStateIsTheHandedRulesWord(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets XDG_STATE_HOME
-	cfg := readtest.Config(t)
-	cfg.Dirs.State = isolate.TempDir(t)
-	cfg.LastHooks = pastRows
-	for name, c := range map[string]struct {
-		rules      contract.Rules
-		state, why string
-	}{
-		"a fake":   {contract.FakeRules{Said: contract.Derived{State: contract.Starting, Source: "hook"}, Says: true}, "starting", ""},
-		"no rules": {nil, "unknown", "given no state rules"},
-	} {
-		cfg.States = c.rules
-		s, err := read.New(cfg).Snapshot(bg, "acme", readtest.Now.Add(-time.Hour))
-		if err != nil {
-			t.Fatal(err)
-		}
-		if hub := agents(t, s)["hub"]; hub.State != c.state || !strings.Contains(hub.Why, c.why) {
-			t.Errorf("%s: hub %s: %s", name, hub.State, hub.Why)
-		}
 	}
 }

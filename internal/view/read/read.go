@@ -58,10 +58,6 @@ func (r *Reader) Close() {
 	r.live.Wait()
 }
 
-// StateRules is the state table's rules Default hands every Config, which
-// cmd/skein wires (wire_state.go): this package does not import the table.
-var StateRules contract.Rules //nolint:gochecknoglobals // wired by cmd/skein
-
 // Config is where the readers look, and the machine they stand in for. The
 // tests fill it with fixtures; Default fills it from the environment.
 type Config struct {
@@ -97,10 +93,6 @@ type Config struct {
 	Dirs paths.Dirs
 	// MachineFile is machine.toml.
 	MachineFile string
-	// States is the state table's rules (domain/state's, handed in by
-	// cmd/skein): a past moment's state from its last hook event. Nil reads
-	// every past state unknown, saying so.
-	States contract.Rules
 	// Store keeps what the transcripts said between processes: each
 	// fleet's record, through skein-engine. Nil parses every transcript
 	// from its start, as a reader did before it. Sweep, with it, retires
@@ -219,7 +211,7 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, States: StateRules, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
+		MachineFile: mf, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
 		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)

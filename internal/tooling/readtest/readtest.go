@@ -22,7 +22,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
-	statetable "github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
@@ -135,7 +134,6 @@ func Config(t testing.TB) read.Config {
 		Binding:      bound.Read,
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
-		States:       statetable.Rules{},
 		Projects:     Projects,
 		Now:          func() time.Time { return Now },
 		Procs:        func() (proc.Table, error) { return Table(), nil },
