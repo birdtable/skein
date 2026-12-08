@@ -568,7 +568,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 }
 
 // sorted puts each agent's action that is no start into p, in roster order,
-// and returns the starts left to check against the guards. Without claude's
+// and returns the starts left to check against the guards. Without the session
 // list or the ledger a start is refused, or waits for the Engine, here.
 func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
