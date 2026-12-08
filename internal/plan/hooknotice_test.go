@@ -50,7 +50,7 @@ func TestApplyTellsTheLeadOnceOfAHookThatCannotRun(t *testing.T) { //nolint:para
 	x := &applied{l: fakelauncher.New()}
 	d := x.deps()
 	d.Dirs = paths.Dirs{State: isolate.TempDir(t)}
-	d.Hooks = func(ctx context.Context, s HookStart) error {
+	d.Hooks = func(ctx context.Context, s spec.HookStart) error {
 		_, err := hooknotice.Start(ctx, d.Dirs, hooknotice.Starting{Project: s.Project, Agent: s.Agent, Repo: s.Dir, Lead: s.Lead, Dir: s.Dir, Path: s.Path, Now: s.Now})
 		return err
 	}

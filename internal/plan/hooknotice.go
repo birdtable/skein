@@ -3,6 +3,8 @@ package plan
 import (
 	"context"
 	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // hookBudget bounds the read of a started agent's repo hooks, which runs git:
@@ -19,13 +21,5 @@ func (d Deps) tellHooks(ctx context.Context, project string, a Agent, dir string
 	}
 	ctx, cancel := context.WithTimeout(ctx, hookBudget)
 	defer cancel()
-	return d.Hooks(ctx, HookStart{Project: project, Agent: a.Name, Lead: a.Parent, Dir: dir, Path: a.Effective.Env["PATH"], Now: d.now()})
-}
-
-// A HookStart is one launched start, as Deps.Hooks reads it: the project, the
-// agent, its lead, its folder, and the PATH its session will have, "" where
-// the roster sets none, at Now.
-type HookStart struct {
-	Project, Agent, Lead, Dir, Path string
-	Now                             time.Time
+	return d.Hooks(ctx, spec.HookStart{Project: project, Agent: a.Name, Lead: a.Parent, Dir: dir, Path: a.Effective.Env["PATH"], Now: d.now()})
 }

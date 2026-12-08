@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"context"
 	"errors"
 	"fmt"
 
@@ -11,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
@@ -48,7 +46,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
 		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
-		Park: fl.Park, Hooks: tellHooks(fl.Dirs),
+		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
 		Woke: func(a plan.Agent) error {
 			path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 			if err == nil {
@@ -62,13 +60,4 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 func (m standing) Asked(agent string) (loop.Request, error) {
 	r, err := standdown.Read(m.fl.Dirs, m.fl.Roster.Project, agent)
 	return asLoop(r), err
-}
-
-// tellHooks is plan.Deps' Hooks: hooknotice's Start for each launched start,
-// under the state folder of d.
-func tellHooks(d paths.Dirs) func(ctx context.Context, s plan.HookStart) error {
-	return func(ctx context.Context, s plan.HookStart) error {
-		_, err := hooknotice.Start(ctx, d, hooknotice.Starting{Project: s.Project, Agent: s.Agent, Repo: s.Dir, Lead: s.Lead, Dir: s.Dir, Path: s.Path, Now: s.Now})
-		return err
-	}
 }
