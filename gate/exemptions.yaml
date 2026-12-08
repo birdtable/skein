@@ -158,27 +158,6 @@ exemptions:
     exit: internal/adapters/proc/args_windows_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-adapters-proc-awake-darwin
-    rule: arch.ports.24
-    path: internal/adapters/proc/awake_darwin.go
-    reason: "names an operating system or imports its package; retired when A-32 moves the process reads onto go-proc (https://github.com/birdtable/skein/issues/3544)"
-    exit: internal/adapters/proc/awake_darwin.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-proc-awake-darwin-test
-    rule: arch.ports.24
-    path: internal/adapters/proc/awake_darwin_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/proc/awake_darwin_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-proc-awake-other
-    rule: arch.ports.24
-    path: internal/adapters/proc/awake_other.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/proc/awake_other.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-adapters-proc-table-test
     rule: arch.ports.24
     path: internal/adapters/proc/table_test.go
@@ -261,27 +240,6 @@ exemptions:
     path: internal/cli/cmd/launchd_test.go
     reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
     exit: internal/cli/cmd/launchd_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-root-other
-    rule: arch.ports.24
-    path: internal/cli/cmd/root_other.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/root_other.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-root-windows
-    rule: arch.ports.24
-    path: internal/cli/cmd/root_windows.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/root_windows.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-root-windows-test
-    rule: arch.ports.24
-    path: internal/cli/cmd/root_windows_test.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/root_windows_test.go
     owner: skein
     expires: "2027-06-30"
   - id: os-cli-cmd-watchhost

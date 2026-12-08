@@ -78,7 +78,6 @@
 1 internal/adapters/machine/reader_test.go
 8 internal/adapters/machine/trusted_test.go link
 1 internal/adapters/proc/args_test.go
-3 internal/adapters/proc/awake_inhibit_test.go
 2 internal/adapters/runtime/claude/claude_test.go
 2 internal/adapters/runtime/claude/contract_fake_test.go
 1 internal/adapters/runtime/claude/contract_test.go
