@@ -109,11 +109,15 @@ func TestTheClaudeStandInAnswersAsTheScriptDid(t *testing.T) {
 		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=slow", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got != (result{}) || time.Since(start) < time.Second {
 			t.Errorf("%s: slow: %+v after %v", impl, got, time.Since(start))
 		}
+		start = time.Now()
+		if got := run(t, argv, append(env, "FAKE_CLAUDE_MODE=late", "FAKE_CLAUDE_SLEEP=1"), "agents", "--json"); got.out != agents || got.code != 0 || time.Since(start) < time.Second {
+			t.Errorf("%s: late, the fixture after the sleep: %+v after %v", impl, got, time.Since(start))
+		}
 		b, err := os.ReadFile(log)
 		if err != nil {
 			t.Fatal(err)
 		}
-		if lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n"); len(lines) != 12 || lines[0] != home+" --version" {
+		if lines := strings.Split(strings.TrimRight(string(b), "\n"), "\n"); len(lines) != 13 || lines[0] != home+" --version" {
 			t.Errorf("%s: the log: %q", impl, lines)
 		}
 		if got := run(t, argv, []string{"CLAUDE_CONFIG_DIR=", "HOME=" + t.TempDir(), "FAKE_CLAUDE_LOG=" + log}, "agents", "--json"); got.out != "[]\n" {

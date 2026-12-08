@@ -854,6 +854,13 @@ that is not running cannot be sent a message any other way. A stop holds an
 agent down: the note waits until it starts. A running skein {up} --apply --watch
 wakes an on-demand agent for a note too.
 
+send waits for the fleet's turn no longer than the roster's [send] wait (30s
+unless it says, at most 45s, short of the Engine's minute on a command). Past it,
+the note waits in the inbox and the fleet's next round delivers it: it nudges an
+agent idle at its prompt and starts a stopped or parked one, so no second
+command is needed. An agent whose hook does not take a note, idle at its
+prompt, is parked, and the next round resumes it with the note.
+
 An agent of another project on this machine, named <project>/<name> or by
 a name only another registered project declares, is refused, naming its
 lead there and the lead to ask instead: a note across projects is the
