@@ -214,23 +214,33 @@ func (s Spend) Calls() int { return s.REST + s.GraphQL }
 const Window = time.Hour
 
 // Wired is where the calls under d are counted from: the build's wired
-// events, skein-engine's rows of the kind, or the spool's forge.call lines
-// alone where none is wired.
+// events, skein-engine's rows, asked by kind where they can be. Where none
+// are wired, every read says so.
 func Wired(d paths.Dirs) Source {
-	if src, err := spec.WiredEvents(d.State); err == nil {
-		if k, ok := src.(Source); ok {
-			return k
-		}
+	src, err := spec.WiredEvents(d.State)
+	if err != nil {
+		return unwired{err}
 	}
-	return kindLines{spool.KindSource{Dirs: d, Kind: spool.ForgeCall}}
+	if k, ok := src.(Source); ok {
+		return k
+	}
+	return byKind{src}
 }
 
-// kindLines is an event source of one kind's lines read as a Source.
-type kindLines struct{ spec.EventSource }
+// byKind is an event source read as a Source, by kind where it can be.
+type byKind struct{ src spec.EventSource }
 
 // OfKind is the source's events of project from from to to.
-func (s kindLines) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead, error) {
-	return s.Between(project, from, to)
+func (s byKind) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error) {
+	return spec.ReadKind(s.src, project, kind, from, to)
+}
+
+// unwired is a Source where no events are wired: each read is its error.
+type unwired struct{ err error }
+
+// OfKind is no events, and the error that none are wired.
+func (s unwired) OfKind(string, string, time.Time, time.Time) (spec.SpoolRead, error) {
+	return spec.SpoolRead{}, s.err
 }
 
 // A Source reads a project's events over a span, those of kind with the

@@ -189,9 +189,9 @@
       "why": "the team run log's NOW line is not read (001)"
     },
     {
-      "what": "the spool",
+      "what": "the hook events",
       "source": "hook",
-      "why": "no data: this project has no spool yet"
+      "why": "no data: the view reads no hook events"
     },
     {
       "what": "assignments",

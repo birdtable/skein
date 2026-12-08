@@ -66,9 +66,9 @@ func TestAWriteWithNoRowOrNoFleetIsRefused(t *testing.T) {
 		"a fleet not owned": {AgentStatePath, fmt.Sprintf(`{"contract":%d,"project":"tidy","agent":"hub","machine":"box","state":"running",`+
 			`"launcher":"tmux","since":"2026-12-07T06:00:00Z","seen":"2026-12-07T06:00:00Z"}`, c), http.StatusNotFound, `"tidy" is not owned`, true},
 		"a state of another contract": {AgentStatePath, fmt.Sprintf(`{"contract":%d,"project":"acme"}`, c+1),
-			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
+			http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1)), false},
 		"a sign of life of another contract": {SeenPath, fmt.Sprintf(`{"contract":%d,"project":"acme"}`, c+1),
-			http.StatusConflict, reasons.ContractMismatch(strconv.Itoa(c+1), strconv.Itoa(c)), false},
+			http.StatusConflict, reasons.DoorMismatch(strconv.Itoa(c), strconv.Itoa(c+1)), false},
 		"a GET of a sign of life": {SeenPath, "", http.StatusMethodNotAllowed, "", false},
 	} {
 		k := &keeper{}

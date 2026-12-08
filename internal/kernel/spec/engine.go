@@ -91,6 +91,11 @@ type EngineRefusal struct {
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 
+// ErrDoorMismatch is a message across the Engine's door that one side
+// refused for another door number than its own. Its error's text is
+// reasons.DoorMismatch, which a refused tool call says as it is.
+var ErrDoorMismatch = errors.New("door mismatch")
+
 // ErrEngineNotAsked is a hook's question skein-engine is up for and says is
 // not its own, a runtime or an event it does not answer. The hook refuses a
 // tool call it asked about, as with no answer.

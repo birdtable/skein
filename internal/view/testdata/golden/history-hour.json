@@ -121,9 +121,9 @@
       "why": "no data: the oldest transcript left starts there, and Claude keeps them 30 days (cleanupPeriodDays)"
     },
     {
-      "what": "history from the spool",
+      "what": "history from the hook events",
       "source": "hook",
-      "why": "no data: the project has no spool"
+      "why": "no data: the view reads no hook events"
     }
   ]
 }

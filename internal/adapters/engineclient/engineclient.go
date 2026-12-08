@@ -353,8 +353,13 @@ func refusal(resp *http.Response, method, path string) error {
 		return fmt.Errorf("%w: %s", spec.ErrRefusedRow, r.Error)
 	case path == spec.EngineApplyPath && resp.StatusCode < http.StatusInternalServerError:
 		// refused, so not taken: no worker, a fleet not owned, another
-		// contract, a Command it could not read
+		// door, a Command it could not read
+		if mismatched(resp, r) {
+			return fmt.Errorf("%w: %w", spec.ErrEngineNoWorker, doorMismatch(r.Error))
+		}
 		return fmt.Errorf("%w: %s", spec.ErrEngineNoWorker, r.Error)
+	case mismatched(resp, r):
+		return doorMismatch(r.Error)
 	}
 	return fmt.Errorf("skein-engine refused %s: %s", path, r.Error)
 }
@@ -385,11 +390,23 @@ func dialErr(addr string, err error) error {
 	return fmt.Errorf("skein-engine's socket %s: %w", addr, err)
 }
 
-// contract refuses an answer of another contract than this binary's, as the
-// engine refuses a request of one: this binary is the caller.
+// contract refuses an answer of another door number than this binary's, as
+// the engine refuses a request of one: this binary is the caller.
 func contract(got int) error {
 	if got != spec.DoorVersion {
-		return errors.New(reasons.ContractMismatch(strconv.Itoa(spec.DoorVersion), strconv.Itoa(got)))
+		return doorMismatch(reasons.DoorMismatch(strconv.Itoa(got), strconv.Itoa(spec.DoorVersion)))
 	}
 	return nil
 }
+
+// mismatched is whether the engine refused a message for its door number.
+func mismatched(resp *http.Response, r spec.EngineRefusal) bool {
+	return resp.StatusCode == http.StatusConflict && strings.HasPrefix(r.Error, spec.ErrDoorMismatch.Error()+":")
+}
+
+// doorMismatch is spec.ErrDoorMismatch whose text is the refusal's sentence
+// alone, so that what says it says the sentence as it is.
+type doorMismatch string
+
+func (m doorMismatch) Error() string      { return string(m) }
+func (doorMismatch) Is(target error) bool { return target == spec.ErrDoorMismatch }

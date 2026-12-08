@@ -136,7 +136,7 @@ func readUpTo(w http.ResponseWriter, r *http.Request, limit int64, m any, contra
 		return false
 	}
 	if *contract != spec.DoorVersion {
-		refuse(w, http.StatusConflict, errors.New(reasons.ContractMismatch(strconv.Itoa(*contract), strconv.Itoa(spec.DoorVersion))))
+		refuse(w, http.StatusConflict, errors.New(reasons.DoorMismatch(strconv.Itoa(spec.DoorVersion), strconv.Itoa(*contract))))
 		return false
 	}
 	return true
