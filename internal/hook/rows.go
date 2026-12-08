@@ -1,9 +1,10 @@
 package hook
 
-// A recorded event is a row too: it goes to the spool and to the fleet's
-// database. skein-engine writes the rows of a question it answers itself, and
-// a hook sends the engine the rows of what it records. A session's start never
-// asks it, so as not to hold its brief: the entry beside it sends its row.
+// A recorded event is a row of the fleet's database, kept as an unsent file
+// until it is one. skein-engine writes the rows of a question it answers
+// itself, and a hook sends the engine the rows of what it records. A session's
+// start never asks it, so as not to hold its brief: the engine takes its file
+// in.
 
 import (
 	"context"
@@ -20,6 +21,9 @@ import (
 // rowWait is how long one event's row may take to be written.
 const rowWait = 2 * time.Second
 
+// errSkipped is an event not sent, the run's allowance being spent.
+var errSkipped = errors.New("the event was not sent")
+
 // rowsAllowance is all the time one run of a hook gives to sending rows. A
 // var so a test can move it.
 var rowsAllowance = 250 * time.Millisecond //nolint:gochecknoglobals // a test moves it
@@ -27,7 +31,7 @@ var rowsAllowance = 250 * time.Millisecond //nolint:gochecknoglobals // a test m
 // sendsRows is d with the events it records sent to its engine as well,
 // where that takes events and skein started the session. The sends share
 // rowsAllowance, and one that fails, but for a row the engine refuses, ends
-// them: the lines are in the spool either way.
+// them: each one not sent keeps its unsent file.
 func (d Deps) sendsRows() Deps {
 	events, ok := d.Engine.(spec.EngineEvents)
 	if !ok || !d.Env.Skein() {
@@ -39,7 +43,7 @@ func (d Deps) sendsRows() Deps {
 		mu.Lock()
 		defer mu.Unlock()
 		if left <= 0 {
-			return nil
+			return errSkipped
 		}
 		ctx, cancel := context.WithTimeout(ctx, left)
 		defer cancel()
@@ -57,26 +61,11 @@ func (d Deps) sendsRows() Deps {
 	return d
 }
 
-// sendsStart sends the engine the row of the session's start, where it takes
-// events. A send that fails is let be: the start's line is in the spool.
-func (d Deps) sendsStart(in spec.Event) {
-	events, ok := d.Engine.(spec.EngineEvents)
-	if !ok {
-		return
-	}
-	e, err := spool.Held(hooks.StartEvent(in, d.Deps))
-	if err != nil {
-		return
-	}
-	ctx, cancel := context.WithTimeout(d.ctx(), rowWait)
-	defer cancel()
-	_ = events.PutEvent(ctx, e, nil) //nolint:errcheck // fails open (R9)
-}
-
 // RecordsInto is d with each event it records given to put as well, the
-// same event as the spool's line, id and all. put runs under ctx's values
-// and not its end, so the event of a question given up on is still kept. An
-// event the spool refuses is not put, and one put refuses has its line.
+// same event as the one kept, id and all. put runs under ctx's values and not
+// its end, so the event of a question given up on is still sent. An event the
+// record refuses is not put. Each has an unsent file from before it is put
+// until put has written it.
 func (d Deps) RecordsInto(ctx context.Context, put func(context.Context, spec.SpoolEvent, []byte) error) Deps {
 	record := d.Record
 	if record == nil || put == nil {
@@ -90,9 +79,18 @@ func (d Deps) RecordsInto(ctx context.Context, put func(context.Context, spec.Sp
 		if err := record(dirs, held); err != nil {
 			return err
 		}
+		sent, herr := hooks.HoldUnsent(dirs.State, held)
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rowWait)
 		defer cancel()
-		return put(ctx, held, nil)
+		switch err := put(ctx, held, nil); {
+		case err == nil:
+			sent()
+			return nil
+		case errors.Is(err, errSkipped):
+			return herr
+		default:
+			return errors.Join(err, herr)
+		}
 	}
 	return d
 }

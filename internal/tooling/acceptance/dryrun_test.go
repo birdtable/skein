@@ -191,14 +191,7 @@ func TestEveryCommandWithApplyWritesNothingWithoutIt(t *testing.T) {
 		t.Fatal(err)
 	}
 	roots := []string{dir, blank, home, config, state, data, claude}
-	// The index is a cache derived from what the runtime wrote and every
-	// reader opens it, doctor included, so its folder, and the skein folder
-	// that holds it, are not what a dry run may leave alone. Anything else
-	// under the state folder still counts.
-	index := filepath.Join(state, "skein", "index")
-	skip := func(p string) bool {
-		return p == filepath.Join(state, "skein") || p == index || strings.HasPrefix(p, index+string(filepath.Separator))
-	}
+	skip := func(string) bool { return false }
 	for _, args := range cmds {
 		t.Logf("skein %s", strings.Join(args, " "))
 		before := snapshot(t, skip, roots...)

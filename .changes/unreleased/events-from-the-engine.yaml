@@ -1,0 +1,4 @@
+kind: changed
+body: |-
+  - What skein reads of what happened (status's refusals, the morning report, doctor, whether you are focused on an agent) now comes from the database skein-engine holds, never the spool's files. With skein-engine not running it says so.
+time: 2026-12-07T17:40:00+01:00

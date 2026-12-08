@@ -56,6 +56,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
+	if fl != nil {
+		fl, code = woken(fl) // the plan reads the ledger, which the Engine keeps
+	}
 	if fl == nil {
 		return code
 	}
@@ -119,7 +122,7 @@ func run(o RunOptions) int {
 		}
 		return true, "started", nil
 	}
-	try = eachInARound(fl.Dirs, fl.Roster.Project, try)
+	try = eachInARound(fl.Roster.Project, try)
 	if con.DryRun() {
 		done, reason, err := try(ctx)
 		switch {
@@ -130,13 +133,9 @@ func run(o RunOptions) int {
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
-	runsFile, err := ledger.Path(fl.Dirs)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not find the ledger, which the wait watches: %v", err))
-	}
 	start := time.Now()
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
-		[]plan.Trigger{plan.Changed(statusPoll, runsFile)}, try)
+		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
 	case err != nil:
 		return notStarted(name, err)

@@ -1,9 +1,10 @@
 package main
 
 // skein-engine's socket, as a person's up, start and stop ask it, as the
-// Engine's worker sends its fleet's rows and takes its Commands, as status
-// reads them, as a person's backup and export ask it, and as a hook asks
-// it, each request but the hook's
+// Engine's worker sends its fleet's rows and takes its Commands, as its
+// watch keeps its notices, as status reads them, as a person's backup and
+// export ask it, as a hook asks it, and as a send is counted and a wait
+// kept, each request but the hook's
 // recorded.
 
 import (
@@ -15,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // machineSums is the read of the sums of the machine's events, recorded as
@@ -74,12 +76,32 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineRows = func(state string) spec.EngineRows {
 		return linked(edges.WrapEngineRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineKept = func(state string) spec.EngineKept {
+		return linked(edges.WrapEngineKept(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineNotices = func(state string) spec.Notices {
+		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	cmd.EngineRoom = func(state string) spec.MachineRoom {
 		return linked(edges.WrapMachineRoom(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	read.FactRows = func(state string) spec.FactRows {
+		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+}
+
+// ledgerRecords sends the ledger's lines, each one recorded.
+func ledgerRecords(state string) spec.LedgerRecorder {
+	return linked(edges.WrapLedgerRecorder(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+}
+
+// ledgerReads reads the ledger, recorded where a read fails: a watch reads
+// every two seconds.
+func ledgerReads(state string) spec.EngineLedger {
+	return linked(edges.WrapEngineLedgerPolled(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 }
 
 // linked is a wrapper of a client of the engine's socket, as its edges.Wrap
@@ -90,4 +112,11 @@ func linked[P any](w P, err error) P {
 		panic(err)
 	}
 	return w
+}
+
+// inboxRows is the fleets' inbox tables, through skein-engine's socket for
+// the state folder state, each note held, handed or dropped recorded, and
+// each read that fails.
+func inboxRows(state, _ string) (spec.InboxRows, error) {
+	return edges.WrapInboxRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 }

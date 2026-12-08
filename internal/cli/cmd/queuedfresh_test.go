@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -128,6 +130,13 @@ func heldLine(t *testing.T) (ledger.Line, bool) {
 	return ledger.Holding(ls, "builder")
 }
 
+// noRoom reads the ledger and takes no line.
+type noRoom struct{ *ledger.Memory }
+
+func (noRoom) Add(context.Context, paths.Dirs, ledger.Line) error {
+	return errors.New("no space left on device")
+}
+
 // A queued start --fresh whose run log line cannot be
 // written says so, since the start that runs it would resume.
 //
@@ -135,14 +144,8 @@ func heldLine(t *testing.T) (ledger.Line, bool) {
 func TestAQueuedFreshStartWhoseLineIsLostSaysSo(t *testing.T) {
 	p := downWithAConversation(t)
 	memoryShort(t)
-	runs, err := ledger.Path(envDirs(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = os.Remove(runs)
-	if err := os.Mkdir(runs, 0o700); err != nil { // a run log nothing can append to
-		t.Fatal(err)
-	}
+	ledger.Use(noRoom{kept})
+	t.Cleanup(func() { ledger.Use(kept) })
 	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder", Fresh: true}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "; its --fresh could not be written to the run log (") || !strings.Contains(out, "so the start that runs it resumes: run skein start builder --fresh again once it has room") {
 		t.Errorf("start --fresh, its line lost: exit %d\n%s", code, out)

@@ -44,17 +44,17 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := mayAct(fl, names.Park, o.Name); code != 0 {
 		return code
 	}
-	ctx, cancel := context.WithTimeout(ctx, parkWithin) // a busy watch holds the lock for minutes
+	ctx, cancel := context.WithTimeout(ctx, parkWithin)
 	defer cancel()
 	if !con.DryRun() {
-		// The hold and the close land between two of a watch's rounds, never
-		// inside one: a round that read the hold missing and the session gone
-		// would start it again.
-		l, by, ok := roundLock(ctx, fl.Dirs, fl.Roster.Project, parkLock())
+		// The hold and the close land between two of the worker's rounds,
+		// never inside one: a round that read the hold missing and the
+		// session gone would start it again.
+		release, ok := turnWithin(ctx, fl.Roster.Project, parkLock())
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: "+by.Words(fl.Now())+" held "+fl.Roster.Project+"'s round lock past "+parkLock().String())))
+			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLock().String())))
 		}
-		defer keptRound(l).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer release()
 	}
 	if fl.read(ctx); ctx.Err() != nil {
 		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+parkWithin.String())))
@@ -75,7 +75,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now())
+		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s parked, so nothing was closed: %v", a.Name, err))

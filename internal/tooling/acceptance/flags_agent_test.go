@@ -122,7 +122,7 @@ func TestWithNoTerminalADryRunEndsOnItsApplyLine(t *testing.T) {
 	t.Parallel()
 	for _, c := range []struct{ args []string }{
 		{[]string{"add", "e2e", "--kind", "e2e"}}, {[]string{"remove", "other"}}, {[]string{"rename", "other", "other2"}},
-		{[]string{"setup"}}, {[]string{"up"}}, {[]string{"doctor", "--rebuild-index"}},
+		{[]string{"setup"}}, {[]string{"up"}},
 	} {
 		t.Run(strings.Join(c.args, " "), func(t *testing.T) {
 			t.Parallel()

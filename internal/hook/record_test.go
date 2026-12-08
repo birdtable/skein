@@ -11,11 +11,12 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
 type ctxT = context.Context
@@ -55,9 +56,9 @@ func TestARecordingHookFailsOpen(t *testing.T) {
 	}
 }
 
-// The real spool and binding writers, through Machine's seams: an event
-// reaches the day file.
-func TestTheMachinesDepsWriteTheSpool(t *testing.T) {
+// The real record and binding writers, through Machine's seams: an event is
+// kept for the engine.
+func TestTheMachinesDepsKeepTheEvent(t *testing.T) { //nolint:paralleltest // serial: sets ReadEvent
 	t.Cleanup(func(old func(io.Reader) (spec.Event, error)) func() { return func() { ReadEvent = old } }(ReadEvent))
 	ReadEvent = claude.ReadEvent
 	d := Machine(paths.Dirs{State: t.TempDir()}) // the run's folders, as the hook command reads them at its start
@@ -67,9 +68,12 @@ func TestTheMachinesDepsWriteTheSpool(t *testing.T) {
 	if Run("claude", "PreToolUse", "", d) != 0 {
 		t.Fatal("exit")
 	}
-	r, _ := spool.Between(d.Dirs, "acme", time.Now().Add(-time.Hour), time.Now().Add(time.Hour))
-	if len(r.Events) != 1 || r.Events[0].Str("target") != "/w/a.go" {
-		t.Errorf("%+v", r)
+	var kept []spec.SpoolEvent
+	if err := unsent.TakeIn(d.Dirs.State, func(e spec.SpoolEvent) error { kept = append(kept, e); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(kept) != 1 || kept[0].Data["target"] != "/w/a.go" {
+		t.Errorf("%+v", kept)
 	}
 	if b := d.Branch(context.Background(), t.TempDir()); b != "" {
 		t.Errorf("a folder with no repo has branch %q", b)
@@ -205,11 +209,8 @@ func TestTheRateGuardSaysBatchIt(t *testing.T) {
 	if denied(t, hub) == "" {
 		t.Error("the default limit let the 7th through")
 	}
-	dir := filepath.Join(hub.d.Dirs.State, "acme", "agents", "e2e")
-	_ = os.MkdirAll(dir, 0o700)
-	_ = os.Mkdir(filepath.Join(dir, "sent.json"), 0o700)
 	e2e := newFixture(t, "e2e", "building")
-	e2e.d.Dirs, e2e.d.Sends = hub.d.Dirs, hooks.SendsUnder(hub.d.Dirs)
+	e2e.d.Dirs, e2e.d.Sends = hub.d.Dirs, &contract.Kept{Down: errors.New("not counted")}
 	if e2e.run("PreToolUse", "", `{"tool_name":"SendMessage","tool_input":{"to":"hub","message":"x"}}`); denied(t, e2e) != "" {
 		t.Error("a count it could not keep refused the message")
 	}

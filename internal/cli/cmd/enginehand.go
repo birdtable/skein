@@ -16,12 +16,11 @@ import (
 )
 
 // hand is fl's c, of actions planned actions, handed on in a hand-over's
-// environment (launchdEnv): the round lock let go once taken, and a line past the bound.
+// environment (launchdEnv), and a line past the bound.
 func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
 	c.Env = engine.Unset(launchdEnv(fl.Dirs), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) // what the caller has unset, its worker has too
 	return enginecmd.Hand(ctx, door, c, fleetNow, actions, func(t enginecmd.Told) {
 		if t == enginecmd.Taken {
-			letRoundGo()
 			return
 		}
 		con.Info("%s", con.Note(fmt.Sprintf("the Engine's worker is applying this; waiting up to %s in all", enginecmd.Bound(actions))))

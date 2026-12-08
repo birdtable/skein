@@ -189,7 +189,7 @@ func (d Deps) append(ctx context.Context, e spec.SpoolEvent) error {
 	add := d.Append
 	if add == nil {
 		add = func(ctx context.Context, dirs paths.Dirs, e spec.SpoolEvent) error {
-			return spool.AppendSent(ctx, d.Events, dirs, e)
+			return spool.Send(ctx, d.Events, dirs, e)
 		}
 	}
 	if d.Now != nil {
@@ -214,10 +214,8 @@ func (s Spend) Calls() int { return s.REST + s.GraphQL }
 const Window = time.Hour
 
 // Wired is where the calls under d are counted from: the build's wired
-// events, which read the spool's lines of the kind alone with skein-engine's
-// rows of it beside them for a fleet on its list, or the spool's forge.call
-// lines alone where none is wired. The shim counts on every call, and a busy
-// day's spool is tens of megabytes, so no other line is decoded.
+// events, skein-engine's rows of the kind, or the spool's forge.call lines
+// alone where none is wired.
 func Wired(d paths.Dirs) Source {
 	if src, err := spec.WiredEvents(d.State); err == nil {
 		if k, ok := src.(Source); ok {
@@ -236,8 +234,7 @@ func (s kindLines) OfKind(project, _ string, from, to time.Time) (spec.SpoolRead
 }
 
 // A Source reads a project's events over a span, those of kind with the
-// rest: statusread.Events is one, the spool's lines with skein-engine's
-// rows beside them for a fleet on its list, each event once.
+// rest: statusread.Events is one, skein-engine's rows.
 type Source interface {
 	OfKind(project, kind string, from, to time.Time) (spec.SpoolRead, error)
 }
@@ -247,8 +244,7 @@ type Source interface {
 // first, then by agent: the forge.call events src reads, counted. A call
 // with no agent, or of an API skein does not meter, is not counted, as
 // the index's table refused one. A day src could not read is an error
-// beside what it did read. An Engine that did not answer is not: the
-// spool's lines hold every call while the spool is written.
+// beside what it did read, and so is an Engine that did not answer.
 func Spenders(src Source, project string, now time.Time, n int) ([]Spend, error) {
 	since := now.Add(-Window)
 	rd, err := src.OfKind(project, spool.ForgeCall, since, now)

@@ -2,11 +2,13 @@ package main
 
 // The process table the launch check reads through spec.Processes: the
 // liveness of a record's pid and the command lines of the runtime's program
-// (#3594, #3595), each read recorded.
+// (#3594, #3595), each read recorded; and the Engine's start where no
+// service runs it, each start recorded.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/edges"
+	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -16,4 +18,20 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		panic(err) // a link that conflicts with one held is a wiring bug
 	}
 	spec.RegisterProcesses(p)
+	run, err := edges.WrapEngineRun(proc.StartEngine, recorder, engineRunLink())
+	if err != nil {
+		panic(err)
+	}
+	cmd.RunEngine = run
+}
+
+// engineRunLink is the Engine's start's row: skein-engine run detached by a
+// person's command where no service runs it.
+func engineRunLink() edges.Link {
+	return edges.Link{
+		Adapter:   "proc/engine",
+		Direction: "local exec and files",
+		Protocol:  "process: skein-engine started detached, in a session of its own, its output added to its log",
+		R9:        "closed for the command: a start that fails refuses it, not ready, saying how to start the Engine",
+	}
 }

@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -606,10 +607,10 @@ func TestJobHoldsASlotAndItsHookNamesTheWrapper(t *testing.T) {
 }
 
 // T-82 through up --apply --watch: a round at once, then one when
-// runs.jsonl changes, each logged as a watch line with its trigger, until
+// the ledger changes, each logged as a watch line with its trigger, until
 // the context ends; --watch without --apply is refused.
 //
-// What it costs when this fails: the watch misses a change to runs.jsonl, or
+// What it costs when this fails: the watch misses a change to the ledger, or
 // runs without --apply.
 func TestUpWatchesUntilInterrupted(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 1))
@@ -656,7 +657,7 @@ func TestUpWatchesUntilInterrupted(t *testing.T) {
 	if code != 0 {
 		t.Errorf("exit %d\n%s", code, out)
 	}
-	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: ") {
+	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "watch : changed: the ledger") {
 		t.Errorf("%s", got)
 	}
 }
@@ -988,52 +989,6 @@ func TestAnAddDirReachesTheLaunchResolved(t *testing.T) {
 	}
 }
 
-// A person's up --apply waits for the round a running watch holds, and plans
-// only once it ends, so the two never plan the same start from one world
-// and both run it (B-275).
-//
-// What it costs when this fails: up --apply beside the watch fails
-// "duplicate session" for the agent the watch started a moment before.
-func TestUpWaitsForTheWatchsRound(t *testing.T) {
-	p := newProject(t, fmt.Sprintf(twoAgents, 2))
-	p.worktree(t, "hub")
-	p.worktree(t, "builder")
-	path, err := projectFile(envDirs(t), "acme", "round.lock")
-	if err != nil {
-		t.Fatal(err)
-	}
-	round, err := plan.LockRound(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	dryRun(t, false)
-	type res struct {
-		out  string
-		code int
-	}
-	done := make(chan res, 1)
-	go func() {
-		out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-		done <- res{out, code}
-	}()
-	select {
-	case r := <-done:
-		t.Fatalf("up --apply planned while the round was held: exit %d\n%s", r.code, r.out)
-	case <-time.After(2 * time.Second):
-	}
-	// the watch's round starts both, as the live trial's did, and lets go
-	for _, a := range []string{"hub", "builder"} {
-		if _, err := p.fake.Start(context.Background(), "acme", a, spec.Command{}); err != nil {
-			t.Fatalf("the round's start of %s: %v (up --apply started it while the round was held)", a, err)
-		}
-	}
-	_ = round.Release()
-	r := <-done
-	if r.code != 0 || len(p.starts()) != 2 {
-		t.Errorf("up --apply after the round: exit %d, starts %v\n%s", r.code, p.starts(), r.out)
-	}
-}
-
 // G-450. cross_session_inbound reaches the --settings file a start passes
 // as Claude's crossSessionInbound, and unset writes no key, so Claude's
 // own per-message default decides.
@@ -1285,10 +1240,12 @@ func TestAWatchReadsTheRosterEachRound(t *testing.T) {
 		}
 		// The round that queued solo fires one more, for its own lines;
 		// the cap is raised once that one is over, and nothing else happens.
-		if !has("watch : changed: runs.jsonl") {
+		if !has("watch : changed: the ledger") {
 			t.Errorf("no round after the first: %v", lines(t))
 		}
-		_ = oneRound(t.Context(), envDirs(t), "acme").Release()
+		if release, ok := loop.Turn(t.Context(), "acme"); ok {
+			release()
+		}
 		_ = os.WriteFile(p.file, []byte(strings.Replace(string(roster), "cap = 1\n", "cap = 10\n", 1)), 0o600)
 		if !has("started solo") {
 			t.Errorf("solo did not start once the cap was raised: %v", lines(t))

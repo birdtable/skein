@@ -1,8 +1,8 @@
 package loop
 
 import (
+	"context"
 	"fmt"
-	"strings"
 	"testing"
 	"time"
 
@@ -16,76 +16,61 @@ type lines []string
 
 func (l *lines) say(format string, a ...any) { *l = append(*l, fmt.Sprintf(format, a...)) }
 
-// The round lock is one per project: a second taker within a wait is
-// refused and names the holder, a taker after the holder lets go gets it,
-// and another project's lock is its own.
+// The fleet's turn is one per project: a second taker waits until its
+// context ends and gets nothing, another project's turn is its own, and a
+// taker after the holder lets go gets it. A release made twice frees it
+// once.
 //
-// What it costs when this fails: a watch's round and a person's apply plan
-// the same start from one world, and both run it.
-func TestTheRoundLockIsOnePerProject(t *testing.T) {
+// What it costs when this fails: the worker's round and a Command it
+// applies plan the same start from one world, and both run it.
+func TestTheFleetsTurnIsOnePerProject(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: isolate.TempDir(t)}
-	var warned lines
-	held := Lock(t.Context(), d, "acme", warned.say, warned.say)
-	if held == nil {
-		t.Fatalf("no lock on a free project: %v", warned)
+	held, ok := Turn(t.Context(), "acme-one")
+	if !ok {
+		t.Fatal("no turn on a free project")
 	}
-	if l, by, ok := Within(t.Context(), d, "acme", 50*time.Millisecond, warned.say); ok || l != nil || by.PID == 0 {
-		t.Errorf("a second taker got the held lock: %v, holder %+v", ok, by)
+	waited, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, ok := Turn(waited, "acme-one"); ok {
+		t.Error("a second taker got the held turn")
 	}
-	other, _, ok := Within(t.Context(), d, "shop", 0, warned.say)
-	if !ok || other == nil {
-		t.Errorf("shop's lock was refused while acme's was held")
+	other, ok := Turn(t.Context(), "shop-one")
+	if !ok {
+		t.Error("shop's turn was refused while acme's was held")
 	}
-	_ = other.Release()
-	if err := held.Release(); err != nil {
-		t.Fatal(err)
+	other()
+	held()
+	held()
+	again, ok := Turn(t.Context(), "acme-one")
+	if !ok {
+		t.Fatal("the turn was refused once its holder let go")
 	}
-	again, _, ok := Within(t.Context(), d, "acme", 0, warned.say)
-	if !ok || again == nil {
-		t.Errorf("the lock was refused once its holder let go")
+	waited, cancel = context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, ok := Turn(waited, "acme-one"); ok {
+		t.Error("a release made twice freed the turn twice")
 	}
-	_ = again.Release()
-	if len(warned) != 0 {
-		t.Errorf("a lock that was taken said %v", warned)
-	}
+	again()
 }
 
-// A lock that can't be taken at all, here with no state folder known, is
-// said once through warn, and the round goes on without it.
+// End lets the fleet's turn go before it delivers, so a Command waiting
+// for the turn is not held for the delivery.
 //
-// What it costs when this fails: a round with no lock either stops a
-// person's apply for good or runs on with nothing said.
-func TestARoundLockThatCantBeTakenIsSaidAndGoesOn(t *testing.T) {
-	t.Parallel()
-	var said, warned lines
-	if l := Lock(t.Context(), paths.Dirs{}, "acme", said.say, warned.say); l != nil {
-		t.Errorf("a lock with no state folder: %v", l)
-	}
-	if l, _, ok := Within(t.Context(), paths.Dirs{}, "acme", 0, warned.say); l != nil || !ok {
-		t.Errorf("Within with no state folder: %v, %v; want nil and go on", l, ok)
-	}
-	if len(warned) != 2 || !strings.Contains(warned[0], "could not take acme's round lock") || len(said) != 0 {
-		t.Errorf("said %v, warned %v", said, warned)
-	}
-}
-
-// End lets the lock go before it delivers, so a send that waits on the
-// lock is not held for the delivery.
-//
-// What it costs when this fails: a send queued under a round waits out the
-// nudges of every idle agent.
-func TestARoundsEndLetsTheLockGoFirst(t *testing.T) {
+// What it costs when this fails: a park or a start handed to the worker
+// waits out the nudges of every idle agent.
+func TestARoundsEndLetsTheTurnGoFirst(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	var said lines
-	round := Lock(t.Context(), d, "acme", said.say, said.say)
-	Nudges{}.End(round, d, "acme", Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}), func(string) string { return "" }, said.say)
-	l, _, ok := Within(t.Context(), d, "acme", 0, said.say)
-	if !ok || l == nil {
-		t.Errorf("the lock was still held after the round ended")
+	release, _ := Turn(t.Context(), "acme-end")
+	Nudges{}.End(release, d, "acme-end", Running([]plan.Agent{{Name: "builder-2"}}, map[string]plan.Observed{}), func(string) string { return "" }, said.say)
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	again, ok := Turn(ctx, "acme-end")
+	if !ok {
+		t.Errorf("the turn was still held after the round ended")
 	}
-	_ = l.Release()
+	again()
 	if len(said) != 0 {
 		t.Errorf("a round with no agent running said %v", said)
 	}

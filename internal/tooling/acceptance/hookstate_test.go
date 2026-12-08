@@ -1,6 +1,9 @@
+//go:build cgo
+
 package acceptance
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -14,10 +17,11 @@ import (
 )
 
 // An agent's state is its hook events' first,
-// as R5 says. A prompt the hook records shows as working in status --json
-// and in the view's snapshot, from source hook, while Claude's own list
-// still says idle. With the spool removed both fall back to the list, and
-// with the list unread to the records, and say which.
+// as R5 says. A prompt the hook records shows as working in status --json,
+// read from a running skein-engine that does not own the fleet, and in the
+// view's snapshot, from source hook, while Claude's own list still says
+// idle. With the Engine stopped and the spool removed both fall back to the
+// list, and with the list unread to the records, and say which.
 //
 // What it costs when this fails: status and the view show the list's word,
 // which lags the session, and the hooks skein installs in every session are
@@ -64,16 +68,29 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
 
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+
 	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
 	for k, v := range env {
 		hook[k] = v
 	}
 	in := fmt.Sprintf(`{"session_id": %q, "cwd": %q, "hook_event_name": "UserPromptSubmit", "prompt": "go"}`, sid, ops)
-	if r := clitest.RunStdin(t, t.TempDir(), hook, in, "hook", "claude", "UserPromptSubmit"); r.Code != 0 {
-		t.Fatalf("the hook: exit %d:\n%s", r.Code, r.Out())
-	}
-	if st, src := builder("after the hook"); st != "working" || src != "hook" {
-		t.Errorf("after a prompt the hook recorded: %s from %q, want working from the hook", st, src)
+	// a hook drops a row it can't send in time, as the first of a fleet may be
+	// while its database is made, so the prompt is recorded until one is read
+	for {
+		if r := clitest.RunStdin(t, t.TempDir(), hook, in, "hook", "claude", "UserPromptSubmit"); r.Code != 0 {
+			t.Fatalf("the hook: exit %d:\n%s", r.Code, r.Out())
+		}
+		st, src := builder("after the hook")
+		if st == "working" && src == "hook" {
+			break
+		}
+		select {
+		case <-ctx.Done():
+			t.Fatalf("after a prompt the hook recorded: %s from %q, want working from the hook", st, src)
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 	if st, src := snapshotState(t, dir, env); st != "working" || src != "hook" {
 		t.Errorf("the view, after the hook: %s from %q, want working from the hook", st, src)
@@ -83,8 +100,8 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	if err := os.RemoveAll(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "events")); err != nil {
 		t.Fatal(err)
 	}
-	if st, src := builder("no spool"); st != "idle" || src != "list" {
-		t.Errorf("with the spool removed: %s from %q, want idle from the list", st, src)
+	if st, src := builder("no Engine"); st != "idle" || src != "list" {
+		t.Errorf("with the Engine stopped: %s from %q, want idle from the list", st, src)
 	}
 	if st, src := snapshotState(t, dir, env); st != "idle" || src != "list" {
 		t.Errorf("the view, with the spool removed: %s from %q, want idle from the list", st, src)

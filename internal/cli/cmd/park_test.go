@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/standdown"
@@ -454,30 +455,27 @@ func defaultHomeBinding(t *testing.T, id string) func() {
 	}
 }
 
-// A park ends within parkWithin when another command holds the
-// project's round lock, as a busy fleet's watch does for minutes. It says
-// the agent is not parked and why, and leaves it as it was: no hold, no
-// close.
+// A park in the Engine's worker ends within parkWithin when a round holds
+// the fleet's turn, as a busy fleet's round does for minutes. It says the
+// agent is not parked and why, and leaves it as it was: no hold, no close.
 //
-// What it costs when this fails: a park waits out the watch's round, 150
+// What it costs when this fails: a park waits out the worker's round, 150
 // to 240 s on a busy fleet, and the stand-down that asked for it hangs
 // with it.
-func TestAParkGivesUpOnAHeldRoundLockInTime(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run and parkWithin, the package's own
+func TestAParkGivesUpOnAHeldTurnInTime(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, parkWithin and serving, the package's own
 	p := newProject(t, parkRoster)
 	p.worktree(t, "builder")
 	p.fake.Hold("acme", "builder")
 	p.session(t, map[string]string{"builder": "idle"})
 	dryRun(t, false)
 	noGates(t)
-	path, err := projectFile(envDirs(t), "acme", "round.lock")
-	if err != nil {
-		t.Fatal(err)
+	serving.Store(true)
+	t.Cleanup(func() { serving.Store(false) })
+	held, ok := loop.Turn(t.Context(), "acme")
+	if !ok {
+		t.Fatal("no turn on a free fleet")
 	}
-	held, err := plan.LockRound(t.Context(), path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer held.Release()
+	defer held()
 	swap(t, &parkWithin, 200*time.Millisecond)
 
 	done := make(chan struct{})
@@ -490,11 +488,10 @@ func TestAParkGivesUpOnAHeldRoundLockInTime(t *testing.T) { //nolint:paralleltes
 	select {
 	case <-done:
 	case <-time.After(10 * time.Second):
-		t.Fatal("the park waited out the round lock")
+		t.Fatal("the park waited out the round")
 	}
 	flat := strings.Join(strings.Fields(out), " ")
-	if code != ending.Code(ending.Busy) || !strings.Contains(flat, "builder is not parked, and is left as it was: cmd.test") ||
-		!strings.Contains(flat, fmt.Sprintf("pid %d", os.Getpid())) || !strings.Contains(flat, "held acme's round lock past") || p.closes() != 0 {
+	if code != ending.Code(ending.Busy) || !strings.Contains(flat, "builder is not parked, and is left as it was: a round of acme held the fleet's turn past") || p.closes() != 0 {
 		t.Fatalf("exit %d closes %d\n%s", code, p.closes(), out)
 	}
 	if _, ok := heldParked(t); ok {

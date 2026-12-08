@@ -2,12 +2,12 @@ action apply
 run    skein up --apply
 exit   0
 --- stdout
-  the Engine is not installed, so it was not started: skein up --apply --watch installs it
 plan tidy: 0 to start, 1 queued, 0 left as they are
   queued 1st   builder             machine cap 0 reached (none counted)  · home default (account unread)
   warning: machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = "https://box.example.com/skein" under [notify]
   note: claude: messaging is partial: a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented (G-019)
   note: claude: a shared MCP server is off: every stdio MCP server runs once per session, so agents with the same server run one copy each; sharing needs the server to speak HTTP and be safe for several sessions (G-032)
+  the Engine's worker applied it
 
   stopped at started 0, 1 queued
     skein up --apply --watch starts them as room frees

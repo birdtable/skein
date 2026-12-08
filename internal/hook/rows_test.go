@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -94,37 +95,89 @@ func TestAHooksOwnLinesAreSentAsRows(t *testing.T) { //nolint:paralleltest // se
 	}
 }
 
-// A session's start sends no row; the entry beside it sends one, the same
-// event as the start's line, and writes no second line.
+// A session's start sends no row and keeps one event for the engine, however
+// many of its entries run.
 //
 // What it costs when this fails: a resumed session's last row is its old end,
-// the start waits on the engine, or the spool holds two starts.
-func TestTheEntryBesideAStartSendsItsRow(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+// the start waits on the engine, or the database holds two starts.
+func TestAStartIsKeptOnceForTheEngine(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	x := newFixture(t, "builder-2", "paused")
 	e := &takesEvents{}
 	d := x.d
-	d.Engine, d.Bind, d.Bound = e, bound.Write, bound.Read // the start's line takes its stamps from the binding
+	d.Engine, d.Bind, d.Bound, d.Record = e, bound.Write, bound.Read, spool.Keep
 	const start = `{"hook_event_name":"SessionStart","session_id":"s-1","source":"resume","model":"m","transcript_path":"/t"}`
-	d.In = strings.NewReader(start)
-	Run(Runtime, EvSessionStart, "", d)
-	if len(e.rows) != 0 || len(x.events) != 1 {
-		t.Fatalf("the start sent %+v and wrote %+v, want no row and its one line", e.rows, x.events)
+	for _, guard := range []string{"", WakeAtBind} {
+		d.In = strings.NewReader(start)
+		Run(Runtime, EvSessionStart, guard, d)
 	}
-	d.In = strings.NewReader(start)
-	Run(Runtime, EvSessionStart, WakeAtBind, d)
-	if len(e.rows) != 1 || len(x.events) != 1 {
-		t.Fatalf("the entry beside it sent %+v, the lines %+v, want one row and no second line", e.rows, x.events)
-	}
-	line, err := spool.Held(x.events[0])
-	if err != nil {
+	var kept []spec.SpoolEvent
+	if err := unsent.TakeIn(d.Dirs.State, func(ev spec.SpoolEvent) error { kept = append(kept, ev); return nil }); err != nil {
 		t.Fatal(err)
 	}
-	row := e.rows[0]
-	if row.ID == "" || row.TS.IsZero() {
-		t.Errorf("a row with no id or time: %+v", row)
+	if len(e.rows) != 0 || len(kept) != 1 || kept[0].Kind != spool.SessionStart || kept[0].Session != "s-1" {
+		t.Errorf("sent %+v and kept %+v, want no send and the start kept once", e.rows, kept)
 	}
-	row.ID, row.TS = line.ID, line.TS
-	if !reflect.DeepEqual(row, line) {
-		t.Errorf("the row is %+v and the line %+v, want the same event", row, line)
+}
+
+// A row dropped by any route leaves its session's unsent file: a send that
+// fails, one skipped with the allowance spent, one still in flight as the
+// hook is ended, and the engine's own write. A row that is written
+// leaves none.
+//
+// What it costs when this fails: the rows say a working agent is idle, and a
+// park closes it mid turn.
+func TestADroppedRowLeavesItsSessionMarked(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	marked := func(d Deps) bool {
+		t.Helper()
+		m, err := unsent.Sessions(d.Dirs.State, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		return m["s-1"]
+	}
+	turn := spec.SpoolEvent{Project: "acme", Session: "s-1", Kind: "turn.start", Src: "hook"}
+	for _, c := range []struct {
+		name string
+		err  error
+		want bool
+	}{{"written", nil, false}, {"fails", spec.ErrEngineDown, true}, {"refused", spec.ErrRefusedRow, true}} {
+		x := newFixture(t, "builder-2", "paused")
+		d := x.d
+		d.Engine = &takesEvents{err: c.err}
+		sends := d.sendsRows()
+		_ = sends.Record(sends.Dirs, turn)
+		if marked(d) != c.want {
+			t.Errorf("a send that %s: marked %v", c.name, !c.want)
+		}
+	}
+
+	// skipped: the first send fails and ends the run's sends
+	x := newFixture(t, "builder-2", "paused")
+	e := &takesEvents{err: spec.ErrEngineDown}
+	d := x.d
+	d.Engine = e
+	sends := d.sendsRows()
+	other := turn
+	other.Session = "s-0"
+	_ = sends.Record(sends.Dirs, other)
+	if err := sends.Record(sends.Dirs, turn); err != nil || len(e.rows) != 1 || !marked(d) {
+		t.Errorf("a skipped send: %v, %d sent, marked %v", err, len(e.rows), marked(d))
+	}
+
+	// in flight: what a hook ended now would leave
+	x = newFixture(t, "builder-2", "paused")
+	during := false
+	into := x.d.RecordsInto(t.Context(), func(context.Context, spec.SpoolEvent, []byte) error {
+		during = marked(x.d)
+		return nil
+	})
+	if err := into.Record(into.Dirs, turn); err != nil || !during || marked(x.d) {
+		t.Errorf("a send in flight: %v, marked during %v, after %v", err, during, marked(x.d))
+	}
+
+	// the engine's own write, in answering a question
+	into = x.d.RecordsInto(t.Context(), func(context.Context, spec.SpoolEvent, []byte) error { return errors.New("no database") })
+	if err := into.Record(into.Dirs, turn); err == nil || !marked(x.d) {
+		t.Errorf("the engine's failed write: %v, marked %v", err, marked(x.d))
 	}
 }

@@ -118,7 +118,9 @@ func fetchOnce(ctx context.Context, limit time.Duration, clone string) error {
 	if err := refuseProgramConfig(ctx, limit, clone); err != nil {
 		return err
 	}
-	v := gitrun.Verb{Name: "fetch", Args: words("fetch", "--quiet", "--no-tags", "--no-recurse-submodules", "origin"), Max: maxRead, Writes: true,
+	// gitrun's own fetch never recurses into a submodule, and refuses a
+	// caller's word on it either way
+	v := gitrun.Verb{Name: "fetch", Args: words("fetch", "--quiet", "--no-tags", "origin"), Max: maxRead, Writes: true,
 		Transports: transports(), Login: true, Deadline: max(limit, MaxStatusTimeout)}
 	var vals []gitrun.Value
 	// Only the default branch: a stale lock on any other ref made a full

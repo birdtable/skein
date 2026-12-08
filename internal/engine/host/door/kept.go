@@ -53,22 +53,5 @@ func keptRoutes(mux *http.ServeMux, k Keeper) {
 // ask is write for a call with an answer of its own: do's, once the fleet
 // the message names is found among k's.
 func ask[M any](mux *http.ServeMux, k Keeper, path string, head func(*M) (contract *int, fleet string), do func(context.Context, Rows, *M) (any, error)) {
-	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-		var m M
-		contract, _ := head(&m)
-		if !read(w, r, &m, contract) {
-			return
-		}
-		_, fleet := head(&m) // read since the body was
-		rows, err := k.Rows(fleet)
-		var got any
-		if err == nil {
-			got, err = do(r.Context(), rows, &m)
-		}
-		if err != nil {
-			refused(w, err)
-			return
-		}
-		answer(w, http.StatusOK, got)
-	})
+	askUpTo(mux, k, path, maxBody, head, do)
 }

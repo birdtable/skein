@@ -28,6 +28,7 @@ tmux internal/adapters/launcher/tmux
 #   launcher/tmux      run.go: the path LookPath(tmuxProgram) found; job.go: a heavy job's own command, as argv (HoldJob)
 #   proc               args.go: the path LookPath(ps) found; awake_darwin.go: args[0] of awakeArgs, caffeinate, started detached through go-proc
 #   proc               awake_other.go: inhibitArgs's args[0], /usr/bin/systemd-inhibit, started detached through go-proc
+#   proc               engine.go: the Engine's program, skein-engine beside skein by its full path, started detached through go-proc where no service runs it
 #   service            service.go: the service tool go-proc/service names, of its tools only: the path LookPath found, or its fake under go test (#3452)
 #   engine/host/worker worker.go: a fleet's worker, the program by its full path the Engine is handed (skein itself), through go-proc
 #   machine            install.go: a lookup only, of the name or path its caller passes (A-15)

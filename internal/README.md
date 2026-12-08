@@ -45,14 +45,13 @@ If you're looking for something, start here.
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
     registry/    the projects on this machine (projects.toml), read only, and which one a
                  command means
-    index/       the derived index (the index design): what skein has read of each transcript, the
-                 spool and the ledger, in SQLite, each read once; disposable. With
-                 engine/store, the only importer of database/sql, and the only one of SQLite
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
-                 the download and autoload of extensions off; built with cgo alone. One
+                 the download and autoload of extensions off; built with cgo alone, and
+                 the only importer of database/sql. One
                  database per fleet, <state>/<fleet>/fleet.duckdb, and the machine's own,
                  <state>/_machine/machine.duckdb (kernel/paths), each opened with its live
-                 tables: a fleet's those keyed by its name, the machine's machine_room.
+                 tables: a fleet's those keyed by its name, the machine's machine_room,
+                 sends and engine_runs.
                  Outside it the database is
                  opened with OpenWriter, its one writer: one goroutine that commits the writes
                  waiting at once in one transaction, a failed write failing alone. fleet.go
@@ -60,7 +59,7 @@ If you're looking for something, start here.
     kernel/tickets/ a ticket state read through a seam the binary fills in (B-631)
     kernel/layout/ the words for how a Superset workspace is laid out (clone, session), which
                  skein.toml's check and the launcher share (G-618)
-    kernel/fact/ what feeders hand the index, and the file it came from: a leaf (L0) the parser imports instead of the index; the file's dev and ino come from its
+    kernel/fact/ the facts a reader hands on, and the file they came from: a leaf (L0) the parser imports; the file's dev and ino come from its
                  caller, read through go-files' fileid (#3550)
     kernel/lines/ whole lines from an offset: a torn last line waits, one past the cap is
                  passed over and counted (#3550), for the ledger, the spool and the watch
@@ -78,8 +77,10 @@ If you're looking for something, start here.
     gate/        which commands a Bash line runs, read as a shell reads it
     phase/       the phase file, its cache, and what each phase allows
     talk/        whether a person has focused on an agent, from their /skein:focus in the spool (G-601, B-651)
-    watch/       who waits on a person, who stalled, and telling their lead and the person on call;
-                 a CI run that ended on a fleet pull request's head, told to who pushed it and their lead (#4209)
+    watch/       who waits on a person, who stalled, and telling their lead, and the person on call
+                 where the roster's [notify] routes it, once, as the notice decision (domain/notice)
+                 and the fleet's notice rows say; a CI run that ended on a fleet pull request's head,
+                 told to who pushed it and their lead (#4209)
     notify/      the push to a person: ntfy, behind one interface
     report/      the morning report, from what the rest read
     tooling/     what only tests use, outside the architecture design's layers:
@@ -129,9 +130,10 @@ same session.
 
 ## facts
 
-    ledger/   runs.jsonl, every action taken or refused with its reason
+    ledger/   every action taken or refused with its reason, kept by skein-engine
     spool/    every event, one line each, a file per project per day
-    inbox/    notes skein delivers to an agent without typing
+    inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
+              fleet's inbox table; on disk only the agent's wake file, which its hook watches
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
               a spec.Git, so it parses and never runs git
 
@@ -184,7 +186,9 @@ same session.
                  not. cmd/skein wires it in, through edges' WrapEngineDoor, WrapEngineRows and
                  WrapEngineReads, as cmd.EngineDoor, which a person's up, start and stop --all
                  ask, cmd.EngineRows, which the Engine's worker sends its rows through, and
-                 cmd.EngineReads, which status reads a fleet's rows through. Follow is
+                 cmd.EngineReads, which status reads a fleet's rows through, and, through
+                 WrapNotices, cmd.EngineNotices, the spec.Notices a watch round tells once
+                 through (AddNotice, PutNotice, OpenNotices), the memory of who was told. Follow is
                  spec.EngineStream's: the engine's commits as JSON lines from a cursor, the
                  stream held open for as long as its context (stream.go). HoldNote,
                  HeldNotes, HandNotes and DropNotes are spec.InboxRows': a fleet's inbox,
@@ -197,7 +201,7 @@ same session.
                  takes its records from here, and a Records source is the folder alone
     adapters/runtime/claude/transcript/   Claude's transcripts, read streaming and from where a
                  file stopped: turns, tokens, steps, messages, MCP, background work;
-                 facts.go, the facts it emits for the index;
+                 facts.go, the facts it emits;
                  where.go, the one place a transcript's path is made
     engine/host/   skein-engine's (cmd/skein-engine): door/, its socket, engine.sock in
                  the engine/ folder of skein's sockets folder (adapters/dirs' Sockets: the run

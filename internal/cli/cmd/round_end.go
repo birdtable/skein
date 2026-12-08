@@ -4,9 +4,9 @@ import (
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 )
 
-// endRound ends a watch's round through loop.End: the lock goes first, then the
-// notes a send left while the round held it are handed to their agents' hooks,
-// with no lock taken, nudged the memory of them kept across rounds.
-func endRound(round interface{ Release() error }, fl *crew, nudged loop.Nudges) {
-	nudged.End(round, fl.Dirs, fl.Roster.Project, loop.Running(fl.Agents, fl.World.Observed), fl.withYou, con.Info)
+// endRound ends a worker's round through loop.End: its turn goes first
+// (release), then the notes a send left while the round held it are handed
+// to the agents' hooks, nudged the memory of them kept across rounds.
+func endRound(release func(), fl *crew, nudged loop.Nudges) {
+	nudged.End(release, fl.Dirs, fl.Roster.Project, loop.Running(fl.Agents, fl.World.Observed), fl.withYou, con.Info)
 }

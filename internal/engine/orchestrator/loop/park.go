@@ -53,13 +53,13 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
 	path, err := c.Stand.Holds()
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, c.By, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now())
+		err = plan.HoldParked(path, a.Name, c.By, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return "", fmt.Errorf("holding it parked: %w", err)
 	}
 	if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck // the close's failure is what is said
+		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the close's failure is what is said; the holds file takes its own lock, bounded by plan.holdsWithin
 		return "", fmt.Errorf("closing it: %w", err)
 	}
 	c.Stand.Gone(a.Name)

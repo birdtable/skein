@@ -18,7 +18,7 @@ func Queued(d paths.Dirs, events spec.EngineEvents, project string, now func() t
 		if admitted {
 			kind = spool.QueueAdmitted
 		}
-		_ = spool.AppendSent(context.Background(), events, d, spool.Event{TS: now(), Project: project, Agent: agent, Kind: kind, Src: "reconcile", //nolint:errcheck,forbidigo // the run log holds it too; plan.Deps.Queue is given no context
+		_ = spool.Send(context.Background(), events, d, spool.Event{TS: now(), Project: project, Agent: agent, Kind: kind, Src: "reconcile", //nolint:errcheck,forbidigo // the run log holds it too; plan.Deps.Queue is given no context
 			Data: map[string]any{"why": why}})
 	}
 }

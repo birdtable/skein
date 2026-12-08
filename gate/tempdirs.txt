@@ -12,7 +12,6 @@
 # (lower or remove the row in the change that removes the calls).
 1 cmd/skein/wire_claude_test.go
 2 cmd/skein/wire_dirs_test.go
-1 cmd/skein/wire_ledger_test.go
 1 internal/accounts/fixture_test.go
 3 internal/accounts/homediff_test.go
 7 internal/accounts/homes_test.go link
@@ -122,8 +121,6 @@
 1 internal/app/lifecycle/launch_check_test.go
 1 internal/app/lifecycle/resolve_test.go link
 2 internal/app/lifecycle/settings_test.go
-4 internal/app/observe/hooks_test.go
-2 internal/app/observe/resume_unread_test.go
 1 internal/app/outchain/outchain_test.go
 2 internal/app/prune/caches_test.go
 6 internal/app/prune/folders_test.go
@@ -142,7 +139,6 @@
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
 4 internal/cli/cmd/doctor_test.go
-8 internal/cli/cmd/doctorindex_test.go
 2 internal/cli/cmd/fetch_denied_test.go
 6 internal/cli/cmd/fleet_helpers_test.go
 1 internal/cli/cmd/fleet_test.go
@@ -163,7 +159,6 @@
 9 internal/cli/cmd/report_test.go
 10 internal/cli/cmd/rosterlag_test.go link
 1 internal/cli/cmd/runs_test.go
-1 internal/cli/cmd/sameanswer_test.go
 4 internal/cli/cmd/screens_test.go
 3 internal/cli/cmd/status_held_test.go
 10 internal/cli/cmd/status_homes_test.go
@@ -195,27 +190,17 @@
 4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
-1 internal/facts/ledger/process_test.go
-1 internal/facts/ledger/read_cache_test.go
-1 internal/facts/ledger/read_test.go
 1 internal/facts/ledger/runbook_test.go
 3 internal/facts/ledger/runlog_test.go
-2 internal/facts/ledger/since_test.go
 5 internal/facts/runlog/git_test.go
-1 internal/facts/sentlog/process_test.go
-3 internal/facts/sentlog/sentlog_test.go
 3 internal/facts/spool/append_test.go link
 1 internal/facts/spool/blob_move_test.go
 1 internal/facts/spool/blob_test.go
-8 internal/facts/spool/facts_test.go
-1 internal/facts/spool/forge_test.go
-5 internal/facts/spool/machine_test.go
+3 internal/facts/spool/machine_test.go
 1 internal/facts/spool/readfrom_test.go
-1 internal/facts/spool/resume_unread_test.go
 1 internal/facts/spool/salt_test.go
 1 internal/facts/spool/source_test.go
 3 internal/facts/spool/spool_test.go
-1 internal/facts/waits/waits_test.go
 1 internal/formation/formation_test.go
 4 internal/hook/brief_test.go
 1 internal/hook/deny_test.go
@@ -226,18 +211,6 @@
 1 internal/hook/roster_git_test.go
 3 internal/hook/standdown_test.go
 1 internal/hook/start_runid_test.go
-20 internal/index/feed_test.go
-30 internal/index/feeder_test.go link
-2 internal/index/forge_test.go
-20 internal/index/index_test.go
-2 internal/index/latestat_test.go
-4 internal/index/plan_test.go
-1 internal/index/pool_test.go
-5 internal/index/process_test.go
-6 internal/index/read_test.go
-1 internal/index/retire_test.go
-14 internal/index/version_test.go
-7 internal/index/versions_test.go
 4 internal/jobs/clock_test.go
 1 internal/jobs/pool_test.go
 1 internal/jobs/pool_unix_test.go
@@ -252,11 +225,9 @@
 1 internal/phase/phase_test.go
 1 internal/plan/asleep_test.go
 1 internal/plan/mark_test.go
-1 internal/plan/newlines_test.go
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
 2 internal/plan/stopped_test.go
-1 internal/plan/watchlock_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
 1 internal/report/report_test.go
@@ -366,12 +337,11 @@
 3 internal/view/read/homes_test.go
 1 internal/view/read/kinds_test.go
 2 internal/view/read/machinefile_test.go
-2 internal/view/read/past_test.go
+1 internal/view/read/past_test.go
 4 internal/view/read/read_test.go
-1 internal/view/read/runlogs_test.go
 1 internal/view/read/start_test.go
 3 internal/view/read/unwired_test.go
-5 internal/view/server_test.go
+4 internal/view/server_test.go
 1 internal/watch/backoff_test.go
 4 internal/watch/ci_test.go
 2 internal/watch/lead_test.go

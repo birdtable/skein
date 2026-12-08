@@ -5,7 +5,6 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
-	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -99,40 +98,6 @@ func TestReservedName(t *testing.T) {
 	}
 	if err := Append(hereDirs(t), Event{Project: "acme", Kind: TurnStart, Src: "hook", TS: at}); err != nil {
 		t.Errorf("an ordinary project's event is refused: %v", err)
-	}
-}
-
-// The index feeder reads the machine scope's days as it reads a project's: Days lists
-// them, Feed notes the same events from the same lines, and a second feed notes nothing more.
-//
-// What it costs when this fails: the machine's edge events are written and never indexed, so
-// nothing that reads the index sees them.
-func TestFeedMachineScope(t *testing.T) {
-	t.Setenv("XDG_STATE_HOME", t.TempDir())
-	b := spoolDay(t)
-	project := t.TempDir()
-	write(t, filepath.Join(project, "2026-10-21.jsonl"), b)
-	machine, err := MachineDir(hereDirs(t))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(machine, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	write(t, filepath.Join(machine, "2026-10-21.jsonl"), b)
-	if days, err := Days(machine); err != nil || len(days) != 1 {
-		t.Fatalf("Days of the machine scope: %v %v", days, err)
-	}
-	p, m := newStore(), newStore()
-	fed(t, p, project)
-	fed(t, m, machine)
-	if len(m.events) == 0 || !reflect.DeepEqual(kinds(m.events), kinds(p.events)) {
-		t.Errorf("the machine scope fed %q, a project %q", kinds(m.events), kinds(p.events))
-	}
-	n := len(m.events)
-	fed(t, m, machine)
-	if len(m.events) != n {
-		t.Errorf("a second feed of the machine scope noted %d more", len(m.events)-n)
 	}
 }
 
