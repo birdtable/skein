@@ -4,7 +4,6 @@ import (
 	"io"
 
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -24,7 +23,7 @@ func fileChanged(in spec.Event, d Deps) int {
 	if ours {
 		code = wakeWatchers(in, d)
 	}
-	d.record(in, spool.Native, map[string]any{"file": in.File, "woke": code == hooks.WakeExit})
+	d.record(in, spec.SpoolNative, map[string]any{"file": in.File, "woke": code == hooks.WakeExit})
 	return code
 }
 

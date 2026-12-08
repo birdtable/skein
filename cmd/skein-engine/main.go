@@ -158,7 +158,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Machine: machine,
 		State:   d.State,
 		Inbox:   hostInbox(machine),
-		TakeIn:  func(put func(spec.SpoolEvent) error) error { return unsent.TakeIn(d.State, put) },
+		TakeIn:  func(put func(spec.SpoolEvent, []byte) error) error { return unsent.TakeIn(d.State, put) },
 	}
 	err = process.Run(ctx, c)
 	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {

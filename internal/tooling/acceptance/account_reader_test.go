@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -23,7 +24,7 @@ func readerFleet(t *testing.T, cswap string) (map[string]string, func(args ...st
 	env["CLAUDE_CONFIG_DIR"] = ""
 	env["HOME"] = clitest.SignedIn(t, t.TempDir())
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
-	if err := os.WriteFile(mt, []byte("[guards]\naccount = true\n"), 0o600); err != nil {
+	if err := os.WriteFile(mt, enginetest.Machine("[guards]\naccount = true\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	return env, run

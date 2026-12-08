@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -73,7 +74,7 @@ func TestCheckAndDoctorListWhatEachJobsGlobsCatchAtTheRef(t *testing.T) {
 	mustLook(t, "git")
 
 	write(filepath.Join(dir, "skein.toml"), jobCatchRoster)
-	write(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), jobCatchMachine)
+	write(filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml"), string(enginetest.Machine(jobCatchMachine)))
 
 	// me/app's origin holds three scripts and a target; its main clone's tree adds one
 	root := t.TempDir()
