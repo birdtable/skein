@@ -33,7 +33,7 @@ has_label() { printf '%s\n' "${LABELS:-}" | tr ',' '\n' | grep -Fxq -- "$1"; }
 workflows_only='^(\.github/workflows/|internal/tooling/repo/ciworkflows_test\.go$)'
 if [ "$EVENT" = pull_request ] && [[ "${HEAD_REF:-}" != drain-* ]] && [ -n "$files" ] &&
   ! printf '%s\n' "$files" | grep -Evq "$workflows_only"; then
-  printf '%s\n' skip=true full=false docs=false test=false static=false hookgate=false pkgs= race= 'domains=[]' 'test_parts=[]' 'race_parts=[]' 'linked_parts=[]' systems=false page=false linked=false >>"$out"
+  printf '%s\n' skip=true full=false docs=false test=false static=false hookgate=false pkgs= race= 'domains=[]' 'race_parts=[]' systems=false page=false linked=false >>"$out"
   echo "changes: the workflows and their test alone: nothing runs" >&2
   exit 0
 fi
@@ -118,9 +118,8 @@ if [ "$hookgate" = false ] && printf '%s\n' "$files" | grep -Eq '^(cmd/|internal
 fi
 
 # The domains whose go test jobs run, in the map's order: every one on a whole-tree run, those that
-# hold a package of the selection otherwise. test_parts are those jobs, a domain's tests in the
-# parts gate/parts.txt gives it, and race_parts the race jobs the same way, over gate/race.txt's
-# packages. static runs a job a domain.
+# hold a package of the selection otherwise. race_parts names the race jobs the same way, over
+# gate/race.txt's packages; cli's tests are two jobs.
 mapped=$(awk '!/^#/ && NF == 2 && !seen[$1]++ { print $1 }' gate/domains.txt)
 raced=""
 if [ "$full" = true ]; then
@@ -131,25 +130,20 @@ fi
 has_domain() { printf '%s\n' "$1" | grep -q "^$2 "; }
 
 domains=""
-raced_domains=""
+parts=""
 for d in $mapped; do
   if [ "$full" = true ] || { [ "$test" = true ] && has_domain "$placed" "$d"; }; then
     domains="$domains,\"$d\""
   fi
   if [ "$test" = true ] && has_domain "$raced" "$d"; then
-    raced_domains="$raced_domains $d"
+    case "$d" in
+    cli) parts="$parts,\"cli fleet\",\"cli other\"" ;;
+    *) parts="$parts,\"$d\"" ;;
+    esac
   fi
 done
 domains="[${domains#,}]"
-# parts_of <domains>: their parts, as a JSON list
-parts_of() {
-  local list
-  list=$(DOMAINS="$1" bash "$here/parts.sh" list) || return 1
-  printf '[%s]' "$(printf '%s\n' "$list" | awk 'NF { printf "%s\"%s\"", (n++ ? "," : ""), $0 }')"
-}
-tested=$(printf '%s' "$domains" | tr -d '[]"' | tr ',' ' ')
-test_parts=$(parts_of "$tested") || exit 1
-parts=$(parts_of "$raced_domains") || exit 1
+parts="[${parts#,}]"
 
 # The jobs that run for some changes alone, each with what made it run.
 #   systems  vet and build for each system: a reached package, or a changed file, has OS code
@@ -184,12 +178,6 @@ elif [ "$full" = false ]; then
   [ -n "$systems_why" ] && systems=true
   [ -n "$page_why" ] && page=true
   [ -n "$linked_why" ] && linked=true
-fi
-# linked_parts: the parts of every domain that holds one of linked-tmp's packages
-linked_parts='[]'
-if [ "$linked" = true ]; then
-  held=$(PKGS=$(bash "$here/parts.sh" linked | tr '\n' ' ') bash "$here/domains.sh") || exit 1
-  linked_parts=$(parts_of "$(for d in $mapped; do has_domain "$held" "$d" && printf '%s ' "$d"; done)") || exit 1
 fi
 
 # says <job> <true or false> <what made it run>
@@ -232,9 +220,7 @@ says() {
   echo "pkgs=$pkgs"
   echo "race=$race"
   echo "domains=$domains"
-  echo "test_parts=$test_parts"
   echo "race_parts=$parts"
-  echo "linked_parts=$linked_parts"
 } >>"$out"
 {
   echo "changes: full=$full docs=$docs test=$test static=$static hookgate=$hookgate"
