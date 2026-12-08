@@ -167,3 +167,13 @@ func globRegex(glob string) string {
 	}
 	return b.String()
 }
+
+// boolCheck is c's CHECK, name being c's name as the dialect writes it:
+// for a bool in a dialect with no boolean, that it is 0 or 1; for any
+// other column, the record's own.
+func boolCheck(c record.Column, name string) string {
+	if c.Type == record.Bool {
+		return name + " IN (0, 1)"
+	}
+	return c.Check
+}

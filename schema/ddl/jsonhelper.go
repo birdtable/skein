@@ -8,14 +8,14 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
-// The shared subset has no JSON function (12.3, ruling 69): SQLite reads a
-// key as json_extract(col, '$.k'), PostgreSQL as (col::jsonb)->>'k' and
-// DuckDB as json_extract_string(col, '$.k'). A view or a statement that
+// The shared subset has no JSON function (12.3, ruling 69): PostgreSQL
+// reads a key as (col::jsonb)->>'k' and DuckDB as
+// json_extract_string(col, '$.k'). A view or a statement that
 // needs a key of a JSON text column writes a helper in its text instead,
 // and RenderJSON writes each one as the dialect reads it, so the text is
 // the same for every dialect and the dialect is in this file alone. Nor
-// does the subset read a time as a number the same way: SQLite and
-// PostgreSQL hold a time as its milliseconds, DuckDB as a TIMESTAMPTZ. The
+// does the subset read a time as a number the same way: PostgreSQL holds
+// a time as its milliseconds, DuckDB as a TIMESTAMPTZ. The
 // set is closed at four:
 //
 //   - {json:col:key}, the key's value as text: a string as it is, a number
@@ -26,8 +26,8 @@ import (
 //   - {jsonbool:col:key}, the key's boolean as 1 or 0, NULL for any other
 //     value.
 //   - {ms:col}, a time column as its Unix milliseconds, for arithmetic or a
-//     comparison with a time held as an integer: the column itself in SQLite
-//     and PostgreSQL, epoch_ms(col) in DuckDB. col may be named with its
+//     comparison with a time held as an integer: the column itself in
+//     PostgreSQL, epoch_ms(col) in DuckDB. col may be named with its
 //     table's alias, as c.at.
 //
 // A missing key, or a null, is NULL in every JSON helper and every dialect.
@@ -43,8 +43,8 @@ var helper = regexp.MustCompile(`^\{(?:(json|jsonint|jsonbool):([A-Za-z_][A-Za-z
 // left as it is.
 //
 // For DuckDB it also quotes each lower-case word that is both a name DuckDB
-// reserves and a column of the record (at, end, offset): SQLite and
-// PostgreSQL take those names bare, DuckDB only quoted. The shared subset
+// reserves and a column of the record (at, end, offset): PostgreSQL
+// takes those names bare, DuckDB only quoted. The shared subset
 // writes its keywords in capitals, so no keyword is quoted.
 func RenderJSON(d Dialect, sql string) (string, error) {
 	write, err := jsonWriter(d)
@@ -129,29 +129,12 @@ func quoted(sql string, i int) int {
 // jsonWriter is how d writes a helper, given its name, column and key.
 func jsonWriter(d Dialect) (func(name, col, key string) string, error) {
 	switch d.(type) {
-	case sqlite:
-		return sqliteJSON, nil
 	case postgres:
 		return postgresJSON, nil
 	case duckdb:
 		return duckdbJSON, nil
 	}
 	return nil, fmt.Errorf("the dialect %T is not given the JSON helpers", d)
-}
-
-// sqliteJSON is a helper as SQLite reads it: json_extract, whose value is
-// typed, cast to the helper's type; a boolean is told by json_type.
-func sqliteJSON(name, col, key string) string {
-	path := "'$." + key + "'"
-	switch name {
-	case "ms":
-		return col
-	case "jsonint":
-		return "CAST(json_extract(" + col + ", " + path + ") AS INTEGER)"
-	case "jsonbool":
-		return "(CASE json_type(" + col + ", " + path + ") WHEN 'true' THEN 1 WHEN 'false' THEN 0 END)"
-	}
-	return "CAST(json_extract(" + col + ", " + path + ") AS TEXT)"
 }
 
 // postgresJSON is a helper as PostgreSQL reads it: the text column cast to

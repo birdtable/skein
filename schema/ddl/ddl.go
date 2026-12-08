@@ -19,10 +19,9 @@ import (
 
 // The words more than one dialect writes.
 const (
-	sqlText    = "TEXT"
-	sqlInteger = "INTEGER"
-	sqlBigint  = "BIGINT"
-	notNull    = " NOT NULL"
+	sqlText   = "TEXT"
+	sqlBigint = "BIGINT"
+	notNull   = " NOT NULL"
 )
 
 // createIndex is ix's CREATE INDEX on t, UNIQUE where it is, its columns
@@ -84,13 +83,13 @@ func Render(d Dialect, tables []record.Table) (string, error) {
 const GoldenDir = "schema/ddl/testdata"
 
 // Goldens is every table of the record schema as each dialect writes it, by
-// the golden file's name under GoldenDir: sqlite.sql, postgres.sql and
-// duckdb.sql, and references.sql, the query of each relation DuckDB holds
+// the golden file's name under GoldenDir: postgres.sql and duckdb.sql,
+// and references.sql, the query of each relation DuckDB holds
 // no key for (References). A column, a type, a key, an index or a CHECK
 // list that changes is a diff of these files in review.
 func Goldens() (map[string]string, error) {
 	out := map[string]string{"references.sql": renderReferences(record.Tables())}
-	for name, d := range map[string]Dialect{"sqlite.sql": SQLite, "postgres.sql": Postgres, "duckdb.sql": DuckDB} {
+	for name, d := range map[string]Dialect{"postgres.sql": Postgres, "duckdb.sql": DuckDB} {
 		s, err := Render(d, record.Tables())
 		if err != nil {
 			return nil, fmt.Errorf("%s: %w", name, err)

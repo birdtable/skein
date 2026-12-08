@@ -56,7 +56,7 @@ type project struct {
 	since     time.Time // transcripts last written before this are not read
 	spoolFrom *time.Time
 	spool     bool
-	// ledger is runs.jsonl's lines for the project: what skein started and
+	// ledger is the ledger's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
 	ledger    []ledger.Line

@@ -41,7 +41,7 @@ type Facts struct {
 	// speaks for it: it sits at Claude's trust dialog, which only a person
 	// answers. "" when trusted, unread or not asked.
 	Untrusted string
-	// EverRan is whether the agent's ledger (its binding, runs.jsonl, the
+	// EverRan is whether the agent's ledger (its binding, the ledger, the
 	// spool) and its transcripts hold anything for it: No only when both
 	// were read and hold nothing.
 	EverRan spec.Tri

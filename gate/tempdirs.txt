@@ -184,10 +184,7 @@
 3 internal/facts/configrecord/started_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go
-3 internal/facts/inbox/lockfree_test.go
-1 internal/facts/inbox/process_test.go
 1 internal/facts/ledger/append_test.go
-4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
 1 internal/facts/ledger/runbook_test.go

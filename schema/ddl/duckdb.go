@@ -22,12 +22,12 @@ import (
 // compares two times is as written; a blob's length is its octet_length.
 //
 // DuckDB writes no foreign key. It checks a key at each statement and
-// cannot defer one to commit, as SQLite and PostgreSQL do here, nor add one
+// cannot defer one to commit, as PostgreSQL does here, nor add one
 // to a table it has made; a feeder writes a child before its parent inside
 // one transaction. Each relation is instead a query that counts its orphan
 // rows (References), which a store's test runs.
 //
-//nolint:gochecknoglobals // a dialect is a value, as SQLite and Postgres are
+//nolint:gochecknoglobals // a dialect is a value, as Postgres is
 var DuckDB Dialect = duckdb{}
 
 // duckdb writes DuckDB's statements.
@@ -217,7 +217,7 @@ type Reference struct {
 // References are the keys of tables as queries, one per key, in the keys'
 // order: what a store that holds no key runs to check its relations, each
 // count 0 when every row's parent is there. The SQL reads the same in
-// SQLite, PostgreSQL and DuckDB, every name quoted.
+// PostgreSQL and DuckDB, every name quoted.
 func References(tables []record.Table) []Reference {
 	var out []Reference
 	for _, k := range ForeignKeys(tables) {

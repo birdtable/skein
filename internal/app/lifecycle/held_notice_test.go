@@ -52,7 +52,7 @@ func TestHeldListGivesEachNoteItsAge(t *testing.T) {
 	if got := HeldList(nil, nil, now); len(got) != 0 {
 		t.Errorf("none held: %q", got)
 	}
-	if got := HeldList(nil, errors.New("inbox.jsonl: permission denied"), now); !slices.Equal(got, []string{"held notes unread: inbox.jsonl: permission denied"}) {
+	if got := HeldList(nil, errors.New("the Engine: connection refused"), now); !slices.Equal(got, []string{"held notes unread: the Engine: connection refused"}) {
 		t.Errorf("unread: %q", got)
 	}
 }

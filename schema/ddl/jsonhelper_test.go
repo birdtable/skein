@@ -7,25 +7,20 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
-// Each JSON helper renders to the text its dialect reads a key with: SQLite
-// json_extract cast to the helper's type, PostgreSQL the column cast to
-// jsonb and read with ->> or ->. A brace that holds no helper of the three,
-// or is left open, is refused, naming it; one in a literal or a comment is
-// no helper. That the texts give equal values is held in SQLite by
-// internal/index's TestJSONHelpersReadAFixtureRowInSQLite, and in
+// Each JSON helper renders to the text its dialect reads a key with:
+// PostgreSQL the column cast to jsonb and read with ->> or ->. A brace that
+// holds no helper of the three, or is left open, is refused, naming it; one
+// in a literal or a comment is no helper. That the texts give equal values
+// is held in DuckDB by internal/engine/store's view tests, and in
 // PostgreSQL by the differential test (13.3).
 //
-// What it costs when this fails: a view reads a key one way on SQLite and
+// What it costs when this fails: a view reads a key one way on DuckDB and
 // another on PostgreSQL, or a typo in a helper reaches a store as SQL.
 func TestJSONHelpers(t *testing.T) {
 	t.Parallel()
 	view := `SELECT id, {json:native:service_tier} AS tier, {jsonint:native:cache_5m} AS c5, ` +
 		`{jsonbool:native:async} AS async FROM tool_calls WHERE note = '{json:x:y}' -- {not:a:helper}`
 	want := map[Dialect]string{
-		SQLite: `SELECT id, CAST(json_extract(native, '$.service_tier') AS TEXT) AS tier, ` +
-			`CAST(json_extract(native, '$.cache_5m') AS INTEGER) AS c5, ` +
-			`(CASE json_type(native, '$.async') WHEN 'true' THEN 1 WHEN 'false' THEN 0 END) AS async ` +
-			`FROM tool_calls WHERE note = '{json:x:y}' -- {not:a:helper}`,
 		Postgres: `SELECT id, ((native::jsonb)->>'service_tier') AS tier, ` +
 			`CAST((native::jsonb)->>'cache_5m' AS BIGINT) AS c5, ` +
 			`(CASE (native::jsonb)->'async' WHEN 'true'::jsonb THEN 1 WHEN 'false'::jsonb THEN 0 END) AS async ` +
@@ -47,7 +42,7 @@ func TestJSONHelpers(t *testing.T) {
 		`SELECT {json:native:cache_5m FROM t`,
 		`SELECT {JSON:native:cache_5m} FROM t`,
 	} {
-		for _, d := range []Dialect{SQLite, Postgres} {
+		for _, d := range []Dialect{Postgres, DuckDB} {
 			if got, err := RenderJSON(d, bad); err == nil {
 				t.Errorf("%T rendered %q as %q: no helper of the three", d, bad, got)
 			}
@@ -63,7 +58,7 @@ func TestJSONHelpers(t *testing.T) {
 // view through a helper is in the subset. Every registered view reads JSON
 // through the helpers alone.
 //
-// What it costs when this fails: a view runs on SQLite and fails on
+// What it costs when this fails: a view runs on DuckDB and fails on
 // PostgreSQL, whose JSON columns are text, the first time a shared store
 // reads it.
 func TestNoJSONFunctionsInViews(t *testing.T) {
@@ -88,7 +83,7 @@ func TestNoJSONFunctionsInViews(t *testing.T) {
 		if err := record.Lint("view "+v.Name, v.SQL); err != nil {
 			t.Error(err)
 		}
-		for _, d := range []Dialect{SQLite, Postgres} {
+		for _, d := range []Dialect{Postgres, DuckDB} {
 			if _, err := RenderJSON(d, v.SQL); err != nil {
 				t.Errorf("view %s: %v", v.Name, err)
 			}

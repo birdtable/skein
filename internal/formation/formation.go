@@ -115,7 +115,7 @@ type Formation struct {
 	// not read blocks a park: "" for DefaultStandDownUnread, "never" for
 	// no limit.
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
-	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
+	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
 	RunsWarnPerHour int    `toml:"runs_warn_per_hour"`
 	Phase           *Phase `toml:"phase"`
@@ -1074,12 +1074,12 @@ const DefaultHeldNoteTTL = 12 * time.Hour
 // hook reads nothing at all.
 const DefaultStandDownUnread = 10 * time.Minute
 
-// DefaultRunsWarnPerHour is the lines an hour of runs.jsonl at which doctor
+// DefaultRunsWarnPerHour is the lines an hour of the ledger at which doctor
 // calls it a loop and not a fleet: ten a minute, ten times what a quiet watch
 // writes at its floor (#417).
 const DefaultRunsWarnPerHour = 600
 
-// RunsWarnLimit is the lines an hour of runs.jsonl that doctor warns above.
+// RunsWarnLimit is the lines an hour of the ledger that doctor warns above.
 func (f *Formation) RunsWarnLimit() int {
 	if f.RunsWarnPerHour > 0 {
 		return f.RunsWarnPerHour

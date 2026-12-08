@@ -59,7 +59,7 @@ const (
 	FromAccounts   Source = "accounts"   // the account switcher's own report (cswap)
 	FromRegistry   Source = "registry"   // the project registry
 	FromRoster     Source = "roster"     // skein.toml and its role cards
-	FromRunLog     Source = "runlog"     // skein's own runs.jsonl and assignments
+	FromRunLog     Source = "runlog"     // skein's own ledger and assignments
 	FromLauncher   Source = "launcher"   // a launcher's handle: tmux, Superset
 	FromMachine    Source = "machine"    // the OS: memory pressure, swap, cores
 )

@@ -1,5 +1,5 @@
 // Package jobtake writes the fact of a job slot take (G-537): one line in
-// runs.jsonl for each hold, written once the slot is free.
+// the ledger for each hold, written once the slot is free.
 package jobtake
 
 import (

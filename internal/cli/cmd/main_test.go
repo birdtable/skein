@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/engine/host/worker"
+	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -55,6 +56,7 @@ func TestMain(m *testing.M) {
 	spool.Register()                     // and the spool the round reads its agents' ends from (wire_spool.go)
 	spec.RegisterEvents(wiredEvents)     // with the Engine's rows beside them, as there
 	ledger.Register()                    // and the ledger the Orchestrator's code appends through (wire_ledger.go)
+	inbox.Use(inbox.NewMemory())         // and the notes, held in this process where the binary holds them in the Engine's table (wire_inbox.go)
 	accounts.Wire()                      // and the switcher and the bindings the view reads
 	bound.Wire()                         // (wire_cswap.go, wire_dirs.go)
 	registry.Wire()                      // and the registry of projects owners reads (wire_registry.go)
