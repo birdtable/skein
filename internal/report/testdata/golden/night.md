@@ -54,4 +54,4 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 ## Not read
 
-- 1 spool line torn, skipped
+- 1 event torn, skipped

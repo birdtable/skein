@@ -185,11 +185,11 @@ func Build(in Inputs) Report {
 		Refusals: []Refusal{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Unread: []string{},
 		E2E: E2E{Proven: []spec.Verdict{}, Waiting: []spec.Verdict{}, Failed: []spec.Verdict{}}}
 	if in.EventsErr != "" {
-		r.Unread = append(r.Unread, "the spool: "+in.EventsErr)
+		r.Unread = append(r.Unread, "skein-engine's events: "+in.EventsErr)
 	}
 	r.Unread = append(r.Unread, in.Events.Unread...)
 	if in.Events.Torn > 0 {
-		r.Unread = append(r.Unread, english.Plural(in.Events.Torn, "spool line", "")+" torn, skipped")
+		r.Unread = append(r.Unread, english.Plural(in.Events.Torn, "event", "")+" torn, skipped")
 	}
 	r.e2e(in)
 	r.failures(in)
@@ -560,7 +560,7 @@ func (r *Report) roles(in Inputs) {
 		r.Roles = append(r.Roles, *by[k])
 	}
 	if len(sampled) == 0 && len(in.Agents) > 0 {
-		r.Unread = append(r.Unread, "RAM per role: no resource sample in the spool for the span (the sampler is register G-031)")
+		r.Unread = append(r.Unread, "RAM per role: no resource sample among the events of the span (the sampler is register G-031)")
 	}
 }
 

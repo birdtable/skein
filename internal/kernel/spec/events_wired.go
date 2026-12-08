@@ -13,9 +13,9 @@ var (
 	appends  func(ctx context.Context, state string, events EngineEvents, e SpoolEvent) error //nolint:gochecknoglobals // the build's one wiring seam, as WiredProcesses's; cmd/skein's init fills it
 )
 
-// RegisterEvents wires at as the build's spool, the one under a state
-// folder, and returns a function that puts back what was wired before, for
-// a test's cleanup. The Orchestrator reads the spool through it and imports
+// RegisterEvents wires at as the build's source of skein-engine's events
+// for a state folder, and returns a function that puts back what was wired before, for
+// a test's cleanup. The Orchestrator reads the events through it and imports
 // no facts/event (D1).
 func RegisterEvents(at func(state string) EventSource) (restore func()) {
 	eventsMu.Lock()
@@ -29,13 +29,13 @@ func RegisterEvents(at func(state string) EventSource) (restore func()) {
 	}
 }
 
-// WiredEvents is the spool under the state folder state that the build
-// wired, or ErrNotRegistered naming it.
+// WiredEvents is the source of the events for the state folder state that
+// the build wired, or ErrNotRegistered naming it.
 func WiredEvents(state string) (EventSource, error) {
 	eventsMu.Lock()
 	defer eventsMu.Unlock()
 	if events == nil {
-		return nil, fmt.Errorf("the spool: %w", ErrNotRegistered)
+		return nil, fmt.Errorf("skein-engine's events: %w", ErrNotRegistered)
 	}
 	return events(state), nil
 }
@@ -57,13 +57,13 @@ func RegisterSpoolAppend(appendTo func(ctx context.Context, state string, events
 	}
 }
 
-// SpoolAppend records e under the state folder state and gives it to events, as the build wired it, or is ErrNotRegistered naming it.
+// SpoolAppend sends e, for the state folder state, to events, as the build wired it, or is ErrNotRegistered naming it.
 func SpoolAppend(ctx context.Context, state string, events EngineEvents, e SpoolEvent) error {
 	eventsMu.Lock()
 	appendTo := appends
 	eventsMu.Unlock()
 	if appendTo == nil {
-		return fmt.Errorf("the spool's write: %w", ErrNotRegistered)
+		return fmt.Errorf("the events' send: %w", ErrNotRegistered)
 	}
 	return appendTo(ctx, state, events, e)
 }
