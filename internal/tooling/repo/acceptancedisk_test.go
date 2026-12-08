@@ -4,8 +4,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"os"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
@@ -39,43 +37,37 @@ var diskFloorLeft = map[string]string{ //nolint:gochecknoglobals // the table th
 // full disk reads as a broken change.
 func TestAcceptanceMachineFilesTurnTheDiskFloorOff(t *testing.T) {
 	t.Parallel()
-	top := root(t)
-	off := diskOff(t, filepath.Join(top, diskFixture))
+	tree := repoTree(t)
+	fixture, ok := tree[diskFixture]
+	if !ok {
+		t.Fatalf("%s is not in the tree", diskFixture)
+	}
+	off := diskOff(t, diskFixture, fixture.Data)
 	c, err := machine.ParseConfig("machine.toml", []byte(off+"\ncap = 1\n"))
 	if err != nil || c.DiskLimits() != nil {
 		t.Fatalf("enginetest.DiskOff, %q, does not turn the floor off: %v, %+v", off, err, c.DiskLimits())
 	}
-	b, err := os.ReadFile(filepath.Join(top, diskFixture))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if !strings.Contains(string(b), "lines = append(lines, DiskOff)") {
+	if !strings.Contains(string(fixture.Data), "lines = append(lines, DiskOff)") {
 		t.Errorf("%s: PageOfItsOwn writes the Engine's machine.toml without DiskOff", diskFixture)
 	}
 	var writers []string
-	err = filepath.WalkDir(filepath.Join(top, "internal", "tooling", "acceptance"), func(path string, d os.DirEntry, err error) error {
-		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") {
-			return err
-		}
-		rel, _ := filepath.Rel(top, path)
-		rel = filepath.ToSlash(rel)
-		if rel == diskFixture || !writesMachine(t, path) {
-			return nil
+	for _, rel := range filesIn(t, func(rel string) bool {
+		return strings.HasPrefix(rel, "internal/tooling/acceptance/") && strings.HasSuffix(rel, ".go") && rel != diskFixture
+	}) {
+		src := tree[rel].Data
+		if !writesMachine(t, rel, src) {
+			continue
 		}
 		writers = append(writers, rel)
 		if why, ok := diskFloorLeft[rel]; ok {
 			if why == "" {
 				t.Errorf("%s: its row in diskFloorLeft says no reason", rel)
 			}
-			return nil
+			continue
 		}
-		if !namesMachine(t, path) {
+		if !namesMachine(t, rel, src) {
 			t.Errorf("%s writes a machine.toml without enginetest.Machine: the disk floor is the host's; write it through enginetest.Machine, or name the file in diskFloorLeft with why", rel)
 		}
-		return nil
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	for f := range diskFloorLeft {
 		if !slices.Contains(writers, f) {
@@ -84,10 +76,10 @@ func TestAcceptanceMachineFilesTurnTheDiskFloorOff(t *testing.T) {
 	}
 }
 
-// diskOff is the value of the DiskOff constant in the Go file at path.
-func diskOff(t *testing.T, path string) string {
+// diskOff is the value of the DiskOff constant in src, the Go file at path.
+func diskOff(t *testing.T, path string, src []byte) string {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), path, src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -108,11 +100,11 @@ func diskOff(t *testing.T, path string) string {
 	return v
 }
 
-// writesMachine is whether the Go file at path names a machine.toml's path
+// writesMachine is whether src, the Go file at path, names a machine.toml's path
 // and writes a file.
-func writesMachine(t *testing.T, path string) bool {
+func writesMachine(t *testing.T, path string, src []byte) bool {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), path, src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,10 +125,10 @@ func writesMachine(t *testing.T, path string) bool {
 	return named && writes
 }
 
-// namesMachine is whether the Go file at path calls enginetest.Machine.
-func namesMachine(t *testing.T, path string) bool {
+// namesMachine is whether src, the Go file at path, calls enginetest.Machine.
+func namesMachine(t *testing.T, path string, src []byte) bool {
 	t.Helper()
-	f, err := parser.ParseFile(token.NewFileSet(), path, nil, 0)
+	f, err := parser.ParseFile(token.NewFileSet(), path, src, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
