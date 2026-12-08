@@ -7,8 +7,7 @@ import (
 	"os"
 )
 
-// systemdHere is whether the watch's host here is systemd's user manager,
-// as UseService reads it from the Service.
+// systemdHere is whether the watch's host here is systemd's user manager (UseService).
 var systemdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // watchUnitVar names the unit in the environment its systemd unit gives
