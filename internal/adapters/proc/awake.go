@@ -19,7 +19,7 @@ import (
 // way to hold, or one that refuses the hold, as polkit refuses an ssh or
 // headless session, goes on, and the start's event says it may sleep.
 func HoldAwake(pid int) string {
-	return said(awake.Hold(context.Background(), pid)) //nolint:contextcheck // the hold outlives the hook, until pid ends
+	return said(awake.Hold(context.Background(), pid)) //nolint:forbidigo // the hold outlives the hook, until pid ends: no caller's context may end it
 }
 
 // said is what a hold's start says.

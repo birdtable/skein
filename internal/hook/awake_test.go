@@ -16,7 +16,7 @@ import (
 // What it costs when this fails: a machine set to sleep when idle sleeps in
 // the middle of a fleet's run and drops every Remote Control session on it,
 // one set to stay awake never sleeps, or each /clear adds a hold.
-func TestSessionStartHoldsTheMachineAwakeWhenAsked(t *testing.T) {
+func TestSessionStartHoldsTheMachineAwakeWhenAsked(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for _, tc := range []struct {
 		name, hold, source string
 		pid                int

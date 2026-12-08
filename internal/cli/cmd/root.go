@@ -11,7 +11,7 @@ import (
 )
 
 // Root is whether this run is root or elevated, as cmd/skein wires it.
-var Root = func() bool { return false }
+var Root = func() bool { return false } //nolint:gochecknoglobals // cmd/skein wires it, and a test sets its own
 
 // rootReason is what R6's refusal says, to a person and to a session.
 const rootReason = "skein never runs as root (R6): it holds no credential and signs nobody in, and a fleet run as root writes its state, its plugin and its worktrees where your own account cannot use them. Run it as yourself, without sudo"
