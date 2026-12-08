@@ -10,7 +10,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
@@ -217,7 +216,7 @@ func TestStatusSaysAHeldStartIsQueued(t *testing.T) { //nolint:paralleltest // s
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	q := &heldfake.Queue{}
-	if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: agentrows.Machine(), Agent: "builder",
+	if err := q.HoldStart(t.Context(), spec.HostQueued{Project: "acme", Machine: spool.LocalMachine(), Agent: "builder",
 		WaitsFor: spec.WaitsForMemory, Reason: "too little memory"}); err != nil {
 		t.Fatal(err)
 	}

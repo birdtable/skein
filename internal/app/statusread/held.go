@@ -9,7 +9,6 @@ import (
 	"context"
 	"slices"
 
-	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -23,15 +22,15 @@ type HeldReading struct {
 }
 
 // ReadHeld asks the Engine whose state folder is state, through open, for
-// project's starts held on this machine where ask is true, and waits
+// project's starts held on machine, this one, where ask is true, and waits
 // EngineDeadline at most.
-func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.EngineHostQueue, state, project string) HeldReading {
+func ReadHeld(ctx context.Context, ask bool, open func(state string) spec.EngineHostQueue, state, project, machine string) HeldReading {
 	if !ask || open == nil {
 		return HeldReading{}
 	}
 	queue := open(state)
 	rows, err := inTime(ctx, func(ctx context.Context) ([]spec.HostQueued, error) {
-		return queue.HeldStarts(ctx, project, agentrows.Machine())
+		return queue.HeldStarts(ctx, project, machine)
 	})
 	if err != nil {
 		return HeldReading{Unread: "skein-engine did not answer its held starts: " + err.Error()}

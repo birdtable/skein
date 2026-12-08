@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -43,7 +44,7 @@ func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusRe
 		read = func(ctx context.Context) ([]spec.AgentState, error) { return reads.AgentStates(ctx, project) }
 	}
 	got := statusread.ReadEngine(ctx, handed, read)
-	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
+	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project, spool.LocalMachine())
 	for i := range r.Agents {
 		held.Mark(r.Agents[i].Name, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
 		if row := got.Of(r.Agents[i].Name); row != nil {

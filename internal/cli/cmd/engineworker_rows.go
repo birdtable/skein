@@ -13,6 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -29,7 +31,7 @@ func workerRows(fl *crew) loop.RowSender {
 	if EngineRows == nil {
 		return nil
 	}
-	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project)
+	return agentrows.New(EngineRows(fl.Dirs.State), fl.Roster.Project, spool.LocalMachine())
 }
 
 // rowsAfter is told each watch round's end. Where the crew *fl has a
@@ -46,7 +48,7 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			return
 		}
 		if ctx.Err() == nil {
-			failed := anchoring.Fleet{Record: c.Roster.Anchoring(), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
+			failed := anchoring.Fleet{Setting: anchorSetting(c.Roster.Anchoring()), Project: c.Roster.Project, Machine: c.Rows.SentAs(), State: c.Dirs.State, Now: c.Now}.Run(ctx)
 			chain.Tell(con.Info, failed, "the chain was not anchored, and the next round tries again: %s", "the chain's anchoring works again")
 		}
 		if err == nil {
@@ -56,4 +58,13 @@ func rowsAfter(ctx context.Context, fl **crew) func(string, plan.Plan, error) {
 			hold(c, p)
 		}
 	}
+}
+
+// anchorSetting is the roster's [record] anchor as anchoring runs it: no
+// kind where a is nil.
+func anchorSetting(a *formation.Anchoring) anchoring.Setting {
+	if a == nil {
+		return anchoring.Setting{}
+	}
+	return anchoring.Setting{Kind: a.Kind(), To: a.To, Every: a.Interval()}
 }

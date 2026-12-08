@@ -15,7 +15,6 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -127,13 +126,9 @@ func (s *Sender) send(ctx context.Context, now time.Time, g spec.AgentSight) err
 // SentAs is the machine s sends its rows as.
 func (s *Sender) SentAs() string { return s.Machine }
 
-// New is the Sender of project's rows on this machine through rows: the
-// fleet's Orchestrator speaking the socket's contract, and a running
-// agent's sign of life sent once a minute.
-func New(rows spec.EngineRows, project string) *Sender {
-	return &Sender{Rows: rows, Project: project, Machine: Machine(), Protocol: spec.ContractVersion, Every: time.Minute}
+// New is the Sender of project's rows through rows from machine, the name
+// this machine's ledger chain has: the fleet's Orchestrator speaking the
+// socket's contract, and a running agent's sign of life sent once a minute.
+func New(rows spec.EngineRows, project, machine string) *Sender {
+	return &Sender{Rows: rows, Project: project, Machine: machine, Protocol: spec.ContractVersion, Every: time.Minute}
 }
-
-// Machine is the name this machine's rows and given copies go under, the
-// one its ledger chain has.
-func Machine() string { return spool.LocalMachine() }
