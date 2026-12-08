@@ -57,8 +57,25 @@ func Bound(actions int) time.Duration {
 	return min(max(spec.EngineCommandBound, time.Duration(actions)*spec.EngineApplyEach), spec.EngineCommandHeld-spec.EngineCommandBound)
 }
 
-// Hand gives c, of actions planned actions, to its fleet's worker through
-// door and waits, for Bound(actions) from now, for what was done. It is NoWorker only where nothing can have
+// Margin is how long a command with a wait of its own waits on a Command
+// past the end of that wait: room for a stop's close, asked once the wait
+// for its stand-down ran out.
+const Margin = 30 * time.Second
+
+// Within is bound, cut to what is left until by and Margin where that is
+// less: a command with a wait of its own, ending at by, ends by then and
+// Margin, not ready where the Engine has not answered. A zero by leaves
+// bound as it is.
+func Within(bound time.Duration, by, now time.Time) time.Duration {
+	if by.IsZero() {
+		return bound
+	}
+	return min(bound, max(by.Sub(now), 0)+Margin)
+}
+
+// Hand gives c to its fleet's worker through door and waits, for bound from
+// now, for what was done: Bound of its planned actions, or less where the
+// command's own wait leaves less. It is NoWorker only where nothing can have
 // been taken: the socket could not be dialled, or the Engine refused the
 // Command (no worker, a fleet it does not own, another contract). A
 // Command sent whose answer then failed, or an Engine that went away while
@@ -66,7 +83,7 @@ func Bound(actions int) time.Duration {
 // the command never applies it again itself. told is told Taken once the
 // Engine took it, before the wait, and Applying once, where the wait goes
 // past spec.EngineCommandBound.
-func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, actions int, told func(Told)) (spec.EngineApplied, Handed, error) {
+func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now func() time.Time, bound time.Duration, told func(Told)) (spec.EngineApplied, Handed, error) {
 	q, err := door.Apply(ctx, c)
 	switch {
 	case errors.Is(err, spec.ErrEngineDown):
@@ -78,7 +95,7 @@ func Hand(ctx context.Context, door spec.EngineDoor, c spec.EngineCommand, now f
 		return spec.EngineApplied{}, NotAnswered, err
 	}
 	told(Taken)
-	start, bound, applying := now(), Bound(actions), false
+	start, applying := now(), false
 	for left := bound; left > 0; left = start.Add(bound).Sub(now()) {
 		a, done, err := door.Applied(ctx, q.ID, min(left, spec.EngineWaitMost))
 		switch {

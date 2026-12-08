@@ -73,7 +73,7 @@ func TestOnlyACommandNotTakenRunsTheCommandsOwnRound(t *testing.T) {
 		now := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 		d := &door{take: tc.take, answer: tc.answer, clock: &now}
 		let := 0
-		_, got, err := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, 0, func(t Told) {
+		_, got, err := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, Bound(0), func(t Told) {
 			if t == Taken {
 				let++
 			}
@@ -109,7 +109,7 @@ func TestTheCommandWaitsItsBoundAndNoLonger(t *testing.T) {
 		now := start
 		d := &door{answer: notYet, clock: &now}
 		var told []Told
-		if _, got, _ := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, tc.actions, func(t Told) { told = append(told, t) }); got != NotAnswered || now.Sub(start) != tc.want {
+		if _, got, _ := Hand(t.Context(), d, spec.EngineCommand{}, func() time.Time { return now }, Bound(tc.actions), func(t Told) { told = append(told, t) }); got != NotAnswered || now.Sub(start) != tc.want {
 			t.Errorf("%d actions: waited %s and %v, want %s and not answered", tc.actions, now.Sub(start), got, tc.want)
 		}
 		wantTold := []Told{Taken, Applying}
@@ -121,6 +121,30 @@ func TestTheCommandWaitsItsBoundAndNoLonger(t *testing.T) {
 		}
 		if calls := int((tc.want + spec.EngineWaitMost - 1) / spec.EngineWaitMost); d.applied != calls {
 			t.Errorf("%d actions: %d calls, want %d of at most %s", tc.actions, d.applied, calls, spec.EngineWaitMost)
+		}
+	}
+}
+
+// A command with a wait of its own waits on its Command what is left of
+// that wait and Margin, never past the bound, and Margin alone once the
+// wait is over; a command with none waits the bound.
+//
+// What it costs when this fails: stop --wait 20s waits five minutes on an
+// Engine that took the stop and is stuck.
+func TestAWaitOfItsOwnCutsTheBound(t *testing.T) {
+	t.Parallel()
+	now := time.Date(2026, 12, 8, 22, 0, 0, 0, time.UTC)
+	for _, tc := range []struct {
+		by   time.Time
+		want time.Duration
+	}{
+		{time.Time{}, Bound(1)},
+		{now.Add(20 * time.Second), 20*time.Second + Margin},
+		{now.Add(-time.Minute), Margin},
+		{now.Add(time.Hour), Bound(1)},
+	} {
+		if got := Within(Bound(1), tc.by, now); got != tc.want {
+			t.Errorf("by %s: %s, want %s", tc.by.Sub(now), got, tc.want)
 		}
 	}
 }
