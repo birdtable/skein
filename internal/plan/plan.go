@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
@@ -497,7 +496,7 @@ func atPrompt(o Observed) bool {
 }
 
 // Make is the plan for w: every agent's action, the queue in order.
-func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) Plan {
+func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time) Plan {
 	p := Plan{Schema: Schema, Project: w.Project, Actions: []Action{}}
 	if w.Unread != "" {
 		p.Unread = w.Unread
@@ -573,7 +572,7 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 		x := pick(a.Name)
 		s.Acct, s.PickErr = x.acct, x.err
 		s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
-		first, all := guard.Check(ctx, guards, s)
+		first, all := contract.Check(ctx, guards, s)
 		act.Verdicts = all
 		var bytes int64
 		for _, v := range all {
@@ -584,7 +583,7 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 			act.Do, act.Position, act.Code, act.Guard, act.Until = Queued, pos, first.Code(), first.Guard, first.Until
 			act.Then, act.Fresh = "", a.Fresh
 			act.Reason = first.Reason
-			if guard.Room(first.Guard) {
+			if spec.GuardRoom(first.Guard) {
 				blocked = a.Name
 			}
 			p.Actions = append(p.Actions, act)
