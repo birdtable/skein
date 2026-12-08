@@ -148,20 +148,20 @@ func Of(events []spool.Event, agent string, now time.Time, def time.Duration) St
 }
 
 // turns is project's events over the last MaxFocus, from the build's event
-// source, the spool alone where none is wired. It is asked for the turns'
-// starts only, since the hook reads this.
+// source, skein-engine's rows; where none is wired, that is the error. It
+// is asked for the turns' starts only, since the hook reads this.
 func turns(d paths.Dirs, project string, now time.Time) (spool.Read, error) {
 	from := now.Add(-MaxFocus)
 	src, err := spec.WiredEvents(d.State)
 	if err != nil {
-		return spool.Between(d, project, from, now)
+		return spool.Read{}, err
 	}
 	return spec.ReadKind(src, project, spool.TurnStart, from, now)
 }
 
-// Read is agent's state at now, from the spool under d's last MaxFocus: a focus
-// older than that has lapsed whatever its length. A spool that cannot be
-// read holds the agent, and says so.
+// Read is agent's state at now, from the hook events under d over the last
+// MaxFocus: a focus older than that has lapsed whatever its length. Events
+// that cannot be read hold the agent, and say so.
 func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration) State {
 	if def <= 0 {
 		return State{}
@@ -176,7 +176,8 @@ func Read(d paths.Dirs, project, agent string, now time.Time, def time.Duration)
 	return Of(r.Events, agent, now, def)
 }
 
-// ReadAll is the state of each of agents at now, from one read of the spool.
+// ReadAll is the state of each of agents at now, from one read of the hook
+// events.
 func ReadAll(d paths.Dirs, project string, agents []string, now time.Time, def time.Duration) map[string]State {
 	out := make(map[string]State, len(agents))
 	if def <= 0 {
