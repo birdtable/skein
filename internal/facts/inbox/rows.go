@@ -107,22 +107,25 @@ func (r Rows) Handed(d paths.Dirs, project, agent string, mark int) error {
 	})
 }
 
-// TakeTo is Store's: the notes up to mark dropped from the table.
+// TakeTo is Store's: the notes up to mark marked taken, their rows kept.
 func (r Rows) TakeTo(d paths.Dirs, project, agent string, mark int) error {
 	ids, err := r.upTo(d, project, agent, mark, func(spec.HeldNote) bool { return true })
 	if err != nil || len(ids) == 0 {
 		return err
 	}
 	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
-		return in.DropNotes(ctx, project, r.Machine(), agent, ids)
+		return in.DropNotes(ctx, project, r.Machine(), agent, spec.LetGo{IDs: ids, At: r.Now()})
 	})
 }
 
-// Drop is Store's: the note id dropped from the table. Why is the ledger's
-// to keep, as the caller's drop line.
-func (r Rows) Drop(d paths.Dirs, project, agent, id, _ string, _ time.Time) error {
+// Drop is Store's: the note id marked dropped for why, its row kept. The
+// caller's ledger line says it too.
+func (r Rows) Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
 	return r.call(d, project, func(ctx context.Context, in spec.InboxRows) error {
-		return in.DropNotes(ctx, project, r.Machine(), agent, []string{id})
+		if at.IsZero() {
+			at = r.Now()
+		}
+		return in.DropNotes(ctx, project, r.Machine(), agent, spec.LetGo{IDs: []string{id}, At: at, Why: why})
 	})
 }
 

@@ -54,6 +54,6 @@ func (w inboxRowsEdge) HandNotes(ctx context.Context, project, machine, agent st
 }
 
 // DropNotes is spec.InboxRows' DropNotes, recorded.
-func (w inboxRowsEdge) DropNotes(ctx context.Context, project, machine, agent string, ids []string) error {
-	return w.call(ctx, "inbox-drop", project, func() error { return w.rows.DropNotes(ctx, project, machine, agent, ids) })
+func (w inboxRowsEdge) DropNotes(ctx context.Context, project, machine, agent string, l spec.LetGo) error {
+	return w.call(ctx, "inbox-drop", project, func() error { return w.rows.DropNotes(ctx, project, machine, agent, l) })
 }

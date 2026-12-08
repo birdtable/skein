@@ -425,6 +425,8 @@ CREATE TABLE inbox (
   seq INTEGER NOT NULL,
   at INTEGER NOT NULL,
   handed_at INTEGER,
+  taken_at INTEGER,
+  dropped_why TEXT,
   PRIMARY KEY (project, machine, agent, id)
 ) STRICT, WITHOUT ROWID;
 
