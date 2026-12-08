@@ -7,6 +7,9 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -44,16 +47,14 @@ func TestAnAnswersLinesAreRowsToo(t *testing.T) { //nolint:paralleltest // seria
 	}
 }
 
-// takesEvents is an engine that leaves every question to the hook and takes
-// events, each send ending as err says.
+// takesEvents is an engine that answers no question and takes events, each
+// send ending as err says.
 type takesEvents struct {
 	err  error
 	rows []spec.SpoolEvent
-	ids  []string
 }
 
-func (e *takesEvents) AskHook(_ context.Context, ask spec.HookAsk) (spec.HookAnswer, error) {
-	e.ids = append(e.ids, ask.ID)
+func (e *takesEvents) AskHook(context.Context, spec.HookAsk) (spec.HookAnswer, error) {
 	return spec.HookAnswer{}, spec.ErrEngineNotAsked
 }
 
@@ -62,45 +63,121 @@ func (e *takesEvents) PutEvent(_ context.Context, ev spec.SpoolEvent, _ []byte) 
 	return e.err
 }
 
-// A hook left its own question records as it did, and sends each line to the
-// engine as a row under the question's ids; once a send fails it sends no
-// more, and a row the engine refuses does not end them.
+// What a hook records in its own process it sends to the engine as rows too;
+// once a send fails it sends no more, and a row the engine refuses does not
+// end them.
 //
-// What it costs when this fails: the database lacks the hook's events, holds
-// one twice, or every line waits on an engine that does not answer.
+// What it costs when this fails: the database lacks the hook's events, or
+// every line waits on an engine that does not answer.
 func TestAHooksOwnLinesAreSentAsRows(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
 	for _, c := range []struct {
 		name string
 		err  error
-		all  bool
+		want int
 	}{
-		{"taken", nil, true},
-		{"refused row", spec.ErrRefusedRow, true},
-		{"down", spec.ErrEngineDown, false},
+		{"taken", nil, 3},
+		{"refused row", spec.ErrRefusedRow, 3},
+		{"down", spec.ErrEngineDown, 1},
 	} {
 		x := newFixture(t, "builder-2", "paused")
 		e := &takesEvents{err: c.err}
 		d := x.d
 		d.Engine = e
-		d.In = strings.NewReader(bash("git push origin HEAD"))
-		Run(Runtime, EvPreToolUse, GuardGate, d)
-		denied(t, x)
-		if len(x.events) != 1 || len(e.rows) != 1 || len(e.ids) != 1 || !reflect.DeepEqual(e.rows[0], x.events[0]) ||
-			e.rows[0].ID != e.ids[0]+"."+e.rows[0].Kind+".1" {
-			t.Fatalf("%s: asked %q, sent %+v of the lines %+v, want the one line under the question's id", c.name, e.ids, e.rows, x.events)
-		}
 		sends := d.sendsRows()
 		for range 3 {
 			if err := sends.Record(sends.Dirs, spec.SpoolEvent{Project: "acme", Kind: "stop", Src: "hook"}); err != nil && c.err == nil {
 				t.Fatalf("%s: record: %v", c.name, err)
 			}
 		}
-		want := 4 // the run's one line and these three
-		if !c.all {
-			want = 2
+		if len(x.events) != 3 || len(e.rows) != c.want || !reflect.DeepEqual(e.rows[0], x.events[0]) {
+			t.Errorf("%s: %d rows sent of %d lines, want %d of 3", c.name, len(e.rows), len(x.events), c.want)
 		}
-		if len(x.events) != 4 || len(e.rows) != want {
-			t.Errorf("%s: %d rows sent of %d lines, want %d of 4", c.name, len(e.rows), len(x.events), want)
+	}
+}
+
+// A session's start sends no row and keeps one event for the engine, however
+// many of its entries run.
+//
+// What it costs when this fails: a resumed session's last row is its old end,
+// the start waits on the engine, or the database holds two starts.
+func TestAStartIsKeptOnceForTheEngine(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	x := newFixture(t, "builder-2", "paused")
+	e := &takesEvents{}
+	d := x.d
+	d.Engine, d.Bind, d.Bound, d.Record = e, bound.Write, bound.Read, spool.Keep
+	const start = `{"hook_event_name":"SessionStart","session_id":"s-1","source":"resume","model":"m","transcript_path":"/t"}`
+	for _, guard := range []string{"", WakeAtBind} {
+		d.In = strings.NewReader(start)
+		Run(Runtime, EvSessionStart, guard, d)
+	}
+	var kept []spec.SpoolEvent
+	if err := unsent.TakeIn(d.Dirs.State, func(ev spec.SpoolEvent) error { kept = append(kept, ev); return nil }); err != nil {
+		t.Fatal(err)
+	}
+	if len(e.rows) != 0 || len(kept) != 1 || kept[0].Kind != spool.SessionStart || kept[0].Session != "s-1" {
+		t.Errorf("sent %+v and kept %+v, want no send and the start kept once", e.rows, kept)
+	}
+}
+
+// A row dropped by any route leaves its session's unsent file: a send that
+// fails, one skipped with the allowance spent, one still in flight as the
+// hook is ended, and the engine's own write. A row that is written
+// leaves none.
+//
+// What it costs when this fails: the rows say a working agent is idle, and a
+// park closes it mid turn.
+func TestADroppedRowLeavesItsSessionMarked(t *testing.T) { //nolint:paralleltest // serial: newFixture sets the state folders with t.Setenv
+	marked := func(d Deps) bool {
+		t.Helper()
+		m, err := unsent.Sessions(d.Dirs.State, "acme")
+		if err != nil {
+			t.Fatal(err)
 		}
+		return m["s-1"]
+	}
+	turn := spec.SpoolEvent{Project: "acme", Session: "s-1", Kind: "turn.start", Src: "hook"}
+	for _, c := range []struct {
+		name string
+		err  error
+		want bool
+	}{{"written", nil, false}, {"fails", spec.ErrEngineDown, true}, {"refused", spec.ErrRefusedRow, true}} {
+		x := newFixture(t, "builder-2", "paused")
+		d := x.d
+		d.Engine = &takesEvents{err: c.err}
+		sends := d.sendsRows()
+		_ = sends.Record(sends.Dirs, turn)
+		if marked(d) != c.want {
+			t.Errorf("a send that %s: marked %v", c.name, !c.want)
+		}
+	}
+
+	// skipped: the first send fails and ends the run's sends
+	x := newFixture(t, "builder-2", "paused")
+	e := &takesEvents{err: spec.ErrEngineDown}
+	d := x.d
+	d.Engine = e
+	sends := d.sendsRows()
+	other := turn
+	other.Session = "s-0"
+	_ = sends.Record(sends.Dirs, other)
+	if err := sends.Record(sends.Dirs, turn); err != nil || len(e.rows) != 1 || !marked(d) {
+		t.Errorf("a skipped send: %v, %d sent, marked %v", err, len(e.rows), marked(d))
+	}
+
+	// in flight: what a hook ended now would leave
+	x = newFixture(t, "builder-2", "paused")
+	during := false
+	into := x.d.RecordsInto(t.Context(), func(context.Context, spec.SpoolEvent, []byte) error {
+		during = marked(x.d)
+		return nil
+	})
+	if err := into.Record(into.Dirs, turn); err != nil || !during || marked(x.d) {
+		t.Errorf("a send in flight: %v, marked during %v, after %v", err, during, marked(x.d))
+	}
+
+	// the engine's own write, in answering a question
+	into = x.d.RecordsInto(t.Context(), func(context.Context, spec.SpoolEvent, []byte) error { return errors.New("no database") })
+	if err := into.Record(into.Dirs, turn); err == nil || !marked(x.d) {
+		t.Errorf("the engine's failed write: %v, marked %v", err, marked(x.d))
 	}
 }

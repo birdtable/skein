@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -42,20 +43,20 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	var told map[string]bool
 	// the roster's standing against its origin, said when it changes
 	lag := ""
-	// its CI runs' reads (#4209), and the held notes each agent was nudged for
-	ci, nudged := newCIWatch(), map[string]int{}
+	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
+	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
-			// plan made before the lock, and again under it only when another
-			// command applied something meanwhile
+			// plan made before the turn, and again in it only when a
+			// Command applied something meanwhile
 			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster)
 			mark := plan.MarkNow(book, holds)
 			fl = reread(fl)
 			p, code := planFor(ctx, fl)
-			// The round's line is written under its lock, so one that holds
-			// the lock after reading the line holds it after the round.
-			round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
+			// The round's line is written in its turn, so a Command that
+			// takes the turn after reading the line takes it after the round.
+			release, _ := loop.Turn(ctx, fl.Roster.Project) // a round runs only in the worker
 			if code == 0 && mark.Moved() {
 				fl = reread(fl)
 				p, code = planFor(ctx, fl)
@@ -76,23 +77,22 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				lag = line + unread
 			}
 			if code != 0 {
-				_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
+				release()
 				return p, fmt.Errorf("exit %d", code)
 			}
 			con.Log("")
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(round, fl, nudged)
+			endRound(release, fl, nudged)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(fl.Roster, &st)
-			if _, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl))); err != nil {
-				ui.Warn("the watch's stall and wait round: %v", err)
-			}
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
+			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}
 	_ = w.Run(ctx) //nolint:errcheck // it ends with ^C

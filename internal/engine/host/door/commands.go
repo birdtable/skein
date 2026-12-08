@@ -4,7 +4,8 @@ package door
 // which holds it until the fleet's worker takes it, and holds what the
 // worker did until the command takes that. The engine plans and applies
 // nothing here; it hands on. A fleet has a worker while one asks for its
-// Commands, or asked within workerGone. A Command no worker took within
+// Commands, or asked within workerGone; a fleet not owned is put on call,
+// a worker started for its Commands alone, which makes no round. A Command no worker took within
 // spec.EngineCommandBound, the command's own wait, is let go untaken and
 // answered "not ready": a worker that asks later never applies what its
 // caller was told was not done.
@@ -140,7 +141,7 @@ func (c *commands) hold(m spec.EngineCommand, k Keeper) (string, error) {
 	if m.Fleet == "" {
 		return c.takeMachine(m, k.Owned())
 	}
-	return c.take(m, owns(k, m.Fleet, m.File))
+	return c.take(m, k)
 }
 
 // owns is whether k owns fleet, with the roster file, where one is named.
@@ -153,10 +154,21 @@ func owns(k Keeper, fleet, file string) bool {
 	return false
 }
 
-// take holds m for its fleet's worker and answers its id: refused, as
-// spec.ErrEngineNoWorker, where the fleet is not owned or no worker asks
-// for it.
-func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
+// take holds m for its fleet's worker and answers its id. A fleet k does
+// not own, with the roster m names, is put on call (Keeper.OnCall), whose
+// worker is on its way, and m is held for that worker alone
+// (spec.OnCallQueue): the fleet's own worker, let go and ending, never
+// takes it. Refused, as spec.ErrEngineNoWorker, where the fleet
+// can't be put on call, or an owned fleet's worker does not ask for it.
+func (c *commands) take(m spec.EngineCommand, k Keeper) (string, error) {
+	owned, called := owns(k, m.Fleet, m.File), false
+	if !owned && m.File != "" {
+		if err := k.OnCall(m.Fleet, m.File, m.Env); err != nil {
+			return "", fmt.Errorf("%w: it does not own %s, and can't put it on call: %w", spec.ErrEngineNoWorker, m.Fleet, err)
+		}
+		owned, called = true, true
+	}
+	m.Env = nil // the worker's, not the Command's: never handed on
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	now := c.now()
@@ -165,16 +177,20 @@ func (c *commands) take(m spec.EngineCommand, owned bool) (string, error) {
 	switch {
 	case !owned:
 		return "", fmt.Errorf("%w: it does not own %s from %s", spec.ErrEngineNoWorker, m.Fleet, cmp.Or(m.File, "any roster"))
-	case c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
+	case !called && c.asking[m.Fleet] == 0 && now.Sub(c.asked[m.Fleet]) > workerGone:
 		return "", fmt.Errorf("%w: no worker for %s has asked since %s", spec.ErrEngineNoWorker, m.Fleet, workerGone)
 	}
 	m.ID = rand.Text()
 	h := &held{cmd: m, at: now, done: make(chan struct{})}
 	c.byID[m.ID] = h
-	c.queue[m.Fleet] = append(c.queue[m.Fleet], h)
-	if ch, ok := c.wake[m.Fleet]; ok {
+	queue := m.Fleet
+	if called {
+		queue = spec.OnCallQueue(m.Fleet) // its worker on call's alone
+	}
+	c.queue[queue] = append(c.queue[queue], h)
+	if ch, ok := c.wake[queue]; ok {
 		close(ch)
-		delete(c.wake, m.Fleet)
+		delete(c.wake, queue)
 	}
 	return m.ID, nil
 }

@@ -1,0 +1,16 @@
+# name	type	nullable	key
+project	text	no	1
+ask	text	no	2
+step	integer	no	3
+channel	text	no	4
+recipient	text	no	5
+kind	text	no	0
+agent	text	no	0
+line	text	no	0
+state	text	no	0
+due_at	time	no	0
+sent_at	time	yes	0
+closed_at	time	yes	0
+created_at	time	no	0
+attempts	integer	no	0
+last_error	text	yes	0

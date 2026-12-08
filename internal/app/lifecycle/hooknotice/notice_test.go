@@ -143,7 +143,7 @@ func TestAnUnreadLedgerSendsNothing(t *testing.T) { //nolint:paralleltest // ser
 	t.Cleanup(spec.RegisterInbox(in))
 	added := 0
 	ledger.Use(unreadBook{&added})
-	t.Cleanup(func() { ledger.Use(ledger.File{}) })
+	t.Cleanup(func() { ledger.Use(kept) })
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	sent, err := Run(t.Context(), d, "acme", "lead-a", Facts("builder-2", "acme/shop", finds()[:1]), at())
 	if !errors.Is(err, spec.ErrEngineDown) || len(sent) != 0 || len(in.notes) != 0 || added != 0 {

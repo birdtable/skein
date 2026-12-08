@@ -33,6 +33,12 @@ const (
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
 
+// OnCallQueue is what a worker on call asks by for fleet's Commands. A
+// Command for a fleet the Engine does not own is held under it, so the
+// fleet's own worker, let go a moment before and ending, never takes one it
+// would not live to answer.
+func OnCallQueue(fleet string) string { return fleet + "@on-call" }
+
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".
 const EngineStartWait = 30 * time.Second
@@ -86,7 +92,8 @@ type EngineRefusal struct {
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
 
 // ErrEngineNotAsked is a hook's question skein-engine is up for and says is
-// not its own: an event it does not answer, or a fleet it does not own.
+// not its own, a runtime or an event it does not answer. The hook refuses a
+// tool call it asked about, as with no answer.
 var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
 
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
@@ -200,4 +207,5 @@ func AgentStates(a []AgentState) EngineAgents {
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
+	EngineLastHooks // each session's last hook event (enginelasthooks.go)
 }

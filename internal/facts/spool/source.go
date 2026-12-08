@@ -23,14 +23,29 @@ func (s Source) Between(project string, from, to time.Time) (spec.SpoolRead, err
 // The spool is an event source.
 var _ spec.EventSource = Source{}
 
+// A KindSource is the spool under Dirs as an event source of Kind's lines
+// alone (BetweenOfKind), for a reader of one kind on a busy day.
+type KindSource struct {
+	Dirs paths.Dirs
+	Kind string
+}
+
+// Between is BetweenOfKind of s's kind under its folders.
+func (s KindSource) Between(project string, from, to time.Time) (spec.SpoolRead, error) {
+	return BetweenOfKind(s.Dirs, project, s.Kind, from, to)
+}
+
+// The spool of one kind is an event source.
+var _ spec.EventSource = KindSource{}
+
 // Register wires the spool as the build's spec.EventSource under each state
-// folder, and as its append (spec.SpoolAppend): the Orchestrator's round
+// folder, and as its record of an event (spec.SpoolAppend): the Orchestrator's round
 // and its watch step read it there, and that step records its notices
 // there. The restore puts both back.
 func Register() func() {
 	read := spec.RegisterEvents(func(state string) spec.EventSource { return Source{Dirs: paths.Dirs{State: state}} })
 	write := spec.RegisterSpoolAppend(func(ctx context.Context, state string, events spec.EngineEvents, e spec.SpoolEvent) error {
-		return AppendSent(ctx, events, paths.Dirs{State: state}, e)
+		return Send(ctx, events, paths.Dirs{State: state}, e)
 	})
 	return func() { write(); read() }
 }

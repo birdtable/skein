@@ -255,6 +255,17 @@ CREATE TABLE deliveries (
   FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE engine_runs (
+  machine TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at INTEGER NOT NULL,
+  stopped_at INTEGER,
+  stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id INTEGER,
@@ -545,6 +556,25 @@ CREATE TABLE meta (
   value TEXT NOT NULL,
   PRIMARY KEY (key)
 ) STRICT;
+
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step INTEGER NOT NULL CHECK (step >= 0),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at INTEGER NOT NULL,
+  sent_at INTEGER,
+  closed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+) STRICT, WITHOUT ROWID;
 
 CREATE TABLE now_lines (
   source_id INTEGER NOT NULL,

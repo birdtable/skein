@@ -18,7 +18,7 @@ import (
 func TestAFailedNoticeBacksOff(t *testing.T) {
 	t.Parallel()
 	now := t0
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now },
 		Notifier: &nfake.Fake{Err: errors.New("down")}}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Operator: true}}
 	var tried []time.Duration

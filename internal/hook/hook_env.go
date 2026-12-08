@@ -157,7 +157,6 @@ func Machine(d paths.Dirs) Deps {
 		Load:   func(name string) (*Project, error) { return LoadProject(d, name) },
 		Screen: ReadScreen,
 		Engine: engineOf(d),
-		Sends:  hooks.SendsUnder(d),
 		PushedRoster: func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
 			return pushedRoster(ctx, d, project, dir, src, commits)
 		},
@@ -176,7 +175,7 @@ func Machine(d paths.Dirs) Deps {
 			return s.Branch
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
-		Record:   spool.Append,
+		Record:   spool.Keep,
 		Bind:     bound.Write,
 		Bound:    bound.Read,
 		Jobs:     MachineJobs(d),

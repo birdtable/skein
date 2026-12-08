@@ -21,8 +21,7 @@ import (
 )
 
 // recorder records every wrapped adapter's calls. wire_spool.go gives it
-// the machine scope's spool, written only on a run that may change
-// something.
+// the machine's database, only on a run that may change something.
 var recorder = &edges.Recorder{}
 
 // Stamped at build time by the Makefile. Empty in a plain `go build`.

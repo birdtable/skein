@@ -64,7 +64,7 @@ type Deps struct {
 	// Woke lets the asleep or parked hold of a go, once a started it again.
 	Woke func(a Agent) error
 	// Running is who runs agent name now, read through rt again as its start
-	// launches, since a start can wait minutes behind the round lock or its
+	// launches, since a start can wait minutes behind the fleet's turn or its
 	// parent, and its session can come back by another way meanwhile (#3594,
 	// #3595): the live processes that hold session (the id the start
 	// resumes, or the agent's last) or carry its name in dir, whoever started

@@ -10,11 +10,8 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
-	"os"
 	"sort"
 	"time"
-
-	"github.com/birdtable/go-files/fileid"
 
 	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/lines"
@@ -201,51 +198,6 @@ func Feed(ctx context.Context, store Store, d paths.Dirs, project string) error 
 		return err
 	}
 	return b.Feed(ctx, store, d, project)
-}
-
-// Feed reads the log on from where store holds it, and notes what its new
-// whole lines say, every fleet's: the file is one for them all. A log not
-// there is nothing to read; a torn last line waits for its newline.
-func (File) Feed(ctx context.Context, store Store, d paths.Dirs, _ string) error {
-	path, err := Path(d)
-	if err != nil {
-		return err
-	}
-	f, err := os.Open(path) //nolint:gosec // skein's own state file
-	if errors.Is(err, os.ErrNotExist) {
-		return nil
-	}
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	st, err := f.Stat()
-	if err != nil {
-		return err
-	}
-	k, err := fileid.Of(f)
-	if err != nil {
-		return err
-	}
-	id, err := fact.Identify(k.Dev, k.Ino, f, st.Size())
-	if err != nil {
-		return err
-	}
-	id.Kind = fact.SourceRuns
-	r, from := NewReader(), int64(0)
-	h, ok, err := store.Resume(ctx, id)
-	if err != nil {
-		return err // the index could not be read: nothing is read again from 0
-	}
-	if ok && h.Offset <= st.Size() {
-		if q, err := ResumeReader(h.State); err == nil {
-			r, from = q, h.Offset
-		}
-	}
-	if from == st.Size() {
-		return nil
-	}
-	return note(store, id, path, r, io.NewSectionReader(f, from, st.Size()-from), from)
 }
 
 // note has r read src, which starts at offset from of the source id, and

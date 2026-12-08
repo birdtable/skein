@@ -4,9 +4,20 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// useInbox wires the inbox the hook's answers reach in this process, as the
+// skein program wires its own: a SendMessage the Engine holds for an agent
+// that does not run waits in its fleet's inbox table, reached over this
+// engine's socket and written by the fleet's one writer, never in an inbox
+// file that nothing reads.
+func useInbox(machine string) {
+	inbox.Use(inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
+		Machine: func() string { return machine }, Now: time.Now})
+}
 
 // hostInbox is the Host's inbox for machine over a fleet's own inbox table,
 // held: the notes its deliverer puts into an agent's inbox wait there, read

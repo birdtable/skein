@@ -1,0 +1,150 @@
+package acceptance
+
+import (
+	"os"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"testing"
+	"time"
+
+	gp "github.com/birdtable/go-proc/proc"
+	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// engineless is oneBuilder's tidy fleet with no Engine running and no
+// Engine's unit loaded: the state folder short enough for the Engine's
+// socket, the service manager's fake holding no unit. With beside, skein is
+// clitest's, with skein-engine beside it as a release lays the two out and
+// a page port of the Engine's own;
+// without, a copy of skein alone in a folder, as go install leaves it.
+func engineless(t *testing.T, beside bool) (map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
+	dir, env, run := unkeptFleetMachine(t)
+	if !beside {
+		bin := filepath.Join(isolate.TempDir(t), "skein")
+		if err := os.Link(clitest.Binary(t), bin); err != nil {
+			t.Fatalf("a skein alone: %v", err)
+		}
+		run = func(args ...string) clitest.Result {
+			t.Helper()
+			return clitest.RunAt(t, bin, dir, env, args...)
+		}
+	}
+	env["XDG_STATE_HOME"], env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t), testkit.ShortDir(t)
+	env["SKEIN_FAKE_LAUNCHCTL_DIR"], env["SKEIN_FAKE_SYSTEMCTL_DIR"] = isolate.TempDir(t), isolate.TempDir(t)
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
+	if beside {
+		engineBesideSkein(t, env)
+	}
+	return env, run
+}
+
+// startedEngine is the process a command said it started the Engine as.
+var startedEngine = regexp.MustCompile(`started skein-engine as process (\d+)`)
+
+// stopsTheEngines ends, when t ends, every Engine out says a command
+// started, by its pid (endPid). None is
+// left running on the machine that ran the test.
+func stopsTheEngines(t *testing.T, out string) {
+	t.Helper()
+	for _, m := range startedEngine.FindAllStringSubmatch(out, -1) {
+		pid, err := strconv.Atoi(m[1])
+		if err != nil {
+			t.Fatalf("the Engine's process %q: %v", m[1], err)
+		}
+		t.Cleanup(func() { endPid(t, pid) })
+	}
+}
+
+// endPid ends pid, an Engine a command started: a stop, which it takes
+// as its signal to close its databases, and a kill past 10 s.
+func endPid(t *testing.T, pid int) {
+	t.Helper()
+	if end, err := gp.EndTree(pid, 10*time.Second); err != nil && len(end.Alive) > 0 {
+		t.Errorf("the Engine at %d was not ended: %v", pid, err)
+	}
+}
+
+// A first start on a machine where the Engine runs nowhere starts the
+// Engine itself, skein-engine beside skein, and then the Engine's worker
+// starts the agent, never the command's own round; it says the
+// Engine is not kept up at login and how to keep it; doctor says the same
+// while it runs so; engine stop and engine start work on it with no unit.
+//
+// What it costs when this fails: a person's first start refuses, or runs
+// its own round, on a machine whose Engine nobody has started yet; or an
+// Engine a command started can't be stopped or started again by hand.
+func TestAFirstStartStartsTheEngineThenTheAgent(t *testing.T) {
+	t.Parallel()
+	env, run := engineless(t, true)
+	r := run("start", "builder", "--apply")
+	stopsTheEngines(t, r.Out())
+	if r.Code != 0 || startedEngine.FindString(r.Out()) == "" || !strings.Contains(r.Out(), "the Engine's worker applied it") {
+		t.Fatalf("a first start: exit %d, want the Engine started, then builder started by its worker, not the command:\n%s", r.Code, r.Out())
+	}
+	for _, want := range []string{"not kept up at login: skein up --apply --watch keeps it", "skein engine stop --apply stops it"} {
+		if !strings.Contains(r.Out(), want) {
+			t.Errorf("the start lacks %q:\n%s", want, r.Out())
+		}
+	}
+	if c := calls(t, env); !strings.Contains(c, "new-session -d -s tidy_builder") {
+		t.Errorf("no session was started:\n%s", c)
+	}
+	if d := run("doctor"); !strings.Contains(d.Out(), "skein-engine runs, started by a command, not kept up at login") {
+		t.Errorf("doctor with the Engine a command started: exit %d:\n%s", d.Code, d.Out())
+	}
+	if s := run("engine", "stop", "--apply"); s.Code != 0 || !strings.Contains(s.Out(), "the Engine is stopped until skein engine start") || strings.Contains(s.Out(), "next login") {
+		t.Fatalf("engine stop with no unit: exit %d:\n%s", s.Code, s.Out())
+	}
+	s := run("engine", "start", "--apply")
+	stopsTheEngines(t, s.Out())
+	if s.Code != 0 || !strings.Contains(s.Out(), "the Engine is up") {
+		t.Errorf("engine start with no unit: exit %d:\n%s", s.Code, s.Out())
+	}
+}
+
+// With no skein-engine beside skein, as go install leaves it, a person's
+// up, start, run and send each refuse (park's refusal is the same alone,
+// TestAnEngineThatCantBeBroughtUpRefuses: no agent runs here to park), not ready, saying where the program
+// was looked for, that a release carries both, and how to start the
+// Engine; and none starts a session.
+//
+// What it costs when this fails: a command runs its own round with no
+// Engine to take the fleet, or refuses without saying how to get one.
+func TestWithNoSkeinEngineEachCommandRefusesAndSaysHowToGetIt(t *testing.T) {
+	t.Parallel()
+	env, run := engineless(t, false)
+	env["SKEIN_SEND_WAIT"] = "0"
+	for _, line := range [][]string{
+		{"start", "builder", "--apply"},
+		{"up", "--apply"},
+		{"run", "reviewer", "read the diff", "--apply"},
+		{"send", "builder", "the review is yours", "--apply"},
+	} {
+		r := run(line...)
+		stopsTheEngines(t, r.Out())
+		if r.Code != ending.Code(ending.NotReady) {
+			t.Errorf("%s: exit %d, want not ready:\n%s", strings.Join(line, " "), r.Code, r.Out())
+		}
+		for _, want := range []string{"skein-engine is not at", "a release carries both", "Start it: skein engine start"} {
+			if !strings.Contains(r.Out(), want) {
+				t.Errorf("%s lacks %q:\n%s", strings.Join(line, " "), want, r.Out())
+			}
+		}
+	}
+	if c := calls(t, env); strings.Contains(c, "new-session") {
+		t.Errorf("a command with no Engine started a session:\n%s", c)
+	}
+}

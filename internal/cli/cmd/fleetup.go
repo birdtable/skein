@@ -11,7 +11,6 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -52,12 +51,10 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
 	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
-		defer fl.round(ctx).Release() //nolint:errcheck // the lock goes with the process anyway
-		if act.Load() == nil {        // the Engine's worker lifts no hold: its caller did
-			if code := releaseStopped(fl, nil); code != 0 {
-				return code
-			}
+		if code := liftHolds(ctx, fl, nil); code != 0 {
+			return code
 		}
+		defer fl.round(ctx)()
 	}
 	p, code := planFor(ctx, fl)
 	if code != 0 {
@@ -105,22 +102,15 @@ func withMoves(p plan.Plan, moves []spec.Move) plan.Plan {
 	return p
 }
 
-// oneRound holds the project's round lock while it plans and applies, so a
-// watch's round and a person's apply take turns, a wait said.
-// nil when it could not be taken, said, and the apply goes on alone.
-func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	return keptRound(loop.Lock(ctx, d, project, con.Info, ui.Warn))
-}
-
-// eachInARound is try holding the project's round lock for each attempt,
-// so run's start and a running watch's round take turns, as up's and
-// start's do. A dry run starts nothing and takes none.
-func eachInARound(d paths.Dirs, project string, try func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
+// eachInARound is try holding the fleet's turn for each attempt, so run's
+// start and the worker's round take turns, as up's and start's do. A dry
+// run starts nothing and takes none.
+func eachInARound(project string, try func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
 	if con.DryRun() {
 		return try
 	}
 	return func(ctx context.Context) (bool, string, error) {
-		defer releaseRound(oneRound(ctx, d, project)) //nolint:errcheck // the lock goes with the process anyway
+		defer fleetTurn(ctx, project)()
 		return try(ctx)
 	}
 }
@@ -180,15 +170,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
+		return closed(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, ui.End(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return ui.End(heldEnding(started, held))
+		return closed(heldEnding(started, held))
 	}
-	return ui.End(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

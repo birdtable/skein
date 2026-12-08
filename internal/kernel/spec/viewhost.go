@@ -59,20 +59,13 @@ type PhaseSeer[F any] func(ctx context.Context, d paths.Dirs, f F) PhaseSight
 // RunLogFetchEvery is how often a clone's run logs are fetched.
 const RunLogFetchEvery = time.Minute
 
-// A RunLogFeed hands one place's run logs that changed to store.
-type RunLogFeed func(ctx context.Context, store TranscriptStore) error
-
-// A RunLogOpener is the feed of the run logs f reads at at, nil for logs
-// that can't be fed.
-type RunLogOpener[F, L any] func(d paths.Dirs, f F, at L) (RunLogFeed, error)
-
 // A seat holds what the build wired in one place.
 type seat struct {
 	mu sync.Mutex
 	v  any
 }
 
-var projectSeat, phaseSeat, runLogSeat seat //nolint:gochecknoglobals // the build's wiring seams, as WiredEvents's; cmd/skein's init fills them
+var projectSeat, phaseSeat seat //nolint:gochecknoglobals // the build's wiring seams, as WiredEvents's; cmd/skein's init fills them
 
 func (s *seat) put(v any) (restore func()) {
 	s.mu.Lock()
@@ -113,13 +106,4 @@ func RegisterPhaseSeer[F any](p PhaseSeer[F]) (restore func()) { return phaseSea
 // WiredPhaseSeer is the wired reader of a phase, or ErrNotRegistered.
 func WiredPhaseSeer[F any]() (PhaseSeer[F], error) {
 	return seated[PhaseSeer[F]](&phaseSeat, "the reader of a project's phase")
-}
-
-// RegisterRunLogOpener wires o as the build's opener of run logs, and
-// returns a function that puts back what was wired before.
-func RegisterRunLogOpener[F, L any](o RunLogOpener[F, L]) (restore func()) { return runLogSeat.put(o) }
-
-// WiredRunLogOpener is the wired opener of run logs, or ErrNotRegistered.
-func WiredRunLogOpener[F, L any]() (RunLogOpener[F, L], error) {
-	return seated[RunLogOpener[F, L]](&runLogSeat, "the run logs")
 }

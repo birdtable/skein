@@ -27,7 +27,7 @@ run).
   - `task pre-commit`, the commit tier, as `hooks/pre-commit` runs it: conflict markers, gofmt and
     gitleaks over what is staged, in about a second, with no slot.
   - `task pre-push`, as `hooks/pre-push` runs it. A drain branch's push (`drain-*`) runs gofmt,
-    the secrets scan and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
+    the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
     words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
@@ -36,11 +36,17 @@ run).
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
-    docs/testing.md), secrets, gofmt, vet and golangci-lint's new lines on the changed packages
+    docs/testing.md), secrets, gofmt and golangci-lint's new lines on the changed packages
     (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line, A-27) and `go mod verify`, with no `skein job` slot, and
-    actionlint over the workflows (`task actionlint`). A push to main or of a
-    `v*` tag, or `SKEIN_PREPUSH=full`, lints every line and adds the members marked full, each of
+    counts every line, A-27), with no `skein job` slot, and
+    actionlint over the workflows (`task actionlint`). Such a push reads its change against the
+    nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
+    own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
+    worktree does not lint cold. Its members take 10 s together (`tier-pre-push` in
+    `gate/budgets.yaml`), and a push that takes longer says `OVER BUDGET` with the longest member,
+    whatever the load; the line refuses nothing. A push to main or of a
+    `v*` tag, or `SKEIN_PREPUSH=full`, reads against origin/main, lints every line, runs `go vet`
+    and adds the members marked full (`go mod verify` among them), each of
     them in `task verify` too: `go test` of the packages the push reaches under a 60 s timeout, no
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
     three times in one process (`task repeat`, B-621), each `tools/*.mod` tidy (`task tool-mods`, A-23), the build
@@ -209,17 +215,24 @@ reads.
 
 **What runs where.** Each tree is proven once: a builder's head on its own machine (the changed
 packages' tests and lint, under `skein job`), a drain's tree on hosted runners, and main's tree is
-the drain's. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
+the drain's. A pull request, not a drain's, that changes only the workflows and the repo test over them runs
+nothing, labelled or not. A builder's pull request, draft or not, runs no `test.yml` job unless it carries the
 label `ci:full`, given once at its final head to a change of `.github/`, packaging or OS-only code.
-A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test in Linux
-shards, then `gate/race.txt`'s packages under race), `static` (gofmt, vet, lint, actionlint, the
+A drain's pull request once it is not a draft (and one labelled `ci:full`, a draft or not) runs `test.yml`'s `test` (go test,
+then `gate/race.txt`'s packages under race, and the hook gate), `static` (gofmt, vet, lint, actionlint, the
 modules, and vuln and licences when the modules change), and `proof` (vet and build for every system, the linked-TMPDIR run,
 the page's tests in Chromium), and `proved` records its tree; a push to main runs only `cache`, which writes the caches
 the next drain reads, and a `v*` tag runs only `verdict`, which finds that tree's green proof.
-A drain is proven on Linux: go test of every package on macOS, in one job, runs on a drain labelled
-`ci:os`, and race on every package on one labelled `ci:race-all`; a pull request labelled `ci:full`
-runs both. Windows, macOS and race are also in
-`long-runs.yml` every night, with fuzz, the journeys in WebKit, vuln, licences, every commit's
+`gate/domains.txt` places every package in one domain, and the jobs are named for it: `go test engine`, `race cli fleet`,
+`static facts`. `.github/scripts/changes.sh` says in its log what each job runs for, or that it is left out: a run that is
+not of a whole tree runs the domains of the packages the change reaches (`task select`), vet and build only for OS code,
+the page's tests only for the view, the surfaces or the page, the linked-TMPDIR run only for kernel, facts or adapters,
+and everything when a file or package can't be placed.
+A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
+`ci:os` (on a drain, or beside `ci:full`), and race on every package, a job a domain, on a drain labelled
+`ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
+and no macOS. Windows, macOS and race on every package (a job a domain) are also in
+`long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
 secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
@@ -292,17 +305,19 @@ is lost, and R3's clean and pushed is a stand-down's, not a park's.
 
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes**, in that order, with `review_cap` counted under the cap where it is set. A check that can't be read refuses the start and says what it
-couldn't read, and while claude's session list can't be read nothing starts (B-106). A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume (B-576). The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the round lock or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held (#3594, #3595). A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it (#3475). Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted (G-630).
+couldn't read, and while claude's session list can't be read nothing starts (B-106). A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume (B-576). The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held (#3594, #3595). A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it (#3475). Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted (G-630).
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
 session records when neither can be read, whichever launcher started the session. Whether the process is alive is read from
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the view read the hook events
-first, through the index while it holds the spool to its end (#249, G-002), then the
-list, then the records, then the ledger for an agent no live record speaks for
-(B-115), and name the source; the view's past snapshot takes each state from the hook
-events alone, the last one by then (G-636).
+first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
+then the records, then the ledger for an agent no live record speaks for (B-115),
+and name the source; the view's past snapshot takes each state from the hook events alone,
+the last one by then (G-636). A session with an event that has no row yet has none of its
+rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
+`status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
@@ -345,9 +360,11 @@ shrink, and depguard's rows, rendered from the same table (A-49), warning as the
 skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
 what failed (an engine that is down: skein is not up, and `skein engine start`), and any
 other event passes: nothing is started, nothing is written and nothing is sent later. An
-answer ready too near that limit is not given, and its record never says allow. In what the
-hook answers itself (a session start, the wait at a stop, and what an engine that is up says
-is not its own) and what the engine runs, a hook that only records fails open: it exits 0
+answer ready too near that limit is not given, and its record never says allow. The engine
+answers for any fleet that has a database or is set up on this machine, handed over or not; for
+one with neither a tool call is refused, naming `skein setup --apply`. The hook decides nothing
+it put to the engine. In what the hook answers itself (a session start, a watched file's change
+and the wait at a stop) and what the engine runs, a hook that only records fails open: it exits 0
 within its budget, whatever went wrong. The push and deploy gate fails closed, through the
 runtime's own switch, so a gate that can't run refuses. Every other guard fails open and
 records what it could not read.
@@ -412,37 +429,37 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
-    internal/index/        the derived index: SQLite (pure Go, WAL), the one
-                           importer of the SQLite driver; Open, Identify, Reader, Round
-                           under its version's lock, a savepoint per source, one file per schema
-                           version, an older one's copied, never written (#375); sql.go holds every statement;
-                           Feeder, the feeders' store: Resume, Note, and Flush as one round
     internal/engine/store/ the Store port on DuckDB (cgo), with the extensions' download and
-                           autoload off; with internal/index, the only importer of database/sql;
+                           autoload off; the only importer of database/sql;
                            one database per fleet and a small one for the machine. Opened
                            through OpenWriter, its one writer, which commits the writes
                            waiting at once in one transaction (TestTheRecordHasOneWriter)
-    internal/kernel/fact/  the facts a feeder hands the index and the file they came from (FileID):
-                           an L0 leaf, so the parser and the index never import each other
-    internal/hook/         skein hook claude <event>: the spool, the binding, the brief, the
+    internal/kernel/fact/  the facts a reader hands on and the file they came from (FileID):
+                           an L0 leaf the parser imports
+    internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
     internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it (B-061)
     internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
-                           or /skein:unfocus in the spool, [talk] window the default length, and
+                           or /skein:unfocus in the hook events, [talk] window the default length, and
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
-                           its reason; spool/, spool, one locked JSON line per event, per
-                           project per day, and its feeder for the index, a source per day; inbox/, notes to an agent, kept by skein-engine
-                           in its fleet's inbox table and delivered by its FileChanged hook,
-                           which watches the agent's wake file; runlog/, the run logs on the default
+                           its reason; spool/, an event's shape, redacted and capped, and
+                           its sending to skein-engine; it writes no day file, and reads
+                           the ones on disk for the readers still on them; unsent/,
+                           a file per event with no row yet, which skein-engine takes in
+                           and which keeps its session's rows from being read until then;
+                           inbox/, notes to an agent, kept by skein-engine in its fleet's
+                           inbox table and delivered by its FileChanged hook, which watches
+                           the agent's wake file; runlog/, the run logs on the default
                            branch, NOW lines and E2E verdicts, read through a spec.Git;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
                            removed (#3475)
-    internal/watch/        waiting and stalled agents, told to the lead and the operator, and a
-                           fleet pull request's ended CI run, told to who pushed it and their lead
+    internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
+                           [notify] routes it, and a fleet pull request's ended CI run, told to who
+                           pushed it and their lead, once each as the fleet's notice rows remember
     internal/notify/       the operator channel: ntfy on the tailnet, and a fake
     internal/report/       the morning report
     internal/kernel/       L0, which imports nothing of skein's outside it:

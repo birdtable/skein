@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"os"
 	"strings"
 	"time"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view"
 )
 
@@ -461,16 +463,13 @@ switcher, machine.toml and the account guard, and under each home the agents of
 the roster in this folder that start in it. It says the free disk and its floor,
 each agent's scratch and tmp, and the size of the build caches every fleet
 shares, which skein never cleans. It changes nothing, and never a
-setting of Claude's. It says how far skein's index is behind the transcripts
-and --rebuild-index empties it and reads them, the ledger, the
-run logs and the hook events into it again, with --apply. --edges lists every
-adapter skein links, whether the roster names it, and the outside calls it made
-in the last week, from the record. Exits 69 when something could not be read.
+setting of Claude's. --edges lists every adapter skein links, whether the
+roster names it, and the outside calls it made in the last week, from the
+record. Exits 69 when something could not be read.
 
   skein {doctor}
   skein {doctor} --json
-  skein {doctor} --edges
-  skein {doctor} --rebuild-index --apply`),
+  skein {doctor} --edges`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
 			o.File = file(c)
@@ -481,9 +480,8 @@ in the last week, from the record. Exits 69 when something could not be read.
 		},
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
-	c.Flags().BoolVar(&o.RebuildIndex, "rebuild-index", false, "Empty the index and read every transcript, the ledger, the run logs and the hook events into it again")
 	c.Flags().BoolVar(&edges, "edges", false, "List every linked adapter, whether the roster names it, and its outside calls from the record")
-	return withApply(c, "Do it, with --rebuild-index (default: say what would change)")
+	return c
 }
 
 func checkCmd() *cobra.Command {
@@ -1069,6 +1067,18 @@ func engineVerb(use, short, ask string, run func(context.Context, paths.Dirs) in
 	}, ask)
 }
 
+// personsOnly refuses a process of the Engine's own to an agent, saying
+// what was not done: the other engine commands refuse in their own words.
+func personsOnly(not string) func(*cobra.Command, []string) error {
+	return func(*cobra.Command, []string) error {
+		who := os.Getenv("SKEIN_AGENT") //nolint:forbidigo // who runs the command: skein sets SKEIN_AGENT in every session it starts
+		if who == "" {
+			return nil
+		}
+		return exitErr(ending.As(ending.Refused, ui.End(ui.Refused(not+": "+who+" is an agent, and the engine commands are a person's"))))
+	}
+}
+
 // engineCmd is the Engine, one per user on the machine: hidden from help,
 // since a person needs it only where the Engine is down.
 func engineCmd(version, commit string) *cobra.Command {
@@ -1098,23 +1108,33 @@ func engineCmd(version, commit string) *cobra.Command {
 		Short: "Run one fleet's rounds, as the Engine runs them in a process of their own",
 		Args:  cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
+			if w.OnCall {
+				return withDirs(func(d paths.Dirs) int { return cmd.EngineOnCall(run.Context(), d, w) })
+			}
 			return withDirs(func(d paths.Dirs) int { return cmd.EngineWorker(run.Context(), d, w) })
 		},
 	}, "Apply each round's plan: the Engine starts its workers with it")
+	worker.PreRunE = personsOnly("the fleet's worker was not run")
 	worker.Flags().StringVar(&w.Fleet, "fleet", "", "The fleet's skein.toml, by its full path")
 	worker.Flags().StringVar(&w.Log, "log", "", "Write the rounds' lines to this file, a new one each day, seven kept")
+	worker.Flags().BoolVar(&w.OnCall, "on-call", false, "Answer the fleet's Commands alone, with no round, and end once none waits: the Engine's worker for a fleet it does not own")
 	c.AddCommand(worker)
-	var web cmd.EngineWebOptions
+	var web cmd.ViewOptions // engine web reads --file, --all and --addr as view does
 	page := &cobra.Command{
-		Use:   names.Web,
-		Short: "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
-		Args:  cobra.NoArgs,
+		PreRunE: personsOnly("Skein Web was not served"),
+		Use:     names.Web,
+		Short:   "Serve Skein Web, every project on the machine, as the Engine runs it in a process of its own",
+		Args:    cobra.NoArgs,
 		RunE: func(run *cobra.Command, _ []string) error {
 			web.Version = cmd.Build(version, commit).Version
-			return withDirs(func(d paths.Dirs) int { return cmd.EngineWeb(run.Context(), d, web) })
+			if run.Flags().Changed("file") { // the root's --file: that project beside the registered ones, registered or not
+				web.File = file(run)
+			}
+			return withDirs(func(d paths.Dirs) int { return cmd.EngineWeb(run.Context(), d, web, 0) })
 		},
 	}
 	page.Flags().StringVar(&web.Addr, "addr", "", "Serve on this loopback address: machine.toml's view_addr, else "+view.DefaultAddr)
+	page.Flags().BoolVar(&web.All, "all", false, "Open on every project, wherever this runs, as the Engine runs it")
 	c.AddCommand(page)
 	return c
 }
@@ -1228,20 +1248,18 @@ func viewCmd(version, commit string) *cobra.Command {
 	var all bool
 	c := &cobra.Command{
 		Use:   names.View,
-		Short: "Serve the read-only live view, on this machine only",
-		Long: names.Expand(`Serves one view of every project on the machine on --addr, machine.toml's
-view_addr, or ` + view.DefaultAddr + `, loopback only, until interrupted, and
-opens on the project you are in: --project, --file, SKEIN_PROJECT, or the
-first skein.toml above this folder. Outside one, or with
---all, it opens on every project. A view already running is used, and nothing
-is started. Any address that is not loopback is refused, 0.0.0.0 among them;
-localhost is taken while it resolves to loopback only, and IPv6 goes in
-brackets, [::1]:7420. To read it from a phone, put Tailscale in front of it,
-which keeps it on the tailnet:
+		Short: "Say where Skein Web, the read-only live view the Engine serves, answers",
+		Long: names.Expand(`Says where Skein Web answers, the read-only live view of every project
+on the machine, opened on the project you are in: --project, --file,
+SKEIN_PROJECT, or the first skein.toml above this folder. Outside one, or
+with --all, it opens on every project. The Engine serves Skein Web on
+machine.toml's view_addr, or ` + view.DefaultAddr + `, loopback only, while it
+runs; view serves nothing and starts nothing, and where nothing answers it
+says so and names skein engine start. To read it from a phone, put
+Tailscale in front of it, which keeps it on the tailnet:
 
   skein {view}
   skein {view} --all
-  skein {view} --addr localhost:7421
   skein {view} --project acme --agent builder
   tailscale serve --bg http://` + view.DefaultAddr),
 		Args: cobra.NoArgs,
@@ -1253,7 +1271,7 @@ which keeps it on the tailnet:
 			return withDirs(func(d paths.Dirs) int { return cmd.View(c.Context(), d, o) })
 		},
 	}
-	c.Flags().StringVar(&addr, "addr", "", "The loopback address and port to listen on: 127.0.0.1, [::1] or localhost (default: machine.toml's view_addr, else "+view.DefaultAddr+")")
+	c.Flags().StringVar(&addr, "addr", "", "Look for Skein Web on this loopback address: 127.0.0.1, [::1] or localhost (default: machine.toml's view_addr, else "+view.DefaultAddr+")")
 	c.Flags().StringVar(&project, "project", "", "Open on this registered project")
 	c.Flags().BoolVar(&all, "all", false, "Open on every project, wherever this runs")
 	c.Flags().StringVar(&agent, "agent", "", "Open on this agent of the project")

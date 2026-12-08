@@ -84,8 +84,8 @@ func unitFailed(err error) int {
 }
 
 // engineUnit is the Engine's unit file and unit: its program beside this
-// binary, skein's folders and own folder on PATH, and machine.toml's
-// [engine] for the start again. A fleet's settings, its PATH and config
+// binary, skein's folders, its own folder and this shell's git's on PATH,
+// and machine.toml's [engine] for the start again. A fleet's settings, its PATH and config
 // home among them, are its worker's (launchdEnv, handed over with the
 // fleet), so one fleet's up never moves another's watch.
 func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
@@ -98,7 +98,7 @@ func engineUnit(d paths.Dirs) (string, spec.ServiceUnit, error) {
 	if systemdHere {
 		env[watchUnitVar] = launchd().EngineLabel()
 	}
-	return engine.Unit(launchd(), d.State, skeinPath(), program, env, mc.Engine.ServiceRestart())
+	return engine.Unit(launchd(), d.State, engine.Programs{Skein: skeinPath(), Engine: program, GitFolder: engine.GitFolder(os.Getenv("PATH"), Runnable)}, env, mc.Engine.ServiceRestart()) //nolint:forbidigo // cli.config.3: where this shell's git is, which nothing hands the surface
 }
 
 // moveEngine is setup's: where a login service runs, it says the step to

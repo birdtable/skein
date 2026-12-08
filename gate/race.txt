@@ -17,6 +17,7 @@ internal/adapters/runtime/claude
 internal/adapters/runtime/claude/transcript
 internal/app/doctor
 internal/app/edges
+internal/app/factfeed
 internal/app/observe
 internal/app/runrecord
 internal/cli/cmd
@@ -30,8 +31,8 @@ internal/facts/inbox
 internal/facts/ledger
 internal/facts/spool
 internal/hook
-internal/index
 internal/kernel/spec
+internal/kernel/spec/factfake
 internal/kernel/spec/hookrunner
 internal/plan
 internal/view

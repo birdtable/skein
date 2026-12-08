@@ -2,7 +2,10 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -17,6 +20,7 @@ import (
 // holds, or why it does not answer.
 type engineReads struct {
 	rows   []spec.AgentState
+	hooks  []spec.LastHook
 	events []spec.SpoolEvent
 	err    error
 }
@@ -102,8 +106,10 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 	}
 }
 
-// A refusal only skein-engine's rows hold is counted in status's denied
-// for a fleet on its list, and in none for a fleet not on it.
+// A refusal skein-engine's rows hold is counted in status's denied, for a
+// fleet the Engine does not own but has a database of, as for one on its
+// list, and in none for a fleet with neither; an Engine that does not answer
+// counts nothing and says so.
 //
 // What it costs when this fails: an agent the Engine refused all day reads
 // as one nothing was refused.
@@ -112,12 +118,14 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 	reads := engineReads{events: []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: fleetNow(), Project: "acme", Agent: "builder",
 		Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"rule": "no-force", "decision": "deny"}}}}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
+	var unread string
 	denied := func() string {
 		t.Helper()
 		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
 		if code != 0 {
 			t.Fatalf("status ended %d", code)
 		}
+		unread = strings.Join(r.Unread, "\n")
 		var out []string
 		for _, a := range r.Agents {
 			for _, d := range a.Denied {
@@ -127,7 +135,17 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 		return strings.Join(out, "; ")
 	}
 	if got := denied(); got != "" {
-		t.Errorf("a fleet not on the list counts %q", got)
+		t.Errorf("a fleet with no database and not on the list counts %q", got)
+	}
+	db, err := envDirs(t).FleetDatabase("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := errors.Join(os.MkdirAll(filepath.Dir(db), 0o700), os.WriteFile(db, nil, 0o600)); err != nil {
+		t.Fatal(err)
+	}
+	if got := denied(); got != "builder no-force 1" {
+		t.Errorf("a fleet the Engine does not own counts %q, want builder's one refusal", got)
 	}
 	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
 		t.Fatal(err)
@@ -135,6 +153,43 @@ func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralle
 	if got := denied(); got != "builder no-force 1" {
 		t.Errorf("a fleet on the list counts %q, want builder's one refusal", got)
 	}
+	reads.err = spec.ErrEngineDown
+	if got := denied(); got != "" || !strings.Contains(unread, "today's refusals: skein-engine's event rows: "+spec.ErrEngineDown.Error()) {
+		t.Errorf("with the Engine down, counted %q and unread %q", got, unread)
+	}
+}
+
+func (e engineReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return e.hooks, e.err
+}
+
+// With sessions to read and an Engine that does not answer, status and the
+// plan each say once that the hook events are unread, why, and what the
+// states are read from instead, for a fleet on the Engine's list or not.
+//
+// What it costs when this fails: a person reads states made without the
+// hook events as if they were made with them.
+func TestStatusAndThePlanSayOnceThatHookEventsAreUnread(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	p := newProject(t, fmt.Sprintf(twoAgents, 2))
+	p.session(t, map[string]string{"builder": "idle"})
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
+	want := "skein-engine did not answer: " + spec.ErrEngineDown.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
+	check := func(what string) {
+		t.Helper()
+		r, code := ReadStatus(t.Context(), envDirs(t), p.file)
+		if u := strings.Join(r.Unread, "\n"); code != 0 || strings.Count(u, "did not answer") != 1 || !strings.Contains(u, want) {
+			t.Errorf("%s: status ended %d, unread %q", what, code, r.Unread)
+		}
+		out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })
+		if flat := strings.Join(strings.Fields(out), " "); strings.Count(flat, "skein-engine did not answer") != 1 || !strings.Contains(flat, "the hook events are unread") {
+			t.Errorf("%s: the plan does not say it once:\n%s", what, out)
+		}
+	}
+	check("a fleet not on the Engine's list")
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	check("a fleet on the Engine's list")
 }
 
 // The morning report counts a refusal only skein-engine's rows hold.
