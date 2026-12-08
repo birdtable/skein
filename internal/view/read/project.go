@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
+	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -522,7 +522,7 @@ func (p *project) held(ag *agent, d state.Derived) state.Derived {
 // heldByLimit is whether an account's limit is what holds ag back.
 func (p *project) heldByLimit(ag *agent) bool {
 	l, ok := p.holding(ag)
-	return ok && strings.HasPrefix(l.Reason, guard.LimitMark)
+	return ok && strings.HasPrefix(l.Reason, guardcontract.LimitMark)
 }
 
 // ended is what the ledger says of ag's last session: both unread when the
