@@ -13,8 +13,13 @@ import "slices"
 // sessionId, pid, cwd, name, kind, status and startedAt, as 2.1.304's,
 // statuses busy and idle; none was waiting or in the background, so
 // waitingFor, id and state, which only those carry, were not seen. The
-// versions between 2.1.306 and 2.1.312 are not taken as read.
-var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312"}
+// versions between 2.1.306 and 2.1.312 are not taken as read. 2.1.340's
+// was read live on 2026-12-09, keys and types only, forty interactive
+// sessions: 2.1.312's keys, and waitingFor on the one waiting, "dialog
+// open". It is the version the release is proven on, the newest here,
+// which status names to a machine that runs another
+// (docs/releasing.md).
+var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312", "2.1.340"}
 
 // IsTested is whether v is one of Tested.
 func IsTested(v string) bool { return slices.Contains(Tested, v) }
