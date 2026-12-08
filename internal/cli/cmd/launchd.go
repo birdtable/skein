@@ -126,6 +126,7 @@ func Down(d paths.Dirs, o DownOptions) int {
 		return downHere(d, t.Formation.Project)
 	}
 	project := t.Formation.Project
+	ctx := context.Background()
 	list, err := fleets(d)
 	var found engine.Found
 	if err == nil {
@@ -141,7 +142,7 @@ func Down(d paths.Dirs, o DownOptions) int {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing taken off", applyLine(names.Expand(names.Tool+" {down} --apply"))))
 	}
-	if _, err := list.Take(context.Background(), project); err != nil {
+	if _, err := list.Take(ctx, project); err != nil {
 		return ui.Die("could not take %s off the Engine: %v", project, err)
 	}
 	return ui.End(ui.Done(project + "'s watch is down; " + names.Expand(names.Tool+" {up} --apply --watch") + " brings it back"))
