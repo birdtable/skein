@@ -29,7 +29,7 @@ type Agent struct {
 	HasTurn spec.Tri
 	// Hook is its session's last hook event (Hooks, HookOf), nil where
 	// none was read.
-	Hook *state.HookReading
+	Hook *contract.HookReading
 	// Transcripts is whether its transcripts say it ran: Yes for one
 	// listed, No for none where they were read.
 	Transcripts spec.Tri
@@ -66,7 +66,7 @@ type Drift struct {
 
 // An Answer is an agent's state, and which of Derive's branches gave it.
 type Answer struct {
-	state.Derived
+	contract.Derived
 	// BoundRuns and AdoptedDown are the branches of Drift's fields of those
 	// names, and Several more than one record matching.
 	BoundRuns, Several, AdoptedDown bool
@@ -82,14 +82,14 @@ func Derive(a Agent, p Project, alive spec.Liveness, d Drift) Answer {
 	var ans Answer
 	switch n := len(a.Records); {
 	case a.BindingErr != nil:
-		ans.Derived = state.Derived{State: contract.Unknown, Why: "its binding could not be read: " + a.BindingErr.Error()}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: "its binding could not be read: " + a.BindingErr.Error()}
 	case n > 1:
-		ans.Derived = state.Derived{State: contract.Unknown, Why: fmt.Sprintf("%d sessions match this agent", n)}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("%d sessions match this agent", n)}
 		ans.Several = true
 	case n == 0 && d.BoundRuns && a.Binding != nil && state.Runs(*a.Binding, alive) != spec.No:
 		// A record the runtime could not write or we could not read says
 		// nothing of a process that still runs.
-		ans.Derived = state.Derived{State: contract.Unknown, Why: fmt.Sprintf("no session record was read, and its bound session %s may still run as pid %d", short(a.Binding.SessionID), *a.Binding.PID)}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: fmt.Sprintf("no session record was read, and its bound session %s may still run as pid %d", short(a.Binding.SessionID), *a.Binding.PID)}
 		ans.BoundRuns = true
 	case n == 0 && p.Unreadable > 0:
 		// A record that could not be read could be this agent's.
@@ -97,7 +97,7 @@ func Derive(a Agent, p Project, alive spec.Liveness, d Drift) Answer {
 		if d.Count != nil {
 			count = d.Count(p.Unreadable)
 		}
-		ans.Derived = state.Derived{State: contract.Unknown, Why: count + " here could not be read, and may be this agent's"}
+		ans.Derived = contract.Derived{State: contract.Unknown, Why: count + " here could not be read, and may be this agent's"}
 	case n == 1:
 		rd := a.Records[0]
 		f := state.Facts{Record: &rd, Alive: a.Alive, HasTurn: a.HasTurn, EverRan: spec.Yes, Held: a.Held, Queued: a.Queued, Hook: a.Hook}
@@ -121,7 +121,7 @@ func Derive(a Agent, p Project, alive spec.Liveness, d Drift) Answer {
 	if d.AdoptedDown && ans.State == contract.StoppedUnexpectedly && a.Binding != nil && a.Binding.Source == state.SourceAdopt {
 		// Its person ended it, or it ended where they ran it: either way
 		// it is theirs, and the surface says so in the plan's words.
-		ans.Derived = state.Derived{State: contract.Exited}
+		ans.Derived = contract.Derived{State: contract.Exited}
 		ans.AdoptedDown = true
 	}
 	return ans
@@ -131,7 +131,7 @@ func Derive(a Agent, p Project, alive spec.Liveness, d Drift) Answer {
 // decides, a start never closed stopped unexpectedly and a close
 // exited, unless the binding or the transcripts say it ran before the
 // ledger did. Unread, the ledger decides nothing.
-func noRecord(a Agent, d Drift) (state.Derived, bool) {
+func noRecord(a Agent, d Drift) (contract.Derived, bool) {
 	ever := a.Transcripts
 	if d.BindingRan && a.Binding != nil {
 		ever = spec.Yes
@@ -152,7 +152,7 @@ func noRecord(a Agent, d Drift) (state.Derived, bool) {
 }
 
 // Session is the state of a session no agent claims, by its record alone.
-func Session(rd spec.SessionRead, alive spec.Tri) state.Derived {
+func Session(rd spec.SessionRead, alive spec.Tri) contract.Derived {
 	return state.Derive(state.Facts{Record: &rd, Alive: alive, EverRan: spec.Yes})
 }
 
