@@ -20,9 +20,10 @@ import (
 )
 
 // machineSums is the read of the sums of the machine's events, recorded as
-// every request is: the read is one more call in a later read's sums.
+// every request is: the read is one more call in a later read's sums. A
+// machine with no database is asked nothing.
 func machineSums(state string) spec.MachineEventSums {
-	return linked(edges.WrapMachineEventSums(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	return linked(edges.WrapMachineEventSums(engineclient.MachineSumsAt(state), recorder, edges.EngineDoorLink()))
 }
 
 // machineEvents is where the recorder's own events go. Not recorded: the
