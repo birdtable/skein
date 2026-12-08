@@ -1,0 +1,8 @@
+# Each import a client package makes of a package under internal/engine: the
+# importing package's folder, then the imported package. The list only shrinks,
+# and when it is empty the client imports nothing of the engine.
+cmd/skein internal/engine/host/hosting
+cmd/skein internal/engine/host/worker
+cmd/skein internal/engine/orchestrator/anchoring
+internal/cli/cmd internal/engine/orchestrator/anchoring
+internal/cli/cmd internal/engine/orchestrator/loop
