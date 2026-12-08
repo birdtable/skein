@@ -24,7 +24,7 @@ func Holders(reads []spec.SessionRead, sessionID string, alive spec.Liveness) []
 // names no session, or another, is not the session's and is not said. ""
 // names no session and has no holders. alive checks each pid by its start
 // time, so a record its process outlived is not one.
-func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness) ([]contract.Holder, []string) {
+func HoldersRead(reads []spec.SessionRead, sessionID string, alive spec.Liveness) ([]contract.Holder, []string) { //nolint:gocognit // its body is as it was: only the type it returns moved to the contract
 	if sessionID == "" {
 		return nil, nil
 	}

@@ -1,13 +1,13 @@
 package state
 
 import (
-	"github.com/birdtable/skein/internal/domain/state/contract"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 

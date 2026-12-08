@@ -26,14 +26,14 @@ const (
 // HookKinds are the kinds a session's last hook event is read from, and
 // HookAfter the tool events read after it.
 var (
-	HookKinds = []string{HookSessionStart, HookSessionEnd, HookTurnStart, HookTurnEnd, HookTurnError, HookAttention}
-	HookAfter = []string{"tool.before", "tool.after", "tool.failed"}
+	HookKinds = []string{HookSessionStart, HookSessionEnd, HookTurnStart, HookTurnEnd, HookTurnError, HookAttention} //nolint:gochecknoglobals // a table, read only
+	HookAfter = []string{"tool.before", "tool.after", "tool.failed"}                                                 //nolint:gochecknoglobals // a table, read only
 )
 
 // hookWaits are the notes an attention's why gives a wait, in the session
 // list's own words where it has them, so NeedOf reads the same from
 // either.
-var hookWaits = map[string]string{"permission": string(NeedPermission), "question": string(NeedQuestion), "elicitation": "elicitation"}
+var hookWaits = map[string]string{"permission": string(NeedPermission), "question": string(NeedQuestion), "elicitation": "elicitation"} //nolint:gochecknoglobals // a table, read only
 
 // Past is the state an agent's last hook event at or before a past moment
 // says it was in then, and false where it says nothing: a kind or why it
