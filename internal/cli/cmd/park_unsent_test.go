@@ -21,8 +21,8 @@ func (r lastHookReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.Las
 }
 
 // With a turn's start dropped, the Engine's rows still end at the turn
-// before it. The session's unsent file keeps those rows from being read, so
-// the list's busy stands and the park is refused.
+// before it. The unsent file the hook keeps for the failed send keeps those
+// rows from being read, so the list's busy stands and the park is refused.
 //
 // What it costs when this fails: a park closes an agent mid turn.
 func TestAParkIsRefusedWhileATurnsStartHasNoRow(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
@@ -42,7 +42,7 @@ func TestAParkIsRefusedWhileATurnsStartHasNoRow(t *testing.T) { //nolint:paralle
 	if out, code := park(); code != 0 || !strings.Contains(out, "would park") {
 		t.Fatalf("the control, the rows read: exit %d\n%s", code, out)
 	}
-	if _, err := unsent.Hold(envDirs(t).State, spec.SpoolEvent{ID: "e1", Project: "acme", Session: session, Kind: state.HookTurnStart}); err != nil {
+	if _, err := unsent.Hold(envDirs(t).State, unsent.Filled(spec.SpoolEvent{Project: "acme", Session: session, Kind: state.HookTurnStart, Src: "hook"})); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := park(); code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt") {

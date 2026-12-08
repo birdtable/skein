@@ -194,8 +194,6 @@
 3 internal/facts/ledger/runlog_test.go
 5 internal/facts/runlog/git_test.go
 3 internal/facts/spool/append_test.go link
-1 internal/facts/spool/blob_move_test.go
-1 internal/facts/spool/blob_test.go
 3 internal/facts/spool/machine_test.go
 1 internal/facts/spool/readfrom_test.go
 1 internal/facts/spool/salt_test.go

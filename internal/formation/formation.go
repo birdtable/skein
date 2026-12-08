@@ -142,12 +142,6 @@ type Formation struct {
 	// Runs is where the run logs are: the brief's log and NOW line, and the
 	// morning report's E2E verdicts.
 	Runs *Runs `toml:"runs"`
-	// Verdicts are [[verdicts]]: the run-log lines that say a ticket's work
-	// was proven or failed its gate (#276). Unset, the run logs' reader
-	// reads the E2E role's form; verdicts = [] reads none. The project decides
-	// what a verdict looks like: skein only reads it.
-	Verdicts    []VerdictRule `toml:"verdicts"`
-	verdictsSet bool
 	// Superset is where the Superset launcher makes the workspaces, and how
 	// it lays them out.
 	Superset *Superset       `toml:"superset"`
@@ -182,43 +176,6 @@ type Formation struct {
 // Unknown are the keys the file holds that skein does not know, outside
 // the security class: read past, and told as warnings by check (#1780).
 func (f *Formation) Unknown() []keyclass.Unknown { return f.unknown }
-
-// A VerdictRule is one [[verdicts]] entry: Match, a regular expression
-// with a ticket group and, where the form has them, a sha group and an
-// agent group (whose repo a bare #N is in), and the Outcome a line it
-// matches is.
-type VerdictRule struct {
-	Match   string `toml:"match"`
-	Outcome string `toml:"outcome"`
-}
-
-// VerdictOutcomes are the outcomes a verdict rule may name, as the
-// index's outcomes.kind has them.
-var VerdictOutcomes = []string{"proven", "failed_gate"}
-
-// VerdictRules are the project's [[verdicts]], and whether it sets them.
-func (f *Formation) VerdictRules() ([]VerdictRule, bool) {
-	return f.Verdicts, f.verdictsSet
-}
-
-// checkVerdicts is what is wrong with each [[verdicts]] entry.
-func (f *Formation) checkVerdicts() []error {
-	var errs []error
-	for i, v := range f.Verdicts {
-		line := f.line("verdicts[" + strconv.Itoa(i) + "].match")
-		re, err := regexp.Compile(v.Match)
-		switch {
-		case err != nil:
-			errs = append(errs, f.errAt(line, "verdicts %d: match is not a regular expression: %v", i+1, err))
-		case !slices.Contains(re.SubexpNames(), "ticket"):
-			errs = append(errs, f.errAt(line, "verdicts %d: match has no (?P<ticket>...) group, so a line it matches names no ticket", i+1))
-		}
-		if !slices.Contains(VerdictOutcomes, v.Outcome) {
-			errs = append(errs, f.errAt(line, "verdicts %d: outcome %q is not one of %s", i+1, v.Outcome, strings.Join(VerdictOutcomes, ", ")))
-		}
-	}
-	return errs
-}
 
 // Superset is [superset]: Project, the launcher's project the workspaces
 // go in, by its id or its name (without it, the one named as skein's
@@ -627,11 +584,24 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
-	_, f.verdictsSet = f.lines.keys["verdicts"]
+	if row, ok := f.removed("verdicts"); ok {
+		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
+	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
 	return f, nil
+}
+
+// removed is the line of key where the file still sets it, in any form:
+// a key, a table or an array of tables.
+func (f *Formation) removed(key string) (int, bool) {
+	for _, m := range []map[string]int{f.lines.keys, f.lines.headers, f.lines.tables} {
+		if row, ok := m[key]; ok {
+			return row, true
+		}
+	}
+	return 0, false
 }
 
 // readRuntime sets Runtime from the file's runtime: a name, or the [runtime]
@@ -791,7 +761,6 @@ func (f *Formation) checkTop() []error {
 		bad(f.line(strings.Replace(layout.AgentKey, "_", ".", 1)), "%s", why)
 	}
 	errs = append(errs, f.checkPhases()...)
-	errs = append(errs, f.checkVerdicts()...)
 	errs = append(errs, f.checkRepos()...)
 	errs = append(errs, f.checkRecord()...)
 	return errs
