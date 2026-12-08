@@ -2,11 +2,14 @@ package machine
 
 // The machine's memory, cores and boot as go-proc reads them (A-31, #3543):
 // memory.Read and load.Online read the platform's figures, on Linux from
-// /proc and sysfs and on macOS from its sysctls, with no gopsutil and so no
-// purego. What stays skein's is the policy over those figures: the three
-// pressure words, PSI's 10% thresholds, memory in use where the system gives
-// it, and a figure not given left nil and said, never 0 (R5). On Windows,
-// where go-proc reads neither, the figures are gopsutil's (platform_windows.go).
+// /proc and sysfs, on macOS from its sysctls and on Windows from its system
+// calls, with no gopsutil and so no purego. What stays skein's is the policy
+// over those figures: the three pressure words, PSI's 10% thresholds, memory
+// in use where the system gives it, and a figure not given left nil and
+// said, never 0 (R5). Which pressure the kernel gave is read from the
+// reading itself: a level is macOS's, stall figures Linux's. Memory in use is
+// the one figure still decided by the system's name, until go-proc's reading
+// gives it.
 
 import (
 	"runtime"
@@ -35,8 +38,7 @@ func darwinLevel(level int) string {
 	return ""
 }
 
-// darwin is runtime.GOOS on macOS, where the pressure is a kernel level and
-// memory in use is not given.
+// darwin is runtime.GOOS on macOS, where memory in use is not given.
 const darwin = "darwin"
 
 // usedUnread is what Info says of memory in use on macOS, which gives it
@@ -70,7 +72,7 @@ func fill(i *Info, r memory.Reading, err error, goos string) {
 		swap := int64(*r.SwapUsed) //nolint:gosec // bytes of swap fit
 		i.Swap = &swap
 	}
-	i.Pressure = pressureWord(r.Pressure, goos)
+	i.Pressure = pressureWord(r.Pressure)
 	if r.Pressure.Known && i.Pressure == "" {
 		i.Unread = append(i.Unread, "kern.memorystatus_vm_pressure_level: level "+strconv.Itoa(r.Pressure.Level)+" is no level skein knows")
 	}
@@ -90,12 +92,13 @@ func fill(i *Info, r memory.Reading, err error, goos string) {
 }
 
 // pressureWord is the kernel's pressure p as one of Info's three words, ""
-// when the kernel gave none or a level skein does not know.
-func pressureWord(p memory.Pressure, goos string) string {
+// when the kernel gave none or a level skein does not know: macOS gives a
+// level, 1 or more, and Linux stall figures with no level.
+func pressureWord(p memory.Pressure) string {
 	switch {
 	case !p.Known:
 		return ""
-	case goos == darwin:
+	case p.Level != 0:
 		return darwinLevel(p.Level)
 	case p.Full10 > psiStalled:
 		return PressureHigh

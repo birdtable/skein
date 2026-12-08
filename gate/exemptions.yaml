@@ -91,7 +91,7 @@ exemptions:
   - id: os-adapters-machine-memory
     rule: arch.ports.24
     path: internal/adapters/machine/memory.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    reason: "leaves memory in use unread on macOS by the system's name; retired when go-proc's memory reading gives memory in use as each system defines it, as A-31 has it (https://github.com/birdtable/skein/issues/3543)"
     exit: internal/adapters/machine/memory.go
     owner: skein
     expires: "2027-06-30"
@@ -105,22 +105,8 @@ exemptions:
   - id: os-adapters-machine-platform-other
     rule: arch.ports.24
     path: internal/adapters/machine/platform_other.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
+    reason: "reads the kernel's version line from /proc for the WSL check; retired when go-proc reads the running kernel's version on every system, as A-31 has it (https://github.com/birdtable/skein/issues/3543)"
     exit: internal/adapters/machine/platform_other.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-machine-platform-windows
-    rule: arch.ports.24
-    path: internal/adapters/machine/platform_windows.go
-    reason: "names an operating system or imports its package; retired when A-31 reads memory, cores and load from go-proc (https://github.com/birdtable/skein/issues/3543)"
-    exit: internal/adapters/machine/platform_windows.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-machine-platform-windows-test
-    rule: arch.ports.24
-    path: internal/adapters/machine/platform_windows_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/machine/platform_windows_test.go
     owner: skein
     expires: "2027-06-30"
   - id: os-adapters-machine-trusted-test
