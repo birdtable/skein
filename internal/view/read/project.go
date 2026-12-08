@@ -387,6 +387,14 @@ func (p *project) pickCurrent(ag *agent) {
 	}
 }
 
+// heard is whether the hook events may say an agent of the project ran:
+// the rows hold an event of its sessions. With none, or with rows that
+// could not be read, an agent whose transcripts hold nothing never ran: a
+// session that sends a hook event writes a transcript too.
+func (p *project) heard() bool {
+	return p.rows && len(p.hooks) > 0
+}
+
 // viewDrift is the view's side of each question it and status decide
 // apart today (observe.Drift): each is a ticket.
 var viewDrift = observe.Drift{BindingRan: true}
@@ -414,7 +422,7 @@ func (p *project) derive(ag *agent) state.Derived {
 	switch {
 	case ag.listed > 0:
 		in.Transcripts = spec.Yes
-	case ag.filesErr == nil && !p.rows:
+	case ag.filesErr == nil && !p.heard():
 		in.Transcripts = spec.No
 	}
 	if p.w.r.cfg.Untrusted != nil {
@@ -438,7 +446,7 @@ func (p *project) derive(ag *agent) state.Derived {
 		d.Why = "its transcripts could not be read"
 		if ag.filesErr != nil {
 			d.Why += ": " + ag.filesErr.Error()
-		} else if p.rows {
+		} else if p.heard() {
 			d.Why = "its transcripts hold nothing, and whether the hook events say it ran is not read"
 		}
 	}
