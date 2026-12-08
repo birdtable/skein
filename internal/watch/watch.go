@@ -237,7 +237,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
 		if a.Note == dialogOpen {
-			f.Detail = dialogDetail(since)
+			f.Detail = dialogDetail(since) + kindOf(a)
 		}
 		switch {
 		case since != nil:
@@ -387,6 +387,15 @@ func dialogDetail(attn *spec.SpoolEvent) string {
 		return "waiting, hook type " + typ + " (not one skein knows)"
 	}
 	return "the runtime says a dialog is open; the hook's type is unread"
+}
+
+// kindOf is the agent's kind, for the lead told of a dialog: which kind of
+// agent sits at it, said to be unread where the roster gave none.
+func kindOf(a Agent) string {
+	if a.Kind == "" {
+		return "; its kind is unread"
+	}
+	return "; its kind is " + a.Kind
 }
 
 func orNote(s, def string) string {
