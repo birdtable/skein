@@ -27,6 +27,7 @@ type traces struct {
 
 func (t traces) LastUp() (time.Time, error)    { return t.at, t.err }
 func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
+func (traces) Panics() (string, error)         { return "", nil }
 
 // Each way of stopping reads as its own line, from what the service manager
 // says of the unit; an Engine that never was up has no way of stopping; one

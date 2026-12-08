@@ -35,3 +35,30 @@ func TestEngineRestartIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// #4699: [engine] log_keep is how many day files of its log the Engine
+// keeps, a week where unset, and skein check refuses fewer than one.
+//
+// What it costs when this fails: the Engine keeps a count its owner did not
+// set, or none at all.
+func TestEngineLogKeepIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]int{
+		"":                              DefaultEngineLogKeep,
+		"[engine]\nlog_keep = 30\n":     30,
+		"[engine]\nrestart = \"off\"\n": DefaultEngineLogKeep,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if err != nil || c.Engine.LogKeepOr() != want {
+			t.Errorf("%q: %d, %v; want %d", body, c.Engine.LogKeepOr(), err, want)
+		}
+	}
+	if DefaultEngineLogKeep != 7 {
+		t.Errorf("the default keeps %d days, and the docs say 7", DefaultEngineLogKeep)
+	}
+	for _, body := range []string{"[engine]\nlog_keep = 0\n", "[engine]\nlog_keep = -2\n"} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), "engine.log_keep") {
+			t.Errorf("%q: %v, want engine.log_keep refused", body, err)
+		}
+	}
+}

@@ -48,3 +48,51 @@ func TestTraces(t *testing.T) {
 		t.Errorf("tail %q %v", lines, err)
 	}
 }
+
+// #4699: the Engine's log is day files, today's engine.log and the days
+// before it named for the time each was set aside. The tail reads back
+// across them, newest last, until it has its n lines; the panic file is
+// none of them, and is named by Panics only where it holds anything. A
+// tail of today's file alone gives one line here.
+//
+// What it costs when this fails: skein engine log just after midnight
+// shows nothing of the night before, or hides a crash's trace.
+func TestTheLogTailReadsBackAcrossItsDays(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	dir := filepath.Join(state, spec.EngineSocketFolder)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	tr := engineclient.TracesAt(state)
+	for name, body := range map[string]string{
+		"engine-2026-12-06T00-00-00.000-time.log": "the 5th\n",
+		"engine-2026-12-07T00-00-00.000-time.log": "the 6th, early\nthe 6th, late\n",
+		"engine-2026-12-08T00-00-00.000-time.log": "the 7th\n",
+		spec.EngineLogFile:                        "today\n",
+		spec.EnginePanicFile:                      "",
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if lines, err := tr.LogTail(4); !slices.Equal(lines, []string{"the 6th, early", "the 6th, late", "the 7th", "today"}) || err != nil {
+		t.Errorf("tail across the days: %q %v", lines, err)
+	}
+	if lines, err := tr.LogTail(50); len(lines) != 5 || lines[0] != "the 5th" || err != nil {
+		t.Errorf("every day: %q %v", lines, err)
+	}
+	if p, err := tr.Panics(); p != "" || err != nil {
+		t.Errorf("an empty panic file: %q %v, want none", p, err)
+	}
+	panics := filepath.Join(dir, spec.EnginePanicFile)
+	if err := os.WriteFile(panics, []byte("panic: a test\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := tr.Panics(); p != panics || err != nil {
+		t.Errorf("a panic file that holds a trace: %q %v, want %s", p, err, panics)
+	}
+	if lines, err := tr.LogTail(50); slices.Contains(lines, "panic: a test") || err != nil {
+		t.Errorf("the panic file read as a day of the log: %q %v", lines, err)
+	}
+}

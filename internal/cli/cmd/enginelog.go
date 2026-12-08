@@ -30,7 +30,8 @@ func engineLog(ctx context.Context, d paths.Dirs, who string) int {
 	if EngineLogs == nil || EngineTraces == nil || d.State == "" {
 		return ending.As(ending.Failed, ui.Die("this skein can't read the Engine's log: it has no reader of it, or no state folder"))
 	}
-	lines, unread, err := engine.Log(ctx, EngineLogs(d.State), EngineTraces(d.State))
+	traces := EngineTraces(d.State)
+	lines, unread, err := engine.Log(ctx, EngineLogs(d.State), traces)
 	if unread != nil {
 		con.Info("%s", con.Attn("not read: the Engine: "+unread.Error()+"; this is its log's file"))
 	}
@@ -39,6 +40,14 @@ func engineLog(ctx context.Context, d paths.Dirs, who string) int {
 	}
 	for _, l := range lines {
 		con.Log("%s", l)
+	}
+	// What the process printed outside its day log, a panic's trace among
+	// it, is in the file its unit keeps: named where it holds anything.
+	switch panics, err := traces.Panics(); {
+	case err != nil:
+		con.Info("%s", con.Attn("not read: the Engine's panic file: "+err.Error()))
+	case panics != "":
+		con.Info("%s", con.Attn("the Engine printed outside its log, as a crash's trace, in "+panics))
 	}
 	return 0
 }
