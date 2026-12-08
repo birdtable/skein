@@ -1,0 +1,14 @@
+spec.EngineQueue
+contract int
+rows []spec.EngineQueueRow
+rows[].contract int
+rows[].project string
+rows[].seq int64
+rows[].action string
+rows[].agent string
+rows[].work_item string omitempty
+rows[].machine string omitempty
+rows[].not_before time.Time omitzero
+rows[].state string
+rows[].attempts int
+rows[].created_at time.Time
