@@ -128,9 +128,12 @@ func TestTheTmuxStandInAnswersAsTheScriptDid(t *testing.T) {
 		s.want(result{"acme-hub\tacme\thub\n", "", 0}, "list-sessions")
 		s.want(result{}, "has-session", "-t", "=acme-hub")
 		s.want(result{"0 \n", "", 0}, "list-panes", "-t", "=acme-hub:", "-F", "#{pane_dead} #{pane_dead_status}")
-		s.want(result{}, "new-session", "-d", "-s", "skein-probe-1", "--", "true")
+		s.want(result{}, "new-session", "-d", "-s", "skein-probe-1")
+		s.want(result{"0 \n", "", 0}, "list-panes", "-t", "=skein-probe-1:")
+		s.want(result{}, "respawn-pane", "-k", "-t", "=skein-probe-1:", "exit 7")
 		s.want(result{"1 7\n", "", 0}, "list-panes", "-t", "=skein-probe-1:")
-		s.wantWith([]string{"SKEIN_FAKE_TMUX_PROBE=0"}, result{}, "new-session", "-d", "-s", "skein-probe-2", "--", "true")
+		s.want(result{}, "new-session", "-d", "-s", "skein-probe-2")
+		s.wantWith([]string{"SKEIN_FAKE_TMUX_PROBE=0"}, result{}, "respawn-pane", "-k", "-t", "=skein-probe-2:", "exit 7")
 		s.want(result{"1 0\n", "", 0}, "list-panes", "-t", "=skein-probe-2:")
 		s.wantWith([]string{"SKEIN_FAKE_TMUX_FAIL=acme"}, result{"", "fake tmux: told to fail\n", 1}, "has-session", "-t", "=acme-hub")
 		s.want(result{"tmux fake\n", "", 0}, "-V")
@@ -143,7 +146,7 @@ func TestTheTmuxStandInAnswersAsTheScriptDid(t *testing.T) {
 		s.want(result{"", "can't find session\n", 1}, "kill-session", "-t", "=acme-hub")
 		s.want(result{"", "can't find session\n", 1}, "has-session", "-t", "=acme-hub")
 		calls, probes := lines(file(t, filepath.Join(d, "calls.log"))), lines(file(t, filepath.Join(d, "probe.log")))
-		if len(calls) != 16 || len(probes) != 4 || probes[0] != "new-session -d -s skein-probe-1 -- true" {
+		if len(calls) != 16 || len(probes) != 7 || probes[0] != "new-session -d -s skein-probe-1" {
 			t.Errorf("%s: %d calls and probes %q", impl, len(calls), probes)
 		}
 	}
