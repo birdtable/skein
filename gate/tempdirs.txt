@@ -135,7 +135,7 @@
 2 internal/cli/cmd/check_jobs_test.go
 2 internal/cli/cmd/check_park_test.go
 7 internal/cli/cmd/cmd_test.go
-12 internal/cli/cmd/config_test.go
+11 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
 4 internal/cli/cmd/doctor_test.go
@@ -172,7 +172,6 @@
 1 internal/config/drift_test.go
 2 internal/config/fuzz_test.go
 2 internal/config/store_test.go
-4 internal/config/suggest_test.go
 1 internal/domain/guard/guard_test.go
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link

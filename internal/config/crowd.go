@@ -20,11 +20,11 @@ import (
 // counts only what could live elsewhere (movable).
 const MaxLines = 40
 
-// movable are skein.toml's tables of settings: [defaults], which a kind can
-// take over. The rest (the project's keys, its phase and gate, its teams, the
+// movable is skein.toml's one table of settings: [defaults], which a kind
+// can take over. The rest (the project's keys, its phase and gate, its teams, the
 // roster one line an agent) can live nowhere else, so a big correct roster
 // is not a crowded one.
-var movable = []string{"defaults"}
+const movable = "defaults"
 
 // HookCap is what Claude takes from one hook string, additionalContext
 // among them, before it saves the rest to a file Claude is never asked to
@@ -363,13 +363,9 @@ func (t *Tree) chains() [][]layer {
 	return out
 }
 
-// projectSettings is skein.toml's lines of keys in its movable tables.
+// projectSettings is skein.toml's lines of keys in its movable table.
 func (t *Tree) projectSettings() int {
-	by, n := formation.TableLines(t.project.raw), 0
-	for _, m := range movable {
-		n += by[m]
-	}
-	return n
+	return formation.TableLines(t.project.raw)[movable]
 }
 
 // keyCount is the lines of src that hold a key or a table, not a comment or
