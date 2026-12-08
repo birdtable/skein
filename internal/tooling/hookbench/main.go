@@ -67,5 +67,5 @@ func bench(bin string, runs int, emptyHome bool) (Result, error) {
 		defer func() { _ = os.RemoveAll(home) }() //nolint:errcheck // a temporary home left behind costs nothing
 		env = []string{"HOME=" + home, "XDG_CONFIG_HOME=" + home, "XDG_STATE_HOME=" + home, "CLAUDE_CONFIG_DIR=" + home}
 	}
-	return Run(bin, runs, runtime.GOOS, env...) //nolint:forbidigo // arch.ports.24: the peak memory's unit differs by system
+	return Run(bin, runs, env...)
 }

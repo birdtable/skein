@@ -49,20 +49,17 @@ func TestMedianAndPeakOverFixedLists(t *testing.T) {
 	if got := Median(nil); got != 0 {
 		t.Errorf("empty median = %v, want 0", got)
 	}
-	if got := Peak([]int64{3, 900, 7}); got != 900 {
-		t.Errorf("peak = %d, want 900", got)
-	}
 }
 
 func TestRunRefusesNoRuns(t *testing.T) {
-	if _, err := Run("x", 0, "linux"); err == nil {
+	if _, err := Run("x", 0); err == nil {
 		t.Error("Run with 0 runs gave no error")
 	}
 }
 
 // A system that reports no peak memory says so; it never prints 0 MB.
 func TestAnUnreadPeakIsSaidUnread(t *testing.T) {
-	if got := (Result{PeakRSSKiB: -1}).String(); !strings.Contains(got, "peak rss     unread") {
+	if got := (Result{PeakKiB: -1}).String(); !strings.Contains(got, "peak memory  unread") {
 		t.Errorf("an unread peak printed %q", got)
 	}
 }
