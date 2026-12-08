@@ -178,7 +178,6 @@ CREATE TABLE IF NOT EXISTS config_versions (
   first_seen_at INTEGER NOT NULL,
   last_seen_at INTEGER NOT NULL,
   stored_at TEXT,
-  legacy INTEGER NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 ) STRICT;
 CREATE TABLE IF NOT EXISTS content (
@@ -658,7 +657,6 @@ CREATE TABLE IF NOT EXISTS runs (
   tenant TEXT,
   region TEXT,
   disputed INTEGER NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
-  legacy INTEGER NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id),
   FOREIGN KEY (config_version_id) REFERENCES config_versions (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT;

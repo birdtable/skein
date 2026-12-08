@@ -178,9 +178,7 @@
 1 internal/facts/agentdir/agentdir_test.go
 4 internal/facts/binding/binding_test.go
 2 internal/facts/binding/nowait_test.go link
-1 internal/facts/configrecord/legacy/legacy_test.go
 4 internal/facts/configrecord/record_test.go
-3 internal/facts/configrecord/started_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go
 3 internal/facts/inbox/lockfree_test.go
@@ -268,7 +266,6 @@
 1 internal/tooling/acceptance/json_exit_test.go
 4 internal/tooling/acceptance/launchd_test.go
 2 internal/tooling/acceptance/neutral_keys_test.go
-2 internal/tooling/acceptance/noloss/noloss_test.go
 6 internal/tooling/acceptance/noroster_test.go
 1 internal/tooling/acceptance/projects_test.go
 4 internal/tooling/acceptance/prune_test.go
@@ -316,7 +313,6 @@
 1 internal/tooling/repo/hatch_test.go
 1 internal/tooling/repo/killpattern_test.go
 1 internal/tooling/repo/layers_test.go
-8 internal/tooling/repo/legacyfixture_test.go link
 4 internal/tooling/repo/private_test.go
 1 internal/tooling/repo/ratchets_test.go
 5 internal/tooling/repo/release_test.go

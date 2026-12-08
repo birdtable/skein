@@ -165,7 +165,6 @@ CREATE TABLE IF NOT EXISTS config_versions (
   first_seen_at BIGINT NOT NULL,
   last_seen_at BIGINT NOT NULL,
   stored_at TEXT,
-  legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS content (
@@ -620,7 +619,6 @@ CREATE TABLE IF NOT EXISTS runs (
   tenant TEXT,
   region TEXT,
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
-  legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS sends (

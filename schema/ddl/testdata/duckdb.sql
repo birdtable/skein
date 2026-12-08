@@ -165,7 +165,6 @@ CREATE TABLE IF NOT EXISTS config_versions (
   first_seen_at TIMESTAMPTZ NOT NULL,
   last_seen_at TIMESTAMPTZ NOT NULL,
   stored_at VARCHAR,
-  legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS content (
@@ -620,7 +619,6 @@ CREATE TABLE IF NOT EXISTS runs (
   tenant VARCHAR,
   region VARCHAR,
   disputed BOOLEAN DEFAULT false NOT NULL,
-  legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS sends (
