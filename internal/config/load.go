@@ -322,18 +322,7 @@ func (t *Tree) readAgents() []error {
 		l, more := t.settings(m, Agent, s, "", name, blockSkip(m)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(l, m, Agent, s, name)...)
-		own := t.agents[name]
-		if own == nil {
-			own = layer{}
-			t.agents[name] = own
-		}
-		for _, k := range sortedKeys(l) {
-			if old, ok := own[k]; ok {
-				errs = append(errs, fmt.Errorf("%s:%d: %s is set for %s in %s:%d too: keep one, this file", show, l[k].line, k, name, old.file, old.line))
-				continue
-			}
-			own[k] = l[k]
-		}
+		t.agents[name] = l
 	}
 	return errs
 }
