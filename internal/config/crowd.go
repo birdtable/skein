@@ -11,8 +11,6 @@ import (
 	"sort"
 	"strings"
 
-	"github.com/dustin/go-humanize/english"
-
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -23,15 +21,10 @@ import (
 const MaxLines = 40
 
 // movable are skein.toml's tables of settings: [defaults], which a kind can
-// take over, and the [[agent]] and [[kind]] blocks check --suggest splits
-// out. The rest (the project's keys, its phase and gate, its teams, the
+// take over. The rest (the project's keys, its phase and gate, its teams, the
 // roster one line an agent) can live nowhere else, so a big correct roster
 // is not a crowded one.
-var movable = []string{"defaults", "agent", "kind"}
-
-// SplitAt is how many agents with settings in [[agent]] blocks it takes
-// before check suggests the split: a team of three, a lead and two.
-const SplitAt = 3
+var movable = []string{"defaults"}
 
 // HookCap is what Claude takes from one hook string, additionalContext
 // among them, before it saves the rest to a file Claude is never asked to
@@ -116,8 +109,6 @@ func (t *Tree) long() []Warning {
 		}
 		msg := fmt.Sprintf("%d lines of %s, more than %d", n, what, MaxLines)
 		switch {
-		case s == t.project && len(t.legacy) > 0:
-			msg += fmt.Sprintf(": each agent's settings belong in %s/<kind>.toml and %s/<name>.toml; skein check --suggest shows the split", KindsDir, AgentsDir)
 		case s == t.project:
 			msg += fmt.Sprintf(": [defaults] is what every agent takes, and the rest belongs in its kind, %s/<kind>.toml", KindsDir)
 		case s.level == Kind:
@@ -128,12 +119,6 @@ func (t *Tree) long() []Warning {
 			msg += fmt.Sprintf(": what more than one agent shares belongs in its kind, %s/<kind>.toml", KindsDir)
 		}
 		out = append(out, Warning{File: s.show, Msg: msg})
-	}
-	// A small project is left alone: one file is the right size for one or
-	// two agents, and the split pays from a team of three.
-	if len(t.legacy) >= SplitAt && t.projectSettings() <= MaxLines {
-		out = append(out, Warning{File: t.project.show, Msg: fmt.Sprintf("%s set their settings in [[agent]] blocks: skein check --suggest shows them split into %s/ and %s/",
-			english.Plural(len(t.legacy), "agent", "agents"), KindsDir, AgentsDir)})
 	}
 	return out
 }
