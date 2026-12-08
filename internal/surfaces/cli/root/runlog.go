@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -49,10 +50,11 @@ func openJournal(argv []string) *journal {
 	if err != nil {
 		return nil
 	}
-	rec, err := runrecord.Open(d, argv)
+	to, err := spec.WiredRunRecords(d.State)
 	if err != nil {
 		return nil
 	}
+	rec := runrecord.Open(to, argv)
 	onChange = rec.Change
 	return &journal{rec: rec}
 }
@@ -67,7 +69,7 @@ func (j *journal) finish(code int) {
 	onChange = nil
 	word, what := closing()
 	if err := j.rec.Finish(code, word, what); err != nil {
-		ui.Warn("the run log %s was not written whole: %v", j.rec.Path(), err)
+		ui.Warn("this run was not recorded whole: %v", err)
 	}
 }
 

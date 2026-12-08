@@ -90,8 +90,8 @@ func TestStatusReadsTheLedgerUnderItsFolders(t *testing.T) { //nolint:parallelte
 			t.Errorf("hub, started in the ledger under %s and never closed, reads %s (%s), exit %d", own.State, a.State, a.Why, code)
 		}
 	}
-	if _, err := os.Stat(filepath.Join(envDirs(t).State, ledger.FileName)); !errors.Is(err, os.ErrNotExist) {
-		t.Errorf("a ledger was written under the environment's state folder: %v", err)
+	if lines, _, err := ledger.Read(envDirs(t), ""); err != nil || len(lines) != 0 {
+		t.Errorf("a ledger was written under the environment's state folder: %d lines (%v)", len(lines), err)
 	}
 }
 

@@ -55,10 +55,13 @@ doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 CLAUDE_CONFIG_DIR: hel
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 XDG_CONFIG_HOME: held by #3832, #3939, #3949
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 SKEIN_CSWAP_DIR: held by #3832, #3939, #3949
 doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply CLAUDE_CONFIG_DIR: held by #3939, #3945
-doctorindex_test.go TestDoctorSaysTheIndexsLagAndRebuildsItWithApply XDG_STATE_HOME: held by #3939, #3945
-doctorindex_test.go TestAnEmptyRebuildIsARebuild CLAUDE_CONFIG_DIR: held by #3939, #3945
-doctorindex_test.go TestAnEmptyRebuildIsARebuild XDG_STATE_HOME: held by #3939, #3945
+engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment SKEIN_TMUX: a hand-over copies the caller's launcher settings from its own environment, and the test is that the Command carries one set in the caller's shell
+engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment PATH: a hand-over copies the caller's PATH from its own environment, and the test is that the Command carries it
+engineround_test.go TestReleaseGoesThroughTheEngineAsItsCaller SKEIN_AGENT: Release takes its caller from SKEIN_AGENT, as an agent's session sets it, and the test is that the worker is asked under that name
+enginewake_test.go TestAPersonsBackupExportAndVerifyStartTheEngine SKEIN_AGENT: the commands tell an agent from a person by SKEIN_AGENT, and the test is that an agent's run starts no Engine
+enginewake_test.go TestTheHookNeverStartsTheEngine XDG_STATE_HOME: Hook takes no folders and reads its state folder from the environment, as Claude runs it
+enginewake_test.go TestTheHookNeverStartsTheEngine SKEIN_PROJECT: Hook reads its project from the environment, as skein's launch sets it for a session
+enginewake_test.go TestTheHookNeverStartsTheEngine SKEIN_AGENT: Hook reads its agent from the environment, and the test runs it with none and as an agent
 env_test.go TestAFleetsEnvReachesTheSettingsFileAndConfigShowNamesItsFile AWS_PROFILE: held by #3939
 fleet_helpers_test.go newProject CLAUDE_CODE_SESSION_ID: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
 fleet_helpers_test.go newProject k: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
@@ -113,7 +116,6 @@ launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by #3875, #3939, 
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by #3875, #3939, #3949
 launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by #3875, #3939, #3949
 launchd_test.go TestARunningWatchWithAnOldRefusalIsLeftAlone PATH: held by #3875, #3939, #3949
-launchd_test.go TestSetupInstallsTheViewsLaunchdAgentOnLoopback XDG_CONFIG_HOME: held by #3875, #3939, #3949
 menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
 menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
 park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939, #3949
@@ -140,6 +142,7 @@ report_test.go idleLeadFleet CLAUDE_CONFIG_DIR: held by #3822, #3832, #3935, #39
 report_test.go idleLeadFleet XDG_DATA_HOME: held by #3822, #3832, #3935, #3949
 report_test.go idleLeadFleet XDG_STATE_HOME: held by #3822, #3832, #3935, #3949
 report_test.go idleLeadFleet XDG_CONFIG_HOME: held by #3822, #3832, #3935, #3949
+restore_test.go TestRestorePlansThenAsksTheEngine SKEIN_AGENT: restore tells an agent from a person by SKEIN_AGENT, and the test is that an agent's --apply is refused
 rosterlag_test.go TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn XDG_STATE_HOME: held by #3875, #3913
 runs_test.go TestCheckAndConfigShowSayWhereTheRunLogsAre XDG_CONFIG_HOME: held by #3875, #3920
 screens_test.go acme FAKE_CLAUDE_MODE: held by #3939

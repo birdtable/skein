@@ -8,13 +8,17 @@
 // the contract version it speaks, owns the fleets it is told to own, each
 // with its database open and a worker of its own, the skein beside it as
 // `skein engine worker --apply --fleet <roster>`, and lets them go, says
-// which it owns, and stops cleanly on Ctrl+C or SIGTERM, every worker
+// which it owns, serves Skein Web, the page, through the same skein as
+// `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
 // are kept in the engine folder's fleets.json, so a new process owns them
-// again. When its own program or the skein beside it is replaced, as an
-// upgrade does, it ends so, not 0, and its login unit starts the new one,
-// whose workers run the new skein. Its databases are
-// DuckDB's, so a build without cgo refuses to start. A release carries it beside skein, built with cgo on each system's
+// again. A hook puts its events to it, all but those only the hook's own
+// process answers, and it answers them for a fleet that has a database or is
+// set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
+// replaced, as an upgrade does, it ends so, not 0, and its login unit starts
+// the new one, whose workers run the new skein. Its databases are DuckDB's,
+// so a build without cgo refuses to start. A release carries it beside skein,
+// built with cgo on each system's
 // own runner (task release-engine); nothing stamps it with the release's
 // version.
 package main
@@ -26,24 +30,29 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"time"
 
 	look "github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	dredact "github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/host/worker"
-	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	kredact "github.com/birdtable/skein/internal/kernel/redact"
 	skeinui "github.com/birdtable/skein/internal/surfaces/cli/ui"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 )
 
 // name is the program's name, as a person types it.
@@ -57,10 +66,6 @@ const busy = 3
 // skein its workers run, was replaced: not 0, since its login unit starts
 // it again only after a failure, and not 1, since nothing failed.
 func replaced() int { return ending.Code(ending.NotReady) }
-
-// errReplaced is the cause of an engine's end when its program, or the
-// skein its workers run, was replaced.
-var errReplaced = errors.New("a program it runs was replaced")
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
@@ -128,22 +133,35 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		}
 	}
 	go whenReplaced(ctx, runs, end)
+	machine := spool.LocalMachine()
+	useInbox(machine)
 	c := process.Config{
 		Lock:      filepath.Join(d.State, process.LockName),
 		Folder:    door.Dir(sockets),
+		Beat:      door.Dir(d.State),
 		Record:    func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) { say("listening at %s", addr) },
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
-		Workers:   workers(d, skein, os.Environ(), say),
+		Traces:    engineclient.TracesAt(d.State),
+		Workers:   workers(d, skein, withoutUnit(os.Environ()), say),
+		Web:       web(d, skein, withoutUnit(os.Environ()), say),
+		StartedBy: startedBy(getenv),
 		Say:       say,
 		Schedule:  backupSchedule(d),
-		Machine:   spool.LocalMachine(),
-		State:     d.State,
-		Inbox:     inbox.Port{},
+		Decide:    decide(getenv, skein),
+		Down:      ledger.DownLine,
+		Registered: func(fleet string) (bool, error) {
+			_, ok, err := registry.Lookup(d, fleet)
+			return ok, err
+		},
+		Machine: machine,
+		State:   d.State,
+		Inbox:   hostInbox(machine),
+		TakeIn:  func(put func(spec.SpoolEvent) error) error { return unsent.TakeIn(d.State, put) },
 	}
 	err = process.Run(ctx, c)
-	if why := context.Cause(ctx); errors.Is(why, errReplaced) {
+	if why := context.Cause(ctx); errors.Is(why, spec.ErrEngineReplaced) {
 		say("%v: it ends, and its login unit starts the new one", why)
 		return replaced()
 	}
@@ -159,7 +177,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	return 0
 }
 
-// whenReplaced ends ctx, with errReplaced naming how, once one of runs is
+// whenReplaced ends ctx, with spec.ErrEngineReplaced naming how, once one of runs is
 // another file than the one read as the engine started, read at each
 // matching of the workers to the fleets.
 func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.CancelCauseFunc) {
@@ -173,9 +191,24 @@ func whenReplaced(ctx context.Context, runs []osmachine.Started, end context.Can
 		}
 		for _, r := range runs {
 			if why := r.Changed(); why != "" {
-				end(fmt.Errorf("%w: %s", errReplaced, why))
+				end(fmt.Errorf("%w: %s", spec.ErrEngineReplaced, why))
 				return
 			}
 		}
 	}
+}
+
+// startedBy is who started this engine: its login unit where the unit's
+// variable is set, a person otherwise.
+func startedBy(getenv func(string) string) string {
+	if getenv(spec.EngineServiceEnv) != "" {
+		return spec.EngineStartedByService
+	}
+	return spec.EngineStartedByHand
+}
+
+// withoutUnit is environ without the unit's variable, so an engine run by
+// hand from something a worker started is not taken for the unit's.
+func withoutUnit(environ []string) []string {
+	return slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") })
 }

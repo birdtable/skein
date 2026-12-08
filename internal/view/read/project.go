@@ -7,6 +7,7 @@ package read
 import (
 	"errors"
 	"fmt"
+	"io/fs"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -16,7 +17,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
@@ -25,7 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/index"
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -77,7 +77,7 @@ type agent struct {
 	a       formation.Agent
 	dir     string
 	dirErr  error
-	binding *bound.Binding
+	binding *spec.Binding
 	bindErr error
 	records []spec.SessionRead
 	rec     *spec.SessionRead // the one matched record, nil for none or several
@@ -101,7 +101,6 @@ type agent struct {
 // the home and capacity show none of it, and leave it out.
 func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
-	w.r.feedRunLogs(f)
 	p.spoolFrom, p.spool = w.r.spool(f.Project)
 	p.ledger, _, p.ledgerErr = ledger.Read(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
@@ -119,7 +118,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.byName[a.Name] = ag
 		members = append(members, observe.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := observe.Candidates(bound.Read, w.r.dirs(), f.Project, members)
+	cands, unbound := observe.Candidates(observe.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {
@@ -317,9 +316,14 @@ func (p *project) plan(ag *agent) []job {
 	}
 	dirs := p.w.agentDirs(ag.dir, ag.binding)
 	mains, subs, err := transcripts(dirs)
+	for _, f := range mains {
+		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), p.f.Project, ag.a.Name)
+	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
-		sweep(fileIDs(mains, subs), dirs)
+		if ids, whole := fileIDs(mains, subs); whole {
+			sweep(ids, dirs)
+		}
 		end()
 	}
 	mains = slices.DeleteFunc(mains, func(f tfile) bool { return p.others[strings.TrimSuffix(filepath.Base(f.path), ".jsonl")] })
@@ -575,15 +579,32 @@ func refBase(name string) (string, bool) {
 	return base, true
 }
 
-// fileIDs are the files' keys in the index, from their listing's info.
-func fileIDs(lists ...[]tfile) []index.FileID {
-	var out []index.FileID
+// fileIDs are the files' keys in the store, as go-files reads each one's
+// device and inode, and whether every file there was read: one gone since
+// its listing is left out, and one that will not open for any other reason
+// makes the list not whole, so nothing is swept on it, since a file not
+// read is not a file gone.
+func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
+	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, f := range l {
-			if id, err := index.Stat(f.info); err == nil {
+			id, err := fileID(f)
+			switch {
+			case err == nil:
 				out = append(out, id)
+			case !errors.Is(err, fs.ErrNotExist):
+				return nil, false
 			}
 		}
 	}
-	return out
+	return out, true
+}
+
+// fileID is f's key as the wired transcript reader reads it.
+func fileID(f tfile) (transcriptfact.FileID, error) {
+	rd, err := spec.WiredTranscripts()
+	if err != nil {
+		return transcriptfact.FileID{}, err
+	}
+	return rd.FileID(f.path)
 }

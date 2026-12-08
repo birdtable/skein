@@ -25,7 +25,9 @@ import (
 // launchd start nothing (R1), and up --apply has launchd kickstart it and
 // says so in one line before its round; stopped again, the hook's events in
 // an agent's session call launchd not once. down --apply, the last fleet gone,
-// boots the Engine out and takes the plist away.
+// takes tidy off the Engine's list, so doctor says again that it is not
+// handed over, and leaves the Engine loaded and its plist, which every
+// fleet shares.
 //
 // What it costs when this fails: after a reboot no watch comes back, and
 // nothing wakes or restarts an agent until a person starts one by hand; or
@@ -36,8 +38,8 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	dir, env, run := fleetMachine(t)
-	engineBesideSkein(t)
+	dir, env, run := unkeptFleetMachine(t)
+	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
@@ -105,15 +107,23 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 	if calls := strings.TrimPrefix(since(), before); calls != "" {
 		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
+	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
+	upped, _ := os.ReadFile(launchctl)
 	if r := run("down", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "watch is down") {
 		t.Fatalf("down --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := os.Stat(plist); err == nil {
-		t.Error("down left the plist to load at login")
+	if _, err := os.Stat(plist); err != nil {
+		t.Errorf("down took the Engine's plist, which every fleet shares: %v", err)
 	}
-	b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log"))
-	if !strings.Contains(string(b), "bootstrap gui/") || !strings.Contains(string(b), "bootout gui/") {
-		t.Errorf("launchctl calls:\n%s", b)
+	b, _ := os.ReadFile(launchctl)
+	if since := strings.TrimPrefix(string(b), string(upped)); !strings.Contains(string(upped), "bootstrap gui/") || strings.Contains(since, "bootout") {
+		t.Errorf("launchctl calls, the Engine loaded by up and not booted out by down:\n%s", b)
+	}
+	if listed, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "fleets.json")); err != nil || strings.Contains(string(listed), `"tidy": {`) {
+		t.Errorf("down left tidy on the Engine's list: %v\n%s", err, listed)
+	}
+	if r := run("doctor"); !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
+		t.Errorf("doctor after down: exit %d:\n%s", r.Code, r.Out())
 	}
 }
 
@@ -152,11 +162,12 @@ func TestALaunchdWatchStartsAPrivateTmuxFleetsAgents(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	dir, env, run := fleetMachine(t)
-	engineBesideSkein(t)
+	dir, env, run := unkeptFleetMachine(t)
+	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	root := filepath.Dir(env["SKEIN_FAKE_LAUNCHCTL_DIR"]) // every folder of this test's
-	env["XDG_STATE_HOME"] = testkit.ShortDir(t)           // the Engine's socket is in it, held to a socket path's length
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t)           // the Engine records its socket there
+	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t)          // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -266,8 +277,8 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	if goruntime.GOOS != "darwin" {
 		t.Skip("launchd is macOS's")
 	}
-	_, env, run := fleetMachine(t)
-	engineBesideSkein(t)
+	_, env, run := unkeptFleetMachine(t)
+	engineBesideSkein(t, env)
 	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = t.TempDir()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())

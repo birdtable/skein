@@ -5,14 +5,21 @@
 package acceptance
 
 import (
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // acme is the fixture roster, by its absolute path, since each run is in a
@@ -27,7 +34,7 @@ func acme(t *testing.T) string {
 }
 
 // Each command's exit code, after sysexits (D15), and the words a script or a
-// person reads first.
+// person reads first. plan reads the ledger, so its case has an Engine.
 //
 // What it costs when this fails: a refusal exits 0 and a script carries on, a
 // typo runs something, or help fails before anything is set up.
@@ -46,7 +53,6 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"start", "builder"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"up", "--apply"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"start", "builder", "--file", acme(t)}, ending.Code(ending.Usage), "acme declares no agent called builder"},
-		{[]string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued"}, // superset holds nothing it never started (B-225)
 		{[]string{"up", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
@@ -63,12 +69,19 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"view", "--addr", "0.0.0.0:7420", "--file", acme(t)}, ending.Code(ending.Usage), "loopback only"},
 		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release (B-586)
 	}
-	for _, c := range cases {
-		r := clitest.Run(t, nil, c.args...)
-		if r.Code != c.code || !strings.Contains(r.Out(), c.says) {
-			t.Errorf("skein %s: exit %d, want %d and %q:\n%s", strings.Join(c.args, " "), r.Code, c.code, c.says, r.Out())
+	check := func(env map[string]string, args []string, code int, says string) {
+		r := clitest.Run(t, env, args...)
+		if r.Code != code || !strings.Contains(r.Out(), says) {
+			t.Errorf("skein %s: exit %d, want %d and %q:\n%s", strings.Join(args, " "), r.Code, code, says, r.Out())
 		}
 	}
+	for _, c := range cases {
+		check(nil, c.args, c.code, c.says)
+	}
+	env := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), env)
+	// superset holds nothing it never started (B-225)
+	check(env, []string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued")
 }
 
 // Off a terminal nothing is painted, and what a program reads is only what it
@@ -155,7 +168,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if err := json.Unmarshal([]byte(r.Stdout), &out); r.Code != 0 || r.Stderr != "" || err != nil || out.H.Event != "SessionStart" ||
 		!strings.Contains(out.H.Context, "you are          hub, orchestrator on core") ||
 		!strings.Contains(out.H.Context, "responsible for  Delivery: tickets in") || len(out.H.Watch) != 2 ||
-		!strings.HasSuffix(out.H.Watch[0], "inbox.jsonl") || !strings.HasSuffix(out.H.Watch[1], "standdown") {
+		!strings.HasSuffix(out.H.Watch[0], "/wake") || !strings.HasSuffix(out.H.Watch[1], "standdown") {
 		t.Errorf("exit %d (%v):\nstdout %q\nstderr %q", r.Code, err, r.Stdout, r.Stderr)
 	}
 	if strings.Count(r.Stdout, "\n") != 1 {
@@ -175,7 +188,9 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 // output, or a broken phase lets a push through.
 func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	t.Parallel()
-	state, fleet := t.TempDir(), t.TempDir()
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	state, fleet := engine["XDG_STATE_HOME"], t.TempDir()
 	roster := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n" +
 		"[states.night]\nunattended = true\nask = [\"hub\"]\n[rules.irreversible]\ntags = [\"bash:git push *\"]\n" +
 		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"hub\" }\n"
@@ -187,7 +202,17 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": t.TempDir(), "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
+		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
+	// acme's database is opened here, by a first row, so a guard's row has not
+	// that to wait for; the report reads the refusals from the Engine
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	defer cancel()
+	opened := spool.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: spool.Version}
+	opened.ID = spool.NewID(opened.TS)
+	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
+		t.Fatalf("a first row: %v", err)
+	}
 	push := `{"tool_name":"Bash","cwd":"/nowhere","tool_input":{"command":"git push origin main"}}`
 	r := clitest.RunStdin(t, t.TempDir(), env, push, "hook", "claude", "PreToolUse", "gate")
 	if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "the phase could not be read") || strings.Count(r.Stdout, "\n") != 1 {

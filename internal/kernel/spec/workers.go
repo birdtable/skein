@@ -9,17 +9,20 @@ import (
 // A Fleet is one project the Engine runs a worker for: its name, its
 // skein.toml by its full path, and the environment its worker runs with,
 // over the Engine's own: what the up that handed it over had, as a watch's
-// own unit carried it before the Engine.
+// own unit carried it before the Engine. OnCall is a fleet the Engine does
+// not own, whose worker answers its Commands alone, makes no round, and
+// ends once none waits.
 type Fleet struct {
-	Name string
-	File string
-	Env  map[string]string
+	Name   string
+	File   string
+	Env    map[string]string
+	OnCall bool
 }
 
-// Same is whether f and g are one fleet, as listed: name, file and
-// environment.
+// Same is whether f and g are one fleet, as listed: name, file,
+// environment, and whether on call.
 func (f Fleet) Same(g Fleet) bool {
-	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env)
+	return f.Name == g.Name && f.File == g.File && maps.Equal(f.Env, g.Env) && f.OnCall == g.OnCall
 }
 
 // A FleetList is the fleets the Engine was handed: up --apply --watch hands
@@ -62,4 +65,8 @@ type Engine struct {
 	List func(state string) FleetList
 	// Host is the Host's loop, which a fleet's worker hands its actions to.
 	Host HostLoop
+	// Hold keeps the starts the Host holds, as a worker's rounds leave them.
+	Hold HostHolder
+	// Room keeps what a fleet's agents hold of this machine.
+	Room RoomKeeper
 }

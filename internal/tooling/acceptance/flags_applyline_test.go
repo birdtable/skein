@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"bufio"
 	"io/fs"
 	"maps"
 	"os"
@@ -11,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -60,10 +60,10 @@ func (m lineMachine) run(t *testing.T, args ...string) clitest.Result {
 }
 
 // effect is what a run left: every file under the roster's folder, and how
-// many lines the ledgers under the state folder hold.
+// many lines the ledger holds.
 func (m lineMachine) effect(t *testing.T) (map[string]string, int) {
 	t.Helper()
-	files, lines := map[string]string{}, 0
+	files := map[string]string{}
 	err := filepath.WalkDir(m.root, func(p string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() {
 			return err
@@ -75,15 +75,7 @@ func (m lineMachine) effect(t *testing.T) (map[string]string, int) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	filepath.WalkDir(m.env["XDG_STATE_HOME"], func(p string, d fs.DirEntry, err error) error {
-		if f, e := os.Open(p); err == nil && !d.IsDir() && d.Name() == "runs.jsonl" && e == nil {
-			defer f.Close()
-			for s := bufio.NewScanner(f); s.Scan(); lines++ {
-			}
-		}
-		return nil
-	})
-	return files, lines
+	return files, len(lines(enginetest.Ledger(t, m.env, "tidy")))
 }
 
 // shellWords reads a line as a shell does for the words skein prints: bare

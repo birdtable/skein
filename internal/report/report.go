@@ -15,9 +15,7 @@ import (
 
 	"github.com/dustin/go-humanize/english"
 
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/watch"
 )
@@ -72,10 +70,8 @@ type Inputs struct {
 	Project    string
 	Since, Now time.Time
 	Agents     []Agent
-	Events     spool.Read
+	Events     spec.SpoolRead
 	EventsErr  string
-	// Runs are runs.jsonl's lines in the span, as text.
-	Runs []string
 	// Logs are the run logs read, by path; LogsErr why some were not, a
 	// line a place.
 	Logs     map[string]string
@@ -248,12 +244,12 @@ func (r *Report) needs(in Inputs) {
 	add := func(agent, kind, what string) {
 		r.NeedsYou = append(r.NeedsYou, Need{Agent: agent, Kind: kind, What: what, Minutes: Minutes[kind]})
 	}
-	// Only what a person can do now (state.NeedOf), the view's rule: a
+	// Only what a person can do now (contract.NeedOf), the view's rule: a
 	// stall, a crash, a failed or waiting E2E and an old config each have
 	// their own section.
 	waits := map[string]bool{}
 	for _, a := range in.Agents {
-		if _, ok := state.NeedOf(a.State, a.Note); ok {
+		if _, ok := contract.NeedOf(a.State, a.Note); ok {
 			waits[a.Name] = true
 		}
 	}
@@ -376,7 +372,7 @@ func (r *Report) failures(in Inputs) {
 		r.Failures = append(r.Failures, Item{At: v.At, Agent: v.Agent, What: fmt.Sprintf("%s (%d min)", what, Minutes["failed E2E"])})
 	}
 	for _, e := range in.Events.Events {
-		if e.Kind == spool.TurnError {
+		if e.Kind == spec.SpoolTurnError {
 			r.Failures = append(r.Failures, Item{At: e.TS, Agent: e.Agent, What: "a turn failed: " + orDash(e.Str("error"))})
 		}
 	}
@@ -400,7 +396,7 @@ func (r *Report) stallNotices(in Inputs) {
 	seen := map[string]bool{}
 	for _, e := range in.Events.Events {
 		to := e.Str("to")
-		if e.Kind != spool.Notified || e.Str("finding") != watch.Stalled || !lead[to] {
+		if e.Kind != spec.SpoolNotified || e.Str("finding") != watch.Stalled || !lead[to] {
 			continue
 		}
 		key := e.Agent + "\x00" + to + "\x00" + e.Str("since")
@@ -416,7 +412,7 @@ func (r *Report) stallNotices(in Inputs) {
 		}
 		c.Notices++
 		for _, m := range in.Events.Events {
-			if m.Kind != spool.MessageSent || m.Agent != to || !m.TS.After(e.TS) || firstWord(m.Str("to")) != e.Agent {
+			if m.Kind != spec.SpoolMessageSent || m.Agent != to || !m.TS.After(e.TS) || firstWord(m.Str("to")) != e.Agent {
 				continue
 			}
 			c.Answered++
@@ -449,7 +445,7 @@ func (r *Report) stalls(in Inputs) {
 	r.stallNotices(in)
 	seen := map[string]bool{}
 	for _, e := range in.Events.Events {
-		if e.Kind != spool.Notified {
+		if e.Kind != spec.SpoolNotified {
 			continue
 		}
 		key := e.Agent + e.Str("finding") + e.Str("since")
@@ -477,7 +473,7 @@ func (r *Report) refusals(in Inputs) {
 	by := map[string]*Refusal{}
 	var order []string
 	for _, e := range in.Events.Events {
-		if e.Kind != spool.GuardDecision || e.Str("decision") != "deny" {
+		if e.Kind != spec.SpoolGuardDecision || e.Str("decision") != "deny" {
 			continue
 		}
 		k := e.Str("guard") + "|" + e.Agent
@@ -494,15 +490,11 @@ func (r *Report) refusals(in Inputs) {
 	}
 }
 
-// restartLine is runs.jsonl's restart. Nothing writes one, so every
-// restart it reads comes from the spool's session.start.
-var restartLine = regexp.MustCompile(`restarted ([a-z][a-z0-9-]{0,39}): config ([0-9a-f]{7,12}) → ([0-9a-f]{7,12})`)
-
 func (r *Report) restarts(in Inputs) {
 	last := map[string]string{}
 	started := map[string]bool{}
 	for _, e := range in.Events.Events {
-		if e.Kind != spool.SessionStart || e.Agent == "" {
+		if e.Kind != spec.SpoolSessionStart || e.Agent == "" {
 			continue
 		}
 		src := e.Str("source")
@@ -519,16 +511,6 @@ func (r *Report) restarts(in Inputs) {
 		}
 		started[e.Agent], last[e.Agent] = true, cfg
 	}
-	for _, l := range in.Runs {
-		if m := restartLine.FindStringSubmatch(l); m != nil {
-			dup := slices.ContainsFunc(r.Restarts, func(x Restart) bool {
-				return x.Agent == m[1] && strings.HasPrefix(x.From, m[2]) && strings.HasPrefix(x.To, m[3])
-			})
-			if !dup {
-				r.Restarts = append(r.Restarts, Restart{Agent: m[1], Source: "runs.jsonl", From: m[2], To: m[3]})
-			}
-		}
-	}
 }
 
 func (r *Report) roles(in Inputs) {
@@ -537,7 +519,7 @@ func (r *Report) roles(in Inputs) {
 	peak := map[string]int64{}
 	sampled := map[string]bool{}
 	for _, e := range in.Events.Events {
-		if e.Kind != spool.Sample {
+		if e.Kind != spec.SpoolSample {
 			continue
 		}
 		if n, ok := e.Data["footprint"].(float64); ok {
@@ -586,13 +568,13 @@ func (r *Report) queue(in Inputs) {
 	open := map[string]int{}
 	for _, e := range in.Events.Events {
 		switch e.Kind {
-		case spool.QueueHeld:
+		case spec.SpoolQueueHeld:
 			if _, ok := open[e.Agent]; ok {
 				continue
 			}
 			open[e.Agent] = len(r.QueueWaits)
 			r.QueueWaits = append(r.QueueWaits, Wait{Agent: e.Agent, Held: e.TS, Why: e.Str("why")})
-		case spool.QueueAdmitted:
+		case spec.SpoolQueueAdmitted:
 			if i, ok := open[e.Agent]; ok {
 				at := e.TS
 				r.QueueWaits[i].Admitted = &at

@@ -17,7 +17,7 @@ type hosted struct {
 	*Fleets
 	machine string
 	state   string
-	inbox   spec.Inbox
+	inbox   func(held spec.InboxRows) spec.Inbox
 	now     func() time.Time
 }
 
@@ -25,7 +25,8 @@ var _ door.Deliverer = hosted{}
 
 // Deliver is door.Deliverer's: m, for an agent of the owned fleet project,
 // delivered on this machine by the Host (engine/host/deliver), its row and
-// any retry written through the fleet's one writer.
+// any retry written through the fleet's one writer, and a message for an
+// agent on another machine held in the fleet's outbox until the link is back.
 func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage) (spec.HostMessage, error) {
 	db, err := h.Rows(project)
 	if err != nil {
@@ -38,7 +39,9 @@ func (h hosted) Deliver(ctx context.Context, project string, m spec.HostMessage)
 	if !ok {
 		return m, fmt.Errorf("%s's database keeps no messages or Host's timers, so it takes no message", project)
 	}
-	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox, Messages: rows, Timers: rows, Now: h.now,
+	held, _ := db.(spec.InboxRows) //nolint:errcheck // a database with no inbox: its notes are refused by the inbox, by name
+	out, _ := db.(spec.Outbox)     //nolint:errcheck // a database with no outbox refuses another machine's message: spec.ErrNoOutbox
+	d := deliver.Deliverer{Project: project, Machine: h.machine, State: h.state, Inbox: h.inbox(held), Messages: rows, Timers: rows, Outbox: out, Now: h.now,
 		Agents: func(ctx context.Context) ([]spec.AgentState, error) { return rows.AgentStates(ctx, project) }}
 	return d.Deliver(ctx, m)
 }

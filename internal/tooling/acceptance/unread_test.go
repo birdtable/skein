@@ -3,11 +3,13 @@ package acceptance
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -15,7 +17,9 @@ import (
 // hub is declared, cap 3, both folders ready.
 func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
+	env["SKEIN_SEND_WAIT"] = "0" // no hook here takes a note, and the worker reads this from its Engine
+	enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -70,9 +74,12 @@ func TestAnUnreadSessionListStartsNothing(t *testing.T) {
 			nothingStarts(t, env, run)
 		})
 	}
-	b, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if !strings.Contains(string(b), `"agent":"hub","action":"refused","reason":"claude's session list is unread`) {
-		t.Errorf("up --apply's refusal is not in runs.jsonl:\n%s", b)
+	b := enginetest.Ledger(t, env, "tidy")
+	refused := func(l string) bool {
+		return strings.Contains(l, `"action":"refused","agent":"hub"`) && strings.Contains(l, `"reason":"claude's session list is unread`)
+	}
+	if !slices.ContainsFunc(lines(b), refused) {
+		t.Errorf("up --apply's refusal is not in the ledger:\n%s", b)
 	}
 }
 

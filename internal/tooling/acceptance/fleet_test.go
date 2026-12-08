@@ -14,7 +14,9 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -22,7 +24,22 @@ import (
 // launcher, which plays an idle Claude session for every start.
 func fleetMachine(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
-	dir, env, _ := grown(t)
+	dir, env, run := unkeptFleetMachine(t)
+	enginetest.Start(t, dir, env) // after the fake tmux, which its worker reads too
+	return dir, env, run
+}
+
+// unkeptFleetMachine is fleetMachine with no Engine, for a case that starts
+// its own or holds what skein does without one.
+func unkeptFleetMachine(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
+	dir, env, _ := ungrown(t)
+	return withTmux(t, dir, env)
+}
+
+// withTmux puts the fake tmux on the machine at dir and env.
+func withTmux(t *testing.T, dir string, env map[string]string) (string, map[string]string, func(args ...string) clitest.Result) {
+	t.Helper()
 	tmux := standin.Place(t, t.TempDir(), "tmux")
 	env["SKEIN_TMUX"] = tmux
 	env["SKEIN_FAKE_TMUX_DIR"] = t.TempDir()
@@ -164,10 +181,11 @@ func growWhileItRuns(t *testing.T, dir string, env map[string]string, run func(a
 	if strings.Contains(string(roster), "e2e =") {
 		t.Errorf("e2e is still in the roster:\n%s", roster)
 	}
-	runs, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	for _, want := range []string{`"action":"started","project":"tidy","agent":"builder"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
-		if !strings.Contains(strings.ReplaceAll(string(runs), `"schema":1,`, ""), strings.TrimPrefix(want, `"action":"started",`)) {
-			t.Errorf("runs.jsonl lacks %s", want)
+	runs := enginetest.Ledger(t, env, "tidy")
+	// the Engine sends a line's members in the order of their names
+	for _, want := range []string{`"action":"started","agent":"builder"`, `"refused stop"`, `"closed: stood down clean"`, `"action":"resumed"`} {
+		if !strings.Contains(runs, want) {
+			t.Errorf("the ledger lacks %s:\n%s", want, runs)
 		}
 	}
 }
@@ -223,6 +241,13 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	if r := first.Wait(); r.Code != 137 {
 		t.Errorf("first: exit %d:\n%s", r.Code, r.Out())
 	}
+	// skein-engine answers a hook only for a fleet set up on this machine
+	acme := isolate.TempDir(t)
+	for _, args := range [][]string{{"init", "--project", "acme", "--repo", "me/acme", "--apply"}, {"setup", "--apply"}} {
+		if r := clitest.RunIn(t, acme, env, args...); r.Code != 0 {
+			t.Fatalf("%s: exit %d:\n%s", args[0], r.Code, r.Out())
+		}
+	}
 	in := `{"hook_event_name": "PreToolUse", "tool_name": "Bash", "tool_input": {"command": "npm test"}}`
 	if r := clitest.RunStdin(t, t.TempDir(), env, in, "hook", "claude", "PreToolUse"); r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, "job heavy-test -- npm test") {
 		t.Errorf("hook: exit %d:\n%s", r.Code, r.Out())
@@ -241,7 +266,7 @@ func fileHas(p string) bool {
 // tree holding a file not committed. The dry run names it and asks nothing;
 // --apply asks all three at once, closes the two that are clean, the e2e
 // before the lead it reports to, and refuses the builder with what is
-// unsaved, refused, in one summary; each step is in runs.jsonl.
+// unsaved, refused, in one summary; each step is in the ledger.
 //
 // What it costs when this fails: standing the fleet down is a loop of stop
 // NAME a person types, one stand-down of minutes after another, or a lead
@@ -291,12 +316,12 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 	if e2e < 0 || lead < e2e || strings.Contains(c, "kill-session -t =tidy_builder") {
 		t.Errorf("the closes, e2e then lead, builder left:\n%s", c)
 	}
-	log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl"))
-	if n := strings.Count(string(log), `"standdown requested"`); n != 3 || strings.LastIndex(string(log), `"standdown requested"`) > strings.Index(string(log), `"closed"`) {
-		t.Errorf("%d requests in runs.jsonl, each before any close:\n%s", n, log)
+	log := enginetest.Ledger(t, env, "tidy")
+	if n := strings.Count(log, `"standdown requested"`); n != 3 || strings.LastIndex(log, `"standdown requested"`) > strings.Index(log, `"closed"`) {
+		t.Errorf("%d requests in the ledger, each before any close:\n%s", n, log)
 	}
-	if n := strings.Count(string(log), `"closed: stood down clean"`); n != 2 || !strings.Contains(string(log), `"refused stop: 1 changed path not committed"`) {
-		t.Errorf("the closes in runs.jsonl:\n%s", log)
+	if n := strings.Count(log, `"closed: stood down clean"`); n != 2 || !strings.Contains(log, `"refused stop: 1 changed path not committed"`) {
+		t.Errorf("the closes in the ledger:\n%s", log)
 	}
 
 	_ = os.Remove(filepath.Join(agents, "builder", "wip.txt"))
@@ -310,7 +335,10 @@ func TestStopAllStandsTheFleetDownLeavesFirst(t *testing.T) {
 // its runner, the fake's calls so far, and the agents' folder.
 func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result, func() string, string) {
 	t.Helper()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
+	fake := standin.Place(t, t.TempDir(), "superset")
+	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
+	enginetest.Start(t, dir, env) // after the fake Superset, which its worker reads too
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -324,8 +352,6 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 	if err := os.WriteFile(roster, []byte(strings.Replace(string(b), `launcher = "tmux"`, `launcher = "superset"`, 1)), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	fake := standin.Place(t, t.TempDir(), "superset")
-	env["SKEIN_SUPERSET"], env["SKEIN_FAKE_SUPERSET_DIR"] = fake, t.TempDir()
 	ss := func() string {
 		b, _ := os.ReadFile(filepath.Join(env["SKEIN_FAKE_SUPERSET_DIR"], "calls.log"))
 		return string(b)

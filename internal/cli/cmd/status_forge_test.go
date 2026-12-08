@@ -3,16 +3,13 @@ package cmd
 import (
 	"bytes"
 	"context"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/forgecalls"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -37,6 +34,39 @@ func (l *loopingCLI) Run(context.Context, []string) (int, error) {
 	return 0, nil
 }
 
+// forgeRecord is the events the shim writes, read back as the Engine's rows
+// of them are.
+type forgeRecord struct{ events []spec.SpoolEvent }
+
+func (r *forgeRecord) add(_ context.Context, _ paths.Dirs, e spec.SpoolEvent) error {
+	if e.TS.IsZero() {
+		e.TS = time.Now()
+	}
+	r.events = append(r.events, e)
+	return nil
+}
+
+func (r *forgeRecord) OfKind(project, _ string, _, _ time.Time) (spec.SpoolRead, error) {
+	var out spec.SpoolRead
+	for _, e := range r.events {
+		if e.Project == project {
+			out.Events = append(out.Events, e)
+		}
+	}
+	return out, nil
+}
+
+// decisions is how many guard.decision events of project's builder-2 r holds.
+func (r *forgeRecord) decisions(project string) int {
+	n := 0
+	for _, e := range r.events {
+		if e.Project == project && e.Kind == spool.GuardDecision && e.Agent == "builder-2" {
+			n++
+		}
+	}
+	return n
+}
+
 // TestStatusNamesAnAgentLoopingOnOneGet is #3586's first gate: an agent
 // that calls one gh api GET again and again, through the shim, is seen by
 // name in status's lines as soon as status reads, each call counted, and a
@@ -47,8 +77,8 @@ func (l *loopingCLI) Run(context.Context, []string) (int, error) {
 func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	cli := &loopingCLI{}
-	deps := forgecalls.Deps{Dirs: d, CLI: cli}
+	cli, rec := &loopingCLI{}, &forgeRecord{}
+	deps := forgecalls.Deps{Dirs: d, CLI: cli, Append: rec.add, Calls: rec}
 	args := []string{"api", "repos/acme/app/actions/runs/1"}
 	for range 5 {
 		if _, err := forgecalls.Run(context.Background(), deps, forgecalls.Caller{Project: "looper", Agent: "builder-2"}, args); err != nil {
@@ -58,7 +88,7 @@ func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 	if _, err := forgecalls.Run(context.Background(), deps, forgecalls.Caller{}, args); err != nil {
 		t.Fatal(err)
 	}
-	spent, unread := readForge(context.Background(), forgecalls.Deps{Dirs: d, Open: ownIndex}, "looper")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: rec}, "looper")
 	if unread != "" {
 		t.Fatalf("unread: %s", unread)
 	}
@@ -79,16 +109,16 @@ func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 // is named by status, every call it runs asks the program to keep the
 // answer for [forge] cache, so the calls after the first are read from that
 // cache, and its call past its share of the hour is refused with a reason
-// naming the share, a guard.decision line in the spool, and not run.
+// naming the share, a guard.decision event, and not run.
 //
 // What it costs when this fails: a poll loop spends a call of the quota
 // every fleet shares on every turn, past any bound, unseen.
 func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	cli := &loopingCLI{}
+	cli, rec := &loopingCLI{}, &forgeRecord{}
 	var warn bytes.Buffer
-	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Open: ownIndex, Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
+	deps := forgecalls.Deps{Dirs: d, CLI: cli, Warn: &warn, Append: rec.add, Calls: rec, Rule: &forgecalls.Rule{Share: 3, Cache: time.Minute}}
 	who, args := forgecalls.Caller{Project: "sharer", Agent: "builder-2"}, []string{"api", "repos/acme/app/actions/runs/1"}
 	codes := make([]int, 0, 4)
 	for range 4 {
@@ -107,25 +137,13 @@ func TestALoopingAgentIsCachedThenRefusedPastItsShare(t *testing.T) {
 	if !strings.Contains(warn.String(), "refused") || !strings.Contains(warn.String(), "[forge] share in machine.toml is 3") {
 		t.Errorf("stderr = %q, want the refusal naming the share", warn.String())
 	}
-	spent, unread := readForge(context.Background(), forgecalls.Deps{Dirs: d, Open: ownIndex}, "sharer")
+	spent, unread := readForge(forgecalls.Deps{Dirs: d, Calls: rec}, "sharer")
 	if unread != "" || len(spent) != 1 || spent[0] != (ForgeSpender{Agent: "builder-2", REST: 3}) {
 		t.Fatalf("spenders = %+v (%s), want builder-2 with its 3 calls", spent, unread)
 	}
-	if n := decisions(t, d, "sharer"); n != 1 {
-		t.Errorf("guard.decision lines = %d, want the refusal's one", n)
+	if n := rec.decisions("sharer"); n != 1 {
+		t.Errorf("guard.decision events = %d, want the refusal's one", n)
 	}
-}
-
-// ownIndex is the index under d's state folder, a test's own: the
-// package's shared one (main_test.go) has its lock taken by any other test
-// writing it, and a round meeting a held lock writes nothing, so a forge
-// test reading through it read nothing at load 142 (#3586).
-func ownIndex(d paths.Dirs) (*index.Index, error) {
-	dir, err := index.Dir(d)
-	if err != nil {
-		return nil, err
-	}
-	return index.Open(context.Background(), dir, index.Options{Format: transcript.CheckpointVersion})
 }
 
 // joinInts is ns as 0,0,1.
@@ -135,30 +153,4 @@ func joinInts(ns []int) string {
 		out[i] = strconv.Itoa(n)
 	}
 	return strings.Join(out, ",")
-}
-
-// decisions is how many guard.decision lines project's spool holds.
-func decisions(t *testing.T, d paths.Dirs, project string) int {
-	t.Helper()
-	dir, err := spool.Dir(d, project)
-	if err != nil {
-		t.Fatal(err)
-	}
-	files, err := filepath.Glob(filepath.Join(dir, "*.jsonl"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	n := 0
-	for _, f := range files {
-		lines, _, err := spool.ReadFrom(f, 0)
-		if err != nil {
-			t.Fatal(err)
-		}
-		for _, l := range lines {
-			if e, err := l.Event(); err == nil && e.Kind == spool.GuardDecision && e.Agent == "builder-2" {
-				n++
-			}
-		}
-	}
-	return n
 }

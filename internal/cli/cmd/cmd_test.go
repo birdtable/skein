@@ -262,7 +262,7 @@ func TestViewRefusesBeforeItListens(t *testing.T) {
 		{"../../formation/testdata/acme.toml", "192.0.2.1:7420", "refused", ending.Code(ending.Usage)},
 		{filepath.Join(t.TempDir(), "missing.toml"), "127.0.0.1:7420", "missing.toml", ending.Code(ending.NotReady)},
 	} {
-		out, code := capture(t, func() int { return View(envDirs(t), ViewOptions{File: c.file, Addr: c.addr}) })
+		out, code := capture(t, func() int { return View(t.Context(), envDirs(t), ViewOptions{File: c.file, Addr: c.addr}) })
 		if code != c.code {
 			t.Errorf("view %s on %s: exit %d", c.file, c.addr, code)
 		}

@@ -34,7 +34,8 @@ type statusEngine struct {
 }
 
 // A person's status reads the row the running skein-engine holds, through
-// the built programs: once the Engine's worker has sent builder's row,
+// the built programs: once the running Engine owns the fleet and its
+// worker has sent builder's row,
 // `skein status --json` shows it beside builder's state, sourced from the
 // Engine; with the Engine stopped, status still answers, the Engine's rows
 // one line of what it could not read, and no row shown.
@@ -44,7 +45,7 @@ type statusEngine struct {
 // down with it.
 func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	t.Parallel()
-	dir, env, run := fleetMachine(t)
+	dir, env, run := unkeptFleetMachine(t)
 	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the Engine's socket is in it, held to a socket path's length
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
@@ -58,6 +59,9 @@ func TestStatusShowsTheRowTheRunningEngineHolds(t *testing.T) {
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
+	}
+	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil { // as up --apply --watch's hand-over has it
+		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	machine := spool.LocalMachine()
 	for {

@@ -9,6 +9,7 @@
 package process
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -28,6 +29,9 @@ type Config struct {
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
 	Folder string
+	// Beat is the folder the engine writes when it was last up in, absolute,
+	// where a command reads it once the engine is down; Folder when "".
+	Beat string
 	// Record, when not nil, writes the socket's path where clients read it
 	// (door.Record); one that fails closes the door, and the engine does
 	// not start, since no client could find it.
@@ -42,41 +46,67 @@ type Config struct {
 	// List keeps the fleets owned, so a new process owns them again: Own
 	// puts a fleet on it and LetGo takes it off. nil keeps none.
 	List spec.FleetList
+	// Traces reads what the engine leaves in Folder, for the read of its log;
+	// nil reads none.
+	Traces spec.EngineTraces
 	// Workers is how each owned fleet's worker runs: its program, line,
 	// environment, log and pauses. Its Fleets is the engine's own, the
 	// fleets it owns. An empty Program runs no worker.
 	Workers spec.Workers
+	// Web is how Skein Web, the page the machine's fleets are seen on,
+	// runs: one process, the same way as a fleet's worker, its Fleets the
+	// one entry it runs as. An empty Program serves no page.
+	Web spec.Workers
 	// Schedule, when not nil, is the machine's standing backup, read again
 	// every Tick (a minute when 0), so a change takes no restart.
 	Schedule func() (spec.BackupSchedule, error)
 	Tick     time.Duration
+	// Decide answers a hook's question; nil answers none, so each hook
+	// refuses its tool call.
+	Decide Decide
+	// Down writes each owned fleet's line for the time the engine was down,
+	// as it starts again; nil writes none.
+	Down DownLine
+	// Registered is whether this machine has set the fleet up, which has a
+	// database made for it on its first question; nil has none registered.
+	Registered func(fleet string) (bool, error)
 	// Say, when not nil, is told each fleet the list names that could not
 	// be owned, each one owned or let go as the list changes, a list that
 	// can't be read, each scheduled backup that failed, and what the Host's
 	// clock fires.
 	Say func(format string, a ...any)
-	// Machine, State and Inbox are the Host's: this machine's name, skein's
-	// state folder and the agents' inboxes in it. With all three and
+	// Machine, State and Inbox are the Host's: this machine's name, which a
+	// decision's record gives too, skein's state folder, and the agents'
+	// inboxes over a fleet's inbox table, nil where its database keeps
+	// none. With all three and
 	// Databases set, the Host's clock fires the owned fleets' timers
 	// (clock.go), each kind by its handler in Timers, a delivery retry by
 	// the Host's delivery where Timers has none.
 	Machine string
 	State   string
-	Inbox   spec.Inbox
+	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
+	// TakeIn, when not nil, gives put each event whose row was not written
+	// where it happened, and forgets the ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent) error) error
+	// StartedBy is who started this run, spec.EngineStartedByService or
+	// ByHand; by hand when "". Each run is kept in the machine's database
+	// (runs.go) under Machine.
+	StartedBy string
 }
 
 // Run takes the lock at c.Lock, opens the machine's database, owns each
 // fleet c.List names, opens the door in c.Folder, runs a worker for each
-// fleet owned, and answers on the door until ctx ends; then it ends every
-// worker, closes the door, each owned fleet's database and the machine's,
-// and lets the lock go. It returns nil after a clean stop, ErrRunning when
-// another engine holds the lock, before anything opens, and the refusal
-// when the workers can't run, the machine's database or the list can't be
-// read, or the door could not open, before it listens.
+// fleet owned and Skein Web, and answers on the door until ctx ends; then
+// it ends every worker and Skein Web, closes the door, each owned fleet's
+// database and the machine's, and lets the lock go. It returns nil after a
+// clean stop, ErrRunning when another engine holds the lock, before
+// anything opens, and the refusal when the workers or Skein Web can't run,
+// the machine's database or the list can't be read, or the door could not
+// open, before it listens.
 func Run(ctx context.Context, c Config) (err error) {
-	if w := c.Workers; w.Program != "" && (!filepath.IsAbs(w.Program) || w.Every <= 0 || w.Again <= 0) {
-		return fmt.Errorf("a fleet's worker can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.Program, w.Every, w.Again)
+	if err := runnable(c); err != nil {
+		return err
 	}
 	if c.Lock != "" {
 		held, herr := hold(c.Lock)
@@ -90,28 +120,19 @@ func Run(ctx context.Context, c Config) (err error) {
 		now = time.Now
 	}
 	fl := NewFleets(now)
-	if c.Databases != nil {
-		m, merr := c.Databases.Machine(ctx)
-		if merr != nil {
-			return fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", merr)
-		}
-		defer func() { err = errors.Join(err, m.Close()) }()
-		fl.sends = m
-		fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
-		fl.machine = m
-		fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
-		fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
-		defer func() { err = errors.Join(err, fl.closeAll()) }()
+	fl.traces = c.Traces
+	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
+	closeDatabases, err := openDatabases(ctx, c, fl)
+	if err != nil {
+		return err
 	}
-	if c.List != nil {
-		listed, lerr := c.List.Read()
-		if lerr != nil {
-			return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", lerr)
-		}
-		fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
-		fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
-		fl.restore(listed, c.Say)
+	defer func() { err = errors.Join(err, closeDatabases()) }()
+	seen, stopped := fl.recordsRun(ctx, c, now)
+	defer func() { stopped(err) }() // before the databases close
+	if err := ownListed(ctx, c, fl); err != nil {
+		return err
 	}
+	fl.saysDown(ctx, c, now(), said(c.Say)) // gap.go: before the clock writes
 	cctx, endClock := context.WithCancel(ctx)
 	clocked := make(chan struct{})
 	startClock(cctx, c, fl, now, clocked)
@@ -125,27 +146,105 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
+	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
 	wctx, endWorkers := context.WithCancel(ctx)
 	defer endWorkers()
-	ended := make(chan error, 1)
-	if w := c.Workers; w.Program != "" {
-		w.Fleets = fl.Workers
-		if c.List != nil {
-			w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
-		}
-		go func() { ended <- worker.Run(wctx, w) }()
-	} else {
-		ended <- nil
-	}
+	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
+	taken := make(chan struct{})
+	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
+	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
 	err = d.Serve(ctx)
+	fl.stream.stop()
 	endWorkers()
 	<-scheduled
-	return errors.Join(err, <-ended)
+	<-taken
+	return errors.Join(err, <-ended, <-served)
+}
+
+// runnable refuses c's fleets' workers or Skein Web where either has a
+// program that can't run: no full path, or a pause of zero; and Skein Web
+// with no entry to run as.
+func runnable(c Config) error {
+	for _, w := range []struct {
+		what string
+		w    spec.Workers
+	}{{"a fleet's worker", c.Workers}, {"Skein Web", c.Web}} {
+		if p := w.w; p.Program != "" && (!filepath.IsAbs(p.Program) || p.Every <= 0 || p.Again <= 0) {
+			return fmt.Errorf("%s can't run as %q, read every %s and again after %s: the program is a full path and each pause more than zero", w.what, p.Program, p.Every, p.Again)
+		}
+	}
+	if c.Web.Program != "" && c.Web.Fleets == nil {
+		return errors.New("the page can't run: Skein Web names no entry to run as")
+	}
+	return nil
+}
+
+// beside runs w's processes until ctx ends, and is told how they ended:
+// at once, with nothing, where w has no program.
+func beside(ctx context.Context, w spec.Workers) <-chan error {
+	ended := make(chan error, 1)
+	if w.Program == "" {
+		ended <- nil
+		return ended
+	}
+	go func() { ended <- worker.Run(ctx, w) }()
+	return ended
+}
+
+// openDatabases opens the machine's database through c.Databases and hands
+// it to fl, which opens each fleet's as it owns it; the close it returns
+// closes every fleet's database and then the machine's, as Run's stop does.
+// No Databases is none to open or close.
+func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, error) {
+	if c.Databases == nil {
+		return func() error { return nil }, nil
+	}
+	m, err := c.Databases.Machine(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the machine's database can't be opened, so the engine does not start: %w", err)
+	}
+	fl.sends = m
+	fl.exports, _ = c.Databases.(Exports) //nolint:errcheck // not one is none: its exports say so
+	fl.machine = m
+	fl.openMachine = func() (MachineDatabase, error) { return c.Databases.Machine(ctx) }
+	fl.copier, _ = c.Databases.(Copier) //nolint:errcheck // not one is none: its backups say so
+	fl.open = func(name string) (FleetDatabase, error) { return c.Databases.Fleet(ctx, name) }
+	fl.has = c.Databases.Has
+	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
+}
+
+// ownListed owns again each fleet c.List names, as a new process does,
+// and has fl keep the list as fleets are owned and let go. No List is
+// nothing to own.
+func ownListed(ctx context.Context, c Config, fl *Fleets) error {
+	if c.List == nil {
+		return nil
+	}
+	listed, err := c.List.Read()
+	if err != nil {
+		return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", err)
+	}
+	fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
+	fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+	fl.restore(listed, c.Say)
+	return nil
+}
+
+// runWorkers runs c's worker over fl's fleets until ctx ends, following
+// the list as it changes where c has one; the channel gets its end, nil
+// at once where c runs no worker.
+func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
+	w := c.Workers
+	w.Fleets = fl.Workers
+	if c.List != nil {
+		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+	}
+	return beside(ctx, w)
 }
 
 // said is say, or one that says nothing where say is nil.

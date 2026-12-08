@@ -38,7 +38,7 @@ type Git struct {
 
 // FetchEvery is how often a clone's run logs are fetched: agents booting
 // together, and the view, share one fetch a minute.
-const FetchEvery = time.Minute
+const FetchEvery = spec.RunLogFetchEvery
 
 // Stale is returned with the files when the clone's fetch failed and the
 // last fetched ref was read instead. A stale run log can't grant work, as
@@ -122,10 +122,6 @@ type Fake struct {
 	Err  error
 	// Repo is the repo Where names, "" for acme/hq.
 	Repo string
-	// At is when Blame says each line was written, and Times a line's own
-	// time by its text.
-	At    time.Time
-	Times map[string]time.Time
 }
 
 // Files are the fake's paths, sorted.
@@ -383,35 +379,4 @@ func ProofOf(ctx context.Context, f *formation.Formation, tree string, since tim
 func isE2E(f *formation.Formation, name string) bool {
 	a, ok := f.Agent(name)
 	return ok && a.Role == "e2e"
-}
-
-// ReadingOf is f's, for the logs in repo.
-func ReadingOf(f *formation.Formation, repo string) Reading {
-	r := Reading{Project: f.Project, Repo: repo, Agents: map[string]string{}, Repos: map[string]string{}, Rules: Rules(verdictsOf(f))}
-	name := func(full string) {
-		if _, n, ok := strings.Cut(full, "/"); ok {
-			r.Repos[n] = full
-		}
-	}
-	name(repo)
-	for _, a := range f.Agents {
-		if a.Repo != "" {
-			r.Agents[a.Name] = a.Repo
-			name(a.Repo)
-		}
-	}
-	return r
-}
-
-// verdictsOf are f's verdict rules, or DefaultVerdicts when it sets none.
-func verdictsOf(f *formation.Formation) []VerdictRule {
-	rs, set := f.VerdictRules()
-	if !set {
-		return DefaultVerdicts
-	}
-	out := make([]VerdictRule, 0, len(rs))
-	for _, r := range rs {
-		out = append(out, VerdictRule(r))
-	}
-	return out
 }

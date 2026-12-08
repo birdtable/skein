@@ -2,7 +2,6 @@ package plan
 
 import (
 	"context"
-	"encoding/json"
 	"os"
 	"strings"
 	"sync"
@@ -11,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
 
@@ -117,27 +117,21 @@ func TestTheTriggersFireOnAChange(t *testing.T) {
 }
 
 // A round's own watch line does not trigger the next round: up --apply
-// --watch logs one to runs.jsonl every round, and in the first live trial
+// --watch logs one to the ledger every round, and in the first live trial
 // that write ran a round every two seconds for as long as the watch ran.
-// Any other line still runs one, named by the file alone. It fails
+// Any other line still runs one, named by the ledger alone. It fails
 // against the trigger that fired on any change of the file.
 func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 	synctest.Test(t, func(t *testing.T) {
-		path := t.TempDir() + "/runs.jsonl"
+		dir := t.TempDir()
 		appendLine := func(action string) {
-			b, _ := json.Marshal(ledger.Line{Project: "acme", Action: action, Reason: "x"})
-			f, err := os.OpenFile(path, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600)
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer f.Close()
-			if _, err := f.Write(append(b, '\n')); err != nil {
+			if err := ledger.Append(paths.Dirs{State: dir}, ledger.Line{Project: "acme", Action: action, Reason: "x"}); err != nil {
 				t.Fatal(err)
 			}
 		}
 		rounds := make(chan string, 16)
 		w := &Watcher{Floor: time.Hour,
-			Triggers: []Trigger{RunsChanged(time.Second, path)},
+			Triggers: []Trigger{RunsChanged(time.Second, ledgerOf(dir))},
 			Round: func(_ context.Context, why string) (Plan, error) {
 				appendLine(ledger.Watch)
 				rounds <- why
@@ -159,8 +153,8 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 		pass(time.Second)
 		select {
 		case why := <-rounds:
-			if why != "changed: runs.jsonl" {
-				t.Errorf("the stand-down's round says %q, want the file's name alone", why)
+			if why != "changed: the ledger" {
+				t.Errorf("the stand-down's round says %q, want the ledger named", why)
 			}
 		default:
 			t.Fatal("a stand-down's line ran no round")
@@ -215,4 +209,9 @@ func writeFile(p, s string) error { return os.WriteFile(p, []byte(s), 0o600) }
 func pass(d time.Duration) {
 	<-time.After(d)
 	synctest.Wait()
+}
+
+// ledgerOf is acme's ledger under state, in the Book of these tests.
+func ledgerOf(state string) Ledger {
+	return func() ([]ledger.Line, int, error) { return ledger.Read(paths.Dirs{State: state}, "acme") }
 }

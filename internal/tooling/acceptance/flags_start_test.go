@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -15,6 +16,13 @@ import (
 func startMachine(t *testing.T) (map[string]string, func(args ...string) clitest.Result, string) {
 	t.Helper()
 	_, env, run := fleetMachine(t)
+	return env, run, setUpTidy(t, env, run)
+}
+
+// setUpTidy makes the tidy fleet on a machine, builder's folder a pushed
+// clone, and gives the agents' folder.
+func setUpTidy(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) string {
+	t.Helper()
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
@@ -23,7 +31,7 @@ func startMachine(t *testing.T) (map[string]string, func(args ...string) clitest
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
-	return env, run, agents
+	return agents
 }
 
 // start's dry run lists the start with its home and its account, starts
@@ -43,8 +51,8 @@ func TestAStartIsListedWithItsHomeThenStartedByApply(t *testing.T) {
 	if strings.Contains(calls(t, env), "new-session") {
 		t.Fatalf("a dry start started a session:\n%s", calls(t, env))
 	}
-	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "runs.jsonl")); err == nil {
-		t.Error("a dry start wrote the ledger")
+	if led := enginetest.Ledger(t, env, "tidy"); led != "" {
+		t.Errorf("a dry start wrote the ledger:\n%s", led)
 	}
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder --apply: exit %d:\n%s", r.Code, r.Out())

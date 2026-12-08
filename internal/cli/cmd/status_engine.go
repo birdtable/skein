@@ -7,7 +7,6 @@ package cmd
 
 import (
 	"context"
-	"slices"
 	"time"
 
 	"github.com/birdtable/skein/internal/app/statusread"
@@ -34,7 +33,7 @@ type EngineAgent struct {
 // not be read: the list, or the Engine's answer, said once. A fleet not
 // on the list reads nothing and has nothing unread.
 func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusReport) []string {
-	handed, err := onEngineList(sr.dirs.State, project)
+	handed, err := statusread.OnList(Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}
 	}
@@ -44,26 +43,12 @@ func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusRe
 		read = func(ctx context.Context) ([]spec.AgentState, error) { return reads.AgentStates(ctx, project) }
 	}
 	got := statusread.ReadEngine(ctx, handed, read)
+	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
 	for i := range r.Agents {
+		held.Mark(r.Agents[i].Name, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)
 		if row := got.Of(r.Agents[i].Name); row != nil {
 			r.Agents[i].Engine = &EngineAgent{State: row.State, Machine: row.Machine, Since: row.Since, Seen: row.Seen, Source: statusread.SourceEngine}
 		}
 	}
-	if got.Unread == "" {
-		return nil
-	}
-	return []string{got.Unread + "; states are read from hooks, the list and the records as before"}
-}
-
-// onEngineList is whether the fleet project is on the Engine's list in
-// skein's state folder state.
-func onEngineList(state, project string) (bool, error) {
-	if Engine.List == nil {
-		return false, nil
-	}
-	listed, err := Engine.List(state).Read()
-	if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(listed, func(f spec.Fleet) bool { return f.Name == project }), nil
+	return got.Said(held)
 }

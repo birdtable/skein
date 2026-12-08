@@ -40,7 +40,6 @@ vars:
   TOOLS: '{{.ROOT}}/.tools/bin'
   NPM: npm
   NODE: node
-  BASE: origin/main
   # The test members' timeouts: A's numbers, or SKEIN_TEST_TIMEOUT and SKEIN_ACCEPT_TIMEOUT from a
   # loaded machine's environment, never a commit (G-460); the release workflow sets 12m.
   TEST_TIMEOUT: '{{default "60s" .SKEIN_TEST_TIMEOUT}}'
@@ -60,7 +59,7 @@ vars:
     ./internal/accounts ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
     ./internal/adapters/launcher/superset
     ./internal/adapters/runtime/claude ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
-    ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/index ./internal/jobs
+    ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs
     ./internal/kernel/paths ./internal/registry ./internal/view/read
   # The head check's runs (#3836) take it too, 240 s when it is unset, as linked-tmp's do.
   HEAD_CHECK_TIMEOUT: '{{default "240s" .SKEIN_TEST_TIMEOUT}}'
@@ -86,6 +85,17 @@ vars:
   # merges was checked at its own push. A main or v* ref in the same push is full: more, never less.
   DRAINREF: ':726566732f68656164732f647261696e2d'
   DRAIN: '{{if and (contains .DRAINREF (default "" .HATCH_HOOK_REFS)) (not .FULL)}}1{{end}}'
+  # A push the hook runs that is not a full one.
+  BRANCHPUSH: '{{if and .HATCH_HOOK_REFS (not .FULL)}}1{{end}}'
+  # What a push's change is read against. A branch push reads it against the nearest of origin/main
+  # and the origin drain branches: a branch stacked on a drain adds a few commits to it, and read
+  # against main it linted and scanned everything the drain holds, which is public already and which
+  # the drain's own proof checks. Every other run, a drain's push too, reads against origin/main.
+  BASE:
+    sh: >-
+      {{if and .BRANCHPUSH (not .DRAIN)}}b=origin/main; if n=$(git rev-list --count "$b..HEAD" 2>/dev/null); then
+      for r in $(git for-each-ref --format='%(refname:short)' 'refs/remotes/origin/drain-*'); do
+      c=$(git rev-list --count "$r..HEAD"); if [ "$c" -lt "$n" ]; then b=$r; n=$c; fi; done; fi; echo "$b"{{else}}echo origin/main{{end}}
   # A full push of a tree E2E proved with task verify skips the check (#195, #886):
   # skein proven's line, and empty where skein is not installed or the tree is not proven.
   PROVEN:
@@ -131,7 +141,9 @@ x-select: &select
   DIRS: >-
     {{if .LINTALL}}./...{{else}}{{$d := list}}{{range splitLines .KEPT}}{{if hasSuffix ".go" .}}{{$d = append $d (print "./" (dir .))}}{{end}}{{end}}{{$d | uniq | join " "}}{{end}}
   SINCE: '{{if not .LINTALL}}--new-from-rev={{.FORK}}{{end}}'
-  ALL: {sh: go list ./...}
+  # ALL and REACHED are the tests' package lists, and take seconds. go-task works out a task's
+  # vars whether or not its member runs, so a branch push, which runs no test, asks for neither.
+  ALL: {sh: '{{if .BRANCHPUSH}}true{{else}}go list ./...{{end}}'}
   # gta lists the packages a change reaches (#3450 amendment 2), run by tools/gtaselect.go, which
   # loads this module's packages alone. It reads a copy of go.mod in the git folder that go
   # may write, never go.mod itself. It is handed the change as CHANGED reads it, from the fork
@@ -145,11 +157,11 @@ x-select: &select
     {{range (fromYaml .GOMOD).Ignore}}':!{{trimPrefix "./" .Path}}/' {{end}}
   REACHED:
     sh: >-
-      m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
+      {{if .BRANCHPUSH}}true{{else}}m=$(git rev-parse --git-path skein-gta.mod) && git show HEAD:go.mod > "$m" && git show HEAD:go.sum > "${m%.mod}.sum" &&
       c=$(git rev-parse --git-path skein-gta.changed) && git diff --name-only --no-renames --line-prefix="$PWD/" {{.BASE}}...HEAD
       -- . {{.UNIGNORED}} > "$c" &&
       g=$(git rev-parse --path-format=absolute --git-path skein-gtaselect) && go -C {{.ROOT}} build -modfile=tools/gta.mod -o "$g" tools/gtaselect.go &&
-      GOFLAGS="-modfile=$m -mod=mod" "$g" -changed-files "$c" -module {{.MODULE}}
+      GOFLAGS="-modfile=$m -mod=mod" "$g" -changed-files "$c" -module {{.MODULE}}{{end}}
   # skein's policy, the paths gta cannot see (measured against testsel on 20 pushes, #3450):
   # a build input means every package (.golangci.yml is lint's alone, above); a document or a
   # change file reaches the tests that read the tree (git ls-files, and the register's); a change
@@ -286,20 +298,20 @@ tasks:
     deps: [markers, fmt, secrets-staged]
     cmds: [{task: summary, vars: {TIER: pre-commit}}]
   tier-drain:
-    desc: A drain branch's push, gofmt over the module and the secrets scan alone (its proof is its own check), then their verdict
-    deps: [fmt, secrets]
-    cmds: ['{{.G}} judge fmt secrets']
+    desc: A drain branch's push, gofmt over the module, the secrets scan, the new commits' messages and the merges' subjects alone (its proof is its own check), then their verdict
+    deps: [fmt, secrets, names, merge-subjects]
+    cmds: ['{{.G}} judge fmt secrets names merge-subjects']
   tier-pre-push:
     desc: The pre-push tier's members, then their summary; HATCH_HOOK_FULL or FULL=1 runs the members marked full too
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests]
     cmds:
       - '{{if .PROVEN}}echo {{shellQuote (print "pre-push: " .PROVEN "; the check is skipped")}}{{end}}'
-      - {task: summary, vars: {TIER: pre-push}}
+      - {task: summary, vars: {TIER: pre-push, WALL: '{{if not .FULL}}{{.BUDGETS}}{{end}}'}}
   tier-verify:
     desc: The verify tier's members, then their summary
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate]
     cmds: [{task: summary, vars: {TIER: verify}}]
@@ -308,7 +320,7 @@ tasks:
     preconditions:
       - sh: '[ -n "{{.FULL}}" ]'
         msg: 'the release tier runs every member, the full ones too: go tool -modfile=tools/task.mod task release-mac'
-    deps: [markers, fmt, secrets-staged, armed, names, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
+    deps: [markers, fmt, secrets-staged, armed, names, merge-subjects, golden-ticket, budget-rise, tempdirs, secrets, lint, tests, tests-machine,
            vet-cross, repeat, tool-mods, actionlint, os-code, accept, docs-tests, goldens-check, mod-verify, vuln, web-install, page-unit, site, layers, format-web,
            register-placeholder, build, page-tests, race, linked-tmp, parity-stamp, smoke, journeys-chromium, hook-p99, hook-gate, fuzz, secrets-history,
            smoke-install, parity, licences]
@@ -317,7 +329,7 @@ tasks:
   # The machinery every member runs through.
   summary:
     internal: true
-    cmds: ['{{.G}} summary {{.TIER}}']
+    cmds: ['{{.G}} summary {{.TIER}}{{if .WALL}} {{shellQuote .WALL}}{{end}}']
   select:
     desc: The packages a change reaches from BASE (origin/main), one a line, by gta and the policy above
     vars: *select
@@ -420,11 +432,18 @@ tasks:
           # hatch refuses a list inside the tree, so gate r7list writes it to skein's state folder
           # and names it (R7LIST names another, a test's); SKEIN_R7_ROSTER adds a roster's names, as
           # R7's repo test reads it. A message is scanned on stdin, its words kept out of the log.
+          # A drain's push reads the commits no origin ref holds yet, the ones it is about to publish.
           CMD: >-
             l={{if .R7LIST}}{{.R7LIST}}{{else}}$({{.G}} r7list {{shellQuote (default "" .SKEIN_R7_ROSTER)}}){{end}} && bad=0 &&
-            for c in $(git rev-list {{.BASE}}..HEAD); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
+            for c in $(git rev-list {{if .DRAIN}}HEAD --not --remotes=origin{{else}}{{.BASE}}..HEAD{{end}}); do git log -1 --format=%B "$c" | {{.HATCH}} names --list "$l" --stdin >/dev/null 2>&1 ||
             { echo "names: commit $(git rev-parse --short "$c") names a private word in its message: reword it (git commit --amend, or git rebase for an older one)"; bad=1; }; done;
             [ "$bad" = 0 ]
+  merge-subjects:
+    desc: No merge the push carries, that no origin ref holds yet, names an agent's branch in its subject
+    # git's default merge subject names the branches ("... into skein/<seat>-<work>"), which a public
+    # history keeps for good; commits an origin ref holds are already published, so a drain's push to
+    # main is not refused for them.
+    cmds: [{task: member, vars: {ID: merge-subjects, CMD: 'git log --merges --format="%h %s" HEAD --not --remotes=origin | {{.GATE}} merge-subjects'}}]
   register-placeholder:
     desc: No register row still holds the PR_LINK placeholder on main (G-620)
     cmds:
@@ -460,20 +479,24 @@ tasks:
     vars: *select
     cmds: [{task: member, vars: {ID: secrets, CMD: '{{.HATCH}} secrets --range {{.FORK}}..HEAD --config .gitleaks.toml --gitleaks {{.GITLEAKS}}'}}]
   lint:
-    desc: go vet and golangci-lint for linux and darwin, the changed packages' new lines (all on a full push); a finding is red (A-27)
-    # golangci-lint runs with a cache and a lock of this clone's own: by default it locks a file in
-    # the temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
-    # running" (B-334). It holds itself to 4 cores, and go vet to 2 packages at once: the push hook
-    # runs outside any slot, and unbounded each took every core of a machine its builders share.
+    desc: golangci-lint for linux and darwin, the changed packages' new lines (all, with go vet, on a full push); a finding is red (A-27)
+    # golangci-lint keeps the account's one cache, which every worktree and a push's throwaway tree
+    # share: it keys a file by its path in the module, so a tree no run has seen is not a cold one.
+    # Its lock is this clone's own: by default it locks a file in the temp folder, and a second
+    # checkout's run beside it exits "parallel golangci-lint is running" (B-334). The linux and darwin
+    # runs go side by side, 2 cores each, so it holds itself to 4, and go vet to 2 packages at once: the push hook runs outside any slot, and
+    # unbounded each took every core of a machine its builders share. A branch push runs no go vet
+    # of its own: golangci-lint's govet reads the same packages, and the drain's proof runs go vet.
     vars: *select
     cmds:
       - task: member
         vars:
           ID: lint
           CMD: >-
-            {{if .DIRS}}h=$({{.GATE}} lintdirs {{.DIRS}}) && l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
-            { [ -z "$h" ] || go vet -p 2 $h; } && { a=0; [ -z "$l" ] || GOOS=linux GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $l || a=$?;
-            b=0; [ -z "$d" ] || GOOS=darwin GOLANGCI_LINT_CACHE={{.ROOT}}/.tools/golangci-lint/cache TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 4 {{.SINCE}} $d || b=$?;
+            {{if .DIRS}}{{if .FULL}}h=$({{.GATE}} lintdirs {{.DIRS}}) && {{end}}l=$(GOOS=linux {{.GATE}} lintdirs {{.DIRS}}) && d=$(GOOS=darwin {{.GATE}} lintdirs {{.DIRS}}) &&
+            {{if .FULL}}{ [ -z "$h" ] || go vet -p 2 $h; } && {{end}}{ { a=0; [ -z "$l" ] || GOOS=linux TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $l || a=$?; exit $a; } & p=$!;
+            b=0; [ -z "$d" ] || GOOS=darwin TMPDIR={{.OUT}} {{.GOLANGCI}} run --allow-parallel-runners --concurrency 2 {{.SINCE}} $d || b=$?;
+            a=0; wait $p || a=$?;
             [ $a = 0 ] && [ $b = 0 ]; }{{else}}echo "lint: no Go file changed"{{end}}
   tests:
     desc: The plain suite over the packages the push reaches, cacheable ones (hatch tests)

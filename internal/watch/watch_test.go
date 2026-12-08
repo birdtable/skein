@@ -9,17 +9,15 @@ import (
 	"time"
 
 	nfake "github.com/birdtable/skein/internal/adapters/notify/fake"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 var t0 = time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
 
-func ev(minute int, kind string, data map[string]any) spool.Event {
-	return spool.Event{TS: t0.Add(time.Duration(minute) * time.Minute), Agent: "builder-2", Session: "s1", Kind: kind, Data: data}
+func ev(minute int, kind string, data map[string]any) spec.SpoolEvent {
+	return spec.SpoolEvent{TS: t0.Add(time.Duration(minute) * time.Minute), Agent: "builder-2", Session: "s1", Kind: kind, Data: data}
 }
 
 var builder = Agent{Name: "builder-2", Kind: "builder", Parent: "shop-lead", Session: "s1"}
@@ -32,11 +30,11 @@ var builder = Agent{Name: "builder-2", Kind: "builder", Parent: "shop-lead", Ses
 // What it costs when this fails: a builder that refused its lead's
 // instruction, or never started on it, reads as idle until morning.
 func TestStalledIsAnInstructionThenSilenceAtFifteenMinutes(t *testing.T) {
-	events := []spool.Event{
-		ev(0, spool.ToolBefore, map[string]any{"tool": "Bash"}),
-		ev(1, spool.TurnEnd, nil),
-		ev(2, spool.TurnStart, map[string]any{"from": "shop-lead"}),
-		ev(3, spool.Attention, map[string]any{"why": "idle"}),
+	events := []spec.SpoolEvent{
+		ev(0, spec.SpoolToolBefore, map[string]any{"tool": "Bash"}),
+		ev(1, spec.SpoolTurnEnd, nil),
+		ev(2, spec.SpoolTurnStart, map[string]any{"from": "shop-lead"}),
+		ev(3, spec.SpoolAttention, map[string]any{"why": "idle"}),
 	}
 	idle := builder
 	idle.State = contract.Idle
@@ -48,7 +46,7 @@ func TestStalledIsAnInstructionThenSilenceAtFifteenMinutes(t *testing.T) {
 		f[0].Line(t0.Add(17*time.Minute)) != "builder-2 stalled for 15m: an instruction from shop-lead at 02:02Z, then no tool step, no message and no turn end" {
 		t.Errorf("%+v", f)
 	}
-	acted := append(slices.Clone(events), ev(5, spool.MessageSent, map[string]any{"to": "shop-lead"}))
+	acted := append(slices.Clone(events), ev(5, spec.SpoolMessageSent, map[string]any{"to": "shop-lead"}))
 	if f := Assess(idle, acted, t0.Add(60*time.Minute), Defaults); len(f) != 0 {
 		t.Errorf("an agent that answered was stalled: %+v", f)
 	}
@@ -57,7 +55,7 @@ func TestStalledIsAnInstructionThenSilenceAtFifteenMinutes(t *testing.T) {
 	if f := Assess(waiting, events, t0.Add(60*time.Minute), Defaults); len(f) != 1 || f[0].Kind != WaitingPermission {
 		t.Errorf("an agent waiting on the operator is waiting, never stalled: %+v", f)
 	}
-	other := append([]spool.Event{}, events...)
+	other := append([]spec.SpoolEvent{}, events...)
 	for i := range other {
 		other[i].Session = "s0"
 	}
@@ -78,9 +76,9 @@ func TestStalledIsAnInstructionThenSilenceAtFifteenMinutes(t *testing.T) {
 // stalled, and two turns at full context go to "NOT blocked".
 func TestAnInstructionAnsweredInTextWithATurnEndIsNotStalled(t *testing.T) {
 	for _, end := range []map[string]any{nil, {"background_tasks": float64(2)}} {
-		events := []spool.Event{
-			ev(2, spool.TurnStart, map[string]any{"from": "shop-lead"}),
-			ev(3, spool.TurnEnd, end),
+		events := []spec.SpoolEvent{
+			ev(2, spec.SpoolTurnStart, map[string]any{"from": "shop-lead"}),
+			ev(3, spec.SpoolTurnEnd, end),
 		}
 		for _, st := range []contract.State{contract.Idle, contract.Working} {
 			a := builder
@@ -103,9 +101,9 @@ func TestAnInstructionAnsweredInTextWithATurnEndIsNotStalled(t *testing.T) {
 // What it costs when this fails: the hub, correctly idle all night, pages
 // the operator as stalled, and a real stall reads as one more false alarm.
 func TestAnIdleAgentWithAnEmptyInboxIsNotStalled(t *testing.T) {
-	events := []spool.Event{
-		ev(0, spool.TurnStart, map[string]any{"from": "builder-2"}),
-		ev(1, spool.Attention, map[string]any{"why": "idle"}),
+	events := []spec.SpoolEvent{
+		ev(0, spec.SpoolTurnStart, map[string]any{"from": "builder-2"}),
+		ev(1, spec.SpoolAttention, map[string]any{"why": "idle"}),
 	}
 	none, one := 0, 1
 	at := t0.Add(60 * time.Minute)
@@ -139,11 +137,11 @@ func TestWaitingOnInputAndPermission(t *testing.T) {
 	a.State = contract.WaitingOnYou
 	for note, kind := range map[string]string{"permission prompt": WaitingPermission, "sandbox request": WaitingPermission, "input needed": WaitingInput, "dialog open": WaitingInput, "": Waiting} {
 		a.Note = note
-		f := Assess(a, []spool.Event{ev(0, spool.Attention, map[string]any{"why": "permission"})}, t0.Add(9*time.Minute), Defaults)
+		f := Assess(a, []spec.SpoolEvent{ev(0, spec.SpoolAttention, map[string]any{"why": "permission"})}, t0.Add(9*time.Minute), Defaults)
 		if len(f) != 1 || f[0].Kind != kind || f[0].Operator {
 			t.Errorf("%q: %+v", note, f)
 		}
-		if f := Assess(a, []spool.Event{ev(0, spool.Attention, nil)}, t0.Add(11*time.Minute), Defaults); !f[0].Operator {
+		if f := Assess(a, []spec.SpoolEvent{ev(0, spec.SpoolAttention, nil)}, t0.Add(11*time.Minute), Defaults); !f[0].Operator {
 			t.Errorf("%q past wait_after did not reach the operator", note)
 		}
 	}
@@ -158,11 +156,11 @@ func TestWaitingOnInputAndPermission(t *testing.T) {
 func TestSilentAndHookSilent(t *testing.T) {
 	w := builder
 	w.State = contract.Working
-	f := Assess(w, []spool.Event{ev(0, spool.ToolBefore, map[string]any{"tool": "Bash", "target": "npm test"})}, t0.Add(22*time.Minute), Defaults)
+	f := Assess(w, []spec.SpoolEvent{ev(0, spec.SpoolToolBefore, map[string]any{"tool": "Bash", "target": "npm test"})}, t0.Add(22*time.Minute), Defaults)
 	if len(f) != 1 || f[0].Kind != Silent || !strings.Contains(f[0].Line(t0.Add(22*time.Minute)), "silent for 22m: working, and nothing since: Bash npm test") {
 		t.Errorf("%+v", f)
 	}
-	bg := []spool.Event{ev(0, spool.TurnEnd, map[string]any{"background_tasks": float64(1)}), ev(1, spool.ToolBefore, nil)}
+	bg := []spec.SpoolEvent{ev(0, spec.SpoolTurnEnd, map[string]any{"background_tasks": float64(1)}), ev(1, spec.SpoolToolBefore, nil)}
 	if f := Assess(w, bg, t0.Add(60*time.Minute), Defaults); len(f) != 0 {
 		t.Errorf("a background task's wait is silent: %+v", f)
 	}
@@ -188,11 +186,11 @@ func TestSilentAndHookSilent(t *testing.T) {
 // a closed episode is forgotten.
 func TestARoundTellsEachOnce(t *testing.T) {
 	fake := &nfake.Fake{}
-	var posted []inbox.Note
-	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0.Add(20 * time.Minute) }, Notifier: fake,
-		Post:   func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil },
-		Record: func(_ paths.Dirs, e spool.Event) error { recorded = append(recorded, e); return nil }}
+	var posted []spec.InboxNote
+	var recorded []spec.SpoolEvent
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0.Add(20 * time.Minute) }, Notifier: fake,
+		Post:   func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil },
+		Record: func(_ paths.Dirs, e spec.SpoolEvent) error { recorded = append(recorded, e); return nil }}
 	f := []Finding{{Agent: "builder-2", Kind: Stalled, Since: t0, Lead: "shop-lead", Operator: true, Detail: "x"}}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -219,9 +217,6 @@ func TestARoundTellsEachOnce(t *testing.T) {
 	if sent, _ := Round(context.Background(), "acme", f, d); len(sent) != 1 || len(broken.Sent) != 1 {
 		t.Errorf("a failed push was not tried again: %+v", sent)
 	}
-	if _, err := Round(context.Background(), "Bad Name", f, d); err == nil {
-		t.Error("a project that is no name")
-	}
 }
 
 // An agent at Claude's trust dialog reaches the operator at once:
@@ -232,7 +227,7 @@ func TestARoundTellsEachOnce(t *testing.T) {
 func TestAnAgentAtTheTrustDialogPagesAtOnce(t *testing.T) {
 	a := builder
 	a.State = contract.WaitingOnYou
-	a.Note = state.NeedTrust + ": /box/acme/repos/shop"
+	a.Note = contract.NeedTrust + ": /box/acme/repos/shop"
 	f := Assess(a, nil, t0, Defaults)
 	if len(f) != 1 || f[0].Kind != WaitingTrust || !f[0].Operator || !strings.Contains(f[0].Detail, "/box/acme/repos/shop") {
 		t.Errorf("%+v", f)
@@ -259,7 +254,7 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 		"unknown":    {map[string]any{"why": "new_kind", "type": "new_kind"}, "waiting, hook type new_kind (not one skein knows)"},
 		"no type":    {map[string]any{}, "the runtime says a dialog is open; the hook's type is unread"},
 	} {
-		f := Assess(a, []spool.Event{ev(0, spool.Attention, c.data)}, t0.Add(time.Minute), Defaults)
+		f := Assess(a, []spec.SpoolEvent{ev(0, spec.SpoolAttention, c.data)}, t0.Add(time.Minute), Defaults)
 		if len(f) != 1 || f[0].Detail != c.want || strings.Contains(f[0].Detail, "dialog open") {
 			t.Errorf("%s: %+v", name, f)
 		}
@@ -278,9 +273,9 @@ func TestADialogOpenNoteIsNamedByTheHooksType(t *testing.T) {
 // line that says room will free, and nobody is told it never will.
 func TestAnOutsideHoldIsToldOnce(t *testing.T) {
 	fake := &nfake.Fake{}
-	var posted []inbox.Note
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil }}
+	var posted []spec.InboxNote
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
+		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
 	f := []Finding{OutsideFinding("builder-2", "shop-lead", "held: session abc12345 is already held by pid 77, resumed by hand outside skein")}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
@@ -321,12 +316,12 @@ func TestANoteHeldPastHeldAfterIsRecordedOnceAndPostedToNoOne(t *testing.T) {
 	}
 
 	posted := map[string][]string{}
-	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+	var recorded []spec.SpoolEvent
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
 		posted[to] = append(posted[to], n.Text)
 		return nil
 	},
-		Record: func(_ paths.Dirs, e spool.Event) error { recorded = append(recorded, e); return nil }}
+		Record: func(_ paths.Dirs, e spec.SpoolEvent) error { recorded = append(recorded, e); return nil }}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
 			t.Fatal(err)
@@ -347,11 +342,11 @@ func TestANoteHeldPastHeldAfterIsRecordedOnceAndPostedToNoOne(t *testing.T) {
 // What it costs when this fails: the finding says the agent has waited since
 // before the start it describes, and the operator is pushed too soon.
 func TestAWaitWithNoSessionYetDatesFromThisStart(t *testing.T) {
-	prev := ev(1, spool.Attention, map[string]any{"why": "idle", "type": "idle_prompt"})
+	prev := ev(1, spec.SpoolAttention, map[string]any{"why": "idle", "type": "idle_prompt"})
 	prev.Session = "s0"
 	start := t0.Add(30 * time.Minute)
 	a := Agent{Name: "builder-2", Kind: "builder", Parent: "shop-lead", State: contract.WaitingOnYou, Note: "its pane runs and Claude has no session yet", Started: start}
-	for name, events := range map[string][]spool.Event{"after a session that ended": {prev}, "the first start": nil} {
+	for name, events := range map[string][]spec.SpoolEvent{"after a session that ended": {prev}, "the first start": nil} {
 		f := Assess(a, events, start.Add(time.Minute), Defaults)
 		if len(f) != 1 || !f[0].Since.Equal(start) {
 			t.Errorf("%s: want one finding since %s, got %+v", name, start, f)
@@ -387,10 +382,10 @@ func TestANoteHeldForAWorkingAgentRaisesNothingAndOneStillHeldWhenIdleIsOnlyReco
 	if len(f) != 1 {
 		t.Fatalf("still held when idle: %+v", f)
 	}
-	var posted []inbox.Note
-	var recorded []spool.Event
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil },
-		Record: func(_ paths.Dirs, e spool.Event) error { recorded = append(recorded, e); return nil }}
+	var posted []spec.InboxNote
+	var recorded []spec.SpoolEvent
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return now }, Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil },
+		Record: func(_ paths.Dirs, e spec.SpoolEvent) error { recorded = append(recorded, e); return nil }}
 	for range 2 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {
 			t.Fatal(err)
@@ -413,9 +408,9 @@ func TestANoteHeldForAWorkingAgentRaisesNothingAndOneStillHeldWhenIdleIsOnlyReco
 func TestAHostFaultIsToldToTheOperatorOnce(t *testing.T) {
 	t.Parallel()
 	fake := &nfake.Fake{}
-	var posted []inbox.Note
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
-		Post: func(_ paths.Dirs, _, _ string, n inbox.Note) error { posted = append(posted, n); return nil }}
+	var posted []spec.InboxNote
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Now: func() time.Time { return t0 }, Notifier: fake,
+		Post: func(_ paths.Dirs, _, _ string, n spec.InboxNote) error { posted = append(posted, n); return nil }}
 	f := []Finding{HostFinding("host fault: the user lookup fails (error 141); a reboot clears it")}
 	for range 3 {
 		if _, err := Round(context.Background(), "acme", f, d); err != nil {

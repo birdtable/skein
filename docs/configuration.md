@@ -29,8 +29,8 @@ holds the floors to it. In a Linux container the memory that is derived from,
 `[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
 that sends keystrokes or clicks) is held while the screen is locked or a person used the
 keyboard or pointer within `idle`. A line that tells an app to type waits until that app is in
-front. A reading the system doesn't give lets the call through, and the spool says what was
-unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+front. A reading the system doesn't give lets the call through, and the event record says what
+was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
 been held is recorded as `measure` under the agent's name, so you can count what holding would
 cost.
 
@@ -79,9 +79,11 @@ and a red line in `doctor`, never a refused start.
 
 ## Notices
 
-Who is told what, through which channel and when is the roster's to say, in `skein.toml`,
-and `check` refuses a mistake at its line. Nothing is sent by these routes: notices go to
-the address in machine.toml's `[notify]`.
+An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
+once per episode. A person is told only by a route: who is told what, through which channel and
+when is the roster's to say, in `skein.toml`, and with no route nothing is sent to the address
+in machine.toml's `[notify]`. `plan` and `doctor` say so. `check` reads the routes and refuses
+a mistake at its line.
 
 ```
 # skein.toml
@@ -106,7 +108,9 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 ```
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
-step, and an answered ask takes no later step.
+step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
+database. The two files an older skein kept them in, `notified.json` and `notify-retry.json` in
+the project's state folder, are read no more, and `skein prune` removes them.
 
 ## What the record keeps
 
@@ -124,6 +128,21 @@ The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for`
 required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
 written, and both keys are part of each agent's configuration version. Nothing deletes or
 rewrites content by them.
+
+`anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
+skein cannot rewrite it:
+
+```
+# skein.toml
+[record]
+anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
+```
+
+`to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
+query, or the full path of a folder each receipt is written to once. `every` is an hour when
+unset. Unset, nothing is sent. The chain skein-engine keeps gets a line when the machine that
+orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not for the
+actions in the local ledger file.
 
 ## Permissions
 

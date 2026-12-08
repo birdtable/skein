@@ -56,10 +56,10 @@ func Start(o StartOptions) int {
 	ctx := context.Background()
 	parked := parkedHold(fl, o.Name)
 	if !con.DryRun() {
-		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
-		if code := releaseStopped(fl, []string{o.Name}); code != 0 {
+		if code := liftHolds(ctx, fl, []string{o.Name}); code != 0 {
 			return code
 		}
+		defer fl.round(ctx)()
 	}
 	p, a, code := startPlan(ctx, fl, o, parked)
 	if code != 0 {
@@ -106,7 +106,7 @@ func Start(o StartOptions) int {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {start} "+o.Name+" --apply"))))
 	}
-	return applyPlan(ctx, fl, keep, nil)
+	return handOrApply(ctx, fl, names.Start, startArgs(o), keep, func() int { return applyPlan(ctx, fl, keep, nil) })
 }
 
 // queuedStart is start's answer for a start a guard holds, a: its queue

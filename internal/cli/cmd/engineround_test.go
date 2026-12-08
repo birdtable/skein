@@ -1,0 +1,295 @@
+package cmd
+
+import (
+	"context"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/kernel/names"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/plan"
+)
+
+// engined is acme with one builder to start and an Engine whose worker is
+// this process: before runs between the caller's hand-off and the worker's
+// apply.
+func engined(t *testing.T, before func()) (*project, *fakeDoor) {
+	t.Helper()
+	p := newProject(t, parkRoster)
+	p.worktree(t, "builder")
+	dryRun(t, false)
+	door := &fakeDoor{upAt: 1}
+	done := map[string]spec.EngineApplied{}
+	door.applied = func(c spec.EngineCommand) (spec.EngineApplied, bool) {
+		if a, ok := done[c.ID]; ok {
+			return a, true
+		}
+		if before != nil {
+			before()
+		}
+		done[c.ID] = doCommand(context.Background(), p.file, c)
+		return done[c.ID], true
+	}
+	swap(t, &EngineDoor, func(string) spec.EngineDoor { return door })
+	return p, door
+}
+
+// up --apply's round is applied by the Engine's worker, once, an agent an
+// earlier stop held among it, and the command ends as the worker did.
+//
+// What it costs when this fails: up starts sessions beside the Engine that
+// owns the fleet, or the worker and the command both start one.
+func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 0 || len(door.sent) != 2 || len(p.starts()) != 1 {
+		t.Fatalf("up: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
+	}
+	for i, command := range []string{lifeLift, names.Up} {
+		if c := door.sent[i]; c.Command != command || c.Caller != "" || c.Fleet != "acme" {
+			t.Errorf("sent %+v, want %s's", c, command)
+		}
+	}
+	says(t, "up", out, "builder, held down by a stop", "the Engine's worker applied it", "the roster runs")
+}
+
+// start --apply's release of a stop's hold is the worker's: with an Engine
+// that takes nothing, or one down that can't be started, the command is
+// refused and the hold stands, and a worker's own start releases none.
+//
+// What it costs when this fails: a command writes the holds beside the
+// worker that owns them, with no lock between the two.
+func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	hold := func() {
+		if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	}
+	still := func() bool {
+		holds, err := plan.ReadStopped(held)
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, ok := holds["builder"]
+		return ok
+	}
+	hold()
+	take := door.applied
+	door.applied = nil
+	out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || !still() || len(p.starts()) != 0 {
+		t.Errorf("no worker: exit %d, held %v, starts %v, want 4, held and none\n%s", code, still(), p.starts(), out)
+	}
+	engineHere(t, door, &fakeEngineUnit{}) // no unit, and no program beside the test
+	door.applied, door.applyErr = take, spec.ErrEngineDown
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || !still() || len(p.starts()) != 0 || !strings.Contains(out, "Start it: skein engine start") {
+		t.Errorf("no Engine: exit %d, held %v, starts %v, want 4, held, none and how to start it\n%s", code, still(), p.starts(), out)
+	}
+	door.applyErr, door.sent = nil, nil
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 0 || still() || len(door.sent) != 2 || door.sent[0].Command != lifeLift || door.sent[0].Plan == "" || len(p.starts()) != 1 {
+		t.Errorf("taken: exit %d, held %v, sent %+v, starts %v\n%s", code, still(), door.sent, p.starts(), out)
+	}
+}
+
+// A stop made after up handed its plan on stands: the worker lifts no
+// hold, and applies nothing of a plan the fleet has moved from.
+//
+// What it costs when this fails: an agent a person just stopped is started
+// again by an up that was typed before the stop.
+func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	var held string
+	p, _ := engined(t, func() {
+		if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+			t.Fatal(err)
+		}
+	})
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	holds, err := plan.ReadStopped(held)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, ok := holds["builder"]; !ok || code == 0 || len(p.starts()) != 0 {
+		t.Errorf("exit %d, holds %v, starts %v: want the stop standing and nothing started\n%s", code, holds, p.starts(), out)
+	}
+}
+
+// release --apply by an agent goes to the worker under that agent's name,
+// and what came of the nudge comes back to the caller.
+//
+// What it costs when this fails: a lead reads "applied" with no word of
+// whether its agent's hook was handed the note, or the worker releases as
+// nobody.
+func TestReleaseGoesThroughTheEngineAsItsCaller(t *testing.T) {
+	p, door := engined(t, nil)
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code != 0 {
+		t.Fatalf("up: exit %d\n%s", code, out)
+	}
+	p.session(t, map[string]string{"builder": "idle"})
+	if err := inbox.Post(envDirs(t), "acme", "builder", inbox.Note{ID: "send-1", At: fleetNow(), From: "hub", Text: "run the final check"}); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKEIN_AGENT", "builder")
+	out, code := capture(t, func() int { return Release(ReleaseOptions{File: p.file, Name: "builder"}) })
+	if len(door.sent) != 2 {
+		t.Fatalf("release: %d Commands sent, want up's and its own\n%s", len(door.sent), out)
+	}
+	if c := door.sent[1]; c.Command != names.Release || c.Caller != "builder" || c.Args["agent"] != "builder" {
+		t.Errorf("sent %+v", c)
+	}
+	if code != 0 {
+		t.Errorf("exit %d\n%s", code, out)
+	}
+	says(t, "release", out, "nudged builder:", "not yet confirmed as read", "the Engine's worker applied it")
+}
+
+// An up the Engine took and never answered starts nothing of its own.
+//
+// What it costs when this fails: a second session beside the worker's.
+func TestAnUnansweredUpStartsNothingItself(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, the clock and con.DryRun()
+	p, door := engined(t, nil)
+	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }
+	tick(t)
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 4 || len(p.starts()) != 0 {
+		t.Errorf("exit %d, starts %v, want 4 and none\n%s", code, p.starts(), out)
+	}
+}
+
+// send --apply's wake of a down agent is applied by the Engine's worker, as
+// release's Command; the note is posted by the send itself.
+//
+// What it costs when this fails: a send starts a session beside the Engine
+// that owns the fleet.
+func TestSendsWakeGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder", Text: "run the final check"}) })
+	if code != 0 || len(door.sent) != 1 || len(p.starts()) != 1 {
+		t.Fatalf("send: exit %d, %d sent, starts %v\n%s", code, len(door.sent), p.starts(), out)
+	}
+	if c := door.sent[0]; c.Command != names.Release || c.Args["agent"] != "builder" {
+		t.Errorf("sent %+v", c)
+	}
+}
+
+// acmeBuilder is the builder of p as remove and team name it to Life.
+func acmeBuilder(t *testing.T, p *project) Target {
+	t.Helper()
+	fl, code := openFleet(envDirs(t), p.file)
+	if fl == nil {
+		t.Fatalf("open: exit %d", code)
+	}
+	a, ok := fl.Roster.Agent("builder")
+	if !ok {
+		t.Fatal("no builder")
+	}
+	return target(envDirs(t), fl.Roster, a)
+}
+
+// team's restart starts through the Engine's worker.
+//
+// What it costs when this fails: a changed team starts its sessions beside
+// the Engine that owns the fleet.
+func TestLifesStartGoesThroughTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	var err error
+	out, _ := capture(t, func() int { err = machineLife{}.Start(context.Background(), tg, false); return 0 })
+	if err != nil || len(door.sent) != 1 || door.sent[0].Command != lifeStart || len(p.starts()) != 1 {
+		t.Fatalf("start: %v, sent %+v, starts %v\n%s", err, door.sent, p.starts(), out)
+	}
+}
+
+// remove's stand-down goes to the worker, which writes its hold, so the
+// caller writes none, and the worker's refusal is the error remove reports.
+//
+// What it costs when this fails: remove writes an agent out of the roster
+// while its unsaved work keeps it running.
+func TestLifesStandDownCarriesTheWorkersRefusal(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	tg.Hold = true
+	held, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var heldFirst bool
+	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) {
+		holds, err := plan.ReadStopped(held)
+		_, heldFirst = holds["builder"]
+		heldFirst = heldFirst && err == nil
+		return spec.EngineApplied{Code: 3, Actions: []spec.EngineAction{{Action: "refused", Outcome: spec.EngineActionRefused, Reason: "two commits are not pushed"}}}, true
+	}
+	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
+	if err == nil || heldFirst || len(door.sent) != 1 || door.sent[0].Command != lifeStandDown {
+		t.Fatalf("stand-down: err %v, held first %v, sent %+v\n%s", err, heldFirst, door.sent, out)
+	}
+	says(t, "stand-down", out, "two commits are not pushed")
+}
+
+// The worker's stand-down of an agent that does not run ends clean, and
+// holds it down where remove asks.
+//
+// What it costs when this fails: remove through the Engine never finishes.
+func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	tg := acmeBuilder(t, p)
+	tg.Hold = true
+	var err error
+	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
+	if err != nil || len(door.sent) != 1 {
+		t.Fatalf("stand-down: %v, %d sent\n%s", err, len(door.sent), out)
+	}
+	path, err := stoppedFile(envDirs(t), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	holds, err := plan.ReadStopped(path)
+	if _, held := holds["builder"]; err != nil || !held {
+		t.Errorf("the worker held nothing: %v %v", holds, err)
+	}
+}
+
+// An Engine whose answer can't be read refuses up --apply and start
+// --apply, naming what was unread, and nothing starts; a dry run still
+// plans.
+//
+// What it costs when this fails: up or start applies itself beside a
+// worker that may be mid round, and the agent starts twice.
+func TestAnUnreadEngineRefusesUpAndStart(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
+	p, door := engined(t, nil)
+	door.err = errors.New("the socket answered garbage")
+	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
+	if code != 4 || len(p.starts()) != 0 || len(door.sent) != 0 {
+		t.Fatalf("up: exit %d, starts %v, %d sent; want 4, none\n%s", code, p.starts(), len(door.sent), out)
+	}
+	says(t, "up", out, "the Engine could not be read, so nothing is applied: the socket answered garbage", "nothing was done: the Engine's answer could not be read")
+	out, code = capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+	if code != 4 || len(p.starts()) != 0 {
+		t.Fatalf("start: exit %d, starts %v; want 4, none\n%s", code, p.starts(), out)
+	}
+	dryRun(t, true)
+	if out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) }); code == 4 || len(p.starts()) != 0 {
+		t.Errorf("a dry up: exit %d, starts %v\n%s", code, p.starts(), out)
+	}
+}

@@ -71,10 +71,13 @@ func StopFleet(o StopOptions) int {
 	if o.Team != "" {
 		by = names.Stop + " --team " + o.Team
 	}
+	tally := fleetTally{held: hold, dirs: fl.Dirs, closeBy: fl.closeOwn}
+	if code, handed := fl.teamHanded(ctx, agents, teamStop{by: by, again: again, wait: waitOr(o.Wait)}, &tally); handed {
+		return code
+	}
 	if code := holdStopped(ctx, fl, hold, by); code != 0 {
 		return code
 	}
-	tally := fleetTally{held: hold, dirs: fl.Dirs}
 
 	// What is not running is said and left; an exited process's pane is
 	// closed as stop NAME closes it.
@@ -102,7 +105,7 @@ func StopFleet(o StopOptions) int {
 	}
 	if con.DryRun() {
 		for _, s := range asking {
-			dryStop(ctx, s)
+			dryStop(ctx, s, fl.World.Observed[s.Name].State.MidTurn())
 		}
 		return ui.End(ui.NeedsYou(fmt.Sprintf("dry run, nothing asked: %s to stand down, %d not running",
 			plural(len(asking), "agent", "agents"), len(gone)), again))
@@ -140,11 +143,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 			switch {
 			case ok:
 				con.Info("%s", con.Note(why))
-				out := fl.CloseStopped(ctx, s)
-				if out.Closed {
-					clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
-				}
-				tally.add(a.Name, out)
+				tally.add(a.Name, tally.closeBy(ctx, s))
 			case over:
 				// a request no hook has read by then is one the session
 				// does not hear: said now, not after the whole wait
@@ -166,6 +165,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 type fleetTally struct {
 	// dirs is skein's folders, which the stop read at its start.
 	dirs                 paths.Dirs
+	closeBy              func(context.Context, stopping) stopOutcome // the close of one settled: the command's own, or the worker's
 	closed, ended, panes int
 	// refused are the agents left running, each with R3's words or the
 	// failure, in the order they ended.
@@ -287,7 +287,7 @@ func stoppedFile(d paths.Dirs, p string) (string, error) { return projectFile(d,
 // running up --apply --watch leaves them stopped until up --apply or
 // start releases them. A dry run says it would; an apply says what
 // it held once the stop's outcome is known (heldNote).
-func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int {
+func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	if len(agents) == 0 {
 		return 0
 	}
@@ -295,16 +295,14 @@ func holdStopped(ctx context.Context, fl *crew, agents []string, by string) int 
 		con.Info("%s", con.Note("would hold "+strings.Join(agents, ", ")+" down until "+releaseLine()+": a running watch would leave "+them(agents)))
 		return 0
 	}
-	// A watch's round reads the holds and then what runs: a hold written
-	// between the two, and a close landing before the second, read as an
-	// agent down and not held, which the round starts again. The round
-	// lock keeps the hold out of any round under way.
-	round := oneRound(ctx, fl.Dirs, fl.Roster.Project)
+	// The hold is written before the close, which the Engine's worker makes
+	// between two of its rounds: a round under way reads the agent running,
+	// and the next reads it held. The holds file's own lock keeps two stops
+	// at once from writing over each other.
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
 		err = plan.HoldStopped(path, agents, by, fleetNow())
 	}
-	_ = round.Release() //nolint:errcheck // the lock goes with the process anyway
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
@@ -364,10 +362,10 @@ func releaseStopped(fl *crew, agents []string) int {
 		}
 	}
 	if len(stopped) > 0 {
-		con.Change("release %s, held down by a stop", strings.Join(stopped, ", "))
+		lifted("release " + strings.Join(stopped, ", ") + ", held down by a stop")
 	}
 	if len(parked) > 0 {
-		con.Change("release %s, parked", strings.Join(parked, ", "))
+		lifted("release " + strings.Join(parked, ", ") + ", parked")
 	}
 	return 0
 }

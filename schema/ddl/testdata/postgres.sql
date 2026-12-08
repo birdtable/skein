@@ -236,6 +236,16 @@ CREATE TABLE deliveries (
   PRIMARY KEY (project, action_id, to_agent)
 );
 
+CREATE TABLE engine_runs (
+  machine TEXT NOT NULL,
+  started_at BIGINT NOT NULL,
+  started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at BIGINT NOT NULL,
+  stopped_at BIGINT,
+  stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at)
+);
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id BIGINT,
@@ -374,6 +384,23 @@ CREATE TABLE host_timers (
   PRIMARY KEY (project, machine, agent, kind, ref)
 );
 
+CREATE TABLE inbox (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  id TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  quiet BIGINT NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  ticket TEXT,
+  seen TEXT,
+  hold TEXT,
+  seq BIGINT NOT NULL,
+  at BIGINT NOT NULL,
+  handed_at BIGINT,
+  PRIMARY KEY (project, machine, agent, id)
+);
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -495,6 +522,25 @@ CREATE TABLE meta (
   PRIMARY KEY (key)
 );
 
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step BIGINT NOT NULL CHECK (step >= 0),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at BIGINT NOT NULL,
+  sent_at BIGINT,
+  closed_at BIGINT,
+  created_at BIGINT NOT NULL,
+  attempts BIGINT NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+);
+
 CREATE TABLE now_lines (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -583,7 +629,7 @@ CREATE TABLE queue (
   work_item TEXT,
   machine TEXT,
   not_before BIGINT,
-  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at BIGINT NOT NULL,
   PRIMARY KEY (project, seq)
@@ -855,6 +901,7 @@ ALTER TABLE queue ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERR
 ALTER TABLE agent_state ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE agent_state ADD FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE machine_room ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE engine_runs ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE fleet_hosts ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;

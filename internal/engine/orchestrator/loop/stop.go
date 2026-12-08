@@ -246,7 +246,7 @@ func (c *Crew) HoldStopped() error {
 				names.Expand(names.Tool+" "+h.By), clock.HM(h.At), again)
 			// up --apply lifts the hold before it plans, so its dry run
 			// counts the agent as the start it will be.
-			c.Agents[i].Releases = c.Releases && !c.Watching
+			c.Agents[i].Releases = c.Releases && !c.Watching && !c.Handed
 		}
 	}
 	return nil
@@ -291,7 +291,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if err != nil {
 			return "", fmt.Errorf("writing the stand-down request: %w", err)
 		}
-		if err := plan.HoldAsleep(path, a.Name, c.By, c.Now()); err != nil {
+		if err := plan.HoldAsleep(path, a.Name, c.By, c.Now()); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 			return "", fmt.Errorf("holding it asleep: %w", err)
 		}
 		c.Stand.Log(a.Name, Requested, "asked by "+r.By+": "+act.Reason, nil)
@@ -304,7 +304,7 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 	case out.Closed:
 		return out.Said() + ", closed, asleep", nil
 	case out.Code == ending.Code(ending.Refused):
-		if err := plan.LetGo(path, a.Name); err != nil {
+		if err := plan.LetGo(path, a.Name); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 			return "", fmt.Errorf("%s; and letting its asleep hold go: %w", out.Why, err)
 		}
 		return "left running: " + out.Why + " (R3)", nil

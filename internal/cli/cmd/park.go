@@ -32,11 +32,6 @@ func (standing) ListUnread(agent, why string) string {
 	return fmt.Sprintf("%s is left running: claude's session list is unread, so whether it is at its prompt is not known: %s", agent, why)
 }
 
-// ParkOptions are park's argument.
-type ParkOptions struct {
-	File, Name string
-}
-
 // Park closes o.Name at its prompt, and holds it parked.
 func Park(ctx context.Context, o ParkOptions) int {
 	fl, code := startFleet(o.File)
@@ -49,17 +44,17 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := mayAct(fl, names.Park, o.Name); code != 0 {
 		return code
 	}
-	ctx, cancel := context.WithTimeout(ctx, parkWithin) // a busy watch holds the lock for minutes
+	ctx, cancel := context.WithTimeout(ctx, parkWithin)
 	defer cancel()
 	if !con.DryRun() {
-		// The hold and the close land between two of a watch's rounds, never
-		// inside one: a round that read the hold missing and the session gone
-		// would start it again.
-		l, by, ok := roundLock(ctx, fl.Dirs, fl.Roster.Project, parkLock())
+		// The hold and the close land between two of the worker's rounds,
+		// never inside one: a round that read the hold missing and the
+		// session gone would start it again.
+		release, ok := turnWithin(ctx, fl.Roster.Project, parkLock())
 		if !ok {
-			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: "+by.Words(fl.Now())+" held "+fl.Roster.Project+"'s round lock past "+parkLock().String())))
+			return ending.As(ending.Busy, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: a round of "+fl.Roster.Project+" held the fleet's turn past "+parkLock().String())))
 		}
-		defer l.Release() //nolint:errcheck // the lock goes with the process anyway
+		defer release()
 	}
 	if fl.read(ctx); ctx.Err() != nil {
 		return ending.As(ending.Refused, ui.End(ui.Refused(o.Name+" is not parked, and is left as it was: reading what runs took past "+parkWithin.String())))
@@ -74,13 +69,13 @@ func Park(ctx context.Context, o ParkOptions) int {
 	if code := fl.talkRefuses(ledger.WithYouPark, a.Name); code != 0 {
 		return code
 	}
-	con.Change("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
-	if con.DryRun() {
-		return ui.End(ui.NeedsYou("dry run, nothing closed", applyLine(names.Expand(names.Tool+" {park} "+a.Name+" --apply"))))
+	o.says("park %s  idle at its prompt: closes it with no stand-down; its worktree and its conversation are kept", a.Name)
+	if code, ended := parkHanded(ctx, fl, a.Name, o.Quiet); ended {
+		return code
 	}
 	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err == nil {
-		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now())
+		err = plan.HoldParked(path, a.Name, caller(), "", fl.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hold %s parked, so nothing was closed: %v", a.Name, err))
@@ -108,7 +103,7 @@ func Park(ctx context.Context, o ParkOptions) int {
 	}
 	logStop(fl, a.Name, parkedAction, why)          //nolint:contextcheck // the record is written whatever the context says
 	stop, stopped := plan.PersonsStop(path, a.Name) // the park closed it, and a stop's hold stands
-	return ui.End(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
+	return o.ends(ui.Done(plan.ParkedSaid(a.Name, plan.NextStart(fl.World, a), stop, stopped)))
 }
 
 // goneWithin is how long a park waits for the closed session's process to

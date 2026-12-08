@@ -22,13 +22,16 @@ by its next start.
 ## Status is the runtime's own
 
 Whether an agent is working, idle or waiting on you comes from Claude Code itself: its hook
-events, then `claude agents --json`, then its session records. What skein can't read is shown
-as unread, never guessed.
+events, then `claude agents --json`, then its session records. `skein status` reads the hook
+events from skein-engine, so with none running it goes by the list and the records, and it and
+`skein plan` say so. What skein can't read is shown as unread, never guessed.
 
 ## Stopping is a stand-down
 
 `skein stop` asks the agent to finish, commit and push, and closes the session only when the
 tree is clean and pushed. A refused stop says what is unsaved. skein never kills a session.
+With the Engine down, `skein stop` asks for the stand-down itself, ends the session once the
+tree is clean and pushed, and says its lines are not recorded.
 
 ## The Engine
 
@@ -43,6 +46,15 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 `PATH`; where it is not there, `skein setup` and `skein up --apply --watch` say so by name.
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
+
+**An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
+to the Engine, and starts the Engine where it does not answer: through its unit where one is
+installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
+up at login. That command says so in one line, and `skein doctor` says it while it runs that
+way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
+the one Engine. One that can't be brought up within 30s is refused, not ready, saying what
+failed and `skein engine start`. An agent's command never starts the Engine, and nor does
+`skein stop`.
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the

@@ -19,6 +19,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,35 +42,35 @@ const MaxLine = 8 << 10
 // needs no transcript), a queue's hold and admission, a resource
 // sample and a notification sent.
 const (
-	SessionStart  = "session.start"
+	SessionStart  = spec.SpoolSessionStart
 	SessionEnd    = spec.SpoolSessionEnd
-	TurnStart     = "turn.start"
-	TurnEnd       = "turn.end"
-	TurnError     = "turn.error"
-	ToolBefore    = "tool.before"
-	ToolAfter     = "tool.after"
-	ToolFailed    = "tool.failed"
-	Attention     = "attention"
-	CompactBefore = "compact.before"
-	CompactAfter  = "compact.after"
-	SubagentStart = "subagent.start"
-	SubagentEnd   = "subagent.end"
-	MessageSent   = "message.sent"
-	ModelSwitch   = "model.switch"
-	GuardDecision = "guard.decision"
-	GuardUnread   = "guard.unread"
+	TurnStart     = spec.SpoolTurnStart
+	TurnEnd       = spec.SpoolTurnEnd
+	TurnError     = spec.SpoolTurnError
+	ToolBefore    = spec.SpoolToolBefore
+	ToolAfter     = spec.SpoolToolAfter
+	ToolFailed    = spec.SpoolToolFailed
+	Attention     = spec.SpoolAttention
+	CompactBefore = spec.SpoolCompactBefore
+	CompactAfter  = spec.SpoolCompactAfter
+	SubagentStart = spec.SpoolSubagentStart
+	SubagentEnd   = spec.SpoolSubagentEnd
+	MessageSent   = spec.SpoolMessageSent
+	ModelSwitch   = spec.SpoolModelSwitch
+	GuardDecision = spec.SpoolGuardDecision
+	GuardUnread   = spec.SpoolGuardUnread
 	// ContractMismatch is an event a hook refused because its binary and the
 	// launching skein disagree on the contract version.
-	ContractMismatch = "contract.mismatch"
-	QueueHeld        = "queue.held"
-	QueueAdmitted    = "queue.admitted"
-	Sample           = "sample"
-	Notified         = "notified"
-	Native           = "native"
+	ContractMismatch = spec.SpoolContractMismatch
+	QueueHeld        = spec.SpoolQueueHeld
+	QueueAdmitted    = spec.SpoolQueueAdmitted
+	Sample           = spec.SpoolSample
+	Notified         = spec.SpoolNotified
+	Native           = spec.SpoolNative
 	// ForgeCall is a call an agent made of the forge's program through
 	// skein's shim, src SrcForge, its data the API it reached and whether
 	// it wrote (#3586).
-	ForgeCall = "forge.call"
+	ForgeCall = spec.SpoolForgeCall
 )
 
 // SrcForge is the src of a line the forge's shim wrote, and the data keys
@@ -214,6 +215,19 @@ func appendInContext(ctx context.Context, root, dir string, e Event) error {
 // of dir it goes to, made with dir and its parents up to the state folder
 // root; v, id and ts are filled when unset.
 func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
+	e = filled(e)
+	if line, err = Encode(e); err != nil {
+		return "", nil, err
+	}
+	if err := mkdirs(root, dir); err != nil {
+		return "", nil, err
+	}
+	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+}
+
+// filled is e with v, id, ts and machine set where it left them unset, its
+// time in UTC.
+func filled(e Event) Event {
 	if e.V == 0 {
 		e.V = Version
 	}
@@ -227,13 +241,7 @@ func lineIn(root, dir string, e Event) (name string, line []byte, err error) {
 	if e.Machine == "" {
 		e.Machine = LocalMachine()
 	}
-	if line, err = Encode(e); err != nil {
-		return "", nil, err
-	}
-	if err := mkdirs(root, dir); err != nil {
-		return "", nil, err
-	}
-	return filepath.Base(Day(dir, e.TS)), bytes.TrimSuffix(line, []byte("\n")), nil
+	return e
 }
 
 // appendWait is how long an append waits for another process's append to
@@ -351,6 +359,22 @@ func Parse(line []byte) (Event, error) {
 // Between reads project's events from from to to, inclusive, from each
 // day's file, plain or compressed. A missing day is an empty one.
 func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
+	return between(d, project, nil, from, to)
+}
+
+// BetweenOfKind is Between of the lines of kind alone: a line whose bytes
+// do not hold the kind as the spool writes it is passed over before it is
+// decoded, so a read of one kind over a busy day does not decode the rest.
+// The events are still to be checked by their Kind: the bytes can be in
+// another key's value. The lines passed over are not counted as torn or
+// later.
+func BetweenOfKind(d paths.Dirs, project, kind string, from, to time.Time) (Read, error) {
+	mark := []byte(`"kind":` + strconv.Quote(kind))
+	return between(d, project, func(line []byte) bool { return bytes.Contains(line, mark) }, from, to)
+}
+
+// between is Between of the lines keep takes, every line where keep is nil.
+func between(d paths.Dirs, project string, keep func([]byte) bool, from, to time.Time) (Read, error) {
 	dir, err := Dir(d, project)
 	if err != nil {
 		return Read{}, err
@@ -358,7 +382,7 @@ func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
 	var r Read
 	for d := from.UTC().Truncate(24 * time.Hour); !d.After(to.UTC()); d = d.Add(24 * time.Hour) {
 		path := Day(dir, d)
-		if err := readFile(&r, path, from, to); err != nil {
+		if err := readFile(&r, path, keep, from, to); err != nil {
 			r.Unread = append(r.Unread, filepath.Base(path)+": "+err.Error())
 		}
 	}
@@ -367,8 +391,8 @@ func Between(d paths.Dirs, project string, from, to time.Time) (Read, error) {
 }
 
 // readFile adds the events of the day's file at path, plain or compressed,
-// to r; a day with neither is empty.
-func readFile(r *Read, path string, from, to time.Time) error {
+// those of the lines keep takes, to r; a day with neither is empty.
+func readFile(r *Read, path string, keep func([]byte) bool, from, to time.Time) error {
 	f, err := os.Open(path) //nolint:gosec // skein's own state folder
 	if errors.Is(err, fs.ErrNotExist) {
 		f, err = os.Open(path + ".gz") //nolint:gosec // the same day, closed and compressed
@@ -381,24 +405,25 @@ func readFile(r *Read, path string, from, to time.Time) error {
 			if gerr != nil {
 				return gerr
 			}
-			return scan(r, gz, from, to)
+			return scan(r, gz, keep, from, to)
 		}
 	}
 	if err != nil {
 		return err
 	}
 	defer f.Close() //nolint:errcheck // read only
-	return scan(r, f, from, to)
+	return scan(r, f, keep, from, to)
 }
 
-// scan adds in's events between from and to to r, counting the torn lines
-// and those of a later schema.
-func scan(r *Read, in io.Reader, from, to time.Time) error {
+// scan adds in's events between from and to to r, of the lines keep takes
+// (every one where it is nil), counting the torn lines and those of a later
+// schema.
+func scan(r *Read, in io.Reader, keep func([]byte) bool, from, to time.Time) error {
 	s := bufio.NewScanner(in)
 	s.Buffer(make([]byte, 0, 64<<10), MaxLine*2)
 	for s.Scan() {
 		line := bytes.TrimSpace(s.Bytes())
-		if len(line) == 0 {
+		if len(line) == 0 || (keep != nil && !keep(line)) {
 			continue
 		}
 		e, err := Parse(line)
@@ -423,8 +448,8 @@ func scan(r *Read, in io.Reader, from, to time.Time) error {
 }
 
 // NewID is a ULID for t, oklog's: 48 bits of milliseconds, then 80
-// random, in Crockford's base32, so ids sort by time. A time before
-// 1970 takes the epoch's milliseconds.
+// random, in Crockford's base32, so ids sort by time. A time before 1970
+// takes the epoch's milliseconds.
 func NewID(t time.Time) string {
 	if t.Before(time.UnixMilli(0)) {
 		t = time.UnixMilli(0)

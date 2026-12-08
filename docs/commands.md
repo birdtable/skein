@@ -48,9 +48,9 @@ under it; a top agent and a person act on anyone.
 |---|---|
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
-| `skein view` | the read-only live view of every project on the machine ([the view](view.md)) |
+| `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
-| `skein prune` | the agents' folders in skein's state that may go |
+| `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
 | `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](ledger-chain.md)) |
 | `skein version` | this build |
@@ -63,11 +63,13 @@ unit on Linux. `skein up --apply --watch` installs its unit and hands it the fle
 
 | Command | What it does |
 |---|---|
-| `skein engine start` | start a stopped Engine through the service manager, wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents carry on; an agent is refused |
-| `skein engine restart` | the same plan, then stop the Engine and start it again through the service manager; agents carry on from their last step; refused, with nothing stopped, where no installed unit could start it |
+| `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
+| `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls are refused until it answers |
+| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |
+| `skein restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, and with `--apply` put it in the database's place; `--machine` for the machine's own database |
 
 **Backing up.** The folder is `--to`, or `to` under `[backup]` in machine.toml; the newest
 `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a duration of
@@ -79,6 +81,12 @@ that no backup is set.
 file of its own, in a new folder under `exports` beside the database, with a manifest of the
 rows and a sum of the files. The Engine checks the folder against its sum before it answers.
 `--name` names the folder, the time in UTC when unset.
+
+**Restoring.** `skein restore --apply` has the Engine put the newest backup in the fleet
+database's place, keep the replaced one beside it, write one `gap` line in the restored ledger
+naming the backup's time, and check the ledger's chain. `skein restore --machine` does the same
+for the machine's own database, which holds no ledger, so there is no `gap` line and no chain to
+check. Only a person applies a restore.
 
 ## Which roster a command reads
 

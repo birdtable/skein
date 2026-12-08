@@ -1,17 +1,20 @@
 # The view
 
-`skein view` serves a read-only page of every project on the machine, on `127.0.0.1:7420`
-and nowhere else: what each agent is doing, its conversations with the others, and the project
-as it was earlier. It writes nothing, loads nothing from elsewhere, and answers only to
-loopback's names. To read it from a phone, put Tailscale in front of it:
+The Engine serves Skein Web, a read-only page of every project on the machine, on
+`127.0.0.1:7420` (machine.toml's `view_addr`) and nowhere else, for as long as it runs: what
+each agent is doing, its conversations with the others, and the project as it was earlier. It
+writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
+says where it answers, opened on the project you are in, and serves nothing itself; where
+nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+Tailscale in front of it:
 
 ```bash
 skein view
 tailscale serve --bg http://127.0.0.1:7420
 ```
 
-On macOS, `skein setup --apply` also installs it as a launchd agent that starts on the
-first request and leaves when idle. `?demo=1` shows the page on made-up data.
+On macOS, `skein setup --apply` takes away the launchd agent that served the page before the
+Engine did, so the Engine can take its address. `?demo=1` shows the page on made-up data.
 
 <!-- view-screens -->
 <p align="center"><picture>

@@ -5,18 +5,14 @@ package cmd
 // only read the fleet; the round's one act is to tell people.
 
 import (
-	"bufio"
 	"context"
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/app/waitfor"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
@@ -59,7 +55,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
-		Runs: g.runs, Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
+		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
 	r := morning.Build(in)
 	r.Unread = append(g.unread, r.Unread...)
 	if o.JSON {
@@ -69,9 +65,9 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	return 0
 }
 
-// WatchRound is one round of the watch: every agent's findings now, each
-// told to its lead and, past its threshold, to the operator through n, once
-// per episode, so a long wait is not told again each round. The reconcile calls it on its timer; nothing else
+// WatchRound is one round of the watch: every agent's findings now, each told to its lead and, where
+// the roster's [notify] routes it, to the operator through n, once per episode as the fleet's notices
+// remember, so a long wait is not told again each round. The reconcile calls it on its timer; nothing else
 // does, and never the hook.
 func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier, now time.Time) ([]watch.Sent, error) {
 	f, err := formation.Load(d, file)
@@ -87,7 +83,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: waitfor.RecordUnder(st.dirs)}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify}, now)
 }
 
 // fleet is what the report and the watch read.
@@ -95,7 +91,6 @@ type fleet struct {
 	agents    []morning.Agent
 	events    spool.Read
 	eventsErr string
-	runs      []string
 	logs      map[string]string
 	logsErr   []string
 	findings  []watch.Finding
@@ -113,12 +108,11 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	for _, a := range st.Agents {
 		byName[a.Name] = a
 	}
-	ev, err := spool.Between(st.dirs, f.Project, since, now)
+	ev, err := statusread.Wired(st.dirs, f.Project, since, now)
 	if err != nil {
 		g.eventsErr = err.Error()
 	}
-	g.events = ev
-	g.runs = runsLines(st.dirs, f.Project, since, now)
+	g.events, g.unread = ev, append(g.unread, ev.Behind...)
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
@@ -254,39 +248,6 @@ func readTranscript(path string) (*spec.TranscriptFile, string) {
 // readLogs are the run logs from the day before since on (runlog.ReadAll).
 func readLogs(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (runlog.Source, error)) (map[string]string, []string) {
 	return runlog.ReadAll(ctx, f, since, open)
-}
-
-// runsLines are runs.jsonl's lines in the span: a line with a ts or at
-// outside it is left out, and one with neither is kept.
-func runsLines(d paths.Dirs, project string, since, now time.Time) []string {
-	b, err := d.Binding(project, "x")
-	if err != nil {
-		return nil
-	}
-	fh, err := os.Open(filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(b))), "runs.jsonl")) //nolint:gosec // skein's own state folder
-	if err != nil {
-		return nil
-	}
-	defer fh.Close() //nolint:errcheck // read only
-	var out []string
-	s := bufio.NewScanner(fh)
-	s.Buffer(make([]byte, 0, 64<<10), 1<<20)
-	for s.Scan() {
-		var at struct {
-			TS time.Time `json:"ts"`
-			At time.Time `json:"at"`
-		}
-		_ = json.Unmarshal(s.Bytes(), &at) //nolint:errcheck // a line with no time is kept
-		t := at.TS
-		if t.IsZero() {
-			t = at.At
-		}
-		if !t.IsZero() && (t.Before(since) || t.After(now)) {
-			continue
-		}
-		out = append(out, s.Text())
-	}
-	return out
 }
 
 // ParseSince is --since: "18:00" (the last such time before now), a

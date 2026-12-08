@@ -10,7 +10,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
 	"github.com/birdtable/skein/internal/facts/spool"
-	"github.com/birdtable/skein/internal/index"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -126,17 +125,17 @@ func TestAWatchIsRefusedForEveryCaller(t *testing.T) {
 }
 
 // TestAnUnreadShareRunsTheCall is R9 for the bound: a share whose count
-// cannot be read, the index unopened, runs the call and says the share was
+// cannot be read, the events unread, runs the call and says the share was
 // not checked; only a watch is refused without a count (#3586).
 //
-// What it costs when this fails: a sick index stops every agent's gh.
+// What it costs when this fails: a sick record stops every agent's gh.
 func TestAnUnreadShareRunsTheCall(t *testing.T) {
 	t.Parallel()
 	cli := &fakeCLI{code: 0}
 	var warn bytes.Buffer
 	d := forgecalls.Deps{CLI: cli, Warn: &warn, Rule: &forgecalls.Rule{Share: 1},
 		Append: func(context.Context, paths.Dirs, spec.SpoolEvent) error { return nil },
-		Open:   func(paths.Dirs) (*index.Index, error) { return nil, errors.New("the index is busy") }}
+		Calls:  events{err: errors.New("the record is busy")}}
 	code, err := forgecalls.Run(context.Background(), d, forgecalls.Caller{Project: "acme", Agent: "builder-2"}, []string{"api", "user"})
 	if err != nil || code != 0 || len(cli.ran) != 1 {
 		t.Fatalf("Run = %d, %v, ran %d; want the call run", code, err, len(cli.ran))

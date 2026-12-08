@@ -101,9 +101,17 @@ func Pointer(text, path string) string {
 	return fmt.Sprintf("%s (the whole note, %d characters, is in %s: read it)", strings.TrimSpace(first), utf8.RuneCountInString(text), path)
 }
 
-// Path is project's agent's inbox under d's state folder:
-// <state>/<project>/agents/<agent>/inbox.jsonl.
+// Path is the file project's agent's FileChanged hook watches, which the
+// wired Store writes whenever a note is held for the agent or its hook is
+// nudged: <state>/<project>/agents/<agent>/ and the Store's name for it.
 func Path(d paths.Dirs, project, agent string) (string, error) {
+	s := store()
+	return s.Watched(d, project, agent)
+}
+
+// folder is project's agent's folder under d's state folder, which holds
+// what the inbox keeps on disk: <state>/<project>/agents/<agent>.
+func folder(d paths.Dirs, project, agent string) (string, error) {
 	if d.State == "" {
 		return "", errNoState
 	}
@@ -111,7 +119,16 @@ func Path(d paths.Dirs, project, agent string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(b), "inbox.jsonl"), nil
+	return filepath.Dir(b), nil
+}
+
+// filePath is File's inbox: <state>/<project>/agents/<agent>/inbox.jsonl.
+func filePath(d paths.Dirs, project, agent string) (string, error) {
+	dir, err := folder(d, project, agent)
+	if err != nil {
+		return "", err
+	}
+	return filepath.Join(dir, "inbox.jsonl"), nil
 }
 
 // errNoState is a Path asked under no state folder: the zero Dirs of a run
@@ -130,14 +147,15 @@ func BodyID(text string) string {
 	return "send-" + hex.EncodeToString(sum[:6])
 }
 
-// BodyPath is where a long note's whole text is kept, beside the inbox:
-// <state>/<project>/agents/<agent>/notes/<id>.md, id as BodyID names it.
+// BodyPath is where a long note's whole text is kept, in the agent's
+// folder: <state>/<project>/agents/<agent>/notes/<id>.md, id as BodyID
+// names it.
 func BodyPath(d paths.Dirs, project, agent, id string) (string, error) {
-	path, err := Path(d, project, agent)
+	dir, err := folder(d, project, agent)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(path), "notes", id+".md"), nil
+	return filepath.Join(dir, "notes", id+".md"), nil
 }
 
 // KeepBody writes a long note's text at BodyPath, 0600 in a 0700 folder,
@@ -153,9 +171,28 @@ func KeepBody(d paths.Dirs, project, agent, id, text string) (string, error) {
 	return path, fwrite.File(path, []byte(text), fwrite.Mode(0o600))
 }
 
-// Post appends n to the agent's inbox under d, 0600 in a 0700 folder.
+// Post holds n for the agent in the wired Store, its text cut at MaxText
+// and on one line, and a note with no id given one for its time.
 func Post(d paths.Dirs, project, agent string, n Note) error {
-	path, err := Path(d, project, agent)
+	return postTo(store(), d, project, agent, n)
+}
+
+// postTo is Post into s.
+func postTo(s Store, d paths.Dirs, project, agent string, n Note) error {
+	if len(n.Text) > MaxText {
+		n.Text = n.Text[:MaxText] + "…"
+	}
+	n.Text = strings.ReplaceAll(n.Text, "\n", " ")
+	if n.ID == "" {
+		n.ID = newID(n.At)
+	}
+	return s.Post(d, project, agent, n)
+}
+
+// Post is Store's: n appended to the agent's inbox file, 0600 in a 0700
+// folder.
+func (File) Post(d paths.Dirs, project, agent string, n Note) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}
@@ -163,10 +200,6 @@ func Post(d paths.Dirs, project, agent string, n Note) error {
 }
 
 func post(path string, n Note) error {
-	if len(n.Text) > MaxText {
-		n.Text = n.Text[:MaxText] + "…"
-	}
-	n.Text = strings.ReplaceAll(n.Text, "\n", " ")
 	b, err := json.Marshal(n)
 	if err != nil {
 		return err
@@ -204,12 +237,18 @@ func inRoot(path string, fn func(ctx context.Context, root *os.Root, name string
 	return fn(ctx, root, filepath.Base(path))
 }
 
-// Nudge appends a line that is no note to the agent's inbox, so a running
-// session's FileChanged hook fires and delivers what is held there: a note
-// written while it started, or one its hook missed. It delivers
-// nothing of its own.
+// Nudge writes the agent's watched file and holds no note, so a running
+// session's FileChanged hook fires and delivers what is held: a note
+// written while it started, or one its hook missed. It delivers nothing of
+// its own.
 func Nudge(d paths.Dirs, project, agent string) error {
-	path, err := Path(d, project, agent)
+	s := store()
+	return s.Nudge(d, project, agent)
+}
+
+// Nudge is Store's: a line that is no note, appended to the inbox file.
+func (File) Nudge(d paths.Dirs, project, agent string) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}
@@ -224,23 +263,24 @@ func Nudge(d paths.Dirs, project, agent string) error {
 // started), once the launch succeeds. A hook cut off between the read and
 // the wake leaves them held, to be read again.
 func Held(d paths.Dirs, project, agent string) ([]Note, int, error) {
-	return pending(d, project, agent, 0)
+	return HeldPast(d, project, agent, 0)
 }
 
 // HeldPast is Held without the notes up to line carried: those a start
 // carried as its first prompt, which its session has read, whether or not
 // its launch got as far as taking them.
 func HeldPast(d paths.Dirs, project, agent string, carried int) ([]Note, int, error) {
-	return pending(d, project, agent, carried)
+	s := store()
+	return s.Held(d, project, agent, carried)
 }
 
-// pending is the notes after the cursor and after line past that no drop
-// line withdrew, and how many whole lines the inbox holds. It takes no lock:
+// Held is Store's: the notes after the cursor and after line past that no
+// drop line withdrew, and how many whole lines the inbox holds. It takes no lock:
 // every line is one write, so a line another process is writing is either
 // whole or torn, and a torn last line, with no newline yet, is not counted,
 // so TakeTo can never mark it taken before it is whole.
-func pending(d paths.Dirs, project, agent string, past int) ([]Note, int, error) {
-	path, err := Path(d, project, agent)
+func (File) Held(d paths.Dirs, project, agent string, past int) ([]Note, int, error) {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return nil, 0, err
 	}
@@ -277,11 +317,16 @@ func pending(d paths.Dirs, project, agent string, past int) ([]Note, int, error)
 	return out, n, s.Err()
 }
 
-// Drop withdraws the held note id from the agent's inbox, with why: a line
-// appended, so nothing already written changes. A note already
-// taken is not brought back by it, and not touched.
+// Drop withdraws the held note id from the agent's inbox, with why. A note
+// already taken is not brought back by it, and not touched.
 func Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
-	path, err := Path(d, project, agent)
+	s := store()
+	return s.Drop(d, project, agent, id, why, at)
+}
+
+// Drop is Store's: a line appended, so nothing already written changes.
+func (File) Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}
@@ -297,7 +342,13 @@ func Drop(d paths.Dirs, project, agent, id, why string, at time.Time) error {
 // after Held read is left for the FileChanged hook, and a mark below what
 // is taken already takes nothing back.
 func TakeTo(d paths.Dirs, project, agent string, mark int) error {
-	path, err := Path(d, project, agent)
+	s := store()
+	return s.TakeTo(d, project, agent, mark)
+}
+
+// TakeTo is Store's: the taken mark beside the inbox file moved up.
+func (File) TakeTo(d paths.Dirs, project, agent string, mark int) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}
@@ -308,7 +359,12 @@ func TakeTo(d paths.Dirs, project, agent string, mark int) error {
 // read without taking them: 0 for no inbox. The watch reads it to tell an
 // agent idle with nothing to do from one with a note it never took.
 func Pending(d paths.Dirs, project, agent string) (int, error) {
-	notes, _, err := pending(d, project, agent, 0)
+	return pendingIn(store(), d, project, agent)
+}
+
+// pendingIn is Pending in s.
+func pendingIn(s Store, d paths.Dirs, project, agent string) (int, error) {
+	notes, _, err := s.Held(d, project, agent, 0)
 	waiting := 0
 	for _, n := range notes {
 		if !n.Quiet {
@@ -372,6 +428,30 @@ func HeldFrom(d paths.Dirs, project, agent, from string) ([]Note, error) {
 	return slices.DeleteFunc(notes, func(n Note) bool { return n.From != from || !n.FromSender() }), err
 }
 
+// Move holds the notes still held for agent from for agent to, in their
+// order, then takes them from from, and is how many moved: a renamed agent
+// keeps what was sent to it. A note handed out and not taken is held again
+// as not yet handed. A store that keeps the notes in the agent's folder
+// moved them with the folder, and finds none left to move.
+func Move(d paths.Dirs, project, from, to string) (int, error) {
+	return moveIn(store(), d, project, from, to)
+}
+
+// moveIn is Move in s.
+func moveIn(s Store, d paths.Dirs, project, from, to string) (int, error) {
+	notes, mark, err := s.Held(d, project, from, 0)
+	if err != nil || len(notes) == 0 {
+		return 0, err
+	}
+	for _, n := range notes {
+		n.Redelivered = false
+		if err := s.Post(d, project, to, n); err != nil {
+			return 0, err
+		}
+	}
+	return len(notes), s.TakeTo(d, project, from, mark)
+}
+
 // Replace withdraws the notes held for agent that n's sender sent about
 // n's ticket, now that a newer one stands for them, and returns them. A
 // note with no ticket replaces nothing: only a sender who named the ticket
@@ -402,7 +482,14 @@ func Replace(d paths.Dirs, project, agent string, n Note, at time.Time) ([]Note,
 // until a note or the hook's take follows it, so a round that finds the
 // notes still held writes no more.
 func Kick(d paths.Dirs, project, agent string, at time.Time) error {
-	path, err := Path(d, project, agent)
+	s := store()
+	return s.Kick(d, project, agent, at)
+}
+
+// Kick is Store's: a kick line appended to the inbox file unless its last
+// line is one.
+func (File) Kick(d paths.Dirs, project, agent string, at time.Time) error {
+	path, err := filePath(d, project, agent)
 	if err != nil {
 		return err
 	}

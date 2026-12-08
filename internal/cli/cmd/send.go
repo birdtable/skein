@@ -18,6 +18,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/birdtable/skein/internal/app/enginecmd"
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/outchain"
 	"github.com/birdtable/skein/internal/app/owners"
@@ -89,6 +90,9 @@ func Send(o SendOptions) int {
 			names.Expand(names.Tool+" {send} "+o.Name+" \"see <the ticket>\" --apply")))
 	}
 	fl, code := openFleet(d, o.File)
+	if fl != nil {
+		fl, code = woken(fl) // a wake plans, and the plan reads the ledger, which the Engine keeps
+	}
 	if fl == nil {
 		return code
 	}
@@ -134,7 +138,7 @@ func Send(o SendOptions) int {
 	if err := inbox.Post(fl.Dirs, fl.Roster.Project, o.Name, n); err != nil {
 		return ending.As(ending.Failed, ui.Die("could not post to %s's inbox: %v", o.Name, err))
 	}
-	outchain.Posted(fl.Dirs, fl.Roster, o.Name, n, ui.Warn)
+	outchain.Posted(context.Background(), fl.Dirs.State, fl.Roster, o.Name, n.Spec(), ui.Warn) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	con.Info("posted to %s's inbox as %s; %s %s --withdraw %s takes it back while it is held", o.Name, n.ID, names.Tool+" "+names.Send, o.Name, n.ID)
 	if with.With {
 		_ = ledger.Append(fl.Dirs, ledger.WithYouLine(fleetNow(), fl.Roster.Project, o.Name, ledger.HeldNote+" "+n.ID, with.Reason(), from)) //nolint:errcheck // the note is posted either way
@@ -271,15 +275,15 @@ func declared(fl *crew, name string) int {
 }
 
 // wake is release's work for name, with more notes taken to be held than
-// the inbox holds: a dry run's send has not posted its own.
+// the inbox holds: a dry run's send has not posted its own. What it applies
+// goes to the Engine's worker as release's Command, send's wake too.
 func wake(fl *crew, name string, more int) int {
 	ctx := context.Background()
 	if !con.DryRun() {
-		round, by, ok := tryRound(ctx, fl.Dirs, fl.Roster.Project)
-		if !ok {
-			return roundBusy(fl.Dirs, fl.Roster.Project, name, by)
-		}
-		defer round.Release() //nolint:errcheck // the lock goes with the process anyway
+		defer fl.round(ctx)()
+	}
+	through := func(keep plan.Plan, apply func() int) int {
+		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
 	}
 	gone, _, _ := fl.SweepFor(name) //nolint:errcheck // the inbox is read again below, and its error said there
 	held, err := inbox.Pending(fl.Dirs, fl.Roster.Project, name)
@@ -321,18 +325,7 @@ func wake(fl *crew, name string, more int) int {
 		if con.DryRun() {
 			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
 		}
-		if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
-			return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
-		}
-		if left := stillHeld(fl.Dirs, fl.Roster.Project, name); left > 0 {
-			if w := lifecycle.UntilBind(string(o.State), "", func() (int, error) { return left, nil }); w != "" {
-				return ui.End(ui.Done(name + " is starting: " + w))
-			}
-			// the hook has not taken them: an idle session may not run it, and
-			// "delivers" said so with nothing held back (#239)
-			return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())))))
-		}
-		return ui.End(ui.Done(name + " runs: " + notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())))
+		return through(stepsFor(p, name), func() int { return nudge(fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
@@ -356,7 +349,31 @@ func wake(fl *crew, name string, more int) int {
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
 	}
-	return applyPlan(ctx, fl, keep, nil)
+	return through(keep, func() int { return applyPlan(ctx, fl, keep, nil) })
 }
 
 func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
+
+// nudge hands name's held notes, notes in words, to the hook of the session
+// that runs it, last read as state. What came of it is told to a caller
+// that asked through the Engine.
+func nudge(fl *crew, name, notes, state string) int {
+	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
+		told(enginecmd.NudgeFailed(name, err.Error()))
+		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
+	}
+	if left := stillHeld(fl.Dirs, fl.Roster.Project, name); left > 0 {
+		if w := lifecycle.UntilBind(state, "", func() (int, error) { return left, nil }); w != "" {
+			told(enginecmd.Nudged(name, "it is starting: "+w))
+			return ui.End(ui.Done(name + " is starting: " + w))
+		}
+		// the hook has not taken them: an idle session may not run it, and
+		// "delivers" said so with nothing held back (#239)
+		why := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
+		told(enginecmd.Refused(name, why))
+		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
+	}
+	done := notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
+	told(enginecmd.Nudged(name, done))
+	return ui.End(ui.Done(name + " runs: " + done))
+}

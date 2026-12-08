@@ -54,6 +54,10 @@ func (w wakeLedger) Ledger(context.Context, string, string, io.Writer) error {
 	return downUntil(w.unit)
 }
 
+func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writer) error {
+	return downUntil(w.unit)
+}
+
 // backup, export and verify, run by a person while the Engine is down,
 // have its unit started, say so in one line, and go on; an agent's run and
 // a dry run start nothing, and end as the Engine down ends.

@@ -6,8 +6,6 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -36,11 +34,7 @@ func threeLines(t *testing.T) []byte {
 	if err := Append(d, started("builder-2")); err != nil {
 		t.Fatal(err)
 	}
-	b, err := os.ReadFile(filepath.Join(d.State, FileName))
-	if err != nil {
-		t.Fatal(err)
-	}
-	return b
+	return held(t, d)
 }
 
 // A tombstone line appends onto the chain, Verify holds the log, and the
@@ -98,8 +92,8 @@ func TestTombstoneLine(t *testing.T) {
 		d := appendDirs(t)
 		if err := AppendTombstone(d, bad); err == nil {
 			t.Errorf("a tombstone with %s was written", name)
-		} else if _, err := os.Stat(filepath.Join(d.State, FileName)); !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("a refused tombstone with %s still wrote the log", name)
+		} else if len(held(t, d)) != 0 {
+			t.Errorf("a refused tombstone with %s still wrote a line", name)
 		}
 	}
 	bad := tombstone()

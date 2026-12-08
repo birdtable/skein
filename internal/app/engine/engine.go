@@ -68,11 +68,28 @@ func Moving(ctx context.Context, svc spec.Service, path string, unit spec.Servic
 	return !svc.UnitHolds(path, svc.Unit(unit)), nil
 }
 
-// Unit is the Engine's unit, and the file svc holds it in: program, the
+// GitFolder is the first absolute folder of path, a PATH, that holds a git
+// runnable says it runs, and "" where none does or there is no runnable.
+func GitFolder(path string, runnable func(string) bool) string {
+	for _, d := range filepath.SplitList(path) {
+		if filepath.IsAbs(d) && runnable != nil && runnable(filepath.Join(d, "git")) {
+			return d
+		}
+	}
+	return ""
+}
+
+// Programs is what the Engine's unit is made from: the path of skein, the
+// path of the Engine's program, and git's folder.
+type Programs struct{ Skein, Engine, GitFolder string }
+
+// Unit is the Engine's unit, and the file svc holds it in: at.Engine, the
 // Engine's program by its full path, with no argument, in the Engine's
 // folder of skein's state folder state, logging there, with env and a PATH
-// that starts at the folder of skein, started again as restart says.
-func Unit(svc spec.Service, state, skein, program string, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
+// that starts at the folder of skein and keeps at.GitFolder, and the
+// variable by which the Engine knows its unit started it, started again as
+// restart says.
+func Unit(svc spec.Service, state string, at Programs, env map[string]string, restart spec.ServiceRestart) (string, spec.ServiceUnit, error) {
 	label := svc.EngineLabel()
 	path, err := svc.UnitFile(label)
 	if err != nil {
@@ -82,8 +99,9 @@ func Unit(svc spec.Service, state, skein, program string, env map[string]string,
 		return "", spec.ServiceUnit{}, errors.New("skein's state folder is not known, where the Engine logs")
 	}
 	dir := filepath.Join(state, names.Engine)
-	env["PATH"] = svc.UnitPath(skein, "")
-	return path, spec.ServiceUnit{Label: label, Skein: program, Dir: dir, Log: filepath.Join(dir, "engine.log"), Env: env,
+	env["PATH"] = svc.UnitPath(at.Skein, at.GitFolder)
+	env[spec.EngineServiceEnv] = "1"
+	return path, spec.ServiceUnit{Label: label, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
 		Args: []string{}, Restart: restart}, nil
 }
 

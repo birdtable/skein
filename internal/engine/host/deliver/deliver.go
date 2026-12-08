@@ -69,7 +69,8 @@ func (d Deliverer) Deliver(ctx context.Context, m spec.HostMessage) (spec.HostMe
 		}
 		return m, nil
 	}
-	if err := d.Inbox.Post(d.State, d.Project, m.To, spec.InboxNote{ID: m.ID, At: m.At, From: m.From, Text: m.Text}); err != nil {
+	note := spec.InboxNote{ID: m.ID, At: m.At, From: m.From, Text: m.Text, Ticket: m.Ticket}
+	if err := d.Inbox.Post(d.State, d.Project, m.To, note); err != nil {
 		return m, fmt.Errorf("put the message into %s's inbox: %w", m.To, err)
 	}
 	switch {

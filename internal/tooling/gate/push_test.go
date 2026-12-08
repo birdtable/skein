@@ -172,7 +172,8 @@ func TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder(t *testing.T) {
 
 // Test 19 (#3450 B1, #3571): a pushed commit whose message names a word on
 // R7's list is refused, naming the commit and never the word; one past the
-// base only is read.
+// base only is read. A drain's push reads the commits no origin ref holds,
+// wherever the base is.
 //
 // What it costs when this fails: a private name leaves in a commit message,
 // which no later commit can take back.
@@ -200,6 +201,20 @@ func TestAPushedCommitNamingAPrivateWordIsRefused(t *testing.T) {
 	out, _ = p.run(t, nil, "names", "BASE="+base, "R7LIST="+list)
 	if rc := strings.TrimSpace(p.result("names.rc")); rc != "0" {
 		t.Errorf("the control, a clean message past a base that names the word: exit %q, want 0\n%s", rc, out)
+	}
+
+	// A drain: the base commit is on origin, so only what follows it is read, though BASE is HEAD.
+	gitIn(t, p.dir, "update-ref", "refs/remotes/origin/main", base)
+	drain := pushEnv(filepath.Join(isolate.TempDir(t), "no-skein"), "HATCH_HOOK_FULL=0", pushed("refs/heads/drain-2026-12-04-25g"))
+	out, _ = p.run(t, drain, "names", "BASE=HEAD", "R7LIST="+list)
+	if rc := strings.TrimSpace(p.result("names.rc")); rc != "0" {
+		t.Errorf("a drain whose new messages are clean: exit %q, want 0\n%s", rc, out)
+	}
+	commitAll(t, p.dir, "a merge on the drain that names "+word)
+	out, _ = p.run(t, drain, "names", "BASE=HEAD", "R7LIST="+list)
+	short = gitIn(t, p.dir, "rev-parse", "--short", "HEAD")
+	if rc := strings.TrimSpace(p.result("names.rc")); rc != "1" || !strings.Contains(out, short) || strings.Contains(out, word) {
+		t.Errorf("a drain's own commit naming the word: exit %q, want 1 naming %s and never the word\n%s", rc, short, out)
 	}
 }
 
@@ -255,9 +270,10 @@ func TestEachHookIsOneHatchLine(t *testing.T) {
 }
 
 // Test (#3450 fix 3b, e2e's red on drain 25g): a drain branch's push
-// (refs/heads/drain-*) runs gofmt over the module and the secrets scan alone,
-// as the old hook's scripts/check-drain did, since the drain's proof is its own
-// check. A branch ref runs the branch tier, and a drain pushed with main is
+// (refs/heads/drain-*) runs gofmt over the module, the secrets scan, the new
+// commits' messages and the merges' subjects alone, as the old hook's scripts/check-drain did with the
+// first two, since the drain's proof is its own check; a drain is where merges
+// are made, so their subjects are read there too. A branch ref runs the branch tier, and a drain pushed with main is
 // full: more, never less. The pre-push task's route is planted to say which
 // tier it ran; the control is the route with DRAIN taken out, under which the
 // drain runs the branch tier.
@@ -266,8 +282,8 @@ func TestEachHookIsOneHatchLine(t *testing.T) {
 // members at their 60 s budgets and is refused at load, with nothing failed.
 func TestADrainPushRunsOnlyGofmtAndTheSecretsScan(t *testing.T) {
 	t.Parallel()
-	if got := deps(t, "tier-drain"); strings.Join(got, " ") != "fmt secrets" {
-		t.Errorf("tier-drain runs %v, want fmt and secrets alone", got)
+	if got := deps(t, "tier-drain"); strings.Join(got, " ") != "fmt secrets names merge-subjects" {
+		t.Errorf("tier-drain runs %v, want fmt, secrets, names and merge-subjects alone", got)
 	}
 	route := "RUN: '{{if .DRAIN}}tier-drain{{else}}tier-pre-push{{end}}'"
 	drain, branch, main := pushed("refs/heads/drain-2026-12-04-25g"), pushed("refs/heads/x"), pushed("refs/heads/main")

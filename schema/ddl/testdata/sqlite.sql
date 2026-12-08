@@ -255,6 +255,17 @@ CREATE TABLE deliveries (
   FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE engine_runs (
+  machine TEXT NOT NULL,
+  started_at INTEGER NOT NULL,
+  started_by TEXT NOT NULL CHECK (started_by IN ('service', 'hand')),
+  last_seen_at INTEGER NOT NULL,
+  stopped_at INTEGER,
+  stop_reason TEXT CHECK (stop_reason IN ('signal', 'command', 'replaced', 'failed')),
+  PRIMARY KEY (machine, started_at),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE events (
   id TEXT NOT NULL,
   source_id INTEGER,
@@ -400,6 +411,23 @@ CREATE TABLE host_timers (
   PRIMARY KEY (project, machine, agent, kind, ref)
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE inbox (
+  project TEXT NOT NULL,
+  machine TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  id TEXT NOT NULL,
+  from_agent TEXT NOT NULL,
+  text TEXT NOT NULL,
+  quiet INTEGER NOT NULL DEFAULT 0 CHECK (quiet IN (0, 1)),
+  ticket TEXT,
+  seen TEXT,
+  hold TEXT,
+  seq INTEGER NOT NULL,
+  at INTEGER NOT NULL,
+  handed_at INTEGER,
+  PRIMARY KEY (project, machine, agent, id)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE incidents (
   id TEXT NOT NULL,
   kind TEXT NOT NULL,
@@ -527,6 +555,25 @@ CREATE TABLE meta (
   PRIMARY KEY (key)
 ) STRICT;
 
+CREATE TABLE notices (
+  project TEXT NOT NULL,
+  ask TEXT NOT NULL,
+  step INTEGER NOT NULL CHECK (step >= 0),
+  channel TEXT NOT NULL,
+  recipient TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
+  agent TEXT NOT NULL,
+  line TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  due_at INTEGER NOT NULL,
+  sent_at INTEGER,
+  closed_at INTEGER,
+  created_at INTEGER NOT NULL,
+  attempts INTEGER NOT NULL CHECK (attempts >= 0),
+  last_error TEXT,
+  PRIMARY KEY (project, ask, step, channel, recipient)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE now_lines (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,
@@ -619,7 +666,7 @@ CREATE TABLE queue (
   work_item TEXT,
   machine TEXT,
   not_before INTEGER,
-  state TEXT NOT NULL CHECK (state IN ('waiting', 'sent', 'done')),
+  state TEXT NOT NULL CHECK (state IN ('waiting', 'held', 'sent', 'done')),
   attempts INTEGER NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   created_at INTEGER NOT NULL,
   PRIMARY KEY (project, seq),

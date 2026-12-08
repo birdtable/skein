@@ -56,6 +56,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
+	if fl != nil {
+		fl, code = woken(fl) // the plan reads the ledger, which the Engine keeps
+	}
 	if fl == nil {
 		return code
 	}
@@ -66,7 +69,7 @@ func run(o RunOptions) int {
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
 	}
-	name := o.Kind + "-" + hex4()
+	name := runName(o.Kind)
 	parent := caller()
 	in := instance{Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {
@@ -104,8 +107,8 @@ func run(o RunOptions) int {
 		if con.DryRun() {
 			return true, "dry run", nil
 		}
-		if err := ensurePlugin(fl.Dirs); err != nil {
-			return false, "", err
+		if done, reason, handed, err := handRun(ctx, fl, o, name, one); handed || err != nil {
+			return done, reason, err
 		}
 		if err := registerFor(fl.Dirs, fl.Roster); err != nil {
 			return false, "", err
@@ -119,7 +122,7 @@ func run(o RunOptions) int {
 		}
 		return true, "started", nil
 	}
-	try = eachInARound(fl.Dirs, fl.Roster.Project, try)
+	try = eachInARound(fl.Roster.Project, try)
 	if con.DryRun() {
 		done, reason, err := try(ctx)
 		switch {
@@ -130,22 +133,18 @@ func run(o RunOptions) int {
 		}
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
-	runsFile, err := ledger.Path(fl.Dirs)
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not find the ledger, which the wait watches: %v", err))
-	}
 	start := time.Now()
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
-		[]plan.Trigger{plan.Changed(statusPoll, runsFile)}, try)
+		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
 	case err != nil:
-		return ending.As(ending.Failed, ui.Die("%s did not start: %v", name, err))
+		return notStarted(name, err)
 	case expired && o.Wait > 0:
 		line := fmt.Sprintf("waited %s, %s", o.Wait, reason)
-		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
+		_ = toldOrWritten(ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Expired, Reason: line, By: caller()}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s expired: %s", name, line))))
 	case expired:
-		_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
+		_ = toldOrWritten(ledger.Append)(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Agent: name, Action: ledger.Refused, Reason: reason, By: caller()}) //nolint:errcheck // the exit says it
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s refused: %s. --wait 30m queues it", name, reason))))
 	}
 	return ui.End(ui.Done(fmt.Sprintf("started %s, reporting to %s", name, parentOr(in.Parent))))

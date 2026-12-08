@@ -9,6 +9,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -27,22 +29,16 @@ func TestAssignIsRefusedAsItsRowSays(t *testing.T) {
 	runFlagRows(t, parkFlagRows)
 }
 
-// holdNotes appends notes to agent's inbox as held for it, in the order given, each a minute
-// after the one before: the order they arrived in, as send appends them.
+// holdNotes holds notes in agent's inbox, in the order given, each a minute after the one
+// before: the order they arrived in, as send holds them.
 func holdNotes(t *testing.T, env map[string]string, agent string, texts ...string) {
 	t.Helper()
-	inbox := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", agent, "inbox.jsonl")
-	if err := os.MkdirAll(filepath.Dir(inbox), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var b strings.Builder
+	notes := make([]spec.HeldNote, 0, len(texts))
 	for i, text := range texts {
-		at := time.Now().Add(-time.Duration(len(texts)-i) * time.Minute).UTC().Format(time.RFC3339)
-		fmt.Fprintf(&b, `{"id":"send-0000000%d","at":%q,"from":"hub","text":%q}`+"\n", i, at, text)
+		at := time.Now().Add(-time.Duration(len(texts)-i) * time.Minute).UTC()
+		notes = append(notes, spec.HeldNote{ID: fmt.Sprintf("send-0000000%d", i), At: at, From: "hub", Text: text})
 	}
-	if err := os.WriteFile(inbox, []byte(b.String()), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Hold(t, env, "tidy", agent, notes...)
 }
 
 // busy sets the fake runtime's list to say every session is working, not idle at its prompt.
@@ -119,27 +115,15 @@ func parkWorking(t *testing.T, env map[string]string, run func(args ...string) c
 	}
 }
 
-// stateWithoutIndex is tree of skein's state folder less the index, which every command that
-// reads feeds (a cache of what was read, not what the command changed).
-func stateWithoutIndex(t *testing.T, env map[string]string) map[string]string {
-	t.Helper()
-	m := tree(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	for p := range m {
-		if strings.HasPrefix(p, "index"+string(filepath.Separator)) {
-			delete(m, p)
-		}
-	}
-	return m
-}
-
 func parkDry(t *testing.T, env map[string]string, run func(args ...string) clitest.Result) {
-	before := stateWithoutIndex(t, env)
+	enginetest.Settled(t, env)
+	before := tree(t, stateOf(env))
 	r := run("park", "builder")
 	if r.Code != 0 || !strings.Contains(r.Out(), "would park       builder") || !strings.Contains(r.Out(), "dry run, nothing closed") {
 		t.Fatalf("exit %d:\n%s", r.Code, r.Out())
 	}
 	var wrote []string
-	for p, sum := range stateWithoutIndex(t, env) {
+	for p, sum := range tree(t, stateOf(env)) {
 		if before[p] != sum {
 			wrote = append(wrote, p)
 		}

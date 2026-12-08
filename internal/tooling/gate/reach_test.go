@@ -117,9 +117,9 @@ func TestTestSelectionSkipsAPlantedFailureItCannotReach(t *testing.T) {
 // seconds, with no slot and no test (the operator's ruling of 5 Dec:
 // commit and push run only static checks; the tests run once, in the drain
 // proof): the commit tier's, then whether the clone is armed, R7's names in
-// the messages, the register's placeholders, the goldens' tickets, a raised
-// limit's reason, the test files' bare temp folders, the secrets, lint over
-// the diff and go mod verify. The tests, the acceptance suite, the cross build, the OS-code scan, the goldens,
+// the messages, the merges' subjects, the register's placeholders, the goldens' tickets, a raised
+// limit's reason, the test files' bare temp folders, the secrets and lint over
+// the diff. The tests, the acceptance suite, the cross build, go mod verify, the OS-code scan, the goldens,
 // the page and the rest are full: the push to main's, and the verify tier's,
 // proven once on the drain. No fast member takes the heavy-test slot or runs
 // race, and a branch push's tier takes no check slot where machine.toml
@@ -134,8 +134,8 @@ func TestABranchPushRunsOnlyTheFastGates(t *testing.T) {
 		t.Fatal(err)
 	}
 	fast := fastMembers(ms)
-	want := []string{"markers", "fmt", "secrets-staged", "armed", "names", "register-placeholder", "golden-ticket", "budget-rise",
-		"tempdirs", "secrets", "lint", "actionlint", "mod-verify"}
+	want := []string{"markers", "fmt", "secrets-staged", "armed", "names", "merge-subjects", "register-placeholder", "golden-ticket", "budget-rise",
+		"tempdirs", "secrets", "lint", "actionlint"}
 	if !slices.Equal(fast, want) {
 		t.Errorf("a branch push runs %v, want %v", fast, want)
 	}

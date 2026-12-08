@@ -22,12 +22,33 @@ import (
 
 // keeper is a Keeper of the test's own: it owns what it is told, refuses
 // with fail when set, and counts the calls that reach it. Its fleet acme's
-// rows are rows; any other fleet is not owned.
+// rows are rows; any other fleet is not owned. The fleet tidy has a ledger
+// to write and none to read yet.
 type keeper struct {
-	owned []spec.EngineFleet
-	fail  error
-	calls int
-	rows  fleetRows
+	owned  []spec.EngineFleet
+	fail   error
+	calls  int
+	rows   fleetRows
+	onCall []spec.Fleet // each fleet put on call, in order
+	// opened is each fleet opened by name to write, made where it had no
+	// database.
+	opened []string
+}
+
+// OnCall puts the fleet on call, as Fleets does: refused with fail when set,
+// and where the fleet is owned with another file.
+func (k *keeper) OnCall(name, file string, env map[string]string) error {
+	k.calls++
+	if k.fail != nil {
+		return k.fail
+	}
+	for _, o := range k.owned {
+		if o.Name == name && o.File != file {
+			return fmt.Errorf("%s is %w, %s", name, ErrHeld, o.File)
+		}
+	}
+	k.onCall = append(k.onCall, spec.Fleet{Name: name, File: file, Env: env, OnCall: true})
+	return nil
 }
 
 func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
@@ -63,15 +84,30 @@ func (k *keeper) Rows(fleet string) (Rows, error) {
 	return &k.rows, nil
 }
 
+func (k *keeper) Ledger(fleet string, write bool) (Rows, error) {
+	if fleet == "tidy" && k.fail == nil {
+		k.calls++
+		if !write {
+			return nil, nil
+		}
+		k.opened = append(k.opened, fleet)
+		return &k.rows, nil
+	}
+	return k.Rows(fleet)
+}
+
 // fleetRows are a fleet's rows of the test's own: each row put, by agent,
 // and each sign of life of an agent with one, in order.
 type fleetRows struct {
 	contract.Kept
-	fake.Queue // the fleet's queue and timers
-	put        map[string]spec.AgentState
-	seen       []string
-	orch       []spec.Orchestrator // each Orchestrator recorded, in order
-	fake.Given                     // what the fleet was last given
+	fake.Queue   // the fleet's queue and timers
+	spec.Notices // the notices' calls are engineclient's test, end to end
+	put          map[string]spec.AgentState
+	seen         []string
+	orch         []spec.Orchestrator // each Orchestrator recorded, in order
+	held         []spec.HostQueued   // the starts held, in the order written
+	said         []string            // each queue row held or done, in order
+	fake.Given                       // what the fleet was last given
 	// emptyKinds makes LastGiven give a kind with no rows as an empty
 	// list, not nil, as another store might.
 	emptyKinds bool
@@ -80,9 +116,21 @@ type fleetRows struct {
 	ledger     []string
 	fault      error
 	faultAfter int
+	recorded   []string // each line recorded, "<project> <line>"
 }
 
-func (r *fleetRows) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (r *fleetRows) RecordLine(_ context.Context, project string, line []byte) error {
+	r.recorded = append(r.recorded, project+" "+string(line))
+	return nil
+}
+
+func (r *fleetRows) AnchorState(context.Context, string) (spec.AnchorState, error) {
+	return spec.AnchorState{}, nil
+}
+func (r *fleetRows) PutAnchor(context.Context, spec.AnchorRow) error           { return nil }
+func (r *fleetRows) Anchors(context.Context, string) ([]spec.AnchorRow, error) { return nil, nil }
+
+func (r *fleetRows) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	sent := 0
 	for _, l := range r.ledger {
 		if r.fault != nil && sent == r.faultAfter {
@@ -146,6 +194,14 @@ func (r *fleetRows) AgentStates(_ context.Context, project string) ([]spec.Agent
 	}
 	slices.SortFunc(out, func(a, b spec.AgentState) int { return strings.Compare(a.Agent, b.Agent) })
 	return out, nil
+}
+
+func (r *fleetRows) EventsOfKind(_ context.Context, _, _ string, _, _ time.Time) ([]spec.SpoolEvent, error) {
+	return nil, nil
+}
+
+func (r *fleetRows) EventPage(_ context.Context, _, _ string, _, _ time.Time, _ *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	return nil, false, nil
 }
 
 // call is h's answer to method on path with body: its status and its body.
@@ -260,4 +316,25 @@ func TestTheKeepersRefusalsAnswerWithTheirStatus(t *testing.T) {
 			t.Errorf("%v: %d %s, want %d", tc.fail, code, body, tc.status)
 		}
 	}
+}
+
+func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return nil, nil
+}
+
+func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
+
+func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }
+
+func (*fleetRows) MachineEventSums(context.Context, string, time.Time, time.Time) ([]spec.EventSum, error) {
+	return nil, nil
+}
+
+func (f *fleetRows) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) error {
+	for _, e := range events {
+		if e.Project != "" {
+			return spec.ErrRefusedRow
+		}
+	}
+	return nil
 }

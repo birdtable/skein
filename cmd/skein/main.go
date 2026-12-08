@@ -10,6 +10,7 @@ package main
 // holds it and names the ones not wrapped, each with its reason.
 
 import (
+	"context"
 	"os"
 
 	"github.com/birdtable/skein/internal/app/edges"
@@ -20,8 +21,7 @@ import (
 )
 
 // recorder records every wrapped adapter's calls. wire_spool.go gives it
-// the machine scope's spool, written only on a run that may change
-// something.
+// the machine's database, only on a run that may change something.
 var recorder = &edges.Recorder{}
 
 // Stamped at build time by the Makefile. Empty in a plain `go build`.
@@ -41,7 +41,9 @@ func main() {
 	}
 	redact.Use(rules)
 	os.Args = asShim(os.Args) // started as the forge program's shim (wire_shim.go)
-	os.Exit(root.Execute(version, commit))
+	code := root.Execute(version, commit)
+	machineRecord.Flush(context.Background())
+	os.Exit(code)
 }
 
 // wireLaunchers registers each launcher own holds into spec.Wired, its

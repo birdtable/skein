@@ -98,13 +98,10 @@ func Stop(o StopOptions) int {
 	if code := fl.talkRefuses(ledger.WithYouStop, a.Name); code != 0 {
 		return code
 	}
-	held := !a.Instance
-	if held {
-		if code := holdStopped(ctx, fl, []string{a.Name}, names.Stop); code != 0 {
-			return code
-		}
+	if code, ended := stopHanded(ctx, fl, *a, o); ended || code != 0 {
+		return code
 	}
-	return stopAgent(ctx, fl, *a, o, held)
+	return stopAgent(ctx, fl, *a, o, !a.Instance)
 }
 
 // stopAgent is the stand-down of a, which fl has read: stop's, and the
@@ -135,7 +132,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 		return code
 	}
 	if con.DryRun() {
-		dryStop(ctx, s)
+		dryStop(ctx, s, fl.World.Observed[a.Name].State.MidTurn())
 		return ui.End(ui.NeedsYou("dry run, nothing asked", stopLine(a.Name)))
 	}
 	if code := askStop(fl, &s); code != 0 {
@@ -233,10 +230,13 @@ func workDir(fl *crew, a plan.Agent) string {
 	return fl.Tree.Dir()
 }
 
-// dryStop says what a stand-down of s would ask, and what its worktree
-// holds now. It asks nothing.
-func dryStop(ctx context.Context, s stopping) {
+// dryStop says what a stand-down of s would ask, whether it is midTurn,
+// and what its worktree holds now. It asks nothing.
+func dryStop(ctx context.Context, s stopping, midTurn bool) {
 	con.Change("ask %s to stand down  session %s", s.Name, s.Session)
+	if midTurn {
+		con.Info("%s", con.Attn("it is mid turn now: the stand-down is asked at once and it ends its turn first"))
+	}
 	if why, _ := lifecycle.Unsaved(ctx, s.Dir, s.Made, gitRead); why != "" {
 		con.Info("%s", con.Attn("its worktree now: "+why+"; the close is refused unless it saves that first"))
 	} else {

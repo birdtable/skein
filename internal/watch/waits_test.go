@@ -8,7 +8,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
@@ -53,8 +52,8 @@ func TestAWaitedRunsEndIsToldOnceEvenWhenItEndedBeforeTheWait(t *testing.T) {
 	type note struct{ to, text string }
 	var posted []note
 	now := asked.Add(10 * time.Minute)
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
-		Post: func(_ paths.Dirs, _, to string, n inbox.Note) error {
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
+		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
 			posted = append(posted, note{to, n.Text})
 			return nil
 		}}
@@ -150,8 +149,8 @@ func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 	w := spec.Wait{Agent: "builder", Repo: "acme/shop", Run: "77", Since: at, Until: at.Add(time.Hour)}
 	f := waitFinding(w, spec.CIRun{ID: "77", SHA: "abc", Status: "completed", Conclusion: "failure", Ended: at.Add(time.Minute)})
 	fail, now := true, at
-	d := Deps{Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
-		Post: func(paths.Dirs, string, string, inbox.Note) error {
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: t.TempDir()}, Waits: &contract.Kept{}, Now: func() time.Time { return now },
+		Post: func(paths.Dirs, string, string, spec.InboxNote) error {
 			if fail {
 				return errors.New("disk full")
 			}
@@ -167,7 +166,7 @@ func TestAWaitWhoseNoteFailedStays(t *testing.T) {
 		t.Fatalf("a wait whose note failed left the record: %+v", left)
 	}
 	// A failed note waits out its back-off (#4260) before the next try.
-	fail, now = false, at.Add(retryMost)
+	fail, now = false, at.Add(time.Minute)
 	sent, err := Round(context.Background(), "acme", []Finding{f}, d)
 	if err != nil || len(sent) != 1 || sent[0].Err != "" {
 		t.Fatalf("the second round sent %+v %v", sent, err)

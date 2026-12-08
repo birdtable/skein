@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -31,7 +30,7 @@ import (
 func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	d, err := dirs.ReadHere(getenv)
 	if err != nil {
@@ -47,8 +46,9 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 			Session: "s-1", Launcher: "tmux", Since: now.Add(-2 * time.Hour), Seen: now}),
 		db.PutHostTimer(t.Context(), spec.HostTimer{Project: "tidy", Machine: machine, Agent: "builder-2", Kind: spec.TimerDeliverRetry,
 			Ref: "m1", FiresAt: now.Add(-time.Hour), SetAt: now.Add(-time.Hour)}),
+		db.HoldNote(t.Context(), spec.HeldNote{Project: "tidy", Machine: machine, Agent: "builder-2",
+			ID: "m1", At: now, From: "hub", Text: "take the next ticket"}),
 		db.Close(),
-		inbox.Post(d, "tidy", "builder-2", inbox.Note{ID: "m1", At: now, From: "hub", Text: "take the next ticket"}),
 	} {
 		if put != nil {
 			t.Fatal(put)

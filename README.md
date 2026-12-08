@@ -79,13 +79,10 @@ $ skein setup --apply            # skein's Claude Code plugin, and the project r
   you: trust it once: claude in ~/.local/share/skein/acme/repos/acme/shop, accept the dialog, then /exit
 
 $ skein up
-  the Engine is not installed, so it was not started: skein up --apply --watch installs it
-plan acme: 1 to start, 1 queued, 0 left as they are
-  would arm        hub  acme/hq's hooks into ~/.local/share/skein/acme/repos/acme/hq once it is cloned, from origin's default branch
-  would start      hub  declared, not running; fresh: it has no session yet
-  queued 1st   builder-2           waits for its parent hub to be at its prompt
+  would start      the Engine  it does not answer on its socket, as skein engine start does
+plan acme: 0 to start, 2 queued, 0 left as they are
 
-$ skein up --apply --watch       # hand the fleet to the Engine, whose worker starts them
+$ skein up --apply --watch       # install the Engine as a login service and hand it the fleet
 
 $ skein status --tree            # each agent and its state, as in the picture above
 
@@ -111,8 +108,9 @@ $ skein stop builder-2 --apply   # it commits and pushes, then its session close
   fleet's record in a DuckDB database, with a hash-chained ledger `skein verify` checks.
 - Gates an agent's pushes: a project's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.
-- Serves a read-only page of every project on `127.0.0.1:7420` with `skein view`: the fleet as
-  a graph or a list, the messages between agents, and the fleet as it was earlier.
+- Serves a read-only page of every project on `127.0.0.1:7420` from the Engine, which
+  `skein view` opens: the fleet as a graph or a list, the messages between agents, and the
+  fleet as it was earlier.
 
 ## How it works
 

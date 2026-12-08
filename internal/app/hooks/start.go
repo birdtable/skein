@@ -15,14 +15,8 @@ import (
 // Encode. Each store fails open (R9): a binding or a line that can't be
 // written is dropped, and the brief is still given.
 func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
-	data := map[string]any{"source": ev.Source, "transcript": ev.Transcript}
+	data := d.startData(ev)
 	d.bind(ev, data)
-	if ev.Model != "" {
-		data["model"] = ev.Model
-	}
-	if d.Env.Config != "" {
-		data["config"] = d.Env.Config
-	}
 	var p *Project
 	perr := errNoLoad
 	if d.Load != nil {
@@ -42,6 +36,19 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	r.Watch = d.watched()
 	r.Path = d.shimPath()
 	return r
+}
+
+// startData is what a start's event says from the event and the session's
+// environment alone.
+func (d Deps) startData(ev spec.Event) map[string]any {
+	data := map[string]any{"source": ev.Source, "transcript": ev.Transcript}
+	if ev.Model != "" {
+		data["model"] = ev.Model
+	}
+	if d.Env.Config != "" {
+		data["config"] = d.Env.Config
+	}
+	return data
 }
 
 // shimPath is the folder the forge program's shim is in for the session's

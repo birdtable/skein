@@ -7,37 +7,27 @@ package cmd
 
 import (
 	"context"
-	"path/filepath"
 
-	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
 // EngineWorkerOptions are engine worker's flags: the fleet's roster by its
-// full path, and the file its rounds' lines go to.
+// full path, the file its rounds' lines go to, and whether it is on call.
 type EngineWorkerOptions struct {
-	Fleet string
-	Log   string
+	Fleet, Log string
+	OnCall     bool
 }
 
 // EngineWorker is skein engine worker: the fleet's rounds, a round now and
 // one on each trigger, each planned and applied, under the fleet's watch
 // lock, until ctx ends, as a stop's signal ends it: the Engine sends one
 // to end it. It applies, so it runs with --apply, as the Engine starts it;
-// without, it plans nothing and says so.
+// without, it plans nothing and says so (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
-	if con.DryRun() {
-		return ending.As(ending.Usage, ui.Die("the Engine's worker applies each round's plan, so it runs with --apply, as the Engine starts it; %s shows one round's plan", names.Expand(names.Tool+" {up}")))
-	}
-	if o.Fleet == "" || !filepath.IsAbs(o.Fleet) {
-		return ending.As(ending.Usage, ui.Die("--fleet is the fleet's skein.toml by its full path, not %q", o.Fleet))
-	}
-	fl, code := openFleetOn(o.Fleet, "")
+	fl, code := workerFleet(o)
 	if fl == nil {
 		return code
 	}
 	fl.WatchLog, fl.Rows = o.Log, workerRows(fl)
-	return watchFleet(ctx, fl)
+	return watchFleet(withCommands(ctx, fl, o.Fleet), fl)
 }

@@ -9,7 +9,7 @@
 //	reset                         empty the results folder for a run
 //	skip <id> <goos> full|branch|proven [page|nopage]  exit 0 (skip, and say why) or 1 (run)
 //	judge <id>...                 each member's result; exit 1 on a red one, for a run of members alone
-//	summary <tier>                every member of the tier's result; exit 1 on a red
+//	summary <tier> [<budgets>]    every member of the tier's result; exit 1 on a red; with budgets, say a tier over its row
 //	slow <id>                     exit 0 when <id> is red or over its limit
 //	start <id>                    note the second <id>'s command starts
 //	started <id>                  print it, for hatch budget's --since
@@ -150,9 +150,15 @@ func commands() map[string]command {
 		"skip": {skipShape, func(c cfg, r []string, o, e *lines) int {
 			return skip(c, r[0], r[1], push{kind: r[2], nopage: len(r) == 4 && r[3] == "nopage"}, o, e)
 		}},
-		"tell":    {n(1), func(c cfg, r []string, _, e *lines) int { return tell(c, r[0], e) }},
-		"judge":   {atLeast(1), func(c cfg, r []string, o, e *lines) int { return judge(c, r, o, e) }},
-		"summary": {n(1), func(c cfg, r []string, o, e *lines) int { return summary(c, r[0], o, e) }},
+		"tell":  {n(1), func(c cfg, r []string, _, e *lines) int { return tell(c, r[0], e) }},
+		"judge": {atLeast(1), func(c cfg, r []string, o, e *lines) int { return judge(c, r, o, e) }},
+		"summary": {func(r []string) bool { return len(r) == 1 || len(r) == 2 }, func(c cfg, r []string, o, e *lines) int {
+			code := summary(c, r[0], o, e)
+			if len(r) == 2 {
+				overrun(c, r[0], r[1], o, e)
+			}
+			return code
+		}},
 		"slow":    {n(1), func(c cfg, r []string, _, _ *lines) int { return slow(c.out, r[0]) }},
 		"start":   {n(1), func(c cfg, r []string, _, e *lines) int { return start(c.out, r[0], e) }},
 		"started": {n(1), func(c cfg, r []string, o, e *lines) int { return started(c.out, r[0], o, e) }},
@@ -191,18 +197,19 @@ func commands() map[string]command {
 			}
 			return notices(r[0], targets, after, "THIRD_PARTY_NOTICES", o, e)
 		}},
-		"carries":       {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], o, e) }},
-		"mtime":         {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return mtime(r[0], r[1:], o, e) }},
-		"stages":        {atLeast(1), func(c cfg, r []string, o, e *lines) int { return stages(c.out, r, o, e) }},
-		"proof-mac":     {atLeast(3), func(c cfg, r []string, o, e *lines) int { return proofMac(c.out, r[0], r[1], r[2:], o, e) }},
-		"elapsed":       {n(1), func(c cfg, r []string, o, e *lines) int { return elapsed(c.out, r[0], o, e) }},
-		"version":       {n(1), func(_ cfg, r []string, o, _ *lines) int { return version(r[0], o) }},
-		"release-state": {n(1), func(_ cfg, r []string, o, e *lines) int { return releaseState(".", r[0], o, e) }},
-		"clear-none":    {n(0), func(_ cfg, _ []string, _, e *lines) int { return clearNone(".", e) }},
-		"rebatch":       {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return rebatch(".", r[0], os.Stdin, r[1:], o, e) }},
-		"toolmod":       {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
-		"install":       {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
-		"freeze-check":  {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return freezeCheck(r[0], r[1:], o, e) }},
+		"carries":        {n(1), func(_ cfg, r []string, o, e *lines) int { return carries(r[0], o, e) }},
+		"mtime":          {atLeast(2), func(_ cfg, r []string, o, e *lines) int { return mtime(r[0], r[1:], o, e) }},
+		"stages":         {atLeast(1), func(c cfg, r []string, o, e *lines) int { return stages(c.out, r, o, e) }},
+		"proof-mac":      {atLeast(3), func(c cfg, r []string, o, e *lines) int { return proofMac(c.out, r[0], r[1], r[2:], o, e) }},
+		"elapsed":        {n(1), func(c cfg, r []string, o, e *lines) int { return elapsed(c.out, r[0], o, e) }},
+		"version":        {n(1), func(_ cfg, r []string, o, _ *lines) int { return version(r[0], o) }},
+		"release-state":  {n(1), func(_ cfg, r []string, o, e *lines) int { return releaseState(".", r[0], o, e) }},
+		"clear-none":     {n(0), func(_ cfg, _ []string, _, e *lines) int { return clearNone(".", e) }},
+		"merge-subjects": {n(0), func(_ cfg, _ []string, o, e *lines) int { return mergeSubjects(os.Stdin, o, e) }},
+		"rebatch":        {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return rebatch(".", r[0], os.Stdin, r[1:], o, e) }},
+		"toolmod":        {n(1), func(_ cfg, r []string, o, e *lines) int { return toolmod(r[0], o, e) }},
+		"install":        {n(2), func(_ cfg, r []string, o, e *lines) int { return install(r[0], r[1], o, e) }},
+		"freeze-check":   {atLeast(1), func(_ cfg, r []string, o, e *lines) int { return freezeCheck(r[0], r[1:], o, e) }},
 		"head-check": {n(5), func(c cfg, r []string, o, e *lines) int {
 			return headCheck(c.out, head{agent: r[0], pr: r[1], commit: r[2], main: r[3], tree: r[4]}, o, e)
 		}},

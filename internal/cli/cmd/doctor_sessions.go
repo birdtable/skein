@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -81,12 +82,12 @@ func readContract(d paths.Dirs, file string, now time.Time, unread []string) ([]
 	if err != nil || t.Formation == nil {
 		return out, unread // placeRoster says it does not load
 	}
-	rd, err := spool.Between(d, t.Formation.Project, now.Add(-contractWindow), now)
+	rd, err := statusread.Wired(d, t.Formation.Project, now.Add(-contractWindow), now)
 	if err != nil {
-		return out, append(unread, "the spool: "+err.Error())
+		return out, append(unread, "the events: "+err.Error())
 	}
 	for _, u := range rd.Unread {
-		unread = append(unread, "the spool: "+u)
+		unread = append(unread, u)
 	}
 	latest := map[string]spool.Event{}
 	for _, e := range rd.Events { // oldest first, so the last wins

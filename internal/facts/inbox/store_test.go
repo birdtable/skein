@@ -1,0 +1,221 @@
+package inbox
+
+import (
+	"context"
+	"errors"
+	"os"
+	"path/filepath"
+	"slices"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+)
+
+// fakeRows is spec.InboxRows of the test's own, as the store keeps it: a
+// note's seq the next of the fleet's, a repeat of an id changing nothing.
+type fakeRows struct {
+	mu    sync.Mutex
+	seq   int64
+	notes []spec.HeldNote
+}
+
+func (f *fakeRows) HoldNote(_ context.Context, n spec.HeldNote) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if n.ID == "" {
+		return spec.ErrRefusedRow
+	}
+	if slices.ContainsFunc(f.notes, func(h spec.HeldNote) bool { return h.ID == n.ID && h.Agent == n.Agent }) {
+		return nil
+	}
+	f.seq++
+	n.Seq = f.seq
+	f.notes = append(f.notes, n)
+	return nil
+}
+
+func (f *fakeRows) HeldNotes(_ context.Context, project, machine, agent string) ([]spec.HeldNote, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	var out []spec.HeldNote
+	for _, n := range f.notes {
+		if n.Project == project && n.Machine == machine && n.Agent == agent {
+			out = append(out, n)
+		}
+	}
+	return out, nil
+}
+
+func (f *fakeRows) HandNotes(_ context.Context, _, _, agent string, ids []string, at time.Time) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	for i := range f.notes {
+		if f.notes[i].Agent == agent && slices.Contains(ids, f.notes[i].ID) && f.notes[i].Handed.IsZero() {
+			f.notes[i].Handed = at
+		}
+	}
+	return nil
+}
+
+func (f *fakeRows) DropNotes(_ context.Context, _, _, agent string, ids []string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.notes = slices.DeleteFunc(f.notes, func(n spec.HeldNote) bool { return n.Agent == agent && slices.Contains(ids, n.ID) })
+	return nil
+}
+
+func rowsOver(in spec.InboxRows) Rows {
+	return Rows{Open: func(string, string) (spec.InboxRows, error) { return in, nil }, Machine: func() string { return "box" },
+		Now: func() time.Time { return time.Date(2026, 12, 7, 10, 0, 0, 0, time.UTC) }}
+}
+
+// Every Store keeps an agent's notes alike: held in order until taken, a
+// hand marking what it read redelivered, a later note never taken by an
+// earlier mark, a read past a mark leaving out what it covers, a drop
+// withdrawing one note, and each note held, nudge and kick moving the file
+// the agent's hook watches, and a move to another name taking every note
+// held, in order. File is the inbox file, Rows the fleet's table through
+// the Engine, Memory the fake.
+//
+// What it costs when this fails: moving the inbox onto the Engine's table
+// changes what a session is told: a note twice, a note lost, or one
+// delivered behind a later one.
+func TestEveryStoreKeepsAnAgentsNotesAlike(t *testing.T) {
+	t.Parallel()
+	for name, s := range map[string]Store{"file": File{}, "rows": rowsOver(&fakeRows{}), "memory": NewMemory()} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+			watched, err := s.Watched(d, "acme", "builder-2")
+			if err != nil {
+				t.Fatal(err)
+			}
+			moved := func(what string, before string) string {
+				t.Helper()
+				now := Stamp(watched)
+				if now == before {
+					t.Errorf("%s: the watched file did not move", what)
+				}
+				return now
+			}
+			stamp := Stamp(watched)
+			ids := func(notes []Note) (out []string) {
+				for _, n := range notes {
+					out = append(out, n.ID)
+					if n.Redelivered {
+						out[len(out)-1] += "*"
+					}
+				}
+				return out
+			}
+			held := func(what string, past int, want ...string) int {
+				t.Helper()
+				got, mark, err := s.Held(d, "acme", "builder-2", past)
+				if err != nil || !slices.Equal(ids(got), want) {
+					t.Errorf("%s: held %v (%v), want %v", what, ids(got), err, want)
+				}
+				return mark
+			}
+			for _, n := range []Note{{ID: "send-1", At: at, From: "hub", Text: "take #7"}, {ID: "watch-2", At: at, From: "skein", Text: "ci", Quiet: true}} {
+				if err := s.Post(d, "acme", "builder-2", n); err != nil {
+					t.Fatal(err)
+				}
+				stamp = moved("a note held", stamp)
+			}
+			first := held("two held", 0, "send-1", "watch-2")
+			if err := s.Handed(d, "acme", "builder-2", first); err != nil {
+				t.Fatal(err)
+			}
+			held("handed", 0, "send-1*", "watch-2*")
+			if err := s.Post(d, "acme", "builder-2", Note{ID: "send-3", At: at, From: "hub", Text: "and #8"}); err != nil {
+				t.Fatal(err)
+			}
+			last := held("a later note", 0, "send-1*", "watch-2*", "send-3")
+			if err := s.TakeTo(d, "acme", "builder-2", first); err != nil {
+				t.Fatal(err)
+			}
+			held("taken to the first mark", 0, "send-3")
+			held("past the last mark", last)
+			if err := s.Drop(d, "acme", "builder-2", "send-3", "withdrawn", at); err != nil {
+				t.Fatal(err)
+			}
+			held("dropped", 0)
+			stamp = Stamp(watched)
+			if err := s.Nudge(d, "acme", "builder-2"); err != nil {
+				t.Fatal(err)
+			}
+			stamp = moved("a nudge", stamp)
+			if err := s.Kick(d, "acme", "builder-2", at); err != nil {
+				t.Fatal(err)
+			}
+			moved("a kick", stamp)
+			if got, _, err := s.Held(d, "acme", "hub", 0); err != nil || len(got) != 0 {
+				t.Errorf("hub's notes: %v, %v", ids(got), err)
+			}
+			for _, id := range []string{"send-4", "send-5"} {
+				if err := s.Post(d, "acme", "builder-2", Note{ID: id, At: at, From: "hub", Text: id}); err != nil {
+					t.Fatal(err)
+				}
+			}
+			if err := s.Handed(d, "acme", "builder-2", held("before the move", 0, "send-4", "send-5")); err != nil {
+				t.Fatal(err)
+			}
+			if n, err := moveIn(s, d, "acme", "builder-2", "fixer-1"); n != 2 || err != nil {
+				t.Errorf("the move: %d, %v; want 2 moved", n, err)
+			}
+			held("after the move", 0)
+			if got, _, err := s.Held(d, "acme", "fixer-1", 0); err != nil || !slices.Equal(ids(got), []string{"send-4", "send-5"}) {
+				t.Errorf("fixer-1's notes after the move: %v, %v; want send-4 and send-5, not handed", ids(got), err)
+			}
+		})
+	}
+}
+
+// The table's Store says what the Engine said: a note it could not hold is
+// its error, and writes no wake for it; and an old inbox file in the
+// agent's folder is neither read nor written.
+//
+// What it costs when this fails: a note the Engine never kept is answered
+// as sent, or a note from before the move is delivered again, or lost
+// into a file no one reads.
+func TestTheTablesStoreSaysWhatTheEngineSaid(t *testing.T) {
+	t.Parallel()
+	d, at := paths.Dirs{State: isolate.TempDir(t)}, time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+	down := Rows{Open: func(string, string) (spec.InboxRows, error) { return nil, spec.ErrEngineDown }, Machine: func() string { return "box" }}
+	if err := down.Post(d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "x"}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("a note with the Engine down: %v, want ErrEngineDown", err)
+	}
+	if _, _, err := down.Held(d, "acme", "builder-2", 0); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("a read with the Engine down: %v, want ErrEngineDown", err)
+	}
+	if w, _ := down.Watched(d, "acme", "builder-2"); Stamp(w) != w+" none;" {
+		t.Errorf("a note the Engine did not keep wrote the wake: %s", Stamp(w))
+	}
+
+	old, err := filePath(d, "acme", "builder-2")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(filepath.Dir(old), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	line := []byte(`{"id":"send-0","at":"2026-12-06T09:00:00Z","from":"hub","text":"from before"}` + "\n")
+	if err := os.WriteFile(old, line, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := rowsOver(&fakeRows{})
+	if err := s.Post(d, "acme", "builder-2", Note{ID: "send-1", At: at, From: "hub", Text: "now"}); err != nil {
+		t.Fatal(err)
+	}
+	got, _, err := s.Held(d, "acme", "builder-2", 0)
+	if err != nil || len(got) != 1 || got[0].ID != "send-1" {
+		t.Errorf("with an old inbox file beside it, held %+v, %v; want send-1 alone", got, err)
+	}
+	if b, err := os.ReadFile(old); err != nil || string(b) != string(line) {
+		t.Errorf("the old inbox file was written: %q, %v", b, err)
+	}
+}

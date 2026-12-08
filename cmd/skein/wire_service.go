@@ -1,8 +1,8 @@
 package main
 
 // The watch's host: the machine's service manager, through
-// go-proc/service, each call to it recorded, and whether the Engine's
-// program its unit runs is there.
+// go-proc/service, each call to it recorded, whether the Engine's program
+// its unit runs is there.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/service"

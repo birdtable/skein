@@ -7,14 +7,15 @@ import (
 	"os"
 	"os/signal"
 	"path/filepath"
+	"slices"
 	"syscall"
 	"time"
 
-	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -48,12 +49,12 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account
-	fl.Releases = true
+	fl.Releases, fl.Handed = true, act.Load() != nil
 	if !con.DryRun() {
-		defer oneRound(ctx, fl.Dirs, fl.Roster.Project).Release() //nolint:errcheck // the lock goes with the process anyway
-		if code := releaseStopped(fl, nil); code != 0 {
+		if code := liftHolds(ctx, fl, nil); code != 0 {
 			return code
 		}
+		defer fl.round(ctx)()
 	}
 	p, code := planFor(ctx, fl)
 	if code != 0 {
@@ -71,7 +72,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 		return ui.Die("could not write skein's plugin: %v", err)
 	}
 	if p.Blind() {
-		// Nothing starts. Applied, the refusals go in runs.jsonl.
+		// Nothing starts. Applied, the refusals go in the ledger.
 		if !con.DryRun() {
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, fl.deps(nil))
 		}
@@ -80,29 +81,36 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	if con.DryRun() {
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" {up} --apply"))))
 	}
-	// The idle agents' old workspaces go first, so a start makes the new one.
-	for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
-		con.Info("%s", con.Attn(why))
+	return handOrApply(ctx, fl, names.Up, upArgs(o), withMoves(p, moves), func() int {
+		// The idle agents' old workspaces go first, so a start makes the new one.
+		for _, why := range applyMoves(ctx, fl.Launcher, fl.Roster.Project, moves) {
+			con.Info("%s", con.Attn(why))
+		}
+		return applyPlan(ctx, fl, p, nil)
+	})
+}
+
+// withMoves is p with an action for each workspace move up would apply, so
+// the digest the Engine's worker is held to covers the moves shown too.
+func withMoves(p plan.Plan, moves []spec.Move) plan.Plan {
+	p.Actions = slices.Clone(p.Actions)
+	for _, m := range moves {
+		if !m.Live {
+			p.Actions = append(p.Actions, plan.Action{Agent: m.Agent, Do: "move"})
+		}
 	}
-	return applyPlan(ctx, fl, p, nil)
+	return p
 }
 
-// oneRound holds the project's round lock while it plans and applies, so a
-// watch's round and a person's apply take turns, a wait said.
-// nil when it could not be taken, said, and the apply goes on alone.
-func oneRound(ctx context.Context, d paths.Dirs, project string) *plan.WatchLock {
-	return loop.Lock(ctx, d, project, con.Info, ui.Warn)
-}
-
-// eachInARound is try holding the project's round lock for each attempt,
-// so run's start and a running watch's round take turns, as up's and
-// start's do. A dry run starts nothing and takes none.
-func eachInARound(d paths.Dirs, project string, try func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
+// eachInARound is try holding the fleet's turn for each attempt, so run's
+// start and the worker's round take turns, as up's and start's do. A dry
+// run starts nothing and takes none.
+func eachInARound(project string, try func(context.Context) (bool, string, error)) func(context.Context) (bool, string, error) {
 	if con.DryRun() {
 		return try
 	}
 	return func(ctx context.Context) (bool, string, error) {
-		defer oneRound(ctx, d, project).Release() //nolint:errcheck // the lock goes with the process anyway
+		defer fleetTurn(ctx, project)()
 		return try(ctx)
 	}
 }
@@ -162,15 +170,15 @@ func applyPlan(ctx context.Context, fl *crew, p plan.Plan, prompts map[string]st
 	held, blocked := p.Count(plan.Queued, plan.Wait), p.Count(plan.Blocked)
 	switch {
 	case failed > 0:
-		return ui.End(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in runs.jsonl", failed, len(res))))
+		return closed(ui.Failed(fmt.Sprintf("%d of %d actions failed; each is in the ledger", failed, len(res))))
 	case blocked > 0:
 		// a blocked start waits on what its line names, which no retry
 		// changes: not ready until it is set
-		return ending.As(ending.NotReady, ui.End(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
+		return ending.As(ending.NotReady, closed(ui.Refused(fmt.Sprintf("started %d, %d blocked: each blocked line says what is missing and where it is set", started, blocked))))
 	case held > 0:
-		return ui.End(heldEnding(started, held))
+		return closed(heldEnding(started, held))
 	}
-	return ui.End(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
+	return closed(ui.Done(fmt.Sprintf("started %d; the roster runs", started)))
 }
 
 // heldEnding is a run that queued starts: stopped at, with the line that

@@ -13,7 +13,9 @@ import (
 // agents path their read. Only the Engine chooses that folder: it writes
 // its socket's path to EngineSocketRecord, in the Engine's own folder of
 // skein's state folder (EngineSocketFolder), which every client reads.
+// EngineLockName is the engine's lock, in skein's state folder itself.
 const (
+	EngineLockName         = "engine.lock"
 	EngineSocketFolder     = "engine"
 	EngineSocketName       = "engine.sock"
 	EngineSocketRecord     = "socket"
@@ -30,6 +32,12 @@ const (
 // EngineFleetQuery is the query key of a GET that names its fleet, as the
 // pending commands, the given copies and the ledger do.
 const EngineFleetQuery = "fleet"
+
+// OnCallQueue is what a worker on call asks by for fleet's Commands. A
+// Command for a fleet the Engine does not own is held under it, so the
+// fleet's own worker, let go a moment before and ending, never takes one it
+// would not live to answer.
+func OnCallQueue(fleet string) string { return fleet + "@on-call" }
 
 // EngineStartWait is how long skein engine start waits, after it has the
 // service manager start the Engine, for its socket to answer "up".
@@ -82,6 +90,11 @@ type EngineRefusal struct {
 // ErrEngineDown is skein-engine's socket that is not there or takes no
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
+
+// ErrEngineNotAsked is a hook's question skein-engine is up for and says is
+// not its own, a runtime or an event it does not answer. The hook refuses a
+// tool call it asked about, as with no answer.
+var ErrEngineNotAsked = errors.New("skein-engine does not answer this question")
 
 // ErrEngineNotOwned is a let-go of a fleet the engine does not own.
 var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
@@ -186,9 +199,13 @@ func AgentStates(a []AgentState) EngineAgents {
 }
 
 // EngineReads are the reads of a fleet's rows from skein-engine's socket.
-// AgentStates are the fleet project's agent_state rows, by agent. A socket
+// AgentStates are the fleet project's agent_state rows, by agent, and
+// EventsOfKind its event rows of one kind, or of every kind when "", over a
+// span, oldest first. A socket
 // that does not answer is ErrEngineDown, a fleet it does not own
 // ErrEngineNotOwned.
 type EngineReads interface { //nolint:iface // port: the engine's client implements it and status calls it, outside this package
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
+	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
+	EngineLastHooks // each session's last hook event (enginelasthooks.go)
 }

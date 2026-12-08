@@ -3,6 +3,7 @@ package root
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"path/filepath"
 	goruntime "runtime"
@@ -138,10 +139,10 @@ var reach = map[string]reachLine{
 	"run":             {args: []string{"lead", "a task"}},
 	"backup":          {args: []string{"--to", "backups"}},
 	"export":          {args: []string{"acme", "--name", "before-move"}},
-	"doctor":          {args: []string{"--rebuild-index"}},
 	"down":            {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true},
 	"projects add":    {args: []string{"acme", "skein.toml"}},
 	"projects forget": {before: [][]string{{"projects", "add", "acme", "skein.toml", "--apply"}}, args: []string{"acme"}},
+	"restore":         {args: []string{"--from", "backups"}},
 	"init":            {why: "refuses a folder with a roster: TestADryRunAsksToApplyOnlyAPerson, TestInitAsksWhatNoFlagGave"},
 	"adopt":           {why: "needs a Claude session skein did not start"},
 	"assign":          {why: "not built"},
@@ -206,6 +207,19 @@ func besideEngine(t *testing.T, dir string) {
 // panics.
 type heldNothing struct{ spec.EngineBackups }
 
+// Last answers one backup of acme's database, for restore's dry run to name.
+func (heldNothing) Last(context.Context, string) ([]spec.DatabaseBackup, error) {
+	return []spec.DatabaseBackup{{Database: "fleet-acme", Path: "/backups/fleet-acme", Taken: time.Unix(1, 0)}}, nil
+}
+
+// noRestore has no Restore, so a dry run that restores panics, and a ledger
+// of no line.
+type noRestore struct{ spec.EngineRestores }
+
+func (noRestore) Ledger(context.Context, string, string, io.Writer) error { return nil }
+
+func (noRestore) LedgerAfter(context.Context, string, string, uint64, io.Writer) error { return nil }
+
 func (heldNothing) Held(context.Context) (spec.EngineFleets, error) { return spec.EngineFleets{}, nil }
 
 // offMacOS is the line of down, engine start and engine restart where launchd runs no watch:
@@ -247,6 +261,10 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	was := cmd.EngineBackups
 	t.Cleanup(func() { cmd.EngineBackups = was })
 	cmd.EngineBackups = func(string) spec.EngineBackups { return heldNothing{} }
+	restores, ledgers := cmd.EngineRestores, cmd.EngineLedger
+	t.Cleanup(func() { cmd.EngineRestores, cmd.EngineLedger = restores, ledgers })
+	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
+	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {

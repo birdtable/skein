@@ -92,6 +92,8 @@ func watcherEntry(event, guard string, in spec.Event, err error, d Deps) (int, b
 		return 0, false
 	case err != nil || !d.Env.Skein() || d.Env.Mismatch() != "":
 		return 0, true
+	}
+	switch {
 	case in.PrintMode:
 		return 0, true // a wake's one turn ends without reading it; a wait would not let a print session end
 	case wake:

@@ -11,5 +11,5 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
-	cmd.Engine = spec.Engine{List: worker.At, Host: hosting.One}
+	cmd.Engine = spec.Engine{List: worker.At, Host: hosting.One, Hold: hosting.Hold, Room: hosting.Room}
 }

@@ -7,13 +7,13 @@ import (
 	"path"
 	"strings"
 
-	"github.com/birdtable/skein/internal/domain/gate"
-	"github.com/birdtable/skein/internal/domain/gate/tags"
+	"github.com/birdtable/skein/internal/domain/roster/tags"
+	"github.com/birdtable/skein/internal/kernel/gaterule"
 )
 
 // GatePattern is rule's command pattern, "git push *" for Bash(git push *),
 // and false for a rule the gate cannot hold: the gate's.
-func GatePattern(rule string) (string, bool) { return gate.RulePattern(rule) }
+func GatePattern(rule string) (string, bool) { return gaterule.RulePattern(rule) }
 
 // StateRules is one [states.<name>]: who may start, where a push may go,
 // whether nobody watches and who may still ask. rollout stays in [phases].
@@ -215,4 +215,4 @@ func (f *Formation) hasRole(role string) bool {
 // MatchPath is whether p, a path relative to the repo, matches pattern,
 // where ** is any number of folders and * any part of one name: the
 // gate's.
-func MatchPath(pattern, p string) bool { return gate.MatchPath(pattern, p) }
+func MatchPath(pattern, p string) bool { return gaterule.MatchPath(pattern, p) }

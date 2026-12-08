@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -12,9 +13,11 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	noticefake "github.com/birdtable/skein/internal/adapters/notice/fake"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
+	"github.com/birdtable/skein/internal/kernel/spec/factfake"
 	"github.com/birdtable/skein/internal/kernel/spec/fake"
 )
 
@@ -22,20 +25,71 @@ import (
 // fleet's writer would commit them.
 type rowsKeeper struct {
 	kepttest.Kept
-	fake.Queue // the fleet's queue; the tests call it one at a time
-	mu         sync.Mutex
-	rows       map[string]spec.AgentState
-	orch       []spec.Orchestrator
-	fake.Given // what acme was last given; the test calls it one at a time
+	heldRows
+	*noticefake.Notices
+	fake.Queue        // the fleet's queue; the tests call it one at a time
+	factfake.FactRows // the fleet's facts
+	mu                sync.Mutex
+	rows              map[string]spec.AgentState
+	orch              []spec.Orchestrator
+	fake.Given        // what acme was last given; the test calls it one at a time
 	// ledger is the chain's lines; cut, where set, is LedgerLines' error
 	// once they are sent.
 	ledger []string
 	cut    error
-	events []spec.EngineEvent
+	// head is every machine's chain head; anchors are the rows put.
+	head     spec.Head
+	anchors  []spec.AnchorRow
+	events   []spec.EngineEvent
+	recorded []string // each line recorded, "<project> <line>"
+}
+
+// Ledger is the fleet's rows: the fake keeps no ledger of a fleet apart.
+func (k *rowsKeeper) Ledger(fleet string, _ bool) (door.Rows, error) { return k.Rows(fleet) }
+
+// RecordLine keeps the line it was sent.
+func (k *rowsKeeper) RecordLine(_ context.Context, project string, line []byte) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.recorded = append(k.recorded, project+" "+string(line))
+	return nil
+}
+
+// AnchorState is head and the newest row of machine.
+func (k *rowsKeeper) AnchorState(_ context.Context, machine string) (spec.AnchorState, error) {
+	out := spec.AnchorState{Head: k.head}
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out.Last = &a
+		}
+	}
+	return out, nil
+}
+
+// PutAnchor keeps row, refusing one with no kind as the store does.
+func (k *rowsKeeper) PutAnchor(_ context.Context, row spec.AnchorRow) error {
+	if row.Kind == "" {
+		return fmt.Errorf("no kind: %w", spec.ErrRefusedRow)
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.anchors = append(k.anchors, row)
+	return nil
+}
+
+// Anchors are machine's rows.
+func (k *rowsKeeper) Anchors(_ context.Context, machine string) ([]spec.AnchorRow, error) {
+	var out []spec.AnchorRow
+	for _, a := range k.anchors {
+		if a.Machine == machine {
+			out = append(out, a)
+		}
+	}
+	return out, nil
 }
 
 // LedgerLines sends the lines of machine's chain, or every line.
-func (k *rowsKeeper) LedgerLines(_ context.Context, machine string, w io.Writer) error {
+func (k *rowsKeeper) LedgerAfter(_ context.Context, machine string, _ uint64, w io.Writer) error {
 	for _, l := range k.ledger {
 		if machine != "" && !strings.HasPrefix(l, machine+" ") {
 			continue
@@ -52,6 +106,11 @@ func (k *rowsKeeper) Sends() (spec.SendLog, error) { return k, nil }
 func (k *rowsKeeper) Own(string, string) ([]spec.EngineFleet, error) { return nil, nil }
 func (k *rowsKeeper) LetGo(string) ([]spec.EngineFleet, error)       { return nil, nil }
 func (k *rowsKeeper) Owned() []spec.EngineFleet                      { return nil }
+
+// OnCall puts no fleet on call: this engine answers only for what it owns.
+func (k *rowsKeeper) OnCall(name, _ string, _ map[string]string) error {
+	return fmt.Errorf("this test's engine puts no fleet on call, %s among them", name)
+}
 
 func (k *rowsKeeper) Rows(fleet string) (door.Rows, error) {
 	if fleet != "acme" {
@@ -89,6 +148,41 @@ func (k *rowsKeeper) SeeAgent(_ context.Context, _, machine, agent string, at ti
 	a.Seen = at
 	k.rows[agent+"@"+machine] = a
 	return nil
+}
+
+// manyRows is how many rows of 4 KiB the kind "many" holds, a hundred to a
+// page: together, more than a client reads of one answer.
+const manyRows = 600
+
+func (k *rowsKeeper) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
+	out, _, err := k.EventPage(ctx, project, kind, from, to, nil)
+	return out, err
+}
+
+func (k *rowsKeeper) EventPage(_ context.Context, project, kind string, from, to time.Time, after *spec.EventCursor) ([]spec.SpoolEvent, bool, error) {
+	if kind == "many" {
+		next := 0
+		if after != nil {
+			n, err := strconv.Atoi(after.ID)
+			if err != nil || !after.At.Equal(from) {
+				return nil, false, fmt.Errorf("a cursor of no row: %+v", *after)
+			}
+			next = n + 1
+		}
+		var page []spec.SpoolEvent
+		for ; next < manyRows && len(page) < 100; next++ {
+			page = append(page, spec.SpoolEvent{ID: strconv.Itoa(next), TS: from, Project: project, Kind: kind,
+				Data: map[string]any{"text": strings.Repeat("x", 4<<10)}})
+		}
+		return page, next < manyRows, nil
+	}
+	return []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: from, Project: project, Agent: "hub", Kind: kind, Src: "hook",
+		Data: map[string]any{"asked": to.UTC().Format(time.RFC3339)}}}, false, nil
+}
+
+// LastHooks echoes what was asked in the row it answers with.
+func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
+	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
 }
 
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
@@ -189,5 +283,44 @@ func TestNoEngineTakesNoRows(t *testing.T) {
 	}
 	if _, err := c.AgentStates(t.Context(), "acme"); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("AgentStates with no engine: %v, want ErrEngineDown", err)
+	}
+}
+
+// The client reads a fleet's event rows of one kind over a span from the
+// engine's socket; a fleet it does not own is ErrEngineNotOwned.
+//
+// What it costs when this fails: status and report ask for another kind or
+// span, or read a fleet that is not the engine's as one with no refusals.
+func TestTheClientReadsAFleetsEventsOfAKind(t *testing.T) {
+	t.Parallel()
+	state := testkit.ShortDir(t)
+	d, err := door.Open(t.Context(), door.Dir(state), &rowsKeeper{rows: map[string]spec.AgentState{}})
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil { // where the Engine records it
+		t.Fatal(err)
+	}
+	c := AtSocket(state)
+	from := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
+
+	got, err := c.EventsOfKind(t.Context(), "acme", "guard.decision", from, from.Add(time.Hour))
+	if err != nil || len(got) != 1 || got[0].Kind != "guard.decision" || got[0].Project != "acme" || !got[0].TS.Equal(from) ||
+		got[0].Str("asked") != "2026-12-07T10:00:00Z" {
+		t.Errorf("EventsOfKind: %+v %v, want the row the keeper holds of the kind and span asked", got, err)
+	}
+	many, err := c.EventsOfKind(t.Context(), "acme", "many", from, from.Add(time.Hour))
+	if err != nil || len(many) != manyRows || many[manyRows-1].ID != strconv.Itoa(manyRows-1) {
+		t.Errorf("EventsOfKind past one answer: %d rows %v, want all %d", len(many), err, manyRows)
+	}
+	if _, err := c.EventsOfKind(t.Context(), "other", "guard.decision", from, from); !errors.Is(err, spec.ErrEngineNotOwned) {
+		t.Errorf("EventsOfKind of a fleet not owned: %v, want ErrEngineNotOwned", err)
 	}
 }

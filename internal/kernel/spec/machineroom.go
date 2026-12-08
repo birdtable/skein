@@ -25,6 +25,26 @@ type RoomHolding struct {
 	Since    time.Time
 }
 
+// RoomHolder is the holder an agent of project holds room as: the record's
+// key has no project, and two fleets may each have an agent of one name.
+func RoomHolder(project, agent string) string { return project + "/" + agent }
+
+// A RoomRound is what one round of a fleet says its agents take of this
+// machine: Sights, what it read of each, and Roster, every agent it has.
+// Whole is whether the round read everything. Memory is the bytes one
+// running agent is taken to need.
+type RoomRound struct {
+	Project, Machine string
+	At               time.Time
+	Whole            bool
+	Memory           int64
+	Roster           []string
+	Sights           []AgentSight
+}
+
+// A RoomKeeper writes to room what the round r says its fleet holds.
+type RoomKeeper func(ctx context.Context, room MachineRoom, r RoomRound) error
+
 // Check refuses a holding the record would not keep, as ErrRefusedRow: one
 // with no machine, holder or time, a thing the machine does not share, or
 // a negative amount.
@@ -46,7 +66,7 @@ func (h RoomHolding) Check() error {
 // Since, so a hold said again each round changes nothing; ReleaseRoom
 // removes the one row, nil where there is none; RoomHeld is the machine's
 // holdings, the oldest first.
-type MachineRoom interface { //nolint:iface // port: the store and the engine's client implement it and the Host calls it, outside this package
+type MachineRoom interface {
 	HoldRoom(ctx context.Context, h RoomHolding) error
 	ReleaseRoom(ctx context.Context, machine, resource, holder string) error
 	RoomHeld(ctx context.Context, machine string) ([]RoomHolding, error)

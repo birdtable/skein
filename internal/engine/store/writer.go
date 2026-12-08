@@ -44,14 +44,19 @@ type Writer struct {
 	// reading, where set, wraps what Backup writes its file from: the tests
 	// stop the process inside it.
 	reading func(io.Reader) io.Reader
+	// announce, where set, is told after each commit the tables its writes
+	// that named one moved (Announce).
+	announce atomic.Pointer[func(tables []string)]
 }
 
 var _ spec.Store = (*Writer)(nil)
 
-// A job is one write waiting in a Writer's queue, and where its error goes.
+// A job is one write waiting in a Writer's queue, the table it moves where
+// it names one, and where its error goes.
 type job struct {
-	w   write
-	err chan error
+	w     write
+	table string
+	err   chan error
 }
 
 // OpenWriter opens the database at path as Open does and starts its one
@@ -120,7 +125,9 @@ func (w *Writer) run() {
 			ws[i] = j.w
 		}
 		w.commits.Add(1)
-		for i, err := range w.s.commit(w.ctx, ws) {
+		errs := w.s.commit(w.ctx, ws)
+		w.moved(batch, errs)
+		for i, err := range errs {
 			batch[i].err <- err
 		}
 	}
@@ -128,11 +135,15 @@ func (w *Writer) run() {
 
 // queue hands wr to the writer and waits for its transaction: its error, or
 // ctx's when ctx ends first.
-func (w *Writer) queue(ctx context.Context, wr write) error {
+func (w *Writer) queue(ctx context.Context, wr write) error { return w.queueTo(ctx, "", wr) }
+
+// queueTo is queue for a write that moves table, which Announce's func is
+// told once it has committed; "" names none.
+func (w *Writer) queueTo(ctx context.Context, table string, wr write) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
-	j := job{w: wr, err: make(chan error, 1)}
+	j := job{w: wr, table: table, err: make(chan error, 1)}
 	w.mu.RLock()
 	if w.closed {
 		w.mu.RUnlock()
@@ -194,6 +205,11 @@ func (w *Writer) Append(ctx context.Context, line []byte) (spec.Head, error) {
 	var h spec.Head
 	err := w.queue(ctx, appendWrite(line, &h))
 	return h, err
+}
+
+// LedgerAfter reads the database directly, as Store's does.
+func (w *Writer) LedgerAfter(ctx context.Context, machine string, after uint64, out io.Writer) error {
+	return w.s.LedgerAfter(ctx, machine, after, out)
 }
 
 // LedgerLines reads the database directly, as Store's does.

@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
-	"strings"
 	"testing"
 	"time"
 
@@ -30,7 +29,7 @@ import (
 func TestTheEngineKeepsAFleetsQueueAndTimersInItsDatabase(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s")}
+	env := map[string]string{"HOME": home, "XDG_STATE_HOME": filepath.Join(home, "s"), "XDG_RUNTIME_DIR": filepath.Join(home, "r")}
 	getenv := func(k string) string { return env[k] }
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
@@ -40,7 +39,7 @@ func TestTheEngineKeepsAFleetsQueueAndTimersInItsDatabase(t *testing.T) {
 	if !listens(t, said, done) {
 		return
 	}
-	addr := strings.TrimSpace(strings.SplitN(said.String(), "listening at ", 2)[1])
+	addr := listeningAt(said.String())
 	file := filepath.Join(home, "skein.toml")
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
