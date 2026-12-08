@@ -28,7 +28,7 @@ var EngineDoor func(state string) spec.EngineDoor //nolint:gochecknoglobals // t
 func upsFleet(o PlanOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.Watch && !o.JSON {
-		return woken(fl)
+		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -38,7 +38,7 @@ func upsFleet(o PlanOptions) (*crew, int) {
 func startsFleet(o StartOptions) (*crew, int) {
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil && !o.JSON {
-		return woken(fl)
+		return woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
 	}
 	return fl, code
 }
@@ -46,8 +46,8 @@ func startsFleet(o StartOptions) (*crew, int) {
 // woken is fl once the Engine answers it (wakeEngine), and a refusal, not
 // ready, where it is down and could not be started, or unread at an apply
 // (R4): applied beside a worker mid round, it would start an agent twice.
-func woken(fl *crew) (*crew, int) {
-	door, unread, down := wakeEngine(context.Background(), fl.Dirs, fl.Roster.Project, ownRound) //nolint:forbidigo // the command has no context of its own, as Start's ctx on main
+func woken(ctx context.Context, fl *crew) (*crew, int) {
+	door, unread, down := wakeEngine(ctx, fl.Dirs, fl.Roster.Project, ownRound)
 	if unread && !con.DryRun() {
 		down = errors.New("the Engine's answer could not be read, and an apply goes only through it")
 	}
