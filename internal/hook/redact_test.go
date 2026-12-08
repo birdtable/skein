@@ -7,8 +7,8 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // awsKey is an AWS access key's shape, built so the file holds none.
@@ -35,14 +35,14 @@ func TestPostToolUseClearsABashOutput(t *testing.T) { //nolint:paralleltest // s
 	}
 	var cleared bool
 	for _, e := range x.events {
-		if e.Kind == spool.GuardDecision && e.Str("guard") == "redact" && strings.Contains(e.Str("reason"), "aws-access-token") {
+		if e.Kind == spec.SpoolGuardDecision && e.Str("guard") == "redact" && strings.Contains(e.Str("reason"), "aws-access-token") {
 			cleared = true
 		}
 		if strings.Contains(e.Str("reason"), awsKey()) {
 			t.Errorf("the record holds the matched text: %v", e)
 		}
 	}
-	if !cleared || x.kinds()[len(x.kinds())-1] != spool.ToolAfter {
+	if !cleared || x.kinds()[len(x.kinds())-1] != spec.SpoolToolAfter {
 		t.Errorf("recorded %v: want the clearing, then the tool.after line", x.kinds())
 	}
 }
@@ -82,7 +82,7 @@ func TestPostToolUseFailsOpenWhenTheSetCannotBeRead(t *testing.T) { //nolint:par
 			}
 			var unread bool
 			for _, e := range x.events {
-				unread = unread || (e.Kind == spool.GuardUnread && strings.Contains(e.Str("reason"), "not cleared"))
+				unread = unread || (e.Kind == spec.SpoolGuardUnread && strings.Contains(e.Str("reason"), "not cleared"))
 			}
 			if !unread {
 				t.Errorf("the failure was not recorded: %v", x.kinds())

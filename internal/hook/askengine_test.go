@@ -6,7 +6,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -126,7 +125,7 @@ func TestAQuestionAnsweredAgainKeepsItsIDs(t *testing.T) { //nolint:paralleltest
 	}
 }
 
-func ids(events []spool.Event) (out []string) {
+func ids(events []spec.SpoolEvent) (out []string) {
 	for _, e := range events {
 		out = append(out, e.ID)
 	}

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A deny rule's refusal names the rule, where it is written, the command of
@@ -45,7 +45,7 @@ func TestADenyRuleRefusalSaysWhy(t *testing.T) { //nolint:paralleltest // serial
 	}
 	// the decision carries its rule, which status counts (#3590)
 	said("npm publish")
-	if e := x0.events[len(x0.events)-1]; e.Kind != spool.GuardDecision || e.Str("rule") != "Bash(npm publish:*)" {
+	if e := x0.events[len(x0.events)-1]; e.Kind != spec.SpoolGuardDecision || e.Str("rule") != "Bash(npm publish:*)" {
 		t.Errorf("the recorded decision names no rule: %+v", e.Data)
 	}
 	for _, line := range []string{"gh pr comment 1", "gh pr comment 1 && gh pr merge 1"} {

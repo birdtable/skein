@@ -111,7 +111,7 @@ func parityRun(t *testing.T, action string, args []string) string {
 	if err := os.MkdirAll(filepath.Dir(machineToml), 0o750); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(machineToml, []byte("cap = 0\n"), 0o600); err != nil {
+	if err := os.WriteFile(machineToml, enginetest.Machine("cap = 0\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	before := ledgerLines(t, env)

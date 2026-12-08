@@ -15,6 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -87,7 +88,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	if err != nil || len(lines) != 1 || lines[0].Action != ledger.Sent || lines[0].Agent != "builder-2" || lines[0].By != "hub" {
 		t.Fatalf("runs.jsonl: %+v %v", lines, err)
 	}
-	if k := x.kinds(); len(k) != 3 || k[1] != spool.MessageSent || k[2] != spool.GuardDecision || x.events[2].Data[keyGuard] != "held" || x.events[1].Data["held"] != true || x.events[1].Data["sent"] != false {
+	if k := x.kinds(); len(k) != 3 || k[1] != spec.SpoolMessageSent || k[2] != spec.SpoolGuardDecision || x.events[2].Data[keyGuard] != "held" || x.events[1].Data["held"] != true || x.events[1].Data["sent"] != false {
 		t.Errorf("recorded: %v %+v", k, x.events[1].Data)
 	}
 
@@ -114,7 +115,7 @@ func TestAMessageToATeammateThatIsDownIsHeldForSkeinToWake(t *testing.T) {
 	if r := send("builder-2"); r != "" {
 		t.Errorf("an unread binding held it: %q", r)
 	}
-	if k := x.kinds(); len(k) < 2 || k[1] != spool.GuardUnread {
+	if k := x.kinds(); len(k) < 2 || k[1] != spec.SpoolGuardUnread {
 		t.Errorf("no guard.unread: %v", k)
 	}
 	boundErr = nil
@@ -213,7 +214,7 @@ func TestANewerHeldMessageOnTheSameTicketReplacesTheOlderOne(t *testing.T) {
 // its prompt hook records it, so talk reads the window open.
 func focusOn(t *testing.T, agent string) {
 	t.Helper()
-	if err := spool.Append(fixtureDirs(), spool.Event{TS: time.Now(), Project: "acme", Agent: agent, Kind: spool.TurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
+	if err := spool.Append(fixtureDirs(), spec.SpoolEvent{TS: time.Now(), Project: "acme", Agent: agent, Kind: spec.SpoolTurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
 		t.Fatal(err)
 	}
 }

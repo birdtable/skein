@@ -8,8 +8,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/standdown"
 )
 
@@ -74,7 +74,7 @@ func TestTheStandDownWakesAndBlocksOnce(t *testing.T) {
 	}
 	var reason any
 	for _, e := range x.events {
-		if e.Kind == spool.GuardDecision && e.Data[keyGuard] == "job" {
+		if e.Kind == spec.SpoolGuardDecision && e.Data[keyGuard] == "job" {
 			reason = e.Data["reason"]
 		}
 	}
@@ -197,7 +197,7 @@ func TestTheHookSaysStandDownOnlyForAStopAsked(t *testing.T) {
 	told := func() []map[string]any {
 		var d []map[string]any
 		for _, e := range x.events {
-			if e.Kind == spool.GuardDecision && e.Data[keyGuard] == "standdown" {
+			if e.Kind == spec.SpoolGuardDecision && e.Data[keyGuard] == "standdown" {
 				d = append(d, e.Data)
 			}
 		}

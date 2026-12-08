@@ -1,0 +1,3 @@
+body: |-
+  - A hook event whose data is too large for a row now keeps that data whole in the fleet's database, written with its row, where before it was cut to fit. An event is kept on disk for skein-engine only when its send fails or is skipped, not before every send.
+time: 2026-12-08T23:22:25.000000+01:00

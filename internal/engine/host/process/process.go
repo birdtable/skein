@@ -87,8 +87,9 @@ type Config struct {
 	Inbox   func(held spec.InboxRows) spec.Inbox
 	Timers  map[string]TimerHandler
 	// TakeIn, when not nil, gives put each event whose row was not written
-	// where it happened, and forgets the ones put takes (unsent.go).
-	TakeIn func(put func(spec.SpoolEvent) error) error
+	// where it happened, with the content its row names, and forgets the
+	// ones put takes (unsent.go).
+	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
