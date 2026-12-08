@@ -229,7 +229,11 @@ type Observed struct {
 	// are what the account rule reads.
 	Home            string
 	BoundTranscript string
-	InHome          func(home string) spec.Tri
+	// Account is the label of the account the binding says the session ran
+	// on at its start, "" when unread: what account_dialog compares with
+	// the account a start would run on.
+	Account string
+	InHome  func(home string) spec.Tri
 	// BoundSize is the transcript's size in bytes, 0 when it was not found
 	// or not looked for: a move says it when it is known.
 	BoundSize func() int64
