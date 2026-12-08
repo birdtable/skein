@@ -142,6 +142,15 @@ func Run(ctx context.Context, d paths.Dirs, project, lead string, facts []Fact, 
 // repo (as the roster names it, or its folder), its lead, its folder, and
 // the PATH its session will have, "" where the roster sets none, which the
 // hook reader takes as skein's own, at Now.
+// Starter is Start for each launched start s, under the state folder of d: the
+// fleet's wiring hands it to the reconcile, which imports no notice.
+func Starter(d paths.Dirs) func(context.Context, spec.HookStart) error {
+	return func(ctx context.Context, s spec.HookStart) error {
+		_, err := Start(ctx, d, Starting{Project: s.Project, Agent: s.Agent, Repo: s.Dir, Lead: s.Lead, Dir: s.Dir, Path: s.Path, Now: s.Now})
+		return err
+	}
+}
+
 type Starting struct {
 	Project, Agent, Repo, Lead, Dir, Path string
 	Now                                   time.Time

@@ -6,6 +6,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/lifecycle/hooknotice"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -45,7 +46,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
 		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
-		Park: fl.Park,
+		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),
 		Woke: func(a plan.Agent) error {
 			path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 			if err == nil {

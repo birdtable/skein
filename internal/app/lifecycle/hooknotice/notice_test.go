@@ -130,10 +130,6 @@ func (unreadBook) Lines(paths.Dirs, string) ([]ledger.Line, int, error) {
 	return nil, 0, spec.ErrEngineDown
 }
 
-func (unreadBook) Feed(context.Context, ledger.Store, paths.Dirs, string) error {
-	return spec.ErrEngineDown
-}
-
 // A ledger that cannot be read sends no note and marks none sent.
 //
 // What it costs when this fails: a lead is told the same thing at every
@@ -185,6 +181,28 @@ func TestStartOnce(t *testing.T) { //nolint:paralleltest // serial: it wires the
 	for i := range 2 {
 		if _, err := Start(context.Background(), d, starting("builder-2", "lead-a", at().Add(time.Duration(i)*time.Hour))); err != nil {
 			t.Fatalf("start %d: %v", i+1, err)
+		}
+	}
+	if n := in.notes["lead-a"]; len(n) != 1 || !strings.Contains(n[0].Text, "lefthook") {
+		t.Errorf("two starts posted %+v to the lead, want one note naming lefthook", n)
+	}
+}
+
+// Starter, the reconcile's teller, is Start for a launched start: the lead of
+// a start whose repo's hook needs a program not on its PATH is told once,
+// whatever the start's repo, read as its folder.
+//
+// What it costs when this fails: the fleet's starts launch and no lead is
+// told of a hook that cannot run.
+func TestStarterTellsTheLead(t *testing.T) { //nolint:paralleltest // serial: it wires the build's inbox and hook reader
+	in := &fakeInbox{notes: map[string][]spec.InboxNote{}}
+	t.Cleanup(spec.RegisterInbox(in))
+	t.Cleanup(spec.RegisterHooks(fakeHooks{finds()[:1]}))
+	tell := Starter(paths.Dirs{State: isolate.TempDir(t)})
+	s := spec.HookStart{Project: "acme", Agent: "builder-2", Lead: "lead-a", Dir: "/agents/builder-2", Path: "/usr/bin", Now: at()}
+	for range 2 {
+		if err := tell(t.Context(), s); err != nil {
+			t.Fatal(err)
 		}
 	}
 	if n := in.notes["lead-a"]; len(n) != 1 || !strings.Contains(n[0].Text, "lefthook") {

@@ -1,10 +1,11 @@
 package hook
 
-// A recorded event is a row of the fleet's database, kept as an unsent file
-// until it is one. skein-engine writes the rows of a question it answers
-// itself, and a hook sends the engine the rows of what it records. A session's
-// start never asks it, so as not to hold its brief: the engine takes its file
-// in.
+// A recorded event is a row of the fleet's database. skein-engine writes the
+// rows of a question it answers itself, and a hook sends the engine the rows
+// of what it records. Only a row whose send fails or is skipped is kept, as an
+// unsent file, which the engine takes in: while one is there its session's
+// rows are not read as its state. A session's start
+// never asks the engine, so as not to hold its brief: it is kept as unsent.
 
 import (
 	"context"
@@ -13,7 +14,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -31,7 +31,7 @@ var rowsAllowance = 250 * time.Millisecond //nolint:gochecknoglobals // a test m
 // sendsRows is d with the events it records sent to its engine as well,
 // where that takes events and skein started the session. The sends share
 // rowsAllowance, and one that fails, but for a row the engine refuses, ends
-// them: each one not sent keeps its unsent file.
+// them: each one not sent is kept as an unsent file.
 func (d Deps) sendsRows() Deps {
 	events, ok := d.Engine.(spec.EngineEvents)
 	if !ok || !d.Env.Skein() {
@@ -61,35 +61,31 @@ func (d Deps) sendsRows() Deps {
 	return d
 }
 
-// RecordsInto is d with each event it records given to put as well, the
-// same event as the one kept, id and all. put runs under ctx's values and not
-// its end, so the event of a question given up on is still sent. An event the
-// record refuses is not put. Each has an unsent file from before it is put
-// until put has written it.
+// RecordsInto is d with each event it records put by put, the event filled
+// with its ids and its data too large for a row given as content, the same
+// event, id and all, the record keeps. put runs under ctx's values and not
+// its end, so the event of a question given up on is still sent. Only an
+// event put fails to write is given to the record, which keeps it unsent.
 func (d Deps) RecordsInto(ctx context.Context, put func(context.Context, spec.SpoolEvent, []byte) error) Deps {
 	record := d.Record
 	if record == nil || put == nil {
 		return d
 	}
-	d.Record = func(dirs paths.Dirs, e spool.Event) error {
-		held, err := spool.Held(e)
+	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error {
+		e = hooks.Filled(e)
+		row, payload, err := hooks.Content(e)
 		if err != nil {
-			return record(dirs, e)
+			return errors.Join(err, record(dirs, e))
 		}
-		if err := record(dirs, held); err != nil {
-			return err
-		}
-		sent, herr := hooks.HoldUnsent(dirs.State, held)
 		ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rowWait)
 		defer cancel()
-		switch err := put(ctx, held, nil); {
+		switch err := put(ctx, row, payload); {
 		case err == nil:
-			sent()
 			return nil
 		case errors.Is(err, errSkipped):
-			return herr
+			return record(dirs, e)
 		default:
-			return errors.Join(err, herr)
+			return errors.Join(err, record(dirs, e))
 		}
 	}
 	return d

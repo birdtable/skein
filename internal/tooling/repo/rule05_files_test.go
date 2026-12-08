@@ -41,7 +41,7 @@ type ownedFile struct {
 // rule05Files are the owned files and their writers.
 var rule05Files = []ownedFile{
 	{name: "the spool", owner: "internal/facts/spool",
-		helpers: map[string][]string{"internal/facts/spool": {"Dir", "Day", "SaltPath", "BlobsOf"}}},
+		helpers: map[string][]string{"internal/facts/spool": {"Dir", "Day", "SaltPath"}}},
 	{name: "the ledger", owner: "internal/facts/ledger",
 		helpers: map[string][]string{"internal/facts/ledger": {"Path"}}},
 	// the roster's interim writer: the commands write it today. This fails

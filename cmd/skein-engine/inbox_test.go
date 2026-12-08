@@ -74,7 +74,7 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 		!got[0].Handed.Equal(at.Add(time.Hour)) || got[1].Seq <= got[0].Seq || got[1].ID != quiet.ID || got[1].Hold != quiet.Hold || got[1].Ticket != quiet.Ticket {
 		t.Fatalf("builder-2's inbox: %+v, %v", got, err)
 	}
-	if err := c.DropNotes(ctx, "acme", machine, "builder-2", []string{"send-1"}); err != nil {
+	if err := c.DropNotes(ctx, "acme", machine, "builder-2", spec.LetGo{IDs: []string{"send-1"}, At: at.Add(2 * time.Hour)}); err != nil {
 		t.Fatalf("drop send-1: %v", err)
 	}
 	if got, err := c.HeldNotes(ctx, "acme", machine, "builder-2"); err != nil || len(got) != 1 || got[0].ID != quiet.ID {

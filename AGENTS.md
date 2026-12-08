@@ -243,7 +243,9 @@ After a push to a ready drain, set it back to draft and ready again, or give a l
 `ci:full` head give the label again after the push; a pull request opened ready runs nothing until
 labelled. A newer run cancels the `public-text.yml` run before it; an edit
 that changed neither the title nor the body runs nothing and cancels nothing. A newer `long-runs.yml`
-run on a ref cancels the one before it, never a drain's. A newer `test.yml` run on a drain cancels
+run on a ref cancels the one before it, never a drain's, main's or a tag's, and so do `weekly-hunt.yml`'s and
+`flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
+nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
 share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
 again. The guard refuses, naming the reason, a tag that is
@@ -449,8 +451,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            its reason; spool/, an event's shape, redacted and capped, and
                            its sending to skein-engine; it writes no day file, and reads
                            the ones on disk for the readers still on them; unsent/,
-                           a file per event with no row yet, which skein-engine takes in
-                           and which keeps its session's rows from being read until then;
+                           a file per event whose send failed or was skipped, which
+                           skein-engine takes in, its large data as content, and which
+                           keeps its session's rows from being read until then;
                            inbox/, notes to an agent, kept by skein-engine in its fleet's
                            inbox table and delivered by its FileChanged hook, which watches
                            the agent's wake file; runlog/, the run logs on the default

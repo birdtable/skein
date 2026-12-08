@@ -105,7 +105,7 @@ func TestPlanCapacityNeedsASampleOfEveryRole(t *testing.T) {
 		t.Fatal(err)
 	}
 	profile := "[profiles.mini]\nram = \"16GB\"\ncores = 8\nreserve = \"2GB\"\nheadroom = 0.2\n"
-	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), []byte(profile), 0o600); err != nil {
+	if err := os.WriteFile(filepath.Join(cfg, "machine.toml"), enginetest.Machine(profile), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	for _, args := range [][]string{{"plan", "--capacity", "mini", "--file", acmeRoster()}, {"plan", "--capacity", "mini", "--json", "--file", acmeRoster()}} {
