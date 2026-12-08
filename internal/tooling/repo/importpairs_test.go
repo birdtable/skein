@@ -35,7 +35,6 @@ func importsOffTable() map[string]string {
 		"HOST-8 -> ORCH-1":  "app/lifecycle/hooknotice imports formation",
 		"HOST-9 -> HOST-4":  "app/forgecalls imports domain/hourshare",
 		"ORCH-2 -> HOST-3":  "plan imports domain/state",
-		"ORCH-2 -> HOST-4":  "plan imports jobs",
 		"ORCH-2 -> HOST-7":  "plan imports domain/guard",
 		"ORCH-2 -> HOST-9":  "plan imports facts/ledger",
 		"ORCH-7 -> HOST-3":  "view/read imports app/observe; view/read imports domain/state",
