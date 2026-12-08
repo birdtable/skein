@@ -4,8 +4,8 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -18,10 +18,10 @@ func TestOnlyWhatTheMachineLacksIsWaitedFor(t *testing.T) {
 		actions []plan.Action
 		want    []string
 	}{
-		"a full machine, and those behind it": {[]plan.Action{queued("a", guard.NameMachine), queued("b", "queue")}, []string{"a place", "b place"}},
-		"memory":                              {[]plan.Action{queued("a", guard.NameMemory)}, []string{"a memory"}},
-		"an account":                          {[]plan.Action{queued("a", guard.NameAccount)}, []string{"a login"}},
-		"the fleet's cap, and those behind":   {[]plan.Action{queued("a", guard.NameCap), queued("b", "queue")}, []string{"a ", "b "}},
+		"a full machine, and those behind it": {[]plan.Action{queued("a", spec.GuardMachine), queued("b", "queue")}, []string{"a place", "b place"}},
+		"memory":                              {[]plan.Action{queued("a", spec.GuardMemory)}, []string{"a memory"}},
+		"an account":                          {[]plan.Action{queued("a", spec.GuardAccount)}, []string{"a login"}},
+		"the fleet's cap, and those behind":   {[]plan.Action{queued("a", spec.GuardCap), queued("b", "queue")}, []string{"a ", "b "}},
 		"a parent, a start and one left alone": {[]plan.Action{{Agent: "a", Do: plan.Wait}, {Agent: "b", Do: plan.Start},
 			{Agent: "c", Do: plan.Leave}}, []string{"a ", "b started"}},
 	} {
