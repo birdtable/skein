@@ -68,7 +68,7 @@ func TestADryDownLeavesTheWatchAndItsPlist(t *testing.T) {
 	if strings.Contains(out, "unload") {
 		t.Errorf("down's dry run would unload the Engine:\n%s", out)
 	}
-	for _, want := range []string{"would take tidy off the Engine", "dry run, nothing booted out", "down --apply"} {
+	for _, want := range []string{"would take tidy off the Engine", "dry run, nothing taken off", "down --apply"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("down's dry run does not say %q:\n%s", want, out)
 		}
@@ -132,7 +132,7 @@ func TestDownAppliedLeavesTheEngineAndStopsNoAgent(t *testing.T) {
 	}
 
 	again := run("down", "--apply")
-	if !strings.HasPrefix(again, "0|") || !strings.Contains(strings.Join(strings.Fields(again), " "), "tidy is not handed to the Engine, and no unit of its own is loaded") {
+	if !strings.HasPrefix(again, "0|") || !strings.Contains(strings.Join(strings.Fields(again), " "), "tidy is not handed to the Engine") {
 		t.Errorf("a second down --apply: want exit 0 and that nothing is loaded:\n%s", again)
 	}
 	if after := calls(t, env); after != sessions {
@@ -140,8 +140,8 @@ func TestDownAppliedLeavesTheEngineAndStopsNoAgent(t *testing.T) {
 	}
 }
 
-// On Linux the Engine is a systemd user unit: with no fleet handed to it
-// and no unit of the project's own, down says so and exits 0 without
+// On Linux the Engine is a systemd user unit: with no fleet handed to it,
+// down says so and exits 0 without
 // touching anything.
 //
 // What it costs when this fails: a Linux box's down fails a script that
@@ -156,7 +156,7 @@ func TestDownWithNoUnitOnLinuxSaysSo(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	r := run("down", "--apply")
-	if r.Code != 0 || !strings.Contains(r.Out(), "tidy is not handed to the Engine, and no unit of its own is loaded") {
+	if r.Code != 0 || !strings.Contains(r.Out(), "tidy is not handed to the Engine") {
 		t.Errorf("down --apply off macOS: exit %d:\n%s", r.Code, r.Out())
 	}
 	if strings.Contains(calls(t, env), "kill-session") {
