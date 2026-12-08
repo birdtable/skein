@@ -1,0 +1,3 @@
+body: |-
+  - A repo's main clone is armed again by any round, not only ahead of a start, when hatch reads it as not armed: a bump of the pinned hatch on origin's default branch no longer leaves every push red until a person arms the clone by hand. `rearm = false` in `[repos."owner/name"]` keeps the old way, arming only ahead of a start; `check` refuses `rearm = true` for a repo whose hooks are `"none"` or a hook manager.
+time: 2026-12-09T00:10:00.000000+01:00
