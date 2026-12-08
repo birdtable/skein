@@ -48,13 +48,14 @@ type project struct {
 	matched observe.Project
 	// hooks are each matched session's last hook event, and hooksErr why
 	// none could be read: then the list and the records decide.
-	hooks     map[string]*state.HookReading
-	hooksErr  error
-	past      pastHooks // a past moment's, read once for every agent
-	msgs      []message // joined, oldest first
-	since     time.Time // transcripts last written before this are not read
-	spoolFrom *time.Time
-	spool     bool
+	hooks    map[string]*state.HookReading
+	hooksErr error
+	past     pastHooks // a past moment's, read once for every agent
+	msgs     []message // joined, oldest first
+	since    time.Time // transcripts last written before this are not read
+	// rows is whether the view reads the hook events: skein-engine's rows,
+	// as the binary wires them.
+	rows bool
 	// ledger is runs.jsonl's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
@@ -100,7 +101,7 @@ type agent struct {
 // the home and capacity show none of it, and leave it out.
 func (w *world) gather(f *formation.Formation, since time.Time, git bool) *project {
 	p := &project{w: w, f: f, byName: map[string]*agent{}, bySession: map[string]string{}, since: since.Add(-joinWindow)}
-	p.spoolFrom, p.spool = w.r.spool(f.Project)
+	p.rows = w.r.cfg.LastHooks != nil
 	p.ledger, _, p.ledgerErr = readLedger(w.r.dirs(), f.Project)
 	if p.ledgerErr != nil {
 		p.unread = append(p.unread, unread("the run ledger", api.FromRunLog, p.ledgerErr.Error()))
@@ -412,7 +413,7 @@ func (p *project) derive(ag *agent) state.Derived {
 	switch {
 	case ag.listed > 0:
 		in.Transcripts = spec.Yes
-	case ag.filesErr == nil && !p.spool:
+	case ag.filesErr == nil && !p.rows:
 		in.Transcripts = spec.No
 	}
 	if p.w.r.cfg.Untrusted != nil {
@@ -436,8 +437,8 @@ func (p *project) derive(ag *agent) state.Derived {
 		d.Why = "its transcripts could not be read"
 		if ag.filesErr != nil {
 			d.Why += ": " + ag.filesErr.Error()
-		} else if p.spool {
-			d.Why = "its transcripts hold nothing, and whether the spool's events say it ran is not read"
+		} else if p.rows {
+			d.Why = "its transcripts hold nothing, and whether the hook events say it ran is not read"
 		}
 	}
 	return d

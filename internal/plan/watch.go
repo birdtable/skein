@@ -1,10 +1,10 @@
 package plan
 
-// up --apply --watch: the reconcile, again, whenever room may have freed.
-// It is a standing reconcile a person starts, and each round
-// applies only what that round's plan lists, each action logged with its
-// reason, so nothing changes that a plan did not show first. Starting it is the consent; stopping it
-// (^C) is a person's.
+// A fleet's rounds in the Engine's worker: the reconcile, again, whenever
+// room may have freed. Each round applies only what that round's plan
+// lists, each action logged with its reason, so nothing changes that a plan
+// did not show first. Handing the fleet to the Engine (up --apply --watch)
+// is the consent; taking it back (down) is a person's.
 
 import (
 	"context"

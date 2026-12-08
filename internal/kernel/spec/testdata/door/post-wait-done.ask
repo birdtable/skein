@@ -1,0 +1,11 @@
+spec.EngineWait
+contract int
+project string
+wait spec.Wait
+wait.agent string
+wait.repo string
+wait.run string omitempty
+wait.ref string omitempty
+wait.since time.Time
+wait.until time.Time
+wait.created time.Time omitzero

@@ -5,11 +5,11 @@ package cmd
 
 import (
 	"os"
-	goruntime "runtime"
 )
 
-// systemdHere is whether the watch's host here is systemd's user manager.
-var systemdHere = goruntime.GOOS == "linux" //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
+// systemdHere is whether the watch's host here is systemd's user manager,
+// as UseService reads it from the Service.
+var systemdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // watchUnitVar names the unit in the environment its systemd unit gives
 // it: launchd names a job's label to its process, systemd does not.

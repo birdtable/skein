@@ -1,0 +1,29 @@
+spec.EngineEventRows
+contract int
+events []spec.SpoolEvent
+events[].v int
+events[].id string
+events[].ts time.Time
+events[].project string
+events[].machine string omitempty
+events[].agent string omitempty
+events[].start_id string omitempty
+events[].instance_of string omitempty
+events[].runtime *spec.SpoolRuntime omitempty
+events[].runtime.name string
+events[].runtime.version string omitempty
+events[].session string omitempty
+events[].step string omitempty
+events[].run_id string omitempty
+events[].config_version string omitempty
+events[].proc *spec.SpoolProc omitempty
+events[].proc.pid int
+events[].proc.start string omitempty
+events[].cwd string omitempty
+events[].kind string
+events[].src string
+events[].native string omitempty
+events[].data map[string]interface {} omitempty
+events[].data_blob string omitempty
+events[].data_bytes int omitempty
+more bool omitempty
