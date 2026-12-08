@@ -134,6 +134,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
 	start := time.Now()
+	if o.Wait > 0 {
+		fl.by = fleetNow().Add(o.Wait) // each try's hand-off ends with the wait, not ready where the Engine said nothing
+	}
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
 		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
