@@ -93,17 +93,17 @@ func Job(d paths.Dirs, o JobOptions) int {
 	s.Waiting = func(held, ahead []jobs.Holder) {
 		tellf("skein: %s; it %s (in turn: %s)\n", jobs.QueuedLine(j.Queue(o.Name), mine.Project, held, ahead), jobs.Why(j, mine), jobs.Order(j))
 	}
-	take := jobtake.Ask(d, project, agent, o.Name, command)
+	take := jobtake.Ask(d, project, agent, o.Name, command).Keeping(jobHistoryOf(d, kind, s.Holder.Priority))
 	h, err := jobs.AcquireClocked(ctx, s, os.Getenv, jobs.Floor(d, errOut), func(why string) { tellf("skein: %s\n", why) }) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment, and hatch's hang clock pauses while it waits
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("no %s slot: %v", o.Name, err))
 	}
-	if waited := take.Taken(); waited > time.Second {
+	if waited := take.Taken(ctx, h.Slot, tellf); waited > time.Second {
 		tellf("skein: %s slot %d, after %s\n", o.Name, h.Slot, waited.Round(time.Second))
 	}
 	stop() // the command gets the signals now, through HoldJob
 	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut}, h.RecordTree)
-	take.Release(h.Release, tellf)
+	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
 	}

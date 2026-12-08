@@ -229,6 +229,7 @@ terminal and it offers them.
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
@@ -522,7 +523,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
   `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
-  writes both into an installed unit.
+  writes both into an installed unit. `job_history_days` is how long the Engine keeps
+  `skein job`'s runs, which `skein job history` reads (90 unless set, at least 1).
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless

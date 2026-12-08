@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,5 +29,19 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 			return spec.BackupSchedule{}, err
 		}
 		return spec.BackupSchedule{To: to, Every: c.Backup.Interval(), Keep: c.BackupKeep()}, nil
+	}
+}
+
+// jobHistoryKeep is how long skein job's runs are kept, as the machine file
+// under d says it now: [engine] job_history_days, its default without a file
+// or where the file can't be read, since a run is never kept for good.
+func jobHistoryKeep(d paths.Dirs) func() time.Duration {
+	return func() time.Duration {
+		if path, err := machine.ConfigPath(d); err == nil {
+			if c, err := machine.ReadConfig(path); err == nil {
+				return c.Engine.JobHistoryKeep()
+			}
+		}
+		return machine.Engine{}.JobHistoryKeep()
 	}
 }

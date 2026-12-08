@@ -35,3 +35,24 @@ func TestEngineRestartIsReadOrRefused(t *testing.T) {
 		}
 	}
 }
+
+// What it costs when this fails: a machine keeps skein job's runs for a time
+// its owner did not set, or keeps none and loses the history a landing's
+// wait is read from.
+func TestJobHistoryDaysAreReadOrRefused(t *testing.T) {
+	t.Parallel()
+	day := 24 * time.Hour
+	for body, want := range map[string]time.Duration{
+		"":                                 DefaultJobHistoryDays * day,
+		"[engine]\njob_history_days = 7\n": 7 * day,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if err != nil || c.Engine.JobHistoryKeep() != want {
+			t.Errorf("%q: %s, %v; want %s", body, c.Engine.JobHistoryKeep(), err, want)
+		}
+	}
+	if _, err := ParseConfig("machine.toml", []byte("[engine]\njob_history_days = 0\n")); err == nil ||
+		!strings.Contains(err.Error(), "engine.job_history_days is 0, and a job run is kept at least 1 day") {
+		t.Errorf("job_history_days = 0: %v", err)
+	}
+}

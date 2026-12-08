@@ -13,6 +13,8 @@ import (
 
 func (k *keeper) Room() (spec.MachineRoom, error) { return &k.rows, nil }
 
+func (k *keeper) JobHistory() (spec.JobHistory, error) { return &k.rows, nil }
+
 // roomless is a keeper whose engine opened no machine's database.
 type roomless struct{ keeper }
 

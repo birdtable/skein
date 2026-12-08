@@ -88,6 +88,8 @@ SELECT count(*) FROM "agent_state" AS c WHERE c."session_id" IS NOT NULL AND NOT
 SELECT count(*) FROM "machine_room" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- engine_runs(machine) -> machines(machine)
 SELECT count(*) FROM "engine_runs" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
+-- job_runs(machine) -> machines(machine)
+SELECT count(*) FROM "job_runs" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- fleet_hosts(machine) -> machines(machine)
 SELECT count(*) FROM "fleet_hosts" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- deliveries(action_id) -> messages(action_id)

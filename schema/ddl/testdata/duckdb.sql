@@ -425,6 +425,26 @@ CREATE TABLE incidents (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE job_runs (
+  machine VARCHAR NOT NULL,
+  job VARCHAR NOT NULL,
+  slot BIGINT NOT NULL CHECK (slot >= 0),
+  started_at TIMESTAMPTZ NOT NULL,
+  queued_at TIMESTAMPTZ NOT NULL CHECK (queued_at <= started_at),
+  ended_at TIMESTAMPTZ CHECK (ended_at >= started_at),
+  exit BIGINT,
+  project VARCHAR,
+  agent VARCHAR,
+  kind VARCHAR,
+  priority BIGINT NOT NULL,
+  command VARCHAR NOT NULL,
+  load_start DOUBLE CHECK (load_start >= 0),
+  load_end DOUBLE CHECK (load_end >= 0),
+  pressure_start VARCHAR,
+  pressure_end VARCHAR,
+  PRIMARY KEY (machine, job, slot, started_at)
+);
+
 CREATE TABLE job_takes (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,

@@ -452,6 +452,27 @@ CREATE TABLE incidents (
   PRIMARY KEY (id)
 ) STRICT;
 
+CREATE TABLE job_runs (
+  machine TEXT NOT NULL,
+  job TEXT NOT NULL,
+  slot INTEGER NOT NULL CHECK (slot >= 0),
+  started_at INTEGER NOT NULL,
+  queued_at INTEGER NOT NULL CHECK (queued_at <= started_at),
+  ended_at INTEGER CHECK (ended_at >= started_at),
+  exit INTEGER,
+  project TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority INTEGER NOT NULL,
+  command TEXT NOT NULL,
+  load_start REAL CHECK (load_start >= 0),
+  load_end REAL CHECK (load_end >= 0),
+  pressure_start TEXT,
+  pressure_end TEXT,
+  PRIMARY KEY (machine, job, slot, started_at),
+  FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE job_takes (
   source_id INTEGER NOT NULL,
   at_offset INTEGER NOT NULL,

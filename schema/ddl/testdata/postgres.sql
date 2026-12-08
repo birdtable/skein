@@ -425,6 +425,26 @@ CREATE TABLE incidents (
   PRIMARY KEY (id)
 );
 
+CREATE TABLE job_runs (
+  machine TEXT NOT NULL,
+  job TEXT NOT NULL,
+  slot BIGINT NOT NULL CHECK (slot >= 0),
+  started_at BIGINT NOT NULL,
+  queued_at BIGINT NOT NULL CHECK (queued_at <= started_at),
+  ended_at BIGINT CHECK (ended_at >= started_at),
+  exit BIGINT,
+  project TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority BIGINT NOT NULL,
+  command TEXT NOT NULL,
+  load_start DOUBLE PRECISION CHECK (load_start >= 0),
+  load_end DOUBLE PRECISION CHECK (load_end >= 0),
+  pressure_start TEXT,
+  pressure_end TEXT,
+  PRIMARY KEY (machine, job, slot, started_at)
+);
+
 CREATE TABLE job_takes (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -904,6 +924,7 @@ ALTER TABLE agent_state ADD FOREIGN KEY (machine) REFERENCES machines (machine) 
 ALTER TABLE agent_state ADD FOREIGN KEY (session_id) REFERENCES sessions (id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE machine_room ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE engine_runs ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+ALTER TABLE job_runs ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE fleet_hosts ADD FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (action_id) REFERENCES messages (action_id) DEFERRABLE INITIALLY DEFERRED;
 ALTER TABLE deliveries ADD FOREIGN KEY (to_machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
