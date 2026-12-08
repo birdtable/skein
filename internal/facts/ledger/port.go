@@ -2,6 +2,7 @@ package ledger
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -23,3 +24,45 @@ func (p Port) AppendLedger(ctx context.Context, project string, e spec.LedgerEnt
 func Register() func() {
 	return spec.RegisterLedger(func(state string) spec.LedgerAppender { return Port{Dirs: paths.Dirs{State: state}} })
 }
+
+var _ spec.LedgerBook = Port{}
+
+// WriteLine is Append of l.
+func (p Port) WriteLine(l spec.LedgerLine) error {
+	return Append(p.Dirs, LineOf(l))
+}
+
+// LedgerLines is Read of project, each line as a spec.LedgerLine.
+func (p Port) LedgerLines(project string) ([]spec.LedgerLine, int, error) {
+	lines, bad, err := Read(p.Dirs, project)
+	if err != nil {
+		return nil, bad, err
+	}
+	out := make([]spec.LedgerLine, len(lines))
+	for i, l := range lines {
+		out[i] = l.Spec()
+	}
+	return out, bad, nil
+}
+
+// LineOf is l as a Line, its chain left for the ledger to fill.
+func LineOf(l spec.LedgerLine) Line {
+	return Line{At: l.At, Project: l.Project, Agent: l.Agent, Action: l.Action, Reason: l.Reason, By: l.By,
+		Config: l.Config, Session: l.Session, Ticket: l.Ticket, Account: l.Account, Fresh: l.Fresh, PastLimit: l.PastLimit}
+}
+
+// Spec is l as a spec.LedgerLine, without its chain.
+func (l Line) Spec() spec.LedgerLine {
+	return spec.LedgerLine{At: l.At, Project: l.Project, Agent: l.Agent, Action: l.Action, Reason: l.Reason, By: l.By,
+		Config: l.Config, Session: l.Session, Ticket: l.Ticket, Account: l.Account, Fresh: l.Fresh, PastLimit: l.PastLimit}
+}
+
+// LedgerAgent is the line's agent: with LedgerAction and LedgerAt, it
+// makes a Line a spec.LedgerRow.
+func (l Line) LedgerAgent() string { return l.Agent }
+
+// LedgerAction is the line's action.
+func (l Line) LedgerAction() string { return l.Action }
+
+// LedgerAt is when the line was written.
+func (l Line) LedgerAt() time.Time { return l.At }

@@ -1,0 +1,167 @@
+package spec
+
+import (
+	"fmt"
+	"time"
+)
+
+// A LedgerLine is one line of a fleet's ledger as the Orchestrator writes
+// it and the view reads it: facts/ledger's Line without its chain, which
+// the ledger fills as it writes the line.
+type LedgerLine struct {
+	At      time.Time
+	Project string
+	Agent   string
+	Action  string
+	Reason  string
+	// By is who asked: SKEIN_AGENT of the caller, or operator.
+	By string
+	// Config is the effective config's hash a start recorded.
+	Config string
+	// Session is the runtime's session a start ran or a resume picked up.
+	Session string
+	// Ticket is the issue a start's task named, owner/repo#123.
+	Ticket string
+	// Account is a queue line's --account, which the start that runs it
+	// keeps.
+	Account string
+	// Fresh is a queue line for a start asked for with --fresh.
+	Fresh bool
+	// PastLimit is a start line for a start --past-limit let past a full
+	// account.
+	PastLimit bool
+}
+
+// LedgerAgent is the line's agent: with LedgerAction and LedgerAt, it
+// makes a LedgerLine a LedgerRow.
+func (l LedgerLine) LedgerAgent() string { return l.Agent }
+
+// LedgerAction is the line's action.
+func (l LedgerLine) LedgerAction() string { return l.Action }
+
+// LedgerAt is when the line was written.
+func (l LedgerLine) LedgerAt() time.Time { return l.At }
+
+// A LedgerRow is a ledger line as the hold readers read it: facts/ledger's
+// Line and LedgerLine both, so the one reading serves either.
+type LedgerRow interface {
+	LedgerAgent() string
+	LedgerAction() string
+	LedgerAt() time.Time
+}
+
+// The actions a ledger line records that the Orchestrator writes or the
+// view reads. facts/ledger names each by these.
+const (
+	LedgerStarted  = "started"
+	LedgerResumed  = "resumed"
+	LedgerQueued   = "queued"  // refused start, held in the queue with its reason
+	LedgerRefused  = "refused" // refused start, not queued: unread, or a person asked once
+	LedgerExpired  = "expired" // a throwaway's --wait ran out
+	LedgerClosed   = "closed"
+	LedgerParked   = "parked" // closed at its prompt with no stand-down: its next start resumes it
+	LedgerWatch    = "watch"  // a watch round's trigger
+	LedgerFailed   = "failed"
+	LedgerAdopted  = "adopted"  // a session skein did not start, bound to an agent: its next start resumes it
+	LedgerCloned   = "cloned"   // a repo's main clone made before the first start that needs it
+	LedgerWorktree = "worktree" // an agent's folder made before its start, the plan's line its reason
+	LedgerIncluded = "included" // the ignored files copied into an agent's folder before its start
+	LedgerArmed    = "armed"    // a main clone armed with its repo's hooks from origin's default branch
+	LedgerBlocked  = "blocked"  // refused start: its folder is a path skein does not own, or its clone is not one
+)
+
+// LedgerHoldingAt is where the hold on agent the log says still stands is:
+// its last queue line that no start, resume, adoption or expiry followed,
+// and false when none does. It is what the guards said at the last plan; a
+// plan since that found room logged the start.
+func LedgerHoldingAt[L LedgerRow](lines []L, agent string) (int, bool) {
+	at, ok := 0, false
+	for i, l := range lines {
+		if l.LedgerAgent() != agent {
+			continue
+		}
+		switch l.LedgerAction() {
+		case LedgerQueued:
+			at, ok = i, true
+		case LedgerStarted, LedgerResumed, LedgerAdopted, LedgerExpired:
+			ok = false
+		}
+	}
+	return at, ok
+}
+
+// LedgerHeldSince is when the hold LedgerHoldingAt finds began: the first
+// queue line since agent's last start, resume, adoption or expiry, which
+// each plan's queue line after it only repeats. False when no hold stands.
+func LedgerHeldSince[L LedgerRow](lines []L, agent string) (time.Time, bool) {
+	var since time.Time
+	ok := false
+	for _, l := range lines {
+		if l.LedgerAgent() != agent {
+			continue
+		}
+		switch l.LedgerAction() {
+		case LedgerQueued:
+			if !ok {
+				since, ok = l.LedgerAt(), true
+			}
+		case LedgerStarted, LedgerResumed, LedgerAdopted, LedgerExpired:
+			ok = false
+		}
+	}
+	return since, ok
+}
+
+// LedgerEnded is what the log says of agent's last session, for an agent no
+// live session record speaks for: ran is No when the log holds no start of
+// it, and clean is Yes when its last start was followed by a close, No when
+// nothing closed it. A session that ended with nothing logged, a launcher's
+// server gone, a reboot or a kill, is so stopped unexpectedly, and the
+// reconcile resumes its conversation; read as unknown, every agent of a
+// rebooted machine started fresh and lost its conversation. An adoption
+// counts as a start: the adopted session is the conversation the agent's
+// first start resumes, and read as never started it began fresh. A park is
+// a close: skein closed it at its prompt.
+func LedgerEnded[L LedgerRow](lines []L, agent string) (ran, clean Tri) {
+	ran, clean = No, Unread
+	for _, l := range lines {
+		if l.LedgerAgent() != agent {
+			continue
+		}
+		switch l.LedgerAction() {
+		case LedgerStarted, LedgerResumed, LedgerAdopted:
+			ran, clean = Yes, No
+		case LedgerClosed, LedgerParked:
+			if ran == Yes {
+				clean = Yes
+			}
+		}
+	}
+	return ran, clean
+}
+
+// A LedgerBook writes and reads whole lines of a fleet's ledger: the
+// Orchestrator's plan writes its starts and holds through it, and the view
+// and the watch read the ledger through it, importing no facts/ledger.
+type LedgerBook interface {
+	// WriteLine appends l to the ledger of l.Project, bounded by the
+	// ledger's own wait: its callers hold no context.
+	WriteLine(l LedgerLine) error
+	// LedgerLines is every line of project's ledger, oldest first, and how
+	// many did not parse.
+	LedgerLines(project string) ([]LedgerLine, int, error)
+}
+
+// WiredLedgerBook is the ledger under the state folder state that the build
+// wired (RegisterLedger), as a LedgerBook, or ErrNotRegistered naming it.
+func WiredLedgerBook(state string) (LedgerBook, error) {
+	a, err := WiredLedger(state)
+	if err != nil {
+		return nil, err
+	}
+	b, ok := a.(LedgerBook)
+	if !ok {
+		return nil, fmt.Errorf("the ledger's book: %w", ErrNotRegistered)
+	}
+	return b, nil
+}
