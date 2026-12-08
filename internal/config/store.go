@@ -189,7 +189,7 @@ func applies(field string) string {
 		return NothingYet(field)
 	}
 	switch field {
-	case keyIdle, keyParkAfter, keyIdleNotice:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
 		return NextRound
 	case keyResumeMax, keyAccountResume:
 		return NextStart
@@ -265,6 +265,8 @@ func Fields(e Effective) []Field {
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
+		{keyContextWarn, num(e.ContextWarn)},
+		{keyContextWindow, e.ContextWindow},
 		{keyWakeWindow, e.WakeWindow},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},

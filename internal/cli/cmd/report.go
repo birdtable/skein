@@ -153,6 +153,9 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			wa.Inbox = &n
 		}
 		wa.Jobs, wa.JobsUnread, wa.DiskWait = held[a.Name], len(jobsUnread) > 0, onDisk[a.Name]
+		if r := s.ContextRise; r != nil {
+			wa.ContextPast, wa.ContextWords, wa.WarnShare = r.Since, s.contextText(), s.limit.WarnShare
+		}
 		member := watch.Member{Name: a.Name}
 		member.Standing, member.Since = watch.Standing(s.Note, contract.State(s.State), s.idleSince, put[a.Name])
 		w, werr := inbox.WaitingFor(st.dirs, f.Project, a.Name)

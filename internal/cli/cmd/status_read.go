@@ -113,6 +113,9 @@ func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, no
 		for _, c := range cands {
 			if c.Agent == a.Name && c.Dir != "" {
 				a.Context = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now)
+				if rise := read.ContextRiseOf(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now, a.limit.Window, a.limit.Floor()); rise.Read || !rise.Since.IsZero() {
+					a.ContextRise = &rise
+				}
 			}
 		}
 	}

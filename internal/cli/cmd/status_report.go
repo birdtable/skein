@@ -35,7 +35,7 @@ func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) St
 		r.Agents = append(r.Agents, AgentStatus{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.ReportsTo, Worktree: a.Worktree,
 			State: a.State, Why: a.Why, Note: a.Note, Source: a.Source, Home: a.Home, ID: a.ID, PID: a.PID, Session: a.Session,
 			ContextLimit: a.ContextLimit, Adopted: a.Adopted, several: a.Several, boundRuns: a.BoundRuns, adoptedDown: a.AdoptedDown,
-			idleSince: a.IdleSince, resumed: a.Resumed, started: a.Started})
+			idleSince: a.IdleSince, resumed: a.Resumed, started: a.Started, limit: a.Limit})
 	}
 	for _, o := range got.Others {
 		r.Others = append(r.Others, OtherSession(o))

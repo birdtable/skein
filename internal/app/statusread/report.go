@@ -46,9 +46,10 @@ type Input struct {
 	// Folders are where the project's sessions work.
 	Folders []string
 	// Held are the agents a person's stop holds down, and Limits each
-	// agent's context limit.
+	// agent's context limit, with the share it is warned at and the window
+	// its context's rise is read over.
 	Held   map[string]bool
-	Limits map[string]int
+	Limits map[string]ContextLimit
 	// Hooks is the hook events' last word on the matched sessions, or why
 	// they could not be read.
 	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error)
@@ -59,12 +60,25 @@ type Input struct {
 	Drift     observe.Drift
 }
 
+// A ContextLimit is an agent's context limit in tokens, the share of it in
+// percent its warning is at, and how far back its context's rise is read.
+type ContextLimit struct {
+	Tokens, WarnShare int
+	Window            time.Duration
+}
+
+// Floor is the context, in tokens, that l's warning is at: 0 with no
+// limit, so nothing warns.
+func (l ContextLimit) Floor() int64 { return int64(l.Tokens) * int64(l.WarnShare) / 100 }
+
 // An Agent is the reading of one declared agent.
 type Agent struct {
 	Member
 	State, Why, Note, Source, Home, ID, Session string
 	PID, ContextLimit                           int
-	Adopted                                     bool
+	// Limit is ContextLimit with its warning's share and the rise's window.
+	Limit   ContextLimit
+	Adopted bool
 	// Several, BoundRuns and AdoptedDown are observe.Answer's, for the plan.
 	Several, BoundRuns, AdoptedDown bool
 	// IdleSince is when an idle session went idle, zero when it is not idle
@@ -108,7 +122,7 @@ func (r Reader) Report(in Input) Report {
 		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
 	for _, m := range in.Members {
-		s := Agent{Member: m, ContextLimit: in.Limits[m.Name]}
+		s := Agent{Member: m, ContextLimit: in.Limits[m.Name].Tokens, Limit: in.Limits[m.Name]}
 		mine, bound := p.Found[m.Name], boundTo(in.Candidates, m.Name)
 		dir := dirOf(in.Candidates, m.Name)
 		a := observe.Agent{Binding: bound, Records: mine, Held: in.Held[m.Name], LedgerRead: ledgerErr == nil, Hook: observe.HookOf(hooks, mine),

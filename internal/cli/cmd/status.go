@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -74,6 +76,12 @@ type AgentStatus struct {
 	// transcript as the view reads it, so the two say one figure: null when none is read,
 	// unread, never 0.
 	Context *int `json:"context"`
+	// ContextRise is how fast Context rose over the agent's context_window,
+	// and since when it stands past its context_warn share: absent where
+	// fewer than two replies in the window say. limit is its context's
+	// settings, which the rise is read by.
+	ContextRise *read.ContextRise `json:"contextRise,omitempty"`
+	limit       statusread.ContextLimit
 	// Config is a running agent's config at its start against the roster
 	// now, with the fields that changed; absent for an
 	// agent not running.

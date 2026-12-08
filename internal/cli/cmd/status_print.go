@@ -5,6 +5,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 func paint(s string) string {
@@ -20,7 +21,9 @@ func paint(s string) string {
 	}
 }
 
-func printAgent(prefix string, a AgentStatus) {
+// contextText is a's context as status says it: used, of its limit, and
+// how fast it rises.
+func (a AgentStatus) contextText() string {
 	ctx := "context unread"
 	if a.Context != nil {
 		ctx = "context " + commas(*a.Context)
@@ -28,7 +31,11 @@ func printAgent(prefix string, a AgentStatus) {
 	if a.ContextLimit > 0 {
 		ctx += " of " + commas(a.ContextLimit)
 	}
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(ctx)
+	return ctx + read.RiseText(a.ContextRise, a.Context, a.ContextLimit)
+}
+
+func printAgent(prefix string, a AgentStatus) {
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(a.contextText())
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
