@@ -19,8 +19,8 @@ type EngineWorkerOptions struct {
 }
 
 // EngineWorker is skein engine worker: the fleet's rounds, a round now and
-// one on each trigger, each planned and applied, under the fleet's watch
-// lock, until ctx ends, as a stop's signal ends it: the Engine sends one
+// one on each trigger, each planned and applied in the fleet's turn
+// (loop.Turn), until ctx ends, as a stop's signal ends it: the Engine sends one
 // to end it. It applies, so it runs with --apply, as the Engine starts it;
 // without, it plans nothing and says so (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
