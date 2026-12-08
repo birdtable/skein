@@ -3,4 +3,4 @@ NULL	NULL	m-a	2	0	19	19	0.500000000	0	NULL
 acme	builder-2	m-a	7	0	3318	336	0.908045977	0	0
 acme	builder-2	m-b	1	0	0	80	0.000000000	0	NULL
 acme	builder-2	m-z	1	0	3	1	0.750000000	1	1
-acme	hub	m-a	3	0	22	22	0.500000000	0	NULL
+acme	hub	m-a	3	1	16	16	0.500000000	0	NULL
