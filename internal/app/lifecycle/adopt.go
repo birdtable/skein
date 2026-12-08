@@ -10,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -126,7 +127,7 @@ func IsExited(rd spec.SessionRead) bool {
 // for a live session the agent cands match it to among reads, where a
 // session in a bound agent's folder is not that agent's; for an exited one,
 // which no live reading matches, the agent whose binding names it (R2).
-func Owner(rd spec.SessionRead, as string, reads []spec.SessionRead, cands []state.Candidate) string {
+func Owner(rd spec.SessionRead, as string, reads []spec.SessionRead, cands []contract.Candidate) string {
 	if IsExited(rd) {
 		for _, c := range cands {
 			if c.Agent != as && c.Binding != nil && c.Binding.SessionID == rd.Record.SessionID {
@@ -148,7 +149,7 @@ func Owner(rd spec.SessionRead, as string, reads []spec.SessionRead, cands []sta
 // BoundLive is the live session in reads that b, agent's binding, names,
 // and whether there is one.
 func BoundLive(b state.Binding, agent string, reads []spec.SessionRead) (spec.SessionRead, bool) {
-	one := []state.Candidate{{Agent: agent, Binding: &b}}
+	one := []contract.Candidate{{Agent: agent, Binding: &b}}
 	for _, rd := range reads {
 		if rd.Err != nil {
 			continue

@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -33,7 +34,7 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 	}
 	looped := filepath.Join(dir, "loop1", "x")
 	pid := 7
-	cands := []Candidate{
+	cands := []contract.Candidate{
 		{Agent: "looped", Dir: looped},
 		{Agent: "builder", Dir: "/h/acme/agents/builder"},
 		{Agent: "lead", Dir: "/h/acme/agents/lead", Binding: &Binding{SessionID: "s-lead"}},
@@ -76,7 +77,7 @@ func TestASessionFindsItsAgentInD13sOrder(t *testing.T) {
 // "2 sessions match this agent" beside an unrelated session in its folder,
 // unknown, and the plan starts a second hub.
 func TestABoundSessionWinsItsAgentOverTheFolder(t *testing.T) {
-	cands := []Candidate{
+	cands := []contract.Candidate{
 		{Agent: "hub", Dir: "/h/fleet", Binding: &Binding{SessionID: "s-hub"}},
 		{Agent: "lead", Dir: "/h/lead", MintedID: "s-lead"},
 		{Agent: "scout", Dir: "/h/scout"},
