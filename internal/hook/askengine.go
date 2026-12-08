@@ -17,7 +17,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -72,7 +72,7 @@ func askEngine(runtime, event, guard string, d Deps) int {
 		ctx, cancel = context.WithDeadline(ctx, by)
 		defer cancel()
 	}
-	e, id := d.Env, spool.NewID(d.Now())
+	e, id := d.Env, hooks.NewID(d.Now())
 	a, err := d.Engine.AskHook(ctx, spec.HookAsk{
 		Contract: spec.ContractVersion, ID: id, Runtime: runtime, Event: event, Guard: guard,
 		Payload: bytes.Clone(payload), Started: d.Now(), By: by,
@@ -108,7 +108,7 @@ func (d *Deps) answers(question string) {
 	}
 	var mu sync.Mutex
 	written := map[string]int{}
-	d.Record = func(dirs paths.Dirs, e spool.Event) error {
+	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error {
 		if e.ID == "" {
 			mu.Lock()
 			written[e.Kind]++

@@ -10,7 +10,7 @@ package hook
 // the request stays to be told. A request a stop already refused over unsaved
 // work is answered, and is never told again: the session works on, and only a
 // new ask, with a new nonce, tells it. Each telling names who asked
-// and when, and leaves a guard.decision line with that cause in the spool.
+// and when, and leaves a guard.decision line with that cause in the record.
 
 import (
 	"os"
@@ -20,7 +20,6 @@ import (
 
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/domain/gate"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -44,7 +43,7 @@ func stopBlock(in spec.Event, d Deps) {
 			if d.reply(EvStop, b) == nil {
 				_, _ = d.Step(in.Session, hooks.Reopens) //nolint:errcheck // fails open
 				// after the reopen, so the telling is under the turn it goes on with
-				d.record(in, spool.GuardDecision, hooks.ToldData(r, "stop"))
+				d.record(in, spec.SpoolGuardDecision, hooks.ToldData(r, "stop"))
 			}
 			return
 		}

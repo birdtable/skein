@@ -52,8 +52,9 @@ func TestAnEngineThatDoesNotAnswerAddsNoHookRows(t *testing.T) {
 	}
 }
 
-// A session with an event that has no row has none of its rows read, one
-// written while the rows are read too; the others' stand.
+// A session whose turn start has no row, its send failed and the event kept
+// unsent, has none of its rows read, one kept while the rows are read too;
+// the others' stand.
 //
 // What it costs when this fails: an agent whose turn start was dropped reads
 // as idle from the row before it.
@@ -61,7 +62,7 @@ func TestASessionWithAnUnsentEventHasNoRowsRead(t *testing.T) {
 	t.Parallel()
 	state := isolate.TempDir(t)
 	hold := func(session string) {
-		if _, err := unsent.Hold(state, spec.SpoolEvent{ID: "e-" + session, Project: "tidy", Session: session}); err != nil {
+		if _, err := unsent.Hold(state, unsent.Filled(spec.SpoolEvent{Project: "tidy", Session: session, Kind: "turn.start", Src: "hook"})); err != nil {
 			t.Error(err)
 		}
 	}

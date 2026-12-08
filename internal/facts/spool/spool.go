@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
-	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -24,8 +23,8 @@ import (
 	"time"
 
 	fwrite "github.com/birdtable/go-files/write"
-	"github.com/oklog/ulid/v2"
 
+	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -347,8 +346,8 @@ func Parse(line []byte) (Event, error) {
 	case e.Kind == "" || e.TS.IsZero():
 		return Event{}, errors.New("an event with no kind or time")
 	}
-	if err := checkBlob(e); err != nil {
-		return Event{}, err
+	if e.DataBlob != "" || e.DataBytes != 0 {
+		return Event{}, errors.New("a line that names content, which no line keeps")
 	}
 	if e.Machine == "" {
 		e.Machine = LocalMachine() // a line from before the field: this machine's, said at read time, never written back
@@ -449,24 +448,10 @@ func scan(r *Read, in io.Reader, keep func([]byte) bool, from, to time.Time) err
 
 // NewID is a ULID for t, oklog's: 48 bits of milliseconds, then 80
 // random, in Crockford's base32, so ids sort by time. A time before 1970
-// takes the epoch's milliseconds.
-func NewID(t time.Time) string {
-	if t.Before(time.UnixMilli(0)) {
-		t = time.UnixMilli(0)
-	}
-	return ulid.MustNew(ulid.Timestamp(t), rand.Reader).String()
-}
+// takes the epoch's milliseconds. It is unsent's, which the hook keeps.
+func NewID(t time.Time) string { return unsent.NewID(t) }
 
 // LocalMachine is this machine's name on a line that names none: its host name up to
 // the first dot, lower case, "local" when it has none. It is not Machine, the "_machine"
-// scope's folder. The index spells it the same way (index.MachineName).
-func LocalMachine() string {
-	h, err := os.Hostname()
-	if err != nil || h == "" {
-		return "local"
-	}
-	if i := strings.IndexByte(h, '.'); i > 0 {
-		h = h[:i]
-	}
-	return strings.ToLower(h)
-}
+// scope's folder. It is unsent's, which the hook keeps.
+func LocalMachine() string { return unsent.LocalMachine() }

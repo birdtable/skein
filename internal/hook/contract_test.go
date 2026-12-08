@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/brief"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A hook of the contract version its launch carries goes on as it did; one of
@@ -26,7 +26,7 @@ func TestAHookOfAnotherContractVersionRefusesTheEvent(t *testing.T) {
 
 	x := newFixture(t, "builder-1", "building")
 	x.d.Env.Contract = same
-	if code := x.run("UserPromptSubmit", "", turn); code != 0 || strings.Contains(strings.Join(x.kinds(), " "), spool.ContractMismatch) || len(x.events) != 1 {
+	if code := x.run("UserPromptSubmit", "", turn); code != 0 || strings.Contains(strings.Join(x.kinds(), " "), spec.SpoolContractMismatch) || len(x.events) != 1 {
 		t.Errorf("a matching version: exit %d, kinds %v", code, x.kinds())
 	}
 
@@ -35,7 +35,7 @@ func TestAHookOfAnotherContractVersionRefusesTheEvent(t *testing.T) {
 	if code := x.run("UserPromptSubmit", "", turn); code != 0 {
 		t.Errorf("a recording hook fails open: exit %d", code)
 	}
-	if len(x.events) != 1 || x.events[0].Kind != spool.ContractMismatch {
+	if len(x.events) != 1 || x.events[0].Kind != spec.SpoolContractMismatch {
 		t.Fatalf("want one contract.mismatch, got %v", x.kinds())
 	}
 	d := x.events[0].Data
@@ -51,7 +51,7 @@ func TestAHookOfAnotherContractVersionRefusesTheEvent(t *testing.T) {
 	}
 
 	x = newFixture(t, "builder-1", "building")
-	if code := x.run("UserPromptSubmit", "", turn); code != 0 || len(x.events) != 1 || x.events[0].Kind == spool.ContractMismatch {
+	if code := x.run("UserPromptSubmit", "", turn); code != 0 || len(x.events) != 1 || x.events[0].Kind == spec.SpoolContractMismatch {
 		t.Errorf("a launch that did not say is not compared: exit %d, %v", code, x.kinds())
 	}
 }
