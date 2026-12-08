@@ -375,20 +375,6 @@ exemptions:
     exit: internal/jobs/stopcmd_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-plan-terminate-unix
-    rule: arch.ports.24
-    path: internal/plan/terminate_unix.go
-    reason: "names an operating system or imports its package; retired when #3458 ends the holder through go-proc's stop (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/plan/terminate_unix.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-plan-terminate-windows
-    rule: arch.ports.24
-    path: internal/plan/terminate_windows.go
-    reason: "names an operating system or imports its package; retired when #3458 ends the holder through go-proc's stop (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/plan/terminate_windows.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-surfaces-cli-root-ask-test
     rule: arch.ports.24
     path: internal/surfaces/cli/root/ask_test.go
