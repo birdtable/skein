@@ -1,0 +1,7 @@
+spec.EngineBackedUp
+contract int
+backups []spec.DatabaseBackup
+backups[].database string
+backups[].path string omitempty
+backups[].error string omitempty
+backups[].taken time.Time omitzero

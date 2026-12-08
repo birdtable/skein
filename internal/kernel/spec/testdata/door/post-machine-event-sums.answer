@@ -1,0 +1,10 @@
+spec.EngineEventSums
+contract int
+sums []spec.EventSum
+sums[].kind string
+sums[].adapter string omitempty
+sums[].op string omitempty
+sums[].outcome spec.Outcome omitempty
+sums[].reason string omitempty
+sums[].count int
+sums[].latest time.Time

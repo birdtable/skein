@@ -10,7 +10,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -127,7 +126,7 @@ func TestApplyHandsASleepToItsDep(t *testing.T) {
 			return "", errors.New("no session id")
 		},
 		Woke: func(a Agent) error { woke = append(woke, a.Name); return nil },
-		Log:  func(l ledger.Line) error { logged = append(logged, l.Action+" "+l.Reason); return nil },
+		Log:  func(l spec.LedgerLine) error { logged = append(logged, l.Action+" "+l.Reason); return nil },
 	}
 	p := Plan{Project: "acme", Actions: []Action{{Agent: "builder-1", Do: Sleep}}}
 	res := Apply(context.Background(), p, []Agent{b1, b2}, nil, d)

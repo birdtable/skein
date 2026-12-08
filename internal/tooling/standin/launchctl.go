@@ -152,9 +152,9 @@ type job struct {
 // label is the last part of a gui/<uid>/<label> target.
 func label(target string) string { return target[strings.LastIndex(target, "/")+1:] }
 
-// labelKey is a plist's Label: the string on the line after its key, as
-// launchctl's own reading of a plist skein wrote finds it.
-var labelKey = regexp.MustCompile(`<key>Label</key>[^\n]*\n[^\n]*<string>(.*)</string>`)
+// labelKey is a plist's Label: the string after its key, on its line or
+// the next, as launchctl's own reading of a plist skein wrote finds it.
+var labelKey = regexp.MustCompile(`<key>Label</key>\s*<string>([^<]*)</string>`)
 
 func plistLabel(path string) (string, error) {
 	b, err := os.ReadFile(path) //nolint:gosec // G304: the plist skein under test wrote

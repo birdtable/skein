@@ -1,0 +1,6 @@
+spec.EngineSeen
+contract int
+project string
+machine string
+agent string
+at time.Time

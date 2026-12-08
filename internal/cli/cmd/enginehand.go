@@ -19,11 +19,12 @@ import (
 // environment (launchdEnv), and a line past the bound.
 func hand(ctx context.Context, door spec.EngineDoor, fl *crew, c spec.EngineCommand, actions int) (spec.EngineApplied, enginecmd.Handed, error) {
 	c.Env = engine.Unset(launchdEnv(fl.Dirs), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) // what the caller has unset, its worker has too
-	return enginecmd.Hand(ctx, door, c, fleetNow, actions, func(t enginecmd.Told) {
+	bound := enginecmd.Within(enginecmd.Bound(actions), fl.by, fleetNow())
+	return enginecmd.Hand(ctx, door, c, fleetNow, bound, func(t enginecmd.Told) {
 		if t == enginecmd.Taken {
 			return
 		}
-		con.Info("%s", con.Note(fmt.Sprintf("the Engine's worker is applying this; waiting up to %s in all", enginecmd.Bound(actions))))
+		con.Info("%s", con.Note(fmt.Sprintf("the Engine's worker is applying this; waiting up to %s in all", bound)))
 	})
 }
 
