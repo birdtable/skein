@@ -280,7 +280,18 @@ func declared(fl *crew, name string) int {
 func wake(fl *crew, name string, more int) int {
 	ctx := context.Background()
 	if !con.DryRun() {
-		defer fl.round(ctx)()
+		// The fleet's turn, waited for no longer than [send] wait: a note
+		// left in the inbox is the fleet's next round's to deliver, which
+		// nudges a running agent and starts a stopped one, so nobody
+		// releases it by hand (#4694).
+		wait := fl.Roster.SendWait()
+		release, ok := turnWithin(ctx, fl.Roster.Project, wait)
+		if !ok {
+			why := fmt.Sprintf("a round of %s held the fleet's turn past %s ([send] wait), so %s is not woken now: what is held for it waits in its inbox, and the fleet's next round delivers it", fl.Roster.Project, wait, name)
+			told(enginecmd.Refused(name, why))
+			return ending.As(ending.Busy, ui.End(ui.Refused(why)))
+		}
+		defer release()
 	}
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
@@ -325,7 +336,7 @@ func wake(fl *crew, name string, more int) int {
 		if con.DryRun() {
 			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
 		}
-		return through(stepsFor(p, name), func() int { return nudge(fl, name, notes, string(o.State)) })
+		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
@@ -356,8 +367,10 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 // nudge hands name's held notes, notes in words, to the hook of the session
 // that runs it, last read as state. What came of it is told to a caller
-// that asked through the Engine.
-func nudge(fl *crew, name, notes, state string) int {
+// that asked through the Engine. A hook that does not take them leaves the
+// session at its prompt parked, where nobody is with it, so its next start,
+// the fleet's next round's, carries them (#4694).
+func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
 		told(enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
@@ -369,11 +382,33 @@ func nudge(fl *crew, name, notes, state string) int {
 		}
 		// the hook has not taken them: an idle session may not run it, and
 		// "delivers" said so with nothing held back (#239)
-		why := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
+		unloaded := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
+		if done, ok := parkForNotes(ctx, fl, name); ok {
+			done = unloaded + "; " + done
+			told(enginecmd.Nudged(name, done))
+			return ui.End(ui.Done(done))
+		}
+		why := fmt.Sprintf("%s; it is not idle at its prompt, so it is not parked: its next start delivers them%s", unloaded, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
 		told(enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}
 	done := notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
+}
+
+// parkForNotes parks name, idle at its prompt with notes its hook did not
+// take, so the fleet's next round resumes it with them: what was done, and
+// whether it was. Never one a person is with, nor one mid turn.
+func parkForNotes(ctx context.Context, fl *crew, name string) (string, bool) {
+	a := plan.Named(fl.Agents, name)
+	if fl.withYou(name) != "" || fl.Unparkable(a) != "" {
+		return "", false
+	}
+	if refused, err := parkClose(ctx, fl, a); err != nil || refused != "" {
+		return "", false
+	}
+	why := "parked at its prompt by " + caller() + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
+	logStop(fl, name, parkedAction, why) //nolint:contextcheck // the record is written whatever the context says
+	return why, true
 }
