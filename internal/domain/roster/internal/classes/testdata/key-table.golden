@@ -14,6 +14,7 @@ mcp_deny               deny       list   machine project kind agent
 add_dirs               grant      list   project kind agent
 plugins                accumulate list   project kind agent
 plugins_enabled        override   list   project kind agent
+skills_enabled         override   list   project kind agent
 claude_ai_skills       override   bool   project kind agent
 account                override   string project kind agent
 account_resume         override   bool   project kind agent
