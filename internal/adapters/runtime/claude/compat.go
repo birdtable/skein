@@ -19,7 +19,7 @@ import "slices"
 // open". It is the version the release is proven on, the newest here,
 // which status names to a machine that runs another
 // (docs/releasing.md).
-var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312", "2.1.340"}
+var Tested = []string{"2.1.304", "2.1.305", "2.1.306", "2.1.312", "2.1.340"} //nolint:gochecknoglobals // the versions read, which testdata/compat holds
 
 // IsTested is whether v is one of Tested.
 func IsTested(v string) bool { return slices.Contains(Tested, v) }
