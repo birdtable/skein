@@ -3,8 +3,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"os"
-	"os/signal"
 	"strings"
 	"testing"
 	"testing/synctest"
@@ -62,11 +60,7 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 		}}, true
 	}
 	const wait = 20 * time.Second
-	// run's signal handling starts the runtime's signal goroutine on its
-	// first use, which must not be inside a bubble
-	sig := make(chan os.Signal, 1)
-	signal.Notify(sig, os.Interrupt)
-	signal.Stop(sig)
+	var bubble context.Context    // the context of the case's bubble, which run takes
 	for _, tc := range []struct { //nolint:paralleltest // serial: each case swaps EngineDoor
 		name, roster, says string
 		door               *fakeDoor
@@ -74,17 +68,25 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 		run                func(file string, wait time.Duration) int
 	}{
 		{"stop's ask", stopRoster, "the Engine took this and has not said it is done", &fakeDoor{applied: never}, wait, wait + enginecmd.Margin,
-			func(f string, w time.Duration) int { return Stop(StopOptions{File: f, Name: "builder", Wait: w}) }},
+			func(f string, w time.Duration) int {
+				return Stop(StopOptions{File: f, Name: "builder", Wait: w})
+			}},
 		{"stop's close", stopRoster, "the Engine took this and has not said it is done", agentStopDoor(asked, func() (spec.EngineApplied, bool) { return spec.EngineApplied{}, false }), wait, wait + enginecmd.Margin,
-			func(f string, w time.Duration) int { return Stop(StopOptions{File: f, Name: "builder", Wait: w}) }},
+			func(f string, w time.Duration) int {
+				return Stop(StopOptions{File: f, Name: "builder", Wait: w})
+			}},
 		{"stop --all's close", fmt.Sprintf(twoAgents, 2), "the Engine took its close and has not said it is done", &fakeDoor{applied: teamAsk}, wait, wait + enginecmd.Margin,
-			func(f string, w time.Duration) int { return Stop(StopOptions{File: f, All: true, Wait: w}) }},
+			func(f string, w time.Duration) int {
+				return Stop(StopOptions{File: f, All: true, Wait: w})
+			}},
 		{"run's try", runRoster, "the Engine took this and has not said it is done", &fakeDoor{upAt: 1, applied: never}, wait, wait + enginecmd.Margin,
 			func(f string, w time.Duration) int {
-				return Run(RunOptions{File: f, Kind: "builder", Task: "list callers", Wait: w})
+				return Run(bubble, RunOptions{File: f, Kind: "builder", Task: "list callers", Wait: w})
 			}},
 		{"the control: a longer wait", stopRoster, "the Engine took this and has not said it is done", &fakeDoor{applied: never}, 20 * time.Minute, enginecmd.Bound(1),
-			func(f string, w time.Duration) int { return Stop(StopOptions{File: f, Name: "builder", Wait: w}) }},
+			func(f string, w time.Duration) int {
+				return Stop(StopOptions{File: f, Name: "builder", Wait: w})
+			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			p := newProject(t, tc.roster)
@@ -95,7 +97,8 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 			// the pipe never holds the bubble's clock (#3609)
 			out, code := capture(t, func() int {
 				var code int
-				synctest.Test(t, func(*testing.T) {
+				synctest.Test(t, func(t *testing.T) {
+					bubble = t.Context()
 					start := time.Now()
 					code = tc.run(p.file, tc.wait)
 					took = time.Since(start)

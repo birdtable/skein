@@ -601,7 +601,7 @@ and 30s more ends not ready, exit 4.
 			if len(a) > 1 {
 				o.Task = a[1]
 			}
-			return exitErr(cmd.Run(o))
+			return exitErr(cmd.Run(c.Context(), o))
 		},
 	}, "Start it (default: say what would start)")
 	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built: G-087)")
