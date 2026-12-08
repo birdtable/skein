@@ -23,8 +23,18 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// binary is the program this package runs.
-const binary = "hatch"
+// binary is the program this package runs where the clone pins none, and
+// goBinary the one that runs the clone's pinned hatch, as its hooks do:
+// go tool -modfile=PinFile hatch, in the clone.
+const (
+	binary   = "hatch"
+	goBinary = "go"
+)
+
+// PinFile is the go.mod, relative to a clone's top, that pins the clone's
+// hatch: where it is, that hatch arms and reads the clone, never the
+// machine's, which may be older than the pin it reads (#4694).
+const PinFile = "tools/hatch.mod"
 
 // Var names the hatch to run in place of the one on PATH: under go test,
 // the fake in testdata/fake, never the machine's.
@@ -120,11 +130,11 @@ func run(ctx context.Context, dir, verb, folder, from string) (int, string, erro
 	if err != nil {
 		return 0, "", err
 	}
-	prog, err := program()
+	prog, pre, err := program(dir)
 	if err != nil {
 		return 0, "", err
 	}
-	r, err := proc.Run(ctx, held(proc.Cmd{Path: prog, Args: args, Dir: dir, Env: Env(os.Environ()), Timeout: Timeout, MaxOutput: maxOutput})) //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
+	r, err := proc.Run(ctx, held(proc.Cmd{Path: prog, Args: append(pre, args...), Dir: dir, Env: Env(os.Environ()), Timeout: Timeout, MaxOutput: maxOutput})) //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
 	// armed says why on stdout, a refusal on stderr: the reason is either
 	msg := lastLine(string(r.Stderr))
 	if msg == "" {
@@ -166,23 +176,36 @@ func lastLine(s string) string {
 	return strings.TrimSpace(lines[0])
 }
 
-// program is the hatch to run: Var when it is set, which must be an absolute
-// path, or hatch on PATH. Under go test only Var is run.
-func program() (string, error) {
+// program is the hatch to run in dir and the arguments ahead of its own:
+// Var when it is set, which must be an absolute path; else, where dir holds
+// PinFile, go tool of the hatch it pins; else hatch on PATH. Under go test
+// only Var is run.
+func program(dir string) (string, []string, error) {
 	if p := os.Getenv(Var); p != "" { //nolint:forbidigo // hatch gets its caller's environment; it runs through the runner, which takes it from here
 		if !filepath.IsAbs(p) {
-			return "", fmt.Errorf("%s=%q is not an absolute path", Var, p)
+			return "", nil, fmt.Errorf("%s=%q is not an absolute path", Var, p)
 		}
-		return p, nil
+		return p, nil, nil
 	}
 	if testing.Testing() {
-		return "", ErrInTest
+		return "", nil, ErrInTest
 	}
-	p, err := exec.LookPath(binary)
+	return choose(dir, exec.LookPath)
+}
+
+// choose is program past Var: the pinned hatch through go where dir holds
+// PinFile, else hatch on PATH, each found by look; spec.ErrNoArmer where
+// the one it needs is not found.
+func choose(dir string, look func(string) (string, error)) (string, []string, error) {
+	name, pre := binary, []string(nil)
+	if _, err := os.Stat(filepath.Join(dir, filepath.FromSlash(PinFile))); err == nil {
+		name, pre = goBinary, []string{"tool", "-modfile=" + PinFile, binary}
+	}
+	p, err := look(name)
 	if err != nil {
-		return "", spec.ErrNoArmer
+		return "", nil, spec.ErrNoArmer
 	}
-	return p, nil
+	return p, pre, nil
 }
 
 // Env is environ as go-gitrun's gitenv.Env makes it, which the ticket names:

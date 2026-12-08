@@ -510,7 +510,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   names: a folder of the repo, a hook manager (read, never installed), or `"none"`. Each
   round, with a start or without, reads whether the clone is still armed and arms it again
   where hatch says it is not, as after a bump of the pinned hatch on that branch: one `hatch
-  hook armed` a repo a round. `rearm = false` in the repo's table arms it only ahead of a
+  hook armed` a repo a round, run as the clone's `tools/hatch.mod` pins it (`go tool`), or
+  hatch on PATH where the repo pins none. `rearm = false` in the repo's table arms it only ahead of a
   start. `check` and `doctor` are red, naming the agents, for a clone whose pushes run none
   of its hooks.
 - **An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
