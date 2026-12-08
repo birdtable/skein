@@ -109,7 +109,7 @@ func printQueued(a plan.Action, told func(string) bool) {
 		return
 	}
 	if line := fmt.Sprintf("queued %d %s %s%s%s", a.Position, a.Agent, a.Reason, a.Asked(), where(a)); told(line) {
-		con.Info("%s%s%s%s%s", con.Column(con.Attn("queued "+ordinal(a.Position)), 13), con.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
+		con.Info("%s%s%s%s%s", con.Column(con.Attn(a.QueuedAt()), 13), con.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
 	}
 }
 
