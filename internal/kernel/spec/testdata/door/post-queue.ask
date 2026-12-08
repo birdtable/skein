@@ -1,0 +1,12 @@
+spec.EngineQueueRow
+contract int
+project string
+seq int64
+action string
+agent string
+work_item string omitempty
+machine string omitempty
+not_before time.Time omitzero
+state string
+attempts int
+created_at time.Time

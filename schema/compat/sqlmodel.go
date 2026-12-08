@@ -1,6 +1,7 @@
 package compat
 
 import (
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -99,6 +100,15 @@ func lex(d Dialect, src string, i int) (token, int, error) {
 		return token{tString, src[i:end]}, end, nil
 	case c == '"' || (d == SQLite && (c == '`' || c == '[')):
 		return quotedName(src, i)
+	case c == '$' && d == PostgreSQL:
+		if tag := dollarTag(src, i); tag != "" {
+			j := strings.Index(src[i+len(tag):], tag)
+			if j < 0 {
+				return token{}, 0, fmt.Errorf("a dollar-quoted string at byte %d is never closed", i)
+			}
+			end := i + len(tag) + j + len(tag)
+			return token{tString, src[i:end]}, end, nil
+		}
 	case isWordByte(c) && !isDigit(c):
 		j := i
 		for j < len(src) && (isWordByte(src[j]) || src[j] == '$') {
@@ -115,6 +125,20 @@ func lex(d Dialect, src string, i int) (token, int, error) {
 		}
 	}
 	return token{tPunct, string(c)}, i + 1, nil
+}
+
+// dollarTag is the tag of PostgreSQL's dollar-quoted string that starts at
+// i, $$ or $name$, "" where none does.
+func dollarTag(src string, i int) string {
+	for j := i + 1; j < len(src); j++ {
+		switch c := src[j]; {
+		case c == '$':
+			return src[i : j+1]
+		case !isWordByte(c) || (j == i+1 && isDigit(c)):
+			return ""
+		}
+	}
+	return ""
 }
 
 // numberEnd is the end of the number at i: digits, a point, letters and
@@ -437,8 +461,48 @@ func (p *stmt) read(m *sqlModel) error {
 		}
 	case p.eat("alter", "table"):
 		return p.alter(m)
+	case p.d == PostgreSQL && p.eat("do"):
+		return p.do(m)
 	}
-	return fmt.Errorf("a statement it does not read: only CREATE TABLE, CREATE INDEX, CREATE VIEW and ALTER TABLE ADD are read")
+	return fmt.Errorf("a statement it does not read: only CREATE TABLE, CREATE INDEX, CREATE VIEW, ALTER TABLE ADD and a DO block guarding one are read")
+}
+
+// do reads a PostgreSQL DO block as the one statement it guards, the form
+// a key added only where it is missing takes:
+// BEGIN IF NOT EXISTS (...) THEN <statement>; END IF; END.
+func (p *stmt) do(m *sqlModel) error {
+	t := p.peek()
+	tag := ""
+	if t.kind == tString {
+		tag = dollarTag(t.text, 0)
+	}
+	if tag == "" {
+		return errors.New("a DO block that is not dollar-quoted")
+	}
+	toks, err := tokens(p.d, strings.TrimSuffix(strings.TrimPrefix(t.text, tag), tag))
+	if err != nil {
+		return err
+	}
+	body := statements(toks)
+	guard := &stmt{d: p.d, toks: append([]token(nil), body[0]...)}
+	if len(body) != 3 || !guard.eat("begin", "if", "not", "exists") || !guard.punct("(") {
+		return errors.New("a DO block it does not read: only BEGIN IF NOT EXISTS (...) THEN <statement>; END IF; END is read")
+	}
+	for depth := 1; depth > 0 && guard.i < len(guard.toks); guard.i++ {
+		switch tk := guard.toks[guard.i]; {
+		case tk.kind == tPunct && tk.text == "(":
+			depth++
+		case tk.kind == tPunct && tk.text == ")":
+			depth--
+		}
+	}
+	end := &stmt{d: p.d, toks: body[1]}
+	last := &stmt{d: p.d, toks: body[2]}
+	if !guard.eat("then") || !end.eat("end", "if") || end.i != len(end.toks) || !last.eat("end") || last.i != len(last.toks) {
+		return errors.New("a DO block it does not read: only BEGIN IF NOT EXISTS (...) THEN <statement>; END IF; END is read")
+	}
+	inner := &stmt{d: p.d, toks: guard.toks[guard.i:]}
+	return inner.read(m)
 }
 
 func (p *stmt) table(m *sqlModel) error {

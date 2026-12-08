@@ -1,0 +1,11 @@
+lines, one JSON object each
+first:
+spec.EngineUp
+contract int
+each:
+spec.Moved
+project string
+table string
+cursor spec.StreamCursor
+cursor.run string omitempty
+cursor.seq int64 omitempty

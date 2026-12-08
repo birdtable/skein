@@ -1,0 +1,12 @@
+spec.EngineAnchorState
+contract int
+seq uint64
+hash string omitempty
+last *spec.EngineAnchorRow omitempty
+last.machine string
+last.at time.Time
+last.seq uint64
+last.hash string
+last.kind string
+last.receipt string omitempty
+last.reason string omitempty

@@ -49,7 +49,7 @@ func (c Client) Anchors(ctx context.Context, project, machine string) ([]spec.An
 // PutAnchor sends one anchors row to the fleet project, and returns once the
 // engine has committed it.
 func (c Client) PutAnchor(ctx context.Context, project string, row spec.AnchorRow) error {
-	return c.write(ctx, spec.EngineAnchorPath, spec.EngineAnchor{Contract: spec.ContractVersion, Project: project, Anchor: spec.AnchorMessage(row)})
+	return c.write(ctx, spec.EngineAnchorPath, spec.EngineAnchor{Contract: spec.DoorVersion, Project: project, Anchor: spec.AnchorMessage(row)})
 }
 
 // anchorGet reads path's answer for machine of the fleet project into out.

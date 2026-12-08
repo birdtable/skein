@@ -113,6 +113,19 @@ func ContractMismatch(theirs, ours string) string {
 	return fmt.Sprintf("contract mismatch: the caller speaks contract %s and this skein %s; update the plugin and skein on this host to one release", theirs, ours)
 }
 
+// RestartEngine is the command a person types to stop the Engine and start
+// it again, as the skein installed on this host.
+func RestartEngine() string {
+	return names.Tool + " " + names.Engine + " " + names.Restart
+}
+
+// DoorMismatch refuses a message across the Engine's door where skein-engine
+// speaks door engine and the skein beside it door skein: either side says
+// it, and the line to type restarts the Engine as the installed release.
+func DoorMismatch(engine, skein string) string {
+	return fmt.Sprintf("door mismatch: skein-engine speaks door %s and this skein door %s; restart the Engine so both are one release: %s", engine, skein, RestartEngine())
+}
+
 // StartEngine is the command a person types to start a stopped Engine. A
 // command an agent types never starts it.
 func StartEngine() string {

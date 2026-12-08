@@ -28,7 +28,7 @@ func eventsOfKindRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineEventRows{Contract: spec.ContractVersion, Events: got, More: more})
+		answer(w, http.StatusOK, spec.EngineEventRows{Contract: spec.DoorVersion, Events: got, More: more})
 	})
 }
 

@@ -58,6 +58,13 @@ type Binding struct {
 	InTurn bool `json:"inTurn,omitempty"`
 }
 
+// Who chose a session's home (Binding.AccountBy, SKEIN_ACCOUNT_BY): a
+// command's override, or the roster's own value.
+const (
+	AccountByCommand = "command"
+	AccountByRoster  = "roster"
+)
+
 // ErrNoBinding is an agent whose binding is not there: read, and empty. The
 // file's reader and the domain both name it, so one test of it holds for
 // either.
