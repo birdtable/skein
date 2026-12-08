@@ -141,8 +141,8 @@ func LedgerEnded[L LedgerRow](lines []L, agent string) (ran, clean Tri) {
 }
 
 // A LedgerBook writes and reads whole lines of a fleet's ledger: the
-// Orchestrator's plan writes its starts and holds through it, and the view
-// and the watch read the ledger through it, importing no facts/ledger.
+// Orchestrator's plan writes its starts and holds through it, and the plan's
+// rounds and the view read the ledger through it, importing no facts/ledger.
 type LedgerBook interface {
 	// WriteLine appends l to the ledger of l.Project, bounded by the
 	// ledger's own wait: its callers hold no context.
