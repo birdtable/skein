@@ -342,7 +342,7 @@ func TestAWorkerOnCallEndsOfItselfAndOnlyThen(t *testing.T) {
 
 // A fleet's worker that ends at every start runs again after a pause that
 // doubles with each end in the window, and once it has ended Most times
-// in the window it is held, said once, and not run again.
+// in the window it is held, said once, and not run again before Run ends.
 //
 // What it costs when this fails: a worker that cannot run is started again
 // every ten seconds for as long as the Engine runs, each start a process
@@ -353,7 +353,7 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 	runs := filepath.Join(dir, "runs")
 	fleets := []spec.Fleet{fleetIn(t, dir, "d")}
 	s := newSaid()
-	inBackground(t, spec.Workers{
+	stop := inBackground(t, spec.Workers{
 		Program: fake.Program(t, dir, "dies", fake.AppendArgs(runs), fake.Exit(1)),
 		Args:    func(f spec.Fleet) []string { return []string{f.Name} },
 		Env:     func(spec.Fleet) []string { return testkit.Clean(os.Environ()) },
@@ -367,8 +367,8 @@ func TestAWorkerThatEndsAtEachStartIsHeldAfterMostWithGrowingPauses(t *testing.T
 			t.Errorf("%q said %d times:\n%s", pause, s.count(pause), s)
 		}
 	}
-	time.Sleep(200 * time.Millisecond) // past the next pause it would have had
-	if s.count("held:") != 1 || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
+	stop() // a held worker waits only for its end: nothing more runs before it
+	if s.count("held:") != 1 || !s.has("d's worker ended: exit 1; held") || s.has("runs again in 160ms") || s.count("d's worker starts") != 4 || ran(runs, "d") != 4 {
 		t.Errorf("held once after 4 runs, and %d runs:\n%s", ran(runs, "d"), s)
 	}
 }

@@ -434,6 +434,7 @@ func TestAHostFaultIsToldToTheOperatorOnce(t *testing.T) {
 // What it costs when this fails: a lead never learns its agent is held, or
 // is woken by the same hold every round.
 func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
+	t.Parallel()
 	fake := &nfake.Fake{}
 	var posted []spec.InboxNote
 	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return t0 }, Notifier: fake,
