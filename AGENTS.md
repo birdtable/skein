@@ -323,7 +323,13 @@ rows read, and an agent none from before such an event of a session. With an Eng
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
 a clone uses the login already on the machine, never prompts, and with none fails by name
-(G-604).
+(G-604). The one thing skein writes in a runtime's own file is a folder's trust: before a start,
+in the config home it starts in, the folder it starts in (its worktree, an instance's folder, a
+dir the roster names) and the folders it adds (add_dirs, its scratch) are marked trusted, one key
+a folder (Claude's `projects["<folder>"].hasTrustDialogAccepted`), every other byte kept and the
+plan saying so first, so no trust dialog waits on a person (#3489's reversal). Never a credential,
+a login or an account. `trust_folders = false` in skein.toml turns it off, and the dialog is a
+person's again.
 
 **R7. The engine names no project.** Project names, people, machines and repos live in a
 project's own config. A repo test fails if the engine or its templates name one. It keeps a

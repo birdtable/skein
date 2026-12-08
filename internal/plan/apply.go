@@ -19,6 +19,9 @@ import (
 type Deps struct {
 	Launcher spec.Launcher
 	Runtime  spec.Runtime
+	// NoTrust is skein.toml's trust_folders = false: a start writes no
+	// folder's trust in its home and leaves the trust dialog to a person.
+	NoTrust bool
 	// Provide makes a worktree action's folder: the launcher's own
 	// workspace, or a git worktree.
 	Provide func(ctx context.Context, w workspace.Workspace) error
@@ -502,11 +505,11 @@ func (d Deps) beforeStart(ctx context.Context, act Action, dir string, addDirs [
 }
 
 // trust gives dir's repository its trust in act's home before a start there,
-// where the runtime can (#337). It says which root it trusted, "" when it did
+// where the runtime can (#337) and trust_folders is not off. It says which root it trusted, "" when it did
 // nothing, and a start it could not make safe is refused.
 func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error) {
 	t, ok := d.Runtime.(spec.Truster)
-	if !ok || act.Home == "" {
+	if !ok || act.Home == "" || d.NoTrust {
 		return "", nil
 	}
 	root, err := t.Trust(ctx, act.Home, dir)
@@ -518,11 +521,11 @@ func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error)
 
 // trustAdded gives each directory skein hands the runtime as an added one
 // (the roster's add_dirs and the agent's scratch, never one an agent names)
-// its trust in act's home before a start there, where the runtime can, so a
-// fresh start asks nothing about them (#3476). It says which keys it trusted.
+// its trust in act's home before a start there, where the runtime can and
+// trust_folders is not off, so a fresh start asks nothing about them (#3476). It says which keys it trusted.
 func (d Deps) trustAdded(ctx context.Context, act Action, dirs []string) ([]string, error) {
 	t, ok := d.Runtime.(spec.AddedTruster)
-	if !ok || act.Home == "" {
+	if !ok || act.Home == "" || d.NoTrust {
 		return nil, nil
 	}
 	var out []string

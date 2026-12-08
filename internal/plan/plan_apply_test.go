@@ -408,6 +408,55 @@ func TestApplyTrustsTheDirectoriesItAddsBeforeTheStart(t *testing.T) {
 	}
 }
 
+// bothTruster is the Claude runtime that can trust a start's folder and the
+// directories it adds.
+type bothTruster struct {
+	truster
+	added addTruster
+}
+
+func (r bothTruster) AddedTrustWrite(ctx context.Context, home, dir string) (key, write string) {
+	return r.added.AddedTrustWrite(ctx, home, dir)
+}
+
+func (r bothTruster) TrustAdded(ctx context.Context, home, dir string) (string, error) {
+	return r.added.TrustAdded(ctx, home, dir)
+}
+
+// With skein.toml's trust_folders = false (Deps.NoTrust), a start writes no
+// trust, of its folder or of a directory it adds, and goes ahead as it did
+// before skein wrote any: the dialog is a person's again.
+//
+// What it costs when this fails: a roster that turned the writes off has
+// skein write into Claude's file anyway.
+func TestApplyWritesNoTrustWhenTrustFoldersIsFalse(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	x := &applied{l: fakelauncher.New()}
+	var asked []string
+	d := x.deps()
+	d.Runtime = bothTruster{truster{Runtime: d.Runtime, asked: &asked, l: x.l}, addTruster{asked: &asked, l: x.l}}
+	d.Spec = func(a Agent) (spec.StartSpec, error) {
+		return spec.StartSpec{Project: "acme", Agent: a.Name, Kind: a.Kind, Dir: "/w/" + a.Name, AddDirs: []string{"/box/fleet"}}, nil
+	}
+	d.NoTrust = true
+	agents := []Agent{agent("hub", "lead", "", "", 0, 0)}
+	p := Plan{Project: "acme", Actions: []Action{{Do: Start, Agent: "hub", Home: "work", Reason: "declared, not running"}}}
+	res := Apply(ctx, p, agents, nil, d)
+	if len(res) != 1 || res[0].Err != "" || len(asked) != 0 || len(x.l.Calls) == 0 {
+		t.Fatalf("results %+v, asked %v, calls %v", res, asked, x.l.Calls)
+	}
+	if x.lines[0].Reason != "declared, not running" {
+		t.Errorf("reason: %q", x.lines[0].Reason)
+	}
+	d.NoTrust = false
+	x.l, x.lines = fakelauncher.New(), nil
+	d.Launcher = x.l
+	if res := Apply(ctx, p, agents, nil, d); res[0].Err != "" || len(asked) != 2 {
+		t.Errorf("trust_folders left out trusts both: %+v, asked %v", res, asked)
+	}
+}
+
 // A dry run whose --apply starts the Engine, which keeps the ledger, plans
 // each start as waiting for it: never refused for a ledger it has not read
 // yet, never counted as a start. Without the Engine to come, the unread

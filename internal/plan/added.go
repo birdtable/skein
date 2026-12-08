@@ -7,12 +7,17 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
+// NoTrustLine is what the plan says --apply does about a folder the runtime
+// has not trusted when skein.toml's trust_folders is false.
+const NoTrustLine = "trust_folders is false in skein.toml, so --apply writes no trust and a person answers the dialog"
+
 // AddedTrusts is a line for each directory an apply of p would trust beyond
 // the folder each start is made in (R1), as rt names the write. adds says
 // what a start of agent in home hands the runtime, and the root its folder's
 // own trust covers; refusal is why the home's file would not be written, ""
-// when it can. Each write is said once.
-func AddedTrusts(ctx context.Context, rt spec.Runtime, p Plan, adds func(agent, home string) (root string, dirs []string), refusal func(home string) string) []string {
+// when it can. trusts false is trust_folders off: the line says --apply
+// leaves the dialog to a person. Each write is said once.
+func AddedTrusts(ctx context.Context, rt spec.Runtime, p Plan, adds func(agent, home string) (root string, dirs []string), refusal func(home string) string, trusts bool) []string {
 	t, ok := rt.(spec.AddedTruster)
 	if !ok {
 		return nil
@@ -31,7 +36,10 @@ func AddedTrusts(ctx context.Context, rt spec.Runtime, p Plan, adds func(agent, 
 			}
 			said[write] = true
 			then := "--apply trusts it first, setting " + write
-			if why := refusal(act.Home); why != "" {
+			switch why := refusal(act.Home); {
+			case !trusts:
+				then = NoTrustLine
+			case why != "":
 				then = "--apply refuses this start, since " + why
 			}
 			out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, a directory this start adds: %s", act.Agent, act.Home, key, then))

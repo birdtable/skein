@@ -117,8 +117,12 @@ type Formation struct {
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
 	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
-	RunsWarnPerHour int    `toml:"runs_warn_per_hour"`
-	Phase           *Phase `toml:"phase"`
+	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// TrustFolders is whether a start marks the folders skein hands the
+	// runtime trusted in the start's config home first, so no trust dialog
+	// waits on a person: nil for DefaultTrustFolders, false for none.
+	TrustFolders *bool  `toml:"trust_folders"`
+	Phase        *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
 	// Notify is [notify]: who is told what, by which channel and when.
@@ -1047,6 +1051,20 @@ const DefaultStandDownUnread = 10 * time.Minute
 // calls it a loop and not a fleet: ten a minute, ten times what a quiet watch
 // writes at its floor (#417).
 const DefaultRunsWarnPerHour = 600
+
+// DefaultTrustFolders is whether a start trusts its folders when skein.toml
+// leaves trust_folders out: it does, since an unattended start that sits at a
+// trust dialog waits for a person who is not there.
+const DefaultTrustFolders = true
+
+// Trusts is whether a start marks its folders trusted in its config home
+// first: trust_folders, or DefaultTrustFolders.
+func (f *Formation) Trusts() bool {
+	if f.TrustFolders == nil {
+		return DefaultTrustFolders
+	}
+	return *f.TrustFolders
+}
 
 // RunsWarnLimit is the lines an hour of runs.jsonl that doctor warns above.
 func (f *Formation) RunsWarnLimit() int {

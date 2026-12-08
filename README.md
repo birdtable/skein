@@ -96,7 +96,9 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop", summary 
 
 **2. Ready the machine.** `skein setup` installs skein's Claude Code plugin, which briefs and
 guards the sessions skein starts, and registers the project. It prints any step that is
-yours, such as trusting a folder in Claude for the first time.
+yours. A start marks the folders it hands Claude trusted in the config home it starts in, so no
+trust dialog waits for you: one key a folder in that home's `.claude.json`, named in the plan
+first. `trust_folders = false` in skein.toml leaves the dialog to you.
 
 ```bash
 skein setup
