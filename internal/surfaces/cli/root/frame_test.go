@@ -6,6 +6,7 @@ package root
 import (
 	"bytes"
 	"errors"
+	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -101,9 +102,33 @@ func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
 		}
 	}
 	wantMain := []string{names.Init, names.Add, names.Team, names.Adopt, names.Remove, names.Rename, names.Check, names.Status, names.Report, names.Plan, names.Up, names.Down, names.Start, names.Stop, names.Park, names.Run, names.Send, names.View, names.TUI}
-	wantMore := []string{names.Config, names.Setup, names.Job, names.Prune, names.Proven, names.Log, names.Verify, names.Open, names.Release, names.Wait, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version}
+	wantMore := []string{names.Config, names.Setup, names.Job, names.Prune, names.Proven, names.Log, names.Verify, names.Open, names.Release, names.Wait, names.Assign, names.Usage, names.Projects, names.Doctor, names.Hook, names.Version, names.Engine, names.Export, names.Backup, names.Restore}
 	if !sameSet(main, wantMain) || !sameSet(more, wantMore) {
 		t.Errorf("help lists %v, then %v", main, more)
+	}
+}
+
+// What `skein --help` prints names every command a person can type that is not
+// hidden, by the name at the start of its line: the list is what the tree
+// holds, not a list kept beside it.
+//
+// What it costs when this fails: a command works and the help a person reads
+// to find it never says so.
+func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
+	r := newRoot("", "")
+	var out bytes.Buffer
+	r.SetOut(&out)
+	r.SetArgs([]string{"--help"})
+	if err := r.Execute(); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range r.Commands() {
+		if c.Hidden || c.Name() == "help" || c.Name() == "completion" {
+			continue
+		}
+		if !regexp.MustCompile(`(?m)^\s+` + regexp.QuoteMeta(c.Name()) + `(\s|$)`).MatchString(out.String()) {
+			t.Errorf("skein --help does not list %s:\n%s", c.Name(), out.String())
+		}
 	}
 }
 
