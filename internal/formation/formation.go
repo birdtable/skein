@@ -23,8 +23,8 @@ import (
 	"github.com/birdtable/skein/internal/kernel/layout"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // FileName is the formation file, at the top of the project's fleet repo.
@@ -505,11 +505,15 @@ type Kind struct {
 // [clones] from d's config folder. A file it cannot read is an error naming
 // the file and the line, never the defaults.
 func Load(d paths.Dirs, path string) (*Formation, error) {
-	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	files, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil, err
+	}
+	b, err := files.Read(path, maxFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, &NoRosterError{Path: path}
 	}
-	if big := (*machine.TooBig)(nil); errors.As(err, &big) {
+	if big := (*spec.TooBig)(nil); errors.As(err, &big) {
 		big.Path = filepath.Base(path) // named as the config tree names it
 	}
 	if err != nil {
@@ -517,23 +521,26 @@ func Load(d paths.Dirs, path string) (*Formation, error) {
 	}
 	f, err := Parse(path, b)
 	if err == nil {
-		f.Clones = machineClones(d)
+		f.Clones = machineClones(files, d)
 	}
 	return f, err
 }
 
-// machineClones is machine.toml's [clones], nil where it can't be read:
-// config.Load is what says a machine.toml does not read.
-func machineClones(d paths.Dirs) map[string]string {
-	p, err := machine.ConfigPath(d)
+// maxFile is the most of a roster file read, as machine.toml's reader holds
+// its own.
+const maxFile = 1 << 20
+
+// machineClones is machine.toml's [clones] in d's config folder, nil where
+// it can't be read: config.Load is what says a machine.toml does not read.
+func machineClones(files spec.ConfigFiles, d paths.Dirs) map[string]string {
+	if d.Config == "" {
+		return nil
+	}
+	c, err := files.Machine(filepath.Join(d.Config, "machine.toml"))
 	if err != nil {
 		return nil
 	}
-	c, err := machine.ReadConfig(p)
-	if err != nil {
-		return nil
-	}
-	return c.Clones
+	return c.MachineClones()
 }
 
 // A NoRosterError is a roster file that is not there.
@@ -1533,7 +1540,11 @@ func (f *Formation) under(a Agent, lead string) bool {
 
 // ownKeys is the keys of the TOML file at path, none where it can't be read.
 func ownKeys(path string) map[string]any {
-	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	files, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil // no reader wired reads nothing, as an unreadable file; config.Load refuses it
+	}
+	b, err := files.Read(path, maxFile)
 	if err != nil {
 		return nil
 	}

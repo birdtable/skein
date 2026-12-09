@@ -31,16 +31,6 @@ func orchestratorShared() []string {
 	}
 }
 
-// orchestratorHostImports is each import, importer to imported, by which an Orchestrator
-// package still reaches the machine file, which the walk does not follow. An entry no import
-// makes fails, so the list only shrinks.
-func orchestratorHostImports() map[string]string {
-	return map[string]string{
-		"internal/config":    "internal/machine",
-		"internal/formation": "internal/machine",
-	}
-}
-
 // What it costs when this fails: an Orchestrator package imports Host code again, directly or
 // through a package between, and a Server built on the Orchestrator links the machine's readers.
 func TestTheOrchestratorReachesNoHostCode(t *testing.T) {
@@ -50,19 +40,18 @@ func TestTheOrchestratorReachesNoHostCode(t *testing.T) {
 	if !slices.ContainsFunc(slices.Collect(maps.Values(domains)), func(d string) bool { return strings.HasPrefix(d, "ORCH-") }) {
 		t.Fatal("packages.tsv gives no package an Orchestrator domain, so this checked nothing")
 	}
-	for _, f := range orchestratorHostFaults(module, imports, domains, orchestratorShared(), orchestratorHostImports()) {
+	for _, f := range orchestratorHostFaults(module, imports, domains, orchestratorShared()) {
 		t.Error(f)
 	}
 }
 
 // orchestratorHostFaults is every Host package an Orchestrator package reaches, with the chain
-// that reaches it, past the shared kernel packages and the imports still to cut; and each entry of
-// those two lists that is no longer needed.
-func orchestratorHostFaults(module string, imports map[string][]string, domains map[string]string, shared []string, cuts map[string]string) []string {
+// that reaches it, past the shared kernel packages; and each of those that is no longer needed.
+func orchestratorHostFaults(module string, imports map[string][]string, domains map[string]string, shared []string) []string {
 	rel := func(p string) string { return strings.TrimPrefix(p, module+"/") }
 	host := func(p string) bool { return strings.HasPrefix(domains[p], "HOST-") }
 	var faults []string
-	reachedShared, madeCut := map[string]bool{}, map[string]bool{}
+	reachedShared := map[string]bool{}
 	for _, from := range slices.Sorted(maps.Keys(imports)) {
 		if !strings.HasPrefix(domains[rel(from)], "ORCH-") {
 			continue
@@ -74,10 +63,6 @@ func orchestratorHostFaults(module string, imports map[string][]string, domains 
 			queue = queue[1:]
 			for _, q := range imports[p] {
 				if !strings.HasPrefix(q, module+"/") {
-					continue
-				}
-				if cuts[rel(p)] == rel(q) {
-					madeCut[rel(p)] = true
 					continue
 				}
 				if _, seen := via[q]; seen {
@@ -103,11 +88,6 @@ func orchestratorHostFaults(module string, imports map[string][]string, domains 
 			faults = append(faults, fmt.Sprintf("orchestratorShared holds %s, which no Orchestrator package reaches now: take it out, the list only shrinks", s))
 		}
 	}
-	for _, from := range slices.Sorted(maps.Keys(cuts)) {
-		if !madeCut[from] {
-			faults = append(faults, fmt.Sprintf("orchestratorHostImports holds %s -> %s, which no Orchestrator package's chain makes now: take it out, the list only shrinks", from, cuts[from]))
-		}
-	}
 	return faults
 }
 
@@ -121,12 +101,12 @@ func importChain(via map[string]string, q string, rel func(string) string) strin
 	return strings.Join(out, " -> ")
 }
 
-// The walk, against planted packages: a Host package reached two imports down is named with its
-// chain, a shared kernel package and an import still to cut are passed, and an entry of either
-// list that nothing needs is named.
+// The walk, against planted packages: a Host package reached directly or two imports down is
+// named with its chain, a shared kernel package is passed, and a shared entry that nothing needs
+// or that is not Host is named.
 //
 // What it costs when this fails: TestTheOrchestratorReachesNoHostCode passes an Orchestrator
-// that reaches Host code through a package between, or keeps a list entry nothing uses.
+// that reaches Host code through a package between, or keeps a shared entry nothing uses.
 func TestTheOrchestratorWalkFindsHostCodeThroughAChain(t *testing.T) {
 	t.Parallel()
 	const m = "example.com/skein"
@@ -146,14 +126,14 @@ func TestTheOrchestratorWalkFindsHostCodeThroughAChain(t *testing.T) {
 		"internal/kernel/paths": "HOST-1",
 	}
 	got := orchestratorHostFaults(m, imports, domains,
-		[]string{"internal/kernel/spec", "internal/kernel/paths", "internal/kernel/clock"},
-		map[string]string{"internal/config": "internal/machine", "internal/formation": "internal/machine"})
+		[]string{"internal/kernel/spec", "internal/kernel/paths", "internal/kernel/clock"})
 	want := []string{
+		"internal/config (ORCH-1) reaches internal/machine (HOST-6), Host code: internal/config -> internal/machine",
 		"internal/config (ORCH-1) reaches internal/adapters/proc (HOST-11), Host code: internal/config -> internal/words -> internal/adapters/proc",
+		"internal/plan (ORCH-2) reaches internal/machine (HOST-6), Host code: internal/plan -> internal/config -> internal/machine",
 		"internal/plan (ORCH-2) reaches internal/adapters/proc (HOST-11), Host code: internal/plan -> internal/config -> internal/words -> internal/adapters/proc",
 		"orchestratorShared holds internal/kernel/paths, which no Orchestrator package reaches now: take it out, the list only shrinks",
 		"orchestratorShared holds internal/kernel/clock, which packages.tsv gives no Host domain: take it out",
-		"orchestratorHostImports holds internal/formation -> internal/machine, which no Orchestrator package's chain makes now: take it out, the list only shrinks",
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("found:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))

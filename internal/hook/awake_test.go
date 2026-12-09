@@ -37,7 +37,9 @@ func TestSessionStartHoldsTheMachineAwakeWhenAsked(t *testing.T) { //nolint:para
 			x.d.Load = func(name string) (*Project, error) {
 				p, err := load(name)
 				if err == nil {
-					p.Tree.Machine.HoldAwake = tc.hold
+					m := machine.Of(p.Tree.Machine)
+					m.HoldAwake = tc.hold
+					p.Tree.Machine = m
 				}
 				return p, err
 			}

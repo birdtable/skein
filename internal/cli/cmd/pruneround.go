@@ -14,7 +14,7 @@ import (
 // is below its floor, it deletes what skein prune --apply would in every
 // project's agents' folders, and says each deletion and what it could not do.
 func pruneRound(ctx context.Context, fl *crew) {
-	every, onFloor := fl.Tree.Machine.PruneTimes()
+	every, onFloor := machineOf(fl.Tree.Machine).PruneTimes()
 	below, _ := jobs.BelowFloor(fl.Dirs) //nolint:errcheck // an unread disk is not below: the daily prune still runs
 	gone, failed := prune.Scheduled{Dirs: fl.Dirs, Roster: fl.Roster.Path(), Registry: doctor.Registry{}, Every: every, OnFloor: onFloor,
 		Below: below != "", Now: fl.Now(), Plan: rosterPrune(fl)}.Run(ctx)
@@ -33,6 +33,6 @@ func rosterPrune(fl *crew) func(context.Context, string) ([]prune.Item, error) {
 			return nil, fmt.Errorf("its config did not load (exit %d)", code)
 		}
 		f := t.Formation
-		return prune.ForRoster(ctx, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), statusRead{dirs: fl.Dirs}.sessionAlive(f), declaredIn(t)))
+		return prune.ForRoster(ctx, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: fl.Dirs}.sessionAlive(f), declaredIn(t)))
 	}
 }

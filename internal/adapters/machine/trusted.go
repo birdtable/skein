@@ -19,6 +19,8 @@ import (
 	"al.essio.dev/pkg/shellescape"
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/trust"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Untrusted is a config file another account can write, or that sits in a
@@ -129,23 +131,9 @@ func readAnswered(path, answered string, limit int64) ([]byte, error) {
 	return b, err
 }
 
-// TooBig is a config file that holds more than its cap: its size, as the
-// handle read it, so the line says by how much.
-type TooBig struct {
-	// Path is the file asked for.
-	Path string
-	// Size is the file's size, and Limit the cap it is over.
-	Size, Limit int64
-	err         error
-}
-
-// Error is the line skein has always said of a file past its cap.
-func (e *TooBig) Error() string {
-	return fmt.Sprintf("%s: %d bytes, more than the %d a config file may hold", e.Path, e.Size, e.Limit)
-}
-
-// Unwrap is confine's refusal, which matches confine.ErrOverCap.
-func (e *TooBig) Unwrap() error { return e.err }
+// TooBig is a config file that holds more than its cap: spec.TooBig, under
+// the name this package has always given it.
+type TooBig = spec.TooBig
 
 // overCap is err, confine's refusal of name in root past limit, as a
 // *TooBig with the size the handle reads; err itself when no size reads.
@@ -154,7 +142,7 @@ func overCap(root *os.Root, path, name string, limit int64, err error) error {
 	if serr != nil {
 		return err
 	}
-	return &TooBig{Path: path, Size: st.Size(), Limit: limit, err: err}
+	return &TooBig{Path: path, Size: st.Size(), Limit: limit, Err: err}
 }
 
 // fixLine is fix as shell lines joined by " && ", "" when no command makes

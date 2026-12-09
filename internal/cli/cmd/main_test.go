@@ -43,6 +43,7 @@ var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.Dis
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
+	machine.Wire()                    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
 	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny

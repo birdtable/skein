@@ -5,6 +5,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // readDirs is skein's folders, read from the process here at the entry
@@ -20,5 +21,6 @@ func readDirs() (paths.Dirs, error) {
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	cmd.ReadDirs = readDirs
-	bound.Wire() // an agent's binding in those folders, as the view reads it
+	bound.Wire()   // an agent's binding in those folders, as the view reads it
+	machine.Wire() // and the config files in them, read only where no other account can write them
 }

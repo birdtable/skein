@@ -1416,18 +1416,10 @@ linters:
       - path: (^|/)internal/cli/cmd/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/registry' is not allowed
-      # config -> machine
-      - path: (^|/)internal/config/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # facts/runlog -> formation
       - path: (^|/)internal/facts/runlog/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/formation' is not allowed
-      # formation -> machine
-      - path: (^|/)internal/formation/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # hook -> adapters/gitread
       - path: (^|/)internal/hook/[^/]+\.go$
         linters: [depguard]
