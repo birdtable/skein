@@ -1,3 +1,0 @@
-body: |-
-  - `skein job` passes a quit (Ctrl+\) and a hangup to the command it holds, as well as an interrupt and a terminate, so closing the terminal no longer leaves the command running unheld. On Windows it starts the command instead of refusing it. tmux's first-start check runs its test pane through tmux's own shell, so it no longer names the system it is on.
-time: 2026-12-09T00:25:18+01:00

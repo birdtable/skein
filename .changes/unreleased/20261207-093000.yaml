@@ -1,3 +1,0 @@
-body: |-
-  - skein verify checks the fleet's ledger as skein-engine keeps it in the fleet's database: each machine's chain on its own, one line a machine, the chain whole with its head or the line where it breaks. It asks the Engine through its socket and only reads. It exits 0 when every chain holds, 1 when one breaks, and 4 when the Engine could not be read.
-time: 2026-12-07T09:30:00.000000+01:00

@@ -1,6 +1,6 @@
-# The public repo's test cycle (#3574): each test runs at the stage where it can find something.
+# The public repo's test cycle: each test runs at the stage where it can find something.
 #
-# Each tree is proven once (the operator, 7 Dec): a builder's head on its own machine, narrowly (the
+# Each tree is proven once: a builder's head on its own machine, narrowly (the
 # changed packages' tests and lint, the push hook); a drain's tree here, whole; and main's tree is
 # the drain's, so it is not run again.
 #

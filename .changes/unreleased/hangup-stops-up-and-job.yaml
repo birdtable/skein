@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - Closing the terminal that runs `skein up --watch` or `skein job` now stops it as Ctrl+C does, where before the hangup ended the process at once, wherever it was: the watch ends in order, and a job still waiting for its slot leaves the line. A run started under `nohup` still ignores the hangup.
-time: 2026-12-09T09:57:06.000000+01:00

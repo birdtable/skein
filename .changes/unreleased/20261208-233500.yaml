@@ -1,3 +1,0 @@
-body: |-
-  - On Windows, an agent's memory is now its private working set, the figure macOS's physical footprint and Linux's PSS sit beside, where it was its private commit. Every system's figure is read through go-proc.
-time: 2026-12-08T23:35:00.000000+01:00

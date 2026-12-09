@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine applies a command for a fleet it was never handed: it runs a worker for that fleet that applies the command and anything else sent while it runs, then ends once nothing waits. That worker makes no rounds of its own, so only `skein up --apply --watch` keeps a fleet's rounds running.
-time: 2026-12-07T13:40:00.000000+01:00

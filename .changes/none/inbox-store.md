@@ -1,1 +1,0 @@
-facts/inbox keeps its notes behind a store the program wires, still the inbox file, beside a store over the Engine's inbox table and a fake; the Engine's inbox opens a fleet's database by name. Nothing a person runs changes: notes still wait in the inbox file.

@@ -1,1 +1,0 @@
-Doctor, the focus read and the end-of-session check now read events through one source that adds skein-engine's rows to the spool's lines. Every event they read is still a spool line, so a person running skein sees no change.

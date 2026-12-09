@@ -1,3 +1,0 @@
-body: |-
-  - skein refuses a database a newer skein wrote rather than reading it wrong. The Engine opens each fleet's database and the machine's at the version its own release knows, and steps an older one forward as it opens it, keeping every row. A database whose version is past that is left as it is, and `skein status` and the view say its rows are unread, naming both versions, never an empty fleet: run the newer skein again to read it.
-time: 2026-12-09T09:26:42.000000+00:00

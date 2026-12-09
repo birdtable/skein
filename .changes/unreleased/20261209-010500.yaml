@@ -1,4 +1,0 @@
-body: |-
-  - `skein status` and `skein doctor` say when notices to you are not getting through: how many, since the first failure, the last try and its error, and when skein tries again, until one is delivered. Where skein-engine does not answer, they say whether notices reach you is unread.
-  - `[notify] operator = "none"` in skein.toml is a project that tells no person: `plan` and `doctor` stop warning of a missing channel or route, `check` refuses a route to the operator, and `config show` and the brief say so.
-time: 2026-12-09T01:05:00.000000+01:00

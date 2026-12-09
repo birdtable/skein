@@ -40,7 +40,7 @@ line.
 	b.WriteString(`
 ## The old codes
 
-Until #3453, skein exited with sysexits' codes, and a script that branched on
+Earlier releases of skein exited with sysexits' codes, and a script that branched on
 them reads these instead:
 
 | Was | Now |
@@ -143,7 +143,7 @@ func numberedExitsBut(name string, src []byte, counts map[string]bool) ([]string
 }
 
 // No command makes its exit code from a number: each one comes from skein's
-// table by its kind (#3453), so the table, the doc and the binary say the
+// table by its kind, so the table, the doc and the binary say the
 // same thing.
 //
 // What it costs when this fails: a command exits 75 again, a code the table

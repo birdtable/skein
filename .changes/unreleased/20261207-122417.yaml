@@ -1,3 +1,0 @@
-kind: Added
-body: "- While the installed Engine is down, skein status ends with when it was last up, how it stopped (stopped by you, out of memory or crashed), the last lines of its log and the line that starts it."
-time: 2026-12-07T12:00:00.000000Z

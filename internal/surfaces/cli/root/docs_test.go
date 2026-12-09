@@ -107,7 +107,7 @@ func TestTheDocsCommandsAreSkeinsOwn(t *testing.T) {
 	seen := 0
 	// documented are the files a person follows to use skein. The design docs
 	// are left out.
-	documented := []string{"README.md", "AGENTS.md", "CONTRIBUTING.md", "docs/extending.md", "internal/README.md"}
+	documented := []string{"README.md", "AGENTS.md", "CONTRIBUTING.md", "docs/commands.md", "docs/configuration.md", "docs/how-it-works.md", "docs/view.md", "docs/extending.md", "internal/README.md"}
 	for _, f := range documented {
 		b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", f))
 		if err != nil {

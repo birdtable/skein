@@ -1,3 +1,0 @@
-body: |-
-  - `skein job history` lists each run of `skein job` on this machine: when it was queued, when it took its slot and which one, when it ended and its exit status, who ran it, the command (masked), and the machine's load and memory pressure at its start and end. `--since 24h` and `--agent <name>` narrow it, and `--json` adds each run's `waited_s` and `ran_s`. skein-engine keeps the runs in the machine's database for `[engine] job_history_days` in machine.toml (90 unless set), and `skein check` refuses a value below 1. With skein-engine down, a job still runs and says once that it was not kept.
-time: 2026-12-09T00:40:00.000000+01:00

@@ -1,1 +1,0 @@
-The Engine's worker sends its fleet's queue and its round's timer to skein-engine, which keeps them in the fleet's database; one line the worker's log says changes its words from the round's agent state to the round's rows, and nothing a person runs prints anything new.

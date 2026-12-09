@@ -1,3 +1,0 @@
-body: |-
-  - `skein check` warns on a plain deny that puts a flag between wildcards, such as `Bash(git push * --no-verify*)`. Claude reads such a deny over the whole command line, so it also refused a commit that skipped no hook when a later command in the same line took the same flag. The warning prints the `[rules]` table to use instead, which skein matches against each command on its own.
-time: 2026-12-09T01:10:00.000000+00:00

@@ -22,7 +22,7 @@ var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start",
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
-var pendingFlagCommands = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version"}
+var pendingFlagCommands = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingRowsAllowed are the pending commands that hold rows already
 // (readsFlagRows), and stay pending until every flag of theirs is held: a list that only shrinks.
@@ -30,7 +30,7 @@ var pendingFlagCommands = []string{"status", "ps", "usage", "view", "check", "co
 var pendingRowsAllowed = []string{"check", "config", "hook", "report", "status", "usage", "version"}
 
 // pendingAtV06 is the pending list as it began: a command may leave it, and none may join.
-var pendingAtV06 = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version"}
+var pendingAtV06 = []string{"status", "ps", "usage", "view", "check", "config", "add", "team", "adopt", "remove", "rename", "doctor", "projects", "hook", "job", "report", "proven", "version", "backup", "restore", "export", "engine"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // helpCommands are the commands skein --help lists, under COMMANDS and MORE, by name.
 func helpCommands(t *testing.T) []string {

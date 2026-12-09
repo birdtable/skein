@@ -71,7 +71,7 @@ func Gate(in GateInput) Decision {
 	case in.Payload != nil:
 		return Decision{Deny: true, Reason: "skein gate: the hook's payload could not be read, so the command is held: " + in.Payload.Error()}
 	case in.Tool == PowerShellTool:
-		return Decision{Deny: true, Reason: "skein gate: skein cannot read a PowerShell line, so it is refused and nothing runs (#3458): run the command through Bash"}
+		return Decision{Deny: true, Reason: "skein gate: skein cannot read a PowerShell line, so it is refused and nothing runs: run the command through Bash"}
 	case !ReadsLine(in.Tool) || in.Rule == "":
 		return Decision{}
 	case in.Roster != nil:

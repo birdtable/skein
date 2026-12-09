@@ -37,7 +37,7 @@ func TestAHandOverReadsTheListOnceTheEngineIsThere(t *testing.T) {
 	if _, err := ListedOnceReady(ctx, downList{err: spec.ErrEngineDown}, f, false, func() error { return nil }); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("an applied hand-over to a down Engine: %v, want ErrEngineDown", err)
 	}
-	if got := DownRefusal(spec.ErrEngineDown); !strings.Contains(got, "nothing taken off") {
+	if got := DownRefusal(spec.ErrEngineDown); !strings.Contains(got, "nothing taken off") || !strings.Contains(got, "skein engine start --apply, then skein down again") {
 		t.Errorf("down's refusal for a down Engine is %q, want it to say nothing is taken off", got)
 	}
 	if got := DownRefusal(errors.New("boom")); !strings.Contains(got, "could not read the Engine's list: boom") {

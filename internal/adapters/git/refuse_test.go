@@ -94,6 +94,12 @@ func refusedAdd(t *testing.T, control bool, key string, set func(t *testing.T, c
 			t.Fatal("control: plain git ran no planted program, so the test proves nothing")
 		}
 	}
+	// the control ran PATH's git; the add below runs the git gitrun.Find finds,
+	// which on a Mac runner is Apple's, older than config hooks, and refuses
+	// nothing of a hook
+	if strings.HasPrefix(key, "hook.") && !configHooks(t) {
+		noHook = true
+	}
 	dir := filepath.Join(root, "agent")
 	err := (Writer{Refuse: gitread.RefuseCheckoutConfig}).WorktreeAdd(context.Background(), clone, dir, "skein/agent", base, true)
 	if err == nil || !strings.Contains(err.Error(), key) || !strings.Contains(err.Error(), "git worktree add not run") {

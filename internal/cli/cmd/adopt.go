@@ -465,7 +465,7 @@ func findSession(reads []spec.SessionRead, unread []string, key string) (spec.Se
 func adoptDir(f *formation.Formation, o AdoptOptions, cwd string) (string, string) {
 	for _, repo := range slices.Sorted(maps.Keys(f.Clones)) {
 		if c, err := f.CloneDir(o.dirs, repo); err == nil && lifecycle.MaybeSame(c, cwd) { // one that can't be told is refused
-			return "", fmt.Sprintf("the session works in %s, your clone of %s, which no agent works in (#143): start it in a worktree of its own", ui.Name(cwd), repo)
+			return "", fmt.Sprintf("the session works in %s, your clone of %s, which no agent works in: start it in a worktree of its own", ui.Name(cwd), repo)
 		}
 	}
 	home, err := f.HomeDir(o.dirs)

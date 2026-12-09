@@ -207,7 +207,7 @@ func TestAPatternKillIsDeniedWithTheJobStopAlternative(t *testing.T) {
 		switch {
 		case c.rule == "" && why != "":
 			t.Errorf("%s %q: denied, %q", c.agent, c.cmd, why)
-		case c.rule != "" && (!strings.Contains(why, "skein job stop ends your own heavy runs") || !strings.Contains(why, c.rule) || !strings.Contains(why, "G-523")):
+		case c.rule != "" && (!strings.Contains(why, "skein job stop ends your own heavy runs") || !strings.Contains(why, c.rule)):
 			t.Errorf("%s %q: %q names no skein job stop for %s", c.agent, c.cmd, why, c.rule)
 		case c.rule != "":
 			if k := x.kinds(); len(k) != 2 || k[1] != "guard.decision" || x.events[1].Str("guard") != "kill" {

@@ -43,7 +43,7 @@ func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
 	if EngineLedger == nil || d.State == "" {
 		return ending.As(ending.NotReady, ui.Die("this skein has no client of skein-engine, so %s's ledger can't be read", f.Project))
 	}
-	chains, err := ledgercheck.Check(ctx, woke(ctx, d, f.Project, f.Project+"'s ledger is not read", EngineLedger(d.State)), f.Project, o.Machine)
+	chains, err := ledgercheck.Check(ctx, EngineLedger(d.State), f.Project, o.Machine)
 	if errors.Is(err, spec.ErrEngineDown) {
 		return ending.As(ending.NotReady, ui.Die("skein-engine is not running, so %s's ledger can't be read: %s starts it", f.Project, names.Expand(names.Tool+" engine {start} --apply")))
 	}

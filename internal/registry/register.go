@@ -44,13 +44,13 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 var Up func(ctx context.Context, d paths.Dirs) error //nolint:gochecknoglobals // wired by cmd/skein, as the clients of the Engine are
 
 // Reserved is the machine scope's name, event.Machine: <state>/_machine is the machine's
-// spool, so no project may take the name (#1370).
+// spool, so no project may take the name.
 const Reserved = paths.MachineScope
 
 // RegisterIn is Register under the state folder state.
 func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	if name == Reserved {
-		return false, fmt.Errorf("a project cannot be called %s: it is the machine scope's spool folder, <state>/%s (#1370)", name, Reserved)
+		return false, fmt.Errorf("a project cannot be called %s: it is the machine scope's spool folder, <state>/%s", name, Reserved)
 	}
 	abs, err := filepath.Abs(file)
 	if err != nil {

@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -68,5 +69,28 @@ func TestASendToAnotherProjectsAgentNamesItsLead(t *testing.T) {
 				t.Errorf("%s/%s was posted %+v %v", project, agent, notes, err)
 			}
 		}
+	}
+}
+
+// A dry run of send with the Engine down plans: it says the note would be
+// posted, ends 0 and writes nothing, where it ended 1 on "could not read the
+// inbox".
+//
+// What it costs when this fails: a person who looks at a send before
+// applying it, on a machine whose Engine is stopped, is told the command
+// failed and never sees what it would do.
+func TestASendDryRunWithTheEngineDownPlansAndEndsZero(t *testing.T) { //nolint:paralleltest // serial: it swaps the dry run, the inbox and deliveredWithin, the package's own
+	p := newProject(t, keepsRoster)
+	for _, a := range []string{"hub", "builder-1"} {
+		p.worktree(t, a)
+	}
+	dryRun(t, true)
+	swap(t, &deliveredWithin, 0)
+	inbox.Use(inbox.Rows{Open: func(string, string) (spec.InboxRows, error) { return nil, spec.ErrEngineDown }, Machine: func() string { return "box" }})
+	t.Cleanup(func() { inbox.Use(inbox.NewMemory()) })
+	out, code := capture(t, func() int { return Send(SendOptions{File: p.file, Name: "builder-1", Text: "take the next"}) })
+	says(t, "a dry send with the Engine down", out, "would post to builder-1's inbox")
+	if code != 0 || strings.Contains(out, "could not read") {
+		t.Errorf("a dry send with the Engine down: exit %d, want 0 with no read error:\n%s", code, out)
 	}
 }

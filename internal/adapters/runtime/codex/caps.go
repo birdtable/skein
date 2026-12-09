@@ -12,7 +12,7 @@ const unbuilt = "not built in the codex adapter"
 
 // guardClosedGap is why codex has no closed guard (G-293, R9): its PreToolUse
 // hook fails open, so the push and the ask are held by a deny set at launch.
-const guardClosedGap = "G-293: codex's PreToolUse hook fails open on a spawn error, a timeout or a bad output (openai/codex#41979), so a gate that cannot run lets the call through"
+const guardClosedGap = "codex's PreToolUse hook fails open on a spawn error, a timeout or a bad output (openai/codex#41979), so a gate that cannot run lets the call through"
 
 // Declared is codex's declaration of every capability, the one table plan,
 // doctor and the contract suite read. Everything is off until built, each

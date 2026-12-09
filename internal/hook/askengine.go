@@ -43,7 +43,7 @@ func hooksOwn(event, guard string) bool {
 
 // notUp is what a refused tool call says. The command is the person's to
 // type: the hook starts nothing.
-const notUp = "skein is not up, so this tool call is refused. A person starts it with: skein engine start"
+const notUp = "skein is not up, so this tool call is refused. A person starts it with: skein engine start --apply"
 
 // beforeTheDeadline is how long before the entry's own deadline the ask is
 // given up, so that the hook says why once, itself.
