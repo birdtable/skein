@@ -41,7 +41,8 @@ func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
 		Unread []string
 	}
 	rows := map[string]int{}
-	for deadline := time.Now().Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+	deadline := time.After(30 * time.Second)
+	for read := true; read; {
 		r := run("doctor", "--edges", "--json")
 		report.Edges, report.Unread = nil, nil
 		if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || r.Code != 0 {
@@ -51,8 +52,13 @@ func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
 		for i, e := range report.Edges {
 			rows[e.Adapter] = i
 		}
-		if i, ok := rows["launcher/tmux"]; (ok && report.Edges[i].Calls > 0) || time.Now().After(deadline) {
+		if i, ok := rows["launcher/tmux"]; ok && report.Edges[i].Calls > 0 {
 			break
+		}
+		select {
+		case <-deadline:
+			read = false
+		case <-time.After(200 * time.Millisecond):
 		}
 	}
 	tmux, ok := rows["launcher/tmux"]
