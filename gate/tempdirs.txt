@@ -33,7 +33,7 @@
 2 internal/adapters/git/accounthooks_test.go
 1 internal/adapters/git/fastforward_test.go
 8 internal/adapters/git/git_test.go link
-4 internal/adapters/git/loginaccount_test.go
+3 internal/adapters/git/loginaccount_test.go
 4 internal/adapters/git/refuse_test.go
 1 internal/adapters/gitread/access_test.go
 2 internal/adapters/gitread/accounthooks_test.go
@@ -46,7 +46,7 @@
 6 internal/adapters/gitread/hooks_test.go
 4 internal/adapters/gitread/lag_test.go
 3 internal/adapters/gitread/locks_test.go
-4 internal/adapters/gitread/loginaccount_test.go
+3 internal/adapters/gitread/loginaccount_test.go
 1 internal/adapters/gitread/main_test.go
 12 internal/adapters/gitread/remote_test.go
 1 internal/adapters/gitread/saveref_test.go
