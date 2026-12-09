@@ -33,7 +33,7 @@ func (m EngineHoldStart) Row() HostQueued {
 
 // HoldStartOf is the message that writes q, of this binary's contract.
 func HoldStartOf(q HostQueued) EngineHoldStart {
-	return EngineHoldStart{Contract: ContractVersion, Project: q.Project, Machine: q.Machine, Agent: q.Agent,
+	return EngineHoldStart{Contract: DoorVersion, Project: q.Project, Machine: q.Machine, Agent: q.Agent,
 		WaitsFor: q.WaitsFor, Reason: q.Reason, Since: q.Since}
 }
 

@@ -4,6 +4,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
@@ -15,7 +16,7 @@ import (
 // What it costs when this fails: skein says the watch is installed when
 // launchd loaded nothing, and the fleet does not come back after a reboot.
 func TestTheServiceKeepsTheServiceContract(t *testing.T) {
-	onMac(t)
+	drives(t, spec.ManagerLaunchd)
 	contract.Service(t, func(t *testing.T) contract.ServiceCase {
 		t.Helper()
 		fake := standin.Place(t, t.TempDir(), "launchctl")

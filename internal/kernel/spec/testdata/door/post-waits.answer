@@ -1,0 +1,10 @@
+spec.EngineWaits
+contract int
+rows []spec.Wait
+rows[].agent string
+rows[].repo string
+rows[].run string omitempty
+rows[].ref string omitempty
+rows[].since time.Time
+rows[].until time.Time
+rows[].created time.Time omitzero

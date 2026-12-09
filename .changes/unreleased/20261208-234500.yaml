@@ -1,0 +1,4 @@
+kind: Changed
+body: |-
+  - skein and skein-engine speak to each other under a number of their own, the door's, which starts at 1 and is raised only when a message between them changes. A skein and an engine of different numbers refuse each other and say both numbers. The number a session is started under, which its hooks are held to, is a separate one and stays 2, so an engine of a new door number refuses no hook of a session started before it.
+time: 2026-12-08T23:45:00.000000+00:00

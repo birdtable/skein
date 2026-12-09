@@ -16,7 +16,8 @@ import (
 
 // Through the binary against the fake tmux and a fake gh: a note held
 // for an on-demand builder is dropped, unread and logged, when its ticket
-// has closed, moved milestone, or the note outlived the roster's
+// has closed, moved milestone (each since the note was sent, and the note
+// older than a kept state of its ticket), or the note outlived the roster's
 // held_note_ttl, or when its sender takes it back, and none of them wakes
 // the builder. A note whose ticket still stands does (the control).
 //
@@ -66,7 +67,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 
 	// closed: the ticket is gone by the time the note would be delivered
 	setIssue("open", "v1")
-	hold("send-aaaa0001", "hub", "62 is yours", "me/tidy#62", "open|v1", time.Minute)
+	hold("send-aaaa0001", "hub", "62 is yours", "me/tidy#62", "open|v1", 10*time.Minute)
 	setIssue("closed", "v1")
 	r := run("release", "builder")
 	if !strings.Contains(r.Out(), "would drop the note send-aaaa0001") || starts() != 0 {
@@ -81,7 +82,7 @@ func TestAHeldNoteIsDroppedWhenItsTicketMovesOnOrItExpiresOrItIsWithdrawn(t *tes
 
 	// deferred by a move to another milestone, as 28 Oct's was by a comment
 	setIssue("open", "v1")
-	hold("send-aaaa0002", "hub", "63 is yours", "me/tidy#63", "open|v1", time.Minute)
+	hold("send-aaaa0002", "hub", "63 is yours", "me/tidy#63", "open|v1", 10*time.Minute)
 	setIssue("open", "Later")
 	dropped(run("release", "builder", "--apply").Out(), "send-aaaa0002")
 

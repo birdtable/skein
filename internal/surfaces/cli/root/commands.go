@@ -590,6 +590,8 @@ func runCmd() *cobra.Command {
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
 --wait queued until there is, and expired with exit 75 when the wait runs out.
+With --wait, a start the Engine took and has not answered by the end of the wait
+and 30s more ends not ready, exit 4.
 
   skein {run} scout "list every caller of parseRoster" --apply
   skein {run} scout "list every caller of parseRoster" --wait 30m --apply`),
@@ -599,7 +601,7 @@ max and the parent's team. Refused at once when there is no room, or with
 			if len(a) > 1 {
 				o.Task = a[1]
 			}
-			return exitErr(cmd.Run(o))
+			return exitErr(cmd.Run(c.Context(), o))
 		},
 	}, "Start it (default: say what would start)")
 	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built: G-087)")
@@ -625,6 +627,10 @@ it is never killed. A session that runs where no launcher of skein's holds it
 
 Several names stand each one down on its own: one that is refused does not hold
 the others, and the summary says which stopped.
+
+--wait bounds the whole command, its hand-off to the Engine too: where the
+Engine took the stop and has not said it is done by the end of the wait and 30s
+more, the command ends not ready, exit 4, with the line that asks again.
 
 --all asks every running agent at once, except the one that ran the command, and --team every running agent of one
 team, then closes each as stop NAME does, the agents that report to a lead
@@ -877,6 +883,13 @@ prompt of one started or resumed for it, inside the checks on a start. A session
 that is not running cannot be sent a message any other way. A stop holds an
 agent down: the note waits until it starts. A running skein {up} --apply --watch
 wakes an on-demand agent for a note too.
+
+send waits for the fleet's turn no longer than the roster's [send] wait (30s
+unless it says, at most 45s, short of the Engine's minute on a command). Past it,
+the note waits in the inbox and the fleet's next round delivers it: it nudges an
+agent idle at its prompt and starts a stopped or parked one, so no second
+command is needed. An agent whose hook does not take a note, idle at its
+prompt, is parked, and the next round resumes it with the note.
 
 An agent of another project on this machine, named <project>/<name> or by
 a name only another registered project declares, is refused, naming its

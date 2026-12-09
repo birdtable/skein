@@ -12,7 +12,6 @@ package cmd
 import (
 	"context"
 	"fmt"
-	"io"
 	"os"
 	"slices"
 	"strings"
@@ -23,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/app/outchain"
 	"github.com/birdtable/skein/internal/app/owners"
 	"github.com/birdtable/skein/internal/domain/guard"
+	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/formation"
@@ -73,9 +73,11 @@ func Send(o SendOptions) int {
 	}
 	text := strings.TrimSpace(o.Text)
 	if o.BodyFile != "" {
-		if text, code = readBody(o.BodyFile); code != 0 {
-			return code
+		body, err := loop.NoteBody(o.BodyFile, os.Stdin, inbox.MaxBody)
+		if err != nil {
+			return ending.As(ending.Usage, ui.Die("%v", err))
 		}
+		text = body
 	}
 	if text == "" {
 		return ending.As(ending.Usage, ui.Die("the note is empty: %s", names.Expand(names.Tool+" {send} "+o.Name+" \"<text>\"")))
@@ -91,7 +93,7 @@ func Send(o SendOptions) int {
 	}
 	fl, code := openFleet(d, o.File)
 	if fl != nil {
-		fl, code = woken(fl) // a wake plans, and the plan reads the ledger, which the Engine keeps
+		fl, code = woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own; a wake plans, and the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code
@@ -100,7 +102,7 @@ func Send(o SendOptions) int {
 		return code
 	}
 	from := caller()
-	ticket, bad := noteTicket(o.Ticket, text)
+	ticket, bad := loop.NoteTicket(o.Ticket, text)
 	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket}
 	if bad {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
@@ -146,16 +148,6 @@ func Send(o SendOptions) int {
 		return 0
 	}
 	return wake(fl, o.Name, 0)
-}
-
-// noteTicket is the ticket a note is about: the one --ticket names, else the
-// first in its text. bad says --ticket named none.
-func noteTicket(flag, text string) (ticket string, bad bool) {
-	if flag == "" {
-		return ledger.TicketOf(text), false
-	}
-	t, ok := ledger.TicketRef(flag)
-	return t, !ok
 }
 
 // wouldReplace says, in a dry run, which held notes from the same sender on
@@ -241,28 +233,6 @@ func withdraw(d paths.Dirs, o SendOptions) int {
 	return ui.End(ui.Done(fmt.Sprintf("withdrew the note %s held for %s", n.ID, o.Name)))
 }
 
-// readBody is a long note's text from path, or from stdin for "-", at
-// most inbox.MaxBody.
-func readBody(path string) (string, int) {
-	var r io.Reader = os.Stdin
-	if path != "-" {
-		f, err := os.Open(path) //nolint:gosec // the file the sender named
-		if err != nil {
-			return "", ending.As(ending.Usage, ui.Die("could not read the note's file: %v", err))
-		}
-		defer func() { _ = f.Close() }()
-		r = f
-	}
-	b, err := io.ReadAll(io.LimitReader(r, inbox.MaxBody+1))
-	switch {
-	case err != nil:
-		return "", ending.As(ending.Usage, ui.Die("could not read the note's file: %v", err))
-	case len(b) > inbox.MaxBody:
-		return "", ending.As(ending.Usage, ui.Die("the note's file holds more than %d bytes: a note is a brief, not a log", inbox.MaxBody))
-	}
-	return strings.TrimSpace(string(b)), 0
-}
-
 // declared refuses a name the roster does not declare.
 func declared(fl *crew, name string) int {
 	if _, ok := fl.Roster.Agent(name); ok {
@@ -280,7 +250,18 @@ func declared(fl *crew, name string) int {
 func wake(fl *crew, name string, more int) int {
 	ctx := context.Background()
 	if !con.DryRun() {
-		defer fl.round(ctx)()
+		// The fleet's turn, waited for no longer than [send] wait: a note
+		// left in the inbox is the fleet's next round's to deliver, which
+		// nudges a running agent and starts a stopped one, so nobody
+		// releases it by hand (#4694).
+		wait := fl.Roster.SendWait()
+		release, ok := turnWithin(ctx, fl.Roster.Project, wait)
+		if !ok {
+			why := fmt.Sprintf("a round of %s held the fleet's turn past %s ([send] wait), so %s is not woken now: what is held for it waits in its inbox, and the fleet's next round delivers it", fl.Roster.Project, wait, name)
+			told(enginecmd.Refused(name, why))
+			return ending.As(ending.Busy, ui.End(ui.Refused(why)))
+		}
+		defer release()
 	}
 	through := func(keep plan.Plan, apply func() int) int {
 		return handOrApply(ctx, fl, names.Release, map[string]string{argAgent: name}, keep, apply)
@@ -325,7 +306,7 @@ func wake(fl *crew, name string, more int) int {
 		if con.DryRun() {
 			return ui.End(ui.NeedsYou(name+" runs: its hook would be nudged to deliver "+notes+plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()), applyLine(names.Expand(names.Tool+" {release} "+name+" --apply"))))
 		}
-		return through(stepsFor(p, name), func() int { return nudge(fl, name, notes, string(o.State)) })
+		return through(stepsFor(p, name), func() int { return nudge(ctx, fl, name, notes, string(o.State)) })
 	case a.Do == plan.Leave:
 		con.Info("%s", lifecycle.HeldLine(name, lifecycle.DownWord(slices.ContainsFunc(fl.Agents, func(x plan.Agent) bool { return x.Name == name && x.Parked })), false))
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is not woken: %s. %s waits in its inbox", name, a.Reason, upper(notes)))))
@@ -337,7 +318,7 @@ func wake(fl *crew, name string, more int) int {
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is queued %s: %s waits in its inbox, and %s wakes it when room frees", name, ordinal(a.Position), notes,
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
 			names.Expand(names.Tool+" {up} --apply --watch")))))
 	}
 	keep := stepsFor(p, name)
@@ -356,8 +337,10 @@ func upper(s string) string { return strings.ToUpper(s[:1]) + s[1:] }
 
 // nudge hands name's held notes, notes in words, to the hook of the session
 // that runs it, last read as state. What came of it is told to a caller
-// that asked through the Engine.
-func nudge(fl *crew, name, notes, state string) int {
+// that asked through the Engine. A hook that does not take them leaves the
+// session at its prompt parked, where nobody is with it, so its next start,
+// the fleet's next round's, carries them (#4694).
+func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	if err := inbox.Nudge(fl.Dirs, fl.Roster.Project, name); err != nil {
 		told(enginecmd.NudgeFailed(name, err.Error()))
 		return ending.As(ending.Failed, ui.Die("could not nudge %s's inbox: %v", name, err))
@@ -369,7 +352,13 @@ func nudge(fl *crew, name, notes, state string) int {
 		}
 		// the hook has not taken them: an idle session may not run it, and
 		// "delivers" said so with nothing held back (#239)
-		why := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox. Its hook is not loaded, its inbox is not watched (the session started without it) or its session is not bound yet; %s delivers it when %s next starts%s", name, notes, left, names.Expand(names.Tool+" {park} "+name+" --apply, then {release} "+name+" --apply"), name, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
+		unloaded := fmt.Sprintf("%s runs, and its hook has not delivered %s: %d still held in its inbox (its hook is not loaded, its inbox is not watched, or its session is not bound yet)", name, notes, left)
+		if done, ok := fl.ParkForNotes(ctx, name, fl.read, parkWithin); ok {
+			done = unloaded + "; " + done
+			told(enginecmd.Nudged(name, done))
+			return ui.End(ui.Done(done))
+		}
+		why := fmt.Sprintf("%s; it is not idle at its prompt, so it is not parked: its next start delivers them%s", unloaded, plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow()))
 		told(enginecmd.Refused(name, why))
 		return ending.As(ending.Refused, ui.End(ui.Refused(why)))
 	}

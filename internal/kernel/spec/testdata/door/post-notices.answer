@@ -1,0 +1,18 @@
+spec.EngineNotices
+contract int
+notices []spec.Notice
+notices[].project string
+notices[].ask string
+notices[].step int
+notices[].channel string
+notices[].kind string
+notices[].to string
+notices[].agent string
+notices[].text string
+notices[].state string
+notices[].due time.Time
+notices[].sent time.Time omitzero
+notices[].closed time.Time omitzero
+notices[].created time.Time
+notices[].attempts int
+notices[].err string omitempty

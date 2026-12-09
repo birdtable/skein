@@ -11,8 +11,6 @@ send.go inbox.KeepBody
 send.go inbox.Long
 send.go inbox.Long
 send.go inbox.MaxBody
-send.go inbox.MaxBody
-send.go inbox.MaxBody
 send.go inbox.MaxText
 send.go inbox.Note
 send.go inbox.Note
@@ -29,6 +27,4 @@ send.go ledger.Append
 send.go ledger.DropLine
 send.go ledger.DropLine
 send.go ledger.HeldNote
-send.go ledger.TicketOf
-send.go ledger.TicketRef
 send.go ledger.WithYouLine

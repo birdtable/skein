@@ -2,8 +2,9 @@ package machine
 
 // [engine]: whether the service manager starts the Engine again after it
 // dies, and the pause it waits first. The Engine's unit holds both, as the
-// command that writes the unit read them here. And how long the Engine
-// keeps skein job's runs, its job history.
+// command that writes the unit read them here. The worker_restart keys
+// bound the Engine's own start again of a fleet's worker that ended, and
+// job_history_days is how long the Engine keeps skein job's runs.
 
 import (
 	"fmt"
@@ -14,11 +15,20 @@ import (
 
 // Engine is [engine]. Restart is "on-failure", the default, or "off".
 // RestartPause is the one pause before each start again, 60s unless set.
-// JobHistoryDays is how many days of skein job's runs are kept, 90 unset.
+//
+// WorkerRestartMax, WorkerRestartWindow and WorkerRestartGap bound a
+// fleet's worker that keeps ending: it runs again after the gap, doubled for
+// each other end in the window, and one that ended WorkerRestartMax times in
+// the window is held, said once, until its fleet is listed anew or the
+// Engine starts again. 0 and "" for the defaults. JobHistoryDays is how
+// many days of skein job's runs are kept, 90 unset.
 type Engine struct {
-	Restart        string `toml:"restart"`
-	RestartPause   string `toml:"restart_pause"`
-	JobHistoryDays *int   `toml:"job_history_days"`
+	Restart             string `toml:"restart"`
+	RestartPause        string `toml:"restart_pause"`
+	WorkerRestartMax    int    `toml:"worker_restart_max"`
+	WorkerRestartWindow string `toml:"worker_restart_window"`
+	WorkerRestartGap    string `toml:"worker_restart_gap"`
+	JobHistoryDays      *int   `toml:"job_history_days"`
 }
 
 // DefaultJobHistoryDays is [engine] job_history_days unset.
@@ -32,6 +42,30 @@ func (e Engine) JobHistoryKeep() time.Duration {
 		days = *e.JobHistoryDays
 	}
 	return time.Duration(days) * 24 * time.Hour
+}
+
+// The worker bound's defaults: five ends in half an hour, the first pause
+// ten seconds.
+const (
+	DefaultWorkerRestartMax    = 5
+	DefaultWorkerRestartWindow = 30 * time.Minute
+	DefaultWorkerRestartGap    = 10 * time.Second
+)
+
+// WorkerBound is the most ends of a fleet's worker in the window before it
+// is held, the window, and the pause after its first end.
+func (e Engine) WorkerBound() (most int, window, gap time.Duration) {
+	most, window, gap = DefaultWorkerRestartMax, DefaultWorkerRestartWindow, DefaultWorkerRestartGap
+	if e.WorkerRestartMax > 0 {
+		most = e.WorkerRestartMax
+	}
+	if d, err := time.ParseDuration(e.WorkerRestartWindow); err == nil && d > 0 {
+		window = d
+	}
+	if d, err := time.ParseDuration(e.WorkerRestartGap); err == nil && d > 0 {
+		gap = d
+	}
+	return most, window, gap
 }
 
 // [engine] restart's values.
@@ -66,6 +100,14 @@ func (e Engine) check() []error {
 	}
 	if n := e.JobHistoryDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("engine.job_history_days is %d, and a job run is kept at least 1 day", *n))
+	}
+	if e.WorkerRestartMax < 0 {
+		errs = append(errs, fmt.Errorf("engine.worker_restart_max %d is not a count of ends, 1 or more", e.WorkerRestartMax))
+	}
+	for _, k := range []struct{ key, v string }{{"worker_restart_window", e.WorkerRestartWindow}, {"worker_restart_gap", e.WorkerRestartGap}} {
+		if d, err := time.ParseDuration(k.v); k.v != "" && (err != nil || d <= 0) {
+			errs = append(errs, fmt.Errorf("engine.%s %q is not a time like 10s or 30m", k.key, k.v))
+		}
 	}
 	return errs
 }

@@ -15,16 +15,16 @@ import (
 func roomRoutes(mux *http.ServeMux, k Keeper) {
 	inMachine(mux, k.Room, spec.EngineHoldRoomPath, func(m *spec.EngineHoldRoom) *int { return &m.Contract },
 		func(ctx context.Context, r spec.MachineRoom, m *spec.EngineHoldRoom) (any, error) {
-			return spec.EngineDone{Contract: spec.ContractVersion}, r.HoldRoom(ctx, m.Row())
+			return spec.EngineDone{Contract: spec.DoorVersion}, r.HoldRoom(ctx, m.Row())
 		})
 	inMachine(mux, k.Room, spec.EngineReleaseRoomPath, func(m *spec.EngineReleaseRoom) *int { return &m.Contract },
 		func(ctx context.Context, r spec.MachineRoom, m *spec.EngineReleaseRoom) (any, error) {
-			return spec.EngineDone{Contract: spec.ContractVersion}, r.ReleaseRoom(ctx, m.Machine, m.Resource, m.Holder)
+			return spec.EngineDone{Contract: spec.DoorVersion}, r.ReleaseRoom(ctx, m.Machine, m.Resource, m.Holder)
 		})
 	inMachine(mux, k.Room, spec.EngineRoomHeldPath, func(m *spec.EngineRoomAsk) *int { return &m.Contract },
 		func(ctx context.Context, r spec.MachineRoom, m *spec.EngineRoomAsk) (any, error) {
 			held, err := r.RoomHeld(ctx, m.Machine)
-			out := spec.EngineRoom{Contract: spec.ContractVersion, Holdings: []spec.EngineHoldRoom{}}
+			out := spec.EngineRoom{Contract: spec.DoorVersion, Holdings: []spec.EngineHoldRoom{}}
 			for _, h := range held {
 				out.Holdings = append(out.Holdings, spec.HoldRoomOf(h))
 			}

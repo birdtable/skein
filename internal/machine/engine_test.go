@@ -56,3 +56,36 @@ func TestJobHistoryDaysAreReadOrRefused(t *testing.T) {
 		t.Errorf("job_history_days = 0: %v", err)
 	}
 }
+
+// What it costs when this fails: a fleet's worker that can never run is
+// started again every ten seconds all night, or a machine's owner sets the
+// bound and the Engine keeps another.
+func TestTheWorkerBoundIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	type bound struct {
+		most        int
+		window, gap time.Duration
+	}
+	for body, want := range map[string]bound{
+		"": {5, 30 * time.Minute, 10 * time.Second},
+		"[engine]\nworker_restart_max = 3\nworker_restart_window = \"1h\"\nworker_restart_gap = \"30s\"\n": {3, time.Hour, 30 * time.Second},
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		var got bound
+		if err == nil {
+			got.most, got.window, got.gap = c.Engine.WorkerBound()
+		}
+		if err != nil || got != want {
+			t.Errorf("%q: %+v, %v; want %+v", body, got, err, want)
+		}
+	}
+	for body, want := range map[string]string{
+		"[engine]\nworker_restart_max = -1\n":          `engine.worker_restart_max -1 is not a count`,
+		"[engine]\nworker_restart_window = \"soon\"\n": `engine.worker_restart_window "soon" is not a time`,
+		"[engine]\nworker_restart_gap = \"0s\"\n":      `engine.worker_restart_gap "0s" is not a time`,
+	} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v, want %q", body, err, want)
+		}
+	}
+}

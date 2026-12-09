@@ -32,7 +32,7 @@ func (*roomless) Room() (spec.MachineRoom, error) {
 // it counts room its agents no longer hold, or none they do.
 func TestTheRoomReachesTheMachinesDatabase(t *testing.T) {
 	t.Parallel()
-	c := spec.ContractVersion
+	c := spec.DoorVersion
 	h := Handler(&keeper{})
 	post := func(h http.Handler, path, body string) (int, string) {
 		t.Helper()

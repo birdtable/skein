@@ -102,7 +102,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 		tellf("skein: %s slot %d, after %s\n", o.Name, h.Slot, waited.Round(time.Second))
 	}
 	stop() // the command gets the signals now, through HoldJob
-	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut}, h.RecordTree)
+	code, err := jobs.Hold(context.WithoutCancel(ctx), spec.Wired.HoldJob, jobs.Run{Job: o.Name, Project: project, Agent: agent, Dirs: d, Argv: o.Argv, Out: errOut, Held: h}, h.RecordTree)
 	take.Release(context.WithoutCancel(ctx), h.Release, code, tellf)
 	if err != nil {
 		tellf("skein: %v\n", err)
@@ -153,7 +153,7 @@ func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
 		st := q.Status
 		con.Log("%s", con.Bold(q.Title())+con.Note(fmt.Sprintf(": %d of %d slots free, %d waiting; in turn: %s", st.Free, q.Rule.Slots, len(st.Waiting), jobs.Order(q.Rule))))
 		for _, h := range st.Holders {
-			con.Info("%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command))
+			con.Info("%s%s%s%s%s", con.Column(fmt.Sprintf("slot %d", h.Slot), 10), con.Column(h.Who(), 24), con.Column(h.Process(), 24), con.Bold(q.StallNote(h, time.Now())), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+": "+q.Asked(h)+h.Command))
 		}
 		for i, h := range st.Waiting {
 			con.Info("%s%s%s", con.Column(ordinal(i+1), 10), con.Column(h.Who(), 24), con.Note(book.Note(h)+"since "+clock.HM(h.Since)+", "+q.Why(h)+": "+q.Asked(h)+h.Command))

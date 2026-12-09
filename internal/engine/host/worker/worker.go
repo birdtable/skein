@@ -124,9 +124,12 @@ func (c pool) match(ctx context.Context, workers map[string]*running, fleets []s
 	}
 }
 
-// keep runs f's worker, and again Again after each end while f is listed,
-// until ctx ends.
+// keep runs f's worker, and again after each end while f is listed, until
+// ctx ends. The pause is Again, doubled for each other end in Window; a
+// worker that ended Most times in Window is held, said once, until ctx
+// ends: its fleet listed anew has a keep of its own.
 func (c pool) keep(ctx context.Context, f spec.Fleet) {
+	var ends []time.Time
 	for {
 		c.say("%s's worker starts", f.Name)
 		why := c.once(ctx, f)
@@ -138,17 +141,33 @@ func (c pool) keep(ctx context.Context, f spec.Fleet) {
 			c.say("%s's worker on call ended: %s; no Command waits for it", f.Name, why)
 			return
 		}
-		c.say("%s's worker ended: %s; it runs again in %s", f.Name, why, c.Again)
+		ends = c.recent(append(ends, time.Now()))
+		if c.Most > 0 && len(ends) >= c.Most {
+			c.say("%s's worker ended: %s; held: it ended %d times in %s, and runs again once its fleet is listed anew or the Engine starts again", f.Name, why, len(ends), c.Window)
+			<-ctx.Done()
+			return
+		}
+		pause := c.Again << min(len(ends)-1, 20)
+		c.say("%s's worker ended: %s; it runs again in %s", f.Name, why, pause)
 		select {
 		case <-ctx.Done():
 			return
-		case <-time.After(c.Again):
+		case <-time.After(pause):
 		}
 		if !c.listed(f) {
 			c.say("%s is off the list: its worker does not run again", f.Name)
 			return
 		}
 	}
+}
+
+// recent is ends within Window of the last, all of them with no bound.
+func (c pool) recent(ends []time.Time) []time.Time {
+	if c.Most <= 0 || c.Window <= 0 {
+		return ends[len(ends)-1:]
+	}
+	last := ends[len(ends)-1]
+	return slices.DeleteFunc(ends, func(t time.Time) bool { return last.Sub(t) >= c.Window })
 }
 
 // listed is whether f is still on the list as it was. A list that can't be

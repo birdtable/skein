@@ -62,7 +62,7 @@ func TestTheEngineAnswersAGuardsQuestion(t *testing.T) {
 	payload := base64.StdEncoding.EncodeToString([]byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`))
 	code, body := post(t, addr, spec.HookAskPath, fmt.Sprintf(
 		`{"contract":%d,"id":"q1","runtime":"claude","event":"PreToolUse","guard":"ask","caller":{"project":"acme","agent":"builder-2","launch_contract":"2"},"payload":%q,"started":"2026-12-07T06:00:00Z"}`,
-		spec.ContractVersion, payload))
+		spec.DoorVersion, payload))
 	var a spec.HookAnswer
 	if err := json.Unmarshal([]byte(body), &a); code != http.StatusOK || err != nil {
 		t.Fatalf("the question: %d %s (%v)", code, body, err)

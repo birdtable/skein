@@ -1,0 +1,9 @@
+spec.EngineTimer
+contract int
+project string
+name string
+every_us int64
+fires_at time.Time
+action string
+agent string omitempty
+last_fired_at time.Time omitzero

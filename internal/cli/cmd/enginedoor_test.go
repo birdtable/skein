@@ -39,7 +39,7 @@ func (f *fakeDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQu
 	}
 	c.ID = fmt.Sprintf("c%d", len(f.sent)+1)
 	f.sent = append(f.sent, c)
-	return spec.EngineQueued{Contract: spec.ContractVersion, ID: c.ID}, nil
+	return spec.EngineQueued{Contract: spec.DoorVersion, ID: c.ID}, nil
 }
 
 func (f *fakeDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
@@ -57,7 +57,7 @@ func (f *fakeDoor) Fleets(context.Context) (spec.EngineFleets, error) {
 	if f.upAt == 0 {
 		return spec.EngineFleets{}, spec.ErrEngineDown
 	}
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: f.owned}, nil
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: f.owned}, nil
 }
 
 func (f *fakeDoor) Up(context.Context) error {
@@ -76,7 +76,7 @@ func (f *fakeDoor) Await(ctx context.Context, _ time.Time) error { return f.Up(c
 
 func (f *fakeDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
 	f.own = append(f.own, name+" "+file)
-	return spec.EngineFleets{Contract: spec.ContractVersion}, f.ownErr
+	return spec.EngineFleets{Contract: spec.DoorVersion}, f.ownErr
 }
 
 func (f *fakeDoor) LetGo(_ context.Context, name string) (spec.EngineFleets, error) {
@@ -84,7 +84,7 @@ func (f *fakeDoor) LetGo(_ context.Context, name string) (spec.EngineFleets, err
 	if f.upAt == 0 {
 		return spec.EngineFleets{}, spec.ErrEngineDown
 	}
-	return spec.EngineFleets{Contract: spec.ContractVersion}, nil
+	return spec.EngineFleets{Contract: spec.DoorVersion}, nil
 }
 
 // fakeEngineUnit is the service with the Engine's unit as a test sets it,

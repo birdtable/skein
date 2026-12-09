@@ -34,25 +34,12 @@ func QueuedSince(lines []Line) map[string]time.Time {
 	return since
 }
 
-// Holding is the hold on agent the log says still stands: its last queue
-// line that no start, resume or expiry followed, and false when none does.
-// It is what the guards said at the last plan; a plan since that found
-// room logged the start.
+// Holding is the hold on agent the log says still stands (spec.LedgerHoldingAt).
 func Holding(lines []Line, agent string) (Line, bool) {
-	var held Line
-	ok := false
-	for _, l := range lines {
-		if l.Agent != agent {
-			continue
-		}
-		switch l.Action {
-		case Queued:
-			held, ok = l, true
-		case Started, Resumed, Adopted, Expired:
-			ok = false
-		}
+	if i, ok := spec.LedgerHoldingAt(lines, agent); ok {
+		return lines[i], true
 	}
-	return held, ok
+	return Line{}, false
 }
 
 // FreshAsked is whether the hold on agent that stands is a start asked
@@ -95,26 +82,9 @@ func AccountAsked(lines []Line, agent string) string {
 	return acct
 }
 
-// HeldSince is when the hold Holding names began: the first queue line
-// since agent's last start, resume, adoption or expiry, which each plan's
-// queue line after it only repeats. False when no hold stands.
+// HeldSince is when the hold Holding names began (spec.LedgerHeldSince).
 func HeldSince(lines []Line, agent string) (time.Time, bool) {
-	var since time.Time
-	ok := false
-	for _, l := range lines {
-		if l.Agent != agent {
-			continue
-		}
-		switch l.Action {
-		case Queued:
-			if !ok {
-				since, ok = l.At, true
-			}
-		case Started, Resumed, Adopted, Expired:
-			ok = false
-		}
-	}
-	return since, ok
+	return spec.LedgerHeldSince(lines, agent)
 }
 
 // ClosedSince is whether agent's last line in the log is a close: its pane
@@ -150,32 +120,29 @@ func LastRan(lines []Line, agent string) time.Time {
 	return at
 }
 
-// Ended is what the log says of agent's last session, for an agent no live
-// session record speaks for: ran is No when the log holds no start of it,
-// and clean is Yes when its last start was followed by a close, No when
-// nothing closed it. A session that ended with nothing logged, a launcher's
-// server gone, a reboot or a kill, is so stopped unexpectedly, and the
-// reconcile resumes its conversation; read as unknown, every agent of a
-// rebooted machine started fresh and lost its conversation. An
-// adoption counts as a start: the adopted session is the conversation the
-// agent's first start resumes, and read as never started it began
-// fresh. A park is a close: skein closed it at its prompt.
-func Ended(lines []Line, agent string) (ran, clean spec.Tri) {
-	ran, clean = spec.No, spec.Unread
+// Unended is when each of agent's last runs began, back to the last one a
+// line of skein's ended: a close, a park, a stand-down asked or an expiry.
+// Each went down by itself, a crash or an exit, but the last, which may
+// still run. nil when skein ended the last run. Oldest first.
+func Unended(lines []Line, agent string) []time.Time {
+	var out []time.Time
 	for _, l := range lines {
 		if l.Agent != agent {
 			continue
 		}
 		switch l.Action {
 		case Started, Resumed, Adopted:
-			ran, clean = spec.Yes, spec.No
-		case Closed, Parked:
-			if ran == spec.Yes {
-				clean = spec.Yes
-			}
+			out = append(out, l.At)
+		case Closed, Parked, Requested, Expired:
+			out = nil
 		}
 	}
-	return ran, clean
+	return out
+}
+
+// Ended is what the log says of agent's last session (spec.LedgerEnded).
+func Ended(lines []Line, agent string) (ran, clean spec.Tri) {
+	return spec.LedgerEnded(lines, agent)
 }
 
 // Ending is how agent's last run ended, read from what happened since its
