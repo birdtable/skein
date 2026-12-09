@@ -27,6 +27,7 @@ const Program = "github.com/birdtable/skein/internal/tooling/standin/program"
 type sys struct {
 	env     func(string) string
 	environ []string
+	in      io.Reader
 	out     io.Writer
 	errOut  io.Writer
 	stdout  *os.File // the stream a child left behind holds
@@ -65,7 +66,7 @@ func Claude(args []string) int {
 // process is this process as a handler reads it.
 func process() sys {
 	return sys{
-		env: os.Getenv, environ: os.Environ(), //nolint:forbidigo // not a child's environment: the stand-in is a program, and its own is what it stands in to read and leaves its child
+		env: os.Getenv, environ: os.Environ(), in: os.Stdin, //nolint:forbidigo // not a child's environment: the stand-in is a program, and its own is what it stands in to read and leaves its child
 		out: os.Stdout, errOut: os.Stderr, stdout: os.Stdout, //nolint:forbidigo // the stand-in is a program: its streams are what it answers on
 	}
 }

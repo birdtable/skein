@@ -12,14 +12,14 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #3527: the watch's log writer is a timberjack logger that starts a new
+// #3527: the fleet worker's log writer is a timberjack logger that starts a new
 // file at local midnight and keeps seven files: it "rotates
 // per day and keeps 7". Nine old days lie beside the log; one more rotation
 // leaves the log and six old files, the newest, and the oldest go. Keeping
 // one more (MaxBackups at Kept), or none of the old days removed, leaves
 // eight or eleven, and the count is red.
 //
-// What it costs when this fails: the watch's log grows without end, or the
+// What it costs when this fails: the fleet worker's log grows without end, or the
 // days a person reads after a night's trouble are gone.
 func TestTheWatchLogStartsAFileADayAndKeepsSeven(t *testing.T) {
 	t.Parallel()

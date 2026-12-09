@@ -1,11 +1,14 @@
-// Package github is the Forge over GitHub (spec.Forge), with gh and only
-// to read (R8): whether an issue or a pull request is open
-// and the milestone it is on, and a repo's default branch. Every gh it runs
-// goes through run, which runs gh api reads and nothing else, by go-proc's
-// proc.Run (A-16). It is one of the places R8 lets run a program.
+// Package github is the Forge over GitHub (spec.Forge), with gh, to read
+// (R8): whether an issue or a pull request is open and the milestone it is
+// on, a repo's default branch, its CI and its run logs. Its one write is a
+// run log's line, a contents PUT to the default branch inside the roster's
+// runs folder (runlog.go, #4694). Every gh it runs goes through gh, by
+// go-proc's proc.Run (A-16): run's reads, and putContents's one write. It
+// is one of the places R8 lets run a program.
 package github
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
@@ -124,7 +127,7 @@ func readOnly(args []string) string {
 // either stream it may write: past either, go-proc ends gh with every child
 // it started (A-16).
 //
-// ghTimeout stays a variable: a test shortens it, and only run may start
+// ghTimeout stays a variable: a test shortens it, and only gh may start
 // gh (TestTheForgeOnlyReads), so it is not run's argument.
 var ghTimeout = 20 * time.Second //nolint:gochecknoglobals // test seam: a test shortens it
 
@@ -133,46 +136,57 @@ const ghMaxOutput = 1 << 20
 // ghEnv is all of skein's environment gh is given beside proc.Bare's PATH,
 // LANG and HOME: its token, its host, where its login lives, and the proxy
 // and certificates its way to the host takes, which Go reads in either case.
-// A fake that SKEIN_GH names keeps SKEIN_FAKE_GH_STATE too, the answer it
-// prints.
+// A fake that SKEIN_GH names keeps SKEIN_FAKE_GH_STATE, SKEIN_FAKE_GH_CALLS
+// and SKEIN_FAKE_GH_ROUTES too, the answers it prints and where it keeps
+// what it was asked.
 func ghEnv() []string {
 	return []string{"GH_TOKEN", "GITHUB_TOKEN", "GH_HOST", "GH_CONFIG_DIR", "XDG_CONFIG_HOME",
 		"HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "NO_PROXY", "no_proxy",
 		"SSL_CERT_FILE", "SSL_CERT_DIR"}
 }
 
-// run is the one place gh runs: a read, refused otherwise, through go-proc's
-// proc.Run, its tree ended whole at ghTimeout or past ghMaxOutput, with what
-// it was asked for named in the error.
+// run is gh asked for a read, refused otherwise.
 func run(ctx context.Context, what string, args ...string) ([]byte, error) {
 	if why := readOnly(args); why != "" {
 		return nil, errors.New(why)
 	}
-	gh, fake, err := program()
+	return gh(ctx, "read", what, nil, args)
+}
+
+// gh is the one place gh runs, through go-proc's proc.Run, its tree ended
+// whole at ghTimeout or past ghMaxOutput, with what it was asked for named
+// in the error. Its callers are run, which reads, and putContents, the one
+// write; each checks args first.
+func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]byte, error) {
+	prog, fake, err := program()
 	if err != nil {
 		return nil, err
 	}
-	path, err := exec.LookPath(gh)
+	path, err := exec.LookPath(prog)
 	if err != nil {
-		return nil, fmt.Errorf("gh could not read %s: %w", what, err)
+		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
 	}
 	keep := ghEnv()
 	if fake {
-		keep = append(keep, "SKEIN_FAKE_GH_STATE", "SKEIN_FAKE_GH_CALLS")
+		keep = append(keep, "SKEIN_FAKE_GH_STATE", "SKEIN_FAKE_GH_CALLS", "SKEIN_FAKE_GH_ROUTES")
 	}
-	r, err := proc.Run(ctx, proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: proc.Bare(keep...)})
+	c := proc.Cmd{Path: path, Args: args, Timeout: ghTimeout, MaxOutput: ghMaxOutput, Env: proc.Bare(keep...)}
+	if stdin != nil {
+		c.Stdin = bytes.NewReader(stdin)
+	}
+	r, err := proc.Run(ctx, c)
 	var ended proc.Ended
 	switch {
 	case errors.As(err, &ended) && ended.Why == proc.WhyDeadline:
-		return nil, fmt.Errorf("gh could not read %s: no answer in %s, so it was ended with what it started", what, ghTimeout)
+		return nil, fmt.Errorf("gh could not %s %s: no answer in %s, so it was ended with what it started", verb, what, ghTimeout)
 	case errors.As(err, &ended) && ended.Why == proc.WhyCap:
-		return nil, fmt.Errorf("gh could not read %s: it wrote past %d bytes, so it was ended", what, ghMaxOutput)
+		return nil, fmt.Errorf("gh could not %s %s: it wrote past %d bytes, so it was ended", verb, what, ghMaxOutput)
 	case err != nil:
-		return nil, fmt.Errorf("gh could not read %s: %w", what, err)
+		return nil, fmt.Errorf("gh could not %s %s: %w", verb, what, err)
 	case r.Code != 0 && len(r.Stderr) > 0:
-		return nil, fmt.Errorf("gh could not read %s: %s", what, strings.TrimSpace(string(r.Stderr)))
+		return nil, fmt.Errorf("gh could not %s %s: %s", verb, what, strings.TrimSpace(string(r.Stderr)))
 	case r.Code != 0:
-		return nil, fmt.Errorf("gh could not read %s: gh exited %d", what, r.Code)
+		return nil, fmt.Errorf("gh could not %s %s: gh exited %d", verb, what, r.Code)
 	}
 	return r.Stdout, nil
 }

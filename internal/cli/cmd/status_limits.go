@@ -57,7 +57,7 @@ func stopHolds(d paths.Dirs, project string) map[string]bool {
 	return out
 }
 
-// contextLimits is each agent's context with every level applied, machine to agent:
+// contextLimits is each agent's context, model and effort with every level applied, machine to agent:
 // an agent's own line sets it rarely, its kind file usually, so reading
 // the line alone left status without the limit the start passes as
 // --autocompact, and context_warn and context_window. A config that can't be read leaves the line's.
@@ -71,7 +71,7 @@ func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.C
 			continue
 		}
 		if e, err := t.Resolve(a.Name); err == nil {
-			out[a.Name] = statusread.ContextLimit{Tokens: e.Context, WarnShare: e.WarnShare(), Window: e.RiseWindow()}
+			out[a.Name] = statusread.ContextLimit{Tokens: e.Context, WarnShare: e.WarnShare(), Window: e.RiseWindow(), Model: e.Model, Effort: e.Effort}
 		}
 	}
 	return out

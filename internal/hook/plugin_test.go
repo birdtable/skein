@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/domain/brief"
@@ -197,7 +198,7 @@ func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
 	}
 	whole := brief.Render(brief.Input{Agent: "builder-2", Kind: "builder", Chain: []string{"hub"}, Summary: "tickets", Card: "agents/builder-2.md",
 		Phase: "building", PhaseAllows: "starts any", MayAsk: true, Worktree: "/w", Branch: "b", Log: "docs/runs/d.md", LogWhere: "main",
-		Now: "NOW (builder-2): #41 at 3f2a9c1", Lead: "hub", MessageMax: 6})
+		Now: "NOW (builder-2): #41 at 3f2a9c1", Lead: "hub", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30})
 	if strings.Contains(whole, "unread") || !strings.Contains(whole, "pickup           "+brief.Pickup) {
 		t.Errorf("a whole brief marks something unread or does not name the skill:\n%s", whole)
 	}
@@ -234,5 +235,28 @@ func TestTheStandDownSkillNamesTheSaveRefAndNoBypass(t *testing.T) {
 	}
 	if strings.Contains(strings.ToLower(StandDownSkill), bypass) {
 		t.Errorf("the skill names the flag that skips the gate:\n%s", StandDownSkill)
+	}
+}
+
+// The brief's log line and the stand-down skill's NOW step name `skein log
+// now`, and neither tells a seat to run git for its line (#4694).
+//
+// What it costs when this fails: a seat on a stale base, or with no push
+// right, commits and pushes its NOW line itself, and a busy run log
+// refuses it or takes another seat's line with it.
+func TestTheNowLineIsWrittenByTheCommandNeverByGit(t *testing.T) {
+	t.Parallel()
+	step, _, _ := strings.Cut(StandDownSkill[strings.Index(StandDownSkill, "2. Write your NOW"):], "\n3. ")
+	b := brief.Render(brief.Input{Agent: "builder-2", Log: "docs/runs/2026-12-09.md", LogWhere: "acme/hq on its default branch"})
+	line := ""
+	for l := range strings.SplitSeq(b, "\n") {
+		if strings.Contains(l, "docs/runs/2026-12-09.md") {
+			line = l
+		}
+	}
+	for what, text := range map[string]string{"the skill's step 2": step, "the brief's log line": line} {
+		if !strings.Contains(text, "skein log now") || strings.Contains(text, "git push") || strings.Contains(text, "git commit") {
+			t.Errorf("%s does not name the command alone:\n%s", what, text)
+		}
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
+	"path"
 	"slices"
 	"sort"
 	"strconv"
@@ -35,8 +36,17 @@ func ghReads() [][]string {
 	return [][]string{{"api"}, {"issue", "view"}, {"pr", "view"}, {"pr", "checks"}}
 }
 
+// The forge's one write (#4694): a run log's day file through the contents API, gh api -X PUT,
+// written only in writeFile's funcs, putContents, which runs it, and contentsPut, its guard.
+const writeFile = "runlog.go"
+
+func forgeWriteFuncs() []string { return []string{"putContents", "contentsPut"} }
+
+func forgeWriteWords() []string { return []string{"-X", "PUT", "--input"} }
+
 // forgeWriteFaults reads the forge's Go (its tests left out) as syntax and names, file and line,
-// each way a gh write could be reached: a program started outside a func named run; a call to
+// each way a gh write could be reached: a program started outside a func named gh; gh called
+// by any func but run and the one write's putContents; a call to
 // run whose words are not one of ghReads, or that hands it a list the code cannot be read for
 // (args...); a write flag or method written anywhere but the writes list the adapter's own
 // guard refuses with; and a writes list short of any of them, which would weaken that guard.
@@ -65,6 +75,20 @@ func forgeFileFaults(fset *token.FileSet, f *ast.File) []string {
 		faults = append(faults, fmt.Sprintf("%s: ", fset.Position(n.Pos()))+fmt.Sprintf(format, a...))
 	}
 	guarded := map[*ast.BasicLit]bool{}
+	if path.Base(fset.Position(f.Pos()).Filename) == writeFile {
+		for _, d := range f.Decls {
+			if fn, ok := d.(*ast.FuncDecl); ok && fn.Body != nil && slices.Contains(forgeWriteFuncs(), fn.Name.Name) {
+				ast.Inspect(fn.Body, func(n ast.Node) bool {
+					if b, ok := n.(*ast.BasicLit); ok {
+						if w, ok := literal(b); ok && slices.Contains(forgeWriteWords(), w) {
+							guarded[b] = true
+						}
+					}
+					return true
+				})
+			}
+		}
+	}
 	for _, d := range f.Decls {
 		if g, ok := d.(*ast.GenDecl); ok && g.Tok == token.VAR {
 			for _, s := range g.Specs {
@@ -121,9 +145,12 @@ func funcFaults(fn *ast.FuncDecl, at func(ast.Node, string, ...any), guarded map
 			return true
 		}
 		if sel, ok := call.Fun.(*ast.SelectorExpr); ok {
-			if x, ok := sel.X.(*ast.Ident); ok && startsProgram(x.Name, sel.Sel.Name) && fn.Name.Name != "run" {
-				at(call, "%s calls %s.%s: only run starts gh", fn.Name.Name, x.Name, sel.Sel.Name)
+			if x, ok := sel.X.(*ast.Ident); ok && startsProgram(x.Name, sel.Sel.Name) && fn.Name.Name != "gh" {
+				at(call, "%s calls %s.%s: only gh starts gh", fn.Name.Name, x.Name, sel.Sel.Name)
 			}
+		}
+		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "gh" && fn.Name.Name != "run" && fn.Name.Name != "putContents" {
+			at(call, "%s calls gh: only run's reads and putContents's one write do", fn.Name.Name)
 		}
 		if id, ok := call.Fun.(*ast.Ident); ok && id.Name == "run" && fn.Name.Name != "run" {
 			if call.Ellipsis.IsValid() {
@@ -213,9 +240,10 @@ func writeWord(s string) bool {
 	return slices.Contains(ghWriteFlags(), flag) || slices.Contains(ghWriteMethods(), strings.ToUpper(s))
 }
 
-// The forge only reads (#1984, R8, D25): no gh write is reachable from internal/adapters/forge,
-// read from outside the adapter, so a change to the adapter and its own test together cannot
-// let one through.
+// The forge only reads (#1984, R8, D25), but for its one write, a run log's day file, written
+// only in runlog.go's putContents (#4694): no other gh write is reachable from
+// internal/adapters/forge, read from outside the adapter, so a change to the adapter and its own
+// test together cannot let one through.
 //
 // What it costs when this fails: a later reader adds gh issue comment or gh pr edit beside the
 // reads, and skein writes to the project's forge with nothing but a convention against it.
@@ -244,20 +272,40 @@ func TestForgeReadsOnly(t *testing.T) {
 
 	// controls: each planted write reds, naming its file and line
 	const ok = "package github\nvar writes = []string{\"-X\", \"--method\", \"-f\", \"--raw-field\", \"-F\", \"--field\", \"--input\"}\n" +
-		"func run(ctx any, what string, args ...string) ([]byte, error) { return proc.Run(ctx, args) }\n" +
+		"func gh(ctx any, verb, what string, in []byte, args []string) ([]byte, error) { return proc.Run(ctx, args) }\n" +
+		"func run(ctx any, what string, args ...string) ([]byte, error) { return gh(ctx, \"read\", what, nil, args) }\n" +
 		"func read(ctx any) { run(ctx, \"x\", \"api\", \"repos/a/b\"); run(ctx, \"x\", \"pr\", \"view\", \"1\") }\n" +
 		"func graph(ctx any) { run(ctx, \"x\", \"api\", \"graphql\", \"-f\", \"query=query { x }\"+m()) }\n"
-	if fs := forgeWriteFaults(map[string][]byte{"forge.go": []byte(ok)}); len(fs) != 0 {
-		t.Errorf("control, reads only: %q", fs)
+	const write = "package github\n" +
+		"func putContents(ctx any, p string, b []byte) ([]byte, error) { a := []string{\"api\", \"-X\", \"PUT\", p, \"--input\", \"-\"}; contentsPut(a); return gh(ctx, \"write\", p, b, a) }\n" +
+		"func contentsPut(a []string) string { if a[1] != \"-X\" || a[2] != \"PUT\" || a[4] != \"--input\" { return \"no\" }; return \"\" }\n"
+	if fs := forgeWriteFaults(map[string][]byte{"forge.go": []byte(ok), writeFile: []byte(write)}); len(fs) != 0 {
+		t.Errorf("control, reads and the one write: %q", fs)
+	}
+	for _, c := range []struct{ file, plant, want string }{
+		{"forge.go", write[len("package github\n"):], `"PUT" writes`},
+		{writeFile, "func other(ctx any) { gh(ctx, \"write\", \"x\", nil, []string{\"api\", \"-X\", \"DELETE\", \"x\"}) }", "other calls gh"},
+		{writeFile, "func other() []string { return []string{\"api\", \"-X\", \"PUT\"} }", `"-X" writes`},
+		{writeFile, "func putContents2(ctx any) { gh(ctx, \"write\", \"x\", nil, nil) }", "putContents2 calls gh"},
+	} {
+		files := map[string][]byte{"forge.go": []byte(ok), writeFile: []byte(write)}
+		if c.file == "forge.go" {
+			files[c.file] = []byte(ok + c.plant)
+		} else {
+			files[c.file] = []byte(write + c.plant + "\n")
+		}
+		if fs := forgeWriteFaults(files); !slices.ContainsFunc(fs, func(f string) bool { return strings.Contains(f, c.want) }) {
+			t.Errorf("planted %s in %s: want a fault with %q, got %q", c.plant, c.file, c.want, fs)
+		}
 	}
 	for _, c := range []struct{ plant, want string }{
-		{"func c(ctx any) { run(ctx, \"x\", \"issue\", \"comment\", \"1\", \"--body\", \"hi\") }", "forge.go:6:"},
+		{"func c(ctx any) { run(ctx, \"x\", \"issue\", \"comment\", \"1\", \"--body\", \"hi\") }", "forge.go:7:"},
 		{"func c(ctx any) { run(ctx, \"x\", \"pr\", \"merge\", \"2\") }", "not one of the reads"},
 		{"func c(ctx any) { run(ctx, \"x\", \"api\", \"-X\", \"POST\", \"repos/a/b/issues\") }", `"-X" writes`},
 		{"func c(ctx any) { run(ctx, \"x\", \"api\", \"--method=PATCH\", \"repos/a/b\") }", `"--method=PATCH" writes`},
 		{"func c(ctx any) { run(ctx, \"x\", \"api\", \"-f\", \"body=x\", \"repos/a/b/issues/1/comments\") }", `"-f" writes`},
 		{"func c(ctx any, a []string) { run(ctx, \"x\", a...) }", "handed a list"},
-		{"func c() { exec.Command(\"gh\", \"release\", \"create\") }", "only run starts gh"},
+		{"func c() { exec.Command(\"gh\", \"release\", \"create\") }", "only gh starts gh"},
 		{"var m = \"DELETE\"", `"DELETE" writes`},
 		{"func c(ctx any) { run(ctx, \"x\", \"api\", \"graphql\", \"-f\", \"query=mutation { x }\") }", "more than one -f query"},
 		{"func c(ctx any) { run(ctx, \"x\", \"api\", \"graphql\", \"-f\", \"body=x\") }", "more than one -f query"},

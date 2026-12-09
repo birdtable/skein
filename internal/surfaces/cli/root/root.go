@@ -315,7 +315,8 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 		return next.Execute()
 	}
 	// Before any command reads or writes: the hook is the runtime's, and
-	// answers root itself (cmd.Hook).
+	// answers root itself (cmd.Hook). hook floor is a person's, and reads the
+	// roster --file names as every other command does.
 	root.PersistentPreRunE = func(c *cobra.Command, _ []string) error {
 		// The Engine's workers and Skein Web keep go-console's stop, their
 		// context ended by the stop's signal the Engine sends: a worker ends
@@ -324,7 +325,7 @@ At a terminal it asks to apply it, and skein on its own offers the commands.
 			keepInterrupt()
 		}
 		for p := c; p != nil; p = p.Parent() {
-			if p.Parent() == root && p.Name() == names.Hook {
+			if p.Parent() == root && p.Name() == names.Hook && c.Name() != names.Floor {
 				return nil
 			}
 		}

@@ -4,9 +4,25 @@ package engine
 
 import (
 	"fmt"
+	"path/filepath"
 
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// CrashFile is the file beside a fleet's watch.log that holds its worker's
+// own stdout and stderr (#3527).
+const CrashFile = "watch.crash.log"
+
+// LogsSay is Doctor's Why for project: the Engine's log and the fleet's
+// crash log, each at its own path under skein's state folder, or by name
+// when that folder is not known.
+func LogsSay(state, project string) string {
+	if state == "" {
+		return "the Engine's log and the fleet's " + CrashFile + " say why"
+	}
+	return filepath.Join(state, names.Engine, spec.EngineLogFile) + " and " + filepath.Join(state, project, CrashFile) + " say why"
+}
 
 // Doctor is what doctor's word on one project's watch reads, handed in.
 type Doctor struct {

@@ -95,3 +95,19 @@ func (f NoticesFailing) What(loc *time.Location) string {
 // NoticesUnread is the line where the notice rows could not be read: never
 // silence, never sent and never 0.
 func NoticesUnread(why string) string { return "whether notices reach you is unread: " + why }
+
+// NoticeNoChannel is a notice's failure while machine.toml names no push
+// channel: the worker's round's words, which doctor counts by.
+const NoticeNoChannel = "no push channel: machine.toml's [notify] names none"
+
+// NoChannelSince is how many of the notices to the operator in open
+// failed for want of a push channel, their last try at or after since.
+func NoChannelSince(open []Notice, since time.Time) int {
+	count := 0
+	for _, n := range open {
+		if n.To == NoticeToOperator && n.State == NoticeFailed && n.Err == NoticeNoChannel && !n.Tried.Before(since) {
+			count++
+		}
+	}
+	return count
+}

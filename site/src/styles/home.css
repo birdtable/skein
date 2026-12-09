@@ -82,6 +82,10 @@ body.home #content {
     font-size: var(--fs-s);
     color: var(--muted);
 }
+/* a held slot whose holder could not be read: its own line under the tile's note (#396) */
+.mnl {
+    display: block;
+}
 .meter {
     display: block;
     height: 6px;

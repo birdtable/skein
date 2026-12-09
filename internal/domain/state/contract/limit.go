@@ -18,14 +18,15 @@ const (
 	LimitNote   = LimitPrefix + "reset unread"
 )
 
-// LimitAs is a limited agent's note from its account's windows at now:
-// "limit, until 14:40Z", the latest reset of a full window still ahead,
-// where read is that the account was read; LimitNote where it was not, or
-// a full window has no reset read; and "" where none of its windows is
-// full, so the limit has passed and the agent is plainly idle.
-func LimitAs(read bool, windows []spec.UsageWindow, now time.Time) string {
+// LimitUntil is a limited agent's reset from its account's windows at now:
+// the latest reset of a full window still ahead, where read is that the
+// account was read. It is zero, the reset unread, where the account was not
+// read, a full window has no reset read, or no full window with a reset
+// ahead is read: a turn the limit ended is not taken as passed because the
+// switcher shows no full window (R5).
+func LimitUntil(read bool, windows []spec.UsageWindow, now time.Time) time.Time {
 	if !read {
-		return LimitNote
+		return time.Time{}
 	}
 	var until time.Time
 	for _, w := range windows {
@@ -33,13 +34,21 @@ func LimitAs(read bool, windows []spec.UsageWindow, now time.Time) string {
 		case w.Pct == nil, *w.Pct < 100:
 			// a window the account does not have (no five-hour one), or not full
 		case w.Reset == nil:
-			return LimitNote
+			return time.Time{}
 		case w.Reset.After(now) && w.Reset.After(until):
 			until = *w.Reset
 		}
 	}
+	return until
+}
+
+// LimitAs is a limited agent's note from its account's windows at now:
+// "limit, until 14:40Z", its LimitUntil, or LimitNote where that is unread.
+// The note goes when the agent's next turn begins, never on a reading.
+func LimitAs(read bool, windows []spec.UsageWindow, now time.Time) string {
+	until := LimitUntil(read, windows, now)
 	if until.IsZero() {
-		return ""
+		return LimitNote
 	}
 	return LimitPrefix + "until " + until.UTC().Format("15:04Z")
 }
