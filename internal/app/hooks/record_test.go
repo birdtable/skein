@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -14,17 +14,17 @@ import (
 // session skein started; the caller, hook.Run, drops the error (R9), so a
 // failed write never stops an answer (#940).
 func TestRecordReturnsItsWriteErrorAndWritesOnlyForASkeinSession(t *testing.T) {
-	var got []spool.Event
-	d := Deps{Runtime: "rt", Env: Env{Project: "acme", Agent: "builder-2", PID: 4711}, Record: func(_ paths.Dirs, e spool.Event) error { got = append(got, e); return nil }}
+	var got []event.Event
+	d := Deps{Runtime: "rt", Env: Env{Project: "acme", Agent: "builder-2", PID: 4711}, Record: func(_ paths.Dirs, e event.Event) error { got = append(got, e); return nil }}
 	ev := spec.Event{Kind: EvPostToolUse, Session: "s1", Tool: "Bash", ToolUse: "t1", Result: &spec.ToolResult{Bytes: 12, OK: true}}
 	if err := Record(context.Background(), ev, d); err != nil || len(got) != 1 {
 		t.Fatalf("err %v, %d lines", err, len(got))
 	}
-	if l := got[0]; l.Kind != spool.ToolAfter || l.Native != "" || l.Runtime.Name != "rt" || l.Proc == nil || l.Proc.PID != 4711 || l.Data["tool"] != "Bash" || l.Data["ok"] != true {
+	if l := got[0]; l.Kind != event.ToolAfter || l.Native != "" || l.Runtime.Name != "rt" || l.Proc == nil || l.Proc.PID != 4711 || l.Data["tool"] != "Bash" || l.Data["ok"] != true {
 		t.Errorf("%+v", l)
 	}
 	boom := errors.New("disk full")
-	d.Record = func(paths.Dirs, spool.Event) error { return boom }
+	d.Record = func(paths.Dirs, event.Event) error { return boom }
 	if err := Record(context.Background(), ev, d); !errors.Is(err, boom) {
 		t.Errorf("err %v", err)
 	}

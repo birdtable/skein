@@ -21,7 +21,7 @@ var chainClassFull = "'full'"
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "ledger", Kind: Fact, PrimaryKey: []string{"machine", "seq"},
+		Name: "ledger", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"machine", "seq"},
 		Note: "one action skein took or refused, one message, one answer, one brief, one memory write; the ledger's Line",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
@@ -45,7 +45,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "anchors", Kind: Fact, PrimaryKey: []string{"machine", "anchored_at"},
+		Name: "anchors", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"machine", "anchored_at"},
 		Note: "one ledger head published outside, or a gap where none came back (PR-35)",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
@@ -60,7 +60,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "tombstones", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "tombstones", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"id"},
 		Note: "one erasure or redaction, recorded (PR-26, PR-69); empty",
 		Columns: []Column{
 			{Name: "id", Type: Text},

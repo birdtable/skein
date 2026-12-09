@@ -17,8 +17,8 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -58,9 +58,9 @@ func fleetAt(t *testing.T, now time.Time) string {
 	swap(t, &proc.StartOf, func(pid int) (string, error) { return map[int]string{101: "a", 102: "b"}[pid], nil })
 	rows := engineReads{events: []spec.SpoolEvent{
 		// oldest first, as the Engine returns them
-		{ID: "q.guard.decision.3", TS: now.Add(-5 * time.Hour), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: paused"}},
-		{ID: "q.attention.1", TS: now.Add(-40 * time.Minute), Project: "acme", Agent: "shop-lead", Session: "s-lead", Kind: spool.Attention, Src: "hook", Data: map[string]any{"why": "permission"}},
-		{ID: "q.tool.before.1", TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub", Kind: spool.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}},
+		{ID: "q.guard.decision.3", TS: now.Add(-5 * time.Hour), Project: "acme", Agent: "hub", Session: "s-hub", Kind: event.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny", "reason": "skein gate: paused"}},
+		{ID: "q.attention.1", TS: now.Add(-40 * time.Minute), Project: "acme", Agent: "shop-lead", Session: "s-lead", Kind: event.Attention, Src: "hook", Data: map[string]any{"why": "permission"}},
+		{ID: "q.tool.before.1", TS: now.Add(-30 * time.Minute), Project: "acme", Agent: "hub", Session: "s-hub", Kind: event.ToolBefore, Src: "hook", Data: map[string]any{"tool": "Bash", "target": "make e2e"}},
 	}, hooks: []spec.LastHook{{Session: "s-lead", Agent: "shop-lead", Kind: contract.HookAttention, Why: "permission", At: now.Add(-40 * time.Minute)}}}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return rows })
 	return old.Hash

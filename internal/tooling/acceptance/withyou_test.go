@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
@@ -45,9 +45,9 @@ func TestAnAgentsNoteAndParkWaitWhileTheOperatorIsFocusedOnTheBuilder(t *testing
 	client := engineclient.AtSocket(stateOf(env))
 	turn := func(ago time.Duration, head string) {
 		t.Helper()
-		e := spool.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: spool.TurnStart, Src: "hook",
+		e := event.Event{TS: time.Now().Add(-ago), Project: "tidy", Agent: "builder", Kind: event.TurnStart, Src: "hook",
 			Data: map[string]any{"head": head}}
-		e.V, e.ID = spool.Version, spool.NewID(e.TS)
+		e.V, e.ID = event.Version, event.NewID(e.TS)
 		if err := client.PutEvent(ctx, e, nil); err != nil {
 			t.Fatal(err)
 		}

@@ -1,0 +1,9 @@
+spec.EngineSizes
+contract int
+sizes []spec.DatabaseSize
+sizes[].machine string
+sizes[].database string
+sizes[].day time.Time
+sizes[].measuredAt time.Time
+sizes[].bytes int64
+sizes[].unread string omitempty

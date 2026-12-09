@@ -74,40 +74,13 @@ func TestConfigKeepsItsPartsInOneOrder(t *testing.T) {
 	}
 }
 
-// A schema-1 file, as v0.1.10 wrote it, reads by its 12-hex hash: the
-// effective config whole, with no parts and no ids beside it.
-//
-// What it costs when this fails: an upgrade makes every running session's
-// SKEIN_CONFIG unreadable, so config diff and drift say unread for each.
-func TestConfigSchema1StillReads(t *testing.T) {
-	t.Parallel()
-	dir, want := stage(t, "v1-record.json", "0123456789ab")
-	c, err := Stored(dir, "0123456789ab")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if c.Schema != Schema1 || c.ID != "0123456789ab" || c.Parts != nil || c.RosterVersion != "" || c.TemplateVersion != "" {
-		t.Fatalf("read %+v", c)
-	}
-	if !bytes.Equal(c.Effective, bytes.TrimSpace(want)) {
-		t.Fatalf("effective %s", c.Effective)
-	}
-	var e struct {
-		Agent string `json:"agent"`
-		Model string `json:"model"`
-		Hash  string `json:"hash"`
-	}
-	if err := json.Unmarshal(c.Effective, &e); err != nil || e.Agent != "builder-2" || e.Model != "sonnet" || e.Hash != "0123456789ab" {
-		t.Fatalf("effective read as %+v, %v", e, err)
-	}
-}
-
 // A file whose name, schema or contents disagree is refused by name, never
 // read as another kind.
 func TestConfigRefusesWhatDisagrees(t *testing.T) {
 	t.Parallel()
 	v1, _ := stage(t, "v1-record.json", version2)
-	v2, raw := stage(t, "v2-record.json", "0123456789ab")
+	hash, _ := stage(t, "v1-record.json", "0123456789ab")
+	_, raw := stage(t, "v2-record.json", version2)
 	other, _ := stage(t, "v2-record.json", "aaaaaaaaaaaaaaaa")
 	empty := t.TempDir()
 	noParts := bytes.Replace(raw, []byte(`"parts"`), []byte(`"xparts"`), 1)
@@ -115,11 +88,11 @@ func TestConfigRefusesWhatDisagrees(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, tc := range []struct{ name, dir, id, want string }{
-		{"schema 1 under a version", v1, version2, "not named that way"},
-		{"schema 2 under a hash", v2, "0123456789ab", "not named that way"},
+		{"schema 1 under a version", v1, version2, "is schema 1, and this build reads 2"},
+		{"a 12-hex config hash", hash, "0123456789ab", "is not a config version"},
 		{"another version inside", other, "aaaaaaaaaaaaaaaa", "holds version"},
 		{"no parts", empty, version2, "without its parts"},
-		{"not an id", empty, "../started", "neither a config version"},
+		{"not an id", empty, "../started", "is not a config version"},
 	} {
 		if _, err := Stored(tc.dir, tc.id); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want %q", tc.name, err, tc.want)
