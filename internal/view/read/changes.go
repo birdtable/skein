@@ -49,7 +49,7 @@ func (r *Reader) Signatures() (home string, projects map[string]string) {
 				continue
 			}
 			for _, home := range r.cfg.claudeDirs() {
-				ph.Write([]byte(listing(ProjectDir(home, dir), ".jsonl")))
+				ph.Write([]byte(transcriptStamp(ProjectDir(home, dir))))
 			}
 		}
 		sum := hex.EncodeToString(ph.Sum(nil))
@@ -57,6 +57,21 @@ func (r *Reader) Signatures() (home string, projects map[string]string) {
 		h.Write([]byte(sum))
 	}
 	return hex.EncodeToString(h.Sum(nil)), projects
+}
+
+// transcriptStamp is the sessions' transcripts in the runtime's folder dir, each
+// with its size and time, as the wired transcript reader lists them: what
+// changes when a session writes.
+func transcriptStamp(dir string) string {
+	mains, _, err := transcripts([]string{dir})
+	if err != nil {
+		return dir + ":" + err.Error()
+	}
+	out := make([]string, 0, len(mains))
+	for _, f := range mains {
+		out = append(out, fmt.Sprintf("%s:%d:%d", filepath.Base(f.Path), f.Size, f.Mod.UnixNano()))
+	}
+	return fmt.Sprint(out)
 }
 
 // listing is dir's files with suffix, each with its size and time.

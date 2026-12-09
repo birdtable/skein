@@ -23,13 +23,13 @@ name = "hub"
 role = "orchestrator"
 repo = "acme/a"
 worktree = "hub"
-idle_timeout = "never"
 [[agent]]
 name = "e2e"
 role = "builder"
 reports_to = "hub"
 repo = "acme/a"
 worktree = "e2e"
+[defaults]
 idle_timeout = "never"
 `
 	run := func(text string) string {
@@ -45,7 +45,7 @@ idle_timeout = "never"
 		return out
 	}
 	says(t, "check", run(roster), "idle_timeout = never does not keep e2e from being parked for room", "3m0s", "30s")
-	if out := run(roster + "[defaults]\npark_after = \"never\"\n"); strings.Contains(out, "parked for room") {
+	if out := run(roster + "park_after = \"never\"\n"); strings.Contains(out, "parked for room") {
 		t.Errorf("park_after is set, yet check warns:\n%s", out)
 	}
 }

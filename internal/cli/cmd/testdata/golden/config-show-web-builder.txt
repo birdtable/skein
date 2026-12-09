@@ -21,4 +21,4 @@ web-builder  kind builder  config 25f0006d25a4
                    kinds/builder.md                   kind
                    agents/web-builder.md              agent
 
-  unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+  unset, so Claude's own: summary, resume_max, subagent_model, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max

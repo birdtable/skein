@@ -33,6 +33,11 @@ type Deps struct {
 	// Notify is the roster's [notify]: its routes are the only way a
 	// finding reaches a person, and nil routes none.
 	Notify *formation.Notify
+	// Unattended is a phase nobody watches, and Tell the notice kinds its
+	// state still sends a person: any other is held from the operator, and
+	// its lead is told as ever (notice.Round).
+	Unattended bool
+	Tell       []string
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -88,7 +93,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	}
 	var out []Sent
 	var failed []error
-	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices,
+	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
 		Keep: func(n spec.Notice) bool { return kept(n.Ask, findings, now) },
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)
@@ -137,6 +142,11 @@ func ask(f Finding, now time.Time) notice.Ask {
 		kind = formation.NoticeAsk
 	}
 	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now)}
+	if f.Kind == TurnContinue {
+		// the agent's own continue: its text is the prompt, and no person
+		// is routed it
+		a.Text, a.Own = f.Detail, true
+	}
 	if f.Kind == NoteHeld {
 		a.Record = f.Lead != "" || len(f.Senders) > 0
 	} else {
@@ -175,10 +185,14 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 	case notice.ChannelRecord:
 		return nil
 	case formation.ChannelInbox:
-		if n.Step == 0 {
+		from := n.Agent
+		switch {
+		case f.Kind == TurnContinue:
+			from = "skein"
+		case n.Step == 0:
 			text += then(f)
 		}
-		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: n.Agent, Text: text})
+		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
 			return errors.New("no push channel: machine.toml's [notify] names none")

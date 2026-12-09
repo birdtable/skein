@@ -117,7 +117,7 @@ run).
   (`GOLDEN_PKGS`) compare with `SKEIN_GOLDEN` emptied and a `git diff --exit-code` over the golden
   folders fails naming a file that moved; it never writes.
 - `task schema-ddl` writes the record schema's DDL, each dialect, into `schema/ddl/testdata`
-  (`sqlite.sql`, `postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
+  (`postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
   checks it where DuckDB holds no key), and `task goldens` runs it too. `goldens-check` compares them
   (`TestGolden`) and runs the generator's `-check`, which renders in memory, writes nothing and
   fails naming a stale file and its first differing line (#1572).

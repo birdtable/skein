@@ -36,6 +36,33 @@ func TestEngineRestartIsReadOrRefused(t *testing.T) {
 	}
 }
 
+// #4699: [engine] log_keep is how many day files of its log the Engine
+// keeps, a week where unset, and skein check refuses fewer than one.
+//
+// What it costs when this fails: the Engine keeps a count its owner did not
+// set, or none at all.
+func TestEngineLogKeepIsReadOrRefused(t *testing.T) {
+	t.Parallel()
+	for body, want := range map[string]int{
+		"":                              DefaultEngineLogKeep,
+		"[engine]\nlog_keep = 30\n":     30,
+		"[engine]\nrestart = \"off\"\n": DefaultEngineLogKeep,
+	} {
+		c, err := ParseConfig("machine.toml", []byte(body))
+		if err != nil || c.Engine.LogKeepOr() != want {
+			t.Errorf("%q: %d, %v; want %d", body, c.Engine.LogKeepOr(), err, want)
+		}
+	}
+	if DefaultEngineLogKeep != 7 {
+		t.Errorf("the default keeps %d days, and the docs say 7", DefaultEngineLogKeep)
+	}
+	for _, body := range []string{"[engine]\nlog_keep = 0\n", "[engine]\nlog_keep = -2\n"} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), "engine.log_keep") {
+			t.Errorf("%q: %v, want engine.log_keep refused", body, err)
+		}
+	}
+}
+
 // What it costs when this fails: a machine keeps skein job's runs for a time
 // its owner did not set, or keeps none and loses the history a landing's
 // wait is read from.
@@ -54,6 +81,30 @@ func TestJobHistoryDaysAreReadOrRefused(t *testing.T) {
 	if _, err := ParseConfig("machine.toml", []byte("[engine]\njob_history_days = 0\n")); err == nil ||
 		!strings.Contains(err.Error(), "engine.job_history_days is 0, and a job run is kept at least 1 day") {
 		t.Errorf("job_history_days = 0: %v", err)
+	}
+}
+
+// What it costs when this fails: a hung round or door is never ended, or
+// one the owner bounded is ended at the default's time.
+func TestEngineWatchdogBoundsAreReadOrRefused(t *testing.T) {
+	t.Parallel()
+	c, err := ParseConfig("machine.toml", nil)
+	if limit, every := c.Engine.Door(); err != nil || c.Engine.Rounds() != DefaultRoundLimit || limit != DefaultDoorLimit || every != DefaultDoorEvery {
+		t.Errorf("unset: %s, %s, %s, %v; want the defaults", c.Engine.Rounds(), limit, every, err)
+	}
+	c, err = ParseConfig("machine.toml", []byte("[engine]\nround_limit = \"5m\"\ndoor_limit = \"10s\"\ndoor_every = \"20s\"\n"))
+	if limit, every := c.Engine.Door(); err != nil || c.Engine.Rounds() != 5*time.Minute || limit != 10*time.Second || every != 20*time.Second {
+		t.Errorf("set: %s, %s, %s, %v", c.Engine.Rounds(), limit, every, err)
+	}
+	for body, want := range map[string]string{
+		"[engine]\nround_limit = \"59s\"\n":    `engine.round_limit "59s" is not a time in whole seconds of 1m0s or more`,
+		"[engine]\ndoor_limit = \"4s\"\n":      `engine.door_limit "4s" is not a time in whole seconds of 5s or more`,
+		"[engine]\ndoor_every = \"10500ms\"\n": `engine.door_every "10500ms" is not a time`,
+		"[engine]\nround_limit = \"soon\"\n":   `engine.round_limit "soon" is not a time`,
+	} {
+		if _, err := ParseConfig("machine.toml", []byte(body)); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("%q: %v, want %q", body, err, want)
+		}
 	}
 }
 

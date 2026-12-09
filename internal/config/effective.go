@@ -69,6 +69,10 @@ type Effective struct {
 	// of the hash, so an agent that never set it keeps its config's hash;
 	// empty turns every known one off.
 	PluginsEnabled []string `json:"pluginsEnabled,omitzero"`
+	// SkillsEnabled is skills_enabled: the config home's skills the session
+	// lists, every other one written off. nil is unset and left out of the
+	// hash; empty turns every one off.
+	SkillsEnabled []string `json:"skillsEnabled,omitzero"`
 	// ClaudeAISkills is claude_ai_skills: false turns off the skills the
 	// account syncs for the session; nil is unset, the runtime's own, and
 	// left out of the hash, so an agent that never set it keeps its
@@ -287,6 +291,9 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	if l, ok := got[keyPluginsEnabled].([]string); ok {
 		e.PluginsEnabled = l
 	}
+	if l, ok := got[keySkillsEnabled].([]string); ok {
+		e.SkillsEnabled = l
+	}
 	e.Start = str(keyStart)
 	if a, ok := t.Formation.Agent(agent); ok && t.rosterStart[agent] {
 		e.Start = a.Start
@@ -392,11 +399,8 @@ func (t *Tree) instructions(e *Effective) {
 		add(Project, ProjectMD, t.projectMD)
 	}
 	if k := t.kinds[e.Kind]; k != nil {
-		switch {
-		case k.md != "":
+		if k.md != "" {
 			add(Kind, k.md, filepath.Join(t.dir, k.md))
-		case k.card != "":
-			add(Kind, k.card, filepath.Join(t.dir, k.card))
 		}
 	}
 	if e.Agent == "" {
@@ -530,11 +534,11 @@ func (t *Tree) Declared() []string {
 }
 
 // HasKindFile is whether the project declares kind itself, in a
-// kinds/<kind>.toml or an [[kind]] block, rather than leaving it to a
+// kinds/<kind>.toml, rather than leaving it to a
 // starter or to nothing.
 func (t *Tree) HasKindFile(kind string) bool {
 	k := t.kinds[kind]
-	return k != nil && !k.builtin && (k.legacy || k.layer != nil)
+	return k != nil && !k.builtin && k.layer != nil
 }
 
 // AccountDialogOr is e's account_dialog, DefaultAccountDialog where no level

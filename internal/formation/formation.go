@@ -115,7 +115,7 @@ type Formation struct {
 	// not read blocks a park: "" for DefaultStandDownUnread, "never" for
 	// no limit.
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
-	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
+	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
 	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
 	// TrustFolders is whether a start marks the folders skein hands the
@@ -132,6 +132,8 @@ type Formation struct {
 	Sweep *Sweep `toml:"sweep"`
 	// Notify is [notify]: who is told what, by which channel and when.
 	Notify *Notify `toml:"notify"`
+	// Brief is [brief]: how a start's context is estimated (brief.go).
+	Brief *Brief `toml:"brief"`
 	// Lanes are [lanes]: the groups of agents that may message each other
 	// across teams (G-522). facts/roster/read checks each lane against the
 	// roster; send reads them there.
@@ -180,6 +182,9 @@ type Formation struct {
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
+	// filed are the kinds kinds/ beside the file declares, which the
+	// checks read before Parse adds them to Kinds.
+	filed []Kind
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
@@ -251,6 +256,9 @@ type PhaseRules struct {
 	Unattended bool `toml:"unattended"`
 	// Ask are the agents, by name or kind, that may still ask a person.
 	Ask []string `toml:"ask"`
+	// Tell is the notice kinds a person is still sent while unattended:
+	// [states.<name>] tell, which only [states] sets.
+	Tell []string `toml:"-"`
 	// Rollout false forbids rollout restarts in this phase; nil allows them.
 	Rollout *bool `toml:"rollout"`
 }
@@ -486,6 +494,9 @@ type Kind struct {
 	Max      int    `toml:"max"`
 	TTL      string `toml:"ttl"`
 	Worktree bool   `toml:"worktree"`
+	// filed is a kind kinds/ declares: its file's keys are config's to
+	// check, where an unset max or ttl is no limit, not a fault.
+	filed bool
 }
 
 // Load reads and checks the formation file at path, with machine.toml's
@@ -593,12 +604,17 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
+	f.filed = f.fileKinds()
 	if row, ok := f.removed("verdicts"); ok {
 		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
 	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
+	// A kind's file and an agent's own are where their settings live
+	// (v0.4.0): every reader of the roster sees them as it saw the blocks.
+	f.Kinds = append(f.Kinds, f.filed...)
+	f.agentFiles()
 	return f, nil
 }
 
@@ -754,6 +770,9 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
 	}
+	if f.Brief != nil && (f.Brief.CharsPerToken < 0 || f.Brief.CharsPerToken > MaxCharsPerToken) {
+		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
+	}
 	f.checkSend(bad)
 	f.checkSweep(bad)
 	if f.Cap < 1 {
@@ -868,6 +887,9 @@ func (f *Formation) checkKinds(byName map[string]*Agent) []error {
 			bad(at, "kind %s has the name of another kind or agent", k.Name)
 		}
 		kinds[k.Name] = true
+		if k.filed {
+			continue
+		}
 		if err := f.checkRuntime(k.Runtime, k.Context); err != "" {
 			bad(at, "kind %s: %s", k.Name, err)
 		}
@@ -1054,7 +1076,7 @@ const DefaultHeldNoteTTL = 12 * time.Hour
 // hook reads nothing at all.
 const DefaultStandDownUnread = 10 * time.Minute
 
-// DefaultRunsWarnPerHour is the lines an hour of runs.jsonl at which doctor
+// DefaultRunsWarnPerHour is the lines an hour of the ledger at which doctor
 // calls it a loop and not a fleet: ten a minute, ten times what a quiet watch
 // writes at its floor (#417).
 const DefaultRunsWarnPerHour = 600
@@ -1073,7 +1095,7 @@ func (f *Formation) Trusts() bool {
 	return *f.TrustFolders
 }
 
-// RunsWarnLimit is the lines an hour of runs.jsonl that doctor warns above.
+// RunsWarnLimit is the lines an hour of the ledger that doctor warns above.
 func (f *Formation) RunsWarnLimit() int {
 	if f.RunsWarnPerHour > 0 {
 		return f.RunsWarnPerHour
@@ -1479,4 +1501,17 @@ func (f *Formation) under(a Agent, lead string) bool {
 		a = p
 	}
 	return false
+}
+
+// ownKeys is the keys of the TOML file at path, none where it can't be read.
+func ownKeys(path string) map[string]any {
+	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	if err != nil {
+		return nil
+	}
+	m := map[string]any{}
+	if toml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
 }

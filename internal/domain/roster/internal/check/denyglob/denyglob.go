@@ -1,7 +1,9 @@
 // Package denyglob is check's word on a roster's plain Bash deny that puts a
 // flag between wildcards, Bash(git commit *--no-verify*) (G-599, #559). Such
-// a deny stays the runtime's glob, which reads the whole command, so a commit
-// message that only names the flag is refused as the flag is. A [rules]
+// a deny stays the runtime's glob, which reads the whole command line, so a
+// commit message that only names the flag is refused as the flag is, and so
+// is a commit chained to a command that takes a flag of the same letter:
+// git commit * -n * refuses git commit --no-edit; sysctl -n. A [rules]
 // entry is matched by skein's gate on the parsed argv, one pattern word to
 // one argv word, so it matches the flag itself: check warns, naming the
 // glob, and writes it again as a [rules] table to paste in its place.
@@ -32,7 +34,7 @@ type Finding struct {
 }
 
 // Text is what check says of the glob.
-const Text = "this glob reads the commit message too; a [rules] entry matches the flag itself"
+const Text = "this glob reads the whole command line, a commit message and the commands chained after it; a [rules] entry matches the flag itself, on each command"
 
 func (f Finding) String() string {
 	return fmt.Sprintf("%s:%d: warning: %s: %s:\n%s", f.File, f.Line, f.Pattern, Text, f.Suggestion)

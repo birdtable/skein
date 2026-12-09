@@ -33,7 +33,7 @@ type Bound struct {
 
 // A Seen is the reading of one roster agent's state.
 type Seen struct {
-	Name, State, Why                         string
+	Name, State, Why, Note                   string
 	Adopted, Several, BoundRuns, AdoptedDown bool
 	IdleSince                                time.Time
 }
@@ -240,6 +240,7 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 		o.BoundRuns = a.BoundRuns
 		o.AdoptedDown = a.AdoptedDown
 		o.IdleSince = a.IdleSince
+		o.Limited = strings.HasPrefix(a.Note, contract.LimitPrefix)
 		if s, err := h.StandDown(a.Name); err == nil {
 			c.StandingDown(&o, s)
 		}

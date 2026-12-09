@@ -75,7 +75,7 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	b.Reset()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
 	hookIn = strings.NewReader(`{}`)
-	if code := Hook("claude", "SessionStart", ""); code != 0 || strings.Contains(b.String(), "additionalContext") || !strings.Contains(b.String(), "inbox.jsonl") {
+	if code := Hook("claude", "SessionStart", ""); code != 0 || strings.Contains(b.String(), "additionalContext") || !strings.Contains(b.String(), "builder-2/wake") {
 		t.Errorf("no registry: exit %d:\n%s", code, b.String())
 	}
 }

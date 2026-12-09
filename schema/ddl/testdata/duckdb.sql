@@ -208,6 +208,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   ledger_machine VARCHAR,
   ledger_seq BIGINT,
   disputed BOOLEAN DEFAULT false NOT NULL,
+  digest VARCHAR,
+  opinion VARCHAR,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -513,7 +515,7 @@ CREATE TABLE IF NOT EXISTS notices (
   kind VARCHAR NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
   agent VARCHAR NOT NULL,
   line VARCHAR NOT NULL,
-  state VARCHAR NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  state VARCHAR NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'cut', 'closed')),
   due_at TIMESTAMPTZ NOT NULL,
   sent_at TIMESTAMPTZ,
   closed_at TIMESTAMPTZ,
