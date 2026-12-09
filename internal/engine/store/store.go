@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/duckdb/duckdb-go/v2"
 
@@ -122,8 +123,30 @@ func Open(ctx context.Context, path string) (*Store, error) {
 	return &Store{db: db}, nil
 }
 
-// Close closes the database.
-func (s *Store) Close() error { return s.db.Close() }
+// Close closes the database, once no read holds it (closeOnce).
+func (s *Store) Close() error { return closeOnce(s.db) }
+
+// closeOnce closes db and returns once no read holds it, or says one still
+// does after closeWait. The driver opens a path through DuckDB's cache of
+// open databases, and a read in flight keeps the closed one open: the next
+// open of its path, a restore's, would get the database that was there
+// before, not the file now in its place.
+func closeOnce(db *sql.DB) error {
+	err := db.Close()
+	for by := time.Now().Add(closeWait); db.Stats().OpenConnections > 0; {
+		if time.Now().After(by) {
+			return errors.Join(err, fmt.Errorf("a read still holds the database %s after its close", closeWait))
+		}
+		time.Sleep(closePoll)
+	}
+	return err
+}
+
+// How long Close waits for the reads in flight, and how often it looks.
+const (
+	closeWait = 30 * time.Second
+	closePoll = 5 * time.Millisecond
+)
 
 // connect opens the database at path under offline, "" one in memory,
 // which may read and write no file. The configuration is the database's, not
