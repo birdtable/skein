@@ -100,10 +100,9 @@ func TestEveryRouteIsItsGoldenFileThroughTheRecord(t *testing.T) {
 	for _, start := range []string{"cold", "from the record"} { //nolint:paralleltest // serial: the second start reads what the first wrote
 		t.Run(start, func(t *testing.T) {
 			c := cfg
-			c.Owners = read.NewSessionOwners()
-			f := factfeed.New(t.Context(), factfeed.Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Resolve: c.Owners.Resolve, Machine: "box",
+			f := factfeed.New(t.Context(), factfeed.Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Resolve: func(string) (string, string, bool) { return "acme", "hub", true }, Machine: "box",
 				Read: spec.FactRead{Format: transcript.Reader{}.CheckpointVersion(), Steps: transcript.Reader{}.MaxSteps(), Messages: transcript.Reader{}.MaxMessages()}})
-			c.Store, c.Sweep = f, f.Sweep
+			c.Store = f
 			goldens(t, Server(Options{Reader: read.New(c), Version: "v0.1.0", Poll: 10 * time.Millisecond, Ping: 15 * time.Millisecond}))
 			if err := f.Close(t.Context()); err != nil {
 				t.Errorf("the record: %v", err)

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/factfeed"
 	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -30,11 +29,7 @@ func (downRows) PutFacts(context.Context, string, []spec.FactNote, []spec.FactSw
 // runs none, shows no agent's context, turn or model.
 func TestADownEngineHoldsNothingAndTheTranscriptIsReadWhole(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
-	cfg.Owners = read.NewSessionOwners()
-	f := factfeed.New(t.Context(), factfeed.Options{Rows: downRows{}, Fleets: func() []string { return []string{"acme"} },
-		Resolve: cfg.Owners.Resolve, Machine: "box", Warn: func(error) {}})
-	t.Cleanup(func() { _ = f.Close(context.Background()) }) // the engine is down: the close's put fails, as the test means
-	cfg.Store, cfg.Sweep, cfg.ReadBudget = f, f.Sweep, 20*time.Second
+	cfg.Store, cfg.ReadBudget = read.NewHeldStore(downRows{}, []string{"acme"}, "box", spec.FactRead{}), 20*time.Second
 	r := read.New(cfg)
 	defer r.Close()
 	s, err := r.Snapshot(bg, "acme", time.Time{})

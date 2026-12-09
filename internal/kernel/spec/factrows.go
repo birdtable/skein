@@ -50,15 +50,21 @@ type FactRound struct {
 	Refused []FactRefused
 }
 
-// FactRows is a fleet's record as the feeders of its files write it.
-// FactsHeld is where the record stopped reading a file, the parser's state
-// there and what its rows hold before it, as read says, false when it holds
-// no state to go on from. PutFacts writes the notes and the sweeps in one transaction:
+// A FactHolder is a fleet's record as a reader of its files goes on from
+// it: FactsHeld is where the record stopped reading a file, the parser's
+// state there and what its rows hold before it, as read says, false when it
+// holds no state to go on from. It writes nothing.
+type FactHolder interface { //nolint:iface // a port: engine/store fills it and the view calls it, outside spec
+	FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read FactRead) (transcriptfact.Held, bool, error)
+}
+
+// FactRows is a fleet's record as the feeders of its files write it, and
+// as FactHolder holds it. PutFacts writes the notes and the sweeps in one transaction:
 // each note moves its file from where the record holds it, so the same
 // notes put again change nothing, and a note from past there is refused;
 // a sweep marks each source it finds gone and drops its checkpoint, never a
 // fact.
 type FactRows interface { //nolint:iface // a port: engine/store fills it and app/factfeed calls it, outside spec
-	FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read FactRead) (transcriptfact.Held, bool, error)
+	FactHolder
 	PutFacts(ctx context.Context, project string, notes []FactNote, sweeps []FactSweep) (FactRound, error)
 }
