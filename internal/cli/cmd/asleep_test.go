@@ -109,7 +109,7 @@ func asleepHold(t *testing.T) (plan.Stop, bool) {
 // as skein; and a person's own stop still records the command they ran.
 //
 // What it costs when this fails: stopped.json says the operator held an
-// agent the watch put to sleep at 3 a.m., and its lead asks a person who did
+// agent the Engine put to sleep at 3 a.m., and its lead asks a person who did
 // nothing whether it was a hold or a restart.
 func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment
 	p := newAsleepProject(t)

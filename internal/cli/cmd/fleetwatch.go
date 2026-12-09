@@ -22,7 +22,7 @@ import (
 // each trigger, until ctx ends. The Engine runs one worker for a fleet, and
 // ends them all when skein is replaced, to run them again from the new one.
 func watchFleet(ctx context.Context, fl *crew) int {
-	fl.Watching = true
+	fl.Watching, fl.By = true, plan.BySkein
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	holds, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
@@ -50,7 +50,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
-			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster)
+			applied, line, unread := rosterCurrent(ctx, fl.Dirs, fl.Roster, fl.By)
 			mark := plan.MarkNow(book, holds)
 			fl = reread(fl)
 			p, code := planFor(ctx, fl)
@@ -61,7 +61,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 				fl = reread(fl)
 				p, code = planFor(ctx, fl)
 			}
-			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: caller()}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+			_ = ledger.Append(fl.Dirs, ledger.Line{Project: fl.Roster.Project, Action: ledger.Watch, Reason: why, By: fl.By}) //nolint:errcheck,contextcheck // a lost line is lost; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 			if applied != "" {
 				con.Change("%s", applied)
 			}
@@ -127,6 +127,6 @@ func reread(fl *crew) *crew {
 		ui.Warn("%s now names project %s, not %s: the watch keeps the roster it last read", fl.Roster.Path(), nfl.Roster.Project, fl.Roster.Project)
 		return fl
 	}
-	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows
+	nfl.Watching, nfl.Taken, nfl.PastLimit, nfl.Account, nfl.Rows, nfl.By = fl.Watching, fl.Taken, fl.PastLimit, fl.Account, fl.Rows, fl.By
 	return nfl
 }
