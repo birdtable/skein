@@ -417,11 +417,25 @@ func quietEnd(span string, now time.Time) (time.Time, bool) {
 // its own. A failed send is tried again after a wait that doubles.
 func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 	sent := 0
-	var errs []error
+	errs := r.markCut(ctx, rows)
 	at := map[noticeKey]int{}
 	for i, n := range rows {
 		at[keyOf(n)] = i
 	}
+	for _, b := range r.batches(rows) {
+		ok, berrs := r.sendBatch(ctx, b, rows, at)
+		errs = append(errs, berrs...)
+		if ok {
+			sent++
+		}
+	}
+	return sent, errs
+}
+
+// markCut puts each row that waits while the phase is unattended into cut,
+// and each cut row that no longer waits back to held, in rows and the store.
+func (r Round) markCut(ctx context.Context, rows []spec.Notice) []error {
+	var errs []error
 	for i, n := range rows {
 		state := n.State
 		switch {
@@ -440,34 +454,38 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 		}
 		rows[i] = n
 	}
-	for _, b := range r.batches(rows) {
-		text, err := r.text(b)
-		if err == nil {
-			err = r.Send(ctx, b, text)
-		}
-		for _, n := range b {
-			n.Attempts, n.Tried = n.Attempts+1, r.Now
-			if err != nil {
-				n.State, n.Err, n.Due = spec.NoticeFailed, err.Error(), r.Now.Add(time.Minute<<min(n.Attempts-1, 6))
-				if n.Failing.IsZero() {
-					n.Failing = r.Now
-				}
-			} else {
-				n.State, n.Err, n.Sent, n.Failing = spec.NoticeSent, "", r.Now, time.Time{}
-			}
-			if perr := r.Store.PutNotice(ctx, n); perr != nil {
-				errs = append(errs, perr)
-				continue
-			}
-			rows[at[keyOf(n)]] = n
-		}
+	return errs
+}
+
+// sendBatch sends b as one message and keeps each of its rows, sent or
+// failed, in the store and in rows at its index. A failed send is tried
+// again after a wait that doubles.
+func (r Round) sendBatch(ctx context.Context, b, rows []spec.Notice, at map[noticeKey]int) (bool, []error) {
+	var errs []error
+	text, err := r.text(b)
+	if err == nil {
+		err = r.Send(ctx, b, text)
+	}
+	for _, n := range b {
+		n.Attempts, n.Tried = n.Attempts+1, r.Now
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s to %s through %s: %w", b[0].Ask, b[0].To, b[0].Channel, err))
+			n.State, n.Err, n.Due = spec.NoticeFailed, err.Error(), r.Now.Add(time.Minute<<min(n.Attempts-1, 6))
+			if n.Failing.IsZero() {
+				n.Failing = r.Now
+			}
+		} else {
+			n.State, n.Err, n.Sent, n.Failing = spec.NoticeSent, "", r.Now, time.Time{}
+		}
+		if perr := r.Store.PutNotice(ctx, n); perr != nil {
+			errs = append(errs, perr)
 			continue
 		}
-		sent++
+		rows[at[keyOf(n)]] = n
 	}
-	return sent, errs
+	if err != nil {
+		return false, append(errs, fmt.Errorf("%s to %s through %s: %w", b[0].Ask, b[0].To, b[0].Channel, err))
+	}
+	return true, errs
 }
 
 // batches are the rows whose time has come, as sends: each row but a
