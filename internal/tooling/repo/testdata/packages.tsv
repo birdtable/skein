@@ -252,6 +252,7 @@ internal/tooling/screens	tooling
 internal/tooling/standin	tooling
 internal/tooling/standin/claude	tooling
 internal/tooling/standin/program	tooling
+internal/tooling/stress	tooling
 internal/tooling/testsel	tooling
 internal/view	HOST-12
 internal/view/read	ORCH-7

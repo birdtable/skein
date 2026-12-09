@@ -1261,6 +1261,14 @@ tasks:
       - >-
         {{.HEAVYJOB}}go test -run {{shellQuote (print "^" .TEST "$")}} -count={{default "200" .COUNT}} -failfast
         {{if .RACE}}-race{{end}} {{shellQuote .PKG}}
+  stress:
+    desc: One test run COUNT (10) times with every core loaded, counted, never stopped at the first red; TEST=<TestName> PKG=<./internal/package/>, RACE=1, FORCE=1 past a load above 8 (by hand)
+    requires: {vars: [TEST, PKG]}
+    vars: *page
+    cmds:
+      - >-
+        {{.HEAVYJOB}}go run ./internal/tooling/stress -test {{shellQuote .TEST}} -pkg {{shellQuote .PKG}}
+        -count {{default "10" .COUNT}} {{if .RACE}}-race{{end}} {{if .FORCE}}-force{{end}}
   parity-quick:
     desc: Two sizes of the parity, light, for iterating; never enough to merge (needs build)
     deps: [build]

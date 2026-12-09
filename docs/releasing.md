@@ -188,6 +188,17 @@ is not a task of the Taskfile (`TestTheLongRunsAreTargets`).
   `task flake-hunt TEST=TestName PKG=./internal/<package>/`, 200 runs unless `COUNT` says.
   Run it when a test is red once and green on a retake, before the flake is called the
   machine's. `RACE=1` hunts a race.
+- **A stress run**, one test run under load and counted:
+  `task stress TEST=TestName PKG=./internal/<package>/`, 10 runs unless `COUNT` says, `RACE=1`
+  for the race detector. One busy process a core runs beside the test, and the last lines say
+  `stress TEST PKG: pass N, fail M of COUNT, load <min>-<max>` and each distinct failure message
+  once with how many runs hit it. No run stops the others: a fix is shown by 0 failures of
+  10, not by one green run. Exit 1 is a failure; exit 4 is a run that could not be read (no
+  such test, a build that failed, a run cut short), which is never a pass and wins over 1.
+  It reads the load first and refuses above 8 unless `FORCE=1`; the total time (2h) and the
+  loader's duty are flags of the program, never scaled by load. On the Mac it takes the
+  `heavy-test` slot. `stress.yml`, started by hand, runs it on a hosted Mac and puts the line in
+  the job summary.
 
 ## What a release holds
 

@@ -1,0 +1,91 @@
+# One test, run under load and counted, by hand: pick the test, its package, how many runs, the
+# Mac and the race detector. The job summary holds the counts line. Inputs reach a step through
+# its environment alone, never spliced into a script, and each is checked before the checkout. It
+# holds no secret and its token reads the contents alone.
+name: stress
+
+on:
+  workflow_dispatch:
+    inputs:
+      test:
+        description: the test, by its whole name (TestX)
+        type: string
+        required: true
+      package:
+        description: its package, such as ./internal/jobs
+        type: string
+        required: true
+      count:
+        description: how many times to run it, from 1 to 1000
+        type: string
+        default: '10'
+      os:
+        description: the Mac
+        type: choice
+        options: [macos-latest, macos-26-intel]
+        default: macos-latest
+      race:
+        description: under the race detector
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+# A run on main or a tag is never cancelled.
+concurrency:
+  group: stress-${{ github.ref }}-${{ inputs.package }}-${{ inputs.test }}-${{ inputs.os }}-${{ inputs.race }}-${{ inputs.count }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' && !startsWith(github.ref, 'refs/tags/') && !startsWith(github.head_ref, 'drain-') }}
+
+env:
+  GOFLAGS: -mod=mod
+  GOPROXY: https://proxy.golang.org
+  SKEIN_TEST: all
+  TEST: ${{ inputs.test }}
+  PKG: ${{ inputs.package }}
+  COUNT: ${{ inputs.count }}
+  RACE: ${{ inputs.race }}
+
+jobs:
+  stress:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        os: ${{ fromJSON(format('["{0}"]', inputs.os)) }}
+    timeout-minutes: 180
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - name: the inputs
+        run: |
+          refuse() { echo "::error::$1"; exit 1; }
+          [[ $TEST =~ ^Test[A-Za-z0-9_]*$ ]] || refuse "test: not a test's whole name"
+          [[ $PKG =~ ^\./[A-Za-z0-9_./-]+$ && $PKG != *..* ]] || refuse "package: not a package under ./"
+          [[ $COUNT =~ ^[1-9][0-9]{0,3}$ ]] && [ "$COUNT" -le 1000 ] || refuse "count: not a whole number from 1 to 1000"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+      - uses: ./.github/actions/go-cache
+      - name: module cache
+        run: go mod tidy -diff
+      - name: stress
+        run: |
+          race=()
+          if [ "$RACE" = true ]; then race=(-race); fi
+          rc=0
+          # a hosted runner is the machine's alone: FORCE past the load limit
+          go run ./internal/tooling/stress -force -test "$TEST" -pkg "$PKG" -count "$COUNT" ${race[@]+"${race[@]}"} > stress.log 2>&1 || rc=$?
+          cat stress.log
+          {
+            echo '```'
+            cat stress.log
+            echo '```'
+            echo "exit $rc"
+          } >> "$GITHUB_STEP_SUMMARY"
+          exit "$rc"
