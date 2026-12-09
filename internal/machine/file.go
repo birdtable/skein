@@ -292,7 +292,8 @@ type Disk struct {
 	PruneEvery string `toml:"prune_every"`
 	// PruneFloorEvery is how often it prunes again while the disk is below
 	// available, where a start or a job waits; unset is
-	// DefaultPruneFloorEvery.
+	// DefaultPruneFloorEvery. A start or a job that begins to wait there has
+	// it prune in that round, whatever this says.
 	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
