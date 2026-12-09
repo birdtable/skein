@@ -199,6 +199,7 @@ func TestTheTrustDialogIsListedOnceUnderNeedsYou(t *testing.T) {
 // What it costs when this fails: a failed proof sent from a session whose
 // transcript went is silently missing from the report.
 func TestUnreadSessionNamed(t *testing.T) {
+	t.Parallel()
 	in := night(t)
 	in.Agents = append(in.Agents, Agent{Name: "e2e-2", Kind: "e2e", Parent: "shop-lead", State: contract.Idle})
 	in.Spans["e2e-2"] = spec.ReportAgent{Agent: "e2e-2", Sessions: []spec.ReportSession{

@@ -40,6 +40,7 @@ func spanOf(f *spec.TranscriptFile, id string) spec.ReportAgent {
 // agent is bound to now, 1.4 M tokens against 204 M measured (B-606), and
 // the verdicts its earlier sessions sent are gone.
 func TestRestartedAgentSumsAllSessions(t *testing.T) {
+	t.Parallel()
 	in := Inputs{Project: "acme", Since: since, Now: now,
 		Agents: []Agent{{Name: "builder-2", Kind: "builder", State: contract.Idle}, {Name: "hub", Kind: "lead", State: contract.Idle}},
 		Spans: map[string]spec.ReportAgent{
@@ -78,6 +79,7 @@ func TestRestartedAgentSumsAllSessions(t *testing.T) {
 // What it costs when this fails: wake_window's saving is not measured
 // (G-534), or a held note counted as its own wake reads as none saved.
 func TestTheReportCountsNotesPerWake(t *testing.T) {
+	t.Parallel()
 	in := Inputs{Project: "acme", Since: since, Now: now,
 		Agents: []Agent{{Name: "builder-2", Kind: "builder", State: contract.Idle}, {Name: "hub", Kind: "lead", State: contract.Idle}},
 		Spans: map[string]spec.ReportAgent{

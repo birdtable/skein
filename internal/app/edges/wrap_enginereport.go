@@ -21,6 +21,8 @@ type engineReportEdge struct {
 }
 
 // Report is spec.EngineReport's Report, recorded.
+//
+//nolint:dupl // one recorded call a method, as every edge here
 func (w engineReportEdge) Report(ctx context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
 	var out []spec.ReportAgent
 	err := w.r.CallContext(ctx, w.adapter, "report", q.Project, func() (Sent, error) {
