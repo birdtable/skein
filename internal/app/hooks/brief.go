@@ -49,7 +49,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 		return brief.Input{}, false
 	}
 	in := brief.Input{Agent: a.Name, Kind: a.Role, Team: a.Team, Summary: e.Summary, Card: a.Card,
-		Chain: chain(f, a), Inbound: e.Inbound, MessageMax: e.MessageLimit(), AddDirs: e.AddDirs, MayAsk: true,
+		Chain: chain(f, a), Inbound: e.Inbound, MessageMax: e.MessageLimit(), MessageWindow: e.MessageSpan(), MessageCeiling: e.MessageStop(), AddDirs: e.AddDirs, MayAsk: true,
 		NoPerson: f.Notify.TellsNoPerson()}
 	// The folders as the launch passed them to --add-dir; as written when
 	// home can't be read, which the launch then refused.
