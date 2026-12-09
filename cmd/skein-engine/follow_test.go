@@ -13,8 +13,9 @@ import (
 	"github.com/birdtable/go-testkit"
 	"github.com/birdtable/go-testkit/fake"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
+	appengine "github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -79,9 +80,9 @@ func (l *lines) untilCount(t *testing.T, what, part string, n int) {
 // A running skein-engine follows its list: a fleet put on it while it
 // runs is owned and its worker starts, and runs; taken off, it is let go
 // and its worker is ended, and does not start again by the time a fleet
-// put on the list after it has its worker started. The list is what up --apply --watch and down
-// write, so this is the Engine taking a fleet and giving one back with no
-// restart.
+// put on the list after it has its worker started. The list is handed and
+// taken through the Engine's door, as up --apply --watch and down do, so
+// this is the Engine taking a fleet and giving one back with no restart.
 //
 // What it costs when this fails: up hands a fleet to the Engine and its
 // watch never runs until the next login, or down takes one off and its
@@ -108,10 +109,10 @@ func TestARunningEngineFollowsItsList(t *testing.T) {
 	hand("tidy") // owned at a later reading of the list than acme's let-go
 	said.until(t, "a second fleet put on the list", "tidy's worker starts")
 	out := said.String()
-	if !strings.Contains(out, "acme is on the list of fleets this engine owns, so it owns it") || strings.Contains(out, "acme's worker ended") {
+	if strings.Contains(out, "acme's worker ended") {
 		t.Errorf("a fleet put on the list is not owned, or its worker did not run until it was ended:\n%s", out)
 	}
-	if !strings.Contains(out, "acme is off the list of fleets this engine owns, or listed anew, so it is let go") || strings.Count(out, "acme's worker starts") != 1 {
+	if !strings.Contains(out, "acme is off the list, or listed anew: its worker ends") || strings.Count(out, "acme's worker starts") != 1 {
 		t.Errorf("a fleet taken off the list is not let go, or its worker runs again:\n%s", out)
 	}
 }
@@ -165,7 +166,7 @@ func following(t *testing.T) (*lines, spec.FleetList, string, context.Context) {
 	}
 	said := newLines()
 	go said.read(s)
-	return said, worker.At(filepath.Join(home, "s", "skein")), home, ctx
+	return said, appengine.DoorList(engineclient.AtSocket(filepath.Join(home, "s", "skein"))), home, ctx
 }
 
 // standInName is the stand-in's name: skein, as beside names it, with no

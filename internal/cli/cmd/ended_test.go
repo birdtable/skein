@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // An agent no live session record speaks for is read from the ledger:
@@ -33,7 +32,7 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 	}
 	f := tr.Formation
 	got := func() map[string]string {
-		r := statusRead{dirs: envDirs(t)}.report(f, nil)
+		r := statusRead{dirs: envDirs(t)}.report(t.Context(), f, nil)
 		out := map[string]string{}
 		for _, a := range r.Agents {
 			out[a.Name] = a.State
@@ -55,12 +54,8 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 	if s := got(); s["builder"] != string(contract.StoppedUnexpectedly) {
 		t.Errorf("an adopted builder: %v", s)
 	}
-	// The plan resumes hub's conversation: its minted id is in launch.json.
-	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein", "acme", "agents", "hub")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(dir, "launch.json"), []byte(`{"session":"11111111-1111-4111-8111-111111111111","at":"2026-10-21T00:00:00Z"}`), 0o600); err != nil {
+	// The plan resumes hub's conversation: its minted id is its launch row.
+	if err := writeLaunched(envDirs(t), "acme", "hub", "11111111-1111-4111-8111-111111111111"); err != nil {
 		t.Fatal(err)
 	}
 	// and its transcript is there: a resume needs one.
@@ -89,14 +84,11 @@ func TestStatusSaysAStoppedAgentIsHeldByYou(t *testing.T) {
 	}
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.HoldStopped(path, []string{"builder"}, "stop", time.Now()); err != nil {
-		t.Fatal(err)
-	}
-	for _, a := range (statusRead{dirs: envDirs(t)}).report(tr.Formation, nil).Agents {
+	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
 		if want := map[string]contract.State{"hub": contract.NotStarted, "builder": contract.Held}[a.Name]; a.State != string(want) {
 			t.Errorf("%s: %s, not %s", a.Name, a.State, want)
 		}
@@ -128,7 +120,7 @@ func TestAnAgentAtTheTrustDialogWaitsOnYou(t *testing.T) {
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
 	got := map[string]AgentStatus{}
-	for _, a := range (statusRead{dirs: envDirs(t)}).report(tr.Formation, nil).Agents {
+	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
 		got[a.Name] = a
 	}
 	if h := got["hub"]; h.State != string(contract.WaitingOnYou) || h.Note != "trust this folder: /box/acme/repos/shop" {
@@ -297,11 +289,8 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 4), ", reports_to = \"hub\"", "", 1))
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := plan.HoldStopped(path, []string{"hub", "builder"}, "stop", time.Now()); err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"hub", "builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

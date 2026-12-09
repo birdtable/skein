@@ -299,7 +299,7 @@ func setupCmd() *cobra.Command {
 		SuggestFor: []string{"install"}, // the scaffold's name for it
 		Short:      "Make this machine ready for the roster: the plugin, persistence, and the clones, trust and worktrees to type",
 		Long: names.Expand(`After a person has signed in to everything, writes skein's plugin, registers
-the project in projects.toml. It starts nothing: skein {up} does, and on macOS
+the project in the machine's registry. It starts nothing: skein {up} does, and on macOS
 skein {up} --apply --watch loads the launchd agent that brings the watch back
 at login (Linux has none: G-220). skein signs nobody in (R6) and never
 writes ~/.claude.json. It writes skein's plugin, and prints every other step
@@ -390,7 +390,7 @@ func projectsCmd() *cobra.Command {
 	c := &cobra.Command{
 		Use:   names.Projects,
 		Short: "The projects skein knows: list them, add one, forget one",
-		Long: names.Expand(`Lists every project in projects.toml with the roster it names, and marks each whose
+		Long: names.Expand(`Lists every project in the machine's registry with the roster it names, and marks each whose
 skein.toml is missing, unreadable or renamed. add registers a roster under the
 name it holds, and forget drops a project from the list; neither touches the
 roster, its state or its spool, and both say what they would do until --apply.
@@ -418,7 +418,7 @@ Run a command on one from anywhere with --project <name> or SKEIN_PROJECT.
 	c.AddCommand(withApply(&cobra.Command{
 		Use:   "forget <name>",
 		Short: "Drop a project from the list, leaving its roster and state",
-		Long: names.Expand(`Removes the entry in projects.toml and nothing else: the roster, the state folder and the spool stay. Says what it would do until --apply.
+		Long: names.Expand(`Removes the entry in the machine's registry and nothing else: the roster, the state folder and the spool stay. Says what it would do until --apply.
 
   skein {projects} forget acme --apply`),
 		Args: cobra.ExactArgs(1),
@@ -634,8 +634,8 @@ team, then closes each as stop NAME does, the agents that report to a lead
 before the lead. It ends on one summary: who stood down clean, who was refused
 and what each left unsaved, who was not running. Exit 75 when any was refused.
 
-Before it asks, --apply holds each agent it names down (stopped.json in the
-project's state folder): the plan leaves a held agent, so a running up --apply
+Before it asks, --apply holds each agent it names down (a row of the
+fleet's database): the plan leaves a held agent, so a running up --apply
 --watch does not start it again. The next up --apply releases every hold, and
 start NAME --apply releases its one.
 
@@ -819,7 +819,8 @@ func jobStopCmd() *cobra.Command {
 job with no name, at once, and says which; another agent's run is refused,
 naming whose it is. From a terminal it lists the runs it would stop, and
 --apply stops them, whoever's they are. A run is found by the slot it holds
-and ended by a terminate to its process group, never by a pid or a pattern.
+and ended by the process tree skein job made for it, never by a pid or a
+pattern.
 A job is not a session: a session id is refused.
 
   skein {job} stop

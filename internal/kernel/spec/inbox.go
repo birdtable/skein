@@ -7,10 +7,20 @@ package spec
 // facts/inbox: a store is reached through its port, never imported.
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
 )
+
+// InboxMaxText is the most of one note an inbox keeps: a note is a pointer,
+// not a report, and the inbox cuts what passes it. A sender that holds more
+// keeps it whole elsewhere and sends a pointer, or is refused.
+const InboxMaxText = 1000
+
+// ErrNoteTooLong is a message refused for passing InboxMaxText: nothing of
+// it was delivered.
+var ErrNoteTooLong = errors.New("the text passes a note's limit")
 
 // An InboxNote is a note skein posts to an agent: who it is from, and what,
 // and the ticket it is about, owner/repo#123, when its sender named one.

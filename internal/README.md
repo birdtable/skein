@@ -43,7 +43,7 @@ If you're looking for something, start here.
     accounts/    the account switcher's files (cswap), read only: usage, resets, the active
                  account, the threshold, never a credential; Match chooses a start's home and
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
-    registry/    the projects on this machine (projects.toml), read only, and which one a
+    registry/    the projects on this machine (rows of the machine's database), read only, and which one a
                  command means
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone, and
@@ -219,8 +219,8 @@ same session.
                  machine's database and the door, say where it listens, answer until stopped,
                  close every database, and Fleets, the Keeper, a fleet owned with its
                  database open (Databases, which the program hands in from engine/store) and
-                 a worker of its own (worker/'s Run), kept in worker/'s fleets.json, which a
-                 new process owns again before it listens
+                 a worker of its own (worker/'s Run), kept in the machine's database's
+                 engine_fleets, which a new process owns again before it listens
     view/        view.go: the address check and the server; server.go: the contract's
                  routes and /api/v1/events. read/ fills every shape from the readers above,
                  over tooling/readtest's made-up machine in its tests

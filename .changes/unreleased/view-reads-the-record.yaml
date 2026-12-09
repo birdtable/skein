@@ -1,0 +1,3 @@
+body: |-
+  - The view reads each transcript on from where the fleet's record stopped, and writes nothing to the record: the fleet's worker is its one feeder. A status read parses only what a transcript gained since then. On a fleet whose worker is not running, the view reads on from where the worker last stopped, and parses a transcript the worker never read from its start.
+time: 2026-12-09T08:12:35+01:00

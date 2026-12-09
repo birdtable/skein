@@ -42,10 +42,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
 	cfg.LastHooks = rowsOf(sharedHooks(t, cfg.Dirs.State))
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := holdsOf(envDirs(t), "acme")
 	vf, err := formation.Load(envDirs(t), filepath.Join(readtest.Root(), "acme", "skein.toml"))
 	if err != nil {
 		t.Fatal(err)
@@ -54,7 +51,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 
 	for _, ago := range []time.Duration{3 * time.Minute, 15 * time.Minute} {
 		now := time.Now()
-		if err := plan.HoldAsleep(path, "builder", now.Add(-ago)); err != nil {
+		if err := path.HoldAsleep("builder", now.Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 		want := plan.UnreadWords(f, "builder", now.Add(-ago), time.Now())
@@ -63,7 +60,7 @@ func TestAStandDownUnreadReadsTheSameEverywhere(t *testing.T) {
 		}
 
 		cliSays(t, p.file, ago, want)
-		if err := plan.HoldAsleep(path, viewAgent, readtest.Now.Add(-ago)); err != nil {
+		if err := path.HoldAsleep(viewAgent, readtest.Now.Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 		viewSaysWords(t, cfg, viewAgent, ago, plan.UnreadWords(vf, viewAgent, readtest.Now.Add(-ago), readtest.Now))

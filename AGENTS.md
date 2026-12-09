@@ -36,7 +36,9 @@ run).
     holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
-    docs/testing.md), secrets, gofmt and golangci-lint's new lines on the changed packages
+    docs/testing.md), no Go file built on some systems and not on others without its row in
+    `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
+    compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
     (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
     counts every line, A-27), with no `skein job` slot, and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
@@ -417,8 +419,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in its
-                           fleets.json so a restart owns them again, and says which,
+                           its own (the skein beside it, engine worker), kept in the
+                           machine's database so a restart owns them again, and says which,
                            serves Skein Web, the page, through the same skein (engine
                            web, on view_addr), stops on a signal, every worker ended and
                            every database closed

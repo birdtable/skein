@@ -67,7 +67,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if env["CLAUDE_CONFIG_DIR"] != work || env["SKEIN_HOME"] != "work" || env["SKEIN_ACCOUNT_BY"] != bound.AccountByCommand {
 		t.Errorf("the launch env: %v", env)
 	}
-	b, err := bound.Read(envDirs(t), "acme", "builder")
+	b, err := bound.Read(t.Context(), envDirs(t), "acme", "builder")
 	if err == nil && b.AccountBy != "" && b.AccountBy != bound.AccountByCommand {
 		t.Errorf("the binding says %q", b.AccountBy)
 	}
@@ -137,7 +137,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 	}
 	hub := bound.Binding{Schema: bound.Schema, Project: "acme", Agent: "hub", SessionID: id, Source: "startup", Home: "default",
 		AccountBy: bound.AccountByRoster, At: time.Now()}
-	if err := bound.Write(envDirs(t), hub); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), hub); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, true)
@@ -154,7 +154,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 
 	// a binding a command wrote holds against the roster's pin
 	hub.Home, hub.AccountBy = "work", bound.AccountByCommand
-	if err := bound.Write(envDirs(t), hub); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), hub); err != nil {
 		t.Fatal(err)
 	}
 	out, _ = capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -162,7 +162,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 		t.Errorf("the bound agent's plan:\n%s", out)
 	}
 	// a plain start of a parked agent bound to work keeps the command's home
-	if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: "s1", Source: "startup",
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: "s1", Source: "startup",
 		Home: "work", AccountBy: bound.AccountByCommand, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}

@@ -1,5 +1,3 @@
-//go:build unix
-
 package github
 
 import (
@@ -10,9 +8,11 @@ import (
 	"slices"
 	"strconv"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
+	"github.com/birdtable/go-proc/proc"
 )
 
 // fakeScript is a gh that runs body, written for this test: SKEIN_GH names it.
@@ -37,9 +37,7 @@ func fakeScript(t *testing.T, body string) {
 func TestAHungGhIsEndedWithItsChildAtTheDeadline(t *testing.T) { //nolint:paralleltest // serial: it sets SKEIN_GH and swaps ghTimeout
 	dir := t.TempDir()
 	fifo, pidFile := filepath.Join(dir, "held"), filepath.Join(dir, "child")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, fifo, 0o600)
 	fakeScript(t, "sleep 60 3>"+fifo+" & echo $! > "+pidFile+"\nwait")
 	gone := make(chan error, 1)
 	go func() {
@@ -67,7 +65,7 @@ func TestAHungGhIsEndedWithItsChildAtTheDeadline(t *testing.T) { //nolint:parall
 	case <-time.After(5 * time.Second):
 		b, _ := os.ReadFile(pidFile)
 		if pid, err := strconv.Atoi(strings.TrimSpace(string(b))); err == nil {
-			_ = syscall.Kill(pid, syscall.SIGKILL)
+			_, _ = proc.EndTree(pid, 0)
 		}
 		t.Fatalf("gh's child %s outlived the read", strings.TrimSpace(string(b)))
 	}

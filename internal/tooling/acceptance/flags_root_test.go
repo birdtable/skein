@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -16,13 +16,15 @@ import (
 // told from the next by the roster the plan names.
 type rootFleet struct {
 	env                  map[string]string
+	stop                 func() // ends the Engine
 	alpha, beta, nowhere string
 }
 
 func newRootFleet(t *testing.T) rootFleet {
 	t.Helper()
-	_, env, _ := grown(t)
-	f := rootFleet{env: env, alpha: t.TempDir(), beta: t.TempDir(), nowhere: t.TempDir()}
+	dir, env, _ := ungrown(t)
+	stop := enginetest.Start(t, dir, env)
+	f := rootFleet{env: env, stop: stop, alpha: t.TempDir(), beta: t.TempDir(), nowhere: t.TempDir()}
 	for name, dir := range map[string]string{"alpha": f.alpha, "beta": f.beta} {
 		if r := clitest.RunIn(t, dir, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
@@ -110,13 +112,7 @@ func TestAnUnknownProjectIs64AndAnUnreadableRegistryIs69(t *testing.T) {
 	if r := f.plan(t, f.alpha, nil, "--project", "ghost"); r.Code != ending.Code(ending.Usage) || !strings.Contains(r.Out(), "ghost: not a registered project") {
 		t.Errorf("--project ghost: exit %d, want usage naming it:\n%s", r.Code, r.Out())
 	}
-	reg := filepath.Join(stateOf(f.env), registry.FileName)
-	if err := os.Remove(reg); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(reg, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	f.stop() // the Engine ran, and does not answer now: the registry is unread, never empty
 	if r := f.plan(t, f.nowhere, nil, "--project", "beta"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "could not read the project registry") {
 		t.Errorf("an unreadable registry: exit %d, want failed saying so:\n%s", r.Code, r.Out())
 	}

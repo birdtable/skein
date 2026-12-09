@@ -141,7 +141,7 @@ func lifeRun(ctx context.Context, command, file string, args map[string]string) 
 	if code != 0 {
 		return code
 	}
-	fl, code := openFleetQuiet(d, file)
+	fl, code := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}
@@ -150,7 +150,7 @@ func lifeRun(ctx context.Context, command, file string, args map[string]string) 
 		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
 		return ending.Code(ending.Usage)
 	}
-	t := target(d, fl.Roster, a)
+	t := target(ctx, d, fl.Roster, a)
 	t.Hold, _ = strconv.ParseBool(args["hold"]) //nolint:errcheck // absent is false
 	var err error
 	if command == lifeStandDown {

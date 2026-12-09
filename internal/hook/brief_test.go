@@ -159,9 +159,9 @@ func TestSessionStartBindsRecordsAndBriefs(t *testing.T) {
 	if code := x.run("SessionStart", "", `{}`); code != 0 {
 		t.Errorf("an unreadable project: exit %d, %q", code, x.out.String())
 	}
-	// briefed on nothing, but the inbox is still watched (#290, B-561)
+	// briefed that the roster is unread, and the inbox is still watched (#290, B-561)
 	o = sessionStartOut{}
-	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || o.HookSpecificOutput.AdditionalContext != "" ||
+	if err := json.Unmarshal(x.out.Bytes(), &o); err != nil || !strings.HasPrefix(o.HookSpecificOutput.AdditionalContext, "roster          ") ||
 		len(o.HookSpecificOutput.WatchPaths) != 1 || !strings.HasSuffix(o.HookSpecificOutput.WatchPaths[0], "agents/builder-2/wake") {
 		t.Errorf("an unreadable project: %v %q", err, x.out.String())
 	}

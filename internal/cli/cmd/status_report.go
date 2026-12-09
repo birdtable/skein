@@ -1,6 +1,8 @@
 package cmd
 
 import (
+	"context"
+
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -13,17 +15,17 @@ import (
 type statusRead struct{ dirs paths.Dirs }
 
 // report is f's agents as the Host reads them (statusread), as status prints them.
-func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) StatusReport {
-	cands, unbound := candidates(sr.dirs, f)
+func (sr statusRead) report(ctx context.Context, f *formation.Formation, reads []spec.SessionRead) StatusReport {
+	cands, unbound := candidates(ctx, sr.dirs, f)
 	in := statusread.Input{Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
-		Held: stopHolds(sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
+		Held: stopHolds(ctx, sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusread.StatusDrift(),
 		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
 		Hooks:     readHooks,
 		Untrusted: func(dir string) string { return untrusted(sr.dirs, dir) }}
 	for _, a := range f.Agents {
 		in.Members = append(in.Members, statusread.Member{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.Parent(), Worktree: a.Worktree})
 	}
-	got := reader(sr.dirs, f.Project).Report(in)
+	got := reader(sr.dirs, f.Project).Report(ctx, in)
 	r := StatusReport{Schema: 1, Project: f.Project, Agents: []AgentStatus{}, Others: []OtherSession{}, Elsewhere: got.Elsewhere, dirs: sr.dirs, hooksUnread: got.HooksUnread}
 	for _, a := range got.Agents {
 		r.Agents = append(r.Agents, AgentStatus{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.ReportsTo, Worktree: a.Worktree,

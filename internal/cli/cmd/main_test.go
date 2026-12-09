@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -29,6 +30,9 @@ import (
 	"github.com/birdtable/skein/internal/facts/runlog"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
+	"github.com/birdtable/skein/internal/kernel/spec/configfake"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
@@ -40,11 +44,27 @@ import (
 // roomyDisk is a disk of the tests' own, far above the disk guard's floor.
 var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.DiskReading{Path: "/state", Free: &n} }()
 
+// bindings are the agents' bindings the tests' program keeps, a fleet's
+// table each state folder.
+//
+//nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
+var bindings bindingfake.ByState
+
+// configs are the configs the tests' program keeps, a fleet's tables each
+// state folder.
+//
+//nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
+var configs configfake.ByState
+
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
-	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
+	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
+	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})
@@ -80,13 +100,18 @@ func TestMain(m *testing.M) {
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
-	Engine = spec.Engine{List: worker.At}
+	Engine = spec.Engine{List: memoryList}
+	// what a start launched and a run made, as wire_engineclient.go hands in the door's
+	EngineLaunches = memoryLaunches
+	spec.RegisterHolds(memoryHolds)
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)
 	// a short git read past three seconds at a load of 19 is the machine (#211)
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
+	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
+	config.Use(configs.Rows)
 	code, err := testkit.Main(tests(func() int {
 		// the tests run in child processes side by side, each with its own env and globals (#3450)
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once

@@ -14,7 +14,9 @@ import (
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // asked is a listener where state's record says the Engine's socket is, as
@@ -64,11 +66,13 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
+	enginetest.Start(t, isolate.TempDir(t), env) // setup writes the registry, a row of its database
 	if r := run("setup", "--apply"); r.Code != 0 {
 		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
 	}
+	roster := rosterOf(t, env, "tidy") // read before the count starts
 	n := asked(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
+	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "SKEIN_ROSTER": roster, "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	r := clitest.RunStdin(t, folder, agent, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"startup"}`, "hook", "claude", "SessionStart")

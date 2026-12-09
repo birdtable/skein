@@ -1,0 +1,3 @@
+body: |-
+  - Which session each agent is, its binding, is a row of the fleet's database, kept by the Engine as it takes in the session's start, and no `session.json` is read or written. Nothing is carried over: an agent bound under the old file is bound again at its next start. A start that reaches the Engine late, after a newer session of the same agent was bound, leaves the newer binding as it is. With the Engine down, status and the view still read each agent's state from Claude's own list or its records, and say its binding's run, step and account are unread.
+time: 2026-12-09T06:00:00.000000+01:00

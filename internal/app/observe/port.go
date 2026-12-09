@@ -16,8 +16,8 @@ import (
 type Port struct{}
 
 // Candidates is the package's Candidates.
-func (Port) Candidates(read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error) {
-	return Candidates(read, d, project, members)
+func (Port) Candidates(ctx context.Context, read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error) {
+	return Candidates(ctx, read, d, project, members)
 }
 
 // Match is the package's Match.

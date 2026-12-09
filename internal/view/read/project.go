@@ -7,7 +7,6 @@ package read
 import (
 	"errors"
 	"fmt"
-	"io/fs"
 	"path/filepath"
 	"slices"
 	"sort"
@@ -21,7 +20,6 @@ import (
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
-	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -58,7 +56,7 @@ type project struct {
 	// status reads it.
 	ledger    []spec.LedgerLine
 	ledgerErr error
-	// stops are the agents a person's skein stop holds down (stopped.json):
+	// stops are the agents a person's skein stop holds down (the holds table):
 	// held by you, until start or up releases them.
 	stops    map[string]plan.Stop
 	stopsErr error
@@ -115,7 +113,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.byName[a.Name] = ag
 		members = append(members, observed.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := w.r.cfg.Observe.Candidates(observed.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
+	cands, unbound := w.r.cfg.Observe.Candidates(w.ctx, observed.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {
@@ -316,13 +314,6 @@ func (p *project) plan(ag *agent) []job {
 	for _, f := range mains {
 		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.Path), ".jsonl"), p.f.Project, ag.a.Name)
 	}
-	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
-		end := span(p.w.ctx, "index")
-		if ids, whole := fileIDs(mains, subs); whole {
-			sweep(ids, dirs)
-		}
-		end()
-	}
 	mains = slices.DeleteFunc(mains, func(f spec.TranscriptEntry) bool {
 		return p.others[strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")]
 	})
@@ -397,6 +388,13 @@ func (p *project) heard() bool {
 // apart today (observed.Drift): each is a ticket.
 func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
 
+// asDerived is whether ans is ag's state as Derive gave it, with no hold
+// or word of the view's over it: several sessions, a binding unread with no
+// session to read the state from, or no record where some were unread.
+func (p *project) asDerived(ans observed.Answer, ag *agent) bool {
+	return ans.Several || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0
+}
+
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
 // for an agent that never ran (the Observer's Derive). Unknown says what it could
@@ -427,7 +425,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
 	ans := p.w.r.cfg.Observe.Derive(in, p.matched, nil, viewDrift())
-	if ans.Several || ag.bindErr != nil || len(ag.records) == 0 && p.matched.Unreadable > 0 {
+	if p.asDerived(ans, ag) {
 		return ans.Derived
 	}
 	d := p.held(ag, ans.Derived)
@@ -451,13 +449,13 @@ func (p *project) derive(ag *agent) contract.Derived {
 	return d
 }
 
-// readStops is the project's stop holds, none when there is no file, and
+// readStops is the project's stop holds, none when it holds none, and
 // when each idle stand-down among them was asked.
 func readStops(d paths.Dirs, project string) (map[string]plan.Stop, map[string]time.Time, error) {
 	if d.State == "" {
 		return nil, nil, errNoDirs
 	}
-	holds, err := plan.ReadStopped(filepath.Join(d.State, project, "stopped.json"))
+	holds, err := plan.HoldsAt(d.State, project).ReadStopped()
 	asleep := map[string]time.Time{}
 	for a, h := range holds {
 		if h.Reason == plan.Asleep {
@@ -588,36 +586,6 @@ func refBase(name string) (string, bool) {
 		}
 	}
 	return base, true
-}
-
-// fileIDs are the files' keys in the store, as go-files reads each one's
-// device and inode, and whether every file there was read: one gone since
-// its listing is left out, and one that will not open for any other reason
-// makes the list not whole, so nothing is swept on it, since a file not
-// read is not a file gone.
-func fileIDs(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
-	var out []transcriptfact.FileID
-	for _, l := range lists {
-		for _, f := range l {
-			id, err := fileID(f)
-			switch {
-			case err == nil:
-				out = append(out, id)
-			case !errors.Is(err, fs.ErrNotExist):
-				return nil, false
-			}
-		}
-	}
-	return out, true
-}
-
-// fileID is f's key as the wired transcript reader reads it.
-func fileID(f spec.TranscriptEntry) (transcriptfact.FileID, error) {
-	rd, err := spec.WiredTranscripts()
-	if err != nil {
-		return transcriptfact.FileID{}, err
-	}
-	return rd.FileID(f.Path)
 }
 
 // readLedger is every line of project's ledger under d, as the build wired

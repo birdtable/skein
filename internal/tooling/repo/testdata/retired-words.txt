@@ -72,7 +72,7 @@ internal/adapters/git/git.go	the watch	1
 internal/adapters/gitread/fetchconf.go	the watch	1
 internal/adapters/gitread/fetchconf_test.go	the watch	3
 internal/adapters/gitread/fsmonitor_test.go	the watch	2
-internal/adapters/gitread/hooks_unix_test.go	the watch	1
+internal/adapters/gitread/hooks_fifo_test.go	the watch	1
 internal/adapters/gitread/lag_test.go	the watch	1
 internal/adapters/gitread/locks_test.go	the watch	1
 internal/adapters/gitread/status.go	the watch	1

@@ -2,11 +2,11 @@ package config
 
 import (
 	"errors"
-	"os"
-	"path/filepath"
+	"slices"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The hash: the same layers in another key order hash the same, a
@@ -39,23 +39,22 @@ func TestTheHashFollowsTheConfigNotTheText(t *testing.T) {
 // What it costs when this fails: a changed roster reads as running, or an
 // agent never started reads as current.
 func TestDiffComparesWhatTheAgentStartedWith(t *testing.T) {
-	d := paths.Dirs{State: t.TempDir()}
+	d := paths.Dirs{State: "/state/diff"} // the configs are the test's own, held in memory by state folder
 	files := map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "the hub\n", "kinds/builder.toml": "model = \"sonnet\"\ncontext = 200_000\n", "kinds/builder.md": "card\n"}
 	before := resolve(t, mustTree(t, files), "builder-2")
-	if _, err := Started(d, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
+	if _, err := Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
 		t.Fatalf("before any start: %v", err)
 	}
-	if err := Record(d, before); err != nil {
+	if err := Record(t.Context(), d, before); err != nil {
 		t.Fatal(err)
 	}
-	dir, _ := Dir(d, "acme", "builder-2")
-	if st, err := os.Stat(filepath.Join(dir, before.Hash+".json")); err != nil || st.Mode().Perm() != 0o600 {
-		t.Fatalf("the stored config: %v %v", st, err)
+	if kept := configs.Of(d.State).Kept(spec.ConfigEffective); len(kept) != 1 || kept[0].Key != before.Hash {
+		t.Fatalf("the stored configs: %+v", kept)
 	}
 	files["kinds/builder.toml"] = "model = \"opus\"\ncontext = 300_000\n"
 	files["kinds/builder.md"] = "card, changed\n"
 	after := resolve(t, mustTree(t, files), "builder-2")
-	started, err := Started(d, "acme", "builder-2")
+	started, err := Started(t.Context(), d, "acme", "builder-2")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -73,49 +72,67 @@ func TestDiffComparesWhatTheAgentStartedWith(t *testing.T) {
 	if d := Diff(after, after); len(d) != 0 {
 		t.Errorf("a config differs from itself: %+v", d)
 	}
-	if _, err := Stored(d, "acme", "builder-2", "../../x"); err == nil {
+	if _, err := Stored(t.Context(), d, "acme", "builder-2", "../../x"); err == nil {
 		t.Error("a hash that is a path was read")
 	}
-	if err := Record(d, resolve(t, mustTree(t, files), "builder")); err == nil {
+	if err := Record(t.Context(), d, resolve(t, mustTree(t, files), "builder")); err == nil {
 		t.Error("an instance's config was recorded with no name")
 	}
 }
 
-// The started file names the hash on its first line and the flags the
-// runtime passed on a second, names alone: Started reads the config back
-// past them, and a word that is not a flag's name is refused before any
-// file is written (G-052, R6).
+// A start keeps the hash it started with and the flags the runtime passed,
+// names alone: Started reads the config back, and a word that is not a
+// flag's name is refused before anything is kept (G-052, R6).
 //
 // What it costs when this fails: a value, a session id or a path, is kept
 // in skein's state beside the config; or an agent started with flags
 // reads as never started.
-func TestTheStartedFileListsTheFlagNames(t *testing.T) {
+func TestAStartKeepsTheFlagNames(t *testing.T) {
 	t.Parallel()
-	d := paths.Dirs{State: t.TempDir()}
+	d := paths.Dirs{State: "/state/flags"} // the configs are the test's own, held in memory by state folder
 	e := resolve(t, mustTree(t, map[string]string{"skein.toml": roster, "kinds/orchestrator.md": "the hub\n", "kinds/builder.toml": "model = \"sonnet\"\n"}), "builder-2")
 	for _, bad := range []string{"opus", "--model opus", "--settings=/state/settings.json", "8f14e45f-ceea-467a-9a36-dedd4bea2543", ""} {
-		if err := Record(d, e, "--session-id", bad); err == nil {
+		if err := Record(t.Context(), d, e, "--session-id", bad); err == nil {
 			t.Errorf("%q was taken as a flag's name", bad)
 		}
 	}
-	if _, err := Started(d, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
-		t.Fatalf("a refused record wrote the started file: %v", err)
+	if _, err := Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
+		t.Fatalf("a refused record kept a start: %v", err)
 	}
-	if err := Record(d, e, "--session-id", "--model", "--autocompact", "--remote-control"); err != nil {
+	if err := Record(t.Context(), d, e, "--session-id", "--model", "--autocompact", "--remote-control"); err != nil {
 		t.Fatal(err)
 	}
-	dir, _ := Dir(d, "acme", "builder-2")
-	b, err := os.ReadFile(filepath.Join(dir, "started"))
-	if want := e.Hash + "\nflags --session-id --model --autocompact --remote-control\n"; err != nil || string(b) != want {
-		t.Errorf("started file %q %v, want %q", b, err, want)
+	row, err := configs.Of(d.State).StartedConfig(t.Context(), "acme", "builder-2")
+	if want := []string{"--session-id", "--model", "--autocompact", "--remote-control"}; err != nil || row.Key != e.Hash || !slices.Equal(row.Flags, want) {
+		t.Errorf("the start kept %s %q %v, want %s %q", row.Key, row.Flags, err, e.Hash, want)
 	}
-	if got, err := Started(d, "acme", "builder-2"); err != nil || got.Hash != e.Hash {
-		t.Errorf("read back past the flags: %s %v", got.Hash, err)
+	if got, err := Started(t.Context(), d, "acme", "builder-2"); err != nil || got.Hash != e.Hash {
+		t.Errorf("read back: %s %v", got.Hash, err)
 	}
-	if err := Record(d, e); err != nil {
+	if err := Record(t.Context(), d, e); err != nil {
 		t.Fatal(err)
 	}
-	if b, _ := os.ReadFile(filepath.Join(dir, "started")); string(b) != e.Hash+"\n" {
-		t.Errorf("no flags: %q", b)
+	if row, _ := configs.Of(d.State).StartedConfig(t.Context(), "acme", "builder-2"); row.Flags != nil {
+		t.Errorf("no flags: %q", row.Flags)
+	}
+}
+
+// With the Engine down a start's config is unread, never "not started"
+// nor the same as now (R5), and where no Engine ever ran nothing was
+// started, so there is nothing to compare.
+//
+// What it costs when this fails: the plan reads an agent whose config it
+// could not read as never started, and shows no drift for a key that
+// changed.
+func TestAConfigTheEngineCannotAnswerForIsUnread(t *testing.T) {
+	t.Parallel()
+	down, never := paths.Dirs{State: "/state/down"}, paths.Dirs{State: "/state/never-ran"}
+	configs.Of(down.State).Break(spec.ErrEngineDown)
+	configs.Of(never.State).Break(spec.ErrEngineNeverRan)
+	if _, err := Started(t.Context(), down, "acme", "builder-2"); err == nil || errors.Is(err, ErrNotStarted) {
+		t.Errorf("the Engine down: %v, want unread", err)
+	}
+	if _, err := Started(t.Context(), never, "acme", "builder-2"); !errors.Is(err, ErrNotStarted) {
+		t.Errorf("no Engine ever ran: %v, want ErrNotStarted", err)
 	}
 }

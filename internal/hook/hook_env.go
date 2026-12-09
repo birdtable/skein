@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -144,7 +143,7 @@ func (d Deps) Told(says spec.StandDownSayer) Deps {
 // Machine is the binary's Deps, over d, skein's folders as the run read
 // them once at its start (#3455).
 func Machine(d paths.Dirs) Deps {
-	return Deps{
+	m := Deps{
 		Dirs: d,
 		Read: ReadEvent, Encode: Encode, EncodeDeny: EncodeDeny,
 		In: os.Stdin, Out: os.Stdout, Err: os.Stderr, Env: EnvFrom(os.Getenv), Now: time.Now, Ctx: context.Background(),
@@ -153,12 +152,8 @@ func Machine(d paths.Dirs) Deps {
 			defer cancel()
 			return tickets.Reader().State(ctx, ticket)
 		},
-		Load:   func(name string) (*Project, error) { return LoadProject(d, name) },
-		Screen: ReadScreen,
-		Engine: engineOf(d),
-		PushedRoster: func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
-			return pushedRoster(ctx, d, project, dir, src, commits)
-		},
+		Screen:    ReadScreen,
+		Engine:    engineOf(d),
 		Redaction: hooks.RedactionOf,
 		Phase:     func(f *formation.Formation) (phase.Source, error) { return phase.SourceOf(d, f) },
 		Runs:      runlog.SourceWith(d, gitread.DefaultBranch{}),
@@ -175,18 +170,45 @@ func Machine(d paths.Dirs) Deps {
 		},
 		Watchers: watchers(d, nil, nil), // Told gives them the stand-down's words
 		Record:   hooks.KeepUnsent,
-		Bind:     bound.Write,
-		Bound:    bound.Read,
-		Jobs:     MachineJobs(d),
-		Awake:    proc.HoldAwake,
-		Holds: func(project string) (map[string]plan.Stop, error) {
+		// no Bind or Bound: the hook's own process reads no binding, so an
+		// event costs no second call to the Engine. Its start's binding
+		// rides the start's event, which the Engine applies as it takes it
+		// in, and the Engine stamps the turn on the events it takes in; the
+		// Engine's own answers read the fleet's rows (BindingsIn).
+		Jobs:  MachineJobs(d),
+		Awake: proc.HoldAwake,
+		Holds: func(ctx context.Context, project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState
 			}
-			return plan.ReadStopped(filepath.Join(d.State, project, "stopped.json"))
+			return plan.HoldsAt(d.State, project).ReadStoppedIn(ctx)
 		},
 	}
+	m.Load = func(name string) (*Project, error) { return loadGiven(d, name, m.Env.Roster) }
+	m.PushedRoster = func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
+		return pushedRoster(ctx, d, rosterOf{project, m.Env.Roster}, dir, src, commits)
+	}
+	return m
 }
+
+// BindingsIn is the binding's write and read over a fleet's own rows, for
+// the hook's answers the Engine gives: each call within ctx. A fleet whose
+// database keeps no bindings reads every one as unread and keeps none.
+func BindingsIn(ctx context.Context, rows spec.BindingRows) (bind func(paths.Dirs, bound.Binding) error, read func(paths.Dirs, string, string) (bound.Binding, error)) {
+	if rows == nil {
+		return func(paths.Dirs, bound.Binding) error { return errNoBindings },
+			func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, errNoBindings }
+	}
+	return func(_ paths.Dirs, b bound.Binding) error {
+			b.Schema = bound.Schema
+			return rows.PutBinding(ctx, b)
+		}, func(_ paths.Dirs, project, agent string) (bound.Binding, error) {
+			return rows.Binding(ctx, project, agent)
+		}
+}
+
+// errNoBindings is a fleet whose database keeps no bindings.
+var errNoBindings = errors.New("the fleet's database keeps no bindings")
 
 // errNoState is a Dirs with no state folder: the home and XDG_STATE_HOME
 // were not read.
@@ -202,18 +224,50 @@ func LoadProject(d paths.Dirs, name string) (*Project, error) {
 	if !ok {
 		return nil, fmt.Errorf("%s is not in the registry", name)
 	}
+	return loadAt(d, name, e.File)
+}
+
+// FromRegistry is m reading the roster from the registry, which is the Engine's
+// own row where the Engine answers a hook: a session's own process is handed
+// its roster's path and asks nobody (R9).
+func FromRegistry(m Deps, d paths.Dirs) Deps {
+	m.Load = func(name string) (*Project, error) { return LoadProject(d, name) }
+	m.PushedRoster = func(ctx context.Context, project, dir, src string, commits bool) (bool, error) {
+		e, ok, err := registry.Lookup(d, project) //nolint:contextcheck // the registry bounds its own wait on the Engine
+		if err != nil || !ok {
+			return false, nil //nolint:nilerr // what can't say the repo is the roster's is not fleet
+		}
+		return pushedRoster(ctx, d, rosterOf{project, e.File}, dir, src, commits)
+	}
+	return m
+}
+
+// errRosterNotGiven is a hook whose session was not handed its roster: the
+// registry is a row of the Engine's database, which a hook never asks.
+var errRosterNotGiven = errors.New("the roster is unread: the session was not given its path (SKEIN_ROSTER); start the agent again")
+
+// loadGiven is the project from the roster file its launch named, never the
+// registry's: a hook makes no call on the Engine to find it (R9).
+func loadGiven(d paths.Dirs, name, file string) (*Project, error) {
+	if file == "" {
+		return nil, errRosterNotGiven
+	}
+	return loadAt(d, name, file)
+}
+
+func loadAt(d paths.Dirs, name, file string) (*Project, error) {
 	mf, err := machine.ConfigPath(d)
 	if err != nil {
 		return nil, err
 	}
-	t, err := config.Load(config.Paths{Roster: e.File, Machine: mf, Dirs: d})
+	t, err := config.Load(config.Paths{Roster: file, Machine: mf, Dirs: d})
 	if err != nil {
 		return nil, err
 	}
 	if t.Formation.Project != name {
-		return nil, fmt.Errorf("the registry's file for %s holds project %s", name, t.Formation.Project)
+		return nil, fmt.Errorf("the roster file for %s holds project %s", name, t.Formation.Project)
 	}
-	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
+	gitread.SetFetchTimeout(machine.Of(t.Machine).Git.FetchTimeoutDur())
 	return &Project{Tree: t}, nil
 }
 

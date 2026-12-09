@@ -60,9 +60,6 @@ func TestTwoBuildsOfAnotherDoorNumberRefuseEachOther(t *testing.T) {
 			}
 			folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 			pushed(t, folder)
-			if r := run("setup", "--apply"); r.Code != 0 {
-				t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-			}
 
 			units := func() map[string]string {
 				all := tree(t, launchctl)

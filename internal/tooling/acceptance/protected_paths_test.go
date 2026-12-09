@@ -141,13 +141,7 @@ func protectedMachine(t *testing.T) protected {
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), roster, 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.MkdirAll(filepath.Join(state, "skein"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reg := "[project.acme]\nfile = \"" + filepath.Join(fleet, "skein.toml") + "\"\nregistered = 2026-10-21T08:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	for name, body := range map[string]string{
 		"skein/skein.toml":  string(roster),
 		"skein/notes.ipynb": "{}\n",

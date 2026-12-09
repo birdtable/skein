@@ -39,6 +39,14 @@ import (
 // memory, so a call that takes longer has no engine behind it to wait for.
 const Timeout = 3 * time.Second
 
+// OwnTimeout is the longest an own, a let-go or a row's write may take: the
+// engine opens or closes the fleet's database and commits a row of the
+// machine's before it answers, behind the lock the list's follow holds while
+// it reads that database, and a write to a fleet with no database yet makes
+// it, so a loaded machine takes longer than a call from memory. An engine
+// that is down is refused at once, not waited for.
+const OwnTimeout = 30 * time.Second
+
 // maxAnswer is the most bytes an answer may hold: the fleets, by name.
 const maxAnswer = 1 << 20
 
@@ -99,7 +107,7 @@ func recorded(record string) (string, error) {
 	}
 	b, err := trust.ReadOwned(record, me, true, maxRecord)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: no socket is recorded at %s", spec.ErrEngineDown, record)
+		return "", fmt.Errorf("%w: no socket is recorded at %s", spec.ErrEngineNeverRan, record)
 	}
 	if err != nil {
 		return "", fmt.Errorf("skein-engine's socket record %s: %w", record, err)
@@ -153,14 +161,16 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 	return out, contract(out.Contract)
 }
 
-// Own asks the engine to own the fleet name, its roster file, an absolute
-// path.
-func (c Client) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
-	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: name, File: file})
+// Own asks the engine to own the fleet f: its name, its roster file, an
+// absolute path, and its worker's environment.
+func (c Client) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
+	c.timeout = OwnTimeout
+	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: f.Name, File: f.File, Env: f.Env})
 }
 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	c.timeout = OwnTimeout
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.DoorVersion, Name: name})
 }
 
@@ -258,6 +268,7 @@ var _ spec.MachineEventSums = Client{}
 
 // write posts m to path and reads the engine's word that it committed.
 func (c Client) write(ctx context.Context, path string, m any) error {
+	c.timeout = max(c.timeout, OwnTimeout) // the first write to a fleet makes its database
 	body, err := json.Marshal(m)
 	if err != nil {
 		return err

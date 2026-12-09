@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -42,6 +43,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
 	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
+	registry.Up = func(ctx context.Context, d paths.Dirs) error { // a registry write starts the Engine its rows live in
+		return cmd.BringUp(ctx, d, cmd.EngineDoor(d.State))
+	}
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		return linked(edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink()))
 	}
@@ -93,6 +97,15 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineHostQueue = func(state string) spec.EngineHostQueue {
 		return linked(edges.WrapEngineHostQueue(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	cmd.EngineLaunches = func(state string) spec.LaunchRows {
+		return linked(edges.WrapLaunchRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	spec.RegisterProjectRows(func(state string) spec.ProjectRows {
+		return linked(edges.WrapProjectRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	})
+	spec.RegisterHolds(func(state string) spec.HoldRows {
+		return linked(edges.WrapHoldRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	})
 	cmd.EngineNotices = func(state string) spec.Notices {
 		return linked(edges.WrapNotices(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
@@ -108,7 +121,10 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineJobHistory = func(state string) spec.JobHistory {
 		return linked(edges.WrapJobHistory(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
-	read.FactRows = func(state string) spec.FactRows {
+	read.FactRows = func(state string) spec.FactHolds { // the view reads the record; the fleet's worker feeds it
+		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineFacts = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	read.Machine = event.LocalMachine
@@ -133,6 +149,18 @@ func linked[P any](w P, err error) P {
 		panic(err)
 	}
 	return w
+}
+
+// bindingRows is the fleets' bindings, through skein-engine's socket for
+// the state folder state, each call recorded.
+func bindingRows(state string) (spec.BindingRows, error) {
+	return edges.WrapBindingRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+}
+
+// configRows is the configs the fleets' starts kept, through skein-engine's
+// socket for the state folder state, each call recorded.
+func configRows(state string) (spec.ConfigRows, error) {
+	return edges.WrapConfigRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
 }
 
 // inboxRows is the fleets' inbox tables, through skein-engine's socket for

@@ -28,8 +28,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 
+	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-gitrun/gitrun"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -178,8 +178,10 @@ const MaxInclude = 256 << 20
 // copyNew copies f from src to dst, unless dst has it; false when it does.
 // An error says which side it was on.
 func copyNew(src, dst *os.Root, f string) (bool, error) {
-	// O_NONBLOCK: a pipe at the name opens at once, and its Stat refuses it.
-	in, err := src.OpenFile(f, os.O_RDONLY|syscall.O_NONBLOCK, 0)
+	// The open never waits, so a pipe at the name opens at once and its Stat
+	// refuses it, and a link that stays inside the clone (.env to .env.local)
+	// is followed, as the root's own open follows it.
+	in, err := confine.OpenNoWait(src, f, os.O_RDONLY, 0)
 	if err != nil {
 		return false, fmt.Errorf("main clone side: %w", err)
 	}

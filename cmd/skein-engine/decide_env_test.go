@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 )
 
 // A guard's question is answered over the folders the fleet's environment
@@ -24,19 +24,14 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 	t.Parallel()
 	own, theirs := testkit.ShortDir(t), testkit.ShortDir(t)
 	state := filepath.Join(theirs, "s")
-	if err := os.MkdirAll(filepath.Join(state, "skein"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(state, "skein", registry.FileName), []byte("not toml ["), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	projectfake.At(filepath.Join(state, "skein")).(*projectfake.Projects).Down = errors.New("no Engine answers")
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "ask",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}
 	getenv := func(k string) string { return map[string]string{"HOME": own}[k] }
 
 	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
-		func(context.Context, spec.SpoolEvent, []byte) error { return nil })
+		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, nil)
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
 	}
@@ -65,12 +60,12 @@ func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
 	decided := decide(func(k string) string { return env[k] }, "/opt/acme/skein")
 	put := func(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
-	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put)
+	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil)
 	if out := string(a.Stdout); err != nil || !strings.Contains(out, "/opt/acme/skein job heavy-test") {
 		t.Errorf("the answer is %q (%v), want a refusal naming /opt/acme/skein job heavy-test", out, err)
 	}
 	ask.Event = "FileChanged"
-	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put); !errors.Is(err, door.ErrHooksOwn) {
+	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil); !errors.Is(err, door.ErrHooksOwn) {
 		t.Errorf("a watched file's change: %v, want it left to the hook", err)
 	}
 }

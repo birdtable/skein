@@ -1,0 +1,1 @@
+tests only: the tests of a read that never waits make and open their named pipe through go-files, read a file's group through it and end a stuck child through go-proc, with no build tag or syscall of their own

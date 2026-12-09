@@ -1,7 +1,7 @@
 package acceptance
 
 import (
-	"encoding/json"
+	"context"
 	"fmt"
 	"os"
 	"os/exec"
@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -58,16 +59,24 @@ func pushed(t *testing.T, dir string) {
 	clitest.Pushed(t, dir)
 }
 
+// launchedSession is the session id agent's last start launched, as the
+// fleet's database keeps it, read through the Engine's socket.
+func launchedSession(t *testing.T, env map[string]string, project, agent string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	l, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Launch(ctx, project, agent)
+	if err != nil || !ok || l.Session == "" {
+		t.Fatalf("%s's launch: %+v, kept %v, %v", agent, l, ok, err)
+	}
+	return l.Session
+}
+
 // hadATurn writes the transcript of agent's last start, as Claude does at
 // its first turn: the conversation a resume picks up (B-103).
 func hadATurn(t *testing.T, env map[string]string, project, agent, cwd string) {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", project, "agents", agent, "launch.json"))
-	var l struct{ Session string }
-	if err != nil || json.Unmarshal(b, &l) != nil || l.Session == "" {
-		t.Fatalf("%s's launch: %v %s", agent, err, b)
-	}
-	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, l.Session)
+	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, launchedSession(t, env, project, agent))
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -539,4 +548,23 @@ func shown(t *testing.T, env map[string]string, when string) {
 		}
 	}
 	t.Errorf("%s: no terminal runs", when)
+}
+
+// rosterOf is the roster file the registry holds for project, read through
+// the Engine's socket: what a session skein starts carries as SKEIN_ROSTER.
+func rosterOf(t *testing.T, env map[string]string, project string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	es, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Projects(ctx)
+	if err != nil {
+		t.Fatalf("the registry through the Engine: %v", err)
+	}
+	for _, e := range es {
+		if e.Name == project {
+			return e.File
+		}
+	}
+	t.Fatalf("%s is not in the registry", project)
+	return ""
 }

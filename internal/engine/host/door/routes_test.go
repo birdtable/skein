@@ -33,7 +33,12 @@ type keeper struct {
 	// opened is each fleet opened by name to write, made where it had no
 	// database.
 	opened []string
+	// taken is each fleet whose unsent events were taken in, in order.
+	taken []string
 }
+
+// TakeIn notes fleet as taken in.
+func (k *keeper) TakeIn(_ context.Context, fleet string) { k.taken = append(k.taken, fleet) }
 
 // OnCall puts the fleet on call, as Fleets does: refused with fail when set,
 // and where the fleet is owned with another file.
@@ -51,7 +56,8 @@ func (k *keeper) OnCall(name, file string, env map[string]string) error {
 	return nil
 }
 
-func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
+func (k *keeper) Own(f spec.Fleet) ([]spec.EngineFleet, error) {
+	name, file := f.Name, f.File
 	k.calls++
 	if k.fail != nil {
 		return nil, k.fail

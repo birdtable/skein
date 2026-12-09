@@ -11,6 +11,8 @@ import (
 	kepttest "github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
+func (k *rowsKeeper) ProjectRows() (spec.ProjectRows, error) { return k, nil }
+
 func (k *rowsKeeper) JobHistory() (spec.JobHistory, error) { return k, nil }
 
 // The client over the socket keeps the job history's contract the

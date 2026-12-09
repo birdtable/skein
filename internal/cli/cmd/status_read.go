@@ -29,7 +29,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
-	r := sr.report(f, l.Reads)
+	r := sr.report(ctx, f, l.Reads)
 	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
 	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
 	var unreadLag string
@@ -75,11 +75,7 @@ func markTalking(f *formation.Formation, r *StatusReport, now time.Time) {
 // runs: asleep, until start wakes it; and each a park holds: parked,
 // until start resumes it.
 func markAsleep(f *formation.Formation, r *StatusReport) error {
-	path, err := stoppedFile(r.dirs, f.Project)
-	if err != nil {
-		return err
-	}
-	holds, err := plan.ReadStopped(path)
+	holds, err := holdsOf(r.dirs, f.Project).ReadStopped()
 	if err != nil {
 		return err
 	}
@@ -100,10 +96,16 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 	return nil
 }
 
+// readFleetContexts is readContexts for a fleet's round: each agent's context and its rise,
+// which the warning before a limit reads.
+func readFleetContexts(ctx context.Context, fl *crew, r *StatusReport) {
+	readContexts(ctx, fl.Roster, r, fl.Homes, fleetNow(), contextLimits(fl.Dirs, fl.Roster))
+}
+
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0.
 func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
-	cands, _ := candidates(r.dirs, f)
+	cands, _ := candidates(ctx, r.dirs, f)
 	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes)}
 	for _, a := range r.Agents {
 		for _, c := range cands {

@@ -52,7 +52,7 @@ func engineStart(ctx context.Context, d paths.Dirs, who string) int {
 		con.Change("start %s  the Engine", cmp.Or(label, engineLine()))
 	}
 	if con.DryRun() {
-		sayResumed(d, "would resume")
+		sayResumed(ctx, d, "would resume")
 		return ui.End(ui.NeedsYou("dry run, nothing started", applyLine(names.Expand(names.Tool+" engine {start} --apply"))))
 	}
 	return startEngine(ctx, d, door, label, runs)
@@ -83,10 +83,10 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 // what it resumes.
 func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
 	if label == "" {
-		if err := bringUp(ctx, d, door); err != nil {
+		if err := BringUp(ctx, d, door); err != nil {
 			return ending.As(ending.NotReady, ui.Die("%v", err))
 		}
-		sayResumed(d, "resumed")
+		sayResumed(ctx, d, "resumed")
 		return ui.End(ui.Done("the Engine is up"))
 	}
 	if !runs {
@@ -97,17 +97,17 @@ func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label 
 	if err := door.Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
 		return ending.As(ending.Failed, ui.Die("%s was started, and the Engine did not answer within %s: %v", label, spec.EngineStartWait, err))
 	}
-	sayResumed(d, "resumed")
+	sayResumed(ctx, d, "resumed")
 	return ui.End(ui.Done("the Engine is up"))
 }
 
 // sayResumed is a line for each fleet on the Engine's list, with its
 // roster's agents; a list or a roster that can't be read is said (R9).
-func sayResumed(d paths.Dirs, verb string) {
+func sayResumed(ctx context.Context, d paths.Dirs, verb string) {
 	list, err := fleets(d)
 	var have []spec.Fleet
 	if err == nil {
-		have, err = list.Read()
+		have, err = list.Read(ctx)
 	}
 	if err != nil {
 		con.Info("%s", con.Attn("the Engine's list could not be read: "+err.Error()))
@@ -117,7 +117,7 @@ func sayResumed(d paths.Dirs, verb string) {
 		con.Info("%s", con.Note("no fleet is handed to the Engine"))
 	}
 	for _, f := range have {
-		sayFleet(d, verb, f.Name, f.File)
+		sayFleet(d, verb, f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	}
 }
 

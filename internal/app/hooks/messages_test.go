@@ -1,6 +1,7 @@
 package hooks_test
 
 import (
+	"context"
 	"strconv"
 	"strings"
 	"testing"
@@ -42,7 +43,7 @@ func newMsgWorld(t *testing.T) *msgWorld {
 		Load:   func(string) (*hooks.Project, error) { return &hooks.Project{Tree: tr}, nil },
 		Sends:  &contract.Kept{},
 		Bound:  func(paths.Dirs, string, string) (bound.Binding, error) { return bound.Binding{}, bound.ErrNone },
-		Holds:  func(string) (map[string]plan.Stop, error) { return nil, nil },
+		Holds:  func(context.Context, string) (map[string]plan.Stop, error) { return nil, nil },
 		Record: func(_ paths.Dirs, e event.Event) error { w.events = append(w.events, e); return nil },
 	}
 	return w
@@ -196,5 +197,38 @@ func TestPastTheLimitAMessageJoinsTheInbox(t *testing.T) {
 	}
 	if after, _, _ := inbox.Held(w.d.Dirs, "acme", "builder-2"); len(after) != held {
 		t.Errorf("a message at the ceiling was held: %d notes", len(after))
+	}
+}
+
+// The line a sender reads when its message is held past message_max says
+// where the message went and what to do, in these words, and names how to
+// take it back by the id the note has: it names no time, since the held
+// notes are delivered together at the receiver's next delivery, whenever
+// that is.
+//
+// What it costs when this fails: the sender reads a different promise than
+// the one skein keeps, sends the message again and the agent gets it twice.
+func TestThePastTheLimitLineSaysWhereTheMessageWentAndHowToTakeItBack(t *testing.T) {
+	t.Parallel()
+	w := newMsgWorld(t)
+	pid := 4242
+	w.d.Bound = func(_ paths.Dirs, _, agent string) (bound.Binding, error) {
+		if agent != "builder-2" {
+			return bound.Binding{}, bound.ErrNone
+		}
+		return bound.Binding{Project: "acme", Agent: agent, PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026"}, nil
+	}
+	w.d.Alive = func(int, string) spec.Tri { return spec.Yes }
+	var why string
+	for i := 0; i <= config.DefaultMessageMax; i++ {
+		e := send("builder-2", "note "+strconv.Itoa(i))
+		e.ToolUse = "tu" + strconv.Itoa(i)
+		why = hooks.Messages(e, w.d)
+	}
+	want := "held for builder-2: you are past message_max to it in the window, so this joins the notes waiting in its inbox, " +
+		"which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. " +
+		"It is msg-tu" + strconv.Itoa(config.DefaultMessageMax) + ": "
+	if !strings.HasPrefix(why, want) || !strings.Contains(why, "--withdraw msg-tu"+strconv.Itoa(config.DefaultMessageMax)+" --apply takes it back while it is held") {
+		t.Errorf("the line is %q, want it to start %q and say how to take it back", why, want)
 	}
 }

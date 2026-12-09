@@ -39,5 +39,5 @@ func sendGiven(ctx context.Context, c *crew, versions *lifecycle.Recorder, copie
 	if err != nil {
 		return err
 	}
-	return copies.PutGiven(ctx, c.Roster.Project, agentrows.Machine(), spec.Given{Config: rows, Limits: loop.Limits(c.Roster, c.Tree.Machine.Cap, at)})
+	return copies.PutGiven(ctx, c.Roster.Project, agentrows.Machine(), spec.Given{Config: rows, Limits: loop.Limits(c.Roster, machineOf(c.Tree.Machine).Cap, at)})
 }

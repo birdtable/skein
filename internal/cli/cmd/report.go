@@ -26,7 +26,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/plan"
 	morning "github.com/birdtable/skein/internal/report"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/view/read"
@@ -57,7 +56,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
-		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: append(diskLines(d, f.Project), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
+		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(rootCtx(), d, f.Project), Disk: append(diskLines(d, f.Project), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
 	in.Spans, in.SpansErr = reportSpans(context.Background(), d, spec.ReportAsk{Project: f.Project, From: since, To: now, WakeWithin: f.WakeWithin()}) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r := morning.Build(in.WithNight(context.Background(), EngineSizes, d.State, statusread.RuntimeVersion))                                            //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r.Unread = append(g.unread, r.Unread...)
@@ -86,7 +85,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(append(g.findings, extra...), budgetFindings(ctx, st)...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
 }
 
 // fleet is what the report and the watch read.
@@ -122,8 +121,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
 	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
-	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
-	put := plan.PutDown(stopped)
+	put := holdsOf(st.dirs, f.Project).PutDown() //nolint:contextcheck // the holds' calls bound their own wait; unread holds date nothing, the lead's own idle stands
 	for _, a := range f.Agents {
 		s := byName[a.Name]
 		ra := morning.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: contract.State(s.State), Note: s.Note}
@@ -137,7 +135,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			}
 		}
 		session := s.Session
-		if b, berr := bound.Read(st.dirs, f.Project, a.Name); berr == nil && session == "" {
+		if b, berr := bound.Read(ctx, st.dirs, f.Project, a.Name); berr == nil && session == "" {
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
@@ -217,10 +215,10 @@ func machineConfig(d paths.Dirs) (machine.Config, error) {
 }
 
 // fieldsOf is the changed fields between two stored configs of an agent.
-func fieldsOf(d paths.Dirs, project string) func(agent, from, to string) []string {
+func fieldsOf(ctx context.Context, d paths.Dirs, project string) func(agent, from, to string) []string {
 	return func(agent, from, to string) []string {
-		old, err1 := config.Stored(d, project, agent, from)
-		now, err2 := config.Stored(d, project, agent, to)
+		old, err1 := config.Stored(ctx, d, project, agent, from)
+		now, err2 := config.Stored(ctx, d, project, agent, to)
 		if err1 != nil || err2 != nil {
 			return nil
 		}

@@ -6,7 +6,7 @@
 // reads them alive from the real process table; they end with the machine. Nothing of the
 // machine's own sessions is read.
 //
-//   const o = outsideMachine(tmp, home); ... o.claude (CLAUDE_CONFIG_DIR), o.projects, o.stop()
+//   const o = outsideMachine(tmp, home); ... o.claude (CLAUDE_CONFIG_DIR), o.projects ([name, roster] pairs for `skein projects add`), o.stop()
 
 import { execFileSync, spawn } from 'node:child_process'
 import fs from 'node:fs'
@@ -125,7 +125,7 @@ export function outsideMachine(tmp, home) {
     )
     return {
         claude,
-        projects: `\n[project.kit]\nfile = ${JSON.stringify(kit)}\nregistered = 2026-10-21T08:00:00Z\n`,
+        projects: [['kit', kit]],
         stop: () => procs.forEach((p) => p.kill()),
     }
 }

@@ -92,19 +92,19 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
 
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
 
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	machine := event.LocalMachine()
@@ -196,7 +196,7 @@ func TestOneFleetsEndingWorkerLeavesTheOthersRunning(t *testing.T) {
 	defer cancel()
 	p, client := engineUp(ctx, t, engine, isolate.TempDir(t), env)
 	for name, file := range map[string]string{"crashes": crashes, "steady": steady} {
-		if _, err := client.Own(ctx, name, file); err != nil {
+		if _, err := client.Own(ctx, spec.Fleet{Name: name, File: file}); err != nil {
 			t.Fatalf("own %s: %v\n%s", name, err, p.Out())
 		}
 	}

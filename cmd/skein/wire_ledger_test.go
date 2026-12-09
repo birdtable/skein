@@ -11,6 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/words"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -76,13 +77,25 @@ func TestTheBinaryKeepsNoLedgerFile(t *testing.T) {
 func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	// oldFiles are the files an older skein kept in its state folder, by where
 	// it kept them, each with a line it would have read: the ledger, the chain
-	// heads' log, an agent's inbox holding a note, and the run log.
+	// heads' log, an agent's inbox holding a note, the run log, an agent's
+	// binding and its last launch, the fleet's holds, an instance's record,
+	// the fleets the Engine owned, and the config an agent started with and
+	// which it started with last, the machine's registry of projects and when a person's up last ran.
 	oldFiles := map[string]string{
-		"runs.jsonl":                              `{"schema":1,"project":"acme","agent":"builder-2","action":"sent","at":"2026-01-02T03:04:05Z"}`,
-		"anchors/heads.jsonl":                     `{"seq":1,"root":"00"}`,
-		"acme/agents/builder-2/inbox.jsonl":       `{"id":"send-0","at":"2026-01-02T03:04:05Z","from":"hub","text":"a note from before"}`,
-		"cli-runs.jsonl":                          `{"run":"r-0","argv":["skein","start"],"code":0}`,
-		"acme/agents/builder-2/inbox.jsonl.taken": "0",
+		"runs.jsonl":                                     `{"schema":1,"project":"acme","agent":"builder-2","action":"sent","at":"2026-01-02T03:04:05Z"}`,
+		"anchors/heads.jsonl":                            `{"seq":1,"root":"00"}`,
+		"acme/agents/builder-2/inbox.jsonl":              `{"id":"send-0","at":"2026-01-02T03:04:05Z","from":"hub","text":"a note from before"}`,
+		"cli-runs.jsonl":                                 `{"run":"r-0","argv":["skein","start"],"code":0}`,
+		"acme/agents/builder-2/inbox.jsonl.taken":        "0",
+		"acme/agents/builder-2/session.json":             `{"schema":2,"project":"acme","agent":"builder-2","sessionId":"s0","pid":null,"at":"2026-01-02T03:04:05Z"}`,
+		"acme/agents/builder-2/launch.json":              `{"session":"s0","at":"2026-01-02T03:04:05Z"}`,
+		"acme/stopped.json":                              `{"builder-2":{"by":"hub","at":"2026-01-02T03:04:05Z"}}`,
+		"acme/instances/reviewer-1a2b.json":              `{"kind":"reviewer","parent":"hub","at":"2026-01-02T03:04:05Z"}`,
+		"engine/fleets.json":                             `{"acme":{"file":"/acme/skein.toml"}}`,
+		"acme/agents/builder-2/config/aaaaaaaaaaa1.json": `{"project":"acme","agent":"builder-2","hash":"aaaaaaaaaaa1"}`,
+		"acme/agents/builder-2/config/started":           "aaaaaaaaaaa1",
+		"projects.toml":                                  "[acme]\nfile = \"/acme/skein.toml\"",
+		"engine/last-up":                                 "2026-01-02T03:04:05Z",
 	}
 	state := isolate.TempDir(t)
 	d := paths.Dirs{State: state}
@@ -129,8 +142,9 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		t.Errorf("a change to the old inbox woke the session: exit %d:\n%s", code, said)
 	}
 
-	// the start: its ledger line, its run record, the notes it carries, and
-	// the note it tells its parent
+	// the start: its config, its ledger line, its run record, the notes it
+	// carries, and the note it tells its parent
+	startsConfigWithNoEngine(t, d)
 	if err := ledger.Append(d, ledger.Line{Project: "acme", Agent: "builder-2", Action: ledger.Started, Reason: "declared and not running"}); !errors.Is(err, spec.ErrEngineDown) {
 		t.Errorf("the start's ledger line: %v, want ErrEngineDown", err)
 	}
@@ -171,4 +185,17 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		}
 		return nil
 	})
+}
+
+// startsConfigWithNoEngine is a start's config kept with no skein-engine
+// up, refused, and the config builder-2 started with read as none, since no
+// Engine ever kept one, never the old config folder's.
+func startsConfigWithNoEngine(t *testing.T, d paths.Dirs) {
+	t.Helper()
+	if err := config.Record(t.Context(), d, config.Effective{Project: "acme", Agent: "builder-2", Hash: "bbbbbbbbbbb2"}); !errors.Is(err, spec.ErrEngineDown) {
+		t.Errorf("the start's config: %v, want ErrEngineDown", err)
+	}
+	if e, err := config.Started(t.Context(), d, "acme", "builder-2"); !errors.Is(err, config.ErrNotStarted) {
+		t.Errorf("the config builder-2 started with: %s, %v, want none, since no Engine ever kept one", e.Hash, err)
+	}
 }

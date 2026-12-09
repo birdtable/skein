@@ -58,6 +58,7 @@ internal/adapters/template/templatetest	HOST-11
 internal/app	contract
 internal/app/agentrows	HOST-3
 internal/app/bound	HOST-2
+internal/app/capture	HOST-9
 internal/app/changecontrol	ORCH-1
 internal/app/doctor	HOST-1
 internal/app/doctor/holds	HOST-1
@@ -68,7 +69,7 @@ internal/app/doctor/worktrees	HOST-1
 internal/app/edges	HOST-11
 internal/app/engine	HOST-1
 internal/app/enginecmd	HOST-1
-internal/app/factfeed	ORCH-7
+internal/app/factfeed	HOST-9
 internal/app/forgecalls	HOST-9
 internal/app/hooks	HOST-7
 internal/app/hooks/teamhooks	HOST-7
@@ -155,7 +156,6 @@ internal/engine/orchestrator/anchoring	ORCH-7
 internal/engine/orchestrator/loop	ORCH-2
 internal/engine/store	HOST-10
 internal/facts/agentdir	HOST-2
-internal/facts/binding	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
 internal/facts/event	HOST-9
@@ -188,13 +188,18 @@ internal/kernel/redact/fixtures	HOST-9
 internal/kernel/retain	ORCH-7
 internal/kernel/seam	HOST-11
 internal/kernel/spec	HOST-11
+internal/kernel/spec/bindingfake	HOST-11
+internal/kernel/spec/configfake	HOST-11
 internal/kernel/spec/contract	contract
 internal/kernel/spec/factfake	HOST-11
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/heldfake	HOST-2
+internal/kernel/spec/holdfake	HOST-11
 internal/kernel/spec/hookrunner	HOST-11
+internal/kernel/spec/launchfake	HOST-11
 internal/kernel/spec/permission	HOST-11
+internal/kernel/spec/projectfake	HOST-11
 internal/kernel/spec/viewfake	HOST-11
 internal/kernel/tickets	ORCH-12
 internal/kernel/workspace	HOST-11

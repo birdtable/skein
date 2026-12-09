@@ -3,5 +3,3 @@
 # one path to a line. TestTomlImports fails on an importer with no line here and on a line
 # no file justifies any more, so this only shrinks: the move ticket that takes a reader
 # to facts/roster deletes its line. Never add one to get a green run.
-internal/registry/register.go
-internal/registry/registry.go

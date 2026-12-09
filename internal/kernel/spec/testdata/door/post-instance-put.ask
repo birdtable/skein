@@ -1,0 +1,9 @@
+spec.EngineInstance
+contract int
+project string
+name string
+kind string
+parent string omitempty
+team string omitempty
+task string omitempty
+at time.Time omitzero

@@ -1,12 +1,14 @@
 package acceptance
 
 import (
-	"os"
+	"context"
 	"path/filepath"
 	"regexp"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
@@ -103,11 +105,13 @@ func TestRunBySomeoneOutsideTheRosterRecordsNoParentB310(t *testing.T) {
 	if r.Code != 0 || name == "" || !strings.Contains(r.Out(), "reporting to the operator") {
 		t.Fatalf("run --apply as a stranger: exit %d:\n%s", r.Code, r.Out())
 	}
-	b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "instances", name+".json"))
-	if err != nil {
-		t.Fatal(err)
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	in, ok, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Instance(ctx, "tidy", name)
+	if err != nil || !ok {
+		t.Fatalf("%s's instance: kept %v, %v", name, ok, err)
 	}
-	if !strings.Contains(string(b), `"parent":""`) {
-		t.Errorf("a run from outside the roster: the recorded parent is today's empty one, got %s", b)
+	if in.Parent != "" {
+		t.Errorf("a run from outside the roster: the recorded parent is today's empty one, got %+v", in)
 	}
 }

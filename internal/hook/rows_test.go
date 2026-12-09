@@ -10,7 +10,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -112,7 +111,7 @@ func TestAStartIsKeptOnceForTheEngine(t *testing.T) { //nolint:paralleltest // s
 	x := newFixture(t, "builder-2", "paused")
 	e := &takesEvents{}
 	d := x.d
-	d.Engine, d.Bind, d.Bound, d.Record = e, bound.Write, bound.Read, hooks.KeepUnsent
+	d.Engine, d.Record = e, hooks.KeepUnsent
 	const start = `{"hook_event_name":"SessionStart","session_id":"s-1","source":"resume","model":"m","transcript_path":"/t"}`
 	for _, guard := range []string{"", WakeAtBind} {
 		d.In = strings.NewReader(start)

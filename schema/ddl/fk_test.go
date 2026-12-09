@@ -50,7 +50,11 @@ func TestEveryRelationIsAForeignKey(t *testing.T) {
 	if strings.Contains(duck, " REFERENCES ") || strings.Contains(duck, "FOREIGN KEY") {
 		t.Error("DuckDB writes a foreign key, which it would check at each statement, never at commit")
 	}
-	if got := len(ddl.References(record.Tables())); got != want {
+	refs, err := ddl.References(record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := len(refs); got != want {
 		t.Errorf("References are %d queries, for %d keys", got, want)
 	}
 	for _, k := range ddl.ForeignKeys(record.Tables()) {

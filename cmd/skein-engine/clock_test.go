@@ -82,7 +82,7 @@ func TestATimerDueWhileTheEngineWasDownFiresLate(t *testing.T) {
 	if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := engineclient.AtSocket(d.State).Own(t.Context(), "tidy", file); err != nil {
+	if _, err := engineclient.AtSocket(d.State).Own(t.Context(), spec.Fleet{Name: "tidy", File: file}); err != nil {
 		t.Fatalf("own tidy: %v", err)
 	}
 	until("the timer fired", func(s string) bool { return strings.Contains(s, "builder-2's deliver_retry timer fired") })

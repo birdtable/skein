@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 	"time"
@@ -23,17 +22,15 @@ func (d upDoor) Up(context.Context) error { return d.err }
 type traces struct {
 	at       time.Time
 	log      []string
-	err      error
 	panics   string
 	panicErr error
 }
 
-func (t traces) LastUp() (time.Time, error)    { return t.at, t.err }
 func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
 func (t traces) Panics() (string, error)       { return t.panics, t.panicErr }
 
 // Each way of stopping reads as its own line, from what the service manager
-// says of the unit; an Engine that never was up has no way of stopping; one
+// says of the unit; one
 // that answers, or has no unit, has nothing said.
 //
 // What it costs when this fails: a person reads that they stopped an Engine
@@ -41,7 +38,7 @@ func (t traces) Panics() (string, error)       { return t.panics, t.panicErr }
 func TestDown(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 12, 7, 1, 5, 0, 0, time.UTC)
-	const last = "last up 2026-12-07 01:05Z"
+	const last = "last up: not read, the Engine is down"
 	down := upDoor{err: spec.ErrEngineDown}
 	job := func(p spec.Phase, reason string) svc {
 		return svc{units: []string{"dev.skein.engine"}, jobs: map[string]spec.ServiceJob{"dev.skein.engine": {Installed: true, Phase: p, Reason: reason}}}
@@ -58,8 +55,6 @@ func TestDown(t *testing.T) {
 		"killed by jetsam": {down, job(spec.PhaseFailed, "OS_REASON_JETSAM"), was, []string{last, "how it stopped: out of memory", "log: stopped"}},
 		"crashed":          {down, job(spec.PhaseFailed, "exit-code"), was, []string{last, "how it stopped: crashed", "log: stopped"}},
 		"the host is mute": {down, job(spec.PhaseUnknown, ""), was, []string{last, "log: stopped"}},
-		"never up":         {down, job(spec.PhaseStopped, ""), traces{}, []string{"last up never"}},
-		"unread":           {down, job(spec.PhaseStopped, ""), traces{err: errors.New("no")}, []string{"last up never", "not read: when it was last up: no"}},
 		"it answers":       {upDoor{}, job(spec.PhaseRunning, ""), was, nil},
 		"no unit":          {down, svc{}, was, nil},
 	} {

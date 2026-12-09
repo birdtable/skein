@@ -46,7 +46,8 @@ idle = "60s"       # since the last keyboard or pointer input
 **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
 (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
 started is running. Where logind or polkit refuses the hold, as on an ssh or headless
-session, the session starts anyway and its start event says the machine may sleep.
+session, the session starts anyway and its start event says the machine may sleep. On
+Windows a hold ends with the hook that asks it, so none is kept, and the start event says so.
 
 **Several Claude accounts.** skein reads every Claude config home on the machine, and an
 agent may pin one by label (`account = "work"`). The plan says where each start runs.
@@ -189,13 +190,26 @@ A question that reaches the lead then says how to decide it: `skein send <asker>
 answer goes to the asker as any note does, and the fleet's database keeps it as the question's
 decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
 it took, and a line in the ledger. `skein report` puts what was decided first, then the questions
-still cut with no answer, each with the `--decides` key that answers it.
+still cut or recorded with no answer, each with the `--decides` key that answers it.
+
+A question an agent asks a person with AskUserQuestion is not left waiting at the dialog. In an
+unattended state, a question from an agent `ask` names, or from one that reports to no one, is
+recorded instead: the agent is told to carry on with its own default, its lead gets the
+question with the line that decides it, the record keeps it, and a person gets it only where
+`tell` lists asks. An agent `ask` leaves out that has a lead is told to send its question up the
+ladder. `ask_mode = "block"` on the state, or in an agent's or a kind's file, lets a question
+from an agent `ask` names wait for a person instead; an agent's or kind's `ask_mode` wins over
+the state's, and `record` is the default. Where the question can't be recorded, it waits, so it
+is never lost. `skein report` adds the minutes sessions sat blocked on a person, per phase and
+config version, and a question still waiting is unread there, never 0 minutes.
 
 ```
 # skein.toml
 [states.night]
 unattended = true
+ask        = ["hub"]
 tell       = ["approval"]   # an approval still reaches a person at night
+ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
 ```
 
 ## What the record keeps
@@ -362,6 +376,7 @@ restart_after = "30m"  # but not sooner than this after its last start
 restart_max = 5        # held after this many starts that went down by themselves
 restart_window = "2h"  # counted over this long, back from the last start
 restart_gap = "1m"     # the pause before a second restart, doubled for each after it
+feed_for = "5s"        # the longest a round reads the agents' transcripts for
 ```
 
 | Key | Default | What it does |
@@ -371,6 +386,7 @@ restart_gap = "1m"     # the pause before a second restart, doubled for each aft
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein check` refuses a value that is not a time. |
 | `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein start` naming it starts it. `skein check` refuses a negative count. |
 | `restart_window` | `2h` | How far back from an agent's last start its starts are counted. `skein check` refuses a value that is not a time. |
+| `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. `skein check` refuses a value that is not a time. |
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein check` refuses a value that is not a time. |
 
 Live work is either of:
@@ -390,6 +406,21 @@ on-demand ones.
 Only starts that ended by themselves count toward `restart_max`. A close, a
 park, a stand-down asked for or a session that expired ends the run, and the
 count starts again from the next start.
+
+## `[notify]` quiet_after (machine.toml)
+
+An agent idle at its prompt while it holds live work, an open ticket or work in
+its folder that no remote holds, is told to its lead once for each idle spell.
+`quiet_after` in machine.toml's `[notify]` table says how long it may sit idle first.
+
+```toml
+[notify]
+quiet_after = "30m"
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `quiet_after` | `30m` | How long an agent may be idle on live work before its lead is told. `skein check` refuses a value that is not a time. |
 
 ## `[report]`
 

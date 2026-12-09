@@ -21,6 +21,7 @@ internal/app/factfeed
 internal/app/observe
 internal/app/runrecord
 internal/cli/cmd
+internal/app/capture
 internal/engine/host/door
 internal/app/statusread
 internal/engine/host/process
@@ -34,8 +35,13 @@ internal/facts/runlog
 internal/hook
 internal/jobs
 internal/kernel/spec
+internal/kernel/spec/bindingfake
+internal/kernel/spec/configfake
 internal/kernel/spec/factfake
+internal/kernel/spec/holdfake
 internal/kernel/spec/hookrunner
+internal/kernel/spec/launchfake
+internal/kernel/spec/projectfake
 internal/plan
 internal/view
 internal/view/read

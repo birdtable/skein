@@ -111,7 +111,7 @@ func markPane(a *AgentStatus, hold spec.Holding, err error) {
 
 // markDrift sets each running agent's Config from its binding's hash and
 // the roster's now. A tree that won't load leaves every mark unread.
-func markDrift(f *formation.Formation, r *StatusReport) {
+func markDrift(ctx context.Context, f *formation.Formation, r *StatusReport) {
 	mf, _ := machine.ConfigPath(r.dirs) //nolint:errcheck // no machine.toml is no machine level
 	t, terr := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: r.dirs})
 	for i := range r.Agents {
@@ -119,14 +119,14 @@ func markDrift(f *formation.Formation, r *StatusReport) {
 		if !contract.State(a.State).Running() {
 			continue
 		}
-		b, err := bound.Read(r.dirs, f.Project, a.Name)
+		b, err := bound.Read(ctx, r.dirs, f.Project, a.Name)
 		switch {
 		case err != nil:
 			continue
 		case terr != nil:
 			a.Config = &config.Drift{Started: b.Config, Unread: terr.Error()}
 		default:
-			d := config.DriftOf(t, a.Name, b.Config)
+			d := config.DriftOf(ctx, t, a.Name, b.Config)
 			a.Config = &d
 		}
 	}

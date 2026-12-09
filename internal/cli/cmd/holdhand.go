@@ -27,11 +27,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	if act.Load() != nil {
 		return 0
 	}
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	var held []string
-	if err == nil {
-		held, err = plan.Liftable(path, agents)
-	}
+	held, err := holdsOf(fl.Dirs, fl.Roster.Project).Liftable(agents) //nolint:contextcheck // the holds' calls bound their own wait
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the stops that hold agents down: %v", err))
 	}
@@ -40,7 +36,7 @@ func liftHolds(ctx context.Context, fl *crew, agents []string) int {
 	}
 	door := commandDoor(fl)
 	if door == nil {
-		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' lock bounds its own wait
+		return releaseStopped(fl, agents) //nolint:contextcheck // no rounds run where no Engine does; the holds' calls bound their own wait
 	}
 	keep := plan.Plan{}
 	for _, name := range held {
@@ -78,7 +74,7 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 }
 
 // liftFromArgs is the worker's release, from its Command's args against
-// the roster at file. The holds file's own lock keeps it apart from a stop
+// the roster at file. The fleet's one writer keeps it apart from a stop
 // at once, and a round under way reads a hold it lifts as still held,
 // leaving the start to the next.
 func liftFromArgs(_ context.Context, file string, args map[string]string) int {
@@ -86,7 +82,7 @@ func liftFromArgs(_ context.Context, file string, args map[string]string) int {
 	if code != 0 {
 		return code
 	}
-	fl, code := openFleetQuiet(d, file)
+	fl, code := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}

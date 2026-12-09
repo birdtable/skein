@@ -1,14 +1,13 @@
-//go:build unix
-
 package git
 
 import (
 	"context"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // #3547 (A-35): an ignored file that is a pipe is refused at once, never
@@ -21,9 +20,7 @@ import (
 func TestACopyOfAPipeIsRefusedAtOnceAndAnInCloneLinkIsCopied(t *testing.T) {
 	t.Parallel()
 	clone, dir := includeFolders(t)
-	if err := syscall.Mkfifo(filepath.Join(clone, ".env"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, filepath.Join(clone, ".env"), 0o600)
 	done := make(chan error, 1)
 	go func() {
 		got, err := (Writer{}).Include(context.Background(), clone, dir, []string{".env"})

@@ -13,6 +13,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -44,16 +45,16 @@ func TestVerifyListsTheGapAndTheAnchorTheRunningEngineMade(t *testing.T) {
 		t.Fatal(err, cerr)
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
+	if r := run("setup", "--apply"); r.Code != 0 {
+		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
+	}
 	if r := run("up", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := client.Own(ctx, "tidy", roster); err != nil { // as up --apply --watch's hand-over has it
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: roster}); err != nil { // as up --apply --watch's hand-over has it
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 

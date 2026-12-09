@@ -20,12 +20,10 @@ import (
 
 	"golang.org/x/sync/singleflight"
 
-	"github.com/birdtable/skein/internal/app/factfeed"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
-	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -90,11 +88,11 @@ type Config struct {
 	// file's (Host.MachineView). Nil reads no machine.toml, and says so.
 	MachineFile string
 	MachineView func(path string) (spec.MachineFileView, error)
-	// Store keeps what the transcripts said between processes: each
-	// fleet's record, through skein-engine. Nil parses every transcript
-	// from its start, as a reader did before it. Sweep, with it, retires
-	// the files a whole listing of the folders no longer holds, and Owners
-	// is whose each session listed is, which the store asks.
+	// Store is where each fleet's record, which its worker feeds through
+	// skein-engine, stopped reading a transcript (FactsStore): the view
+	// reads on from there and writes none of it. Nil parses every
+	// transcript from its start, as a reader did before it. Owners is
+	// whose each session listed is.
 	Store  spec.TranscriptStore
 	Owners *SessionOwners
 	// Observe is observe's gathering and derivation, which the wiring
@@ -109,7 +107,6 @@ type Config struct {
 	// they do, and why the rows were not read where they were not. A nil
 	// Notices reads none.
 	Notices func(ctx context.Context, project string) (*spec.NoticesFailing, error)
-	Sweep   func(seen []transcriptfact.FileID, under []string)
 	// Stalled is the machine's heavy-job slots at now, every holder's: the
 	// runs that read stalled (jobs.Stalled, never judged again here), the
 	// holders that could not be read, and why the slots were not read, ""
@@ -245,17 +242,14 @@ func Default(d paths.Dirs, machineFiles MachineFiles) (Config, error) {
 	}
 	owners := NewSessionOwners()
 	var store spec.TranscriptStore
-	var sweep func([]transcriptfact.FileID, []string)
 	if FactRows != nil {
 		rd, err := spec.WiredTranscripts()
 		if err != nil {
 			return Config{}, err
 		}
 		open := func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }
-		f := factfeed.New(context.Background(), factfeed.Options{Rows: FactRows(d.State), Fleets: fleetsOf(open, time.Now), //nolint:forbidigo // the view's store outlives every answer
-			Resolve: owners.Resolve, Machine: Machine(),
-			Read: spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()}})
-		store, sweep = f, f.Sweep
+		store = NewFactsStore(FactRows(d.State), fleetsOf(open, time.Now), Machine(),
+			spec.FactRead{Format: rd.CheckpointVersion(), Steps: rd.MaxSteps(), Messages: rd.MaxMessages()})
 	}
 	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
 		var extra []spec.ExtraHome
@@ -273,17 +267,18 @@ func Default(d paths.Dirs, machineFiles MachineFiles) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, MachineView: machineFiles.Read, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: h.Procs, Footprint: h.Footprint,
+		MachineFile: mf, MachineView: machineFiles.Read, Store: store, Owners: owners, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: h.Procs, Footprint: h.Footprint,
 		ProcStart: h.ProcStart, Git: h.Git, Machine: func() spec.MachineInfo { return h.Machine(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
 			return files.Untrusted(ctx, h.Branches, homes(), dir)
 		}}, nil
 }
 
-// FactRows is a fleet's facts through skein-engine's socket under the state
-// folder, which cmd/skein registers; nil keeps no transcript between
-// processes, and each is read from its start.
-var FactRows func(state string) spec.FactRows //nolint:gochecknoglobals // the binary's wiring, as cmd.EngineReads
+// FactRows is where a fleet's record holds each transcript, read through
+// skein-engine's socket under the state folder, which cmd/skein registers;
+// nil keeps no transcript between processes, and each is read from its
+// start. The view only reads it: the fleet's worker feeds it.
+var FactRows func(state string) spec.FactHolds //nolint:gochecknoglobals // the binary's wiring, as cmd.EngineReads
 
 // Machine is this machine's name, as the hook's events spell it, which
 // cmd/skein registers beside FactRows; a transcript the store reads with no
@@ -659,8 +654,8 @@ func cleanupDays(dir string) int {
 // agentHome is the folder of the home agent's session runs in, by the label
 // its binding holds, nil where the binding names none or the view does not
 // know the home: its caller then reads ClaudeDir.
-func (r *Reader) agentHome(project, agent string) []string {
-	b, err := r.cfg.Binding(r.dirs(), project, agent)
+func (r *Reader) agentHome(ctx context.Context, project, agent string) []string {
+	b, err := r.cfg.Binding(ctx, r.dirs(), project, agent)
 	if err != nil || b.Home == "" {
 		return nil
 	}

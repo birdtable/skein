@@ -92,7 +92,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 		return "", proc.ErrGone
 	})
 	one := 1
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: recordedA, PID: &one, PIDStart: "a", Cwd: dir, Source: "startup", At: time.Now()}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: recordedA, PID: &one, PIDStart: "a", Cwd: dir, Source: "startup", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	listed(t, p, dir, [3]string{recordedA, "99999", "busy"}, [3]string{liveB, "1", "idle"})
@@ -112,7 +112,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	if err != nil || req.Session != liveB {
 		t.Fatalf("the request: %+v %v, want session %s", req, err, liveB)
 	}
-	if b, err := bound.Read(envDirs(t), "acme", "builder"); err != nil || b.SessionID != recordedA {
+	if b, err := bound.Read(t.Context(), envDirs(t), "acme", "builder"); err != nil || b.SessionID != recordedA {
 		t.Errorf("the record after a stop that was not accepted: %+v %v, want it left at %s", b, err, recordedA)
 	}
 
@@ -132,7 +132,7 @@ func TestAStopAsksTheSessionThatRunsNotTheOneRecorded(t *testing.T) {
 	if code != 0 || !strings.Contains(out, "builder stood down clean, pushed, and is closed") || p.closes() != 1 {
 		t.Fatalf("the stop once B stood down: exit %d, %d closes\n%s", code, p.closes(), out)
 	}
-	if b, err := bound.Read(envDirs(t), "acme", "builder"); err != nil || b.SessionID != liveB || b.Source != SourceObserved || b.PIDStart != "a" || b.PID == nil || *b.PID != 1 {
+	if b, err := bound.Read(t.Context(), envDirs(t), "acme", "builder"); err != nil || b.SessionID != liveB || b.Source != SourceObserved || b.PIDStart != "a" || b.PID == nil || *b.PID != 1 {
 		t.Errorf("the record after the accepted stop: %+v %v, want %s in pid 1 started a", b, err, liveB)
 	}
 }
@@ -190,7 +190,7 @@ func TestAStopNeverAsksASessionTiedToTheAgentByItsFolderAlone(t *testing.T) {
 	p, dir := soloBuilder(t)
 	swap(t, &proc.StartOf, func(int) (string, error) { return "b", nil })
 	one := 1
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: recordedA, PID: &one, PIDStart: "a", Cwd: dir, Source: "startup", At: time.Now()}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: recordedA, PID: &one, PIDStart: "a", Cwd: dir, Source: "startup", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	listed(t, p, dir, [3]string{personsP, "99999", "idle"})
@@ -212,7 +212,7 @@ func TestAStopNeverAsksASessionTiedToTheAgentByItsFolderAlone(t *testing.T) {
 	if p.closes() != 0 {
 		t.Errorf("the agent's pane was closed on a person's session: %d closes", p.closes())
 	}
-	if b, _ := bound.Read(envDirs(t), "acme", "builder"); b.SessionID != recordedA {
+	if b, _ := bound.Read(t.Context(), envDirs(t), "acme", "builder"); b.SessionID != recordedA {
 		t.Errorf("the record moved to the person's session: %+v", b)
 	}
 }

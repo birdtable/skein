@@ -83,8 +83,9 @@ type Crew struct {
 	// whether it is a dry run, which writes nothing.
 	Say Say
 	Dry func() bool
-	// By is who runs the command, as the ledger names them: plan.BySkein
-	// for the rounds of the Engine's worker, which no person runs.
+	// By is who the crew's ledger lines name: plan.BySkein for the rounds
+	// of the Engine's worker, which no person runs (AsRound), and for a
+	// command the caller who ran it.
 	By string
 	// TicketState is a ticket's state as one comparable word.
 	TicketState func(context.Context, string) (string, error)
@@ -95,6 +96,11 @@ type Crew struct {
 	// Stand is what a stop and a park do on the machine.
 	Stand Stand
 }
+
+// AsRound marks c as the crew of the Engine's worker's rounds: they release
+// no stop's hold (Watching), and the ledger lines they write name skein
+// (By), whatever agent the worker's environment names, or none.
+func (c *Crew) AsRound() { c.Watching, c.By = true, plan.BySkein }
 
 // A RowSender sends a round's sights of its agents to skein-engine, the
 // Host's rows sender as the wiring hands it in: what failed, nil when every

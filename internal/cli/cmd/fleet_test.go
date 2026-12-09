@@ -88,7 +88,7 @@ func TestGoldenPlanChangesNothingWithoutApply(t *testing.T) {
 	if got := strings.Join(lines(t), "\n"); !strings.Contains(got, "started hub: declared, not running") || !strings.Contains(got, "queued builder: waits for its parent hub") {
 		t.Errorf("log:\n%s", got)
 	}
-	e, err := config.Started(envDirs(t), "acme", "hub")
+	e, err := config.Started(t.Context(), envDirs(t), "acme", "hub")
 	if err != nil || e.Kind != "lead" {
 		t.Errorf("no config recorded: %v", err)
 	}
@@ -258,7 +258,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	if len(s) != 1 || !instanceName.MatchString(s[0]) {
 		t.Errorf("%v", s)
 	}
-	if in, ok := readInstance(envDirs(t), "acme", s[0]); !ok || in.Parent != "hub" || in.Task != "list callers" {
+	if in, ok := readInstance(t.Context(), envDirs(t), "acme", s[0]); !ok || in.Parent != "hub" || in.Task != "list callers" {
 		t.Errorf("%+v", in)
 	}
 	for _, c := range []RunOptions{{File: p.file, Kind: "hub"}, {File: p.file, Kind: "nope"}} {
@@ -441,6 +441,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 	}
 	dryRun(t, false)
 	wait := 300 * time.Millisecond
+	began := time.Now()
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true, Wait: wait}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 stood down clean, 1 refused, 0 not running") || !strings.Contains(out, "builder has not settled in 300ms") {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -454,11 +455,12 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var asked, closed time.Time
+	// builder's wait starts inside stop, after the first request is written
+	// and delivered: time hub's close from before stop ran, a start the wait
+	// cannot precede, never from a ledger line the wait may have begun after.
+	asked, closed := began, time.Time{}
 	for _, l := range ls {
 		switch {
-		case l.Action == ledger.Requested && asked.IsZero():
-			asked = l.At
 		case l.Action == ledger.Closed && l.Agent == "hub":
 			closed = l.At
 		}
@@ -715,7 +717,7 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Fatal(err)
 		}
 		a, _ := tr.Formation.Agent("builder")
-		tg := target(envDirs(t), tr.Formation, a)
+		tg := target(t.Context(), envDirs(t), tr.Formation, a)
 		tg.Session = id
 		if err := writeLaunched(envDirs(t), "acme", "builder", id); err != nil {
 			t.Fatal(err)
@@ -765,7 +767,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Fatal(err)
 	}
 	a, _ := tr.Formation.Agent("builder")
-	tg := target(envDirs(t), tr.Formation, a)
+	tg := target(t.Context(), envDirs(t), tr.Formation, a)
 	if _, code := capture(t, func() int {
 		if err := (machineLife{}).Start(context.Background(), tg, true); err != nil {
 			t.Error(err)
@@ -898,8 +900,8 @@ builder = { kind = "builder", repo = "me/acme" }
 	if out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) }); !strings.Contains(out, "held down by skein stop at") {
 		t.Errorf("a stopped agent is not held:\n%s", out)
 	}
-	held, _ := stoppedFile(envDirs(t), "acme")
-	if out, err := plan.ReleaseStopped(held, nil); err != nil || len(out) != 1 {
+	held := holdsOf(envDirs(t), "acme")
+	if out, err := held.ReleaseStopped(nil); err != nil || len(out) != 1 {
 		t.Fatalf("release: %v %v", out, err)
 	}
 	mt := filepath.Join(os.Getenv("XDG_CONFIG_HOME"), "skein", "machine.toml")
@@ -1129,7 +1131,7 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	dryRun(t, true)
 	pid := 4242
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
 		PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026", Source: SourceAdopt, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1179,7 +1181,7 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 func TestStatusReadsAnEndedAdoptedHubAsItsPersons(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	pid := 4242
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
 		PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026", Source: SourceAdopt, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1531,7 +1533,7 @@ func TestRosterFolderIsTheFolderAStartOfThatAgentRunsIn(t *testing.T) {
 // leaves it (G-624).
 func commandBinding(t *testing.T, session string) {
 	t.Helper()
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: session, Home: "work", AccountBy: bound.AccountByCommand}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: session, Home: "work", AccountBy: bound.AccountByCommand}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1540,7 +1542,7 @@ func commandBinding(t *testing.T, session string) {
 // nothing else of it having changed.
 func wantAccountBy(t *testing.T, want string) {
 	t.Helper()
-	if b, _ := bound.Read(envDirs(t), "acme", "builder"); b.AccountBy != want || b.Home != "work" || b.SessionID == "" {
+	if b, _ := bound.Read(t.Context(), envDirs(t), "acme", "builder"); b.AccountBy != want || b.Home != "work" || b.SessionID == "" {
 		t.Errorf("account_by %q, want %q: %+v", b.AccountBy, want, b)
 	}
 }

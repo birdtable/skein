@@ -3,6 +3,7 @@ package spec
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -53,11 +54,14 @@ type EngineUp struct {
 }
 
 // EngineOwn asks the engine to own a fleet: its name, as skein.toml allows
-// a project's, and its roster file, an absolute path.
+// a project's, its roster file, an absolute path, and the environment its
+// worker runs in over the engine's own. Owned again with the same file and
+// another environment, the fleet's worker takes the new one.
 type EngineOwn struct {
-	Contract int    `json:"contract"`
-	Name     string `json:"name"`
-	File     string `json:"file"`
+	Contract int               `json:"contract"`
+	Name     string            `json:"name"`
+	File     string            `json:"file"`
+	Env      map[string]string `json:"env,omitempty"`
 }
 
 // EngineLetGo asks the engine to let the fleet it owns by Name go.
@@ -66,12 +70,13 @@ type EngineLetGo struct {
 	Name     string `json:"name"`
 }
 
-// EngineFleet is a fleet the engine owns: its name, its roster file and
-// since when.
+// EngineFleet is a fleet the engine owns: its name, its roster file, the
+// environment its worker runs in and since when.
 type EngineFleet struct {
-	Name  string    `json:"name"`
-	File  string    `json:"file"`
-	Since time.Time `json:"since"`
+	Name  string            `json:"name"`
+	File  string            `json:"file"`
+	Env   map[string]string `json:"env,omitempty"`
+	Since time.Time         `json:"since"`
 }
 
 // EngineFleets answers an own, a let-go and the read of what the engine
@@ -90,6 +95,10 @@ type EngineRefusal struct {
 // ErrEngineDown is skein-engine's socket that is not there or takes no
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
+
+// ErrEngineNeverRan is the ErrEngineDown of a state folder in which no
+// engine has recorded a socket: nothing was ever written to its databases.
+var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
 
 // ErrDoorMismatch is a message across the Engine's door that one side
 // refused for another door number than its own. Its error's text is
@@ -118,7 +127,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 type EngineDoor interface { //nolint:iface // port: the engine's client implements it and the commands call it, outside this package
 	Up(ctx context.Context) error
 	Fleets(ctx context.Context) (EngineFleets, error)
-	Own(ctx context.Context, name, file string) (EngineFleets, error)
+	Own(ctx context.Context, f Fleet) (EngineFleets, error)
 	LetGo(ctx context.Context, name string) (EngineFleets, error)
 	Await(ctx context.Context, by time.Time) error
 	Apply(ctx context.Context, c EngineCommand) (EngineQueued, error)

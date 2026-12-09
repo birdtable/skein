@@ -29,17 +29,10 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 7
-
-// waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
-// fullAutoWaiting, word for word, so a part is never skipped silently.
-func waitingOn(t *testing.T, part, row string) {
-	t.Helper()
-	t.Skipf("waiting on %s (%s)", row, part) //nolint:forbidigo // tests.admission.5: every call is a line of testdata/full-auto/waiting.txt, which only falls
-}
+const fullAutoMostWaiting = 0
 
 // A fleet in a full-auto state, through the real binary and the fakes alone: nothing reaches a
-// person. A question from every rung of the chain is refused and sent up it; the folder a start
+// person. A question from every rung of the chain is refused, sent up it or, at the top, recorded; the folder a start
 // makes is trusted before the session opens, so no dialog stands in front of the brief; a
 // stalled agent, a queued note and a notice end without a person; and over weeks, a stalled
 // heavy job, a spent budget, a filling context and the store's growth each end without one too,
@@ -56,18 +49,8 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 	t.Run("notices", fullAutoNotices)
 	// the long run: weeks unattended, each part a change that lets the fleet run that long alone
 	t.Run("heavy slot", fullAutoSlot)
-	t.Run("budget", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "budget", "the lead told once, through its inbox, at 80% of an item's budget")
-	})
-	t.Run("repeat notice", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "repeat notice", "a notice sent once per episode, never again while the agent works")
-	})
-	t.Run("context", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "context", "a lead warned before an agent's context reaches its limit")
-	})
+	t.Run("budget", fullAutoBudget)
+	t.Run("context", fullAutoContext)
 	t.Run("quiet", fullAutoQuiet)
 	// engine hang: a hung round or door ending the Engine is held by the watchdog's unit tests, as no stand-in hangs a round through the binary
 	t.Run("restart bound", fullAutoRestart)
@@ -77,14 +60,12 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		fullAutoPrune(t)
 		t.Run("floor", fullAutoPruneOnTheFloor)
 	})
-	t.Run("store", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")
-	})
+	t.Run("store", fullAutoStore)
 }
 
 // fullAutoQuestions: in a state marked unattended whose ask list is empty, a question from a
-// builder, its lead and the hub at the top is refused, each told to send it up the chain.
+// builder and its lead is refused, each told to send it up the chain, and the hub's, at the
+// top with no lead to send it to, is recorded: refused, told it was recorded, and it goes on.
 func fullAutoQuestions(t *testing.T) {
 	t.Parallel()
 	engine := map[string]string{}
@@ -96,8 +77,7 @@ func fullAutoQuestions(t *testing.T) {
 		"lead-1 = { kind = \"lead\", repo = \"acme/hq\", reports_to = \"hub\" }\n" +
 		"builder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"lead-1\" }\n"
 	writeFile(t, filepath.Join(fleet, "skein.toml"), roster)
-	writeFile(t, filepath.Join(state, "skein", "projects.toml"),
-		"[project.acme]\nfile = \""+filepath.Join(fleet, "skein.toml")+"\"\nregistered = 2026-10-21T08:00:00Z\n")
+	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	// the phase as a fetch an instant ago left it, so the guard reads it and fetches nothing
 	body := `{"phase":"night","decision":"the operator, for the night"}`
 	cache, err := json.Marshal(map[string]any{"at": time.Now().UTC(), "body": json.RawMessage(body)})
@@ -112,19 +92,38 @@ func fullAutoQuestions(t *testing.T) {
 	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}
-	ask := `{"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`
+	ask := `{"tool_name":"AskUserQuestion","tool_use_id":"toolu_1","tool_input":{"questions":[{"question":"Ship the night's build?"}]}}`
+	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
-		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, brief.Unattended) {
-			t.Errorf("%s's question: exit %d, want it refused and sent up the chain:\nstdout %q\nstderr %q", agent, r.Code, r.Stdout, r.Stderr)
+		says, want := brief.Unattended, "refused and sent up the chain"
+		if agent == "hub" {
+			says, want = brief.Recorded, "refused and recorded, so it goes on"
+		}
+		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, says) {
+			t.Errorf("%s's question: exit %d, want it %s:\nstdout %q\nstderr %q", agent, r.Code, want, r.Stdout, r.Stderr)
 		}
 		if strings.Contains(r.Stdout, "could not be read") {
 			t.Errorf("%s's question was refused on an unread phase, not on the unattended state: %q", agent, r.Stdout)
 		}
 	}
-	waitingOn(t, "questions", "the top rung deciding its own question, as the hub has no lead to send it to")
+	// the hub's question is kept, its text with it, for its record and the morning report; the
+	// others' are not, as they went up the chain
+	lines, err := engineclient.AtSocket(filepath.Join(state, "skein")).EventsOfKind(ctx, "acme", spec.SpoolGuardDecision, asked.Add(-time.Minute), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, e := range lines {
+		if e.Str("guard") == spec.GuardAskName && e.Str("decision") == spec.GuardRecord {
+			kept = append(kept, e.Agent+": "+e.Str(spec.KeyQuestion))
+		}
+	}
+	if want := []string{"hub: Ship the night's build?"}; !slices.Equal(kept, want) {
+		t.Errorf("the recorded questions are %q, want %q", kept, want)
+	}
 }
 
 // fullAutoDialogs: a start marks the folder it made trusted in Claude's own file before the

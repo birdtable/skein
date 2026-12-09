@@ -16,7 +16,7 @@ import (
 // the transcripts the view reads, asked only of an agent about to resume.
 func (fl *crew) lastContext(agent string) (int64, bool) {
 	q := spec.ContextsAsk{Project: fl.Roster.Project, At: time.Now(), Homes: statusread.HomeDirs(fl.Homes)}
-	cands, _ := candidates(fl.Dirs, fl.Roster)
+	cands, _ := candidates(rootCtx(), fl.Dirs, fl.Roster)
 	for _, c := range cands {
 		if c.Agent == agent && c.Dir != "" {
 			q.Agents = append(q.Agents, spec.ContextAsk{Agent: agent, Dir: c.Dir, Session: fl.World.Observed[agent].Session, Binding: c.Binding, Others: slices.Collect(maps.Keys(othersSessions(&fl.report, cands, agent)))})
@@ -30,7 +30,7 @@ func (fl *crew) lastContext(agent string) (int64, bool) {
 }
 
 func (r reading) Cleared(agent string) bool {
-	return bound.Cleared(r.fl.Dirs, r.fl.Roster.Project, agent)
+	return bound.Cleared(rootCtx(), r.fl.Dirs, r.fl.Roster.Project, agent)
 }
 
 func (r reading) LastContext(agent string) (int64, bool) { return r.fl.lastContext(agent) }

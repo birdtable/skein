@@ -59,7 +59,7 @@ func TestRegisterInWritesUnderTheFolderItIsGiven(t *testing.T) {
 	if wrote, err := RegisterIn(ours, "acme", file, now); err != nil || !wrote {
 		t.Fatalf("%v %v", wrote, err)
 	}
-	if es, err := ReadFile(filepath.Join(ours, FileName)); err != nil || len(es) != 1 || es[0].Name != "acme" {
+	if es, err := Read(paths.Dirs{State: ours}); err != nil || len(es) != 1 || es[0].Name != "acme" {
 		t.Errorf("the folder it was given: %+v %v", es, err)
 	}
 	if es, err := Read(d); err != nil || len(es) != 0 {
@@ -124,7 +124,7 @@ func TestTheMachineScopesNameIsNoProjects(t *testing.T) {
 			t.Errorf("registering %q: wrote %v, %v", c.name, wrote, err)
 		}
 	}
-	entries, err := ReadFile(filepath.Join(state, FileName))
+	entries, err := Read(paths.Dirs{State: state})
 	if err != nil || len(entries) != 1 || entries[0].Name != "acme" {
 		t.Errorf("the registry holds %v (%v), want acme alone", entries, err)
 	}

@@ -74,11 +74,7 @@ func agentDir(d paths.Dirs, project, agent string) (string, error) {
 	if d.State == "" {
 		return "", errNoState
 	}
-	p, err := paths.BindingIn(d.State, project, agent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(p), nil
+	return paths.AgentIn(d.State, project, agent)
 }
 
 // Path is where project's agent's request is under d's state folder: the

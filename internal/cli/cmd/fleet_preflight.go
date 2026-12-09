@@ -15,7 +15,7 @@ import (
 // adopted parent runs in is read off its own transcript by skein-engine,
 // since nothing of skein's set it; with no answer each is unread.
 func (fl *crew) inbound(ctx context.Context) []string {
-	cands, _ := candidates(fl.Dirs, fl.Roster)
+	cands, _ := candidates(ctx, fl.Dirs, fl.Roster)
 	q := spec.ContextsAsk{Project: fl.Roster.Project, At: time.Now(), Homes: statusread.HomeDirs(fl.Homes)}
 	for _, a := range fl.Agents {
 		o := fl.World.Observed[a.Name]
@@ -33,7 +33,7 @@ func (fl *crew) inbound(ctx context.Context) []string {
 		live[name] = plan.LiveMode{Mode: g.Mode, Unread: g.ModeUnread}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
-	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()), fl.Roster.Notify.TellsNoPerson())...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed() || fl.Roster.Notify.TellsNoPerson())...), plan.CapBelow(fl.Roster, fl.Tree.Machine.Cap)...)
+	return append(append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(machineOf(fl.Tree.Machine).NotifyURL()), fl.Roster.Notify.TellsNoPerson())...), plan.NoRoute(fl.Agents, machineOf(fl.Tree.Machine).NotifyURL(), fl.Roster.Notify.Routed() || fl.Roster.Notify.TellsNoPerson())...), plan.CapBelow(fl.Roster, machineOf(fl.Tree.Machine).Cap)...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's

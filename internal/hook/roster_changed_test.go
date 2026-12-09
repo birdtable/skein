@@ -43,7 +43,7 @@ func TestTheGateJudgesTheRosterOnlyWhenThePushChangesIt(t *testing.T) {
 		return dir
 	}
 	push := func(dir string) (bool, error) {
-		return pushedRoster(context.Background(), dirs, "acme", dir, "HEAD", false)
+		return pushedRoster(context.Background(), dirs, rosterOf{"acme", filepath.Join(home, "skein.toml")}, dir, "HEAD", false)
 	}
 
 	broken := clone("broken")

@@ -9,7 +9,6 @@
 package process
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,9 +28,6 @@ type Config struct {
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
 	Folder string
-	// Beat is the folder the engine writes when it was last up in, absolute,
-	// where a command reads it once the engine is down; Folder when "".
-	Beat string
 	// Record, when not nil, writes the socket's path where clients read it
 	// (door.Record); one that fails closes the door, and the engine does
 	// not start, since no client could find it.
@@ -44,7 +40,8 @@ type Config struct {
 	// opens none.
 	Databases Databases
 	// List keeps the fleets owned, so a new process owns them again: Own
-	// puts a fleet on it and LetGo takes it off. nil keeps none.
+	// puts a fleet on it and LetGo takes it off. nil keeps them in the
+	// machine's database where Databases opens one (list.go), else none.
 	List spec.FleetList
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
@@ -102,6 +99,11 @@ type Config struct {
 	// where it happened, with the content its row names, and forgets the
 	// ones put takes (unsent.go).
 	TakeIn func(put func(spec.SpoolEvent, []byte) error) error
+	// TakeInFleet, when not nil, is TakeIn of one fleet's events alone,
+	// which a hook's question has taken in before it is answered: a
+	// session's start, kept unsent since it never asks the Engine, binds its
+	// agent before the session's first prompt is counted (decide.go).
+	TakeInFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
 	// StartedBy is who started this run, spec.EngineStartedByService or
 	// ByHand; by hand when "". Each run is kept in the machine's database
 	// (runs.go) under Machine.
@@ -135,6 +137,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl := NewFleets(now)
 	fl.traces = c.Traces
 	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
+	fl.takeFleet = c.TakeInFleet
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
@@ -159,7 +162,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
+	defer beating(seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}
@@ -237,19 +240,20 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 
-// ownListed owns again each fleet c.List names, as a new process does,
-// and has fl keep the list as fleets are owned and let go. No List is
-// nothing to own.
+// ownListed owns again each fleet its list names (listOf), as a new
+// process does, and has fl keep the list as fleets are owned and let go.
+// No list is nothing to own.
 func ownListed(ctx context.Context, c Config, fl *Fleets) error {
-	if c.List == nil {
+	list := listOf(c, fl)
+	if list == nil {
 		return nil
 	}
-	listed, err := c.List.Read()
+	listed, err := list.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", err)
 	}
-	fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
-	fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+	fl.keep = func(f spec.Fleet) error { _, err := list.Hand(ctx, f); return err }
+	fl.drop = func(name string) error { _, err := list.Take(ctx, name); return err }
 	fl.restore(listed, c.Say)
 	return nil
 }
@@ -260,8 +264,9 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
 	w := c.Workers
 	w.Fleets = fl.Workers
-	if c.List != nil {
-		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+	if list := listOf(c, fl); list != nil {
+		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
+		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }
 	}
 	return beside(ctx, w)
 }

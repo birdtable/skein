@@ -3,14 +3,16 @@ package record
 // What is so now, for one fleet or one machine: who orchestrates the
 // fleet, what it still has to do and when, each agent's state, the messages
 // it sent of late and the runs it waits on, who holds the machine's
-// shared room, and when its Engine ran. The sends, the room and the
-// Engine's runs are the machine's, the rest a fleet's. A row is written
+// shared room, the fleets handed to its Engine and when its Engine ran.
+// The sends, the room, the Engine's fleets and its runs are the machine's,
+// the rest a fleet's. A row is written
 // over as it changes;
 // no source line stands behind it. project is the fleet's name, as the
-// roster gives it; no table of fleets is kept.
+// roster gives it; engine_fleets names those handed to the Engine and is
+// no key of the rest.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers, host_queue, machine_room, engine_runs and job_runs, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers, host_queue, machine_room, engine_fleets, projects, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -159,6 +161,96 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "engine_fleets", Kind: Live, Machine: true, PrimaryKey: []string{"name"},
+		Note: "one fleet handed to the machine's Engine, which a new Engine owns again; down takes it off",
+		Columns: []Column{
+			{Name: "name", Type: Text, Note: "the fleet, as its roster names its project"},
+			{Name: "roster", Type: Text, Check: "roster LIKE '/%' OR roster LIKE '_:%'", Note: "the roster file, a full path"},
+			{Name: "env", Type: JSON, Note: "the environment its worker runs in over the Engine's own, an object of strings"},
+			{Name: "handed_at", Type: Time, Note: "when it was handed over, or its environment last changed"},
+		},
+	})
+	Register(Table{
+		Name: "launches", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "the session a start last minted or resumed for one agent, which its next start resumes; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "session_id", Type: Text, Note: "the runtime's id of the session"},
+			{Name: "at", Type: Time, Note: "when the start launched it"},
+		},
+	})
+	Register(Table{
+		Name: "instances", Kind: Live, PrimaryKey: []string{"project", "name"},
+		Note: "one throwaway a run started, for the team whose share it counts against; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "name", Type: Text, Note: "the instance's name, <kind>-<4 hex>"},
+			{Name: "kind", Type: Text},
+			{Name: "parent", Type: Text, Note: "the agent that ran it, empty for the operator"},
+			{Name: "team", Type: Text, Nullable: true, Note: "its parent's team"},
+			{Name: "task", Type: Text, Nullable: true, Note: "the task it was given"},
+			{Name: "at", Type: Time, Note: "when it was run"},
+		},
+	})
+	Register(Table{
+		Name: "bindings", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "which session an agent is: written by the Engine as it takes in a session's start, and by the commands that bind one; the one way to find an agent for every launcher",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "session_id", Type: Text, Note: "the runtime's id of the session"},
+			{Name: "transcript", Type: Text, Nullable: true, Note: "the session's transcript, as its start named it"},
+			{Name: "cwd", Type: Text, Nullable: true},
+			{Name: "pid", Type: Integer, Nullable: true, Note: "the runtime's process, null where its start did not say: unread, never 0"},
+			{Name: "pid_start", Type: Text, Nullable: true, Note: "when that process started, so a pid taken later is not read as it"},
+			{Name: "source", Type: Text, Nullable: true, Note: "the start's: startup, resume, clear, compact or fork, or adopt and adopt-closed"},
+			{Name: "config", Type: Text, Nullable: true, Note: "the hash of the effective config the session was started with"},
+			{Name: "home", Type: Text, Nullable: true, Note: "the label of the config home it runs in"},
+			{Name: "account", Type: Text, Nullable: true, Note: "the account the home ran on at the start"},
+			{Name: "account_by", Type: Text, Nullable: true, Check: "account_by IN ('command', 'roster')", Note: "who chose the home"},
+			{Name: "run_id", Type: Text, Nullable: true, Note: "the run the session belongs to"},
+			{Name: "at", Type: Time, Note: "when it was bound"},
+			{Name: "step", Type: Integer, Default: new("0"), Check: "step >= 0", Note: "the session's count of turns so far"},
+			{Name: "in_turn", Type: Bool, Default: new("0"), Note: "whether its last turn is still open"},
+		},
+	})
+	Register(Table{
+		Name: "agent_configs", Kind: Live, PrimaryKey: []string{"project", "agent", "kind", "key"},
+		Note: "each config an agent's start kept, as skein reads it back for the plan's drift, config show and the report; the runtime is handed its own files, never these; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "kind", Type: Text, Check: "kind IN ('effective', 'version')", Note: "the effective config, or its configuration version"},
+			{Name: "key", Type: Text, Note: "the effective config's 12-hex hash, which SKEIN_CONFIG carries, or the version's 16-hex id"},
+			{Name: "body", Type: JSON, Note: "the config as internal/config or the version's record writes it"},
+			{Name: "at", Type: Time, Note: "when a start last kept it"},
+		},
+	})
+	Register(Table{
+		Name: "config_starts", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "which effective config an agent was last started with; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "key", Type: Text, Note: "the hash of its effective config, a row of agent_configs"},
+			{Name: "flags", Type: Text, Nullable: true, Note: "the names of the flags its runtime was passed, space-separated, never a value"},
+			{Name: "at", Type: Time, Note: "when it was started"},
+		},
+	})
+	Register(Table{
+		Name: "holds", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "held_by", Type: Text, Note: "the command or agent that held it, or skein for a hold it made on its own"},
+			{Name: "at", Type: Time, Note: "when it was held"},
+			{Name: "reason", Type: Text, Nullable: true, Check: "reason IN ('asleep', 'parked')", Note: "null for a person's stop"},
+			{Name: "made_for", Type: Text, Nullable: true, Note: "why skein held it: idle_timeout, or why a park made room"},
+		},
+	})
+	Register(Table{
 		Name: "engine_runs", Kind: Live, PrimaryKey: []string{"machine", "started_at"},
 		Note: "one start of the Engine on a machine",
 		Columns: []Column{
@@ -190,6 +282,15 @@ func init() {
 			{Name: "load_end", Type: Real, Nullable: true, Check: "load_end >= 0", Note: "at the release"},
 			{Name: "pressure_start", Type: Text, Nullable: true, Note: "the memory pressure word at the take; NULL: unread"},
 			{Name: "pressure_end", Type: Text, Nullable: true, Note: "at the release"},
+		},
+	})
+	Register(Table{
+		Name: "projects", Kind: Live, Machine: true, PrimaryKey: []string{"name"},
+		Note: "one project the machine knows, by the name its roster gives it, and the roster's file",
+		Columns: []Column{
+			{Name: "name", Type: Text, Note: "the project, as its roster names it"},
+			{Name: "roster", Type: Text, Check: "roster LIKE '/%' OR roster LIKE '_:%'", Note: "the roster file, a full path"},
+			{Name: "registered_at", Type: Time, Note: "when it was registered"},
 		},
 	})
 }

@@ -47,7 +47,7 @@ func backed(t *testing.T, o *opened, c Copier, names ...string) *Fleets {
 		t.Fatal(err)
 	}
 	for _, n := range names {
-		if _, err := f.Own(n, roster); err != nil {
+		if _, err := f.Own(spec.Fleet{Name: n, File: roster}); err != nil {
 			t.Fatal(err)
 		}
 	}

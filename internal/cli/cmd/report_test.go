@@ -47,10 +47,10 @@ func fleetAt(t *testing.T, now time.Time) string {
 	old, _ := tr.Resolve("hub")
 	old.Summary = "an older line"
 	old.Hash = "0123456789ab"
-	if err := config.Record(envDirs(t), old); err != nil {
+	if err := config.Record(t.Context(), envDirs(t), old); err != nil {
 		t.Fatal(err)
 	}
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "s-hub", Config: old.Hash, At: now}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "s-hub", Config: old.Hash, At: now}); err != nil {
 		t.Fatal(err)
 	}
 	_ = os.WriteFile(filepath.Join(sessions, "101.json"), []byte(`{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`), 0o600)

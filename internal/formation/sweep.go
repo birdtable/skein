@@ -31,6 +31,11 @@ type Sweep struct {
 	RestartMax    int    `toml:"restart_max"`
 	RestartWindow string `toml:"restart_window"`
 	RestartGap    string `toml:"restart_gap"`
+	// FeedFor is the longest a round reads the agents' transcripts for, to put
+	// their calls and tokens in the record; what it leaves waits for the next
+	// round, so a first round with weeks of transcripts holds nothing: ""
+	// for DefaultFeedFor.
+	FeedFor string `toml:"feed_for"`
 }
 
 // The defaults of [sweep], each key unset.
@@ -41,6 +46,7 @@ const (
 	DefaultRestartMax    = 5
 	DefaultRestartWindow = 2 * time.Hour
 	DefaultRestartGap    = time.Minute
+	DefaultFeedFor       = 5 * time.Second
 )
 
 // The bounds of [sweep] every: below the least, rounds would run back to
@@ -98,6 +104,16 @@ func (f *Formation) RestartBound() (most int, window, gap time.Duration) {
 	return most, window, gap
 }
 
+// FeedFor is [sweep] feed_for, or its default.
+func (f *Formation) FeedFor() time.Duration {
+	if f.Sweep != nil {
+		if d, err := time.ParseDuration(f.Sweep.FeedFor); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultFeedFor
+}
+
 // checkSweep is what is wrong with [sweep].
 func (f *Formation) checkSweep(bad func(line int, format string, a ...any)) {
 	if f.Sweep == nil {
@@ -112,7 +128,7 @@ func (f *Formation) checkSweep(bad func(line int, format string, a ...any)) {
 			bad(f.line("sweep.every"), "[sweep] every %q is outside %s to %s", s, LeastSweepEvery, strings.TrimSuffix(MostSweepEvery.String(), "0m0s"))
 		}
 	}
-	for _, kv := range [][2]string{{"restart_after", f.Sweep.RestartAfter}, {"restart_window", f.Sweep.RestartWindow}, {"restart_gap", f.Sweep.RestartGap}} {
+	for _, kv := range [][2]string{{"restart_after", f.Sweep.RestartAfter}, {"restart_window", f.Sweep.RestartWindow}, {"restart_gap", f.Sweep.RestartGap}, {"feed_for", f.Sweep.FeedFor}} {
 		key, s := kv[0], kv[1]
 		if d, err := time.ParseDuration(s); s != "" && (err != nil || d <= 0) {
 			bad(f.line("sweep."+key), "[sweep] %s %q is not a time like 30m or 2h", key, s)

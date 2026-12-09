@@ -1,3 +1,12 @@
+CREATE TABLE IF NOT EXISTS agent_configs (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('effective', 'version')),
+  key TEXT NOT NULL,
+  body TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent, kind, key)
+);
 CREATE TABLE IF NOT EXISTS agent_state (
   project TEXT NOT NULL,
   agent TEXT NOT NULL,
@@ -96,6 +105,25 @@ CREATE TABLE IF NOT EXISTS backgrounds (
   at_offset BIGINT NOT NULL,
   PRIMARY KEY (action_id)
 );
+CREATE TABLE IF NOT EXISTS bindings (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  transcript TEXT,
+  cwd TEXT,
+  pid BIGINT,
+  pid_start TEXT,
+  source TEXT,
+  config TEXT,
+  home TEXT,
+  account TEXT,
+  account_by TEXT CHECK (account_by IN ('command', 'roster')),
+  run_id TEXT,
+  at BIGINT NOT NULL,
+  step BIGINT NOT NULL DEFAULT 0 CHECK (step >= 0),
+  in_turn BIGINT NOT NULL DEFAULT 0 CHECK (in_turn IN (0, 1)),
+  PRIMARY KEY (project, agent)
+);
 CREATE TABLE IF NOT EXISTS checkpoints (
   source_id BIGINT NOT NULL,
   format BIGINT NOT NULL,
@@ -147,6 +175,14 @@ CREATE TABLE IF NOT EXISTS config_parts (
   mode TEXT,
   value_digest TEXT,
   PRIMARY KEY (config_version_id, part_kind, name)
+);
+CREATE TABLE IF NOT EXISTS config_starts (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  key TEXT NOT NULL,
+  flags TEXT,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent)
 );
 CREATE TABLE IF NOT EXISTS config_versions (
   id TEXT NOT NULL,
@@ -229,6 +265,13 @@ CREATE TABLE IF NOT EXISTS deliveries (
   attempts BIGINT NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   next_try_at BIGINT,
   PRIMARY KEY (project, action_id, to_agent)
+);
+CREATE TABLE IF NOT EXISTS engine_fleets (
+  name TEXT NOT NULL,
+  roster TEXT NOT NULL CHECK (roster LIKE '/%' OR roster LIKE '_:%'),
+  env TEXT NOT NULL,
+  handed_at BIGINT NOT NULL,
+  PRIMARY KEY (name)
 );
 CREATE TABLE IF NOT EXISTS engine_runs (
   machine TEXT NOT NULL,
@@ -345,6 +388,15 @@ CREATE TABLE IF NOT EXISTS given_scopes (
   given_at BIGINT NOT NULL,
   PRIMARY KEY (project, pattern, external_id)
 );
+CREATE TABLE IF NOT EXISTS holds (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  held_by TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  reason TEXT CHECK (reason IN ('asleep', 'parked')),
+  made_for TEXT,
+  PRIMARY KEY (project, agent)
+);
 CREATE TABLE IF NOT EXISTS host_queue (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,
@@ -404,6 +456,16 @@ CREATE TABLE IF NOT EXISTS incidents (
   final_sent_at BIGINT,
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS instances (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  parent TEXT NOT NULL,
+  team TEXT,
+  task TEXT,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, name)
+);
 CREATE TABLE IF NOT EXISTS job_runs (
   machine TEXT NOT NULL,
   job TEXT NOT NULL,
@@ -434,6 +496,13 @@ CREATE TABLE IF NOT EXISTS job_takes (
   ended_at BIGINT NOT NULL CHECK (ended_at >= started_at),
   waited_s BIGINT NOT NULL CHECK (waited_s >= 0),
   PRIMARY KEY (source_id, at_offset)
+);
+CREATE TABLE IF NOT EXISTS launches (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent)
 );
 CREATE TABLE IF NOT EXISTS leases (
   project TEXT NOT NULL,
@@ -590,6 +659,12 @@ CREATE TABLE IF NOT EXISTS prices (
   per_search DOUBLE PRECISION,
   version TEXT,
   PRIMARY KEY (model, from_day)
+);
+CREATE TABLE IF NOT EXISTS projects (
+  name TEXT NOT NULL,
+  roster TEXT NOT NULL CHECK (roster LIKE '/%' OR roster LIKE '_:%'),
+  registered_at BIGINT NOT NULL,
+  PRIMARY KEY (name)
 );
 CREATE TABLE IF NOT EXISTS proofs (
   id TEXT NOT NULL,

@@ -27,6 +27,9 @@ type Env struct {
 	Project, Agent, StartID, InstanceOf string
 	// Config is SKEIN_CONFIG, the hash of the config the start resolved.
 	Config string
+	// Roster is SKEIN_ROSTER, the project's skein.toml as the launch read it,
+	// "" for a session that was not given it.
+	Roster string
 	// Home, Account and AccountBy are SKEIN_HOME, SKEIN_ACCOUNT and
 	// SKEIN_ACCOUNT_BY: the binding's account, "" where the launch
 	// did not say.
@@ -53,6 +56,6 @@ func (e Env) Skein() bool { return e.Project != "" && e.Agent != "" }
 func EnvFrom(get func(string) string) Env {
 	pid, _ := strconv.Atoi(get("CLAUDE_PID"))
 	carried, _ := strconv.Atoi(get(spec.EnvCarried))
-	return Env{Carried: max(carried, 0), Project: get("SKEIN_PROJECT"), Agent: get("SKEIN_AGENT"), StartID: get("SKEIN_START_ID"),
+	return Env{Carried: max(carried, 0), Project: get("SKEIN_PROJECT"), Agent: get("SKEIN_AGENT"), StartID: get("SKEIN_START_ID"), Roster: get("SKEIN_ROSTER"),
 		InstanceOf: get("SKEIN_INSTANCE_OF"), Config: get(config.EnvVar), Home: get("SKEIN_HOME"), Account: get("SKEIN_ACCOUNT"), AccountBy: get("SKEIN_ACCOUNT_BY"), Contract: get(EnvContract), Run: get(EnvRun), PID: max(pid, 0)}
 }

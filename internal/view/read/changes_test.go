@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/readtest"
 	"github.com/birdtable/skein/internal/view/read"
@@ -16,7 +18,7 @@ import (
 
 // /api/v1/events asks for the signatures every few seconds per open
 // page, and reads the registry and each roster again only when a stat says
-// one changed: the registry's file, the state folder, or the roster.
+// one changed: the registry's rows, the state folder, or the roster.
 //
 // What it costs when this fails: every open tab parses every skein.toml
 // on the machine every 2 s, for as long as the page is open.
@@ -46,7 +48,7 @@ func TestTheLiveUpdateReadsARosterAgainOnlyWhenItChanged(t *testing.T) {
 	if reads != 2 {
 		t.Errorf("a roster written since: %d reads, want 2", reads)
 	}
-	if err := os.WriteFile(filepath.Join(cfg.Dirs.State, registry.FileName), []byte("[projects]\n"), 0o600); err != nil {
+	if err := projectfake.At(cfg.Dirs.State).PutProject(t.Context(), spec.ProjectEntry{Name: "acme", File: roster, Registered: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	r.Signatures()

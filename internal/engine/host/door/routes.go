@@ -5,6 +5,7 @@ package door
 // with its status. The writes of a fleet's rows are rows.go's.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -53,12 +54,16 @@ var (
 // for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
-	Own(name, file string) ([]spec.EngineFleet, error)
+	Own(f spec.Fleet) ([]spec.EngineFleet, error)
 	OnCall(name, file string, env map[string]string) error
 	LetGo(name string) ([]spec.EngineFleet, error)
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
 	Ledger(fleet string, write bool) (Rows, error)
+	// TakeIn takes in what fleet's hooks kept unsent, its sessions' starts
+	// among them, so a call answered after it reads them; what can't be
+	// taken in is said by the take-in's own loop.
+	TakeIn(ctx context.Context, fleet string)
 	MachineKeeper
 }
 
@@ -66,7 +71,7 @@ type Keeper interface {
 // is of: MachineEvents the write of the events no fleet holds, and
 // MachineEventSums their sums; Sends the count of the messages its agents
 // send; Room what its agents and jobs hold of the things it shares
-// (room.go); and JobHistory skein job's runs (jobruns.go).
+// (room.go); JobHistory skein job's runs (jobruns.go); and Projects the registry of projects (projects.go).
 type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
@@ -74,6 +79,7 @@ type MachineKeeper interface {
 	Room() (spec.MachineRoom, error)
 	Sizes() (spec.DatabaseSizes, error)
 	JobHistory() (spec.JobHistory, error)
+	ProjectRows() (spec.ProjectRows, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -98,7 +104,7 @@ func handler(k Keeper, stop func()) http.Handler {
 		if !read(w, r, &m, &m.Contract) {
 			return
 		}
-		kept(w)(k.Own(m.Name, m.File))
+		kept(w)(k.Own(spec.Fleet{Name: m.Name, File: m.File, Env: m.Env}))
 	})
 	mux.HandleFunc("POST "+LetGoPath, func(w http.ResponseWriter, r *http.Request) {
 		var m spec.EngineLetGo
@@ -119,12 +125,17 @@ func handler(k Keeper, stop func()) http.Handler {
 	restoreRoute(mux, k)
 	messageRoute(mux, k)
 	inboxRoutes(mux, k)
+	launchRoutes(mux, k)
+	bindingRoutes(mux, k)
+	configRoutes(mux, k)
+	holdRoutes(mux, k)
 	streamRoute(mux, k)
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	jobRunsRoutes(mux, k)
+	projectRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)

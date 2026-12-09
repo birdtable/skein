@@ -1,12 +1,11 @@
-//go:build unix
-
 package cswap
 
 import (
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // #3547 (A-35): a switcher's file that is a pipe is refused at once, never
@@ -17,9 +16,7 @@ import (
 func TestASwitchersFileThatIsAPipeIsRefusedAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	p := filepath.Join(t.TempDir(), "sequence.json")
-	if err := syscall.Mkfifo(p, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, p, 0o600)
 	done := make(chan error, 1)
 	go func() { var v any; done <- readJSON(p, &v) }()
 	select {

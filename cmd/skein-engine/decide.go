@@ -32,7 +32,7 @@ func init() { //nolint:gochecknoinits // the runtime's seams, set as cmd/skein s
 // own process answers. A refusal that names a command
 // names skein, the program by its full path, never the engine's own.
 func decide(getenv func(string) string, skein string) process.Decide {
-	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent) (spec.HookAnswer, error) {
+	return func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put process.PutEvent, binds spec.BindingRows) (spec.HookAnswer, error) {
 		if ask.Runtime != hook.Runtime {
 			return spec.HookAnswer{}, door.ErrHooksOwn
 		}
@@ -46,7 +46,9 @@ func decide(getenv func(string) string, skein string) process.Decide {
 			return spec.HookAnswer{}, fmt.Errorf("%s's folders can't be read: %w", fleet.Name, err)
 		}
 		m := hook.Machine(d)
+		m = hook.FromRegistry(m, d) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		m.Jobs = hook.JobsAs(d, skein)
+		m.Bind, m.Bound = hook.BindingsIn(ctx, binds)
 		a, err := hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, m.RecordsInto(ctx, put), nil)
 		if errors.Is(err, hook.ErrHooksOwn) {
 			return spec.HookAnswer{}, door.ErrHooksOwn

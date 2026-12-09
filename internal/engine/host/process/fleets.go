@@ -37,6 +37,8 @@ type Fleets struct {
 	// names; both set before the door opens.
 	decide Decide
 	host   string
+	// takeFleet is Config's TakeInFleet, set as decide is.
+	takeFleet func(fleet string, put func(spec.SpoolEvent, []byte) error) error
 	// registered is Config's Registered, and jobKeep its JobHistoryKeep,
 	// set as decide is.
 	registered func(fleet string) (bool, error)
@@ -113,14 +115,17 @@ func (f *Fleets) OnCall(name, file string, env map[string]string) error {
 	return nil
 }
 
-// Own owns the fleet name, whose roster is file: an absolute, clean path to
-// a file that is there. Owning a fleet owned with the same file again
-// changes nothing; with another file it is refused, and the fleet is left
-// as it was. A fleet is owned with its database open, and put on the list
-// a new process owns again: one whose database can't be opened, or that
-// can't be put on the list, is refused, saying why, and is not owned.
-func (f *Fleets) Own(name, file string) ([]spec.EngineFleet, error) {
-	return f.own(spec.Fleet{Name: name, File: file}, true)
+// Own owns the fleet fl, whose roster is fl.File: an absolute, clean path
+// to a file that is there, its worker run in fl.Env over the engine's own.
+// Owning a fleet owned with the same file and environment again changes
+// nothing; with the same file and another environment its worker takes the
+// new one, kept on the list; with another file it is refused, and the fleet
+// is left as it was. A fleet is owned with its database open, and put on
+// the list a new process owns again: one whose database can't be opened,
+// or that can't be put on the list, is refused, saying why, and is not
+// owned.
+func (f *Fleets) Own(fl spec.Fleet) ([]spec.EngineFleet, error) {
+	return f.own(fl, true)
 }
 
 // own owns fl as Own does, putting it on the list when listing.
@@ -130,12 +135,21 @@ func (f *Fleets) own(fl spec.Fleet, listing bool) ([]spec.EngineFleet, error) {
 	}
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	if held, ok := f.owned[fl.Name]; ok && held.File != fl.File {
+	held, ok := f.owned[fl.Name]
+	switch {
+	case ok && held.File != fl.File:
 		return nil, fmt.Errorf("%s is %w, %s: let it go first", fl.Name, door.ErrHeld, held.File)
-	} else if !ok {
+	case !ok:
 		if err := f.take(fl, listing); err != nil {
 			return nil, err
 		}
+	case listing && !maps.Equal(f.env[fl.Name], fl.Env):
+		if f.keep != nil {
+			if err := f.keep(fl); err != nil {
+				return nil, fmt.Errorf("%s's new environment can't be put on the list of fleets this engine owns, so its worker keeps the one it had: %w", fl.Name, err)
+			}
+		}
+		f.env[fl.Name] = maps.Clone(fl.Env)
 	}
 	return f.list(), nil
 }
@@ -429,6 +443,7 @@ func (f *Fleets) Owned() []spec.EngineFleet {
 func (f *Fleets) list() []spec.EngineFleet {
 	out := make([]spec.EngineFleet, 0, len(f.owned))
 	for _, v := range f.owned {
+		v.Env = maps.Clone(f.env[v.Name])
 		out = append(out, v)
 	}
 	slices.SortFunc(out, func(a, b spec.EngineFleet) int { return strings.Compare(a.Name, b.Name) })

@@ -159,7 +159,7 @@ func stopAgent(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, held 
 	}
 	out := fl.CloseStopped(ctx, s)
 	if out.Closed {
-		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
+		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, a.Name)
 	}
 	say(out.Closed)
 	switch {
@@ -205,7 +205,7 @@ func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep,
 		if err := fl.Launcher.Close(ctx, obs.Handle, time.Second); err != nil {
 			return stopping{}, stopFailed, ui.Die("could not close %s's pane: %v", a.Name, err)
 		}
-		logStopExit(fl, a.Name, ledger.Closed, "closed: its process had exited", obs.Exit)
+		logStopExit(ctx, fl, a.Name, ledger.Closed, "closed: its process had exited", obs.Exit)
 		return stopping{}, stopPane, 0
 	case !obs.Held && obs.State.Running():
 		// Its session is up, and no launcher of skein's holds it: started
@@ -217,7 +217,7 @@ func beginStop(ctx context.Context, fl *crew, a plan.Agent) (stopping, stopStep,
 		return stopping{}, stopGone, 0
 	}
 	s := stopping{Name: a.Name, Dir: workDir(fl, a), Handle: obs.Handle, Made: a.Instance}
-	s.Session, s.PID = askedSession(fl, a.Name, s.Dir, recordedSession(fl, a.Name, obs))
+	s.Session, s.PID = askedSession(ctx, fl, a.Name, s.Dir, recordedSession(fl, a.Name, obs))
 	if s.Session == "" {
 		return s, stopFailed, ending.As(ending.Failed, ui.Die("%s runs, and no session id is known for it: no record, no binding, no minted id. Nothing can be asked of it", a.Name))
 	}
@@ -262,8 +262,8 @@ func askStop(fl *crew, s *stopping) int {
 // the binding says the roster chose the home from now on (G-624).
 // A failure is said and does not undo the stop. Park and the idle sleep do
 // not call it.
-func clearAccountBy(d paths.Dirs, project, agent string) {
-	if err := bound.ClearAccountBy(d, project, agent); err != nil {
+func clearAccountBy(ctx context.Context, d paths.Dirs, project, agent string) {
+	if err := bound.ClearAccountBy(ctx, d, project, agent); err != nil {
 		con.Info("%s", con.Attn(fmt.Sprintf("%s's binding still says a command chose its account: %v", agent, err)))
 	}
 }
@@ -290,7 +290,7 @@ func pastBound(fl *crew, s stopping, deadline, unheard time.Time, wait time.Dura
 // B-666). Its request stays, for the session to read.
 func unsettled(ctx context.Context, fl *crew, s stopping, waited time.Duration) string {
 	st := string(fl.AskedState(s.Name, s.Session, fl.World.Observed[s.Name].State))
-	switch l, n, _ := liveOf(fl.Dirs, fl.Roster, fl.Reads, s.Name, "", s.Session); {
+	switch l, n, _ := liveOf(ctx, fl, s.Name, "", s.Session); {
 	case n == 0:
 		st = "not running in any process the runtime's list holds" // a state read was another session's, in the folder
 	case n == 1 && st == string(contract.Unknown) && l.Status != "":
@@ -312,13 +312,11 @@ func stopLine(name string) string {
 	return applyLine(names.Expand(names.Tool + " {stop} " + name + " --apply"))
 }
 
-func logStop(fl *crew, agent, action, reason string) { logStopExit(fl, agent, action, reason, nil) }
-
-// logStopExit is logStop for a close of a pane whose process had ended: the
-// status it ended with is what tells a finished agent from a crash (B-497).
-func logStopExit(fl *crew, agent, action, reason string, exit *int) {
-	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.Dirs, LastText: statusread.LastTextOf(EngineReads, fl.Dirs.State, fl.Roster.Project, agent)}, //nolint:errcheck // the command's own output says it
-		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: caller(), Exit: exit})
+// logStopExit logs a stop; exit, for a close of a pane whose process had
+// ended, is the status it ended with, which tells a finished agent from a crash (B-497).
+func logStopExit(ctx context.Context, fl *crew, agent, action, reason string, exit *int) {
+	_ = hooks.LastLinks(ctx, hooks.LinkDeps{Dirs: fl.Dirs, LastText: statusread.LastTextOf(ctx, EngineReads, fl.Dirs.State, fl.Roster.Project, agent)}, //nolint:errcheck // the command's own output says it
+		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: fl.By, Exit: exit})
 }
 
 // recordedSession is the session skein recorded for name: the binding's,
@@ -368,14 +366,14 @@ func (m standing) Clear(agent string) {
 }
 
 func (m standing) Live(agent, session string) (contract.State, bool) {
-	l, n, _ := liveOf(m.fl.Dirs, m.fl.Roster, m.fl.Reads, agent, "", session)
+	l, n, _ := liveOf(rootCtx(), m.fl, agent, "", session)
 	return l.State, n == 1 && l.Session == session
 }
 
 func (m standing) Dir(a plan.Agent) string { return workDir(m.fl, a) }
 
 func (m standing) Session(a plan.Agent, o plan.Observed, dir string) string {
-	session, _ := askedSession(m.fl, a.Name, dir, recordedSession(m.fl, a.Name, o))
+	session, _ := askedSession(rootCtx(), m.fl, a.Name, dir, recordedSession(m.fl, a.Name, o))
 	return session
 }
 
@@ -396,10 +394,10 @@ func (m standing) Prune(ctx context.Context, agent string, stood bool) {
 
 func (m standing) Gone(agent string) { waitGone(m.fl.report, agent) }
 
-func (m standing) Holds() (string, error) { return stoppedFile(m.fl.Dirs, m.fl.Roster.Project) }
+func (m standing) Holds() plan.Holds { return holdsOf(m.fl.Dirs, m.fl.Roster.Project) }
 
 func (m standing) Log(agent string, e loop.Event, reason string, exit *int) {
-	logStopExit(m.fl, agent, [...]string{ledger.Requested, ledger.Closed, ledger.RefusedStop, parkedAction, ledger.FailedAction}[e], reason, exit)
+	logStopExit(rootCtx(), m.fl, agent, [...]string{ledger.Requested, ledger.Closed, ledger.RefusedStop, parkedAction, ledger.FailedAction}[e], reason, exit)
 }
 
 func (standing) Change(format string, a ...any) { con.Change(format, a...) }

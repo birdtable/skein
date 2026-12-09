@@ -45,7 +45,7 @@ func fullAutoQuiet(t *testing.T) {
 	}
 	// The started agent has no hook event, which the fleet's first round tells the operator.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), "tidy", roster); err != nil {
+	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatal(err)
 	}
 	var held []spec.Notice

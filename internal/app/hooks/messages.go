@@ -53,7 +53,7 @@ func Messages(in spec.Event, d Deps) string {
 			name, reason = "digest", held
 		}
 	} else if reason == "" {
-		if held, err = heldFor(in, s, d); err != nil {
+		if held, err = heldFor(ctx, in, s, d); err != nil {
 			record(event.GuardUnread, map[string]any{keyGuard: "held", keyWhat: err.Error()})
 		}
 		if held != "" {
@@ -130,7 +130,7 @@ func digestFor(in spec.Event, s spec.Send, d Deps) (string, error) {
 			with = talk.State{}
 		}
 	}
-	id, kept, err := holdNote(in, s, d, agent, hold{how: pastTheLimit, with: with, window: w})
+	id, kept, err := holdNote(d.ctx(), in, s, d, agent, hold{how: pastTheLimit, with: with, window: w})
 	if err != nil {
 		return "", err
 	}

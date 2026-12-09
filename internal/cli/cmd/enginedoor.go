@@ -110,7 +110,7 @@ func wakeEngine(ctx context.Context, d paths.Dirs, project, otherwise string) (_
 		con.Change("start the Engine  it does not answer on its socket, as %s does", names.Expand(names.Tool+" engine {start}"))
 		return nil, false, nil
 	}
-	if err := bringUp(ctx, d, door); err != nil {
+	if err := BringUp(ctx, d, door); err != nil {
 		return nil, false, err
 	}
 	return door, false, nil

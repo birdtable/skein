@@ -6,10 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 )
 
-// registerAcme writes a registry in a fresh state folder that holds the
-// fixture roster as acme.
+// registerAcme keeps the fixture roster as acme in the registry of a fresh
+// state folder.
 func registerAcme(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -17,12 +21,9 @@ func registerAcme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reg := "[project.acme]\nfile = \"" + file + "\"\nregistered = 2026-10-21T08:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(dir, "projects.toml"), []byte(reg), 0o600); err != nil {
+	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
+	e := spec.ProjectEntry{Name: "acme", File: file, Registered: time.Date(2026, 10, 21, 8, 0, 0, 0, time.UTC)}
+	if err := projectfake.At(state).PutProject(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -56,12 +57,17 @@ func TestTheBriefSaysWhatTheAgentIsResponsibleFor(t *testing.T) {
 }
 
 // The hook writes the brief on SessionStart, for a session skein started,
-// and still exits 0 with nothing printed when the registry holds nothing (R9).
+// and, with no roster handed to it, says the roster is unread and still exits 0 (R5, R9).
 //
 // What it costs when this fails: a session skein started begins without the
 // brief, or a hook with no registry to read fails the session's start.
 func TestSessionStartPrintsTheBrief(t *testing.T) {
 	registerAcme(t)
+	roster, err := filepath.Abs("../../formation/testdata/acme.toml") // a launch hands the session its roster
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKEIN_ROSTER", roster)
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder-2")
 	t.Setenv("CLAUDE_PID", "")
@@ -74,8 +80,9 @@ func TestSessionStartPrintsTheBrief(t *testing.T) {
 	says(t, "the hook's stdout", b.String(), "responsible for  The shop's tickets")
 	b.Reset()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
+	t.Setenv("SKEIN_ROSTER", "") // a session that was not handed its roster
 	hookIn = strings.NewReader(`{}`)
-	if code := Hook("claude", "SessionStart", ""); code != 0 || strings.Contains(b.String(), "additionalContext") || !strings.Contains(b.String(), "builder-2/wake") {
-		t.Errorf("no registry: exit %d:\n%s", code, b.String())
+	if code := Hook("claude", "SessionStart", ""); code != 0 || !strings.Contains(b.String(), "SKEIN_ROSTER") || !strings.Contains(b.String(), "builder-2/wake") {
+		t.Errorf("no roster: exit %d:\n%s", code, b.String())
 	}
 }

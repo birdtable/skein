@@ -200,6 +200,7 @@ type Report struct {
 	StallNotices  []StallNotices `json:"stallNotices"`
 	Told          []Told         `json:"told"`
 	Refusals      []Refusal      `json:"refusals"`
+	Blocked       []Blocked      `json:"blocked"`
 	Restarts      []Restart      `json:"restarts"`
 	Numbers       Numbers        `json:"numbers"`
 	Roles         []Role         `json:"roles"`
@@ -214,7 +215,7 @@ type Report struct {
 // Build is the report over in.
 func Build(in Inputs) Report {
 	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, Decided: []Item{}, Open: []Item{}, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{}, Told: []Told{},
-		Refusals: []Refusal{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Spans: []Span{}, Unread: []string{},
+		Refusals: []Refusal{}, Blocked: []Blocked{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Spans: []Span{}, Unread: []string{},
 		E2E: E2E{Proven: []spec.Verdict{}, Waiting: []spec.Verdict{}, Failed: []spec.Verdict{}}}
 	if in.EventsErr != "" {
 		r.Unread = append(r.Unread, "skein-engine's events: "+in.EventsErr)
@@ -229,6 +230,7 @@ func Build(in Inputs) Report {
 	r.failures(in)
 	r.stalls(in)
 	r.refusals(in)
+	r.blocked(in)
 	r.restarts(in)
 	r.numbers(in)
 	r.roles(in)

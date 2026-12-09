@@ -209,8 +209,8 @@ func stopWaitNeverSettles(t *testing.T) {
 }
 
 // A dry run holds nothing (R1): stop builder writes nothing in skein's state folder, so
-// stopped.json is absent after it; stop builder --apply holds builder down in stopped.json, and
-// the next up --apply releases it.
+// no plan says builder is held after it; stop builder --apply holds builder down in the fleet's
+// database, and the next up --apply releases it.
 //
 // What it costs when this fails: a dry run of stop holds an agent down that nobody stopped, and
 // a watch leaves it down until a person finds out why.
@@ -218,7 +218,7 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	t.Parallel()
 	env, run, _ := stopTeam(t, false)
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
-	stopped := filepath.Join(state, "tidy", "stopped.json")
+	held := func() bool { return strings.Contains(run("plan").Out(), "held down by skein stop") }
 	enginetest.Settled(t, env)
 	before := tree(t, state)
 	if r := run("stop", "builder"); r.Code != 0 {
@@ -233,22 +233,22 @@ func TestADryStopHoldsNothing(t *testing.T) {
 	if len(wrote) != 0 {
 		t.Errorf("the dry run wrote %v, want nothing", wrote)
 	}
-	if _, err := os.Stat(stopped); !os.IsNotExist(err) {
-		t.Fatalf("stopped.json after the dry run: %v", err)
+	if held() {
+		t.Fatal("a plan says builder is held after the dry run")
 	}
 	done := clitest.ClaudeHooks(t, env, "tidy")
 	defer done()
 	if r := run("stop", "builder", "--apply", "--wait", "20s"); r.Code != 0 {
 		t.Fatalf("stop --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if b, err := os.ReadFile(stopped); err != nil || !strings.Contains(string(b), `"builder"`) { //nolint:gosec // the test's own state
-		t.Fatalf("stopped.json after --apply: %s %v", b, err)
+	if !held() {
+		t.Fatal("no plan says builder is held after --apply")
 	}
 	if r := run("up", "--apply"); r.Code != 0 {
 		t.Fatalf("up --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	if b, _ := os.ReadFile(stopped); strings.Contains(string(b), `"builder"`) { //nolint:gosec // the test's own state
-		t.Errorf("the next up --apply did not release builder:\n%s", b)
+	if held() {
+		t.Error("the next up --apply did not release builder")
 	}
 }
 

@@ -56,7 +56,7 @@ func CheckWith(ctx context.Context, d paths.Dirs, o CheckOptions) int {
 			ui.Warn("add_dirs %s of %s is not there: %s prints the line that makes it", d.path, strings.Join(d.agents, ", "), names.Expand(names.Tool+" {setup}"))
 		}
 	}
-	said, warn := jobs.Catching(ctx, GitRead, t.Machine.Jobs, f.ClonesIn(d)) // what each [jobs] rule catches: said, never a refusal (G-537)
+	said, warn := jobs.Catching(ctx, GitRead, machineOf(t.Machine).Jobs, f.ClonesIn(d)) // what each [jobs] rule catches: said, never a refusal (G-537)
 	printEach(con.Note, "jobs  ", said)
 	printEach(con.Attn, "warning: ", warn)
 	return checkArmed(ctx, f.ClonesIn(d))

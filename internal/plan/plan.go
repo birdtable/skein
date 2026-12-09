@@ -79,7 +79,7 @@ type Agent struct {
 	// since 10:52Z until 11:22Z"), "" when they have not: its
 	// idle stand-down and its park for room are held while it is set.
 	WithYou string
-	// Asleep is an agent an idle stand-down holds (stopped.json):
+	// Asleep is an agent an idle stand-down holds (the holds table):
 	// asked, or down. Down, it is on-demand: start NAME wakes it.
 	Asleep bool
 	// AsleepAt is when the stand-down was asked, where Asleep is set.
@@ -88,7 +88,7 @@ type Agent struct {
 	// naming it is the go, as a note held for it is (#128).
 	Named bool
 	// Parked is an agent a park closed at its prompt, with no stand-down
-	// (stopped.json): down, it is on-demand, and its next start
+	// (the holds table): down, it is on-demand, and its next start
 	// resumes its conversation.
 	Parked bool
 	// Adopted is an agent whose binding adopt wrote: it belongs to whoever
@@ -100,7 +100,7 @@ type Agent struct {
 	// why the inbox could not be read, which wakes nothing.
 	Held       int
 	HeldUnread string
-	// Stopped is why a stop holds it down (stopped.json): the plan
+	// Stopped is why a stop holds it down (the holds table): the plan
 	// leaves it until up --apply or start releases it. "" for no hold.
 	Stopped string
 	// Releases is a hold that the command this plan is for lifts before it
@@ -217,6 +217,11 @@ type Observed struct {
 	// Session is the conversation a resume picks up: the binding's, or
 	// the id skein minted at the last start.
 	Session string
+	// SessionUnread is why the id skein minted at the last start could
+	// not be read, where no binding names a session: "" where it was read
+	// or none was minted. A start is then refused, never fresh, so the
+	// conversation it would resume is not dropped.
+	SessionUnread string
 	// Transcript is the file a resume names instead of Session's id, for
 	// a session adopt --closed bound: "" resumes by id.
 	Transcript string
@@ -619,6 +624,10 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
 			act.Reason = "the ledger is unread: " + w.NoLedger
+			p.Actions = append(p.Actions, act)
+		case act.Starts() && act.Do != Resume && w.Observed[a.Name].SessionUnread != "" && !a.Fresh:
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "its last session is unread, so it is not started fresh: " + w.Observed[a.Name].SessionUnread
 			p.Actions = append(p.Actions, act)
 		case act.Starts():
 			cands = append(cands, act)

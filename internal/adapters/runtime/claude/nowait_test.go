@@ -1,5 +1,3 @@
-//go:build unix
-
 package claude
 
 import (
@@ -7,9 +5,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -34,9 +33,7 @@ func soon(t *testing.T, what string, f func()) {
 func TestAClaudeFileThatIsAPipeIsUnreadAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	h, path := homeWith(t, "")
-	if err := syscall.Mkfifo(path, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, path, 0o600)
 	soon(t, "Trusted", func() {
 		if got, err := Trusted(h, "/w/acme"); got != spec.Unread || err == nil {
 			t.Errorf("a pipe for .claude.json: %v, %v", got, err)
@@ -47,9 +44,7 @@ func TestAClaudeFileThatIsAPipeIsUnreadAndNeverWaitedOn(t *testing.T) {
 			t.Errorf("a pipe for .claude.json reads as %v (%s)", a.Got, a.Detail)
 		}
 	})
-	if err := syscall.Mkfifo(filepath.Join(h.Dir, "settings.json"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, filepath.Join(h.Dir, "settings.json"), 0o600)
 	soon(t, "ReadSettings", func() {
 		if _, err := ReadSettings(h.Dir); err == nil || errors.Is(err, ErrNoSettings) {
 			t.Errorf("a pipe for settings.json: %v", err)

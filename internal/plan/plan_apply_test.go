@@ -478,3 +478,24 @@ func TestADryRunsStartWaitsForTheEngineThatKeepsTheLedger(t *testing.T) {
 		t.Errorf("the Engine to come: %s %+v", actions(p), p.Actions)
 	}
 }
+
+// An agent whose last session id can't be read, with no binding to name
+// one, is refused, never started fresh, and --fresh starts it fresh as
+// asked.
+//
+// What it costs when this fails: a start with the Engine's launch row
+// unread mints a new session and drops the conversation the agent would
+// have resumed.
+func TestAStartWhoseLastSessionIsUnreadIsNotFresh(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	w := World{Project: "acme", Agents: []Agent{agent("b1", "builder", "", "", 1, 0)},
+		Observed: map[string]Observed{"b1": {SessionUnread: "skein-engine does not answer on its socket"}}}
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "refused b1" || p.Actions[0].Reason != "its last session is unread, so it is not started fresh: skein-engine does not answer on its socket" {
+		t.Errorf("an unread session: %s %+v", actions(p), p.Actions)
+	}
+	w.Agents[0].Fresh = true
+	if p := Make(ctx, w, guards(5), t0); actions(p) != "start b1" {
+		t.Errorf("--fresh: %s %+v", actions(p), p.Actions)
+	}
+}
