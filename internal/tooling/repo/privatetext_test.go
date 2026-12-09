@@ -58,7 +58,10 @@ func TestNoPrivateTextInTheShippedTree(t *testing.T) {
 				}
 			}
 			for _, m := range privateLink.FindAllStringSubmatch(line, -1) {
-				if n, _ := strconv.Atoi(m[1]); n < firstPublicPull {
+				switch n, _ := strconv.Atoi(m[1]); {
+				case strings.HasPrefix(p, "docs/register/"):
+					hits = append(hits, fmt.Sprintf("%s:%d: a pull request or issue link (a register row links its commit alone)", p, i+1))
+				case n < firstPublicPull:
 					hits = append(hits, fmt.Sprintf("%s:%d: a link below the public history", p, i+1))
 				}
 			}
