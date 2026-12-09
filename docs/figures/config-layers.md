@@ -41,7 +41,10 @@ variable wins it.
 
 There is one per agent. Every value in it keeps its source: the level, the file and the
 line that set it. Its sha256 hash is recorded at every start, so a run can say which
-configuration it ran under. `skein config show` prints it, values and sources.
+configuration it ran under. `skein config show` prints it, values and sources. Its notes
+say what a level asked for that it does not hold, and `notices to a person: none, by
+skein.toml` where the project's `[notify]` sets `operator = "none"`, a project key no agent
+merges.
 
 ## Keeping the figure true
 

@@ -534,6 +534,8 @@ CREATE TABLE IF NOT EXISTS notices (
   created_at INTEGER NOT NULL,
   attempts INTEGER NOT NULL CHECK (attempts >= 0),
   last_error TEXT,
+  tried_at INTEGER,
+  failing_since INTEGER,
   PRIMARY KEY (project, ask, step, channel, recipient)
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS now_lines (

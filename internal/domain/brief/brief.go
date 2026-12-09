@@ -74,6 +74,7 @@ type Input struct {
 	NowErr   string
 
 	Inbound    string // accept, hold, refuse or ""
+	NoPerson   bool   // skein.toml's [notify] operator = "none": no notice reaches a person
 	MessageMax int
 	Lead       string // whom a question goes to: the parent, or the operator
 
@@ -188,6 +189,9 @@ func render(in Input, limit int) (string, []Dropped) {
 		line("", "Your inbound messages are held: each shows as a notice and none starts a turn. Read them at your next checkpoint.")
 	case "refuse":
 		line("", "Messages from other sessions are refused: none reaches you.")
+	}
+	if in.NoPerson {
+		line("notices", "to a person: none, by skein.toml")
 	}
 	fixed := b.String()
 	if in.RoleCard.Path != "" {

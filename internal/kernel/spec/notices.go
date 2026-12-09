@@ -51,6 +51,11 @@ type Notice struct {
 	// Attempts are the sends tried; Err is the last one's failure.
 	Attempts int    `json:"attempts"`
 	Err      string `json:"err,omitempty"`
+	// Tried is when the last send was tried, and Failing when the sends
+	// began to fail: the first failure since the row was last sent, zero
+	// while the last try went.
+	Tried   time.Time `json:"tried,omitzero"`
+	Failing time.Time `json:"failing,omitzero"`
 }
 
 // ErrNoticeExists is a second row for an ask, step, channel and recipient.
