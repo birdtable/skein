@@ -1,11 +1,8 @@
 package formation
 
 import (
-	"os"
 	"path/filepath"
 	"strings"
-
-	"github.com/pelletier/go-toml/v2"
 
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -21,16 +18,16 @@ const (
 // declares a kind too. A file config refuses is read for what it holds and
 // no more: config says what is wrong with it.
 func (f *Formation) fileKinds() []Kind {
-	entries, err := os.ReadDir(filepath.Join(filepath.Dir(f.path), KindsDir))
+	files, err := machine.ConfigFiles(filepath.Join(filepath.Dir(f.path), KindsDir))
 	if err != nil {
 		return nil
 	}
 	var out []Kind
 	at := map[string]int{}
-	for _, e := range entries {
-		ext := filepath.Ext(e.Name())
-		name := strings.TrimSuffix(e.Name(), ext)
-		if e.IsDir() || (ext != ".toml" && ext != ".md") || !names.MatchString(name) {
+	for _, file := range files {
+		ext := filepath.Ext(file)
+		name := strings.TrimSuffix(file, ext)
+		if (ext != ".toml" && ext != ".md") || !names.MatchString(name) {
 			continue
 		}
 		i, ok := at[name]
@@ -39,7 +36,7 @@ func (f *Formation) fileKinds() []Kind {
 			out = append(out, Kind{Name: name})
 		}
 		if ext == ".toml" {
-			m := ownKeys(filepath.Join(filepath.Dir(f.path), KindsDir, e.Name()))
+			m := ownKeys(filepath.Join(filepath.Dir(f.path), KindsDir, file))
 			k := &out[i]
 			k.Summary, k.Model, k.Runtime, k.Account = fileStr(m, "summary"), fileStr(m, "model"), fileStr(m, "runtime"), fileStr(m, "account")
 			k.Context, k.Max, k.TTL = fileNum(m, "context"), fileNum(m, "max"), fileStr(m, "ttl")
@@ -71,19 +68,6 @@ func (f *Formation) agentFiles() {
 			a.Context = fileNum(m, "context")
 		}
 	}
-}
-
-// ownKeys is the keys of the TOML file at path, none where it can't be read.
-func ownKeys(path string) map[string]any {
-	b, err := machine.ReadTrusted(path, machine.MaxConfig)
-	if err != nil {
-		return nil
-	}
-	m := map[string]any{}
-	if toml.Unmarshal(b, &m) != nil {
-		return nil
-	}
-	return m
 }
 
 func fileStr(m map[string]any, k string) string {
