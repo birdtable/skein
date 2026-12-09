@@ -1,0 +1,3 @@
+body: |-
+  - `skein doctor` lists each account's limit windows under the switcher's line, named as the plan names them when it holds a start: the five-hour window where the plan has one, the weekly one, and each model's own week, with a window that was not read said as not read.
+time: 2026-12-09T01:15:00.000000+01:00

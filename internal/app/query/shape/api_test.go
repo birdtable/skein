@@ -81,6 +81,7 @@ func samples(t *testing.T) map[string]any {
 	snap.Outside = []Outside{{Label: "tidy · reviewer", Project: "tidy", Agent: "reviewer", State: "idle"}}
 	snap.NeedsYou = []NeedsYou{
 		{Project: "acme", Agent: "shop-lead", Kind: "waiting", Since: ptr(at.Add(-6 * time.Minute)), What: "a permission for Bash(gh pr merge)", Headline: "shop-lead is waiting on you"},
+		{Project: "acme", Kind: "notices", Since: new(at.Add(-24 * time.Minute)), What: "3 since 12:36. The last try, at 12:55: the ntfy channel answered 502 Bad Gateway.", Headline: "Notices to you are not getting through", Title: "Your notices"},
 		{Project: "acme", Agent: "builder-2", Kind: "stopped", Since: ptr(at.Add(-40 * time.Minute)), What: "stopped unexpectedly", Dirty: ptr(3), Unpushed: ptr(1)},
 	}
 	snap.Events = []Event{{At: at.Add(-4 * time.Minute), Agent: "scout-3f2a", Kind: "start", What: "started by builder-2", Source: FromHook}}
@@ -97,7 +98,7 @@ func samples(t *testing.T) map[string]any {
 		Accounts: []Account{{Name: "claude:work", SessionPct: new(71.0), WeekPct: new(48.0), SessionReset: new(at.Add(2 * time.Hour)), ReadAt: new(at.Add(-time.Minute)), Active: true, Source: FromAccounts,
 			Scoped: []ScopedWindow{{Name: "plan-a", Pct: new(97.0), Reset: new(at.Add(48 * time.Hour))}, {Name: "plan-b"}}},
 			{Name: "claude:personal", Source: FromAccounts, Scoped: []ScopedWindow{}, ScopedUnread: new("the scoped windows are not a list of windows")}},
-		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 2, Failed: 1,
+		Projects: []ProjectSummary{{Name: "acme", Path: "/p/acme/", Status: "ok", Phase: snap.Phase, Running: 3, Total: 3, NeedsYou: 3, Failed: 1,
 			Heartbeat: ptr(2.1), TokensToday: ptr(int64(1_840_000)), LastActivity: ptr(at.Add(-20 * time.Second)), Accounts: []string{"claude:work"}, Resources: snap.Usage},
 			{Name: "tidy", Path: "/p/tidy/", Status: "missing", Accounts: []string{}}},
 		NeedsYou: snap.NeedsYou,
@@ -369,4 +370,27 @@ func TestEveryShapeCarriesTheSchema(t *testing.T) {
 	if err := WriteChange(&b, "", Change{Project: "acme", What: "snapshot"}); err != nil || !strings.Contains(b.String(), `"schema":1`) {
 		t.Errorf("an event without its schema: %q %v", b.String(), err)
 	}
+}
+
+// The roster's agents carry the model, effort and context their own
+// agents/<name>.toml sets.
+//
+// What it costs when this fails: the view's roster shows no model, effort
+// or context for an agent that sets them.
+func TestTheRosterCarriesEachAgentsOwnFile(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Load(paths.Dirs{}, filepath.Join("..", "..", "..", "formation", "testdata", "acme.toml"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range Roster(f).Agents {
+		if a.Name != "hub" {
+			continue
+		}
+		if a.Model != "opus" || a.Effort != "high" || a.Context == nil || a.Context.Limit != 400_000 {
+			t.Errorf("hub is %q, %q, %+v, not agents/hub.toml's", a.Model, a.Effort, a.Context)
+		}
+		return
+	}
+	t.Fatal("the roster has no hub")
 }

@@ -81,7 +81,7 @@ func wrapCaps(own *spec.Launchers, name string) spec.RuntimeCaps {
 	c.Trust, _ = own.RuntimeTrust(name)
 	c.Open, _ = own.RuntimeOpen(name)
 	made := own.Runtime(name)
-	c.Maker, c.Doctor, c.Plugin = made.Maker, made.Doctor, made.Plugin
+	c.Maker, c.Doctor, c.Plugin, c.StartContext = made.Maker, made.Doctor, made.Plugin, made.StartContext
 	if l, err := own.RuntimeSessions(name); err == nil {
 		w, err := edges.WrapSessionLister(recorder, name, l)
 		if err != nil {

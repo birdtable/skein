@@ -1,0 +1,3 @@
+body: |-
+  - `[budgets]` in skein.toml is read and checked: `per_run` and `per_item` tokens, and `warn_at`, the percent of a budget at which skein warns (80 when unset). A kind's file may set its own `budget = { per_run = ..., per_item = ... }`. A budget warns and never stops an agent, so `skein check` refuses a `mode` on one, naming its line. `[budgets] skein_overhead` is removed, since nothing acted on it, and `skein check` refuses it: delete it.
+time: 2026-12-09T00:50:00.000000+01:00

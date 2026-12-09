@@ -1,7 +1,6 @@
 package cmd
 
 import (
-	"cmp"
 	"context"
 	"os"
 
@@ -58,23 +57,22 @@ func stopHolds(d paths.Dirs, project string) map[string]bool {
 	return out
 }
 
-// runSettings is each agent's context, model and effort with every
-// level applied, machine to agent: an agent's own line sets them rarely,
-// its kind file usually, so reading the line alone left status without
-// the limit the start passes as --autocompact. A config that can't be read
-// leaves the line's context, and no model or effort.
-func runSettings(d paths.Dirs, f *formation.Formation) map[string]statusread.Setting {
-	out := map[string]statusread.Setting{}
+// contextLimits is each agent's context, model and effort with every level applied, machine to agent:
+// an agent's own line sets it rarely, its kind file usually, so reading
+// the line alone left status without the limit the start passes as
+// --autocompact, and context_warn and context_window. A config that can't be read leaves the line's.
+func contextLimits(d paths.Dirs, f *formation.Formation) map[string]statusread.ContextLimit {
+	out := map[string]statusread.ContextLimit{}
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level
 	t, err := config.Load(config.Paths{Roster: f.Path(), Machine: mf, Dirs: d})
 	for _, a := range f.Agents {
-		s := statusread.Setting{Context: a.Context}
-		if err == nil {
-			if e, rerr := t.Resolve(a.Name); rerr == nil {
-				s.Model, s.Effort, s.Context = e.Model, e.Effort, cmp.Or(e.Context, s.Context)
-			}
+		out[a.Name] = statusread.ContextLimit{Tokens: a.Context}
+		if err != nil {
+			continue
 		}
-		out[a.Name] = s
+		if e, err := t.Resolve(a.Name); err == nil {
+			out[a.Name] = statusread.ContextLimit{Tokens: e.Context, WarnShare: e.WarnShare(), Window: e.RiseWindow(), Model: e.Model, Effort: e.Effort}
+		}
 	}
 	return out
 }

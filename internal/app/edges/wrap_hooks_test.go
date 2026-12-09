@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -38,9 +38,9 @@ func TestWrapHooks(t *testing.T) {
 		{"failed", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
+			var got []event.Event
 			var asked, wrappedAsked []string
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			want, wantErr := stubHooks{err: tc.err, asked: &asked}.HookFindings(context.Background(), "/w", "/box/bin")
 			have, haveErr := WrapHooks(stubHooks{err: tc.err, asked: &wrappedAsked}, r).HookFindings(context.Background(), "/w", "/box/bin")
 			if !reflect.DeepEqual(want, have) || !reflect.DeepEqual(wantErr, haveErr) || !reflect.DeepEqual(asked, wrappedAsked) {

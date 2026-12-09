@@ -189,6 +189,8 @@ var checked = map[string]map[string]any{ //nolint:gochecknoglobals // a fixed ta
 	"content": {"digest": strings.Repeat("0", 64)},
 	"anchors": {"reason": "offline"},
 	"prices":  {"from_day": "2026-12-07"},
+	// a size row holds a size or the reason it is unread, never neither
+	"database_sizes": {"bytes": int64(0)},
 }
 
 // rowInsert is insertRow's statement and its values.

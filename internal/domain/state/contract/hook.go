@@ -56,8 +56,13 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 	switch h.Kind {
 	case HookSessionStart, HookTurnEnd, HookTurnError:
 		d.State = Idle
-		if hasTurn == spec.No {
+		switch {
+		case hasTurn == spec.No:
 			d.State = Starting
+		case h.Kind == HookTurnError && h.Detail == TurnLimit:
+			// the account's limit ended the turn: limited until its reset,
+			// which the account's reading says (LimitAs)
+			d.Note = LimitNote
 		}
 	case HookTurnStart:
 		d.State = Working

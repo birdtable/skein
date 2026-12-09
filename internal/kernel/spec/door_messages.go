@@ -48,6 +48,9 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineMachineEventsPath, Ask: EngineMachineEvents{}, Answer: done},
 		{Method: post, Path: EngineEventsOfKindPath, Ask: EngineEventsAsk{}, Answer: EngineEventRows{}},
 		{Method: post, Path: EngineLastHooksPath, Ask: LastHooksAsk{}, Answer: EngineLastHookRows{}},
+		{Method: post, Path: EngineContextsPath, Ask: ContextsAsk{}, Answer: EngineContextRows{}},
+		{Method: post, Path: EngineUsagePath, Ask: UsageAsk{}, Answer: EngineUsageRows{}},
+		{Method: post, Path: EngineReportPath, Ask: ReportAsk{}, Answer: EngineReportRows{}},
 		{Method: get, Path: EngineAnchorStatePath, Answer: EngineAnchorState{}},
 		{Method: get, Path: EngineAnchorsPath, Answer: EngineAnchorList{}},
 		{Method: post, Path: EngineAnchorPath, Ask: EngineAnchor{}, Answer: done},
@@ -74,6 +77,7 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineHoldRoomPath, Ask: EngineHoldRoom{}, Answer: done},
 		{Method: post, Path: EngineReleaseRoomPath, Ask: EngineReleaseRoom{}, Answer: done},
 		{Method: post, Path: EngineRoomHeldPath, Ask: EngineRoomAsk{}, Answer: EngineRoom{}},
+		{Method: post, Path: EngineDatabaseSizesPath, Ask: EngineSizesAsk{}, Answer: EngineSizes{}},
 		{Method: post, Path: EngineApplyPath, Ask: EngineCommand{}, Answer: EngineQueued{}},
 		{Method: get, Path: DoorAppliedOne, Answer: EngineApplied{}, Also: EngineQueued{}},
 		{Method: post, Path: EngineAppliedPath, Ask: EngineApplied{}, Answer: EngineQueued{}},
@@ -85,5 +89,7 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineHoldQueuedPath, Ask: EngineHoldQueued{}, Answer: done},
 		{Method: post, Path: EngineDoneQueuedPath, Ask: EngineDoneQueued{}, Answer: done},
 		{Method: post, Path: EngineHeldStartsPath, Ask: EngineHeldStarts{}, Answer: EngineHeld{}},
+		{Method: post, Path: EngineKeepJobRunPath, Ask: EngineKeepJobRun{}, Answer: done},
+		{Method: post, Path: EngineJobRunsPath, Ask: EngineJobRunsAsk{}, Answer: EngineJobRuns{}},
 	}
 }

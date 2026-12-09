@@ -1,0 +1,28 @@
+package formation
+
+import (
+	"strings"
+	"testing"
+)
+
+// [brief] chars_per_token is how many bytes skein counts as one token in a
+// start's context: 4 unset, the roster's own where it sets one, and a value
+// below 1 or over the most refused, naming the key (#2649).
+//
+// What it costs when this fails: skein hook floor's tokens are off by the
+// roster's ratio, or a 0 that meant "unset" divides by nothing.
+func TestCharsPerTokenDefaultsToFour(t *testing.T) {
+	t.Parallel()
+	f, err := Parse("skein.toml", []byte(base+builder))
+	if err != nil || f.CharsPerToken() != DefaultCharsPerToken {
+		t.Fatalf("unset: %d, %v", f.CharsPerToken(), err)
+	}
+	if f, err := Parse("skein.toml", []byte(base+"[brief]\nchars_per_token = 3\n"+builder)); err != nil || f.CharsPerToken() != 3 {
+		t.Errorf("set to 3: %v", err)
+	}
+	for _, v := range []string{"-1", "101"} {
+		if _, err := Parse("skein.toml", []byte(base+"[brief]\nchars_per_token = "+v+"\n"+builder)); err == nil || !strings.Contains(err.Error(), "[brief] chars_per_token") {
+			t.Errorf("%s: %v, want refused naming the key", v, err)
+		}
+	}
+}

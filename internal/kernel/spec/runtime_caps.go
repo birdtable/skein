@@ -32,6 +32,10 @@ type SettingsSpec struct {
 	// each named one on, every other one the runtime knows off. nil is
 	// unset, the runtime's own; empty turns every known one off (G-528).
 	PluginsEnabled []string
+	// SkillsEnabled is the roster's allow-list of the skills in the
+	// runtime's config home: each other one is turned off for the session.
+	// nil is unset, the runtime's own; empty turns every one off.
+	SkillsEnabled []string
 	// ClaudeAISkills is claude_ai_skills: false turns off the account's
 	// synced skills for the session, through the runtime's own switch; nil
 	// and true write nothing and leave the runtime's own (G-528).
@@ -102,6 +106,9 @@ type RuntimeCaps struct {
 	Doctor Examiner
 	// Plugin is the runtime's plugin, which setup writes (plugin.go).
 	Plugin PluginWriter
+	// StartContext reads what a start puts in the context
+	// (runtime_context.go).
+	StartContext StartContextReader
 }
 
 // AddRuntime registers the capabilities of the runtime called name, once.

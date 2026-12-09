@@ -26,7 +26,6 @@ worktree = "builder"
 [[kind]]
 name = "scout"
 max  = 2
-ttl  = "45m"
 `
 
 // made makes each folder under root.

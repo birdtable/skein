@@ -1,0 +1,40 @@
+package formation
+
+import (
+	"strings"
+	"testing"
+	"time"
+)
+
+// A roster that sets no [report] wake_within counts a note delivered within
+// a minute of a session's start as the wake that started it; one that sets
+// it counts that long; a value that is not a time, never, or past the most,
+// 10m, is refused, so skein check says so.
+//
+// What it costs when this fails: the morning report's wakes come from a
+// threshold nobody can set, or from one that counts a note to a session long
+// at work as its wake.
+func TestReportWakeWithinDefaultsToAMinute(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		within string
+		want   time.Duration
+	}{{"", time.Minute}, {"90s", 90 * time.Second}} {
+		src := base + builder
+		if c.within != "" {
+			src = base + "[report]\nwake_within = \"" + c.within + "\"\n" + builder
+		}
+		f, err := Parse("skein.toml", []byte(src))
+		if err != nil {
+			t.Fatalf("%q: %v", c.within, err)
+		}
+		if got := f.WakeWithin(); got != c.want {
+			t.Errorf("[report] wake_within %q: %v, want %v", c.within, got, c.want)
+		}
+	}
+	for _, bad := range []string{"soon", "never", "11m"} {
+		if _, err := Parse("skein.toml", []byte(base+"[report]\nwake_within = \""+bad+"\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "[report] wake_within \""+bad+"\" is not a time like 1m or 90s, at most 10m0s") {
+			t.Errorf("a wake_within of %q: %v", bad, err)
+		}
+	}
+}

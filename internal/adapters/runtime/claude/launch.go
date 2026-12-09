@@ -9,6 +9,7 @@ package claude
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"maps"
 	"regexp"
@@ -36,9 +37,10 @@ func (*Claude) ParseMCPDefs(b []byte) (map[string]json.RawMessage, error) { retu
 
 // SettingsFile is s as Claude's settings JSON. Claude merges the lists
 // with the person's own rules, and a deny wins (settings, precedence).
-// With plugins_enabled set it reads the plugins Claude knows (KnownPlugins);
-// where they can't be read, the file is whole without enabledPlugins and the
-// error wraps spec.ErrUnread, naming why (R5).
+// With plugins_enabled set it reads the plugins Claude knows (KnownPlugins),
+// and with skills_enabled the skills of the home (HomeSkills); where either
+// can't be read, the file is whole without that key and the error wraps
+// spec.ErrUnread, naming why (R5).
 func SettingsFile(s SettingsSpec) ([]byte, error) {
 	out := map[string]any{
 		"permissions": map[string]any{"allow": orEmpty(s.Allow), "deny": orEmpty(s.Deny)},
@@ -57,7 +59,7 @@ func SettingsFile(s SettingsSpec) ([]byte, error) {
 		out["crossSessionInbound"] = s.Inbound
 	}
 	aiSkills(out, s)
-	unread := enablePlugins(out, s)
+	unread := errors.Join(enablePlugins(out, s), enableSkills(out, s))
 	b, err := json.MarshalIndent(out, "", "  ")
 	if err != nil {
 		return nil, err

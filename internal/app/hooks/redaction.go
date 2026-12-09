@@ -9,8 +9,8 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/redact"
 	"github.com/birdtable/skein/internal/domain/roster"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/roster/read"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -66,7 +66,7 @@ func ClearOutput(in spec.Event, d Deps) spec.Reply {
 		return spec.Reply{}
 	}
 	unread := func(why error) spec.Reply {
-		_ = RecordKind(d.Ctx, in, spool.GuardUnread, map[string]any{keyReason: "the output was not cleared: " + why.Error(), keyTool: in.Tool}, d) //nolint:errcheck // fails open (R9)
+		_ = RecordKind(d.Ctx, in, event.GuardUnread, map[string]any{keyReason: "the output was not cleared: " + why.Error(), keyTool: in.Tool}, d) //nolint:errcheck // fails open (R9)
 		return spec.Reply{}
 	}
 	p, err := d.Load(d.Env.Project)
@@ -79,7 +79,7 @@ func ClearOutput(in spec.Event, d Deps) spec.Reply {
 	}
 	r := ToolAfterRedact(rd.Set, rd.Tools, in.Tool, in.Output)
 	if r.ToolOutput != nil {
-		_ = RecordKind(d.Ctx, in, spool.GuardDecision, map[string]any{keyGuard: guardRedact, keyDecision: "cleared", keyReason: "cleared " + strings.Join(r.ToolOutput.Rules, ", "), keyTool: in.Tool}, d) //nolint:errcheck // fails open (R9)
+		_ = RecordKind(d.Ctx, in, event.GuardDecision, map[string]any{keyGuard: guardRedact, keyDecision: "cleared", keyReason: "cleared " + strings.Join(r.ToolOutput.Rules, ", "), keyTool: in.Tool}, d) //nolint:errcheck // fails open (R9)
 	}
 	return r
 }

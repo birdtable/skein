@@ -112,7 +112,9 @@ func TestEveryDoorPathHasItsMessages(t *testing.T) {
 // theNumberIsTheLastLines holds DoorVersion to the last line of its
 // numbers, the lines to counting up from 1, and the last line's digest to
 // the pinned files'. Under SKEIN_GOLDEN=write a digest that moved takes a
-// new line, and DoorVersion is then raised by hand.
+// new line, and DoorVersion is then raised by hand. The earlier lines stay as
+// main has them: internal/tooling/repo's TestTheDoorNumbersOnlyGrow holds
+// them to the file at the fork point, so a line is never rewritten.
 func theNumberIsTheLastLines(t *testing.T) {
 	t.Helper()
 	digest := pinsDigest(t)

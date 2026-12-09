@@ -1,0 +1,4 @@
+model    = "opus"
+context  = 200_000
+max      = 2
+worktree = true

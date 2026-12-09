@@ -6,7 +6,7 @@ package hooks
 // asleep builder went nowhere and the night stalled on it. A SendMessage to
 // a roster agent of this project whose session does not run is denied and
 // held instead: the message goes into the agent's inbox and a sent line
-// into runs.jsonl, as skein send writes them, and the watch's next round
+// into the ledger, as skein send writes them, and the watch's next round
 // wakes the agent with the inbox as its first prompt. One that runs
 // is left to SendMessage. A person's stop still holds its agent down: the
 // note waits for a start.

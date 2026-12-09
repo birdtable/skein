@@ -48,10 +48,12 @@ type Input struct {
 	Unbound    map[string]string
 	// Folders are where the project's sessions work.
 	Folders []string
-	// Held are the agents a person's stop holds down, and Settings each
-	// agent's context limit, model and effort, as its start passes them.
-	Held     map[string]bool
-	Settings map[string]Setting
+	// Held are the agents a person's stop holds down, and Limits each
+	// agent's context limit, with the share it is warned at and the window
+	// its context's rise is read over, and its model and effort, as its
+	// start passes them.
+	Held   map[string]bool
+	Limits map[string]ContextLimit
 	// Hooks is the hook events' last word on the matched sessions, or why
 	// they could not be read.
 	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error)
@@ -62,11 +64,13 @@ type Input struct {
 	Drift     observed.Drift
 }
 
-// A Setting is what an agent's start passes the runtime that status says:
-// its context limit, model and effort.
-type Setting struct {
-	Context       int
-	Model, Effort string
+// A ContextLimit is an agent's context limit in tokens, the share of it in
+// percent its warning is at, how far back its context's rise is read, and
+// the model and effort its start passes the runtime.
+type ContextLimit struct {
+	Tokens, WarnShare int
+	Window            time.Duration
+	Model, Effort     string
 }
 
 // An Agent is the reading of one declared agent.
@@ -120,8 +124,8 @@ func (r Reader) Report(in Input) Report {
 		out.HooksUnread = hooksErr.Error() + "; the hook events are unread, so states are read from the runtime's session list and records"
 	}
 	for _, m := range in.Members {
-		set := in.Settings[m.Name]
-		s := Agent{Member: m, ContextLimit: set.Context, Model: set.Model, Effort: set.Effort}
+		l := in.Limits[m.Name]
+		s := Agent{Member: m, ContextLimit: l.Tokens, Model: l.Model, Effort: l.Effort}
 		mine, bound := p.Found[m.Name], boundTo(in.Candidates, m.Name)
 		dir := dirOf(in.Candidates, m.Name)
 		a := observed.Agent{Binding: bound, Records: mine, Held: in.Held[m.Name], LedgerRead: ledgerErr == nil, Hook: observe.HookOf(hooks, mine),

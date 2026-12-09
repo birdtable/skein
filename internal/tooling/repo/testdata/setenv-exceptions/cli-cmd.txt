@@ -40,7 +40,6 @@ config_test.go TestConfigDiffReadsTheStartsHash XDG_STATE_HOME: held by #3935, #
 config_test.go TestGoldenInit XDG_CONFIG_HOME: held by #3935, #3939, #3949
 config_test.go TestGoldenAddGrowsASoloProjectWithoutChangingIt XDG_CONFIG_HOME: held by #3935, #3939, #3949
 config_test.go TestAddLeavesAnOldRostersRolesAlone XDG_CONFIG_HOME: held by #3935, #3939, #3949
-config_test.go TestGoldenCheckSuggest XDG_CONFIG_HOME: held by #3935, #3939, #3949
 doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing CLAUDE_CONFIG_DIR: held by #3832, #3939, #3949
 doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing XDG_CONFIG_HOME: held by #3832, #3939, #3949
 doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing SKEIN_CSWAP_DIR: held by #3832, #3939, #3949

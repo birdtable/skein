@@ -46,6 +46,7 @@ var (
 	Hook     = "hook"     // the hook entrypoint a runtime runs. Was brief
 	Job      = "job"      // hold a machine-wide heavy-job slot for a command (D28)
 	List     = "list"     // hook list: what is passed where
+	Floor    = "floor"    //nolint:gochecknoglobals // hook floor: an agent's start context, by part
 	Show     = "show"     // config show: the effective config and each value's source
 	Diff     = "diff"     // config diff: against what the agent started with
 	Version  = "version"  // this build

@@ -26,6 +26,10 @@ type Untrusted = osmachine.Untrusted
 // TooBig is a config file past its cap, with its size (#3548).
 type TooBig = osmachine.TooBig
 
+// ConfigFiles is the names of the files in a folder of config files, its
+// folders left out: the OS reader's.
+func ConfigFiles(dir string) ([]string, error) { return osmachine.ConfigFiles(dir) }
+
 // ReadTrusted reads a config file skein runs on, the roster's layers,
 // machine.toml and their instruction files, no more than limit bytes, only
 // when no other account can write it or a folder on its way (#3548): the one
