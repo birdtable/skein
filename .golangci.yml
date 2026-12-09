@@ -1356,7 +1356,7 @@ linters:
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
       # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
-      - path: ^(internal/adapters/git/git\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
+      - path: ^(internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"
       # skein: clitest is the tests' own harness, run from TestMain and the tests alone. It

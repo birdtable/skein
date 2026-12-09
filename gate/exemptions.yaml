@@ -11,13 +11,6 @@
 # a path the list at the merge base does not hold, and make check-fast runs the four at every
 # branch push (make os-code).
 exemptions:
-  - id: os-adapters-git-git
-    rule: arch.ports.24
-    path: internal/adapters/git/git.go
-    reason: "names an operating system or imports its package; retired when A-29 runs every git through gitrun, which stops a git run itself (https://github.com/birdtable/skein/issues/3541)"
-    exit: internal/adapters/git/git.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-adapters-launcher-tmux-exec-unix-test
     rule: arch.ports.24
     path: internal/adapters/launcher/tmux/exec_unix_test.go
