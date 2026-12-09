@@ -3,7 +3,7 @@ package doctor
 // What doctor says under WSL (D18): Windows runs agents
 // through WSL, as Linux, but a folder on a Windows drive (/mnt/c) has slow,
 // unreliable locking, which the ledger, the spool and the index all take
-// through flock, and no inotify; and with systemd off the watch's user unit
+// through flock, and no inotify; and with systemd off the Engine's user unit
 // cannot be installed. Each is a finding that names its fix in the shell's
 // own words. The paths and /etc/wsl.conf's text are handed in, read by the
 // caller (the machine adapter says whether it is WSL at all): nothing here
@@ -63,7 +63,7 @@ func WSL(in WSLInput) (findings []WSLFinding, unread []string) {
 	}
 	if !strings.EqualFold(conf["boot.systemd"], "true") {
 		findings = append(findings, WSLFinding{
-			Text: "systemd is off: the watch's user unit cannot be installed",
+			Text: "systemd is off: the Engine's user unit cannot be installed",
 			Fix:  "add systemd=true under [boot] in /etc/wsl.conf, a file only root may edit, then run wsl.exe --shutdown in Windows and open the shell again",
 		})
 	}
