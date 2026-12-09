@@ -28,6 +28,9 @@ func (c *Crew) observeEnds(ctx context.Context, w *plan.World, h Host) {
 				o.Ended = plan.EndedOwn
 			}
 		}
+		if err == nil {
+			o.Unended = log.Runs(name).Unended
+		}
 		o.Cleared = h.Cleared(name)
 		w.Observed[name] = o
 	}
@@ -75,7 +78,7 @@ func (c *Crew) observeRuns(w *plan.World, log Log, dead []string) {
 	var read bool
 	for _, name := range dead {
 		o := w.Observed[name]
-		o.RanAt = log.LastRan(name)
+		o.RanAt = log.Runs(name).Last
 		if !o.RanAt.IsZero() && o.RanAt.Before(w.Boot) {
 			if !read {
 				read = true
@@ -91,7 +94,7 @@ func (c *Crew) observeRuns(w *plan.World, log Log, dead []string) {
 // the spool is read once.
 func earliest(log Log, agents []string, from time.Time) time.Time {
 	for _, n := range agents {
-		if t := log.LastRan(n); !t.IsZero() && t.Before(from) {
+		if t := log.Runs(n).Last; !t.IsZero() && t.Before(from) {
 			from = t
 		}
 	}

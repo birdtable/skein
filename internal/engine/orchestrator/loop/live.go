@@ -41,7 +41,7 @@ func (c *Crew) observeLive(ctx context.Context, w *plan.World, h Host) {
 	for _, a := range down {
 		o := w.Observed[a.Name]
 		if o.RanAt.IsZero() {
-			o.RanAt = log.LastRan(a.Name)
+			o.RanAt = log.Runs(a.Name).Last
 		}
 		switch t := open[a.Name]; {
 		case t.Open != "":

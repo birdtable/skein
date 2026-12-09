@@ -2,6 +2,7 @@ package main
 
 import (
 	"errors"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -29,4 +30,24 @@ func backupSchedule(d paths.Dirs) func() (spec.BackupSchedule, error) {
 		}
 		return spec.BackupSchedule{To: to, Every: c.Backup.Interval(), Keep: c.BackupKeep()}, nil
 	}
+}
+
+// bounded is w with the machine file's worker bound under d: the pause after
+// a first end, the window and the most ends in it. A file that can't be
+// read keeps the defaults, which the start says.
+func bounded(d paths.Dirs, w spec.Workers, say func(string, ...any)) spec.Workers {
+	var e machine.Engine
+	if path, err := machine.ConfigPath(d); err == nil {
+		c, err := machine.ReadConfig(path)
+		switch {
+		case err == nil:
+			e = c.Engine
+		case !errors.Is(err, machine.ErrNoConfig) && say != nil:
+			say("could not read the machine file for the worker bound: %v; the defaults hold", err)
+		}
+	}
+	var gap time.Duration
+	w.Most, w.Window, gap = e.WorkerBound()
+	w.Again = gap
+	return w
 }
