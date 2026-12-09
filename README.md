@@ -140,8 +140,11 @@ an agent gets and where each value came from.
 **Guardrails on every start.** A start is checked against the cap, its team's share, its
 kind's maximum, the project's phase, the machine cap, free memory, free disk and the Claude
 account's usage, in that order. A start that doesn't fit is queued, never forced, and the
-plan says why. An agent idle at its prompt can be parked to make room: closed with its
-worktree and conversation kept, and resumed by its next start.
+plan says why; `status` names the limit that holds it, `skein.toml`'s cap or the machine's.
+Each team's share is of `skein.toml`'s cap, so where that cap is below `machine.toml`'s,
+`plan` and `doctor` say so, with the seats each team gets under both. An agent idle at its
+prompt can be parked to make room: closed with its worktree and conversation kept, and
+resumed by its next start.
 
 **A floor per fleet.** The cap's places are shared by every project on the machine.
 `machine.toml` can give a project's fleet a floor, a count of those places it keeps:
