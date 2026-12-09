@@ -20,7 +20,7 @@ func ReadReplies(path string, stop func(spec.TranscriptReading) bool) ([]spec.Tr
 	if err != nil {
 		return nil, err
 	}
-	defer func() { _ = f.Close() }()
+	defer func() { _ = f.Close() }() //nolint:errcheck // opened to read: a failed close loses nothing
 	st, err := f.Stat()
 	if err != nil {
 		return nil, err

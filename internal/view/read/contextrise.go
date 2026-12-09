@@ -41,15 +41,24 @@ func (r *ContextRise) WarnShare() int {
 	return r.Share
 }
 
-// ContextRiseOf is the agent's ContextRise at now over window, from the
-// transcript ContextNow reads, with its warning at share percent of limit
-// tokens: nil where it neither reads a rate nor stands past the share.
-func ContextRiseOf(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time, limit, share int, window time.Duration) *ContextRise {
+// A RiseAt is when a rise is read, over how long a Window back, and the
+// warning: at Share percent of a Limit of tokens.
+type RiseAt struct {
+	Now          time.Time
+	Limit, Share int
+	Window       time.Duration
+}
+
+// ContextRiseOf is the agent's ContextRise as at says, from the transcript
+// ContextNow reads: nil where it neither reads a rate nor stands past the
+// share.
+func ContextRiseOf(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, at RiseAt) *ContextRise {
 	rd, err := spec.WiredTranscripts()
+	now, window, share := at.Now, at.Window, at.Share
 	if err != nil || window <= 0 {
 		return nil
 	}
-	floor := int64(limit) * int64(share) / 100
+	floor := int64(at.Limit) * int64(share) / 100
 	var best []spec.TranscriptReading
 	for _, f := range agentMains(homes, dir, b, session, others) {
 		rs, err := rd.ReadReplies(f.path, riseStop(now.Add(-window), floor))

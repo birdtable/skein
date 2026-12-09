@@ -17,6 +17,7 @@ import (
 // session's, and the watch warns twice for one climb or not again after a
 // compaction.
 func TestAContextRiseIsTheClimbSinceTheLastCompaction(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	at := func(minAgo int, ctx int64) spec.TranscriptReading {
 		return spec.TranscriptReading{At: now.Add(-time.Duration(minAgo) * time.Minute), Context: ctx}
@@ -47,6 +48,7 @@ func TestAContextRiseIsTheClimbSinceTheLastCompaction(t *testing.T) {
 // What it costs when this fails: status prints a rate of 0, or a time left
 // from a guess.
 func TestStatusSaysARiseAndTheTimeLeftOnlyWhereItRises(t *testing.T) {
+	t.Parallel()
 	used := 240_000
 	if got := riseText(&ContextRise{PerMinute: 2000, Read: true}, &used, 300_000); got != ", rising 2,000 a minute, about 30m left" {
 		t.Errorf("got %q", got)

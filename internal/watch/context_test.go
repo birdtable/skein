@@ -21,6 +21,7 @@ import (
 // before it writes its queue down, or every round costs it a turn near
 // its limit.
 func TestAContextPastItsShareIsToldToTheAgentAndItsLeadOnceAClimb(t *testing.T) {
+	t.Parallel()
 	now := time.Date(2026, 12, 8, 12, 0, 0, 0, time.UTC)
 	climb := now.Add(-4 * time.Minute)
 	a := Agent{Name: "builder-2", Parent: "hub", State: contract.Working, ContextPast: climb,

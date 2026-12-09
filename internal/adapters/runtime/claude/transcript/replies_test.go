@@ -19,6 +19,7 @@ import (
 // What it costs when this fails: status's rise and the watch's warning
 // read a subagent's context as the session's, or read the whole file back.
 func TestARiseReadsTheRepliesNewestFirstAndStopsWhereAsked(t *testing.T) {
+	t.Parallel()
 	reply := func(at string, in int) string {
 		return `{"type":"assistant","timestamp":"` + at + `","message":{"id":"` + at + `","model":"claude-opus-5-5","role":"assistant","usage":{"input_tokens":` + strconv.Itoa(in) + `}}}` + "\n"
 	}

@@ -75,7 +75,7 @@ func contextNow(homes []string, dir string, b *spec.Binding, session string, oth
 			continue
 		}
 		if last := earlier(t.Last, now).Unix(); last > bestAt {
-			used, bestAt = ptr(int(t.Context)), last
+			used, bestAt = new(int(t.Context)), last
 		}
 	}
 	return used, read

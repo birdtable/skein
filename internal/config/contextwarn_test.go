@@ -12,6 +12,7 @@ import (
 // What it costs when this fails: a roster warns at 5% every round, or at
 // 100% after compaction has already run, and nothing says why.
 func TestTheContextWarningsShareAndWindowAreCheckedAndDefaulted(t *testing.T) {
+	t.Parallel()
 	for _, c := range []struct {
 		key  string
 		val  any

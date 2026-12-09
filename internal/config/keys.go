@@ -352,15 +352,15 @@ const (
 )
 
 func warnShare(v any) string {
-	if n, _ := v.(int); n < MinContextWarn || n > MaxContextWarn {
+	if n, ok := v.(int); !ok || n < MinContextWarn || n > MaxContextWarn {
 		return fmt.Sprintf("%d is outside %d to %d, a share of the context limit in percent", n, MinContextWarn, MaxContextWarn)
 	}
 	return ""
 }
 
 func riseWindow(v any) string {
-	s, _ := v.(string)
-	if d, err := time.ParseDuration(s); err != nil || d < MinContextWindow || d > MaxContextWindow {
+	s, ok := v.(string)
+	if d, err := time.ParseDuration(s); !ok || err != nil || d < MinContextWindow || d > MaxContextWindow {
 		return fmt.Sprintf("%q is not a time from %s to %s, like 30m", s, MinContextWindow, MaxContextWindow)
 	}
 	return ""
