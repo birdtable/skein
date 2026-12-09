@@ -104,20 +104,6 @@ exemptions:
     expires: "2027-06-30"
     owner: skein
     expires: "2027-06-30"
-  - id: os-cli-cmd-fleetup
-    rule: arch.ports.24
-    path: internal/cli/cmd/fleetup.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/fleetup.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-job
-    rule: arch.ports.24
-    path: internal/cli/cmd/job.go
-    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
-    exit: internal/cli/cmd/job.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
     rule: arch.ports.24
     path: internal/jobs/pool_unix_test.go
