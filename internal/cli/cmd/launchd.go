@@ -66,11 +66,7 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
 		return code
 	}
-	if code := awaitEngine(ctx, fl.Dirs); code != 0 {
-		return code
-	}
-	env := launchdEnv(fl.Dirs)
-	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: env}); code != 0 {
+	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { return engine.Answers(ctx, EngineDoor, fl.Dirs.State, con.DryRun()) }); code != 0 {
 		return code
 	}
 	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
@@ -131,7 +127,7 @@ func Down(d paths.Dirs, o DownOptions) int {
 		found, err = engine.Find(ctx, list, project)
 	}
 	if err != nil {
-		return downRefused(err)
+		return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))
 	}
 	if !found.Handed {
 		return ui.End(ui.Done(project + " is not handed to the Engine"))

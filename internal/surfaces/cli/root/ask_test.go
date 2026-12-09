@@ -70,7 +70,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	was := cmd.EngineDoor
 	defer func() { cmd.EngineDoor = was }()
 	if slices.ContainsFunc(r.before, func(line []string) bool { return slices.Contains(line, "--watch") }) {
-		kept := &keptEngine{} // the watch is handed to it, and down takes it off it
+		kept := &keptEngine{} // the fleet is handed to it, and down takes it off
 		cmd.EngineDoor = func(string) spec.EngineDoor { return kept }
 	}
 	for _, line := range r.before {
