@@ -15,4 +15,4 @@ const ContractVersion = 2
 // shape is pinned in testdata/door, and door.sum holds one line per number
 // with the digest of those files: a changed message lands with a new line
 // and this number raised to it.
-const DoorVersion = 2
+const DoorVersion = 3
