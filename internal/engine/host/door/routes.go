@@ -5,6 +5,7 @@ package door
 // with its status. The writes of a fleet's rows are rows.go's.
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -59,6 +60,10 @@ type Keeper interface {
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
 	Ledger(fleet string, write bool) (Rows, error)
+	// TakeIn takes in what fleet's hooks kept unsent, its sessions' starts
+	// among them, so a call answered after it reads them; what can't be
+	// taken in is said by the take-in's own loop.
+	TakeIn(ctx context.Context, fleet string)
 	MachineKeeper
 }
 

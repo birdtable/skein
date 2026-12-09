@@ -6,6 +6,9 @@ package door
 // row the record refuses a 400 and a fleet whose rows keep none a 500. Like
 // the launches, they need no owned fleet: a put makes the fleet's database
 // where there is none, and a fleet with no database has no binding to read.
+// Each takes in what the fleet's hooks kept unsent first, as a hook's
+// question does, so a start's read sees the session start sent before it,
+// and a put or a move is made after the starts that came before it.
 
 import (
 	"context"
@@ -28,9 +31,18 @@ var errNoBindings = errors.New("this fleet's database keeps no bindings")
 // bindingRoutes adds the bindings' put, move and read to mux.
 func bindingRoutes(mux *http.ServeMux, k Keeper) {
 	into := func(fleet string) (Rows, error) { return k.Ledger(fleet, true) }
-	writeInto(mux, into, BindingPutPath, maxBody, bindingHead, putBinding)
-	writeInto(mux, into, BindingMovePath, maxBody, moveHead, moveBinding)
+	writeInto(mux, into, BindingPutPath, maxBody, bindingHead, takenFirst(k, bindingHead, putBinding))
+	writeInto(mux, into, BindingMovePath, maxBody, moveHead, takenFirst(k, moveHead, moveBinding))
 	readRoute(mux, k, BindingReadPath, bindingRead)
+}
+
+// takenFirst is do, called once k has taken in its fleet's unsent events.
+func takenFirst[M any](k Keeper, head func(*M) (*int, string), do func(context.Context, Rows, *M) error) func(context.Context, Rows, *M) error {
+	return func(ctx context.Context, r Rows, m *M) error {
+		_, fleet := head(m)
+		k.TakeIn(ctx, fleet)
+		return do(ctx, r, m)
+	}
 }
 
 // bindings is r's bindings, or why it has none.
@@ -68,6 +80,7 @@ func moveBinding(ctx context.Context, r Rows, m *spec.EngineBindingMove) error {
 // has none, or its fleet no database.
 func bindingRead(ctx context.Context, k Keeper, m spec.EngineLaunchAsk) (spec.EngineBinding, error) {
 	none := spec.EngineBinding{Contract: spec.DoorVersion}
+	k.TakeIn(ctx, m.Project)
 	rows, err := k.Ledger(m.Project, false)
 	if err != nil || rows == nil {
 		return none, err

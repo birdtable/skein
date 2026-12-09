@@ -142,11 +142,7 @@ func (f *Fleets) fleet(name string) spec.Fleet {
 // answer reads the binding a start made; one that can't be taken in is
 // said by the take-in's own loop.
 func (f *Fleets) bindingsFor(ctx context.Context, project string, rows door.Rows) spec.BindingRows {
-	if f.takeFleet != nil {
-		_ = f.takeFleet(project, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop, every unsentEvery
-			return f.putUnsent(ctx, e, payload)
-		})
-	}
+	f.TakeIn(ctx, project)
 	b, ok := rows.(spec.BindingRows)
 	if !ok {
 		return nil

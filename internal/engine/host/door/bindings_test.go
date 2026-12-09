@@ -14,11 +14,15 @@ import (
 // the launches' do: a put or a move opens it to write, while a read of a
 // fleet with no database answers none. They are refused, each with its
 // status, where they can't be kept: a request of another contract (409),
-// and a fleet whose rows keep no bindings (500, naming it).
+// and a fleet whose rows keep no bindings (500, naming it). Each call it
+// reads takes in its fleet's unsent events first, a read of a fleet with no
+// database too.
 //
 // What it costs when this fails: an adopt or a stop is told its binding
 // was kept when it was not, and status reads the agent as another session;
-// or a read of a fleet with no database reads as unread instead of none.
+// or a read of a fleet with no database reads as unread instead of none; or
+// a start reads its agent's binding before the session start sent ahead of
+// it is taken in, sees none, and resumes a session another account holds.
 func TestTheDoorRefusesABindingItCantKeep(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
@@ -49,6 +53,9 @@ func TestTheDoorRefusesABindingItCantKeep(t *testing.T) {
 		if code == http.StatusOK && (strings.Contains(body, `"found":true`) || strings.Contains(body, `"sessionId":"s`)) {
 			t.Errorf("%s answers a binding: %s", r.what, body)
 		}
+	}
+	if want := []string{"tidy", "tidy", "acme", "acme", "acme"}; !slices.Equal(k.taken, want) {
+		t.Errorf("took in %q, want each call's fleet before it is answered: %q", k.taken, want)
 	}
 	if !slices.Equal(k.opened, []string{"tidy"}) {
 		t.Errorf("opened to write %q, want tidy once, for its binding alone", k.opened)
