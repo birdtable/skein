@@ -1,8 +1,8 @@
 package main
 
-// What the door reads of the runtime's transcripts for the morning report:
-// the messages each session sent (#407), read here so the report's process
-// parses none. The parser's reader, handed in, so the door names no runtime.
+// The transcript reader skein-engine reads each agent's context with, for
+// the CLI that asks it (spec.EngineContextsPath): the parser's reader,
+// handed in, so the door names no runtime.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"

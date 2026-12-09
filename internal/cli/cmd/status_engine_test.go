@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -24,6 +25,17 @@ type engineReads struct {
 	events  []spec.SpoolEvent
 	notices []spec.Notice
 	err     error
+}
+
+func (e engineReads) Contexts(_ context.Context, q spec.ContextsAsk) ([]spec.ContextReading, error) {
+	if e.err != nil {
+		return nil, e.err
+	}
+	out := make([]spec.ContextReading, 0, len(q.Agents))
+	for _, a := range q.Agents {
+		out = append(out, transcript.ContextOf(q.Homes, a, q.At))
+	}
+	return out, nil
 }
 
 func (e engineReads) OpenNotices(context.Context, string) ([]spec.Notice, error) {
