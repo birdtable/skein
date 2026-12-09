@@ -15,8 +15,9 @@ import (
 	"github.com/pelletier/go-toml/v2"
 )
 
-// examplePage is the page whose examples are held to parse.
-const examplePage = "docs/templates.md"
+// examplePage is the page whose examples are held to parse: the roster
+// page, whose examples a person copies first.
+const examplePage = "docs/roster.md"
 
 // fence is a fenced block's opening line, with its language.
 var fence = regexp.MustCompile("^```([a-z]*)\\s*$")
@@ -73,7 +74,7 @@ func parseExample(lang, text string) error {
 	return nil
 }
 
-// Every fenced toml or json example on the templates page parses, and a
+// Every fenced toml or json example on the roster page parses, and a
 // page with a broken one is found.
 //
 // What it costs when this fails: a person copies an example that skein
