@@ -217,6 +217,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   ledger_machine TEXT,
   ledger_seq BIGINT,
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
+  digest TEXT,
+  opinion TEXT,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -403,6 +405,25 @@ CREATE TABLE IF NOT EXISTS incidents (
   final_sent_at BIGINT,
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS job_runs (
+  machine TEXT NOT NULL,
+  job TEXT NOT NULL,
+  slot BIGINT NOT NULL CHECK (slot >= 0),
+  started_at BIGINT NOT NULL,
+  queued_at BIGINT NOT NULL CHECK (queued_at <= started_at),
+  ended_at BIGINT CHECK (ended_at >= started_at),
+  exit BIGINT,
+  project TEXT,
+  agent TEXT,
+  kind TEXT,
+  priority BIGINT NOT NULL,
+  command TEXT NOT NULL,
+  load_start DOUBLE PRECISION CHECK (load_start >= 0),
+  load_end DOUBLE PRECISION CHECK (load_end >= 0),
+  pressure_start TEXT,
+  pressure_end TEXT,
+  PRIMARY KEY (machine, job, slot, started_at)
+);
 CREATE TABLE IF NOT EXISTS job_takes (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -503,13 +524,15 @@ CREATE TABLE IF NOT EXISTS notices (
   kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
   agent TEXT NOT NULL,
   line TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'cut', 'closed')),
   due_at BIGINT NOT NULL,
   sent_at BIGINT,
   closed_at BIGINT,
   created_at BIGINT NOT NULL,
   attempts BIGINT NOT NULL CHECK (attempts >= 0),
   last_error TEXT,
+  tried_at BIGINT,
+  failing_since BIGINT,
   PRIMARY KEY (project, ask, step, channel, recipient)
 );
 CREATE TABLE IF NOT EXISTS now_lines (
@@ -939,6 +962,11 @@ END $$;
 DO $$ BEGIN
   IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'fleet_orchestrator_handed_from_fkey' AND conrelid = 'fleet_orchestrator'::regclass) THEN
     ALTER TABLE fleet_orchestrator ADD CONSTRAINT fleet_orchestrator_handed_from_fkey FOREIGN KEY (handed_from) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
+  END IF;
+END $$;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'job_runs_machine_fkey' AND conrelid = 'job_runs'::regclass) THEN
+    ALTER TABLE job_runs ADD CONSTRAINT job_runs_machine_fkey FOREIGN KEY (machine) REFERENCES machines (machine) DEFERRABLE INITIALLY DEFERRED;
   END IF;
 END $$;
 DO $$ BEGIN

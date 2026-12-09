@@ -25,7 +25,7 @@ import (
 
 // sharedFor is how long an answer is kept, in this process and in the file:
 // a held note's sweep needs a ticket's state to the minute, not the second.
-const sharedFor = 5 * time.Minute
+const sharedFor = tickets.KeptFor
 
 // sharedFile is the cache's file in skein's state folder.
 const sharedFile = "tickets.json"

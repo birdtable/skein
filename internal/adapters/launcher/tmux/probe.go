@@ -11,7 +11,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	"runtime"
 	"strings"
 	"time"
 )
@@ -19,23 +18,15 @@ import (
 // probeCode is the status the probe's pane exits with.
 const probeCode = "7"
 
-// onWindows says the probe runs on a Windows PC, where psmux has no sh (#3462).
-const onWindows = runtime.GOOS == "windows"
-
-// probeArgv is the probe pane's command: it waits a moment, so remain-on-exit
-// is set before it exits, then exits probeCode. A Unix tmux runs it through
-// sh. psmux, the tmux a Windows PC finds, has no sh, so there cmd waits by
-// one ping's second and exits.
-func probeArgv(windows bool) []string {
-	if windows {
-		return []string{"cmd", "/c", "ping -n 2 127.0.0.1 >nul & exit " + probeCode}
-	}
-	return []string{"sh", "-c", "sleep 0.2; exit " + probeCode}
-}
+// probeCommand is the probe pane's command, one string, which tmux runs
+// through its own default shell: sh on Unix, and on a Windows PC whatever
+// psmux runs, where there is no sh. "exit 7" reads the same in sh, cmd and
+// PowerShell, so the probe names no system. The pane is respawned into it
+// once remain-on-exit is set, so it needs no wait of its own first.
+const probeCommand = "exit " + probeCode
 
 // probeWait is how long the probe waits for its pane to die, and probeEvery
-// how often it looks: the pane sleeps a moment first, so remain-on-exit is
-// set before it exits.
+// how often it looks.
 const probeWait, probeEvery = 5 * time.Second, 50 * time.Millisecond
 
 // needed is the tmux that reports a dead pane's exit status.
@@ -49,17 +40,22 @@ func (t *Launcher) probed(ctx context.Context) error {
 	if t.probeDone {
 		return t.probeErr
 	}
-	return t.probe(ctx, probeArgv(onWindows))
+	return t.probe(ctx, probeCommand)
 }
 
-// probe asks t's tmux once, its pane running argv, and keeps the answer.
-func (t *Launcher) probe(ctx context.Context, argv []string) error {
+// probe asks t's tmux once, its pane respawned into command, and keeps the
+// answer. The session starts on tmux's default shell, remain-on-exit is set,
+// and only then does the pane run command, so its death is never missed.
+func (t *Launcher) probe(ctx context.Context, command string) error {
 	name := fmt.Sprintf("skein-probe-%d-%d", os.Getpid(), time.Now().UnixNano())
-	if _, err := t.Run(ctx, append([]string{"tmux", "new-session", "-d", "-s", name, "--"}, argv...)); err != nil {
+	if _, err := t.Run(ctx, []string{"tmux", "new-session", "-d", "-s", name}); err != nil {
 		return fmt.Errorf("asking tmux how it reports a dead pane: %w", err)
 	}
 	defer t.Run(ctx, []string{"tmux", "kill-session", "-t", exact(name)}) //nolint:errcheck // the probe's own session, gone or not
 	if _, err := t.Run(ctx, []string{"tmux", "set-option", "-t", pane(name), "remain-on-exit", "on"}); err != nil {
+		return fmt.Errorf("asking tmux how it reports a dead pane: %w", err)
+	}
+	if _, err := t.Run(ctx, []string{"tmux", "respawn-pane", "-k", "-t", pane(name), command}); err != nil {
 		return fmt.Errorf("asking tmux how it reports a dead pane: %w", err)
 	}
 	var got string

@@ -82,6 +82,8 @@ type Inputs struct {
 	Fields func(agent, from, to string) []string
 	// Disk is the free space and what scratch and tmp take, a line each.
 	Disk []string
+	// Questions are those routed up the chain: decided and still open.
+	Questions Questions
 }
 
 // A Need is one item for the operator.
@@ -165,6 +167,8 @@ type Report struct {
 	Project       string         `json:"project"`
 	Since         time.Time      `json:"since"`
 	Until         time.Time      `json:"until"`
+	Decided       []Item         `json:"decided"`
+	Open          []Item         `json:"open"`
 	NeedsYou      []Need         `json:"needsYou"`
 	ReviewMinutes int            `json:"reviewMinutes"`
 	E2E           E2E            `json:"e2e"`
@@ -181,13 +185,15 @@ type Report struct {
 
 // Build is the report over in.
 func Build(in Inputs) Report {
-	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{},
+	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, Decided: []Item{}, Open: []Item{}, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{},
 		Refusals: []Refusal{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Unread: []string{},
 		E2E: E2E{Proven: []spec.Verdict{}, Waiting: []spec.Verdict{}, Failed: []spec.Verdict{}}}
 	if in.EventsErr != "" {
 		r.Unread = append(r.Unread, "the spool: "+in.EventsErr)
 	}
 	r.Unread = append(r.Unread, in.Events.Unread...)
+	r.Decided, r.Open = append(r.Decided, in.Questions.Decided...), append(r.Open, in.Questions.Open...)
+	r.Unread = append(r.Unread, in.Questions.Unread...)
 	if in.Events.Torn > 0 {
 		r.Unread = append(r.Unread, english.Plural(in.Events.Torn, "spool line", "")+" torn, skipped")
 	}
@@ -215,7 +221,7 @@ func (r *Report) inZone(loc *time.Location) {
 	}
 	in(&r.Since)
 	in(&r.Until)
-	for _, l := range [][]Item{r.Failures, r.Stalls} {
+	for _, l := range [][]Item{r.Failures, r.Stalls, r.Decided, r.Open} {
 		for i := range l {
 			in(&l[i].At)
 		}

@@ -1,0 +1,3 @@
+body: |-
+  - `skein send <asker> "<answer>" --decides <ask> --apply` answers a question an unattended state routed to a lead instead of a person, and keeps the answer as that question's decision: who answered, when it was asked and decided, the answer's digest, and `--opinion <agent>` when another agent's view decided it, with a line in the ledger. The question's note to the lead says the line to run. `skein report` now opens with what was decided, then the questions still waiting with no answer. A notice held back in an unattended state is now in the state `cut`.
+time: 2026-12-09T01:40:00.000000+01:00

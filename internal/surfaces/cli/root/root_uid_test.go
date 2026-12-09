@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// Under uid 0 every command but the hook is refused before it reads or
+// As root every command but the hook is refused before it reads or
 // writes anything, refused with R6's reason; the hook answers root itself
 // (TestTheHookUnderRoot). As any other user the same commands run.
 //
@@ -21,9 +21,9 @@ import (
 // whose state, plugin and worktrees root owns (the live matrix's N-12).
 func TestEveryCommandRefusesRoot(t *testing.T) {
 	t.Chdir(t.TempDir())
-	was := cmd.UID
-	t.Cleanup(func() { cmd.UID = was })
-	cmd.UID = func() int { return 0 }
+	was := cmd.Root
+	t.Cleanup(func() { cmd.Root = was })
+	cmd.Root = func() bool { return true }
 	var leaves []*cobra.Command
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
@@ -75,7 +75,7 @@ func TestEveryCommandRefusesRoot(t *testing.T) {
 			t.Errorf("skein %s as root: exit %d, said %q", strings.Join(args, " "), got, ui.Died)
 		}
 	}
-	cmd.UID = func() int { return 501 }
+	cmd.Root = func() bool { return false }
 	r := newRoot("", "")
 	r.SetArgs([]string{names.Version, "--json"})
 	if err := r.Execute(); err != nil {

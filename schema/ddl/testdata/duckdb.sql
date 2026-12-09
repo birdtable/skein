@@ -217,6 +217,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   ledger_machine VARCHAR,
   ledger_seq BIGINT,
   disputed BOOLEAN DEFAULT false NOT NULL,
+  digest VARCHAR,
+  opinion VARCHAR,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -403,6 +405,25 @@ CREATE TABLE IF NOT EXISTS incidents (
   final_sent_at TIMESTAMPTZ,
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS job_runs (
+  machine VARCHAR NOT NULL,
+  job VARCHAR NOT NULL,
+  slot BIGINT NOT NULL CHECK (slot >= 0),
+  started_at TIMESTAMPTZ NOT NULL,
+  queued_at TIMESTAMPTZ NOT NULL CHECK (queued_at <= started_at),
+  ended_at TIMESTAMPTZ CHECK (ended_at >= started_at),
+  exit BIGINT,
+  project VARCHAR,
+  agent VARCHAR,
+  kind VARCHAR,
+  priority BIGINT NOT NULL,
+  command VARCHAR NOT NULL,
+  load_start DOUBLE CHECK (load_start >= 0),
+  load_end DOUBLE CHECK (load_end >= 0),
+  pressure_start VARCHAR,
+  pressure_end VARCHAR,
+  PRIMARY KEY (machine, job, slot, started_at)
+);
 CREATE TABLE IF NOT EXISTS job_takes (
   source_id BIGINT NOT NULL,
   at_offset BIGINT NOT NULL,
@@ -503,13 +524,15 @@ CREATE TABLE IF NOT EXISTS notices (
   kind VARCHAR NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
   agent VARCHAR NOT NULL,
   line VARCHAR NOT NULL,
-  state VARCHAR NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  state VARCHAR NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'cut', 'closed')),
   due_at TIMESTAMPTZ NOT NULL,
   sent_at TIMESTAMPTZ,
   closed_at TIMESTAMPTZ,
   created_at TIMESTAMPTZ NOT NULL,
   attempts BIGINT NOT NULL CHECK (attempts >= 0),
   last_error VARCHAR,
+  tried_at TIMESTAMPTZ,
+  failing_since TIMESTAMPTZ,
   PRIMARY KEY (project, ask, step, channel, recipient)
 );
 CREATE TABLE IF NOT EXISTS now_lines (

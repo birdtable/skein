@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - A notice that fails names the ntfy channel and never its topic address, which works as a password: in `skein status`, `skein doctor` and the view. The view's item for it is titled Your notices, opens nothing, and says so when whether notices reach you can't be read.
+time: 2026-12-09T01:15:00.000000+00:00

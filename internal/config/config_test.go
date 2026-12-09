@@ -125,6 +125,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"agents/builder-2.toml", "summary = \"x\"\n", "summary is the roster's"},
 		{"skein.toml", roster + "[defaults]\nttl = \"1h\"\n", "skein.toml:11: ttl is a kind's: set it in kinds/<kind>.toml"},
 		{"kinds/builder.toml", "effort = \"huge\"\n", `kinds/builder.toml:1: effort "huge" is not one of low, medium, high, xhigh, max`},
+		{"kinds/builder.toml", "account_dialog = \"ask\"\n", `kinds/builder.toml:1: account_dialog "ask" is not one of fresh, report`},
 		{"kinds/builder.toml", "context = 50_000\n", "context 50000 is outside 100000 to 1000000"},
 		{"kinds/builder.toml", "context = \"big\"\n", "context is a whole number"},
 		{"kinds/builder.toml", "mcp = \"github\"\n", "mcp is a list of strings"},
@@ -136,7 +137,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"agents/buidler-2.toml", "", "agents/buidler-2.toml: buidler-2 is not an agent in skein.toml. Did you mean builder-2?"},
 		{"kinds/Big.toml", "", `"Big" is not a kind's name`},
 		{"skein.toml", strings.Replace(roster, `kind = "builder", reports_to = "hub", repo = "acme/shop" }`, `kind = "bilder", reports_to = "hub", repo = "acme/shop" }`, 1), "skein.toml:8: agent builder-2 is of kind bilder, and there is no kinds/bilder.toml or .md. Did you mean builder?"},
-		{"skein.toml", roster + "\n[[kind]]\nname = \"builder\"\nmax = 1\nttl = \"1h\"\n", "kinds/builder.toml: kind builder is also an [[kind]] block in skein.toml:11: keep one, this file"},
+		{"skein.toml", roster + "\n[[kind]]\nname = \"builder\"\nmax = 1\nttl = \"1h\"\n", "skein.toml:11: [[kind]] builder: a kind goes in kinds/builder.toml, its card in kinds/builder.md"},
 		{"machine.toml", "[memory]\npressure = \"high\"\n", `memory.pressure "high" is not one of normal, warn, critical`},
 		{"machine.toml", "[jobs.heavy-test]\nslots = 0\ncommands = [\"Bash(npm test*)\"]\n", "jobs.heavy-test: slots is 0"},
 	}
@@ -189,14 +190,15 @@ func TestAnUnknownKeyIsAWarningOutsideTheSecurityClass(t *testing.T) {
 	}
 }
 
-// An [[agent]] block and agents/<name>.toml are one level, so a key set in
-// both is refused rather than one silently winning.
-func TestOneLevelHasOneHomeForAKey(t *testing.T) {
+// An agent's settings have one home, agents/<name>.toml: an [[agent]] block
+// that still holds one is refused, naming the file it goes in, rather than
+// read as it was before v0.4.0.
+func TestAnAgentBlockHoldsNoSetting(t *testing.T) {
+	t.Parallel()
 	_, err := tree(t, map[string]string{
-		"skein.toml":      "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\nmodel = \"opus\"\n",
-		"agents/hub.toml": "model = \"sonnet\"\n",
+		"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\nmodel = \"opus\"\n",
 	})
-	if err == nil || !strings.Contains(err.Error(), "agents/hub.toml:1: model is set for hub in skein.toml:11 too: keep one") {
+	if err == nil || !strings.Contains(err.Error(), "skein.toml:11: model in agent hub's [[agent]] block: an agent's settings go in agents/hub.toml") {
 		t.Errorf("got %v", err)
 	}
 }
