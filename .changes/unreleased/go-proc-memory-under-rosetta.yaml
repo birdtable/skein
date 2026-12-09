@@ -1,4 +1,0 @@
-kind: Fixed
-body: |-
-  - On a Mac with Apple silicon, the Intel build of skein run under Rosetta read the machine's free memory as a quarter of what it is, so its memory check could hold starts on a machine with room for them. It now reads what the Apple silicon build reads.
-time: 2026-12-09T14:30:00.000000+01:00

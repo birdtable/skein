@@ -115,6 +115,7 @@ v0.4.0 runs a fleet unattended for long stretches. Its state lives in databases 
 - **Another account's session.** `account_dialog` in `skein.toml` says what a start does when another account wrote the session in the same Claude home. `fresh`, the default, starts fresh with its brief. `resume` resumes past the dialog with Claude's own switch. `report` resumes into the dialog and tells the lead through its inbox.
 - **Messages.** Past `message_max` in `message_window`, a message to a teammate waits in its inbox. Only past `message_ceiling` (30 unless set) is one refused. A note about a ticket is dropped, unread, once that ticket closes or moves.
 - **Exit codes in the help.** The help for `config diff`, `doctor`, `plan --capacity` and `proven` names the codes each command ends on. It no longer names 69, which none of them returns: each ends failed, 1, where the help said 69, and `config diff` ends 1, not 2, when something changed.
+- **Free memory under Rosetta.** On a Mac with Apple silicon, the Intel build of skein run under Rosetta read the machine's free memory as a quarter of what it is, so its memory check could hold starts on a machine with room for them. It now reads what the Apple silicon build reads.
 
 ### Packaging
 
