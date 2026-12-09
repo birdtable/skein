@@ -7,10 +7,11 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
-	"runtime"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/appdirs"
 )
 
 const fixture = "testdata/cswap"
@@ -103,15 +104,15 @@ func TestTheSwitchersFilesGiveEachAccountsUsage(t *testing.T) {
 // The credential files beside the usage are never opened: a folder of them
 // the reader cannot enter changes nothing.
 func TestTheReaderNeverOpensACredential(t *testing.T) {
-	if runtime.GOOS == "windows" || os.Getuid() == 0 {
-		t.Skip("needs a folder the user cannot enter")
-	}
 	dir := copyTree(t)
 	creds := filepath.Join(dir, "credentials")
 	if err := os.Chmod(creds, 0); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(creds, 0o700) })
+	if _, err := os.ReadDir(creds); err == nil {
+		t.Skip("needs a folder the user cannot enter, and this account enters it") //nolint:forbidigo // tests.admission.5: root, or a system whose mode bits do not close a folder, enters it, so the read proves nothing
+	}
 	r, err := Read(dir)
 	if err != nil || len(r.Accounts) != 3 || len(r.Unread) != 0 {
 		t.Errorf("%+v %v", r, err)
@@ -182,7 +183,7 @@ func TestTheFolderIsCswapsOwnUnlessToldOtherwise(t *testing.T) {
 	t.Setenv("HOME", "/home/you")
 	t.Setenv("XDG_DATA_HOME", "/data")
 	want := "/home/you/.claude-swap-backup"
-	if runtime.GOOS == "linux" {
+	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
 		want = "/data/claude-swap"
 	}
 	if d, _ := Dir(); d != want {

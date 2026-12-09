@@ -20,6 +20,11 @@ func (r lastHookReads) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.Las
 	return r.rows, nil
 }
 
+// Contexts reads no agent's context: the fleet's read asks it, and this case is about the hooks.
+func (lastHookReads) Contexts(context.Context, spec.ContextsAsk) ([]spec.ContextReading, error) {
+	return nil, nil
+}
+
 // With a turn's start dropped, the Engine's rows still end at the turn
 // before it. The unsent file the hook keeps for the failed send keeps those
 // rows from being read, so the list's busy stands and the park is refused.
