@@ -81,9 +81,9 @@ func scopeOf(t record.Table) scope {
 // written with the event that names it, and the machine's events name none;
 // checkpoints and the tables after it, with the facts of a fleet's files
 // (PutFacts); database_sizes, the machine's measure of each database.
-// tool_kinds has no write yet: it is made empty so the usage read's
-// kind_tokens_v, which joins it, finds it, and a tool it does not class
-// reads as unclassed.
+// tool_kinds is made with its seed, record.ToolKinds (seedToolKinds), so the
+// usage read's kind_tokens_v, which joins it, classes Claude Code's own
+// tools, and a tool the seed does not class reads as unclassed.
 func written(sc scope) []string {
 	if sc == machineScope {
 		return []string{"events", "database_sizes"}
@@ -118,7 +118,8 @@ func liveTables(sc scope) ([]string, error) {
 	return out, nil
 }
 
-// makeLive makes sc's live tables in db where they are missing, in one
+// makeLive makes sc's live tables in db where they are missing, and a fleet's
+// tool_kinds' seed (seedToolKinds), in one
 // transaction: all of them, or none.
 func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
 	stmts, err := liveTables(sc)
@@ -146,7 +147,24 @@ func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
 			return err
 		}
 	}
+	if sc == fleetScope {
+		if err := seedToolKinds(ctx, tx); err != nil {
+			return err
+		}
+	}
 	return tx.Commit()
+}
+
+// seedToolKinds writes record.ToolKinds into tool_kinds in tx, a tool
+// already there kept as it is, so each open of a fleet's database, its first
+// or not, leaves one row a tool.
+func seedToolKinds(ctx context.Context, tx *sql.Tx) error {
+	for _, k := range record.ToolKinds() {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO tool_kinds (tool, kind) VALUES (?, ?) ON CONFLICT DO NOTHING`, k.Tool, k.Kind); err != nil {
+			return fmt.Errorf("seed tool_kinds with %s: %w", k.Tool, err)
+		}
+	}
+	return nil
 }
 
 // A Machine is the machine's own database, at paths.Dirs.MachineDatabase,
