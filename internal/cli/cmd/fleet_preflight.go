@@ -34,7 +34,7 @@ func (fl *crew) inbound() []string {
 		}
 	}
 	out := append(plan.Bypassing(fl.Agents), plan.Inbound(fl.Agents, fl.World.Observed, live)...)
-	return append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()))...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed())...)
+	return append(append(out, plan.NoChannel(fl.Agents, spec.Channel.Warning(fl.Tree.Machine.NotifyURL()), fl.Roster.Notify.TellsNoPerson())...), plan.NoRoute(fl.Agents, fl.Tree.Machine.NotifyURL(), fl.Roster.Notify.Routed() || fl.Roster.Notify.TellsNoPerson())...)
 }
 
 // untrustedStarts is a warning for each start p makes in a folder its home's

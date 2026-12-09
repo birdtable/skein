@@ -332,7 +332,7 @@ func (t *Tree) env(e *Effective, ls []layer) {
 }
 
 // hold applies the ceilings and the denies to what the scalars and grants
-// chose, and says so in Notes.
+// chose, and says so in Notes, with a project that tells no person.
 func (t *Tree) hold(e *Effective) {
 	if e.ContextMax > 0 && e.Context > e.ContextMax {
 		asked := e.Sources[keyContext][0]
@@ -341,6 +341,9 @@ func (t *Tree) hold(e *Effective) {
 			Thousands(e.Context), asked, Thousands(e.ContextMax), ceil, Thousands(e.ContextMax)))
 		e.Context = e.ContextMax
 		e.Sources[keyContext] = []Source{ceil, asked}
+	}
+	if t.Formation.Notify.TellsNoPerson() {
+		e.Notes = append(e.Notes, "notices to a person: none, by skein.toml")
 	}
 	if e.MCP != nil && len(e.MCPDeny) > 0 {
 		kept := []string{}
