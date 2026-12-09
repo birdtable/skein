@@ -3,8 +3,7 @@ package repo
 // R8: launchers and runtimes each go through one interface. Nothing else
 // runs a program: gate/runs.txt names, program by program, the packages that
 // start each, and `hatch runs` (runs_test.go) judges the tree against it, the
-// starts it reads and the sites where it cannot see the program (A-49,
-// #3562). os/exec is imported only by a package on one of its
+// starts it reads and the sites where it cannot see the program. os/exec is imported only by a package on one of its
 // rows, or one execUnread names. A test file may run what it likes: it never
 // ships.
 
@@ -65,15 +64,15 @@ func execOutside(module string, imports map[string][]string, allowed []string) [
 // file format (the kernel layer's rule).
 var kernelModules = map[string]string{
 	// the edit distance under "Did you mean": optimal string alignment, MIT, no
-	// dependencies; nearest keeps the pick and the threshold (A-42, #3555)
+	// dependencies; nearest keeps the pick and the threshold
 	"github.com/hbollon/go-edlib": "internal/kernel/nearest",
 	// the secrets' shapes: go-run's rules over Go's regexp, gitleaks' ids and
 	// patterns, no dependencies; redact keeps skein's own rules beside them
-	// and hands the binary's one set to every caller (A-28, #3540)
+	// and hands the binary's one set to every caller
 	"github.com/birdtable/go-run/redact/shape": "internal/kernel/redact",
 	// a checked table of endings, each a word with its exit code, and the
 	// ending built from it, on fmt and strings alone; ending keeps skein's
-	// nine kinds and is the one table every layer names a code by (#3453)
+	// nine kinds and is the one table every layer names a code by
 	"github.com/birdtable/go-run/exit": "internal/kernel/ending",
 }
 
@@ -164,12 +163,18 @@ func TestTheExecGuardFindsAPlantedCaller(t *testing.T) {
 
 // gitWrites are the git subcommands that change a repository, its refs or a
 // worktree, which internal/adapters/git must not name: its writes are
-// `clone` and `worktree add` (G-604, G-605), and `merge`
-// only as `merge --ff-only`, the roster clone's fast-forward (B-665; the
+// `clone` and `worktree add`, `merge`
+// only as `merge --ff-only`, the roster clone's fast-forward (the
 // operator's ruling of 29 Oct, option A, on #657:
-// https://github.com/birdtable/skein/issues/657#issuecomment-6499019217).
+// https://github.com/birdtable/skein/issues/657#issuecomment-6499019217),
+// and `remove` only as `worktree remove --`, never forced (R3).
 var gitWrites = []string{"remove", "push", "checkout", "switch", "reset", "clean", "prune", "move", "rm", "commit", "merge", "rebase",
-	"fetch", "pull", "branch", "tag", "update-ref", "config", "gc", "stash", "restore", "init", "lock", "unlock", "repair"}
+	"fetch", "pull", "branch", "tag", "update-ref", "config", "gc", "stash", "restore", "init", "lock", "unlock", "repair", "--force", "-f"}
+
+// worktreeRemove is the one form a remove may take there: the words of
+// git worktree remove, then the folder after --, with nothing between that
+// could force it.
+const worktreeRemove = `"worktree", "remove", "--"`
 
 // ffOnly is the one form a merge may take there, argument for argument:
 // FastForwardArgv's (#663's review: "merge", "--ff-only", "--no-ff" passed
@@ -177,14 +182,17 @@ var gitWrites = []string{"remove", "push", "checkout", "switch", "reset", "clean
 const ffOnly = `"merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
 
 // writesBeyondAdd is each string literal in src that names a git write
-// other than clone, worktree add and merge --ff-only, and each of those
-// three it lacks.
+// other than clone, worktree add, merge --ff-only and worktree remove, and
+// each of the first three it lacks.
 func writesBeyondAdd(src string) []string {
 	var out []string
 	for _, w := range gitWrites {
 		n := strings.Count(src, `"`+w+`"`)
-		if w == "merge" {
+		switch w {
+		case "merge":
 			n -= strings.Count(src, ffOnly)
+		case "remove":
+			n -= strings.Count(src, worktreeRemove)
 		}
 		if n > 0 {
 			out = append(out, w)
@@ -202,13 +210,24 @@ func writesBeyondAdd(src string) []string {
 	return out
 }
 
-// What it costs when this fails: skein removes, resets, merges or pushes in
-// a repository, where it was let clone, add a worktree and fast-forward its
-// roster's clone, and nothing else (R3, R8).
+// What it costs when this fails: skein resets, merges, pushes or forces a
+// remove in a repository, where it was let clone, add a worktree,
+// fast-forward its roster's clone and take away a clean worktree, and
+// nothing else (R3, R8).
 func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
 	ff := `append(x, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
-	if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add", "-b"}; ` + ff + `; _ = []string{"worktree", "remove"}`); !slices.Equal(got, []string{"remove"}) {
-		t.Fatalf("a planted remove is read as %v", got)
+	if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add", "-b"}; ` + ff + `; _ = []string{"worktree", "remove", "--"}`); len(got) != 0 {
+		t.Fatalf("a worktree remove is read as %v", got)
+	}
+	for planted, want := range map[string][]string{
+		`_ = []string{"remove"}`:                         {"remove"},
+		`_ = []string{"worktree", "remove", "--force"}`:  {"remove", "--force"},
+		`_ = []string{"worktree", "remove", "-f", "--"}`: {"remove", "-f"},
+		`_ = []string{"worktree", "prune"}`:              {"prune"},
+	} {
+		if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add", "-b"}; ` + ff + `; ` + planted); !slices.Equal(got, want) {
+			t.Fatalf("a planted %s is read as %v, want %v", planted, got, want)
+		}
 	}
 	for _, planted := range []string{`_ = []string{"merge", "--no-ff"}`, `_ = []string{"merge", "--ff-only", "--no-ff"}`, `_ = []string{"merge", "--ff-only", "-s", "ours"}`} {
 		if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add"}; ` + ff + `; ` + planted); !slices.Equal(got, []string{"merge"}) {
@@ -232,6 +251,6 @@ func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
 		src.Write(b)
 	}
 	if got := writesBeyondAdd(src.String()); len(got) > 0 {
-		t.Errorf("internal/adapters/git names %s: its writes are git clone, git worktree add and git merge --ff-only", strings.Join(got, ", "))
+		t.Errorf("internal/adapters/git names %s: its writes are git clone, git worktree add, git merge --ff-only and git worktree remove, never forced", strings.Join(got, ", "))
 	}
 }

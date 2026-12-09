@@ -5,7 +5,7 @@ package claude
 // shapes. skein writes both under its state folder, never in the worktree
 // and never in a config home, so the worktree stays clean for the agent's
 // stand-down and the home stays as Claude keeps it. And the names of the
-// flags a launch passes, which its started file records (G-052).
+// flags a launch passes, which its started file records.
 
 import (
 	"encoding/json"
@@ -134,8 +134,7 @@ func ParseMCPDefs(b []byte) (map[string]json.RawMessage, error) {
 // is everything after --, the prompt. --session-id, --autocompact,
 // --remote-control and --effort are not documented with --bg, so skein
 // passes them on Claude's say-so, and a start records the names it passed,
-// so a later change in what Claude does with one can be traced to a start
-// (G-052).
+// so a later change in what Claude does with one can be traced to a start.
 func FlagNames(argv []string) []string {
 	var out []string
 	for i := 1; i < len(argv) && argv[i] != "--"; i++ {

@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #2325, through the binary: doctor with a roster whose agents run Claude, which
+// Through the binary: doctor with a roster whose agents run Claude, which
 // holds every guard, says no guard is missing and ends as it did. A runtime
 // that cannot hold one is the unit test's (cmd, TestDoctorWordsEachUnheldGuardWithItsFix),
 // since no second runtime is built.

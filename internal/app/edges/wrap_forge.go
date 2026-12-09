@@ -41,8 +41,7 @@ func (w wrappedForge) State(ctx context.Context, ticket string) (out string, err
 }
 
 // States is the forge's many-ticket read, one call, recorded as
-// skein.edge.forge.states; a forge that reads one at a time is asked so
-// (#4013).
+// skein.edge.forge.states; a forge that reads one at a time is asked so.
 func (w wrappedForge) States(ctx context.Context, list []string) (out map[string]string, err error) {
 	err = w.rec.Call(forgeEdge, "states", strings.Join(list, " "), func() (Sent, error) {
 		if m, ok := w.f.(tickets.Many); ok {

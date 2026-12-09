@@ -15,7 +15,7 @@ import (
 // the agent's next start, prints nothing for the agent whose config did not
 // change, and ends failed as for any difference; the dry run writes
 // nothing, so the config each start recorded stays the one it ran with
-// (#1766, G-536, R1).
+// (R1).
 //
 // What it costs when this fails: a roster edit under a running fleet shows
 // nothing in plan, and the steward reads each change back with config show

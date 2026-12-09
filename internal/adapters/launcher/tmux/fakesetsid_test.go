@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// #4012: the fake tmux's new-session returns only once the session's
+// The fake tmux's new-session returns only once the session's
 // process has left the run's process group, as a real tmux server's pane
 // is never in skein's. It runs through go-proc's Run, as clitest runs
 // skein, whose Left says whether the run's group still held a process

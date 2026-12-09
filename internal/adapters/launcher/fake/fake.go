@@ -44,8 +44,8 @@ type Launcher struct {
 	pids int
 }
 
-// A Mode is a promise of the Launcher's contract the fake is made to break
-// (#2374): a suite that cannot fail proves nothing, so its own tests run it
+// A Mode is a promise of the Launcher's contract the fake is made to break:
+// a suite that cannot fail proves nothing, so its own tests run it
 // against the fake in each Mode and see the promise's row red. The modes
 // are for those tests alone; nothing else sets one.
 type Mode int

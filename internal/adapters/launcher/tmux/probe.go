@@ -1,6 +1,6 @@
 package tmux
 
-// The probe at a launcher's first start (#3462): tmux tells a crash from a
+// The probe at a launcher's first start: tmux tells a crash from a
 // clean end only by a dead pane's exit status, which State reads. psmux
 // v3.4.0, the tmux a Windows PC finds, reports a pane that died with 7 as
 // "1 0", so every crash would read as a clean end. One pane that exits 7 is

@@ -1,5 +1,5 @@
 // Package host names the machine's own faults that take skein's controls
-// down with them (#3606): the user lookup and launchd. On 30 Nov and 2 Dec
+// down with them: the user lookup and launchd. On 30 Nov and 2 Dec
 // opendirectoryd answered every lookup of the user with error 141, launchd
 // refused down's bootout, and only a reboot cleared it. Its readers are
 // handed in, never imported.

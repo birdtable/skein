@@ -9,7 +9,7 @@ import (
 // A Forge is where a project's code and tickets live, reached only through
 // this interface: gh's, in adapters/forge/github, today. State,
 // DefaultBranch, Protection, Reviews, Checks, Pulls, Runs, Run and RunLog
-// read; PutRunLog is its one write, a run log's line (#4694). A forge with
+// read; PutRunLog is its one write, a run log's line. A forge with
 // no write answers PutRunLog with ErrNotBuilt.
 type Forge interface {
 	// State is a ticket's state, owner/repo#123, as one word to keep and
@@ -24,10 +24,10 @@ type Forge interface {
 	// Checks are the checks run on a repo's ref.
 	Checks(ctx context.Context, repo, ref string) ([]Check, error)
 	// Pulls are a repo's open pull requests, each with the CI runs on its
-	// head commit (#4209).
+	// head commit.
 	Pulls(ctx context.Context, repo string) ([]Pull, error)
 	// Runs are the CI runs of a repo created at or after since, on any ref
-	// or none: a read cut short is an error, never fewer runs (#3591).
+	// or none: a read cut short is an error, never fewer runs.
 	Runs(ctx context.Context, repo string, since time.Time) ([]CIRun, error)
 	// Run is one CI run of a repo, by the forge's id for it.
 	Run(ctx context.Context, repo, id string) (CIRun, error)
@@ -108,7 +108,7 @@ type CIRun struct {
 	Jobs       []Check
 	// Branch is the branch or tag the run was made for, Created when the
 	// forge made it and URL where to read it: set by Runs and Run, which read
-	// no jobs (#3591).
+	// no jobs.
 	Branch  string
 	Created time.Time
 	URL     string

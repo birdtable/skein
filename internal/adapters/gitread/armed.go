@@ -11,7 +11,7 @@ import (
 )
 
 // ArmReads is what deciding a clone's hooks reads of git, never running
-// hatch or a hook (#3482): lifecycle.HookReads over this package. Home is
+// hatch or a hook: lifecycle.HookReads over this package. Home is
 // the person's home folder, where git reads their global config.
 type ArmReads struct{ Home string }
 

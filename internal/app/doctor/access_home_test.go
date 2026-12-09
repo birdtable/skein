@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// A blocking access finding ends not ready (#3468, G-603): the contract a
+// A blocking access finding ends not ready: the contract a
 // script branches on.
 //
 // What it costs when this fails: a script reads a signed-out home as done,

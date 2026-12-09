@@ -28,9 +28,10 @@ type pool struct{ spec.Workers }
 // lifetime is a worker's run's bound: it runs until it ends or is ended.
 const lifetime = 100 * 365 * 24 * time.Hour
 
-// maxOutput is the most of a worker's stdout, and of its stderr, held at
-// once: the watch writes its own lines to its log, so these streams carry
-// a crash's trace.
+// maxOutput is the most of a worker's stdout, and of its stderr, its run
+// takes: the watch writes its own lines to its log, so these streams carry
+// a crash's trace. With a log, both go to it as they come and none of it
+// is held here as well (proc.Cmd.Stream).
 const maxOutput = 8 << 20
 
 // running is one fleet's worker: its fleet, how to end it, and its end.
@@ -200,7 +201,7 @@ func (c pool) once(ctx context.Context, f spec.Fleet) (why string) {
 	}
 	cmd := proc.Cmd{
 		Path: c.Program, Args: c.Args(f), Dir: filepath.Dir(f.File), Env: c.Env(f),
-		Stdout: out, Stderr: out, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
+		Stdout: out, Stderr: out, Stream: out != nil, Timeout: lifetime, Grace: c.Grace, MaxOutput: maxOutput,
 	}
 	if _, err := proc.Holds(cmd); err != nil && cmd.Grace > 0 {
 		cmd.Grace = 0 // a system that holds no grace ends the worker at once

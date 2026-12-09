@@ -1,7 +1,7 @@
 package gitread
 
 // Which of a clone's own config keys name a program a fetch or a checkout
-// would run (#3518). The list of such keys is git's knowledge, not
+// would run. The list of such keys is git's knowledge, not
 // skein's: gitrun.Programs asks git for its own reading of the config,
 // include.path followed, and answers each key of its table with its scope
 // and its use. skein keeps only which of them it refuses, and its words.

@@ -9,7 +9,7 @@ import (
 // pasteLine is argvs as one line a person pastes, each quoted by
 // go-console's shell.Quote and joined by &&, or words when one holds what no
 // shell line carries, a newline or a rune that does not show: then the step
-// is said, never a line to paste (#3522).
+// is said, never a line to paste.
 func pasteLine(words string, argvs ...[]string) string {
 	lines := make([]string, len(argvs))
 	for i, argv := range argvs {

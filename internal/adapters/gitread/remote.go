@@ -35,7 +35,7 @@ const DefaultRef = "origin/HEAD"
 // it is tried once more, and then the reading is unread (D6). 2 seconds,
 // one try, timed out at this box's load of 20 to 40, and with no fresh phase
 // cache the push and ask guards denied everything until a fetch got through
-// (B-496). machine.toml's [git] fetch_timeout sets it.
+// machine.toml's [git] fetch_timeout sets it.
 const DefaultFetchTimeout = 15 * time.Second
 
 // fetchTimeout is what SetFetchTimeout set, 0 for the default.
@@ -77,7 +77,7 @@ var ErrTooLarge = errors.New("the file is larger than skein reads")
 
 // gitAfter is the timer every limit of within() waits on: time.After, and
 // in a test one it fires by hand, so the test waits no real seconds. A
-// bubble of testing/synctest can't stand in: git runs outside it (#3534).
+// bubble of testing/synctest can't stand in: git runs outside it.
 var gitAfter = time.After //nolint:gochecknoglobals // test seam: a test fires the timer by hand
 
 // Fetch updates clone's origin remote-tracking refs, within FetchTimeout,
@@ -105,14 +105,14 @@ func Fetch(ctx context.Context, clone string) error {
 // through go-proc: on Unix git's tree is sent SIGTERM and given gitrun's
 // grace, as long as StopGrace, to remove the lock files it holds, then
 // killed; on Windows, where go-proc holds no grace for a run without a
-// console, the tree is ended at once (#3458). Killed outright, a fetch
+// console, the tree is ended at once. Killed outright, a fetch
 // past FetchTimeout on a loaded machine left refs/remotes/origin/HEAD.lock
 // in the live trial's clone, and a lock left on a branch's ref makes every
 // later fetch fail, the phase unread, and every push and question denied
-// until a person removes it (B-112). The fetch logs in as the account
+// until a person removes it. The fetch logs in as the account
 // (gitrun's Login): its global credential helpers alone, never one of the
-// clone's own config, nor one a GIT_CONFIG_ variable of this process names
-// (#3541); an account whose config names a hook logs in with its helpers
+// clone's own config, nor one a GIT_CONFIG_ variable of this process names;
+// an account whose config names a hook logs in with its helpers
 // alone (loginWrite).
 func fetchOnce(ctx context.Context, limit time.Duration, clone string) error {
 	if err := refuseProgramConfig(ctx, limit, clone); err != nil {
@@ -268,7 +268,7 @@ func lacks(err error) bool {
 
 // notThere is a file the ref does not hold, said as git says it: it is
 // fs.ErrNotExist, so a reader tells a missing file from a failed read
-// (G-537's script lists).
+// (the script lists).
 type notThere string
 
 func (e notThere) Error() string { return string(e) }
@@ -491,7 +491,7 @@ func Root(ctx context.Context, dir string) (string, error) {
 // as it is. It is the one write here, for skein rename.
 func WorktreeMove(ctx context.Context, from, to string) error {
 	v := gitrun.Verb{Name: "worktree-move", Args: append(words("worktree", "move", "--"), gitrun.Slot(gitrun.Path()), gitrun.Slot(gitrun.Path())),
-		Max: maxRead, Writes: true, NoAccount: true} // nothing of the account's config, whose hooks gitrun refuses (#3541)
+		Max: maxRead, Writes: true, NoAccount: true} // nothing of the account's config, whose hooks gitrun refuses
 	a, err := gitrun.Path().Value(folder(from))
 	if err != nil {
 		return fmt.Errorf("git worktree move: %w", err)
@@ -549,7 +549,7 @@ func Recent(ctx context.Context, dir, ref string, n int) ([]Commit, error) {
 }
 
 // CommitTree is the tree of the commit rev names in the clone at dir, read
-// only: what skein proven holds a verdict's tree to (#3067).
+// only: what skein proven holds a verdict's tree to.
 func (DefaultBranch) CommitTree(ctx context.Context, dir, rev string) (string, error) {
 	cs, err := Recent(ctx, dir, rev, 1)
 	if err != nil {

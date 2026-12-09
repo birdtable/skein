@@ -76,7 +76,7 @@ func (g Git) Read(ctx context.Context, fetch bool) ([]byte, error) {
 
 // SourceOf is the Git source for f's [phase], its clone placed by d, nil
 // when there is none.
-func SourceOf(d paths.Dirs, f *formation.Formation) (Source, error) { //nolint:iface // port: the Source a phase is read through, as on main (#3455 only hands it the Dirs)
+func SourceOf(d paths.Dirs, f *formation.Formation) (Source, error) { //nolint:iface // port: the Source a phase is read through, as on main (the line only hands it the Dirs)
 	if f.Phase == nil {
 		return nil, nil
 	}
@@ -120,7 +120,7 @@ type Reading struct {
 	// Cached is a reading from cache/phase.json, read from the remote at At
 	// and younger than max_age, not from the source on this call: what holds
 	// a start then says so, with its age, since the remote may have moved
-	// since (#3473).
+	// since.
 	Cached bool
 	// Err is why the phase is unread. A guard denies on it.
 	Err error
@@ -170,10 +170,10 @@ type Options struct {
 	// Fresh reads the source first, whatever the cache's age, and falls back
 	// to a cache younger than max_age only when the source can't be read: a
 	// command a person runs (plan, up) reads the phase as it is now, not as a
-	// round before them cached it (#3473).
+	// round before them cached it.
 	Fresh bool
 	Now   func() time.Time
-	// Dirs is skein's folders: the cache in its state folder (#3455).
+	// Dirs is skein's folders: the cache in its state folder.
 	Dirs paths.Dirs
 }
 

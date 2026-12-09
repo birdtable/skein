@@ -11,7 +11,7 @@ import (
 )
 
 // A deny rule's refusal names the rule, where it is written, the command of
-// the line that matched and the why (#3590).
+// the line that matched and the why.
 //
 // What it costs when this fails: an agent is refused with no reason, and
 // does not find the command it may run instead.
@@ -43,7 +43,7 @@ func TestADenyRuleRefusalSaysWhy(t *testing.T) { //nolint:paralleltest // serial
 		x0 = x
 		return denied(t, x)
 	}
-	// the decision carries its rule, which status counts (#3590)
+	// the decision carries its rule, which status counts
 	said("npm publish")
 	if e := x0.events[len(x0.events)-1]; e.Kind != spec.SpoolGuardDecision || e.Str("rule") != "Bash(npm publish:*)" {
 		t.Errorf("the recorded decision names no rule: %+v", e.Data)

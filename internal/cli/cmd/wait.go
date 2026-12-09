@@ -1,7 +1,7 @@
 package cmd
 
 // wait: an agent asks to be told once when a CI run it does not push a pull
-// request for ends, a tag's release run or a branch's (#3591). The watch
+// request for ends, a tag's release run or a branch's. The watch
 // (watch.Waits) reads the forge and posts the note to the agent's inbox.
 
 import (
@@ -24,11 +24,11 @@ type WaitOptions struct {
 
 // Wait records the calling agent's wait (waitfor.Record).
 func Wait(o WaitOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := runningIf(true)(startFleet(o.File))
 	if fl == nil {
 		return code
 	}
-	said, err := waitfor.Record(context.Background(), //nolint:forbidigo // the command has no context of its own, as on main (#3455)
+	said, err := waitfor.Record(context.Background(), //nolint:forbidigo // the command has no context of its own, as on main
 		watch.WiredForge(), engineKept(fl.Dirs.State), fl.Roster,
 		waitfor.Ask{Agent: caller(), Repo: o.Repo, On: o.On, For: o.For, Now: fleetNow()}, con.DryRun())
 	switch {

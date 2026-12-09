@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// #3475 through the binary: skein prune's dry run names the folder of an
+// The binary: skein prune's dry run names the folder of an
 // agent no roster names and deletes nothing (R1); prune --apply deletes it
 // and keeps the roster agent's folder.
 //

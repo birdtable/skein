@@ -58,7 +58,7 @@ func (*pullsForge) Checks(context.Context, string, string) ([]spec.Check, error)
 // The watch's rounds read the CI runs on the roster's open pull requests at
 // most once in ciEvery, whatever runs them, and say once, when it starts and
 // when it ends, that the forge could not be read; with no forge wired a round
-// reads nothing and says nothing (#4209).
+// reads nothing and says nothing.
 //
 // What it costs when this fails: a watch whose rounds run every few seconds
 // spends the machine's shared forge budget on one fleet, or prints the same

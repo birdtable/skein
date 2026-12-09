@@ -1,11 +1,11 @@
 // Package otlp encodes a run as OTLP/HTTP JSON trace spans, in the OpenTelemetry GenAI semantic
 // conventions with skein's own attributes beside them, and posts them gzipped. It
 // links no OpenTelemetry SDK, exporter, gRPC or protobuf: it takes a run's rows as values and
-// writes the JSON itself (#2597, #2598).
+// writes the JSON itself.
 package otlp
 
 // The attribute names are one table, here, because their home is schema/events/otlp-names.json,
-// which waits on #1731 and #2562 (hub waiver, 6 Dec; #2562 stays open and moves it there).
+// which waits on the usage command.
 
 // SemconvVersion is the OpenTelemetry semantic conventions release the gen_ai.* names are from.
 const SemconvVersion = "1.45.0"
@@ -23,7 +23,7 @@ const (
 )
 
 // A Name is one attribute key the export may emit: its key, what kind of value it holds and the
-// signal that emits it. A metric's rows are appended below the span rows (#2599).
+// signal that emits it. A metric's rows are appended below the span rows.
 type Name struct {
 	Key    string
 	Kind   string // kString, kInt or kBool
@@ -63,7 +63,7 @@ func Names() []Name {
 		{"skein.prompt.digest", kString, sigTrace, "the digest of a model call's prompt, never the prompt"},
 		{"skein.prompt.size", kInt, sigTrace, "bytes of a model call's prompt, when held"},
 		{"service.name", kString, sigTrace, "the resource's name, skein"},
-		// The metrics (#2599): each reads the rows its call's span reads.
+		// The metrics: each reads the rows its call's span reads.
 		{metricTokenUsage, kHistogram, sigMetric, "tokens per call, by gen_ai.token.type, from api_calls"},
 		{metricDuration, kHistogram, sigMetric, "seconds per call, from api_calls"},
 		{metricCost, kSum, sigMetric, "tokens by cause_kind and method, from cost_lines"},

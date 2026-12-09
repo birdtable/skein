@@ -19,7 +19,7 @@ var ErrNotARepo = errors.New("not in a git working tree")
 var ErrNoDefault = errors.New("its origin sets no default branch")
 
 // A Lag is how a clone's checkout stands against its origin's default
-// branch, as last fetched (B-665): read so a roster clone that fell behind
+// branch, as last fetched: read so a roster clone that fell behind
 // what people pushed to it is caught up, or named.
 type Lag struct {
 	// Default is origin's default branch, "main" for origin/HEAD at
@@ -145,7 +145,7 @@ func LagOf(ctx context.Context, clone string) (Lag, error) {
 		}
 		l.Commits = lines(out)
 	}
-	// The tracked paths that differ, through gitrun (#3517): Status refuses a
+	// The tracked paths that differ, through gitrun: Status refuses a
 	// filter the clone's configuration defines before git status runs it.
 	g, err := statusGit(limit)
 	if err != nil {

@@ -62,7 +62,7 @@ func TestADryUpAsJSONPrintsThePlan(t *testing.T) {
 	}
 }
 
-// B-106: with claude's session list unreadable, up ends failed with --json and
+// With claude's session list unreadable, up ends failed with --json and
 // without it, and nothing starts: the fake tmux sees no session beyond the
 // builder's, and no hub exists.
 //

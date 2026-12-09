@@ -4,7 +4,7 @@ import "testing"
 
 // A roster whose gate is written as [rules.irreversible] holds the lines its
 // [gate] commands held, and lets a docs-only push through on its
-// allow_paths (#3446).
+// allow_paths.
 //
 // What it costs when this fails: a roster that moved its gate to the new
 // table lets every push through a paused phase.

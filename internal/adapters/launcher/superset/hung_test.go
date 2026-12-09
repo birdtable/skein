@@ -8,7 +8,7 @@ import (
 )
 
 // A host service that does not answer is asked for its snapshot once, and the
-// error names its state and the fix (#3474).
+// error names its state and the fix.
 func TestAHungHostIsAskedOnceAndNamed(t *testing.T) {
 	t.Parallel()
 	hung := errors.New("did not answer in 1m0s")

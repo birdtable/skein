@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// diskLines is the disk of project, for status and report (#3481): nothing
+// diskLines is the disk of project, for status and report: nothing
 // where skein's state folder is not known.
 func diskLines(d paths.Dirs, project string) []string {
 	if d.State == "" {

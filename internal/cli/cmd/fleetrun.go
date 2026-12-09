@@ -50,7 +50,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	}
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil {
-		fl, code = woken(ctx, fl) // the plan reads the ledger, which the Engine keeps
+		fl, code = runningIf(o.Wait > 0)(woken(ctx, fl)) // the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code

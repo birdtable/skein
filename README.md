@@ -1,8 +1,9 @@
 <p align="center">
-    <img width="72" alt="" src="docs/skein.svg" />
+    <picture>
+        <source media="(prefers-color-scheme: dark)" srcset="docs/mark/skein-banner-dark.svg" />
+        <img alt="skein" src="docs/mark/skein-banner-light.svg" />
+    </picture>
 </p>
-
-<h1 align="center">skein</h1>
 
 <p align="center">
     <a href="https://github.com/birdtable/skein/releases"><img src="https://img.shields.io/github/release/birdtable/skein.svg" alt="Latest release"></a>

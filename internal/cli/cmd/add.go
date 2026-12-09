@@ -47,7 +47,7 @@ type AddOptions struct {
 var agentName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 
 // Add adds o.Name to the roster as an agent of o.Kind.
-func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs (#3455)
+func Add(d paths.Dirs, o AddOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code

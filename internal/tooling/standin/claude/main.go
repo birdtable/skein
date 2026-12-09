@@ -1,6 +1,6 @@
 // Command claude is the claude stand-in as a program of its own, for what has
 // no test to place one with: a TestMain, the browser journeys and
-// scripts/firstcall (#3561). A test places standin's through standin.Place.
+// scripts/firstcall. A test places standin's through standin.Place.
 package main
 
 import (

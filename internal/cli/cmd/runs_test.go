@@ -99,7 +99,7 @@ func TestCheckAndConfigShowSayWhereTheRunLogsAre(t *testing.T) {
 }
 
 // proven answers 0 with the run log line for a tree E2E ran make verify on, 1 for a tree one
-// byte off, and 69 when the run logs could not be read, so the pre-push hook skips its check
+// byte off, and 1 too when the run logs could not be read, so the pre-push hook skips its check
 // only on a proof (#195).
 //
 // What it costs when this fails: the hook re-runs make check on a proven tree, or skips it on

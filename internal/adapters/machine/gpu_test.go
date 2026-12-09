@@ -29,7 +29,7 @@ func fakeSMI(t *testing.T, out string, code int) {
 	t.Setenv("SKEIN_NVIDIA_SMI", script)
 }
 
-// #2053: the fixture of nvidia-smi's output reads total and free GPU
+// The fixture of nvidia-smi's output reads total and free GPU
 // memory, summed over its GPUs. An output that does not read, a tool that
 // fails, a tool that lists no GPU and a missing tool are unread, with why:
 // never 0 (R5).

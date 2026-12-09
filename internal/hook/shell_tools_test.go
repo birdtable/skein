@@ -18,8 +18,7 @@ func shell(tool, cmd string) string {
 // Monitor line as it reads a Bash one, through the roster's [gate]: a push
 // through Monitor is refused exactly like one through Bash, and a harmless
 // Monitor command passes and reads nothing. A PowerShell line, which skein
-// cannot read, is refused by name in any phase, and never passes (R9,
-// #3458).
+// cannot read, is refused by name in any phase, and never passes (R9).
 //
 // What it costs when this fails: a paused phase's push lands through
 // Monitor, which runs a shell command the gate never saw, or a PowerShell

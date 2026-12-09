@@ -1,7 +1,7 @@
 // Package recorded is the runtime of a hosted platform that takes no hooks,
 // a vendor's cloud agent: skein can neither start it nor guard it, and its
-// facts come in through skein record or a source
-// (#2331). It exists so such runs have a runtime name and a declared set of
+// facts come in through skein record or a source.
+// It exists so such runs have a runtime name and a declared set of
 // capabilities, every one off but status, instead of a special case. It
 // runs nothing: no program, no command line (R8).
 package recorded

@@ -1,7 +1,7 @@
 package main
 
 // doctor's questions of the ssh launcher's host: read-only, in batch mode, under the host
-// keys already known (#4424).
+// keys already known.
 
 import (
 	"github.com/birdtable/skein/internal/adapters/launcher/ssh"

@@ -10,7 +10,7 @@ import (
 )
 
 // The binary wires git's hook reader, so doctor reads each agent's repo's
-// hooks (#415): a build with none wired reads none, and says nothing.
+// hooks: a build with none wired reads none, and says nothing.
 //
 // What it costs when this fails: doctor is silent about a hook that sends
 // every agent to --no-verify, on every machine.
@@ -20,7 +20,7 @@ func TestTheBinaryWiresTheHookReader(t *testing.T) {
 	}
 }
 
-// The binary's worktree add asks the main clone's config first (#3518).
+// The binary's worktree add asks the main clone's config first.
 //
 // What it costs when this fails: a filter an agent writes into the main
 // clone runs on the next agent's worktree add.

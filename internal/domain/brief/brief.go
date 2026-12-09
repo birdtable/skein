@@ -69,7 +69,7 @@ type Input struct {
 	AddDirs          []string
 	Scratch          string // the agent's scratch folder, outside the worktree
 	// SaveRef is the ref the agent's stand-down pushes its work to, the
-	// project's save_ref for it (#1912, G-520), "" for none.
+	// project's save_ref for it, "" for none.
 	SaveRef string
 
 	LogWhere string // where the run logs are read from
@@ -77,7 +77,7 @@ type Input struct {
 	LogErr   string
 	LogNote  string   // the log was read from an old fetch, and why
 	Sync     []string // clones whose last fetch failed, each with why
-	Hooks    []string // what its repo's git hooks need that its PATH lacks (#1796)
+	Hooks    []string // what its repo's git hooks need that its PATH lacks
 	Now      string   // the NOW line, with where it is
 	NowErr   string
 

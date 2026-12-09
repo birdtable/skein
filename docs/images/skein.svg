@@ -1,785 +1,763 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1434" height="1726" viewBox="0 0 1434 1726" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein">
-<rect x="0.5" y="0.5" width="1433" height="1725" rx="10" fill="#ffffff" stroke="#edebe7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1434" height="1684" viewBox="0 0 1434 1684" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein">
+<rect x="0.5" y="0.5" width="1433" height="1683" rx="10" fill="#ffffff" stroke="#edebe7"/>
 <path d="M0 10a10 10 0 0 1 10-10h1414a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
 <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
 <text x="717" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein</text>
 <text x="22.00" y="64" fill="#6b7078">$</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
-<circle cx="24.11" cy="98.38" r="1.77" fill="#6b7078"/>
-<circle cx="28.32" cy="103.62" r="1.77" fill="#6b7078"/>
-<circle cx="32.54" cy="108.88" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="108.88" r="1.77" fill="#0e7490"/>
-<circle cx="24.11" cy="119.38" r="1.77" fill="#6b7078"/>
-<circle cx="28.32" cy="114.12" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="114.12" r="1.77" fill="#0e7490"/>
-<circle cx="53.61" cy="124.62" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="129.88" r="1.77" fill="#0e7490"/>
-<circle cx="57.83" cy="119.38" r="1.77" fill="#0e7490"/>
-<circle cx="74.69" cy="124.62" r="1.77" fill="#0e7490"/>
-<circle cx="78.90" cy="129.88" r="1.77" fill="#0e7490"/>
-<rect x="106.30" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="114.73" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="140.02" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="148.45" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="156.88" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="173.74" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="182.17" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="190.60" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="207.46" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="215.89" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="224.32" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="241.18" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="249.61" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="266.47" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<text x="300.19 308.62 317.05 325.48 333.91 342.34" y="127" fill="#6b7078">agents</text>
-<text x="359.20 367.63 376.06 384.49" y="127" fill="#6b7078">that</text>
-<text x="401.35 409.78 418.21" y="127" fill="#6b7078">fly</text>
-<text x="435.07 443.50" y="127" fill="#6b7078">in</text>
-<text x="460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37 527.80" y="127" fill="#6b7078">formation</text>
-<circle cx="24.11" cy="150.88" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="140.38" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="145.62" r="1.77" fill="#6b7078"/>
-<circle cx="57.83" cy="150.88" r="1.77" fill="#0e7490"/>
-<circle cx="74.69" cy="145.62" r="1.77" fill="#0e7490"/>
-<circle cx="78.90" cy="140.38" r="1.77" fill="#0e7490"/>
-<circle cx="83.12" cy="135.12" r="1.77" fill="#0e7490"/>
-<rect x="106.30" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="114.73" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="132.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="140.02" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="156.88" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="173.74" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="182.17" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="190.60" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="207.46" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="215.89" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="224.32" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="241.18" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="258.04" y="132.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="266.47" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<text x="300.19 308.62 317.05" y="148" fill="#6b7078">dev</text>
-<circle cx="28.32" cy="156.12" r="1.77" fill="#0e7490"/>
-<circle cx="28.32" cy="166.62" r="1.77" fill="#0e7490"/>
-<circle cx="24.11" cy="171.88" r="1.77" fill="#0e7490"/>
-<circle cx="32.54" cy="161.38" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="161.38" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="156.12" r="1.77" fill="#6b7078"/>
-<text x="38.86" y="211" fill="#1e1e1e">A</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="211" fill="#1e1e1e">project</text>
-<text x="123.16 131.59 140.02 148.45 156.88 165.31" y="211" fill="#1e1e1e">writes</text>
-<text x="182.17 190.60 199.03" y="211" fill="#1e1e1e">its</text>
-<text x="215.89 224.32 232.75 241.18 249.61 258.04" y="211" fill="#1e1e1e">agents</text>
-<text x="274.90 283.33 291.76 300.19" y="211" fill="#1e1e1e">down</text>
-<text x="317.05 325.48 333.91 342.34 350.77" y="211" fill="#1e1e1e">once,</text>
-<text x="367.63 376.06" y="211" fill="#1e1e1e">in</text>
-<text x="392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93 460.36 468.79 477.22" y="211" fill="#1e1e1e">skein.toml:</text>
-<text x="494.08 502.51 510.94 519.37" y="211" fill="#1e1e1e">each</text>
-<text x="536.23 544.66 553.09 561.52 569.95" y="211" fill="#1e1e1e">one&#39;s</text>
-<text x="586.81 595.24 603.67 612.10 620.53" y="211" fill="#1e1e1e">name,</text>
-<text x="637.39 645.82 654.25 662.68 671.11" y="211" fill="#1e1e1e">role,</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="232" fill="#1e1e1e">team,</text>
-<text x="89.44 97.87 106.30 114.73 123.16" y="232" fill="#1e1e1e">repo,</text>
-<text x="140.02 148.45 156.88 165.31 173.74" y="232" fill="#1e1e1e">model</text>
-<text x="190.60 199.03 207.46" y="232" fill="#1e1e1e">and</text>
-<text x="224.32 232.75 241.18 249.61 258.04" y="232" fill="#1e1e1e">first</text>
-<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="232" fill="#1e1e1e">prompt.</text>
-<text x="342.34 350.77 359.20 367.63 376.06" y="232" fill="#1e1e1e">skein</text>
-<text x="392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93" y="232" fill="#1e1e1e">compares</text>
-<text x="468.79 477.22 485.65 494.08" y="232" fill="#1e1e1e">that</text>
-<text x="510.94 519.37 527.80 536.23 544.66 553.09" y="232" fill="#1e1e1e">roster</text>
-<text x="569.95 578.38 586.81 595.24" y="232" fill="#1e1e1e">with</text>
-<text x="612.10 620.53 628.96 637.39" y="232" fill="#1e1e1e">what</text>
-<text x="654.25 662.68 671.11 679.54" y="232" fill="#1e1e1e">runs</text>
-<text x="38.86 47.29 55.72" y="253" fill="#1e1e1e">and</text>
-<text x="72.58 81.01 89.44 97.87 106.30 114.73" y="253" fill="#1e1e1e">closes</text>
-<text x="131.59 140.02 148.45" y="253" fill="#1e1e1e">the</text>
-<text x="165.31 173.74 182.17" y="253" fill="#1e1e1e">gap</text>
-<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="253" fill="#1e1e1e">through</text>
-<text x="266.47" y="253" fill="#1e1e1e">a</text>
-<text x="283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="253" fill="#1e1e1e">launcher,</text>
-<text x="367.63 376.06 384.49 392.92" y="253" fill="#1e1e1e">tmux</text>
-<text x="409.78 418.21" y="253" fill="#1e1e1e">or</text>
-<text x="435.07 443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="253" fill="#1e1e1e">Superset.</text>
-<text x="519.37 527.80 536.23 544.66 553.09 561.52" y="253" fill="#1e1e1e">Status</text>
-<text x="578.38 586.81" y="253" fill="#1e1e1e">is</text>
-<text x="603.67 612.10 620.53 628.96" y="253" fill="#1e1e1e">read</text>
-<text x="38.86 47.29 55.72 64.15" y="274" fill="#1e1e1e">from</text>
-<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="274" fill="#1e1e1e">Claude</text>
-<text x="140.02 148.45 156.88 165.31 173.74 182.17" y="274" fill="#1e1e1e">Code&#39;s</text>
-<text x="199.03 207.46 215.89" y="274" fill="#1e1e1e">own</text>
-<text x="232.75 241.18 249.61 258.04 266.47 274.90 283.33" y="274" fill="#1e1e1e">session</text>
-<text x="300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20" y="274" fill="#1e1e1e">records,</text>
-<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="274" fill="#1e1e1e">whichever</text>
-<text x="460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="274" fill="#1e1e1e">launcher</text>
-<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81" y="274" fill="#1e1e1e">started</text>
-<text x="603.67" y="274" fill="#1e1e1e">a</text>
-<text x="620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54" y="274" fill="#1e1e1e">session.</text>
-<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87" y="316" fill="#1e1e1e">Anything</text>
-<text x="114.73 123.16 131.59 140.02" y="316" fill="#1e1e1e">that</text>
-<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46" y="316" fill="#1e1e1e">changes</text>
-<text x="224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76" y="316" fill="#1e1e1e">something</text>
-<text x="308.62 317.05 325.48 333.91" y="316" fill="#1e1e1e">says</text>
-<text x="350.77 359.20 367.63 376.06" y="316" fill="#1e1e1e">what</text>
-<text x="392.92 401.35" y="316" fill="#1e1e1e">it</text>
-<text x="418.21 426.64 435.07 443.50 451.93" y="316" fill="#1e1e1e">would</text>
-<text x="468.79 477.22" y="316" fill="#1e1e1e">do</text>
-<text x="494.08 502.51 510.94" y="316" fill="#1e1e1e">and</text>
-<text x="527.80 536.23 544.66 553.09 561.52 569.95" y="316" fill="#1e1e1e">stops,</text>
-<text x="586.81 595.24 603.67 612.10 620.53" y="316" fill="#1e1e1e">until</text>
-<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97 696.40" y="316" fill="#1e1e1e">--apply.</text>
-<text x="38.86 47.29" y="337" fill="#1e1e1e">At</text>
-<text x="64.15" y="337" fill="#1e1e1e">a</text>
-<text x="81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02" y="337" fill="#1e1e1e">terminal</text>
-<text x="156.88 165.31" y="337" fill="#1e1e1e">it</text>
-<text x="182.17 190.60 199.03 207.46" y="337" fill="#1e1e1e">asks</text>
-<text x="224.32 232.75" y="337" fill="#1e1e1e">to</text>
-<text x="249.61 258.04 266.47 274.90 283.33" y="337" fill="#1e1e1e">apply</text>
-<text x="300.19 308.62 317.05" y="337" fill="#1e1e1e">it,</text>
-<text x="333.91 342.34 350.77" y="337" fill="#1e1e1e">and</text>
-<text x="367.63 376.06 384.49 392.92 401.35" y="337" fill="#1e1e1e">skein</text>
-<text x="418.21 426.64" y="337" fill="#1e1e1e">on</text>
-<text x="443.50 451.93 460.36" y="337" fill="#1e1e1e">its</text>
-<text x="477.22 485.65 494.08" y="337" fill="#1e1e1e">own</text>
-<text x="510.94 519.37 527.80 536.23 544.66 553.09" y="337" fill="#1e1e1e">offers</text>
-<text x="569.95 578.38 586.81" y="337" fill="#1e1e1e">the</text>
-<text x="603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11" y="337" fill="#1e1e1e">commands.</text>
+<rect x="22.00" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="30.43" y="90.50" width="8.73" height="10.80" fill="#197295"/>
+<rect x="38.86" y="90.50" width="8.73" height="10.80" fill="#207099"/>
+<rect x="55.72" y="90.50" width="8.73" height="21.30" fill="#2b6ca2"/>
+<rect x="64.15" y="101.00" width="8.73" height="10.80" fill="#306aa6"/>
+<rect x="72.58" y="90.50" width="8.73" height="10.80" fill="#3468ab"/>
+<rect x="89.44" y="90.50" width="8.73" height="21.30" fill="#3a64b4"/>
+<rect x="97.87" y="90.50" width="8.73" height="10.80" fill="#3d62b8"/>
+<rect x="106.30" y="90.50" width="8.73" height="10.80" fill="#405fbd"/>
+<rect x="123.16" y="90.50" width="8.73" height="10.80" fill="#445bc6"/>
+<rect x="131.59" y="90.50" width="8.73" height="21.30" fill="#4658ca"/>
+<rect x="140.02" y="90.50" width="8.73" height="10.80" fill="#4855cf"/>
+<rect x="156.88" y="90.50" width="8.73" height="21.30" fill="#4b50d8"/>
+<rect x="165.31" y="101.00" width="8.73" height="10.80" fill="#4c4cdc"/>
+<rect x="182.17" y="90.50" width="8.73" height="21.30" fill="#4f46e5"/>
+<text x="215.89 224.32 232.75 241.18 249.61 258.04" y="106" fill="#6b7078">agents</text>
+<text x="274.90 283.33 291.76 300.19" y="106" fill="#6b7078">that</text>
+<text x="317.05 325.48 333.91" y="106" fill="#6b7078">fly</text>
+<text x="350.77 359.20" y="106" fill="#6b7078">in</text>
+<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="106" fill="#6b7078">formation</text>
+<rect x="22.00" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="30.43" y="122.00" width="8.73" height="10.80" fill="#197295"/>
+<rect x="38.86" y="111.50" width="8.73" height="10.80" fill="#207099"/>
+<rect x="55.72" y="111.50" width="8.73" height="21.30" fill="#2b6ca2"/>
+<rect x="72.58" y="111.50" width="8.73" height="21.30" fill="#3468ab"/>
+<rect x="89.44" y="111.50" width="8.73" height="21.30" fill="#3a64b4"/>
+<rect x="97.87" y="111.50" width="8.73" height="21.30" fill="#3d62b8"/>
+<rect x="106.30" y="122.00" width="8.73" height="10.80" fill="#405fbd"/>
+<rect x="123.16" y="122.00" width="8.73" height="10.80" fill="#445bc6"/>
+<rect x="131.59" y="111.50" width="8.73" height="21.30" fill="#4658ca"/>
+<rect x="140.02" y="122.00" width="8.73" height="10.80" fill="#4855cf"/>
+<rect x="156.88" y="111.50" width="8.73" height="21.30" fill="#4b50d8"/>
+<rect x="173.74" y="111.50" width="8.73" height="10.80" fill="#4e49e1"/>
+<rect x="182.17" y="111.50" width="8.73" height="21.30" fill="#4f46e5"/>
+<circle cx="218.00" cy="114.12" r="1.77" fill="#6b7078"/>
+<circle cx="218.00" cy="124.62" r="1.77" fill="#6b7078"/>
+<circle cx="222.21" cy="119.38" r="1.77" fill="#6b7078"/>
+<text x="232.75 241.18 249.61" y="127" fill="#6b7078">dev</text>
+<text x="38.86" y="169" fill="#1e1e1e">A</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="169" fill="#1e1e1e">project</text>
+<text x="123.16 131.59 140.02 148.45 156.88 165.31" y="169" fill="#1e1e1e">writes</text>
+<text x="182.17 190.60 199.03" y="169" fill="#1e1e1e">its</text>
+<text x="215.89 224.32 232.75 241.18 249.61 258.04" y="169" fill="#1e1e1e">agents</text>
+<text x="274.90 283.33 291.76 300.19" y="169" fill="#1e1e1e">down</text>
+<text x="317.05 325.48 333.91 342.34 350.77" y="169" fill="#1e1e1e">once,</text>
+<text x="367.63 376.06" y="169" fill="#1e1e1e">in</text>
+<text x="392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93 460.36 468.79 477.22" y="169" fill="#1e1e1e">skein.toml:</text>
+<text x="494.08 502.51 510.94 519.37" y="169" fill="#1e1e1e">each</text>
+<text x="536.23 544.66 553.09 561.52 569.95" y="169" fill="#1e1e1e">one&#39;s</text>
+<text x="586.81 595.24 603.67 612.10 620.53" y="169" fill="#1e1e1e">name,</text>
+<text x="637.39 645.82 654.25 662.68 671.11" y="169" fill="#1e1e1e">role,</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="190" fill="#1e1e1e">team,</text>
+<text x="89.44 97.87 106.30 114.73 123.16" y="190" fill="#1e1e1e">repo,</text>
+<text x="140.02 148.45 156.88 165.31 173.74" y="190" fill="#1e1e1e">model</text>
+<text x="190.60 199.03 207.46" y="190" fill="#1e1e1e">and</text>
+<text x="224.32 232.75 241.18 249.61 258.04" y="190" fill="#1e1e1e">first</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="190" fill="#1e1e1e">prompt.</text>
+<text x="342.34 350.77 359.20 367.63 376.06" y="190" fill="#1e1e1e">skein</text>
+<text x="392.92 401.35 409.78 418.21 426.64 435.07 443.50 451.93" y="190" fill="#1e1e1e">compares</text>
+<text x="468.79 477.22 485.65 494.08" y="190" fill="#1e1e1e">that</text>
+<text x="510.94 519.37 527.80 536.23 544.66 553.09" y="190" fill="#1e1e1e">roster</text>
+<text x="569.95 578.38 586.81 595.24" y="190" fill="#1e1e1e">with</text>
+<text x="612.10 620.53 628.96 637.39" y="190" fill="#1e1e1e">what</text>
+<text x="654.25 662.68 671.11 679.54" y="190" fill="#1e1e1e">runs</text>
+<text x="38.86 47.29 55.72" y="211" fill="#1e1e1e">and</text>
+<text x="72.58 81.01 89.44 97.87 106.30 114.73" y="211" fill="#1e1e1e">closes</text>
+<text x="131.59 140.02 148.45" y="211" fill="#1e1e1e">the</text>
+<text x="165.31 173.74 182.17" y="211" fill="#1e1e1e">gap</text>
+<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="211" fill="#1e1e1e">through</text>
+<text x="266.47" y="211" fill="#1e1e1e">a</text>
+<text x="283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="211" fill="#1e1e1e">launcher,</text>
+<text x="367.63 376.06 384.49 392.92" y="211" fill="#1e1e1e">tmux</text>
+<text x="409.78 418.21" y="211" fill="#1e1e1e">or</text>
+<text x="435.07 443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="211" fill="#1e1e1e">Superset.</text>
+<text x="519.37 527.80 536.23 544.66 553.09 561.52" y="211" fill="#1e1e1e">Status</text>
+<text x="578.38 586.81" y="211" fill="#1e1e1e">is</text>
+<text x="603.67 612.10 620.53 628.96" y="211" fill="#1e1e1e">read</text>
+<text x="38.86 47.29 55.72 64.15" y="232" fill="#1e1e1e">from</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="232" fill="#1e1e1e">Claude</text>
+<text x="140.02 148.45 156.88 165.31 173.74 182.17" y="232" fill="#1e1e1e">Code&#39;s</text>
+<text x="199.03 207.46 215.89" y="232" fill="#1e1e1e">own</text>
+<text x="232.75 241.18 249.61 258.04 266.47 274.90 283.33" y="232" fill="#1e1e1e">session</text>
+<text x="300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20" y="232" fill="#1e1e1e">records,</text>
+<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="232" fill="#1e1e1e">whichever</text>
+<text x="460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="232" fill="#1e1e1e">launcher</text>
+<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81" y="232" fill="#1e1e1e">started</text>
+<text x="603.67" y="232" fill="#1e1e1e">a</text>
+<text x="620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54" y="232" fill="#1e1e1e">session.</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87" y="274" fill="#1e1e1e">Anything</text>
+<text x="114.73 123.16 131.59 140.02" y="274" fill="#1e1e1e">that</text>
+<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46" y="274" fill="#1e1e1e">changes</text>
+<text x="224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76" y="274" fill="#1e1e1e">something</text>
+<text x="308.62 317.05 325.48 333.91" y="274" fill="#1e1e1e">says</text>
+<text x="350.77 359.20 367.63 376.06" y="274" fill="#1e1e1e">what</text>
+<text x="392.92 401.35" y="274" fill="#1e1e1e">it</text>
+<text x="418.21 426.64 435.07 443.50 451.93" y="274" fill="#1e1e1e">would</text>
+<text x="468.79 477.22" y="274" fill="#1e1e1e">do</text>
+<text x="494.08 502.51 510.94" y="274" fill="#1e1e1e">and</text>
+<text x="527.80 536.23 544.66 553.09 561.52 569.95" y="274" fill="#1e1e1e">stops,</text>
+<text x="586.81 595.24 603.67 612.10 620.53" y="274" fill="#1e1e1e">until</text>
+<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97 696.40" y="274" fill="#1e1e1e">--apply.</text>
+<text x="38.86 47.29" y="295" fill="#1e1e1e">At</text>
+<text x="64.15" y="295" fill="#1e1e1e">a</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02" y="295" fill="#1e1e1e">terminal</text>
+<text x="156.88 165.31" y="295" fill="#1e1e1e">it</text>
+<text x="182.17 190.60 199.03 207.46" y="295" fill="#1e1e1e">asks</text>
+<text x="224.32 232.75" y="295" fill="#1e1e1e">to</text>
+<text x="249.61 258.04 266.47 274.90 283.33" y="295" fill="#1e1e1e">apply</text>
+<text x="300.19 308.62 317.05" y="295" fill="#1e1e1e">it,</text>
+<text x="333.91 342.34 350.77" y="295" fill="#1e1e1e">and</text>
+<text x="367.63 376.06 384.49 392.92 401.35" y="295" fill="#1e1e1e">skein</text>
+<text x="418.21 426.64" y="295" fill="#1e1e1e">on</text>
+<text x="443.50 451.93 460.36" y="295" fill="#1e1e1e">its</text>
+<text x="477.22 485.65 494.08" y="295" fill="#1e1e1e">own</text>
+<text x="510.94 519.37 527.80 536.23 544.66 553.09" y="295" fill="#1e1e1e">offers</text>
+<text x="569.95 578.38 586.81" y="295" fill="#1e1e1e">the</text>
+<text x="603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11" y="295" fill="#1e1e1e">commands.</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="337" fill="#1e1e1e">skein</text>
+<text x="106.30 114.73 123.16 131.59" y="337" fill="#1e1e1e">init</text>
+<text x="241.18" y="337" fill="#1e1e1e">a</text>
+<text x="258.04 266.47 274.90 283.33 291.76 300.19 308.62" y="337" fill="#1e1e1e">starter</text>
+<text x="325.48 333.91 342.34 350.77 359.20 367.63 376.06 384.49 392.92 401.35" y="337" fill="#1e1e1e">skein.toml</text>
+<text x="418.21 426.64 435.07" y="337" fill="#1e1e1e">for</text>
+<text x="451.93 460.36 468.79" y="337" fill="#1e1e1e">one</text>
+<text x="485.65 494.08 502.51 510.94 519.37 527.80 536.23" y="337" fill="#1e1e1e">builder</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="358" fill="#1e1e1e">skein</text>
+<text x="106.30 114.73 123.16 131.59 140.02" y="358" fill="#1e1e1e">check</text>
+<text x="241.18 249.61 258.04 266.47 274.90" y="358" fill="#1e1e1e">check</text>
+<text x="291.76 300.19 308.62" y="358" fill="#1e1e1e">the</text>
+<text x="325.48 333.91 342.34 350.77 359.20 367.63" y="358" fill="#1e1e1e">roster</text>
+<text x="384.49 392.92" y="358" fill="#1e1e1e">is</text>
+<text x="409.78 418.21 426.64" y="358" fill="#1e1e1e">one</text>
+<text x="443.50 451.93 460.36 468.79 477.22" y="358" fill="#1e1e1e">clean</text>
+<text x="494.08 502.51 510.94 519.37" y="358" fill="#1e1e1e">tree</text>
 <text x="55.72 64.15 72.58 81.01 89.44" y="379" fill="#1e1e1e">skein</text>
-<text x="106.30 114.73 123.16 131.59" y="379" fill="#1e1e1e">init</text>
-<text x="241.18" y="379" fill="#1e1e1e">a</text>
-<text x="258.04 266.47 274.90 283.33 291.76 300.19 308.62" y="379" fill="#1e1e1e">starter</text>
-<text x="325.48 333.91 342.34 350.77 359.20 367.63 376.06 384.49 392.92 401.35" y="379" fill="#1e1e1e">skein.toml</text>
-<text x="418.21 426.64 435.07" y="379" fill="#1e1e1e">for</text>
-<text x="451.93 460.36 468.79" y="379" fill="#1e1e1e">one</text>
-<text x="485.65 494.08 502.51 510.94 519.37 527.80 536.23" y="379" fill="#1e1e1e">builder</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45" y="379" fill="#1e1e1e">status</text>
+<text x="165.31 173.74 182.17 190.60 199.03 207.46" y="379" fill="#1e1e1e">--tree</text>
+<text x="241.18 249.61 258.04 266.47 274.90" y="379" fill="#1e1e1e">every</text>
+<text x="291.76 300.19 308.62 317.05 325.48" y="379" fill="#1e1e1e">agent</text>
+<text x="342.34 350.77 359.20" y="379" fill="#1e1e1e">and</text>
+<text x="376.06 384.49 392.92" y="379" fill="#1e1e1e">its</text>
+<text x="409.78 418.21 426.64 435.07 443.50" y="379" fill="#1e1e1e">state</text>
 <text x="55.72 64.15 72.58 81.01 89.44" y="400" fill="#1e1e1e">skein</text>
-<text x="106.30 114.73 123.16 131.59 140.02" y="400" fill="#1e1e1e">check</text>
-<text x="241.18 249.61 258.04 266.47 274.90" y="400" fill="#1e1e1e">check</text>
-<text x="291.76 300.19 308.62" y="400" fill="#1e1e1e">the</text>
-<text x="325.48 333.91 342.34 350.77 359.20 367.63" y="400" fill="#1e1e1e">roster</text>
-<text x="384.49 392.92" y="400" fill="#1e1e1e">is</text>
-<text x="409.78 418.21 426.64" y="400" fill="#1e1e1e">one</text>
-<text x="443.50 451.93 460.36 468.79 477.22" y="400" fill="#1e1e1e">clean</text>
-<text x="494.08 502.51 510.94 519.37" y="400" fill="#1e1e1e">tree</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="421" fill="#1e1e1e">skein</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45" y="421" fill="#1e1e1e">status</text>
-<text x="165.31 173.74 182.17 190.60 199.03 207.46" y="421" fill="#1e1e1e">--tree</text>
-<text x="241.18 249.61 258.04 266.47 274.90" y="421" fill="#1e1e1e">every</text>
-<text x="291.76 300.19 308.62 317.05 325.48" y="421" fill="#1e1e1e">agent</text>
-<text x="342.34 350.77 359.20" y="421" fill="#1e1e1e">and</text>
-<text x="376.06 384.49 392.92" y="421" fill="#1e1e1e">its</text>
-<text x="409.78 418.21 426.64 435.07 443.50" y="421" fill="#1e1e1e">state</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="442" fill="#1e1e1e">skein</text>
-<text x="106.30 114.73" y="442" fill="#1e1e1e">up</text>
-<text x="131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="442" fill="#1e1e1e">--apply</text>
-<text x="241.18 249.61 258.04 266.47 274.90" y="442" fill="#1e1e1e">start</text>
-<text x="291.76 300.19 308.62 317.05" y="442" fill="#1e1e1e">what</text>
-<text x="333.91 342.34" y="442" fill="#1e1e1e">is</text>
-<text x="359.20 367.63 376.06 384.49 392.92 401.35 409.78" y="442" fill="#1e1e1e">missing</text>
-<text x="426.64 435.07" y="442" fill="#1e1e1e">or</text>
-<text x="451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="442" fill="#1e1e1e">crashed</text>
-<text x="38.86 47.29 55.72 64.15" y="484" fill="#1e1e1e">Exit</text>
-<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="484" fill="#1e1e1e">codes,</text>
-<text x="140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76" y="484" fill="#1e1e1e">docs/exit-codes.md:</text>
-<text x="38.86" y="505" fill="#1e1e1e">0</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="505" fill="#1e1e1e">done,</text>
-<text x="106.30 114.73 123.16 131.59 140.02" y="505" fill="#1e1e1e">needs</text>
-<text x="156.88 165.31 173.74 182.17" y="505" fill="#1e1e1e">you,</text>
-<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="505" fill="#1e1e1e">stopped</text>
-<text x="266.47 274.90 283.33" y="505" fill="#1e1e1e">at;</text>
-<text x="300.19" y="505" fill="#1e1e1e">1</text>
-<text x="317.05 325.48 333.91 342.34 350.77 359.20 367.63" y="505" fill="#1e1e1e">failed;</text>
-<text x="384.49" y="505" fill="#1e1e1e">2</text>
-<text x="401.35 409.78 418.21 426.64 435.07 443.50" y="505" fill="#1e1e1e">usage;</text>
-<text x="460.36" y="505" fill="#1e1e1e">3</text>
-<text x="477.22 485.65 494.08 502.51 510.94" y="505" fill="#1e1e1e">busy;</text>
-<text x="527.80" y="505" fill="#1e1e1e">4</text>
-<text x="544.66 553.09 561.52" y="505" fill="#1e1e1e">not</text>
-<text x="578.38 586.81 595.24 603.67 612.10 620.53" y="505" fill="#1e1e1e">ready;</text>
-<text x="637.39" y="505" fill="#1e1e1e">5</text>
-<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83" y="505" fill="#1e1e1e">refused</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="547" fill="#0e7490" font-weight="700">USAGE</text>
+<text x="106.30 114.73" y="400" fill="#1e1e1e">up</text>
+<text x="131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="400" fill="#1e1e1e">--apply</text>
+<text x="241.18 249.61 258.04 266.47 274.90" y="400" fill="#1e1e1e">start</text>
+<text x="291.76 300.19 308.62 317.05" y="400" fill="#1e1e1e">what</text>
+<text x="333.91 342.34" y="400" fill="#1e1e1e">is</text>
+<text x="359.20 367.63 376.06 384.49 392.92 401.35 409.78" y="400" fill="#1e1e1e">missing</text>
+<text x="426.64 435.07" y="400" fill="#1e1e1e">or</text>
+<text x="451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="400" fill="#1e1e1e">crashed</text>
+<text x="38.86 47.29 55.72 64.15" y="442" fill="#1e1e1e">Exit</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="442" fill="#1e1e1e">codes,</text>
+<text x="140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76" y="442" fill="#1e1e1e">docs/exit-codes.md:</text>
+<text x="38.86" y="463" fill="#1e1e1e">0</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="463" fill="#1e1e1e">done,</text>
+<text x="106.30 114.73 123.16 131.59 140.02" y="463" fill="#1e1e1e">needs</text>
+<text x="156.88 165.31 173.74 182.17" y="463" fill="#1e1e1e">you,</text>
+<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="463" fill="#1e1e1e">stopped</text>
+<text x="266.47 274.90 283.33" y="463" fill="#1e1e1e">at;</text>
+<text x="300.19" y="463" fill="#1e1e1e">1</text>
+<text x="317.05 325.48 333.91 342.34 350.77 359.20 367.63" y="463" fill="#1e1e1e">failed;</text>
+<text x="384.49" y="463" fill="#1e1e1e">2</text>
+<text x="401.35 409.78 418.21 426.64 435.07 443.50" y="463" fill="#1e1e1e">usage;</text>
+<text x="460.36" y="463" fill="#1e1e1e">3</text>
+<text x="477.22 485.65 494.08 502.51 510.94" y="463" fill="#1e1e1e">busy;</text>
+<text x="527.80" y="463" fill="#1e1e1e">4</text>
+<text x="544.66 553.09 561.52" y="463" fill="#1e1e1e">not</text>
+<text x="578.38 586.81 595.24 603.67 612.10 620.53" y="463" fill="#1e1e1e">ready;</text>
+<text x="637.39" y="463" fill="#1e1e1e">5</text>
+<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83" y="463" fill="#1e1e1e">refused</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="505" fill="#0e7490" font-weight="700">USAGE</text>
+<rect x="38.86" y="531.50" width="244.47" height="21.00" fill="#f3f3f1"/>
+<rect x="38.86" y="552.50" width="16.86" height="21.00" fill="#f3f3f1"/>
+<rect x="55.72" y="552.50" width="42.15" height="21.00" fill="#f3f3f1"/>
+<text x="55.72 64.15 72.58 81.01 89.44" y="568" fill="#0e7490">skein</text>
+<rect x="97.87" y="552.50" width="84.30" height="21.00" fill="#f3f3f1"/>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="568" fill="#6b7078">[command]</text>
+<rect x="182.17" y="552.50" width="84.30" height="21.00" fill="#f3f3f1"/>
+<text x="190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="568" fill="#6b7078">[--flags]</text>
+<rect x="266.47" y="552.50" width="16.86" height="21.00" fill="#f3f3f1"/>
 <rect x="38.86" y="573.50" width="244.47" height="21.00" fill="#f3f3f1"/>
-<rect x="38.86" y="594.50" width="16.86" height="21.00" fill="#f3f3f1"/>
-<rect x="55.72" y="594.50" width="42.15" height="21.00" fill="#f3f3f1"/>
-<text x="55.72 64.15 72.58 81.01 89.44" y="610" fill="#0e7490">skein</text>
-<rect x="97.87" y="594.50" width="84.30" height="21.00" fill="#f3f3f1"/>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="610" fill="#6b7078">[command]</text>
-<rect x="182.17" y="594.50" width="84.30" height="21.00" fill="#f3f3f1"/>
-<text x="190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="610" fill="#6b7078">[--flags]</text>
-<rect x="266.47" y="594.50" width="16.86" height="21.00" fill="#f3f3f1"/>
-<rect x="38.86" y="615.50" width="244.47" height="21.00" fill="#f3f3f1"/>
-<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87" y="673" fill="#0e7490" font-weight="700">COMMANDS</text>
-<text x="55.72 64.15 72.58" y="715" fill="#0e7490">add</text>
-<text x="89.44 97.87 106.30 114.73 123.16 131.59" y="715" fill="#0e7490">&lt;name&gt;</text>
-<text x="148.45 156.88 165.31 173.74 182.17 190.60" y="715" fill="#0e7490">--kind</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61" y="715" fill="#0e7490">&lt;kind&gt;</text>
-<text x="266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91" y="715" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65" y="715" fill="#1e1e1e">Add</text>
-<text x="502.51 510.94" y="715" fill="#1e1e1e">an</text>
-<text x="527.80 536.23 544.66 553.09 561.52" y="715" fill="#1e1e1e">agent</text>
-<text x="578.38 586.81" y="715" fill="#1e1e1e">to</text>
-<text x="603.67 612.10 620.53" y="715" fill="#1e1e1e">the</text>
-<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97" y="715" fill="#1e1e1e">roster:</text>
-<text x="704.83 713.26 721.69" y="715" fill="#1e1e1e">one</text>
-<text x="738.55 746.98 755.41 763.84" y="715" fill="#1e1e1e">line</text>
-<text x="780.70 789.13" y="715" fill="#1e1e1e">in</text>
-<text x="805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="715" fill="#1e1e1e">skein.toml,</text>
-<text x="907.15 915.58 924.01" y="715" fill="#1e1e1e">and</text>
-<text x="940.87 949.30 957.73" y="715" fill="#1e1e1e">its</text>
-<text x="974.59 983.02 991.45 999.88 1008.31 1016.74" y="715" fill="#1e1e1e">kind&#39;s</text>
-<text x="1033.60 1042.03 1050.46 1058.89" y="715" fill="#1e1e1e">file</text>
-<text x="1075.75 1084.18" y="715" fill="#1e1e1e">if</text>
-<text x="1101.04 1109.47" y="715" fill="#1e1e1e">it</text>
-<text x="1126.33 1134.76 1143.19" y="715" fill="#1e1e1e">has</text>
-<text x="1160.05 1168.48 1176.91 1185.34" y="715" fill="#1e1e1e">none</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="736" fill="#0e7490">adopt</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18" y="736" fill="#0e7490">&lt;session-id|name&gt;</text>
-<text x="258.04 266.47 274.90 283.33" y="736" fill="#0e7490">--as</text>
-<text x="300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="736" fill="#0e7490">&lt;agent&gt;</text>
-<text x="367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07" y="736" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="736" fill="#1e1e1e">Bring</text>
-<text x="519.37" y="736" fill="#1e1e1e">a</text>
-<text x="536.23 544.66 553.09 561.52 569.95 578.38" y="736" fill="#1e1e1e">Claude</text>
-<text x="595.24 603.67 612.10 620.53 628.96 637.39 645.82" y="736" fill="#1e1e1e">session</text>
-<text x="662.68 671.11 679.54 687.97 696.40" y="736" fill="#1e1e1e">skein</text>
-<text x="713.26 721.69 730.12" y="736" fill="#1e1e1e">did</text>
-<text x="746.98 755.41 763.84" y="736" fill="#1e1e1e">not</text>
-<text x="780.70 789.13 797.56 805.99 814.42" y="736" fill="#1e1e1e">start</text>
-<text x="831.28 839.71 848.14 856.57" y="736" fill="#1e1e1e">into</text>
-<text x="873.43 881.86 890.29" y="736" fill="#1e1e1e">the</text>
-<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73" y="736" fill="#1e1e1e">roster,</text>
-<text x="974.59 983.02 991.45" y="736" fill="#1e1e1e">its</text>
-<text x="1008.31 1016.74 1025.17 1033.60 1042.03 1050.46 1058.89 1067.32 1075.75 1084.18 1092.61 1101.04" y="736" fill="#1e1e1e">conversation</text>
-<text x="1117.90 1126.33 1134.76 1143.19" y="736" fill="#1e1e1e">kept</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="757" fill="#0e7490">check</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="757" fill="#1e1e1e">Check</text>
-<text x="519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24" y="757" fill="#1e1e1e">skein.toml</text>
-<text x="612.10 620.53 628.96" y="757" fill="#1e1e1e">and</text>
-<text x="645.82 654.25 662.68 671.11 679.54" y="757" fill="#1e1e1e">every</text>
-<text x="696.40 704.83 713.26 721.69 730.12 738.55" y="757" fill="#1e1e1e">config</text>
-<text x="755.41 763.84 772.27 780.70" y="757" fill="#1e1e1e">file</text>
-<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="757" fill="#1e1e1e">beside</text>
-<text x="856.57 865.00 873.43" y="757" fill="#1e1e1e">it,</text>
-<text x="890.29 898.72 907.15" y="757" fill="#1e1e1e">and</text>
-<text x="924.01 932.44 940.87 949.30" y="757" fill="#1e1e1e">that</text>
-<text x="966.16 974.59 983.02" y="757" fill="#1e1e1e">the</text>
-<text x="999.88 1008.31 1016.74 1025.17 1033.60 1042.03" y="757" fill="#1e1e1e">roster</text>
-<text x="1058.89 1067.32" y="757" fill="#1e1e1e">is</text>
-<text x="1084.18 1092.61 1101.04" y="757" fill="#1e1e1e">one</text>
-<text x="1117.90 1126.33 1134.76 1143.19 1151.62" y="757" fill="#1e1e1e">clean</text>
-<text x="1168.48 1176.91 1185.34 1193.77" y="757" fill="#1e1e1e">tree</text>
-<text x="55.72 64.15 72.58 81.01" y="778" fill="#0e7490">down</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="778" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="778" fill="#1e1e1e">Stop</text>
-<text x="510.94 519.37 527.80" y="778" fill="#1e1e1e">the</text>
-<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="778" fill="#1e1e1e">project&#39;s</text>
-<text x="628.96 637.39 645.82 654.25 662.68" y="778" fill="#1e1e1e">watch</text>
-<text x="679.54 687.97" y="778" fill="#1e1e1e">in</text>
-<text x="704.83 713.26 721.69" y="778" fill="#1e1e1e">the</text>
-<text x="738.55 746.98 755.41 763.84 772.27 780.70 789.13" y="778" fill="#1e1e1e">Engine,</text>
-<text x="805.99 814.42 822.85" y="778" fill="#1e1e1e">and</text>
-<text x="839.71 848.14 856.57 865.00" y="778" fill="#1e1e1e">keep</text>
-<text x="881.86 890.29" y="778" fill="#1e1e1e">it</text>
-<text x="907.15 915.58 924.01 932.44" y="778" fill="#1e1e1e">from</text>
-<text x="949.30 957.73 966.16 974.59 983.02 991.45" y="778" fill="#1e1e1e">coming</text>
-<text x="1008.31 1016.74 1025.17 1033.60" y="778" fill="#1e1e1e">back</text>
-<text x="1050.46 1058.89" y="778" fill="#1e1e1e">at</text>
-<text x="1075.75 1084.18 1092.61 1101.04 1109.47" y="778" fill="#1e1e1e">login</text>
-<text x="55.72 64.15 72.58 81.01" y="799" fill="#0e7490">init</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44 97.87" y="631" fill="#0e7490" font-weight="700">COMMANDS</text>
+<text x="55.72 64.15 72.58" y="673" fill="#0e7490">add</text>
+<text x="89.44 97.87 106.30 114.73 123.16 131.59" y="673" fill="#0e7490">&lt;name&gt;</text>
+<text x="148.45 156.88 165.31 173.74 182.17 190.60" y="673" fill="#0e7490">--kind</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61" y="673" fill="#0e7490">&lt;kind&gt;</text>
+<text x="266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91" y="673" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65" y="673" fill="#1e1e1e">Add</text>
+<text x="502.51 510.94" y="673" fill="#1e1e1e">an</text>
+<text x="527.80 536.23 544.66 553.09 561.52" y="673" fill="#1e1e1e">agent</text>
+<text x="578.38 586.81" y="673" fill="#1e1e1e">to</text>
+<text x="603.67 612.10 620.53" y="673" fill="#1e1e1e">the</text>
+<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97" y="673" fill="#1e1e1e">roster:</text>
+<text x="704.83 713.26 721.69" y="673" fill="#1e1e1e">one</text>
+<text x="738.55 746.98 755.41 763.84" y="673" fill="#1e1e1e">line</text>
+<text x="780.70 789.13" y="673" fill="#1e1e1e">in</text>
+<text x="805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="673" fill="#1e1e1e">skein.toml,</text>
+<text x="907.15 915.58 924.01" y="673" fill="#1e1e1e">and</text>
+<text x="940.87 949.30 957.73" y="673" fill="#1e1e1e">its</text>
+<text x="974.59 983.02 991.45 999.88 1008.31 1016.74" y="673" fill="#1e1e1e">kind&#39;s</text>
+<text x="1033.60 1042.03 1050.46 1058.89" y="673" fill="#1e1e1e">file</text>
+<text x="1075.75 1084.18" y="673" fill="#1e1e1e">if</text>
+<text x="1101.04 1109.47" y="673" fill="#1e1e1e">it</text>
+<text x="1126.33 1134.76 1143.19" y="673" fill="#1e1e1e">has</text>
+<text x="1160.05 1168.48 1176.91 1185.34" y="673" fill="#1e1e1e">none</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="694" fill="#0e7490">adopt</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18" y="694" fill="#0e7490">&lt;session-id|name&gt;</text>
+<text x="258.04 266.47 274.90 283.33" y="694" fill="#0e7490">--as</text>
+<text x="300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="694" fill="#0e7490">&lt;agent&gt;</text>
+<text x="367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07" y="694" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="694" fill="#1e1e1e">Bring</text>
+<text x="519.37" y="694" fill="#1e1e1e">a</text>
+<text x="536.23 544.66 553.09 561.52 569.95 578.38" y="694" fill="#1e1e1e">Claude</text>
+<text x="595.24 603.67 612.10 620.53 628.96 637.39 645.82" y="694" fill="#1e1e1e">session</text>
+<text x="662.68 671.11 679.54 687.97 696.40" y="694" fill="#1e1e1e">skein</text>
+<text x="713.26 721.69 730.12" y="694" fill="#1e1e1e">did</text>
+<text x="746.98 755.41 763.84" y="694" fill="#1e1e1e">not</text>
+<text x="780.70 789.13 797.56 805.99 814.42" y="694" fill="#1e1e1e">start</text>
+<text x="831.28 839.71 848.14 856.57" y="694" fill="#1e1e1e">into</text>
+<text x="873.43 881.86 890.29" y="694" fill="#1e1e1e">the</text>
+<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73" y="694" fill="#1e1e1e">roster,</text>
+<text x="974.59 983.02 991.45" y="694" fill="#1e1e1e">its</text>
+<text x="1008.31 1016.74 1025.17 1033.60 1042.03 1050.46 1058.89 1067.32 1075.75 1084.18 1092.61 1101.04" y="694" fill="#1e1e1e">conversation</text>
+<text x="1117.90 1126.33 1134.76 1143.19" y="694" fill="#1e1e1e">kept</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="715" fill="#0e7490">check</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="715" fill="#1e1e1e">Check</text>
+<text x="519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24" y="715" fill="#1e1e1e">skein.toml</text>
+<text x="612.10 620.53 628.96" y="715" fill="#1e1e1e">and</text>
+<text x="645.82 654.25 662.68 671.11 679.54" y="715" fill="#1e1e1e">every</text>
+<text x="696.40 704.83 713.26 721.69 730.12 738.55" y="715" fill="#1e1e1e">config</text>
+<text x="755.41 763.84 772.27 780.70" y="715" fill="#1e1e1e">file</text>
+<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="715" fill="#1e1e1e">beside</text>
+<text x="856.57 865.00 873.43" y="715" fill="#1e1e1e">it,</text>
+<text x="890.29 898.72 907.15" y="715" fill="#1e1e1e">and</text>
+<text x="924.01 932.44 940.87 949.30" y="715" fill="#1e1e1e">that</text>
+<text x="966.16 974.59 983.02" y="715" fill="#1e1e1e">the</text>
+<text x="999.88 1008.31 1016.74 1025.17 1033.60 1042.03" y="715" fill="#1e1e1e">roster</text>
+<text x="1058.89 1067.32" y="715" fill="#1e1e1e">is</text>
+<text x="1084.18 1092.61 1101.04" y="715" fill="#1e1e1e">one</text>
+<text x="1117.90 1126.33 1134.76 1143.19 1151.62" y="715" fill="#1e1e1e">clean</text>
+<text x="1168.48 1176.91 1185.34 1193.77" y="715" fill="#1e1e1e">tree</text>
+<text x="55.72 64.15 72.58 81.01" y="736" fill="#0e7490">down</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="736" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="736" fill="#1e1e1e">Stop</text>
+<text x="510.94 519.37 527.80" y="736" fill="#1e1e1e">the</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="736" fill="#1e1e1e">project&#39;s</text>
+<text x="628.96 637.39 645.82 654.25 662.68" y="736" fill="#1e1e1e">watch</text>
+<text x="679.54 687.97" y="736" fill="#1e1e1e">in</text>
+<text x="704.83 713.26 721.69" y="736" fill="#1e1e1e">the</text>
+<text x="738.55 746.98 755.41 763.84 772.27 780.70 789.13" y="736" fill="#1e1e1e">Engine,</text>
+<text x="805.99 814.42 822.85" y="736" fill="#1e1e1e">and</text>
+<text x="839.71 848.14 856.57 865.00" y="736" fill="#1e1e1e">keep</text>
+<text x="881.86 890.29" y="736" fill="#1e1e1e">it</text>
+<text x="907.15 915.58 924.01 932.44" y="736" fill="#1e1e1e">from</text>
+<text x="949.30 957.73 966.16 974.59 983.02 991.45" y="736" fill="#1e1e1e">coming</text>
+<text x="1008.31 1016.74 1025.17 1033.60" y="736" fill="#1e1e1e">back</text>
+<text x="1050.46 1058.89" y="736" fill="#1e1e1e">at</text>
+<text x="1075.75 1084.18 1092.61 1101.04 1109.47" y="736" fill="#1e1e1e">login</text>
+<text x="55.72 64.15 72.58 81.01" y="757" fill="#0e7490">init</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="757" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="757" fill="#1e1e1e">Write</text>
+<text x="519.37" y="757" fill="#1e1e1e">a</text>
+<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81" y="757" fill="#1e1e1e">starter</text>
+<text x="603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54" y="757" fill="#1e1e1e">skein.toml</text>
+<text x="696.40 704.83 713.26" y="757" fill="#1e1e1e">and</text>
+<text x="730.12 738.55 746.98" y="757" fill="#1e1e1e">run</text>
+<text x="763.84 772.27 780.70" y="757" fill="#1e1e1e">log</text>
+<text x="797.56 805.99 814.42" y="757" fill="#1e1e1e">for</text>
+<text x="831.28" y="757" fill="#1e1e1e">a</text>
+<text x="848.14 856.57 865.00 873.43 881.86 890.29" y="757" fill="#1e1e1e">simple</text>
+<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73" y="757" fill="#1e1e1e">project</text>
+<text x="55.72 64.15 72.58 81.01" y="778" fill="#0e7490">park</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="778" fill="#0e7490">&lt;name&gt;</text>
+<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="778" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="778" fill="#1e1e1e">Close</text>
+<text x="519.37 527.80" y="778" fill="#1e1e1e">an</text>
+<text x="544.66 553.09 561.52 569.95" y="778" fill="#1e1e1e">idle</text>
+<text x="586.81 595.24 603.67 612.10 620.53" y="778" fill="#1e1e1e">agent</text>
+<text x="637.39 645.82" y="778" fill="#1e1e1e">at</text>
+<text x="662.68 671.11 679.54" y="778" fill="#1e1e1e">its</text>
+<text x="696.40 704.83 713.26 721.69 730.12 738.55 746.98" y="778" fill="#1e1e1e">prompt,</text>
+<text x="763.84 772.27" y="778" fill="#1e1e1e">to</text>
+<text x="789.13 797.56 805.99 814.42 822.85 831.28" y="778" fill="#1e1e1e">resume</text>
+<text x="848.14 856.57" y="778" fill="#1e1e1e">it</text>
+<text x="873.43 881.86 890.29 898.72 907.15" y="778" fill="#1e1e1e">later</text>
+<text x="55.72 64.15 72.58 81.01" y="799" fill="#0e7490">plan</text>
 <text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="799" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="799" fill="#1e1e1e">Write</text>
-<text x="519.37" y="799" fill="#1e1e1e">a</text>
-<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81" y="799" fill="#1e1e1e">starter</text>
-<text x="603.67 612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11 679.54" y="799" fill="#1e1e1e">skein.toml</text>
-<text x="696.40 704.83 713.26" y="799" fill="#1e1e1e">and</text>
-<text x="730.12 738.55 746.98" y="799" fill="#1e1e1e">run</text>
-<text x="763.84 772.27 780.70" y="799" fill="#1e1e1e">log</text>
-<text x="797.56 805.99 814.42" y="799" fill="#1e1e1e">for</text>
-<text x="831.28" y="799" fill="#1e1e1e">a</text>
-<text x="848.14 856.57 865.00 873.43 881.86 890.29" y="799" fill="#1e1e1e">simple</text>
-<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73" y="799" fill="#1e1e1e">project</text>
-<text x="55.72 64.15 72.58 81.01" y="820" fill="#0e7490">park</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="820" fill="#0e7490">&lt;name&gt;</text>
-<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="820" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="820" fill="#1e1e1e">Close</text>
-<text x="519.37 527.80" y="820" fill="#1e1e1e">an</text>
-<text x="544.66 553.09 561.52 569.95" y="820" fill="#1e1e1e">idle</text>
-<text x="586.81 595.24 603.67 612.10 620.53" y="820" fill="#1e1e1e">agent</text>
-<text x="637.39 645.82" y="820" fill="#1e1e1e">at</text>
-<text x="662.68 671.11 679.54" y="820" fill="#1e1e1e">its</text>
-<text x="696.40 704.83 713.26 721.69 730.12 738.55 746.98" y="820" fill="#1e1e1e">prompt,</text>
-<text x="763.84 772.27" y="820" fill="#1e1e1e">to</text>
-<text x="789.13 797.56 805.99 814.42 822.85 831.28" y="820" fill="#1e1e1e">resume</text>
-<text x="848.14 856.57" y="820" fill="#1e1e1e">it</text>
-<text x="873.43 881.86 890.29 898.72 907.15" y="820" fill="#1e1e1e">later</text>
-<text x="55.72 64.15 72.58 81.01" y="841" fill="#0e7490">plan</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="841" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65" y="841" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80 536.23 544.66" y="841" fill="#1e1e1e">roster</text>
-<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="841" fill="#1e1e1e">against</text>
-<text x="628.96 637.39 645.82 654.25" y="841" fill="#1e1e1e">what</text>
-<text x="671.11 679.54 687.97 696.40 704.83" y="841" fill="#1e1e1e">runs,</text>
-<text x="721.69 730.12 738.55" y="841" fill="#1e1e1e">and</text>
-<text x="755.41 763.84 772.27 780.70" y="841" fill="#1e1e1e">what</text>
-<text x="797.56 805.99" y="841" fill="#1e1e1e">up</text>
-<text x="822.85 831.28 839.71 848.14 856.57" y="841" fill="#1e1e1e">would</text>
-<text x="873.43 881.86" y="841" fill="#1e1e1e">do</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="862" fill="#0e7490">remove</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="862" fill="#0e7490">&lt;agent&gt;</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="862" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="862" fill="#1e1e1e">Take</text>
-<text x="510.94 519.37" y="862" fill="#1e1e1e">an</text>
-<text x="536.23 544.66 553.09 561.52 569.95" y="862" fill="#1e1e1e">agent</text>
-<text x="586.81 595.24 603.67" y="862" fill="#1e1e1e">out</text>
-<text x="620.53 628.96" y="862" fill="#1e1e1e">of</text>
-<text x="645.82 654.25 662.68" y="862" fill="#1e1e1e">the</text>
-<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12" y="862" fill="#1e1e1e">roster,</text>
-<text x="746.98 755.41 763.84 772.27 780.70" y="862" fill="#1e1e1e">after</text>
-<text x="797.56 805.99" y="862" fill="#1e1e1e">it</text>
-<text x="822.85 831.28 839.71 848.14 856.57 865.00" y="862" fill="#1e1e1e">stands</text>
-<text x="881.86 890.29 898.72 907.15" y="862" fill="#1e1e1e">down</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="883" fill="#0e7490">rename</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="883" fill="#0e7490">&lt;agent&gt;</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="883" fill="#0e7490">&lt;new-name&gt;</text>
-<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34" y="883" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="883" fill="#1e1e1e">Call</text>
-<text x="510.94 519.37" y="883" fill="#1e1e1e">an</text>
-<text x="536.23 544.66 553.09 561.52 569.95" y="883" fill="#1e1e1e">agent</text>
-<text x="586.81 595.24 603.67 612.10 620.53 628.96 637.39 645.82 654.25" y="883" fill="#1e1e1e">something</text>
-<text x="671.11 679.54 687.97 696.40 704.83" y="883" fill="#1e1e1e">else,</text>
-<text x="721.69 730.12 738.55 746.98 755.41" y="883" fill="#1e1e1e">after</text>
-<text x="772.27 780.70" y="883" fill="#1e1e1e">it</text>
-<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="883" fill="#1e1e1e">stands</text>
-<text x="856.57 865.00 873.43 881.86" y="883" fill="#1e1e1e">down</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="904" fill="#0e7490">report</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="904" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65" y="904" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09" y="904" fill="#1e1e1e">morning</text>
-<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53" y="904" fill="#1e1e1e">report:</text>
-<text x="637.39 645.82 654.25 662.68" y="904" fill="#1e1e1e">what</text>
-<text x="679.54 687.97 696.40 704.83 713.26" y="904" fill="#1e1e1e">needs</text>
-<text x="730.12 738.55 746.98 755.41" y="904" fill="#1e1e1e">you,</text>
-<text x="772.27 780.70 789.13 797.56" y="904" fill="#1e1e1e">what</text>
-<text x="814.42 822.85 831.28" y="904" fill="#1e1e1e">E2E</text>
-<text x="848.14 856.57 865.00 873.43 881.86 890.29 898.72" y="904" fill="#1e1e1e">proved,</text>
-<text x="915.58 924.01 932.44" y="904" fill="#1e1e1e">and</text>
-<text x="949.30 957.73 966.16" y="904" fill="#1e1e1e">the</text>
-<text x="983.02 991.45 999.88 1008.31 1016.74 1025.17 1033.60" y="904" fill="#1e1e1e">night&#39;s</text>
-<text x="1050.46 1058.89 1067.32 1075.75 1084.18 1092.61 1101.04 1109.47" y="904" fill="#1e1e1e">failures</text>
-<text x="55.72 64.15 72.58" y="925" fill="#0e7490">run</text>
-<text x="89.44 97.87 106.30 114.73 123.16 131.59" y="925" fill="#0e7490">&lt;kind&gt;</text>
-<text x="148.45 156.88 165.31 173.74 182.17 190.60" y="925" fill="#6b7078">[task]</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90" y="925" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65" y="799" fill="#1e1e1e">The</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66" y="799" fill="#1e1e1e">roster</text>
+<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="799" fill="#1e1e1e">against</text>
+<text x="628.96 637.39 645.82 654.25" y="799" fill="#1e1e1e">what</text>
+<text x="671.11 679.54 687.97 696.40 704.83" y="799" fill="#1e1e1e">runs,</text>
+<text x="721.69 730.12 738.55" y="799" fill="#1e1e1e">and</text>
+<text x="755.41 763.84 772.27 780.70" y="799" fill="#1e1e1e">what</text>
+<text x="797.56 805.99" y="799" fill="#1e1e1e">up</text>
+<text x="822.85 831.28 839.71 848.14 856.57" y="799" fill="#1e1e1e">would</text>
+<text x="873.43 881.86" y="799" fill="#1e1e1e">do</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="820" fill="#0e7490">remove</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="820" fill="#0e7490">&lt;agent&gt;</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="820" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="820" fill="#1e1e1e">Take</text>
+<text x="510.94 519.37" y="820" fill="#1e1e1e">an</text>
+<text x="536.23 544.66 553.09 561.52 569.95" y="820" fill="#1e1e1e">agent</text>
+<text x="586.81 595.24 603.67" y="820" fill="#1e1e1e">out</text>
+<text x="620.53 628.96" y="820" fill="#1e1e1e">of</text>
+<text x="645.82 654.25 662.68" y="820" fill="#1e1e1e">the</text>
+<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12" y="820" fill="#1e1e1e">roster,</text>
+<text x="746.98 755.41 763.84 772.27 780.70" y="820" fill="#1e1e1e">after</text>
+<text x="797.56 805.99" y="820" fill="#1e1e1e">it</text>
+<text x="822.85 831.28 839.71 848.14 856.57 865.00" y="820" fill="#1e1e1e">stands</text>
+<text x="881.86 890.29 898.72 907.15" y="820" fill="#1e1e1e">down</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="841" fill="#0e7490">rename</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="841" fill="#0e7490">&lt;agent&gt;</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="841" fill="#0e7490">&lt;new-name&gt;</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34" y="841" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="841" fill="#1e1e1e">Call</text>
+<text x="510.94 519.37" y="841" fill="#1e1e1e">an</text>
+<text x="536.23 544.66 553.09 561.52 569.95" y="841" fill="#1e1e1e">agent</text>
+<text x="586.81 595.24 603.67 612.10 620.53 628.96 637.39 645.82 654.25" y="841" fill="#1e1e1e">something</text>
+<text x="671.11 679.54 687.97 696.40 704.83" y="841" fill="#1e1e1e">else,</text>
+<text x="721.69 730.12 738.55 746.98 755.41" y="841" fill="#1e1e1e">after</text>
+<text x="772.27 780.70" y="841" fill="#1e1e1e">it</text>
+<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="841" fill="#1e1e1e">stands</text>
+<text x="856.57 865.00 873.43 881.86" y="841" fill="#1e1e1e">down</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="862" fill="#0e7490">report</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="862" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65" y="862" fill="#1e1e1e">The</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09" y="862" fill="#1e1e1e">morning</text>
+<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53" y="862" fill="#1e1e1e">report:</text>
+<text x="637.39 645.82 654.25 662.68" y="862" fill="#1e1e1e">what</text>
+<text x="679.54 687.97 696.40 704.83 713.26" y="862" fill="#1e1e1e">needs</text>
+<text x="730.12 738.55 746.98 755.41" y="862" fill="#1e1e1e">you,</text>
+<text x="772.27 780.70 789.13 797.56" y="862" fill="#1e1e1e">what</text>
+<text x="814.42 822.85 831.28" y="862" fill="#1e1e1e">E2E</text>
+<text x="848.14 856.57 865.00 873.43 881.86 890.29 898.72" y="862" fill="#1e1e1e">proved,</text>
+<text x="915.58 924.01 932.44" y="862" fill="#1e1e1e">and</text>
+<text x="949.30 957.73 966.16" y="862" fill="#1e1e1e">the</text>
+<text x="983.02 991.45 999.88 1008.31 1016.74 1025.17 1033.60" y="862" fill="#1e1e1e">night&#39;s</text>
+<text x="1050.46 1058.89 1067.32 1075.75 1084.18 1092.61 1101.04 1109.47" y="862" fill="#1e1e1e">failures</text>
+<text x="55.72 64.15 72.58" y="883" fill="#0e7490">run</text>
+<text x="89.44 97.87 106.30 114.73 123.16 131.59" y="883" fill="#0e7490">&lt;kind&gt;</text>
+<text x="148.45 156.88 165.31 173.74 182.17 190.60" y="883" fill="#6b7078">[task]</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90" y="883" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="883" fill="#1e1e1e">Start</text>
+<text x="519.37" y="883" fill="#1e1e1e">a</text>
+<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="883" fill="#1e1e1e">throwaway</text>
+<text x="620.53 628.96 637.39 645.82 654.25" y="883" fill="#1e1e1e">agent</text>
+<text x="671.11 679.54" y="883" fill="#1e1e1e">of</text>
+<text x="696.40" y="883" fill="#1e1e1e">a</text>
+<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84 772.27" y="883" fill="#1e1e1e">declared</text>
+<text x="789.13 797.56 805.99 814.42 822.85" y="883" fill="#1e1e1e">kind,</text>
+<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29 898.72 907.15" y="883" fill="#1e1e1e">reporting</text>
+<text x="924.01 932.44" y="883" fill="#1e1e1e">to</text>
+<text x="949.30 957.73 966.16 974.59 983.02 991.45 999.88" y="883" fill="#1e1e1e">whoever</text>
+<text x="1016.74 1025.17 1033.60" y="883" fill="#1e1e1e">ran</text>
+<text x="1050.46 1058.89" y="883" fill="#1e1e1e">it</text>
+<text x="55.72 64.15 72.58 81.01" y="904" fill="#0e7490">send</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="904" fill="#0e7490">&lt;name&gt;</text>
+<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89" y="904" fill="#6b7078">[&lt;text&gt;]</text>
+<text x="232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19" y="904" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="904" fill="#1e1e1e">Send</text>
+<text x="510.94" y="904" fill="#1e1e1e">a</text>
+<text x="527.80 536.23 544.66 553.09" y="904" fill="#1e1e1e">note</text>
+<text x="569.95 578.38" y="904" fill="#1e1e1e">to</text>
+<text x="595.24 603.67" y="904" fill="#1e1e1e">an</text>
+<text x="620.53 628.96 637.39 645.82 654.25" y="904" fill="#1e1e1e">agent</text>
+<text x="671.11 679.54 687.97 696.40 704.83 713.26 721.69" y="904" fill="#1e1e1e">through</text>
+<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="904" fill="#1e1e1e">skein,</text>
+<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="904" fill="#1e1e1e">waking</text>
+<text x="856.57 865.00" y="904" fill="#1e1e1e">it</text>
+<text x="881.86 890.29" y="904" fill="#1e1e1e">if</text>
+<text x="907.15 915.58" y="904" fill="#1e1e1e">it</text>
+<text x="932.44 940.87 949.30 957.73 966.16 974.59" y="904" fill="#1e1e1e">sleeps</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="925" fill="#0e7490">start</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45" y="925" fill="#0e7490">&lt;name&gt;</text>
+<text x="165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="925" fill="#6b7078">[--flags]</text>
 <text x="468.79 477.22 485.65 494.08 502.51" y="925" fill="#1e1e1e">Start</text>
-<text x="519.37" y="925" fill="#1e1e1e">a</text>
-<text x="536.23 544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="925" fill="#1e1e1e">throwaway</text>
-<text x="620.53 628.96 637.39 645.82 654.25" y="925" fill="#1e1e1e">agent</text>
-<text x="671.11 679.54" y="925" fill="#1e1e1e">of</text>
-<text x="696.40" y="925" fill="#1e1e1e">a</text>
-<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84 772.27" y="925" fill="#1e1e1e">declared</text>
-<text x="789.13 797.56 805.99 814.42 822.85" y="925" fill="#1e1e1e">kind,</text>
-<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29 898.72 907.15" y="925" fill="#1e1e1e">reporting</text>
-<text x="924.01 932.44" y="925" fill="#1e1e1e">to</text>
-<text x="949.30 957.73 966.16 974.59 983.02 991.45 999.88" y="925" fill="#1e1e1e">whoever</text>
-<text x="1016.74 1025.17 1033.60" y="925" fill="#1e1e1e">ran</text>
-<text x="1050.46 1058.89" y="925" fill="#1e1e1e">it</text>
-<text x="55.72 64.15 72.58 81.01" y="946" fill="#0e7490">send</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="946" fill="#0e7490">&lt;name&gt;</text>
-<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89" y="946" fill="#6b7078">[&lt;text&gt;]</text>
-<text x="232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19" y="946" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="946" fill="#1e1e1e">Send</text>
-<text x="510.94" y="946" fill="#1e1e1e">a</text>
-<text x="527.80 536.23 544.66 553.09" y="946" fill="#1e1e1e">note</text>
-<text x="569.95 578.38" y="946" fill="#1e1e1e">to</text>
-<text x="595.24 603.67" y="946" fill="#1e1e1e">an</text>
-<text x="620.53 628.96 637.39 645.82 654.25" y="946" fill="#1e1e1e">agent</text>
-<text x="671.11 679.54 687.97 696.40 704.83 713.26 721.69" y="946" fill="#1e1e1e">through</text>
-<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="946" fill="#1e1e1e">skein,</text>
-<text x="797.56 805.99 814.42 822.85 831.28 839.71" y="946" fill="#1e1e1e">waking</text>
-<text x="856.57 865.00" y="946" fill="#1e1e1e">it</text>
-<text x="881.86 890.29" y="946" fill="#1e1e1e">if</text>
-<text x="907.15 915.58" y="946" fill="#1e1e1e">it</text>
-<text x="932.44 940.87 949.30 957.73 966.16 974.59" y="946" fill="#1e1e1e">sleeps</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="967" fill="#0e7490">start</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45" y="967" fill="#0e7490">&lt;name&gt;</text>
-<text x="165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="967" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="967" fill="#1e1e1e">Start</text>
-<text x="519.37 527.80 536.23" y="967" fill="#1e1e1e">one</text>
-<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="967" fill="#1e1e1e">declared</text>
-<text x="628.96 637.39 645.82 654.25 662.68 671.11" y="967" fill="#1e1e1e">agent,</text>
-<text x="687.97 696.40 704.83 713.26 721.69 730.12" y="967" fill="#1e1e1e">inside</text>
-<text x="746.98 755.41 763.84" y="967" fill="#1e1e1e">the</text>
-<text x="780.70 789.13 797.56 805.99 814.42 822.85" y="967" fill="#1e1e1e">checks</text>
-<text x="839.71 848.14" y="967" fill="#1e1e1e">on</text>
-<text x="865.00" y="967" fill="#1e1e1e">a</text>
-<text x="881.86 890.29 898.72 907.15 915.58" y="967" fill="#1e1e1e">start</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="988" fill="#0e7490">status</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="988" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="988" fill="#1e1e1e">Every</text>
-<text x="519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38" y="988" fill="#1e1e1e">declared</text>
-<text x="595.24 603.67 612.10 620.53 628.96" y="988" fill="#1e1e1e">agent</text>
-<text x="645.82 654.25 662.68" y="988" fill="#1e1e1e">and</text>
-<text x="679.54 687.97 696.40" y="988" fill="#1e1e1e">its</text>
-<text x="713.26 721.69 730.12 738.55 746.98" y="988" fill="#1e1e1e">state</text>
-<text x="55.72 64.15 72.58 81.01" y="1009" fill="#0e7490">stop</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1009" fill="#6b7078">[&lt;name&gt;...]</text>
-<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47" y="1009" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="1009" fill="#1e1e1e">Stand</text>
-<text x="519.37 527.80" y="1009" fill="#1e1e1e">an</text>
-<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="1009" fill="#1e1e1e">agent,</text>
-<text x="603.67" y="1009" fill="#1e1e1e">a</text>
-<text x="620.53 628.96 637.39 645.82" y="1009" fill="#1e1e1e">team</text>
-<text x="662.68 671.11" y="1009" fill="#1e1e1e">or</text>
-<text x="687.97 696.40 704.83" y="1009" fill="#1e1e1e">the</text>
-<text x="721.69 730.12 738.55 746.98 755.41" y="1009" fill="#1e1e1e">fleet</text>
-<text x="772.27 780.70 789.13 797.56 805.99" y="1009" fill="#1e1e1e">down,</text>
-<text x="822.85 831.28 839.71 848.14 856.57 865.00 873.43 881.86" y="1009" fill="#1e1e1e">refusing</text>
-<text x="898.72 907.15 915.58 924.01 932.44 940.87 949.30" y="1009" fill="#1e1e1e">unsaved</text>
-<text x="966.16 974.59 983.02 991.45" y="1009" fill="#1e1e1e">work</text>
-<text x="55.72 64.15 72.58 81.01" y="1030" fill="#0e7490">team</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="1030" fill="#0e7490">&lt;team&gt;</text>
-<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="1030" fill="#6b7078">[--flags]</text>
+<text x="519.37 527.80 536.23" y="925" fill="#1e1e1e">one</text>
+<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="925" fill="#1e1e1e">declared</text>
+<text x="628.96 637.39 645.82 654.25 662.68 671.11" y="925" fill="#1e1e1e">agent,</text>
+<text x="687.97 696.40 704.83 713.26 721.69 730.12" y="925" fill="#1e1e1e">inside</text>
+<text x="746.98 755.41 763.84" y="925" fill="#1e1e1e">the</text>
+<text x="780.70 789.13 797.56 805.99 814.42 822.85" y="925" fill="#1e1e1e">checks</text>
+<text x="839.71 848.14" y="925" fill="#1e1e1e">on</text>
+<text x="865.00" y="925" fill="#1e1e1e">a</text>
+<text x="881.86 890.29 898.72 907.15 915.58" y="925" fill="#1e1e1e">start</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="946" fill="#0e7490">status</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="946" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="946" fill="#1e1e1e">Every</text>
+<text x="519.37 527.80 536.23 544.66 553.09 561.52 569.95 578.38" y="946" fill="#1e1e1e">declared</text>
+<text x="595.24 603.67 612.10 620.53 628.96" y="946" fill="#1e1e1e">agent</text>
+<text x="645.82 654.25 662.68" y="946" fill="#1e1e1e">and</text>
+<text x="679.54 687.97 696.40" y="946" fill="#1e1e1e">its</text>
+<text x="713.26 721.69 730.12 738.55 746.98" y="946" fill="#1e1e1e">state</text>
+<text x="55.72 64.15 72.58 81.01" y="967" fill="#0e7490">stop</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="967" fill="#6b7078">[&lt;name&gt;...]</text>
+<text x="199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47" y="967" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="967" fill="#1e1e1e">Stand</text>
+<text x="519.37 527.80" y="967" fill="#1e1e1e">an</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="967" fill="#1e1e1e">agent,</text>
+<text x="603.67" y="967" fill="#1e1e1e">a</text>
+<text x="620.53 628.96 637.39 645.82" y="967" fill="#1e1e1e">team</text>
+<text x="662.68 671.11" y="967" fill="#1e1e1e">or</text>
+<text x="687.97 696.40 704.83" y="967" fill="#1e1e1e">the</text>
+<text x="721.69 730.12 738.55 746.98 755.41" y="967" fill="#1e1e1e">fleet</text>
+<text x="772.27 780.70 789.13 797.56 805.99" y="967" fill="#1e1e1e">down,</text>
+<text x="822.85 831.28 839.71 848.14 856.57 865.00 873.43 881.86" y="967" fill="#1e1e1e">refusing</text>
+<text x="898.72 907.15 915.58 924.01 932.44 940.87 949.30" y="967" fill="#1e1e1e">unsaved</text>
+<text x="966.16 974.59 983.02 991.45" y="967" fill="#1e1e1e">work</text>
+<text x="55.72 64.15 72.58 81.01" y="988" fill="#0e7490">team</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="988" fill="#0e7490">&lt;team&gt;</text>
+<text x="156.88 165.31 173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="988" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="988" fill="#1e1e1e">Make</text>
+<text x="510.94 519.37 527.80" y="988" fill="#1e1e1e">the</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="988" fill="#1e1e1e">agents</text>
+<text x="603.67 612.10" y="988" fill="#1e1e1e">on</text>
+<text x="628.96 637.39" y="988" fill="#1e1e1e">no</text>
+<text x="654.25 662.68 671.11 679.54" y="988" fill="#1e1e1e">team</text>
+<text x="696.40" y="988" fill="#1e1e1e">a</text>
+<text x="713.26 721.69 730.12 738.55 746.98" y="988" fill="#1e1e1e">team,</text>
+<text x="763.84 772.27 780.70 789.13 797.56" y="988" fill="#1e1e1e">under</text>
+<text x="814.42" y="988" fill="#1e1e1e">a</text>
+<text x="831.28 839.71 848.14" y="988" fill="#1e1e1e">new</text>
+<text x="865.00 873.43 881.86 890.29" y="988" fill="#1e1e1e">lead</text>
+<text x="55.72 64.15 72.58" y="1009" fill="#0e7490">tui</text>
+<text x="468.79 477.22 485.65 494.08" y="1009" fill="#1e1e1e">Open</text>
+<text x="510.94 519.37 527.80" y="1009" fill="#1e1e1e">the</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1009" fill="#1e1e1e">terminal</text>
+<text x="620.53 628.96 637.39 645.82" y="1009" fill="#1e1e1e">app,</text>
+<text x="662.68 671.11 679.54 687.97" y="1009" fill="#1e1e1e">full</text>
+<text x="704.83 713.26 721.69 730.12 738.55 746.98 755.41" y="1009" fill="#1e1e1e">screen,</text>
+<text x="772.27 780.70 789.13 797.56 805.99" y="1009" fill="#1e1e1e">until</text>
+<text x="822.85" y="1009" fill="#1e1e1e">q</text>
+<text x="55.72 64.15" y="1030" fill="#0e7490">up</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45" y="1030" fill="#6b7078">[--flags]</text>
 <text x="468.79 477.22 485.65 494.08" y="1030" fill="#1e1e1e">Make</text>
-<text x="510.94 519.37 527.80" y="1030" fill="#1e1e1e">the</text>
-<text x="544.66 553.09 561.52 569.95 578.38 586.81" y="1030" fill="#1e1e1e">agents</text>
-<text x="603.67 612.10" y="1030" fill="#1e1e1e">on</text>
-<text x="628.96 637.39" y="1030" fill="#1e1e1e">no</text>
-<text x="654.25 662.68 671.11 679.54" y="1030" fill="#1e1e1e">team</text>
-<text x="696.40" y="1030" fill="#1e1e1e">a</text>
-<text x="713.26 721.69 730.12 738.55 746.98" y="1030" fill="#1e1e1e">team,</text>
-<text x="763.84 772.27 780.70 789.13 797.56" y="1030" fill="#1e1e1e">under</text>
-<text x="814.42" y="1030" fill="#1e1e1e">a</text>
-<text x="831.28 839.71 848.14" y="1030" fill="#1e1e1e">new</text>
-<text x="865.00 873.43 881.86 890.29" y="1030" fill="#1e1e1e">lead</text>
-<text x="55.72 64.15 72.58" y="1051" fill="#0e7490">tui</text>
-<text x="468.79 477.22 485.65 494.08" y="1051" fill="#1e1e1e">Open</text>
-<text x="510.94 519.37 527.80" y="1051" fill="#1e1e1e">the</text>
-<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1051" fill="#1e1e1e">terminal</text>
-<text x="620.53 628.96 637.39 645.82" y="1051" fill="#1e1e1e">app,</text>
-<text x="662.68 671.11 679.54 687.97" y="1051" fill="#1e1e1e">full</text>
-<text x="704.83 713.26 721.69 730.12 738.55 746.98 755.41" y="1051" fill="#1e1e1e">screen,</text>
-<text x="772.27 780.70 789.13 797.56 805.99" y="1051" fill="#1e1e1e">until</text>
-<text x="822.85" y="1051" fill="#1e1e1e">q</text>
-<text x="55.72 64.15" y="1072" fill="#0e7490">up</text>
-<text x="81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45" y="1072" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="1072" fill="#1e1e1e">Make</text>
-<text x="510.94 519.37 527.80 536.23" y="1072" fill="#1e1e1e">what</text>
-<text x="553.09 561.52 569.95 578.38" y="1072" fill="#1e1e1e">runs</text>
-<text x="595.24 603.67 612.10 620.53 628.96" y="1072" fill="#1e1e1e">match</text>
-<text x="645.82 654.25 662.68" y="1072" fill="#1e1e1e">the</text>
-<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12" y="1072" fill="#1e1e1e">roster,</text>
-<text x="746.98 755.41 763.84 772.27 780.70 789.13" y="1072" fill="#1e1e1e">inside</text>
-<text x="805.99 814.42 822.85" y="1072" fill="#1e1e1e">the</text>
-<text x="839.71 848.14 856.57 865.00 873.43 881.86" y="1072" fill="#1e1e1e">checks</text>
-<text x="898.72 907.15" y="1072" fill="#1e1e1e">on</text>
-<text x="924.01" y="1072" fill="#1e1e1e">a</text>
-<text x="940.87 949.30 957.73 966.16 974.59" y="1072" fill="#1e1e1e">start</text>
-<text x="55.72 64.15 72.58 81.01" y="1093" fill="#0e7490">view</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1093" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65" y="1093" fill="#1e1e1e">Say</text>
-<text x="502.51 510.94 519.37 527.80 536.23" y="1093" fill="#1e1e1e">where</text>
-<text x="553.09 561.52 569.95 578.38 586.81" y="1093" fill="#1e1e1e">Skein</text>
-<text x="603.67 612.10 620.53 628.96" y="1093" fill="#1e1e1e">Web,</text>
-<text x="645.82 654.25 662.68" y="1093" fill="#1e1e1e">the</text>
-<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55 746.98" y="1093" fill="#1e1e1e">read-only</text>
-<text x="763.84 772.27 780.70 789.13" y="1093" fill="#1e1e1e">live</text>
-<text x="805.99 814.42 822.85 831.28" y="1093" fill="#1e1e1e">view</text>
-<text x="848.14 856.57 865.00" y="1093" fill="#1e1e1e">the</text>
-<text x="881.86 890.29 898.72 907.15 915.58 924.01" y="1093" fill="#1e1e1e">Engine</text>
-<text x="940.87 949.30 957.73 966.16 974.59 983.02 991.45" y="1093" fill="#1e1e1e">serves,</text>
-<text x="1008.31 1016.74 1025.17 1033.60 1042.03 1050.46 1058.89" y="1093" fill="#1e1e1e">answers</text>
-<text x="38.86 47.29 55.72 64.15" y="1135" fill="#0e7490" font-weight="700">MORE</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1177" fill="#0e7490">assign</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88" y="1177" fill="#0e7490">&lt;name&gt;</text>
-<text x="173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="1177" fill="#0e7490">&lt;ticket&gt;</text>
-<text x="249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05" y="1177" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1177" fill="#1e1e1e">Record</text>
-<text x="527.80 536.23 544.66 553.09" y="1177" fill="#1e1e1e">what</text>
-<text x="569.95 578.38" y="1177" fill="#1e1e1e">an</text>
-<text x="595.24 603.67 612.10 620.53 628.96" y="1177" fill="#1e1e1e">agent</text>
-<text x="645.82 654.25" y="1177" fill="#1e1e1e">is</text>
-<text x="671.11 679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55" y="1177" fill="#1e1e1e">assigned,</text>
-<text x="755.41 763.84" y="1177" fill="#1e1e1e">in</text>
-<text x="780.70 789.13 797.56" y="1177" fill="#1e1e1e">its</text>
-<text x="814.42 822.85 831.28 839.71 848.14 856.57" y="1177" fill="#1e1e1e">team&#39;s</text>
-<text x="873.43 881.86 890.29" y="1177" fill="#1e1e1e">run</text>
-<text x="907.15 915.58 924.01" y="1177" fill="#1e1e1e">log</text>
-<text x="940.87 949.30 957.73 966.16" y="1177" fill="#1e1e1e">(not</text>
-<text x="983.02 991.45 999.88 1008.31 1016.74 1025.17" y="1177" fill="#1e1e1e">built)</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1198" fill="#0e7490">backup</text>
+<text x="510.94 519.37 527.80 536.23" y="1030" fill="#1e1e1e">what</text>
+<text x="553.09 561.52 569.95 578.38" y="1030" fill="#1e1e1e">runs</text>
+<text x="595.24 603.67 612.10 620.53 628.96" y="1030" fill="#1e1e1e">match</text>
+<text x="645.82 654.25 662.68" y="1030" fill="#1e1e1e">the</text>
+<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12" y="1030" fill="#1e1e1e">roster,</text>
+<text x="746.98 755.41 763.84 772.27 780.70 789.13" y="1030" fill="#1e1e1e">inside</text>
+<text x="805.99 814.42 822.85" y="1030" fill="#1e1e1e">the</text>
+<text x="839.71 848.14 856.57 865.00 873.43 881.86" y="1030" fill="#1e1e1e">checks</text>
+<text x="898.72 907.15" y="1030" fill="#1e1e1e">on</text>
+<text x="924.01" y="1030" fill="#1e1e1e">a</text>
+<text x="940.87 949.30 957.73 966.16 974.59" y="1030" fill="#1e1e1e">start</text>
+<text x="55.72 64.15 72.58 81.01" y="1051" fill="#0e7490">view</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1051" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65" y="1051" fill="#1e1e1e">Say</text>
+<text x="502.51 510.94 519.37 527.80 536.23" y="1051" fill="#1e1e1e">where</text>
+<text x="553.09 561.52 569.95 578.38 586.81" y="1051" fill="#1e1e1e">Skein</text>
+<text x="603.67 612.10 620.53 628.96" y="1051" fill="#1e1e1e">Web,</text>
+<text x="645.82 654.25 662.68" y="1051" fill="#1e1e1e">the</text>
+<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55 746.98" y="1051" fill="#1e1e1e">read-only</text>
+<text x="763.84 772.27 780.70 789.13" y="1051" fill="#1e1e1e">live</text>
+<text x="805.99 814.42 822.85 831.28" y="1051" fill="#1e1e1e">view</text>
+<text x="848.14 856.57 865.00" y="1051" fill="#1e1e1e">the</text>
+<text x="881.86 890.29 898.72 907.15 915.58 924.01" y="1051" fill="#1e1e1e">Engine</text>
+<text x="940.87 949.30 957.73 966.16 974.59 983.02 991.45" y="1051" fill="#1e1e1e">serves,</text>
+<text x="1008.31 1016.74 1025.17 1033.60 1042.03 1050.46 1058.89" y="1051" fill="#1e1e1e">answers</text>
+<text x="38.86 47.29 55.72 64.15" y="1093" fill="#0e7490" font-weight="700">MORE</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1135" fill="#0e7490">assign</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88" y="1135" fill="#0e7490">&lt;name&gt;</text>
+<text x="173.74 182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="1135" fill="#0e7490">&lt;ticket&gt;</text>
+<text x="249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05" y="1135" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1135" fill="#1e1e1e">Record</text>
+<text x="527.80 536.23 544.66 553.09" y="1135" fill="#1e1e1e">what</text>
+<text x="569.95 578.38" y="1135" fill="#1e1e1e">an</text>
+<text x="595.24 603.67 612.10 620.53 628.96" y="1135" fill="#1e1e1e">agent</text>
+<text x="645.82 654.25" y="1135" fill="#1e1e1e">is</text>
+<text x="671.11 679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55" y="1135" fill="#1e1e1e">assigned,</text>
+<text x="755.41 763.84" y="1135" fill="#1e1e1e">in</text>
+<text x="780.70 789.13 797.56" y="1135" fill="#1e1e1e">its</text>
+<text x="814.42 822.85 831.28 839.71 848.14 856.57" y="1135" fill="#1e1e1e">team&#39;s</text>
+<text x="873.43 881.86 890.29" y="1135" fill="#1e1e1e">run</text>
+<text x="907.15 915.58 924.01" y="1135" fill="#1e1e1e">log</text>
+<text x="940.87 949.30 957.73 966.16" y="1135" fill="#1e1e1e">(not</text>
+<text x="983.02 991.45 999.88 1008.31 1016.74 1025.17" y="1135" fill="#1e1e1e">built)</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1156" fill="#0e7490">backup</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1156" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="1156" fill="#1e1e1e">Back</text>
+<text x="510.94 519.37" y="1156" fill="#1e1e1e">up</text>
+<text x="536.23 544.66 553.09" y="1156" fill="#1e1e1e">the</text>
+<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96" y="1156" fill="#1e1e1e">Engine&#39;s</text>
+<text x="645.82 654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1156" fill="#1e1e1e">databases</text>
+<text x="730.12 738.55 746.98 755.41" y="1156" fill="#1e1e1e">into</text>
+<text x="772.27" y="1156" fill="#1e1e1e">a</text>
+<text x="789.13 797.56 805.99 814.42 822.85 831.28" y="1156" fill="#1e1e1e">folder</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1177" fill="#0e7490">config</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1177" fill="#6b7078">[command]</text>
+<text x="468.79 477.22" y="1177" fill="#1e1e1e">An</text>
+<text x="494.08 502.51 510.94 519.37 527.80 536.23 544.66" y="1177" fill="#1e1e1e">agent&#39;s</text>
+<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96" y="1177" fill="#1e1e1e">effective</text>
+<text x="645.82 654.25 662.68 671.11 679.54 687.97 696.40" y="1177" fill="#1e1e1e">config,</text>
+<text x="713.26 721.69 730.12 738.55" y="1177" fill="#1e1e1e">each</text>
+<text x="755.41 763.84 772.27 780.70 789.13" y="1177" fill="#1e1e1e">value</text>
+<text x="805.99 814.42 822.85 831.28" y="1177" fill="#1e1e1e">with</text>
+<text x="848.14 856.57 865.00" y="1177" fill="#1e1e1e">the</text>
+<text x="881.86 890.29 898.72 907.15" y="1177" fill="#1e1e1e">file</text>
+<text x="924.01 932.44 940.87" y="1177" fill="#1e1e1e">and</text>
+<text x="957.73 966.16 974.59 983.02" y="1177" fill="#1e1e1e">line</text>
+<text x="999.88 1008.31" y="1177" fill="#1e1e1e">it</text>
+<text x="1025.17 1033.60 1042.03 1050.46" y="1177" fill="#1e1e1e">came</text>
+<text x="1067.32 1075.75 1084.18 1092.61" y="1177" fill="#1e1e1e">from</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1198" fill="#0e7490">doctor</text>
 <text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1198" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="1198" fill="#1e1e1e">Back</text>
-<text x="510.94 519.37" y="1198" fill="#1e1e1e">up</text>
-<text x="536.23 544.66 553.09" y="1198" fill="#1e1e1e">the</text>
-<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96" y="1198" fill="#1e1e1e">Engine&#39;s</text>
-<text x="645.82 654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1198" fill="#1e1e1e">databases</text>
-<text x="730.12 738.55 746.98 755.41" y="1198" fill="#1e1e1e">into</text>
-<text x="772.27" y="1198" fill="#1e1e1e">a</text>
-<text x="789.13 797.56 805.99 814.42 822.85 831.28" y="1198" fill="#1e1e1e">folder</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1219" fill="#0e7490">config</text>
+<text x="468.79 477.22 485.65 494.08" y="1198" fill="#1e1e1e">What</text>
+<text x="510.94 519.37 527.80 536.23" y="1198" fill="#1e1e1e">this</text>
+<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1198" fill="#1e1e1e">machine</text>
+<text x="620.53 628.96 637.39 645.82 654.25" y="1198" fill="#1e1e1e">gives</text>
+<text x="671.11 679.54 687.97 696.40 704.83 713.26" y="1198" fill="#1e1e1e">skein,</text>
+<text x="730.12 738.55 746.98" y="1198" fill="#1e1e1e">and</text>
+<text x="763.84 772.27 780.70 789.13" y="1198" fill="#1e1e1e">what</text>
+<text x="805.99 814.42" y="1198" fill="#1e1e1e">it</text>
+<text x="831.28 839.71" y="1198" fill="#1e1e1e">is</text>
+<text x="856.57 865.00 873.43 881.86 890.29 898.72 907.15" y="1198" fill="#1e1e1e">missing</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1219" fill="#0e7490">engine</text>
 <text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1219" fill="#6b7078">[command]</text>
-<text x="468.79 477.22" y="1219" fill="#1e1e1e">An</text>
-<text x="494.08 502.51 510.94 519.37 527.80 536.23 544.66" y="1219" fill="#1e1e1e">agent&#39;s</text>
-<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10 620.53 628.96" y="1219" fill="#1e1e1e">effective</text>
-<text x="645.82 654.25 662.68 671.11 679.54 687.97 696.40" y="1219" fill="#1e1e1e">config,</text>
-<text x="713.26 721.69 730.12 738.55" y="1219" fill="#1e1e1e">each</text>
-<text x="755.41 763.84 772.27 780.70 789.13" y="1219" fill="#1e1e1e">value</text>
-<text x="805.99 814.42 822.85 831.28" y="1219" fill="#1e1e1e">with</text>
-<text x="848.14 856.57 865.00" y="1219" fill="#1e1e1e">the</text>
-<text x="881.86 890.29 898.72 907.15" y="1219" fill="#1e1e1e">file</text>
-<text x="924.01 932.44 940.87" y="1219" fill="#1e1e1e">and</text>
-<text x="957.73 966.16 974.59 983.02" y="1219" fill="#1e1e1e">line</text>
-<text x="999.88 1008.31" y="1219" fill="#1e1e1e">it</text>
-<text x="1025.17 1033.60 1042.03 1050.46" y="1219" fill="#1e1e1e">came</text>
-<text x="1067.32 1075.75 1084.18 1092.61" y="1219" fill="#1e1e1e">from</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1240" fill="#0e7490">doctor</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1240" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="1240" fill="#1e1e1e">What</text>
-<text x="510.94 519.37 527.80 536.23" y="1240" fill="#1e1e1e">this</text>
-<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1240" fill="#1e1e1e">machine</text>
-<text x="620.53 628.96 637.39 645.82 654.25" y="1240" fill="#1e1e1e">gives</text>
-<text x="671.11 679.54 687.97 696.40 704.83 713.26" y="1240" fill="#1e1e1e">skein,</text>
-<text x="730.12 738.55 746.98" y="1240" fill="#1e1e1e">and</text>
-<text x="763.84 772.27 780.70 789.13" y="1240" fill="#1e1e1e">what</text>
-<text x="805.99 814.42" y="1240" fill="#1e1e1e">it</text>
-<text x="831.28 839.71" y="1240" fill="#1e1e1e">is</text>
-<text x="856.57 865.00 873.43 881.86 890.29 898.72 907.15" y="1240" fill="#1e1e1e">missing</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1261" fill="#0e7490">engine</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1261" fill="#6b7078">[command]</text>
+<text x="468.79 477.22 485.65" y="1219" fill="#1e1e1e">The</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09" y="1219" fill="#1e1e1e">Engine:</text>
+<text x="569.95 578.38 586.81" y="1219" fill="#1e1e1e">one</text>
+<text x="603.67 612.10 620.53" y="1219" fill="#1e1e1e">per</text>
+<text x="637.39 645.82 654.25 662.68 671.11" y="1219" fill="#1e1e1e">user,</text>
+<text x="687.97" y="1219" fill="#1e1e1e">a</text>
+<text x="704.83 713.26 721.69 730.12 738.55 746.98" y="1219" fill="#1e1e1e">worker</text>
+<text x="763.84 772.27 780.70" y="1219" fill="#1e1e1e">for</text>
+<text x="797.56 805.99 814.42 822.85" y="1219" fill="#1e1e1e">each</text>
+<text x="839.71 848.14 856.57 865.00 873.43" y="1219" fill="#1e1e1e">fleet</text>
+<text x="890.29 898.72 907.15 915.58 924.01 932.44" y="1219" fill="#1e1e1e">handed</text>
+<text x="949.30 957.73" y="1219" fill="#1e1e1e">to</text>
+<text x="974.59 983.02" y="1219" fill="#1e1e1e">it</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1240" fill="#0e7490">export</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1240" fill="#0e7490">&lt;fleet&gt;</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="1240" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1240" fill="#1e1e1e">Export</text>
+<text x="527.80" y="1240" fill="#1e1e1e">a</text>
+<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24" y="1240" fill="#1e1e1e">fleet&#39;s</text>
+<text x="612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11" y="1240" fill="#1e1e1e">database</text>
+<text x="687.97 696.40" y="1240" fill="#1e1e1e">to</text>
+<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1240" fill="#1e1e1e">Parquet</text>
+<text x="55.72 64.15 72.58 81.01" y="1261" fill="#0e7490">hook</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1261" fill="#0e7490">&lt;runtime&gt;</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="1261" fill="#0e7490">&lt;event&gt;</text>
+<text x="249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05" y="1261" fill="#6b7078">[command]</text>
+<text x="333.91 342.34 350.77 359.20 367.63 376.06 384.49" y="1261" fill="#6b7078">[guard]</text>
 <text x="468.79 477.22 485.65" y="1261" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09" y="1261" fill="#1e1e1e">Engine:</text>
-<text x="569.95 578.38 586.81" y="1261" fill="#1e1e1e">one</text>
-<text x="603.67 612.10 620.53" y="1261" fill="#1e1e1e">per</text>
-<text x="637.39 645.82 654.25 662.68 671.11" y="1261" fill="#1e1e1e">user,</text>
-<text x="687.97" y="1261" fill="#1e1e1e">a</text>
-<text x="704.83 713.26 721.69 730.12 738.55 746.98" y="1261" fill="#1e1e1e">worker</text>
-<text x="763.84 772.27 780.70" y="1261" fill="#1e1e1e">for</text>
-<text x="797.56 805.99 814.42 822.85" y="1261" fill="#1e1e1e">each</text>
-<text x="839.71 848.14 856.57 865.00 873.43" y="1261" fill="#1e1e1e">fleet</text>
-<text x="890.29 898.72 907.15 915.58 924.01 932.44" y="1261" fill="#1e1e1e">handed</text>
-<text x="949.30 957.73" y="1261" fill="#1e1e1e">to</text>
-<text x="974.59 983.02" y="1261" fill="#1e1e1e">it</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1282" fill="#0e7490">export</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1282" fill="#0e7490">&lt;fleet&gt;</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="1282" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1282" fill="#1e1e1e">Export</text>
-<text x="527.80" y="1282" fill="#1e1e1e">a</text>
-<text x="544.66 553.09 561.52 569.95 578.38 586.81 595.24" y="1282" fill="#1e1e1e">fleet&#39;s</text>
-<text x="612.10 620.53 628.96 637.39 645.82 654.25 662.68 671.11" y="1282" fill="#1e1e1e">database</text>
-<text x="687.97 696.40" y="1282" fill="#1e1e1e">to</text>
-<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1282" fill="#1e1e1e">Parquet</text>
-<text x="55.72 64.15 72.58 81.01" y="1303" fill="#0e7490">hook</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="1303" fill="#0e7490">&lt;runtime&gt;</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75" y="1303" fill="#0e7490">&lt;event&gt;</text>
-<text x="249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05" y="1303" fill="#6b7078">[command]</text>
-<text x="333.91 342.34 350.77 359.20 367.63 376.06 384.49" y="1303" fill="#6b7078">[guard]</text>
-<text x="468.79 477.22 485.65" y="1303" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80" y="1303" fill="#1e1e1e">hook</text>
-<text x="544.66" y="1303" fill="#1e1e1e">a</text>
-<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1303" fill="#1e1e1e">runtime</text>
-<text x="628.96 637.39 645.82 654.25" y="1303" fill="#1e1e1e">runs</text>
-<text x="671.11 679.54 687.97" y="1303" fill="#1e1e1e">for</text>
-<text x="704.83 713.26 721.69 730.12" y="1303" fill="#1e1e1e">each</text>
-<text x="746.98 755.41 763.84 772.27 780.70 789.13" y="1303" fill="#1e1e1e">event,</text>
-<text x="805.99 814.42 822.85" y="1303" fill="#1e1e1e">and</text>
-<text x="839.71 848.14 856.57 865.00" y="1303" fill="#1e1e1e">what</text>
-<text x="881.86 890.29" y="1303" fill="#1e1e1e">is</text>
-<text x="907.15 915.58 924.01 932.44 940.87 949.30" y="1303" fill="#1e1e1e">passed</text>
-<text x="966.16 974.59 983.02 991.45 999.88" y="1303" fill="#1e1e1e">where</text>
-<text x="55.72 64.15 72.58" y="1324" fill="#0e7490">job</text>
-<text x="89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="1324" fill="#6b7078">[command]</text>
-<text x="173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="1324" fill="#6b7078">[&lt;name&gt;</text>
-<text x="241.18 249.61" y="1324" fill="#6b7078">--</text>
-<text x="266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="1324" fill="#6b7078">&lt;command&gt;…]</text>
-<text x="367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07" y="1324" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65" y="1324" fill="#1e1e1e">Run</text>
-<text x="502.51" y="1324" fill="#1e1e1e">a</text>
-<text x="519.37 527.80 536.23 544.66 553.09" y="1324" fill="#1e1e1e">heavy</text>
-<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53" y="1324" fill="#1e1e1e">command</text>
-<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97" y="1324" fill="#1e1e1e">holding</text>
-<text x="704.83 713.26 721.69" y="1324" fill="#1e1e1e">one</text>
-<text x="738.55 746.98" y="1324" fill="#1e1e1e">of</text>
-<text x="763.84 772.27 780.70" y="1324" fill="#1e1e1e">the</text>
-<text x="797.56 805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00" y="1324" fill="#1e1e1e">machine&#39;s</text>
-<text x="881.86 890.29 898.72" y="1324" fill="#1e1e1e">job</text>
-<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1324" fill="#1e1e1e">slots,</text>
-<text x="974.59 983.02 991.45 999.88" y="1324" fill="#1e1e1e">list</text>
-<text x="1016.74 1025.17 1033.60" y="1324" fill="#1e1e1e">who</text>
-<text x="1050.46 1058.89 1067.32 1075.75 1084.18" y="1324" fill="#1e1e1e">holds</text>
-<text x="1101.04 1109.47 1117.90 1126.33 1134.76" y="1324" fill="#1e1e1e">them,</text>
-<text x="1151.62 1160.05" y="1324" fill="#1e1e1e">or</text>
-<text x="1176.91 1185.34 1193.77 1202.20" y="1324" fill="#1e1e1e">stop</text>
-<text x="1219.06 1227.49 1235.92" y="1324" fill="#1e1e1e">one</text>
-<text x="55.72 64.15 72.58" y="1345" fill="#0e7490">log</text>
-<text x="89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="1345" fill="#6b7078">[command]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="1345" fill="#1e1e1e">Write</text>
-<text x="519.37 527.80" y="1345" fill="#1e1e1e">to</text>
-<text x="544.66 553.09 561.52 569.95" y="1345" fill="#1e1e1e">your</text>
-<text x="586.81 595.24 603.67 612.10 620.53 628.96" y="1345" fill="#1e1e1e">team&#39;s</text>
-<text x="645.82 654.25 662.68" y="1345" fill="#1e1e1e">run</text>
-<text x="679.54 687.97 696.40" y="1345" fill="#1e1e1e">log</text>
-<text x="55.72 64.15 72.58 81.01" y="1366" fill="#0e7490">open</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="1366" fill="#0e7490">&lt;name&gt;</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="1366" fill="#1e1e1e">Print</text>
-<text x="519.37 527.80 536.23" y="1366" fill="#1e1e1e">the</text>
-<text x="553.09 561.52 569.95 578.38" y="1366" fill="#1e1e1e">line</text>
-<text x="595.24 603.67 612.10 620.53" y="1366" fill="#1e1e1e">that</text>
-<text x="637.39 645.82 654.25 662.68 671.11" y="1366" fill="#1e1e1e">opens</text>
-<text x="687.97 696.40" y="1366" fill="#1e1e1e">an</text>
-<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1366" fill="#1e1e1e">agent&#39;s</text>
-<text x="780.70 789.13 797.56 805.99 814.42 822.85 831.28" y="1366" fill="#1e1e1e">session</text>
-<text x="848.14 856.57 865.00 873.43 881.86" y="1366" fill="#1e1e1e">where</text>
-<text x="898.72" y="1366" fill="#1e1e1e">a</text>
-<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1366" fill="#1e1e1e">person</text>
-<text x="974.59 983.02 991.45" y="1366" fill="#1e1e1e">can</text>
-<text x="1008.31 1016.74 1025.17 1033.60" y="1366" fill="#1e1e1e">talk</text>
-<text x="1050.46 1058.89" y="1366" fill="#1e1e1e">to</text>
-<text x="1075.75 1084.18" y="1366" fill="#1e1e1e">it</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73" y="1387" fill="#0e7490">projects</text>
-<text x="131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03" y="1387" fill="#6b7078">[command]</text>
-<text x="468.79 477.22 485.65" y="1387" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="1387" fill="#1e1e1e">projects</text>
-<text x="578.38 586.81 595.24 603.67 612.10" y="1387" fill="#1e1e1e">skein</text>
-<text x="628.96 637.39 645.82 654.25 662.68 671.11" y="1387" fill="#1e1e1e">knows:</text>
-<text x="687.97 696.40 704.83 713.26" y="1387" fill="#1e1e1e">list</text>
-<text x="730.12 738.55 746.98 755.41 763.84" y="1387" fill="#1e1e1e">them,</text>
-<text x="780.70 789.13 797.56" y="1387" fill="#1e1e1e">add</text>
-<text x="814.42 822.85 831.28 839.71" y="1387" fill="#1e1e1e">one,</text>
-<text x="856.57 865.00 873.43 881.86 890.29 898.72" y="1387" fill="#1e1e1e">forget</text>
-<text x="915.58 924.01 932.44" y="1387" fill="#1e1e1e">one</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1408" fill="#0e7490">proven</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88" y="1408" fill="#0e7490">&lt;tree&gt;</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1408" fill="#1e1e1e">Whether</text>
-<text x="536.23 544.66 553.09 561.52 569.95" y="1408" fill="#1e1e1e">E2E&#39;s</text>
-<text x="586.81 595.24 603.67" y="1408" fill="#1e1e1e">run</text>
-<text x="620.53 628.96 637.39" y="1408" fill="#1e1e1e">log</text>
-<text x="654.25 662.68 671.11 679.54" y="1408" fill="#1e1e1e">says</text>
-<text x="696.40 704.83 713.26 721.69" y="1408" fill="#1e1e1e">make</text>
-<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="1408" fill="#1e1e1e">verify</text>
-<text x="797.56 805.99 814.42" y="1408" fill="#1e1e1e">ran</text>
-<text x="831.28 839.71" y="1408" fill="#1e1e1e">on</text>
-<text x="856.57" y="1408" fill="#1e1e1e">a</text>
-<text x="873.43 881.86 890.29 898.72" y="1408" fill="#1e1e1e">tree</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="1429" fill="#0e7490">prune</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1429" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1429" fill="#1e1e1e">Delete</text>
-<text x="527.80 536.23 544.66" y="1429" fill="#1e1e1e">the</text>
-<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1429" fill="#1e1e1e">agents&#39;</text>
-<text x="628.96 637.39 645.82" y="1429" fill="#1e1e1e">old</text>
-<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1429" fill="#1e1e1e">scratch</text>
-<text x="730.12 738.55 746.98" y="1429" fill="#1e1e1e">and</text>
-<text x="763.84 772.27 780.70" y="1429" fill="#1e1e1e">the</text>
-<text x="797.56 805.99 814.42 822.85 831.28 839.71 848.14" y="1429" fill="#1e1e1e">folders</text>
-<text x="865.00 873.43" y="1429" fill="#1e1e1e">no</text>
-<text x="890.29 898.72 907.15 915.58 924.01 932.44" y="1429" fill="#1e1e1e">roster</text>
-<text x="949.30 957.73 966.16 974.59 983.02" y="1429" fill="#1e1e1e">names</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1450" fill="#0e7490">release</text>
-<text x="123.16 131.59 140.02 148.45 156.88 165.31" y="1450" fill="#0e7490">&lt;name&gt;</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="1450" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1450" fill="#1e1e1e">Deliver</text>
-<text x="536.23 544.66 553.09" y="1450" fill="#1e1e1e">the</text>
-<text x="569.95 578.38 586.81 595.24 603.67" y="1450" fill="#1e1e1e">notes</text>
-<text x="620.53 628.96 637.39 645.82" y="1450" fill="#1e1e1e">held</text>
-<text x="662.68 671.11 679.54" y="1450" fill="#1e1e1e">for</text>
-<text x="696.40 704.83" y="1450" fill="#1e1e1e">an</text>
-<text x="721.69 730.12 738.55 746.98 755.41 763.84" y="1450" fill="#1e1e1e">agent,</text>
-<text x="780.70 789.13 797.56 805.99 814.42 822.85" y="1450" fill="#1e1e1e">waking</text>
-<text x="839.71 848.14" y="1450" fill="#1e1e1e">it</text>
-<text x="865.00 873.43" y="1450" fill="#1e1e1e">if</text>
-<text x="890.29 898.72" y="1450" fill="#1e1e1e">it</text>
-<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1450" fill="#1e1e1e">sleeps</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1471" fill="#0e7490">restore</text>
-<text x="123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1471" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1471" fill="#1e1e1e">Restore</text>
-<text x="536.23" y="1471" fill="#1e1e1e">a</text>
-<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1471" fill="#1e1e1e">database</text>
-<text x="628.96 637.39 645.82 654.25" y="1471" fill="#1e1e1e">from</text>
-<text x="671.11 679.54 687.97" y="1471" fill="#1e1e1e">its</text>
-<text x="704.83 713.26 721.69 730.12 738.55 746.98" y="1471" fill="#1e1e1e">newest</text>
-<text x="763.84 772.27 780.70 789.13 797.56 805.99" y="1471" fill="#1e1e1e">backup</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="1492" fill="#0e7490">setup</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1492" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08" y="1492" fill="#1e1e1e">Make</text>
-<text x="510.94 519.37 527.80 536.23" y="1492" fill="#1e1e1e">this</text>
-<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1492" fill="#1e1e1e">machine</text>
-<text x="620.53 628.96 637.39 645.82 654.25" y="1492" fill="#1e1e1e">ready</text>
-<text x="671.11 679.54 687.97" y="1492" fill="#1e1e1e">for</text>
+<text x="502.51 510.94 519.37 527.80" y="1261" fill="#1e1e1e">hook</text>
+<text x="544.66" y="1261" fill="#1e1e1e">a</text>
+<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1261" fill="#1e1e1e">runtime</text>
+<text x="628.96 637.39 645.82 654.25" y="1261" fill="#1e1e1e">runs</text>
+<text x="671.11 679.54 687.97" y="1261" fill="#1e1e1e">for</text>
+<text x="704.83 713.26 721.69 730.12" y="1261" fill="#1e1e1e">each</text>
+<text x="746.98 755.41 763.84 772.27 780.70 789.13" y="1261" fill="#1e1e1e">event,</text>
+<text x="805.99 814.42 822.85" y="1261" fill="#1e1e1e">and</text>
+<text x="839.71 848.14 856.57 865.00" y="1261" fill="#1e1e1e">what</text>
+<text x="881.86 890.29" y="1261" fill="#1e1e1e">is</text>
+<text x="907.15 915.58 924.01 932.44 940.87 949.30" y="1261" fill="#1e1e1e">passed</text>
+<text x="966.16 974.59 983.02 991.45 999.88" y="1261" fill="#1e1e1e">where</text>
+<text x="55.72 64.15 72.58" y="1282" fill="#0e7490">job</text>
+<text x="89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="1282" fill="#6b7078">[command]</text>
+<text x="173.74 182.17 190.60 199.03 207.46 215.89 224.32" y="1282" fill="#6b7078">[&lt;name&gt;</text>
+<text x="241.18 249.61" y="1282" fill="#6b7078">--</text>
+<text x="266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77" y="1282" fill="#6b7078">&lt;command&gt;…]</text>
+<text x="367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07" y="1282" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65" y="1282" fill="#1e1e1e">Run</text>
+<text x="502.51" y="1282" fill="#1e1e1e">a</text>
+<text x="519.37 527.80 536.23 544.66 553.09" y="1282" fill="#1e1e1e">heavy</text>
+<text x="569.95 578.38 586.81 595.24 603.67 612.10 620.53" y="1282" fill="#1e1e1e">command</text>
+<text x="637.39 645.82 654.25 662.68 671.11 679.54 687.97" y="1282" fill="#1e1e1e">holding</text>
+<text x="704.83 713.26 721.69" y="1282" fill="#1e1e1e">one</text>
+<text x="738.55 746.98" y="1282" fill="#1e1e1e">of</text>
+<text x="763.84 772.27 780.70" y="1282" fill="#1e1e1e">the</text>
+<text x="797.56 805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00" y="1282" fill="#1e1e1e">machine&#39;s</text>
+<text x="881.86 890.29 898.72" y="1282" fill="#1e1e1e">job</text>
+<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1282" fill="#1e1e1e">slots,</text>
+<text x="974.59 983.02 991.45 999.88" y="1282" fill="#1e1e1e">list</text>
+<text x="1016.74 1025.17 1033.60" y="1282" fill="#1e1e1e">who</text>
+<text x="1050.46 1058.89 1067.32 1075.75 1084.18" y="1282" fill="#1e1e1e">holds</text>
+<text x="1101.04 1109.47 1117.90 1126.33 1134.76" y="1282" fill="#1e1e1e">them,</text>
+<text x="1151.62 1160.05" y="1282" fill="#1e1e1e">or</text>
+<text x="1176.91 1185.34 1193.77 1202.20" y="1282" fill="#1e1e1e">stop</text>
+<text x="1219.06 1227.49 1235.92" y="1282" fill="#1e1e1e">one</text>
+<text x="55.72 64.15 72.58" y="1303" fill="#0e7490">log</text>
+<text x="89.44 97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88" y="1303" fill="#6b7078">[command]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="1303" fill="#1e1e1e">Write</text>
+<text x="519.37 527.80" y="1303" fill="#1e1e1e">to</text>
+<text x="544.66 553.09 561.52 569.95" y="1303" fill="#1e1e1e">your</text>
+<text x="586.81 595.24 603.67 612.10 620.53 628.96" y="1303" fill="#1e1e1e">team&#39;s</text>
+<text x="645.82 654.25 662.68" y="1303" fill="#1e1e1e">run</text>
+<text x="679.54 687.97 696.40" y="1303" fill="#1e1e1e">log</text>
+<text x="55.72 64.15 72.58 81.01" y="1324" fill="#0e7490">open</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02" y="1324" fill="#0e7490">&lt;name&gt;</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="1324" fill="#1e1e1e">Print</text>
+<text x="519.37 527.80 536.23" y="1324" fill="#1e1e1e">the</text>
+<text x="553.09 561.52 569.95 578.38" y="1324" fill="#1e1e1e">line</text>
+<text x="595.24 603.67 612.10 620.53" y="1324" fill="#1e1e1e">that</text>
+<text x="637.39 645.82 654.25 662.68 671.11" y="1324" fill="#1e1e1e">opens</text>
+<text x="687.97 696.40" y="1324" fill="#1e1e1e">an</text>
+<text x="713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1324" fill="#1e1e1e">agent&#39;s</text>
+<text x="780.70 789.13 797.56 805.99 814.42 822.85 831.28" y="1324" fill="#1e1e1e">session</text>
+<text x="848.14 856.57 865.00 873.43 881.86" y="1324" fill="#1e1e1e">where</text>
+<text x="898.72" y="1324" fill="#1e1e1e">a</text>
+<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1324" fill="#1e1e1e">person</text>
+<text x="974.59 983.02 991.45" y="1324" fill="#1e1e1e">can</text>
+<text x="1008.31 1016.74 1025.17 1033.60" y="1324" fill="#1e1e1e">talk</text>
+<text x="1050.46 1058.89" y="1324" fill="#1e1e1e">to</text>
+<text x="1075.75 1084.18" y="1324" fill="#1e1e1e">it</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73" y="1345" fill="#0e7490">projects</text>
+<text x="131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60 199.03" y="1345" fill="#6b7078">[command]</text>
+<text x="468.79 477.22 485.65" y="1345" fill="#1e1e1e">The</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="1345" fill="#1e1e1e">projects</text>
+<text x="578.38 586.81 595.24 603.67 612.10" y="1345" fill="#1e1e1e">skein</text>
+<text x="628.96 637.39 645.82 654.25 662.68 671.11" y="1345" fill="#1e1e1e">knows:</text>
+<text x="687.97 696.40 704.83 713.26" y="1345" fill="#1e1e1e">list</text>
+<text x="730.12 738.55 746.98 755.41 763.84" y="1345" fill="#1e1e1e">them,</text>
+<text x="780.70 789.13 797.56" y="1345" fill="#1e1e1e">add</text>
+<text x="814.42 822.85 831.28 839.71" y="1345" fill="#1e1e1e">one,</text>
+<text x="856.57 865.00 873.43 881.86 890.29 898.72" y="1345" fill="#1e1e1e">forget</text>
+<text x="915.58 924.01 932.44" y="1345" fill="#1e1e1e">one</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1366" fill="#0e7490">proven</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88" y="1366" fill="#0e7490">&lt;tree&gt;</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1366" fill="#1e1e1e">Whether</text>
+<text x="536.23 544.66 553.09 561.52 569.95" y="1366" fill="#1e1e1e">E2E&#39;s</text>
+<text x="586.81 595.24 603.67" y="1366" fill="#1e1e1e">run</text>
+<text x="620.53 628.96 637.39" y="1366" fill="#1e1e1e">log</text>
+<text x="654.25 662.68 671.11 679.54" y="1366" fill="#1e1e1e">says</text>
+<text x="696.40 704.83 713.26 721.69" y="1366" fill="#1e1e1e">make</text>
+<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="1366" fill="#1e1e1e">verify</text>
+<text x="797.56 805.99 814.42" y="1366" fill="#1e1e1e">ran</text>
+<text x="831.28 839.71" y="1366" fill="#1e1e1e">on</text>
+<text x="856.57" y="1366" fill="#1e1e1e">a</text>
+<text x="873.43 881.86 890.29 898.72" y="1366" fill="#1e1e1e">tree</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="1387" fill="#0e7490">prune</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1387" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1387" fill="#1e1e1e">Delete</text>
+<text x="527.80 536.23 544.66" y="1387" fill="#1e1e1e">the</text>
+<text x="561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1387" fill="#1e1e1e">agents&#39;</text>
+<text x="628.96 637.39 645.82" y="1387" fill="#1e1e1e">old</text>
+<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1387" fill="#1e1e1e">scratch</text>
+<text x="730.12 738.55 746.98" y="1387" fill="#1e1e1e">and</text>
+<text x="763.84 772.27 780.70" y="1387" fill="#1e1e1e">the</text>
+<text x="797.56 805.99 814.42 822.85 831.28 839.71 848.14" y="1387" fill="#1e1e1e">folders</text>
+<text x="865.00 873.43" y="1387" fill="#1e1e1e">no</text>
+<text x="890.29 898.72 907.15 915.58 924.01 932.44" y="1387" fill="#1e1e1e">roster</text>
+<text x="949.30 957.73 966.16 974.59 983.02" y="1387" fill="#1e1e1e">names</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1408" fill="#0e7490">release</text>
+<text x="123.16 131.59 140.02 148.45 156.88 165.31" y="1408" fill="#0e7490">&lt;name&gt;</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61" y="1408" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1408" fill="#1e1e1e">Deliver</text>
+<text x="536.23 544.66 553.09" y="1408" fill="#1e1e1e">the</text>
+<text x="569.95 578.38 586.81 595.24 603.67" y="1408" fill="#1e1e1e">notes</text>
+<text x="620.53 628.96 637.39 645.82" y="1408" fill="#1e1e1e">held</text>
+<text x="662.68 671.11 679.54" y="1408" fill="#1e1e1e">for</text>
+<text x="696.40 704.83" y="1408" fill="#1e1e1e">an</text>
+<text x="721.69 730.12 738.55 746.98 755.41 763.84" y="1408" fill="#1e1e1e">agent,</text>
+<text x="780.70 789.13 797.56 805.99 814.42 822.85" y="1408" fill="#1e1e1e">waking</text>
+<text x="839.71 848.14" y="1408" fill="#1e1e1e">it</text>
+<text x="865.00 873.43" y="1408" fill="#1e1e1e">if</text>
+<text x="890.29 898.72" y="1408" fill="#1e1e1e">it</text>
+<text x="915.58 924.01 932.44 940.87 949.30 957.73" y="1408" fill="#1e1e1e">sleeps</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1429" fill="#0e7490">restore</text>
+<text x="123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1429" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94 519.37" y="1429" fill="#1e1e1e">Restore</text>
+<text x="536.23" y="1429" fill="#1e1e1e">a</text>
+<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67 612.10" y="1429" fill="#1e1e1e">database</text>
+<text x="628.96 637.39 645.82 654.25" y="1429" fill="#1e1e1e">from</text>
+<text x="671.11 679.54 687.97" y="1429" fill="#1e1e1e">its</text>
+<text x="704.83 713.26 721.69 730.12 738.55 746.98" y="1429" fill="#1e1e1e">newest</text>
+<text x="763.84 772.27 780.70 789.13 797.56 805.99" y="1429" fill="#1e1e1e">backup</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="1450" fill="#0e7490">setup</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1450" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08" y="1450" fill="#1e1e1e">Make</text>
+<text x="510.94 519.37 527.80 536.23" y="1450" fill="#1e1e1e">this</text>
+<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1450" fill="#1e1e1e">machine</text>
+<text x="620.53 628.96 637.39 645.82 654.25" y="1450" fill="#1e1e1e">ready</text>
+<text x="671.11 679.54 687.97" y="1450" fill="#1e1e1e">for</text>
+<text x="704.83 713.26 721.69" y="1450" fill="#1e1e1e">the</text>
+<text x="738.55 746.98 755.41 763.84 772.27 780.70 789.13" y="1450" fill="#1e1e1e">roster:</text>
+<text x="805.99 814.42 822.85" y="1450" fill="#1e1e1e">the</text>
+<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="1450" fill="#1e1e1e">plugin,</text>
+<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73 966.16 974.59 983.02 991.45 999.88" y="1450" fill="#1e1e1e">persistence,</text>
+<text x="1016.74 1025.17 1033.60" y="1450" fill="#1e1e1e">and</text>
+<text x="1050.46 1058.89 1067.32" y="1450" fill="#1e1e1e">the</text>
+<text x="1084.18 1092.61 1101.04 1109.47 1117.90 1126.33 1134.76" y="1450" fill="#1e1e1e">clones,</text>
+<text x="1151.62 1160.05 1168.48 1176.91 1185.34" y="1450" fill="#1e1e1e">trust</text>
+<text x="1202.20 1210.63 1219.06" y="1450" fill="#1e1e1e">and</text>
+<text x="1235.92 1244.35 1252.78 1261.21 1269.64 1278.07 1286.50 1294.93 1303.36" y="1450" fill="#1e1e1e">worktrees</text>
+<text x="1320.22 1328.65" y="1450" fill="#1e1e1e">to</text>
+<text x="1345.51 1353.94 1362.37 1370.80" y="1450" fill="#1e1e1e">type</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="1471" fill="#0e7490">usage</text>
+<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1471" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1471" fill="#1e1e1e">Tokens</text>
+<text x="527.80 536.23 544.66" y="1471" fill="#1e1e1e">per</text>
+<text x="561.52 569.95 578.38 586.81 595.24" y="1471" fill="#1e1e1e">agent</text>
+<text x="612.10 620.53 628.96 637.39" y="1471" fill="#1e1e1e">over</text>
+<text x="654.25 662.68 671.11" y="1471" fill="#1e1e1e">the</text>
+<text x="687.97 696.40 704.83" y="1471" fill="#1e1e1e">day</text>
+<text x="721.69 730.12 738.55" y="1471" fill="#1e1e1e">and</text>
+<text x="755.41 763.84 772.27" y="1471" fill="#1e1e1e">the</text>
+<text x="789.13 797.56 805.99 814.42 822.85" y="1471" fill="#1e1e1e">week,</text>
+<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="1471" fill="#1e1e1e">against</text>
+<text x="907.15 915.58 924.01" y="1471" fill="#1e1e1e">its</text>
+<text x="940.87 949.30 957.73 966.16 974.59 983.02 991.45" y="1471" fill="#1e1e1e">ceiling</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1492" fill="#0e7490">verify</text>
+<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1492" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51" y="1492" fill="#1e1e1e">Check</text>
+<text x="519.37 527.80 536.23" y="1492" fill="#1e1e1e">the</text>
+<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1492" fill="#1e1e1e">fleet&#39;s</text>
+<text x="620.53 628.96 637.39 645.82 654.25 662.68" y="1492" fill="#1e1e1e">ledger</text>
+<text x="679.54 687.97" y="1492" fill="#1e1e1e">as</text>
 <text x="704.83 713.26 721.69" y="1492" fill="#1e1e1e">the</text>
-<text x="738.55 746.98 755.41 763.84 772.27 780.70 789.13" y="1492" fill="#1e1e1e">roster:</text>
-<text x="805.99 814.42 822.85" y="1492" fill="#1e1e1e">the</text>
-<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="1492" fill="#1e1e1e">plugin,</text>
-<text x="907.15 915.58 924.01 932.44 940.87 949.30 957.73 966.16 974.59 983.02 991.45 999.88" y="1492" fill="#1e1e1e">persistence,</text>
-<text x="1016.74 1025.17 1033.60" y="1492" fill="#1e1e1e">and</text>
-<text x="1050.46 1058.89 1067.32" y="1492" fill="#1e1e1e">the</text>
-<text x="1084.18 1092.61 1101.04 1109.47 1117.90 1126.33 1134.76" y="1492" fill="#1e1e1e">clones,</text>
-<text x="1151.62 1160.05 1168.48 1176.91 1185.34" y="1492" fill="#1e1e1e">trust</text>
-<text x="1202.20 1210.63 1219.06" y="1492" fill="#1e1e1e">and</text>
-<text x="1235.92 1244.35 1252.78 1261.21 1269.64 1278.07 1286.50 1294.93 1303.36" y="1492" fill="#1e1e1e">worktrees</text>
-<text x="1320.22 1328.65" y="1492" fill="#1e1e1e">to</text>
-<text x="1345.51 1353.94 1362.37 1370.80" y="1492" fill="#1e1e1e">type</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="1513" fill="#0e7490">usage</text>
-<text x="106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74" y="1513" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1513" fill="#1e1e1e">Tokens</text>
-<text x="527.80 536.23 544.66" y="1513" fill="#1e1e1e">per</text>
-<text x="561.52 569.95 578.38 586.81 595.24" y="1513" fill="#1e1e1e">agent</text>
-<text x="612.10 620.53 628.96 637.39" y="1513" fill="#1e1e1e">over</text>
-<text x="654.25 662.68 671.11" y="1513" fill="#1e1e1e">the</text>
-<text x="687.97 696.40 704.83" y="1513" fill="#1e1e1e">day</text>
-<text x="721.69 730.12 738.55" y="1513" fill="#1e1e1e">and</text>
-<text x="755.41 763.84 772.27" y="1513" fill="#1e1e1e">the</text>
-<text x="789.13 797.56 805.99 814.42 822.85" y="1513" fill="#1e1e1e">week,</text>
-<text x="839.71 848.14 856.57 865.00 873.43 881.86 890.29" y="1513" fill="#1e1e1e">against</text>
-<text x="907.15 915.58 924.01" y="1513" fill="#1e1e1e">its</text>
-<text x="940.87 949.30 957.73 966.16 974.59 983.02 991.45" y="1513" fill="#1e1e1e">ceiling</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1534" fill="#0e7490">verify</text>
-<text x="114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17" y="1534" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51" y="1534" fill="#1e1e1e">Check</text>
-<text x="519.37 527.80 536.23" y="1534" fill="#1e1e1e">the</text>
-<text x="553.09 561.52 569.95 578.38 586.81 595.24 603.67" y="1534" fill="#1e1e1e">fleet&#39;s</text>
-<text x="620.53 628.96 637.39 645.82 654.25 662.68" y="1534" fill="#1e1e1e">ledger</text>
-<text x="679.54 687.97" y="1534" fill="#1e1e1e">as</text>
-<text x="704.83 713.26 721.69" y="1534" fill="#1e1e1e">the</text>
-<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="1534" fill="#1e1e1e">Engine</text>
-<text x="797.56 805.99 814.42 822.85 831.28" y="1534" fill="#1e1e1e">keeps</text>
-<text x="848.14 856.57" y="1534" fill="#1e1e1e">it</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1555" fill="#0e7490">version</text>
-<text x="123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1555" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1555" fill="#1e1e1e">Report</text>
-<text x="527.80 536.23 544.66 553.09" y="1555" fill="#1e1e1e">this</text>
-<text x="569.95 578.38 586.81 595.24 603.67" y="1555" fill="#1e1e1e">build</text>
-<text x="55.72 64.15 72.58 81.01" y="1576" fill="#0e7490">wait</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1576" fill="#0e7490">&lt;owner/repo&gt;</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20" y="1576" fill="#0e7490">&lt;run-id|tag|branch&gt;</text>
-<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="1576" fill="#6b7078">[--flags]</text>
-<text x="468.79 477.22" y="1576" fill="#1e1e1e">Be</text>
-<text x="494.08 502.51 510.94 519.37" y="1576" fill="#1e1e1e">told</text>
-<text x="536.23 544.66 553.09 561.52" y="1576" fill="#1e1e1e">once</text>
-<text x="578.38 586.81 595.24 603.67" y="1576" fill="#1e1e1e">when</text>
-<text x="620.53" y="1576" fill="#1e1e1e">a</text>
-<text x="637.39 645.82" y="1576" fill="#1e1e1e">CI</text>
-<text x="662.68 671.11 679.54" y="1576" fill="#1e1e1e">run</text>
-<text x="696.40 704.83 713.26 721.69" y="1576" fill="#1e1e1e">ends</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="1618" fill="#0e7490" font-weight="700">FLAGS</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1660" fill="#15803d">--file</text>
-<text x="468.79 477.22 485.65" y="1660" fill="#1e1e1e">The</text>
-<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52 569.95" y="1660" fill="#1e1e1e">formation</text>
-<text x="586.81 595.24 603.67 612.10" y="1660" fill="#1e1e1e">file</text>
-<text x="628.96 637.39 645.82 654.25 662.68" y="1660" fill="#1e1e1e">(env:</text>
-<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1660" fill="#1e1e1e">SKEIN_FILE)</text>
-<text x="780.70 789.13 797.56 805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00 873.43" y="1660" fill="#6b7078">(skein.toml)</text>
-<text x="55.72 64.15" y="1681" fill="#15803d">-h</text>
-<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="1681" fill="#15803d">--help</text>
-<text x="468.79 477.22 485.65 494.08" y="1681" fill="#1e1e1e">Help</text>
-<text x="510.94 519.37 527.80" y="1681" fill="#1e1e1e">for</text>
-<text x="544.66 553.09 561.52 569.95 578.38" y="1681" fill="#1e1e1e">skein</text>
-<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16" y="1702" fill="#15803d">--project</text>
-<text x="468.79" y="1702" fill="#1e1e1e">A</text>
-<text x="485.65 494.08 502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="1702" fill="#1e1e1e">registered</text>
-<text x="578.38 586.81 595.24 603.67 612.10 620.53 628.96 637.39" y="1702" fill="#1e1e1e">project,</text>
-<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1702" fill="#1e1e1e">wherever</text>
-<text x="730.12 738.55 746.98 755.41" y="1702" fill="#1e1e1e">this</text>
-<text x="772.27 780.70 789.13 797.56" y="1702" fill="#1e1e1e">runs</text>
-<text x="814.42 822.85 831.28 839.71 848.14" y="1702" fill="#1e1e1e">(env:</text>
-<text x="865.00 873.43 881.86 890.29 898.72 907.15 915.58 924.01 932.44 940.87 949.30 957.73 966.16 974.59" y="1702" fill="#1e1e1e">SKEIN_PROJECT)</text>
+<text x="738.55 746.98 755.41 763.84 772.27 780.70" y="1492" fill="#1e1e1e">Engine</text>
+<text x="797.56 805.99 814.42 822.85 831.28" y="1492" fill="#1e1e1e">keeps</text>
+<text x="848.14 856.57" y="1492" fill="#1e1e1e">it</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30" y="1513" fill="#0e7490">version</text>
+<text x="123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1513" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22 485.65 494.08 502.51 510.94" y="1513" fill="#1e1e1e">Report</text>
+<text x="527.80 536.23 544.66 553.09" y="1513" fill="#1e1e1e">this</text>
+<text x="569.95 578.38 586.81 595.24 603.67" y="1513" fill="#1e1e1e">build</text>
+<text x="55.72 64.15 72.58 81.01" y="1534" fill="#0e7490">wait</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31 173.74 182.17 190.60" y="1534" fill="#0e7490">&lt;owner/repo&gt;</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20" y="1534" fill="#0e7490">&lt;run-id|tag|branch&gt;</text>
+<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="1534" fill="#6b7078">[--flags]</text>
+<text x="468.79 477.22" y="1534" fill="#1e1e1e">Be</text>
+<text x="494.08 502.51 510.94 519.37" y="1534" fill="#1e1e1e">told</text>
+<text x="536.23 544.66 553.09 561.52" y="1534" fill="#1e1e1e">once</text>
+<text x="578.38 586.81 595.24 603.67" y="1534" fill="#1e1e1e">when</text>
+<text x="620.53" y="1534" fill="#1e1e1e">a</text>
+<text x="637.39 645.82" y="1534" fill="#1e1e1e">CI</text>
+<text x="662.68 671.11 679.54" y="1534" fill="#1e1e1e">run</text>
+<text x="696.40 704.83 713.26 721.69" y="1534" fill="#1e1e1e">ends</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="1576" fill="#0e7490" font-weight="700">FLAGS</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87" y="1618" fill="#15803d">--file</text>
+<text x="468.79 477.22 485.65" y="1618" fill="#1e1e1e">The</text>
+<text x="502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52 569.95" y="1618" fill="#1e1e1e">formation</text>
+<text x="586.81 595.24 603.67 612.10" y="1618" fill="#1e1e1e">file</text>
+<text x="628.96 637.39 645.82 654.25 662.68" y="1618" fill="#1e1e1e">(env:</text>
+<text x="679.54 687.97 696.40 704.83 713.26 721.69 730.12 738.55 746.98 755.41 763.84" y="1618" fill="#1e1e1e">SKEIN_FILE)</text>
+<text x="780.70 789.13 797.56 805.99 814.42 822.85 831.28 839.71 848.14 856.57 865.00 873.43" y="1618" fill="#6b7078">(skein.toml)</text>
+<text x="55.72 64.15" y="1639" fill="#15803d">-h</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="1639" fill="#15803d">--help</text>
+<text x="468.79 477.22 485.65 494.08" y="1639" fill="#1e1e1e">Help</text>
+<text x="510.94 519.37 527.80" y="1639" fill="#1e1e1e">for</text>
+<text x="544.66 553.09 561.52 569.95 578.38" y="1639" fill="#1e1e1e">skein</text>
+<text x="55.72 64.15 72.58 81.01 89.44 97.87 106.30 114.73 123.16" y="1660" fill="#15803d">--project</text>
+<text x="468.79" y="1660" fill="#1e1e1e">A</text>
+<text x="485.65 494.08 502.51 510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="1660" fill="#1e1e1e">registered</text>
+<text x="578.38 586.81 595.24 603.67 612.10 620.53 628.96 637.39" y="1660" fill="#1e1e1e">project,</text>
+<text x="654.25 662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="1660" fill="#1e1e1e">wherever</text>
+<text x="730.12 738.55 746.98 755.41" y="1660" fill="#1e1e1e">this</text>
+<text x="772.27 780.70 789.13 797.56" y="1660" fill="#1e1e1e">runs</text>
+<text x="814.42 822.85 831.28 839.71 848.14" y="1660" fill="#1e1e1e">(env:</text>
+<text x="865.00 873.43 881.86 890.29 898.72 907.15 915.58 924.01 932.44 940.87 949.30 957.73 966.16 974.59" y="1660" fill="#1e1e1e">SKEIN_PROJECT)</text>
 </svg>

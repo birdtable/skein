@@ -3,7 +3,7 @@ package hooks
 // A wake (D7, #952): when one watched file changes, Wake asks every
 // watcher what it has for the session, not only the changed file's. In the
 // live trial the runtime fired no FileChanged for the stand-down request of a
-// session ten minutes old while the inbox beside it fired (B-117), so a
+// session ten minutes old while the inbox beside it fired, so a
 // stand-down also posts to the inbox, and the inbox's wake carries the
 // request too. Each watcher tells once. The wake is a Reply, its text and
 // exit 2; the edge writes it, and only then acks what was read: a
@@ -72,7 +72,7 @@ func (w Woken) Ack(e Env) {
 // Inbox is the Watcher for skein's notes to an agent. It reads the notes
 // held and takes them only in Ack, once the hook has written its wake.
 type Inbox struct {
-	// Dirs is skein's folders, which hold the inbox (#3455).
+	// Dirs is skein's folders, which hold the inbox.
 	Dirs paths.Dirs
 	mark int
 }
@@ -118,7 +118,7 @@ func (i *Inbox) Ack(e Env) error { return box.TakeTo(i.Dirs, e.Project, e.Agent,
 // the watcher's Path). Told records each telling, nil nothing.
 type StandDown struct {
 	// Dirs is skein's folders, whose state folder holds the request: the
-	// run's (#3455).
+	// run's.
 	Dirs paths.Dirs
 	Says spec.StandDownSayer
 	Told func(spec.Event, map[string]any)

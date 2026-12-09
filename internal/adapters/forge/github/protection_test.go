@@ -32,7 +32,7 @@ func fakeGh(t *testing.T, fixture string) {
 	t.Setenv("SKEIN_FAKE_GH_STATE", state)
 }
 
-// #1946: a branch's protection is read through gh api: the approving
+// A branch's protection is read through gh api: the approving
 // reviews and the status checks a merge needs. A rule the protection does
 // not name is unread, never 0 or none; a protection gh cannot read is
 // unread with gh's own words.
@@ -76,7 +76,7 @@ func TestProtection(t *testing.T) {
 	}
 }
 
-// #1946: a pull request's reviews are read through gh api, oldest first,
+// A pull request's reviews are read through gh api, oldest first,
 // each its author and state; a pull request gh cannot read is an error,
 // never no reviews.
 //

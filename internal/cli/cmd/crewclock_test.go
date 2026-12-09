@@ -7,7 +7,7 @@ import (
 )
 
 // A crew reads its time from the func its command was handed when the crew is
-// opened (#3534). The guards, every plan, a folder's decision, the watch and a
+// opened. The guards, every plan, a folder's decision, the watch and a
 // park read fl.now, so a test that swaps fleetNow reaches each of them
 // through here. TestGoldenJSONForms's documents carry no time, so it goes green
 // whatever clock reaches them: this is the check that the swap still reaches them.

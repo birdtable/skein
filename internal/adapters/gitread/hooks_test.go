@@ -66,7 +66,7 @@ func kinds(fs []HookFinding) string {
 // of a binary and not for the code, and an agent reaches for --no-verify. With
 // the program on the PATH there is nothing to say. The port reads a PATH
 // that is "" as skein's own, which a session whose roster sets none
-// inherits (#1792).
+// inherits.
 //
 // What it costs when this fails: package-engineer commits with --no-verify
 // three times and nothing told it or its lead why.

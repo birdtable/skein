@@ -70,7 +70,7 @@ func (t *Tree) runtimeBlock(into layer, m map[string]any, lv Level, s *source, o
 				errs = append(errs, fmt.Errorf("%s:%d: %s", s.show, line, msg))
 				continue
 			}
-			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg}) // read past (#1780)
+			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg}) // read past
 		}
 		l, more := t.settings(block, lv, s, prefix, owner, others...)
 		errs = append(errs, more...)

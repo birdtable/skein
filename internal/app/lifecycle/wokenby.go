@@ -13,7 +13,7 @@ import (
 // may, and so does any sender where the list is unset or the roster does not
 // read (R9: the check fails open). A note to a target that runs is a
 // message, no wake: running says whether it does, and is asked only of a
-// sender the list refuses, as it reads the launcher (FAULT #1902).
+// sender the list refuses, as it reads the launcher (FAULT).
 func WokenByRefusal(src []byte, show, from, target string, running func() bool) string {
 	if from == formation.Operator {
 		return ""

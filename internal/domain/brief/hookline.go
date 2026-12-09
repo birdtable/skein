@@ -1,6 +1,6 @@
 package brief
 
-// The hooks line (D25, #1796): what the agent's repo's git hooks need that
+// The hooks line (D25): what the agent's repo's git hooks need that
 // its PATH lacks, as the caller read it, so the agent tells its lead rather
 // than committing past the hook.
 

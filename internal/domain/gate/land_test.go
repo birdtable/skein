@@ -34,7 +34,7 @@ func TestPushesAreTheRefspecsOfAGitPush(t *testing.T) {
 
 // TestPushRemoteIsTheFirstWordThatIsNoOption: a push's remote is its first
 // word past the options and their values, "" for a push naming none and
-// for words that are no push read (#2001, which digests a push by it).
+// for words that are no push read (which digests a push by it).
 //
 // What it costs when this fails: a push to another remote is read as the
 // same action, or an option's value as the remote.

@@ -15,7 +15,7 @@ func configFile(t *testing.T, name string) string {
 	return string(b)
 }
 
-// #2767: Config classes a change to a configuration table's JSON Schema,
+// Config classes a change to a configuration table's JSON Schema,
 // keys' classes included. A property's class is its x-skein-class: one that
 // changes, to any other, is breaking; a property removed is breaking unless
 // a new one carries x-skein-alias-of its name or the old one stays; a new

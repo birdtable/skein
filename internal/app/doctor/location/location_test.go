@@ -66,7 +66,7 @@ func tree(t *testing.T) (protected []Protected, clean, grown string) {
 // A worktree holding a symlink to the skein folder is listed with the path
 // and the fix, the path named under the worktree as given though its folder
 // sits under a link (macOS's temp folders do); a clean worktree is not
-// (11.5, #1831).
+// (11.5).
 func TestAGrownWorktreeIsListedAndACleanOneIsNot(t *testing.T) {
 	t.Parallel()
 	protected, clean, grown := tree(t)

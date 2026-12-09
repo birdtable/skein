@@ -48,7 +48,7 @@ func headCheckRun(t *testing.T, p plant) (string, int) {
 	return p.run(t, nil, "head-check", "BASE=main", "AGENT=seat", "PR=#1", "HEAD_REPO=./internal/repo", "LOAD=1000")
 }
 
-// Test 12 (#3836): the head check runs a head's tiers the push leaves out,
+// Test 12: the head check runs a head's tiers the push leaves out,
 // past a red, and prints one line: green, the tree and each tier's seconds,
 // shaped as E2E's verdict line; red, each red tier by name and no tree, so a
 // red head is never read as checked. A head without main's newest commit is

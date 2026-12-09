@@ -19,7 +19,7 @@ import (
 //
 // What it costs when this fails: the guard holds no map, a model's own
 // weekly window is never weighed in a live run, and a start goes ahead on an
-// account whose model's week is spent (FAULT #2065).
+// account whose model's week is spent.
 func TestTheFleetsAccountGuardHoldsTheScopedMap(t *testing.T) {
 	t.Parallel()
 	m, err := machine.ParseConfig("machine.toml", []byte("[accounts.scoped]\nopus = \"Fable\"\n"))

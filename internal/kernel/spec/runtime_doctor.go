@@ -1,7 +1,7 @@
 package spec
 
 // What fleet's commands and doctor ask of a runtime beyond its session list
-// (#3158): a runtime of their own, and what a home's settings say, so cli/cmd
+//: a runtime of their own, and what a home's settings say, so cli/cmd
 // imports no runtime (P12).
 
 import "context"

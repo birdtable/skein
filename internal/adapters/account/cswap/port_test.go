@@ -193,7 +193,7 @@ func useOf(q spec.Quota) spec.AccountUse {
 	return u
 }
 
-// #2063: what the guard weighs comes through the port as the old reader
+// What the guard weighs comes through the port as the old reader
 // handed it: each window of a home's account with its reset, when it was
 // read, the accounts a switched home's start could move to, a pinned home
 // with none, and the home cswap does not manage as ErrUnmanaged, never

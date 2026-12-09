@@ -49,7 +49,7 @@ builder = { kind = "builder", start = "on-demand", reports_to = "hub", repo = "m
 	}
 }
 
-// #1629: send writes the dispatch's ticket on its ledger line, the one
+// send writes the dispatch's ticket on its ledger line, the one
 // --ticket names when the text names none, as owner/repo#N: the index takes
 // that line's ticket as the work item of the session the note goes to. A note
 // with no ticket, by flag or by url, writes none, even to an agent whose last

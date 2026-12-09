@@ -19,7 +19,7 @@ func started(t *testing.T, d paths.Dirs, name, model, hash string) config.Effect
 	return e
 }
 
-// TestPlanShowsARunningAgentsChangedKey is #1766's package gate (G-536): a
+// TestPlanShowsARunningAgentsChangedKey is the package gate of the changed-key line: a
 // running agent whose model changed in the roster since its start is one
 // line, its old and new value and that it applies at its next start, and
 // the plan differs; an unchanged running agent, a stopped one whose model

@@ -1,4 +1,4 @@
-// Package golive is the one-way link check (#3576): a
+// Package golive is the one-way link check: a
 // signed-out reader of a public issue must not see the name of a private repository that
 // mentions it. It reads the issue's page and its timeline with no token and no cookie, so what
 // it gets is what a stranger gets. It runs by hand on a person's machine, never in CI: the

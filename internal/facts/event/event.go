@@ -54,7 +54,7 @@ const (
 	Native           = spec.SpoolNative
 	// ForgeCall is a call an agent made of the forge's program through
 	// skein's shim, src SrcForge, its data the API it reached and whether
-	// it wrote (#3586).
+	// it wrote.
 	ForgeCall = spec.SpoolForgeCall
 )
 

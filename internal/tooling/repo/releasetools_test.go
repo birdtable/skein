@@ -96,7 +96,7 @@ func published(b []byte) map[string]string {
 	return sums
 }
 
-// #2738: each release tool tools.yaml pins, which hatch tools fetch places in .tools/bin and runs
+// Each release tool tools.yaml pins, which hatch tools fetch places in .tools/bin and runs
 // from there, never from PATH, is pinned for every platform the fleet runs: a url on the
 // publisher's own release of the row's version, the archive's sha256, the program's name in it
 // and the program's sha256. Each archive's sha256 is the one the publisher's checksum file of

@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// G-016: a start gives Superset the whole session as the --command of the
+// A start gives Superset the whole session as the --command of the
 // terminal it creates, and that line holds the runtime's settings flag, its
 // plugin dir and every SKEIN_ variable of the command, with the
 // environment's skein folders. The preset passes none of these, so a start

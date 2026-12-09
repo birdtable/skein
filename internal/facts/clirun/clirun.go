@@ -8,11 +8,18 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io/fs"
 	"maps"
+	"os"
+	"path/filepath"
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/facts/event"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -32,6 +39,11 @@ const (
 	// sendWait is how long one send may take: a run waits on its record
 	// this long at most, twice.
 	sendWait = time.Second
+	// keptFolder is where, under skein's state folder, a record the Engine
+	// did not take at the run's end waits for the next run that finds the
+	// Engine up, and keptMost how many of those one run sends.
+	keptFolder = "run-records-unsent"
+	keptMost   = 20
 )
 
 // Wire makes the events to takes under a state folder the build's run
@@ -41,16 +53,19 @@ func Wire(to func(state string) spec.MachineEvents) func() {
 		if state == "" {
 			return nil, errors.New("skein's state folder is not known")
 		}
-		return records{to(state)}, nil
+		return records{to: to(state), state: state}, nil
 	})
 }
 
-type records struct{ to spec.MachineEvents }
+type records struct {
+	to    spec.MachineEvents
+	state string
+}
 
 // Begin implements spec.RunRecords. It never fails: a start that was not
 // taken is sent again at the end.
 func (r records) Begin(argv []string) (spec.RunRecord, error) {
-	one := &run{to: r.to, id: event.NewID(time.Now()), set: map[string]any{}}
+	one := &run{to: r.to, state: r.state, stop: stopsEngine(argv), id: event.NewID(time.Now()), set: map[string]any{}}
 	one.now(Started, map[string]any{"argv": argv})
 	return one, nil
 }
@@ -60,6 +75,8 @@ func (r records) Begin(argv []string) (spec.RunRecord, error) {
 // to, the rest waits for Finish.
 type run struct {
 	to     spec.MachineEvents
+	state  string
+	stop   bool
 	id     string
 	set    map[string]any
 	held   []spec.SpoolEvent
@@ -72,12 +89,86 @@ func (r *run) Change(line string) { r.now(Changed, map[string]any{"line": line})
 // Set implements spec.RunRecord.
 func (r *run) Set(field string, v any) { r.set[field] = v }
 
-// Finish implements spec.RunRecord, and is why the record is not whole.
+// Finish implements spec.RunRecord. What the Engine does not take is kept in
+// the state folder for the next run that finds the Engine up. A run that
+// stopped the Engine itself has nothing to say of it: its Engine is gone by
+// the end. Any other run is told its record is behind, and why, and a record
+// that could not be kept either gives that error. A send that is taken sends
+// the records kept before.
 func (r *run) Finish(code int, outcome, summary string) error {
 	data := map[string]any{"exit": code, "word": outcome, "what": summary}
 	maps.Copy(data, r.set)
 	r.hold(Ended, data)
-	return r.send()
+	err := r.send()
+	if err != nil {
+		if r.state == "" {
+			return err
+		}
+		if kept := r.keep(); kept != nil {
+			return errors.Join(err, kept)
+		}
+		if r.stop {
+			return nil
+		}
+		return fmt.Errorf("the Engine did not take it, so it is kept and the next run with the Engine up sends it: %w", err)
+	}
+	r.sendKept()
+	return nil
+}
+
+// stopsEngine is whether argv is `skein engine stop`, flags aside.
+func stopsEngine(argv []string) bool {
+	var words []string
+	for _, a := range argv[min(1, len(argv)):] {
+		if !strings.HasPrefix(a, "-") {
+			words = append(words, a)
+		}
+	}
+	return len(words) >= 2 && words[0] == names.Engine && words[1] == names.Stop
+}
+
+// keep writes what is held under the state folder, one file a run.
+func (r *run) keep() error {
+	dir := filepath.Join(r.state, keptFolder)
+	if err := os.MkdirAll(dir, 0o700); err != nil {
+		return err
+	}
+	b, err := json.Marshal(r.held)
+	if err != nil {
+		return err
+	}
+	return write.File(filepath.Join(dir, r.id+".json"), b, write.Mode(0o600), write.NoSync())
+}
+
+// sendKept gives the Engine the records kept by runs that found it down, up
+// to keptMost, and removes each one taken. One that can't be read or sent
+// stays for the next run.
+func (r *run) sendKept() {
+	dir := filepath.Join(r.state, keptFolder)
+	files, err := os.ReadDir(dir)
+	if err != nil {
+		return
+	}
+	for i, f := range files {
+		if i == keptMost {
+			return
+		}
+		path := filepath.Join(dir, f.Name())
+		var held []spec.SpoolEvent
+		b, err := os.ReadFile(path) //nolint:gosec // a name read from skein's own folder
+		if err != nil || json.Unmarshal(b, &held) != nil {
+			continue
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), sendWait) //nolint:forbidigo // the run's end has no context of its own, and the send has a limit
+		err = r.to.PutMachineEvents(ctx, held)
+		cancel()
+		if err != nil {
+			return
+		}
+		if err := os.Remove(path); err != nil && !errors.Is(err, fs.ErrNotExist) {
+			return
+		}
+	}
 }
 
 func (r *run) now(kind string, data map[string]any) {

@@ -1,6 +1,6 @@
 package repo
 
-// The launcher contract's page (#2375): docs/launchers.md has a section for
+// The launcher contract's page: docs/launchers.md has a section for
 // each method of spec.Launcher, read from the interface so a method added
 // later reds the page, quotes each method's own comment, gives the suite's
 // command for a package that runs it, and shows a sample handle that

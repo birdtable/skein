@@ -21,14 +21,14 @@ type Run struct {
 	Dirs paths.Dirs
 	Argv []string
 	// Out is where the host's own lines go: skein job's, beside the
-	// command's stderr (#3609)
+	// command's stderr
 	Out io.Writer
 	// Held is the slot the run holds, which says while it runs when the
 	// run last used CPU time (Held.Watch, #396); nil watches nothing.
 	Held *Held
 }
 
-// Hold runs run.Argv through host with a TMPDIR of the run's own (#3599): a
+// Hold runs run.Argv through host with a TMPDIR of the run's own: a
 // folder made for this run under the agent's scratch (its jobs folder), or
 // under the TMPDIR skein job was given where no agent is named. It is handed
 // to the command's tree as TMPDIR, and removed once host returns, which it

@@ -11,7 +11,7 @@ import (
 // TestASessionStartPutsTheShimFirstOnThePath: a SessionStart reply's Path
 // is an export in the env file Claude sources before each Bash command,
 // written once however often the session starts, so that file sourced puts
-// the folder first on the PATH, a quote in its name kept (#3586).
+// the folder first on the PATH, a quote in its name kept.
 //
 // What it costs when this fails: the shim is never on an agent's PATH, so
 // no call of the forge is counted, or a second start doubles the PATH.

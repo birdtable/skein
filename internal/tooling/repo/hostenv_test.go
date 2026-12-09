@@ -11,7 +11,7 @@ import (
 // hostFreeEnv is the environment a scratch run starts from: git's repository
 // variables out (testkit.Clean), and the switches of the run that holds this
 // test out too: a verify run's SKEIN_VERIFY changed what a scratch selector
-// chose (#214). Nor is this test binary the skein on its PATH (B-672):
+// chose. Nor is this test binary the skein on its PATH:
 // TestMain puts it there as the installed skein, and a go-task run asks a
 // skein on PATH for the machine's jobs, so a run it started ran this
 // package's tests again, as `skein job --json`.

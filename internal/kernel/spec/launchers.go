@@ -19,7 +19,7 @@ import (
 // caller's descriptors beyond its stdio, giving each record its
 // tree's id as text, which a stop from another process ends it by,
 // and returns its exit status once the tree is ended (skein job); its
-// own lines go to w (#3609).
+// own lines go to w.
 type JobHost func(ctx context.Context, w io.Writer, argv []string, record ...func(tree string) error) (int, error)
 
 // ErrNotRegistered is a name, or the job host, nothing registered.

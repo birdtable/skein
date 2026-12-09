@@ -1,7 +1,7 @@
 package github
 
 // The CI runs of a repo, read through gh api, read only: the runs made since
-// a time, and one run by its id (spec.Forge, #3591).
+// a time, and one run by its id (spec.Forge).
 
 import (
 	"context"

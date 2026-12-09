@@ -52,7 +52,7 @@ func (r fakeRuntime) CheckFloor(_ context.Context, v floor.Values) (floor.Check,
 	return floor.Compare(r.path(), render(v), got, true), nil
 }
 
-// #1858: a runtime's floor round-trips: before it is written
+// A runtime's floor round-trips: before it is written
 // the managed file is absent; Floor writes it and says where and its
 // digest; CheckFloor of the same values then reads it present, its digest
 // Floor's. A file changed in one byte, its length the same, reads as

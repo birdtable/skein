@@ -9,7 +9,7 @@ import (
 // WaitFor tries until try admits, a trigger or the floor runs it again,
 // and gives up at deadline, as now reads the time: run --wait (D28, 5). It
 // returns the last reason try gave and whether the wait expired. The floor
-// is a real timer, so a test runs it in a synctest bubble (#3534).
+// is a real timer, so a test runs it in a synctest bubble.
 func WaitFor(ctx context.Context, now func() time.Time, deadline time.Time, floor time.Duration, triggers []Trigger,
 	try func(ctx context.Context) (done bool, reason string, err error)) (string, bool, error) {
 	ch := make(chan string, 16)

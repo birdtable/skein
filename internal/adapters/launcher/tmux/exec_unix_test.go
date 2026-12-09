@@ -15,7 +15,7 @@ import (
 
 // A held job runs the command as argv and returns its own exit status, 128
 // + the signal for a killed one. The caller's open file, the slot's lock in
-// skein job, is not handed to the command as fd 3 (#3521). An fd 3 the test
+// skein job, is not handed to the command as fd 3. An fd 3 the test
 // itself inherited (an outer skein job's, or the pre-push hook's pipe) may
 // pass through, so the command compares fd 3's inode with the held file's,
 // ls -Li, and never reads it: a read of an inherited pipe waits for an EOF

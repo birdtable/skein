@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// B-718: a run's child never reaches the machine's tmux. The child is the
+// A run's child never reaches the machine's tmux. The child is the
 // built binary, no test, so tmuxexec's own guard (testing.Testing) does not
 // reach it: the confinement hands it the launcher's fake, in the case's
 // home. Here a tmux first on the child's PATH notes every call, and a plan

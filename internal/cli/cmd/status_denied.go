@@ -3,7 +3,7 @@ package cmd
 import "strconv"
 
 // details are the lines under an agent's row: the deny rules that refused
-// it today, and why its state is unknown (#3590).
+// it today, and why its state is unknown.
 func (a AgentStatus) details() []string {
 	var out []string
 	for _, d := range a.Denied {

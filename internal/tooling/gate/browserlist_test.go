@@ -25,7 +25,7 @@ func browserChecks(text string) map[string]string {
 	return got
 }
 
-// Test (#3450, carried from main's TestEachBrowserTierChecksOnlyTheBrowsersItRuns): each task
+// Test (carried from main's TestEachBrowserTierChecksOnlyTheBrowsersItRuns): each task
 // that drives a browser checks for the browsers it runs and no other. page-tests and the
 // Chromium journeys run Chromium alone and ask for it alone; smoke, parity, the screens and
 // the journeys in both engines need WebKit too and ask for both. The control plants a

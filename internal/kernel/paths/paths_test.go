@@ -27,7 +27,7 @@ func TestABindingPathTakesOnlyRosterNames(t *testing.T) {
 	if p, err := d.Scratch("acme", "hub"); err != nil || p != "/home/you/.local/state/skein/acme/agents/hub/scratch" {
 		t.Errorf("%s %v", p, err)
 	}
-	// #3455: a state folder that was not read names no path, not one under
+	// A state folder that was not read names no path, not one under
 	// the working folder
 	if p, err := (Dirs{}).Agent("acme", "hub"); !errors.Is(err, ErrNoState) {
 		t.Errorf("no state folder gave %q, %v", p, err)

@@ -16,7 +16,7 @@ import (
 )
 
 // protectedPathsBuilt is whether a tool call that writes into a protected
-// path is denied: the first slot of the guards' order (9.2), #1828.
+// path is denied: the first slot of the guards' order (9.2).
 // Nothing reads a call's target against the protected list, and the deny
 // half of TestProtectedPaths skips.
 const protectedPathsBuilt = false
@@ -93,7 +93,7 @@ func TestProtectedPaths(t *testing.T) {
 	t.Run("a write into a protected path is denied and recorded", func(t *testing.T) {
 		t.Parallel()
 		if !protectedPathsBuilt {
-			t.Skip("#1828: no guard reads a tool call's target against the protected paths")
+			t.Skip("no guard reads a tool call's target against the protected paths")
 		}
 		pp := protectedMachine(t)
 		for _, c := range protectedWrites() {

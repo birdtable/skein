@@ -22,7 +22,7 @@ func read(t *testing.T, s string, from int64, maxLine int) ([]got, int64, int) {
 	return out, next, skipped
 }
 
-// #3550: whole lines come with their offsets, a torn last line is left for
+// Whole lines come with their offsets, a torn last line is left for
 // the next read and next stays at its start.
 //
 // What it costs when this fails: a line half written when the log was read
@@ -41,7 +41,7 @@ func TestWholeLinesFromAnOffsetAndATornLastLineWaits(t *testing.T) {
 	}
 }
 
-// #3550: a line past the cap is passed over and counted, and the read goes
+// A line past the cap is passed over and counted, and the read goes
 // on past it at the right offsets.
 //
 // What it costs when this fails: one long line ends the read of the whole

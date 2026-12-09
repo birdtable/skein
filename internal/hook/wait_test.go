@@ -9,11 +9,11 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A session idle at its prompt reaches no Stop, so the Stop's block (#3486)
+// A session idle at its prompt reaches no Stop, so the Stop's block
 // never hands it a note, and FileChanged, its only other wake, rides the
 // OS's file events, which a loaded fseventsd drops. The Stop's second entry
 // waits instead, reading the watched files by size and time, and wakes the
-// session with exit 2 when a note lands, with no file event at all (#3496).
+// session with exit 2 when a note lands, with no file event at all.
 // It stops waiting, saying nothing, once a newer stop's wait takes over or
 // the session it runs under ends.
 //

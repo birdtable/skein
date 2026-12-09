@@ -15,7 +15,7 @@ import (
 )
 
 // These tests hold what testsel and tooling/repo's selection tests held before
-// B2 put the selection in the Taskfile (#3450): gta's REACHED and the policy's
+// B2 put the selection in the Taskfile: gta's REACHED and the policy's
 // PKGS, CACHEABLE and UNCACHED, read in a fixture repository of a module named
 // as skein is.
 
@@ -239,7 +239,7 @@ func TestABranchPushRunsNoTest(t *testing.T) {
 }
 
 // A path in a package's folder that is not Go selects its package, and what
-// imports it where the package builds it (#3094): a fixture its tests read
+// imports it where the package builds it: a fixture its tests read
 // under testdata, at any depth, its own tests alone; a file it embeds, in its
 // folder or below, the package and its importers. The paths are not Go, so a
 // selector that went by .go files alone would skip the tests that read them.
@@ -382,7 +382,7 @@ const showLists = `  show-lists:
       - 'echo "U:{{.UNCACHED}}"'
 `
 
-// #3082: a package that opens nothing of
+// A package that opens nothing of
 // the machine has a cached PASS that is a real one, so the tests member lets
 // Go's cache answer for it, and tests-machine runs -count=1 for the packages
 // that read the machine. Every package go list names is in one list and not

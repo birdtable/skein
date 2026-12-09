@@ -1,7 +1,7 @@
 package jobs
 
 // What skein job says of a queue's holders and waiters: the line a waiter
-// reads, and every command masked before it is held or listed (#3395).
+// reads, and every command masked before it is held or listed.
 
 import (
 	"fmt"

@@ -4,11 +4,11 @@ package tmux
 // for skein job. It is here because R8 lets only the
 // launchers host a process. The command is the agent's own, run as argv in
 // the agent's shell's folder and environment, with its stdio. The slot's
-// lock stays with skein job and is never passed down (#3521): a command
+// lock stays with skein job and is never passed down: a command
 // that outlives a killed skein job holds no slot the slot does not name.
 //
-// The command runs in a tree of its own, through go-proc's Foreground
-// (#3545): its process group, and every process descended from it
+// The command runs in a tree of its own, through go-proc's Foreground:
+// its process group, and every process descended from it
 // across groups and sessions. HoldJob returns only once that tree is
 // ended (#140): a test run's processes outlive their make, so the
 // command's exit alone does not say when the box is free. An interrupt or
@@ -29,18 +29,18 @@ import (
 
 // jobLeft is how long processes a command left behind are given to end
 // after their terminate, before they are killed: the operator's bound for
-// a held run's leftovers (#3545; the audit's recommendation, 60 s).
+// a held run's leftovers (the audit's recommendation, 60 s).
 var jobLeft = time.Minute //nolint:gochecknoglobals // test seam: a test shortens it
 
 // HoldJob runs argv with this process's stdio, folder and environment,
-// its own lines to w (skein job's, beside the command's stderr; #3609),
+// its own lines to w (skein job's, beside the command's stderr),
 // handing it no descriptor of its own beyond the stdio, forwarding an
 // interrupt, a quit, a hangup or a terminate to its tree, and returns its exit status once
 // the tree is ended, as a shell reports it (go-proc's ShellStatus): 128 +
 // the signal for one a signal ended on Unix. Each record
 // is given the tree's id as soon as the command runs: skein job writes it
 // into the slot, so jobs.Stop ends the run by that tree and never by a
-// pattern (#3545).
+// pattern.
 func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tree string) error) (int, error) {
 	if len(argv) == 0 {
 		return 0, errors.New("no command to run")

@@ -1,6 +1,6 @@
 // Package owners says who an agent of a project on this machine answers to,
 // read from the machine's registry and that project's own roster: its lead
-// and the roster its name resolves in (#3607). skein job names each slot's
+// and the roster its name resolves in. skein job names each slot's
 // holders and waiters by it, since the slots are the machine's and a holder
 // may be another project's; skein send names it when it refuses a note to
 // another project's agent. Whether a note may cross a project's boundary,

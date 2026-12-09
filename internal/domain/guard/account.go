@@ -31,7 +31,7 @@ const DefaultReserve = 95.0
 // has no other to move to, and is held when its own is at the reserve. The
 // guard asks the Accounts port (never a credential) for the account chosen
 // for the start (Start.Acct), by its home, and the accounts its starts could
-// move to; the window maths are its own (#2063).
+// move to; the window maths are its own.
 // Where no reader is declared for the start's home, the machine has no
 // switcher or the home is not one it manages, the guard does not apply and
 // passes saying so; a declared reader that cannot be read

@@ -46,7 +46,7 @@ func pushEnv(bin string, vars ...string) []string {
 	return append(append(testkit.Clean(os.Environ()), "SKEIN_BIN="+bin), vars...)
 }
 
-// Test 16 (#3450 B1, RB2): a push to main or of a v* tag runs the members marked
+// Test 16: a push to main or of a v* tag runs the members marked
 // full, and any other ref leaves them to it. hatch hook sets HATCH_HOOK_FULL to 0
 // on a branch push, and "0" is not full. A remote ref the hook cannot place under
 // refs/ is full too (golden rule 9, the old hook's
@@ -89,7 +89,7 @@ func TestAPushIsFullOnMainOrAVTagAndABranchPushElsewhere(t *testing.T) {
 	}
 }
 
-// Test 17 (#3450 B1, #195, #886): a full push of a tree skein proven names
+// Test 17: a full push of a tree skein proven names
 // skips every member, and a branch push never asks.
 //
 // What it costs when this fails: the push to main runs the whole check again on
@@ -133,7 +133,7 @@ func TestAFullPushOfAProvenTreeSkipsEveryMember(t *testing.T) {
 	}
 }
 
-// Test 18 (#3450 B1, G-620): a full push refuses a register row that still
+// Test 18: a full push refuses a register row that still
 // holds the PR_LINK placeholder, naming the row; the register's README, which
 // shows the placeholder, is not a row.
 //
@@ -154,7 +154,7 @@ func TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder(t *testing.T) {
 		t.Errorf("a row holding PR_LINK: exit %q, want 1 naming B-1.md and not the README\n%s", rc, out)
 	}
 	// Run by itself, the member's own task ends 0, and its last line says it
-	// is red and names its judge (#3459, RB3).
+	// is red and names its judge.
 	ls := strings.Split(strings.TrimSpace(out), "\n")
 	if last := ls[len(ls)-1]; !strings.Contains(last, "register-placeholder is red: exit 1") || !strings.HasSuffix(last, "task run IDS=register-placeholder judges it") {
 		t.Errorf("a red member run by itself does not end saying so, with its exit and its judge\n%s", out)
@@ -170,7 +170,7 @@ func TestAFullPushRefusesARegisterRowStillHoldingItsPlaceholder(t *testing.T) {
 	}
 }
 
-// Test 19 (#3450 B1, #3571): a pushed commit whose message names a word on
+// Test 19: a pushed commit whose message names a word on
 // R7's list is refused, naming the commit and never the word; one past the
 // base only is read. A drain's push reads the commits no origin ref holds,
 // wherever the base is.
@@ -244,7 +244,7 @@ func hookFaults(name, text string) []string {
 	return bad
 }
 
-// Test 4 (#3450 B1): each hook is one committed line that hands its tier to
+// Test 4: each hook is one committed line that hands its tier to
 // go-task under hatch hook, committed as a program.
 //
 // What it costs when this fails: a hook grows its own logic again, which no
@@ -269,7 +269,7 @@ func TestEachHookIsOneHatchLine(t *testing.T) {
 	}
 }
 
-// Test (#3450 fix 3b, e2e's red on drain 25g): a drain branch's push
+// Test (e2e's red on drain 25g): a drain branch's push
 // (refs/heads/drain-*) runs gofmt over the module, the secrets scan, the new
 // commits' messages and the merges' subjects alone, as the old hook's scripts/check-drain did with the
 // first two, since the drain's proof is its own check; a drain is where merges
@@ -314,7 +314,7 @@ func TestADrainPushRunsOnlyGofmtAndTheSecretsScan(t *testing.T) {
 	}
 }
 
-// Test (#3450 fix 3b, the hub's addition): the path that broke, end to end. A
+// Test (the hub's addition): the path that broke, end to end. A
 // push of a refs/heads/drain-* ref through the clone's own hooks/pre-push, the
 // pinned hatch and go-task, reaches the drain tier alone; a branch ref reaches
 // the branch tier. The plant's route stands in tasks that say which tier ran;

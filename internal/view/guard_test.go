@@ -104,9 +104,10 @@ func ask(h http.Handler, host, fwd string) *httptest.ResponseRecorder {
 // values the page has always had: the page's and the API's alike.
 func TestEveryAnswerCarriesTheHeaders(t *testing.T) {
 	h := Guard{}.Wrap(web.Handler(fstest.MapFS{
-		"index.html":   {Data: []byte(`<title>skein view</title>`)},
-		"project.html": {Data: []byte(`<title>skein view</title>`)},
-		"skein.svg":    {Data: []byte("<svg/>")},
+		"index.html":     {Data: []byte(`<title>skein view</title>`)},
+		"project.html":   {Data: []byte(`<title>skein view</title>`)},
+		"skein.svg":      {Data: []byte("<svg/>")},
+		"favicon-32.png": {Data: []byte("\x89PNG")},
 	}))
 	want := map[string]string{
 		"Content-Security-Policy": web.CSP,
@@ -114,7 +115,7 @@ func TestEveryAnswerCarriesTheHeaders(t *testing.T) {
 		"Referrer-Policy":         "no-referrer",
 		"X-Frame-Options":         "SAMEORIGIN",
 	}
-	for _, path := range []string{"/", "/p/acme/", "/skein.svg", "/nothing-here", api.RouteProjects} {
+	for _, path := range []string{"/", "/p/acme/", "/skein.svg", "/favicon-32.png", "/nothing-here", api.RouteProjects} {
 		rec := httptest.NewRecorder()
 		h.ServeHTTP(rec, local(httptest.NewRequest(http.MethodGet, path, nil)))
 		for k, v := range want {
@@ -184,7 +185,7 @@ func TestTheViewHoldsItsLimits(t *testing.T) {
 		t.Error("no Retry-After")
 	}
 	// The page and its files are not held back by it: they read nothing, and a refused
-	// document is a page with nothing in it (#4706). An unknown route under /api/ is
+	// document is a page with nothing in it. An unknown route under /api/ is
 	// still an answer.
 	for _, path := range []string{"/", "/p/acme/", "/_astro/page.js"} {
 		rec = httptest.NewRecorder()

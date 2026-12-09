@@ -15,8 +15,7 @@ import (
 // the dangerous failure. A misspelt key outside it (model here) is a
 // warning, and check goes on. Both name the key they likely meant. Each
 // roster in testdata is checked beside its control, the same file with the
-// key spelt right, which check passes, so the refusal is the typo's alone
-// (#1780).
+// key spelt right, which check passes, so the refusal is the typo's alone.
 //
 // What it costs when this fails: a typo in deny starts an agent with its
 // denies off, or a typo in model stops a start as hard as one in deny.

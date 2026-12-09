@@ -1,5 +1,5 @@
 // Package gatefile reads skein's gate files, gate/members.yaml and
-// gate/budgets.yaml (#3450): a format line, one list key, and one row a line,
+// gate/budgets.yaml: a format line, one list key, and one row a line,
 // each row a YAML flow mapping, as a members file is written. That is
 // the whole of the shape, and a file outside it is refused with its line, so
 // the files stay one line per member and one line per budget, readable by a

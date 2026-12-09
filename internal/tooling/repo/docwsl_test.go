@@ -1,6 +1,6 @@
 package repo
 
-// The WSL note (#2742): docs/wsl.md exists, the README's install section
+// The WSL note: docs/wsl.md exists, the README's install section
 // links it, and every skein command it shows is in the command tree.
 
 import (

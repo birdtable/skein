@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
 
-// #855 (G-503): tmux runs the Launcher's contract suite, through the
+// #855: tmux runs the Launcher's contract suite, through the
 // stand-in SKEIN_TMUX names: (internal/tooling/standin).
 // person made by hand is the one skein did not start.
 //

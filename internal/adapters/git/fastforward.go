@@ -15,8 +15,8 @@ import (
 // own changed (operator, 29 Oct, option A, #657). The caller has read the
 // clone clean and behind, and its config free of programs a checkout would
 // run, just before (gitread.LagOf, and gitread.RefuseCheckoutConfig over
-// gitrun.Programs, #3518; a worktree add asks the same through Writer.Refuse),
-// and only the roster's clone is given (B-665). It never runs while another git
+// gitrun.Programs; a worktree add asks the same through Writer.Refuse),
+// and only the roster's clone is given. It never runs while another git
 // holds lock, the clone's index.lock: it tries once, and a lock that is
 // there, or that a merge meets, is workspace.ErrLocked, left as it is for
 // a later round to try again. It never removes the lock, and never waits

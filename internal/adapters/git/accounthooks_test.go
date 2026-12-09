@@ -33,7 +33,7 @@ func accountHooks(t *testing.T) (mark string) {
 	return mark
 }
 
-// #3541's regression on v0.2.3: an account whose global config names a
+// The regression on v0.2.3: an account whose global config names a
 // config hook, on any event, had every worktree add and fast-forward refused
 // by gitrun ("the configuration names a hook"). These writes need nothing of
 // the account's config, so they read none of it: the add and the merge run,

@@ -24,7 +24,7 @@ type (
 )
 
 // ReadTable reads the table through go-proc, in one sample and by no
-// program run (#3544).
+// program run.
 func ReadTable() (Table, error) {
 	procs, err := goproc.Table()
 	if err != nil {

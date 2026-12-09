@@ -9,7 +9,7 @@ import (
 // tools copies each program the Taskfile names, as go tool -n names it in
 // the shared build cache, into dir under its own name. Other checkouts' builds
 // write that cache, and an exec of a file another process holds open for
-// writing fails "text file busy" on Linux (#3816), so the members run these
+// writing fails "text file busy" on Linux, so the members run these
 // copies instead. A copy already the same is left alone; any other is written
 // beside and renamed over, so a run executing the old one keeps it and none
 // ever executes a file half written.

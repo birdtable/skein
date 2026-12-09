@@ -1,6 +1,6 @@
 package gitread
 
-// A worktree's status through gitrun (A-01, #3517). git status runs the
+// A worktree's status through gitrun. git status runs the
 // clean filter, or the process filter, of any driver an attribute names, and
 // the driver's name is the repository's to choose, so no -c of skein's pins
 // it away: a filter defined in the worktree's or the clone's own

@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// #3547 (A-35): a switcher's file that is a pipe is refused at once, never
+// A switcher's file that is a pipe is refused at once, never
 // waited on.
 //
 // What it costs when this fails: a pipe in the switcher's folder stops every

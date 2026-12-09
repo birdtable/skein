@@ -2,8 +2,8 @@
 // (R8): whether an issue or a pull request is open and the milestone it is
 // on, a repo's default branch, its CI and its run logs. Its one write is a
 // run log's line, a contents PUT to the default branch inside the roster's
-// runs folder (runlog.go, #4694). Every gh it runs goes through gh, by
-// go-proc's proc.Run (A-16): run's reads, and putContents's one write. It
+// runs folder (runlog.go). Every gh it runs goes through gh, by
+// go-proc's proc.Run: run's reads, and putContents's one write. It
 // is one of the places R8 lets run a program.
 package github
 
@@ -60,7 +60,7 @@ type cached struct {
 
 // Reader is spec.Forge, and tickets.Tickets, over gh. StateDir is skein's
 // state folder, where the tickets' shared cache lives; "" keeps no file, as
-// a test's Reader{} does, so a test never writes the machine's (#3455).
+// a test's Reader{} does, so a test never writes the machine's.
 type Reader struct {
 	StateDir string
 }
@@ -125,7 +125,7 @@ func readOnly(args []string) string {
 
 // ghTimeout is how long one gh read may take, and ghMaxOutput how much of
 // either stream it may write: past either, go-proc ends gh with every child
-// it started (A-16).
+// it started.
 //
 // ghTimeout stays a variable: a test shortens it, and only gh may start
 // gh (TestTheForgeOnlyReads), so it is not run's argument.
@@ -194,7 +194,7 @@ func gh(ctx context.Context, verb, what string, stdin []byte, args []string) ([]
 // graphqlRead is what is wrong with args as a GraphQL read, "" for one:
 // exactly gh api graphql -f query=<a query>, which is a POST that reads.
 // Any other flag, or a mutation or a subscription anywhere in its text, is
-// refused (R8, #4013).
+// refused (R8).
 func graphqlRead(args []string) string {
 	q, ok := strings.CutPrefix(strings.Join(args[2:], " "), "-f query=")
 	low := strings.ToLower(q)

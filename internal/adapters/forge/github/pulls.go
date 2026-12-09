@@ -1,7 +1,7 @@
 package github
 
 // A repo's open pull requests and the CI runs on each one's head, read
-// through one gh api graphql query a page, read only (spec.Forge, #4209).
+// through one gh api graphql query a page, read only (spec.Forge).
 
 import (
 	"context"

@@ -16,7 +16,7 @@ var (
 )
 
 // init registers sources, checkpoints, claims and source_precedence, as
-// registry.go asks of each table's file (#1502). Their column names repeat
+// registry.go asks of each table's file. Their column names repeat
 // because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values

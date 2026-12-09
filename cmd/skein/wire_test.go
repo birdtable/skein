@@ -46,25 +46,25 @@ var unwrapped = map[string]string{
 	"wire_engineclient.go: engineclient.HookAt":     "the hook's question to the engine: an edge event is a file the hook would write for a question whose answer the engine records",
 	"wire_engineclient.go: engineclient.TracesAt":   "reads the files the engine left in skein's state folder; it calls nothing outside skein",
 	"wire_shim.go: shim.Program":                    "the name the shim's link has on an agent's PATH, a constant that calls nothing",
-	"wire_shim.go: shim.CLI":                        "the forge program's shim (#3586): it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
-	"wire_gitread.go: gitread.RefuseCheckoutConfig": "git.Writer's check of the main clone before a worktree add (#3518), inside the write edges.WrapGitWrite records",
-	"wire_machine.go: machine.UserLookup":           "the host probe's user lookup (#3606); app/edges has no Wrap for it",
+	"wire_shim.go: shim.CLI":                        "the forge program's shim: it runs the agent's own call of gh as the agent asked, and app/edges has no Wrap for a spec.ForgeCLI",
+	"wire_gitread.go: gitread.RefuseCheckoutConfig": "git.Writer's check of the main clone before a worktree add, inside the write edges.WrapGitWrite records",
+	"wire_machine.go: machine.UserLookup":           "the host probe's user lookup; app/edges has no Wrap for it",
 	"wire_ssh.go: ssh.Needs":                        "the programs doctor asks the ssh launcher's host for, a constant list that calls nothing",
-	"wire_ssh.go: ssh.Probe":                        "doctor's read-only questions of the ssh launcher's host (#4424), each a `true` or `command -v` in batch mode that never accepts a key; app/edges has no Wrap for it",
-	"wire_machine.go: machine.ReadWSLConf":          "doctor's one read of /etc/wsl.conf (#2736), whose absence or failure doctor words as unread; it calls nothing outside skein",
-	"wire_machine.go: machine.Screen":               "the GUI guard's screen read (#3592), inside the PreToolUse entry that records the step and what it could not read; app/edges has no Wrap for it",
+	"wire_ssh.go: ssh.Probe":                        "doctor's read-only questions of the ssh launcher's host, each a `true` or `command -v` in batch mode that never accepts a key; app/edges has no Wrap for it",
+	"wire_machine.go: machine.ReadWSLConf":          "doctor's one read of /etc/wsl.conf, whose absence or failure doctor words as unread; it calls nothing outside skein",
+	"wire_machine.go: machine.Screen":               "the GUI guard's screen read, inside the PreToolUse entry that records the step and what it could not read; app/edges has no Wrap for it",
 	"wire_superset.go: superset.Titles":             "the titles' cache: its one outside call is the Runner edges.WrapTitles records",
 	"wire_superset.go: superset.TitlesTTL":          "the titles' cache time, a constant",
 	"wire_claude.go: claude.ReadEvent":              "parses a hook event skein was handed; it calls nothing outside skein",
 	"wire_claude.go: claude.Encode":                 "encodes a hook's answer for Claude; it calls nothing outside skein",
 	"wire_claude.go: claude.EncodeDeny":             "encodes a hook's denial for Claude; it calls nothing outside skein",
 	"wire_claude.go: claude.SessionFiles":           "the view's session reads; app/edges has no Wrap for them, and the view built its Lister raw before #841",
-	"wire_gitread.go: gitread.ArmReads":             "lifecycle's HookReads, git's reads deciding a clone's hooks; app/edges has no Wrap for them (#3482)",
+	"wire_gitread.go: gitread.ArmReads":             "lifecycle's HookReads, git's reads deciding a clone's hooks; app/edges has no Wrap for them",
 	"wire_transcript.go: transcript.Reader":         "reads the transcripts' files on this machine; it calls nothing outside skein",
-	"wire_disk.go: disk.Disk":                       "doctor's walk of the worktrees on this machine, a folder's entries and a link's text (#1831, #909); it calls nothing outside skein",
-	"wire_dirs.go: dirs.ReadHere":                   "names skein's folders from the environment it is handed (#3455); it calls nothing outside skein",
+	"wire_disk.go: disk.Disk":                       "doctor's walk of the worktrees on this machine, a folder's entries and a link's text; it calls nothing outside skein",
+	"wire_dirs.go: dirs.ReadHere":                   "names skein's folders from the environment it is handed; it calls nothing outside skein",
 	"wire_receipts.go: receipts.Folder":             "keeps an anchor's receipt as a file of skein's state; it calls nothing outside skein",
-	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state (#3527); it calls nothing outside skein",
+	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state; it calls nothing outside skein",
 	"wire_proc.go: proc.Elevated":                   "R6's read of this process's own rights, root or an elevated token, through go-proc; it calls nothing outside skein",
 	"wire_machine.go: machine.Read":                 "the view's figures of this machine, memory, cores, boot and the disk, read raw as the view always has; app/edges has no Wrap for them",
 	"wire_proc.go: proc.ReadTable":                  "the view's process table, one sample every request shares, read raw as the view always has: spec.Processes's wrap would write an edge event per sample",
@@ -78,7 +78,7 @@ var unwrapped = map[string]string{
 // every adapter value cmd/skein builds is built through
 // app/edges' Wrap for its port, so its calls are recorded (7.7 rule 10).
 // Every file in cmd/skein is read, not only the wire files, so an adapter
-// a later file wires raw (wire_query.go, #1391) fails here, by its name. An
+// a later file wires raw (wire_query.go) fails here, by its name. An
 // adapter reached outside an edges.Wrap call is either registered into a
 // registry of its own that a wrapper copies (registered, which the values
 // read from spec.Wired, spec.Channel, git's reads and the forge's
@@ -160,7 +160,7 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 	})
 }
 
-// #841: the binary wires the two ports the view and the report read through,
+// the binary wires the two ports the view and the report read through,
 // so neither is left to read as unread for want of a line here.
 //
 // What it costs when this fails: skein view answers every agent's transcript

@@ -12,9 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/facts/runlog"
 )
 
-// Test (#3845 and #3846, carried from scripts/check-linux's recipe): a Go proof that passed
+// Test (carried from scripts/check-linux's recipe): a Go proof that passed
 // on a clean tree prints the run log line skein proven reads, each tier's seconds and the
-// load key=value to its end, go's the slowest of the go tier judged against main's (#3839) and
+// load key=value to its end, go's the slowest of the go tier judged against main's and
 // the linked-TMPDIR run; at a release (RELEASE=1) it ends with the long fuzz's seconds,
 // fuzz-long=. Its members' runs are planted, so the test runs none of them; the controls
 // are a red tier and a dirty tree, which print no line.

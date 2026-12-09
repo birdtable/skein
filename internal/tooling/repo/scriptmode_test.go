@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// #3450, fix 3b: every script under scripts/ that starts with a #! line can be run, since the
+// Every script under scripts/ that starts with a #! line can be run, since the
 // hooks and the Makefile run it by its path. The mode is read from the checkout, which git writes
 // from the committed mode. A file with no #! line (gates-width.mjs, which node runs) is left alone.
 //

@@ -10,11 +10,11 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// shapesFile is #2664's fixture set: one made-up value of each secret shape,
+// shapesFile is the fixture set: one made-up value of each secret shape,
 // which .gitleaks.toml passes by this path alone.
 const shapesFile = "internal/kernel/redact/fixtures/shapes.json"
 
-// #2664: the pinned gitleaks, with the repo's own config, finds each of the
+// The pinned gitleaks, with the repo's own config, finds each of the
 // fixture set's made-up values under the gitleaks rule id it lists, when the
 // value is in any file but the fixture set; and passes the fixture set at its
 // own path. A failure names the fixture by its rule, never its value.

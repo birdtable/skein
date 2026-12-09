@@ -100,8 +100,7 @@ func differences(t *testing.T, text, js clitest.Result, agents []string) []strin
 
 // onText is whether the text says an action of the JSON: a line with its agent, verb and
 // reason; or, for a start an access finding holds back, the finding's own line with the reason,
-// printed once, and a line with the agent and verb that points to it, "see <finding>" (#2489,
-// G-603: a hundred starts held by one login are one finding and a hundred short lines).
+// printed once, and a line with the agent and verb that points to it, "see <finding>" (a hundred starts held by one login are one finding and a hundred short lines).
 func onText(lines []string, do, agent, reason, finding string) bool {
 	names := func(l string) bool {
 		return slices.Contains(strings.Fields(l), agent) && slices.Contains(strings.Fields(l), do)
@@ -181,7 +180,7 @@ var knownJSONGaps = map[string]string{
 	"refused/start": "the text says refused, was not started; the JSON says blocked",
 }
 
-// A moved command's --json names what its text prints, and its code is the same (#1205): plan,
+// A moved command's --json names what its text prints, and its code is the same: plan,
 // up and start, each as a dry run's text and as --json, over five fleets (the acme one, one
 // whose start is queued, one whose start is held back, one blind to Claude's list, and one whose
 // roster moves its layout). Each action the JSON holds is on a line of the text with its agent,

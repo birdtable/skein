@@ -43,7 +43,7 @@ func TestEngineLog(t *testing.T) { //nolint:paralleltest // serial: it swaps Eng
 	if said, _ := capture(t, func() int { return engineLog(t.Context(), d, "") }); strings.Contains(said, "printed outside its log") {
 		t.Errorf("an empty panic file was named:\n%s", said)
 	}
-	// #4699: a panic file that holds anything is named, beside the lines.
+	// a panic file that holds anything is named, beside the lines.
 	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{panics: "/state/engine/engine-panic.log"} })
 	if said, code := capture(t, func() int { return engineLog(t.Context(), d, "") }); code != 0 || !strings.Contains(said, "printed outside its log, as a crash's trace, in /state/engine/engine-panic.log") {
 		t.Errorf("the panic file was not named: exit %d:\n%s", code, said)

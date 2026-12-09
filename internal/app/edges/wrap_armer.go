@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ArmerLink is how the edges' table lists hatch (#3482), which its wiring
+// ArmerLink is how the edges' table lists hatch, which its wiring
 // in cmd/skein gives WrapArmer.
 func ArmerLink() Link {
 	return Link{

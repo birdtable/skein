@@ -221,7 +221,7 @@ const bypass = "no-" + "verify"
 
 // The standdown skill sends a stand-down with a save ref to the push its
 // brief names, which the repo's gate lets through, and never names the
-// flag that skips the gate (G-520, #1914).
+// flag that skips the gate.
 //
 // What it costs when this fails: agents skip the gate to save their work,
 // as they did before the save ref, and the gate guards nothing at a
@@ -239,7 +239,7 @@ func TestTheStandDownSkillNamesTheSaveRefAndNoBypass(t *testing.T) {
 }
 
 // The brief's log line and the stand-down skill's NOW step name `skein log
-// now`, and neither tells a seat to run git for its line (#4694).
+// now`, and neither tells a seat to run git for its line.
 //
 // What it costs when this fails: a seat on a stale base, or with no push
 // right, commits and pushes its NOW line itself, and a busy run log

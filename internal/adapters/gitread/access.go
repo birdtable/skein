@@ -1,6 +1,6 @@
 package gitread
 
-// A-1 of doctor's table (G-603): whether the machine's own git
+// A-1 of doctor's table: whether the machine's own git
 // login reaches a roster repo, read with ls-remote, which writes nothing.
 // It reads presence only: which credential helper is set, never what it
 // holds (R6), and it never prompts, so a missing login is a reading, not a
@@ -56,7 +56,7 @@ func LsRemote(ctx context.Context, repo, u string) access.Access {
 		said := gitSaid(stderr.String())
 		a.Got, a.Detail = spec.No, "ls-remote: "+said
 		// read from all of git's words, not the line kept: a long path in
-		// the first line pushes the reason past the cut (B-674)
+		// the first line pushes the reason past the cut
 		all := strings.ToLower(stderr.String())
 		for _, w := range unreachable {
 			if strings.Contains(all, w) {

@@ -2,7 +2,7 @@ package ui
 
 // skein's look: the theme every command and the terminal app paint in, the
 // words go-console says in skein's voice, the ground the colours are drawn
-// for, and the page an unread command line ends on (#3460). go-console draws;
+// for, and the page an unread command line ends on. go-console draws;
 // what it draws in is decided here, and nowhere else names a colour.
 
 import (
@@ -24,6 +24,17 @@ func Theme() look.Theme {
 	return t
 }
 
+// Wordmark is the banner's block letters' two stops, teal to indigo, left to
+// right, on each ground: the one place they are written. go-console blends
+// them where the terminal has 256 colours or more, and draws the action
+// colour, teal, with sixteen.
+func Wordmark() *look.Gradient {
+	return &look.Gradient{
+		Dark:  [2]string{"#22d3ee", "#818cf8"},
+		Light: [2]string{"#0e7490", "#4f46e5"},
+	}
+}
+
 // DarkGround is whether the terminal's ground is dark. It is asked of the
 // terminal only where a person is at it, since asking writes to it; with
 // nobody to ask it is dark, lipgloss's default and the likelier terminal.
@@ -38,7 +49,7 @@ func DarkGround(interactive bool, in, out *os.File) bool {
 // colour it is skein's page, a badge, the sentence and the help to try;
 // anywhere else one line a log can grep. A command that chose its own
 // ending never reaches it. go-console's own refusal is a closing word with a
-// line to type, which is not how skein words a usage error (#3460: the page
+// line to type, which is not how skein words a usage error (the page
 // stays skein's).
 func ErrorPage(w io.Writer, err error, t look.Terminal) {
 	if !t.ErrColour {

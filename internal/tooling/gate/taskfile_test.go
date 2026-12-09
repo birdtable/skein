@@ -60,7 +60,7 @@ func tierTasks() []string {
 	return ts
 }
 
-// Test 1 (#3450): each tier is a task, tier-<tier>, and each run a hook, a
+// Test 1: each tier is a task, tier-<tier>, and each run a hook, a
 // person or e2e starts is a task by its name.
 //
 // What it costs when this fails: a hook calls a run that is not there, and a
@@ -120,7 +120,7 @@ func unlike(tierDeps []string, ms []gatefile.Member) []string {
 	return diff
 }
 
-// Test 2 (#3450): every member of gate/members.yaml is a task, and each tier
+// Test 2: every member of gate/members.yaml is a task, and each tier
 // runs exactly its members and those of the tiers before it: the members file
 // is the list, and the Taskfile neither adds to it nor leaves one out.
 //
@@ -178,7 +178,7 @@ func scripted(text string) []string {
 	return bad
 }
 
-// Test 3 (#3450): the Taskfile calls no file under scripts/, no .sh file and
+// Test 3: the Taskfile calls no file under scripts/, no .sh file and
 // no POSIX tool: each line is go-task's own shell, git, go or a pinned tool,
 // so the gate runs the same on a Mac, on Linux and on Windows.
 //
@@ -232,12 +232,12 @@ func crossBuilt(line string) []string {
 	return got
 }
 
-// Test 11 (#3450): vet-cross builds and vets for every system a release
+// Test 11: vet-cross builds and vets for every system a release
 // archive is built for, linux/arm64 among them, so a file that does not build
 // for one is found at the push, not when goreleaser runs at the tag.
 //
 // What it costs when this fails: a release stops at its build for a system the
-// Mac never compiled for (#2740's freebsd, a linux/arm64 build tag).
+// Mac never compiled for (freebsd, a linux/arm64 build tag).
 func TestTheCrossBuildCoversEveryReleaseTarget(t *testing.T) {
 	t.Parallel()
 	// vet-cross is the full push's, since a branch push runs static checks only: a branch run skips it, so the dry run is a full one.
@@ -250,7 +250,7 @@ func TestTheCrossBuildCoversEveryReleaseTarget(t *testing.T) {
 	if m := missing(built, want); len(m) > 0 {
 		t.Errorf("vet-cross does not build for %v; it builds for %v", m, built)
 	}
-	// Beside a Linux proof only the systems no proof builds are built (#3844).
+	// Beside a Linux proof only the systems no proof builds are built.
 	for _, v := range []string{"GOPROVEN=1", "BOXLINUX=1"} {
 		out, code := task(t, root(t), nil, "--dry", "--verbose", "vet-cross", "FULL=1", v)
 		got := crossBuilt(out)

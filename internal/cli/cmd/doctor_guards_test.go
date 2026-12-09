@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #2325: doctor words each guard an agent's runtime cannot hold as one line
+// doctor words each guard an agent's runtime cannot hold as one line
 // with its fix and that nothing is refused, and says nothing for a runtime
 // that holds them all.
 //

@@ -39,7 +39,7 @@ func armWays(t *testing.T, dir string, docs []string) []string {
 	return ways
 }
 
-// Test (#3457, e2e's 25j finding on #4021): a clone is armed one way, hatch's. task hooks
+// Test: a clone is armed one way, hatch's. task hooks
 // runs hatch hook arm, the armed member runs hatch hook armed, and AGENTS.md names task
 // hooks as the arm step. Nothing arms or checks the hooks another way: no Makefile, whose
 // make hooks set core.hooksPath = hooks and whose make armed passed a clone task armed

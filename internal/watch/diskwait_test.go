@@ -6,7 +6,7 @@ import (
 )
 
 // What it costs when this fails: jobs wait on a full disk all night and the
-// lead hears nothing (#3475).
+// lead hears nothing.
 func TestAJobWaitingOnTheDiskIsTheLeadsFinding(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 1, 2, 3, 0, 0, 0, time.UTC)

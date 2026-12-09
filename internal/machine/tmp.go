@@ -1,6 +1,6 @@
 package machine
 
-// A run's own TMPDIR on this machine (#3599): made for the run, and
+// A run's own TMPDIR on this machine: made for the run, and
 // removed whole once it ends, read-only folders and all.
 
 import (

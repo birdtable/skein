@@ -10,7 +10,7 @@ package record
 var callsFlagOff = "0"
 
 // init registers api_calls and tool_calls, as registry.go asks of each
-// table's file (#1502). Their column names repeat because tables share
+// table's file. Their column names repeat because tables share
 // them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values

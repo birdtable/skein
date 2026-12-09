@@ -1,4 +1,4 @@
-// Package hookrun runs a team hook (#3463): the program a team names in a
+// Package hookrun runs a team hook: the program a team names in a
 // roster's [[hook]], handed the event as JSON on its stdin, in the agent's
 // worktree, with a bare environment and the hook's timeout. go-proc's Run
 // holds the bounds: the deadline, the output cap, and the stop of the whole

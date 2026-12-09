@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #2374: under WrongPID the suite's start row is red, naming pid 1, and
+// Under WrongPID the suite's start row is red, naming pid 1, and
 // under Keeps the same row is green, so the red is the mode's.
 //
 // What it costs when this fails: the pid row passes whatever pid a
@@ -28,7 +28,7 @@ func TestTheSuiteSeesRedUnderWrongPID(t *testing.T) {
 	}
 }
 
-// #2374: under CloseUnsettled the suite's close row is red: the stop with
+// Under CloseUnsettled the suite's close row is red: the stop with
 // no proof was not refused, and the session was let go. Under Keeps the
 // same row is green.
 //

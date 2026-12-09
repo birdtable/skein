@@ -28,12 +28,12 @@ import (
 // (internal/hook, timeoutBrief): a hook past it is one Claude kills.
 const hookBudget = 10 * time.Second
 
-// The install smoke (#3464): skein as a user gets it, unpacked from the
+// The install smoke: skein as a user gets it, unpacked from the
 // release archive SKEIN_SMOKE_ARCHIVE names (task release-snapshot builds
 // one), runs version, init, check, a dry-run plan and the SessionStart hook
 // from its fixture in a home of its own, each to done, the hook within its
-// budget, and serves the view's page (B-719). It starts no agent and no
-// launcher. The archive holds no hook binary of its own (#2744), so the
+// budget, and serves the view's page. It starts no agent and no
+// launcher. The archive holds no hook binary of its own, so the
 // hook step runs skein's hook command.
 //
 // What it costs when this fails: a release installs a skein that can't
@@ -94,7 +94,7 @@ func smoke(t *testing.T, archive string) error {
 }
 
 // servesItsPage runs the archive's Skein Web (skein engine web) in project on a free loopback port, and is nil
-// when / answers 200 with the page (B-719): v0.2.3's archives were built without it, and their
+// when / answers 200 with the page: v0.2.3's archives were built without it, and their
 // view answered 404, "this skein was built without its page".
 func servesItsPage(t *testing.T, bin, project string) error {
 	t.Helper()
@@ -202,7 +202,7 @@ func place(dir, name string, mode os.FileMode, r io.Reader) error {
 	return errors.Join(err, out.Close())
 }
 
-// The install smoke's planted reds (#3464): an archive whose skein is cut
+// The install smoke's planted reds: an archive whose skein is cut
 // short fails at version, one whose skein has no hook command fails at the
 // hook, and one whose skein was built without its page fails at the page,
 // each by its step's name. clitest's build carries whatever the clone's
@@ -217,7 +217,7 @@ func place(dir, name string, mode os.FileMode, r io.Reader) error {
 // run, or names a step that is not the one that broke.
 func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 	t.Parallel()
-	if runtime.GOOS == "windows" { //nolint:forbidigo // the hook's red is a shell script, which Windows does not run (#3458)
+	if runtime.GOOS == "windows" { //nolint:forbidigo // the hook's red is a shell script, which Windows does not run
 		//nolint:forbidigo // as above: no shell to run the planted red on Windows
 		t.Skip("SKIPPED: the planted reds pack a tar.gz and a shell script")
 	}
@@ -272,7 +272,7 @@ func TestTheInstallSmokeNamesTheStepThatBroke(t *testing.T) {
 // built is skein built from this tree, carrying a page of the test's own,
 // or with page false none, and nothing of what the clone's
 // internal/surfaces/view/web/dist holds but its placeholder. The page goes in through
-// go build's -overlay, as task build hands the real one to go build (B-719);
+// go build's -overlay, as task build hands the real one to go build;
 // with page false the overlay takes every other file there out.
 func built(t *testing.T, page bool) []byte {
 	t.Helper()

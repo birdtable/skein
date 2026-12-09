@@ -53,7 +53,7 @@ type ViewOptions struct {
 // installed before the Engine served the page, serves as it did, until
 // setup takes that unit away.
 func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
-	at, code := viewScope(d, o) //nolint:contextcheck // view.ListenAddr bounds its own lookup of localhost, at 2 s
+	at, code := runningAt(viewScope(d, o)) //nolint:contextcheck // view.ListenAddr bounds its own lookup of localhost, at 2 s
 	if code != 0 {
 		return code
 	}

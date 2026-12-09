@@ -1,8 +1,7 @@
 package cmd
 
-// What doctor says of the host an agent starts on (#2736): a WSL machine
-// whose state or clones sit on a Windows drive or whose systemd is off
-// (#4340). app/doctor words each finding with its fix, app/doctor/hostfacts
+// What doctor says of the host an agent starts on: a WSL machine
+// whose state or clones sit on a Windows drive or whose systemd is off. app/doctor words each finding with its fix, app/doctor/hostfacts
 // reads the roster and wsl.conf, and this prints them as warnings. Nothing is refused, so doctor
 // exits as it did.
 

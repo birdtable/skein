@@ -25,7 +25,7 @@ func fakeScript(t *testing.T, body string) {
 	t.Setenv("SKEIN_GH", p)
 }
 
-// A-16 (#3530): a gh that starts a child and hangs is ended with the child
+// A gh that starts a child and hangs is ended with the child
 // at the deadline, and the error names the time it was given.
 //
 // What it costs when this fails: a hung gh, or the gh it started, outlives
@@ -71,7 +71,7 @@ func TestAHungGhIsEndedWithItsChildAtTheDeadline(t *testing.T) { //nolint:parall
 	}
 }
 
-// A-16 (#3530): a gh that writes past 1 MiB is cut off, and the error says so.
+// A gh that writes past 1 MiB is cut off, and the error says so.
 //
 // What it costs when this fails: a gh that runs away fills skein's memory
 // with an answer it cannot use.
@@ -83,7 +83,7 @@ func TestAGhPastTheCapIsCutOff(t *testing.T) { //nolint:paralleltest // serial: 
 	}
 }
 
-// A-16 (#3530): gh sees only proc.Bare's names and the five it needs, and a
+// gh sees only proc.Bare's names and the five it needs, and a
 // fake SKEIN_GH names its answer file besides; nothing else of skein's
 // environment reaches it.
 //
@@ -116,7 +116,7 @@ func TestGhSeesOnlyTheKeptVariables(t *testing.T) {
 	}
 }
 
-// A-16 (#3530, review): gh behind a proxy, or trusting a certificate of the
+// gh behind a proxy, or trusting a certificate of the
 // network's own, still reaches its host: the proxy and certificate variables
 // pass to it beside its token.
 //

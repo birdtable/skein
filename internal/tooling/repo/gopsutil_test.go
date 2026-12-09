@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// A-31, A-32: go-proc reads the process and machine ports on every system,
+// go-proc reads the process and machine ports on every system,
 // Windows too, so in go list -deps of the binary for Linux, macOS and Windows
 // no package of this module imports gopsutil, and the macOS build links none
 // at all (its purego takes over the runtime's cgo hooks). go-proc's load is
@@ -16,7 +16,7 @@ import (
 // packages, so the test is seen to read the build it names.
 //
 // What it costs when this fails: gopsutil's process, memory and host readers
-// are linked into skein's builds again, beside go-proc's, which A-31 and A-32
+// are linked into skein's builds again, beside go-proc's, which
 // took out.
 func TestNoPackageImportsGopsutil(t *testing.T) {
 	t.Parallel()
@@ -35,9 +35,9 @@ func TestNoPackageImportsGopsutil(t *testing.T) {
 			ours, linked := gopsutilUse(string(out), module)
 			switch {
 			case len(ours) > 0:
-				t.Errorf("%s/%s: %s import gopsutil: go-proc reads every system (A-32)", goos, goarch, strings.Join(ours, ", "))
+				t.Errorf("%s/%s: %s import gopsutil: go-proc reads every system", goos, goarch, strings.Join(ours, ", "))
 			case goos == "darwin" && len(linked) > 0:
-				t.Errorf("%s/%s links %s: the macOS build links no gopsutil (A-31)", goos, goarch, strings.Join(linked, ", "))
+				t.Errorf("%s/%s links %s: the macOS build links no gopsutil", goos, goarch, strings.Join(linked, ", "))
 			}
 		}
 	}

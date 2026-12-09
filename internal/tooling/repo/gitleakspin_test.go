@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// B-644, A-23 (#3537): gitleaks is pinned in tools/gitleaks.mod, and the Taskfile's gitleaks-bin
+// gitleaks is pinned in tools/gitleaks.mod, and the Taskfile's gitleaks-bin
 // builds that version, stamped, into the clone's .tools/bin, and the secrets members run that
 // one. go tool would build it with no stamp, and `gitleaks version` would then disagree with the
 // pin on every machine. The stamp is read from the modfile by go list, so the pin is written in

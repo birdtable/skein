@@ -22,14 +22,14 @@ func argvRules() []string {
 }
 
 // A deny pattern matches flags on the parsed argv, never on the text of a
-// commit message (G-599): a message, or a heredoc, that quotes --no-verify
+// commit message: a message, or a heredoc, that quotes --no-verify
 // or -n is let through, and a real -n, --no-verify, --no-verify=1, or -n in
 // a cluster of short flags (-nm, -an, -anm) is denied, as a shell would hand
 // git its words and git would read them. A cluster's value is not its
 // flags (-uno, -mn), and a letter git commit does not know holds the word
 // closed (-xn). In git a flag is read only before --, never in a value
 // (--message's), --flag=value is the flag, and so is a prefix of it, which
-// git's option parser takes for it (#1811). What the gate gives each
+// git's option parser takes for it. What the gate gives each
 // line is testdata/argv.golden (SKEIN_GOLDEN=write writes it).
 //
 // What it costs when this fails: a commit whose message only names the

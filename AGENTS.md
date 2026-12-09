@@ -231,9 +231,9 @@ and everything when a file or package can't be placed.
 A drain is proven on Linux: go test of every package on macOS, in one job, runs only on the label
 `ci:os` (on a drain, or beside `ci:full`), and race on every package, a job a domain, on a drain labelled
 `ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
-and no macOS. Windows, macOS and race on every package (a job a domain) are also in
+and no macOS. macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on macOS (arm and Intel) at the tag, and publish waits for it. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
@@ -247,8 +247,7 @@ run on a ref cancels the one before it, never a drain's, main's or a tag's, and 
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
-again. The guard refuses, naming the reason, a tag that is
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is eight jobs, each with a time limit, and tests again only macOS (`os`). The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
@@ -351,7 +350,10 @@ main clone, `git worktree add` of an agent's folder under the project's agents f
 the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
-logged with the commits it applied,
+logged with the commits it applied, and `git worktree remove`, never forced, of
+an agent's folder skein added under the agents folder, on `skein remove --apply` once the
+agent stood down and the folder reads clean and pushed; git's own check refuses a tree with
+a changed or untracked file, and no other folder is removed (R3),
 `internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
 a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
 it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is
@@ -491,7 +493,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            to read; runtime/claude/read/, Claude's session records,
                            read only; git/, the one git
                            write: a main clone, an agent's worktree, its ignored files,
-                           held to clone and worktree add; machine/, the
+                           held to clone, worktree add and an unforced worktree remove;
+                           machine/, the
                            OS reader: memory, swap, pressure, cores and boot; proc/,
                            the process table, spec.Processes: is a pid the process that
                            wrote a record, its tree

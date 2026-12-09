@@ -1,6 +1,6 @@
 package repo
 
-// #1573: go mod tidy on the root never reaches the differential package.
+// Go mod tidy on the root never reaches the differential package.
 // Tidy loads every build tag but "ignore", so the package's
 // //go:build differential files, which import embedded-postgres and pgx,
 // were read by a root tidy, and it added them, and lib/pq and xz under them,

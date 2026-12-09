@@ -6,13 +6,13 @@ import (
 	"testing"
 )
 
-// B-335: the browser runs take free ports, never a fixed one: smoke and
+// The browser runs take free ports, never a fixed one: smoke and
 // parity through e2e/lib/view-run.mjs, the journeys through
 // playwright.config.ts, the page tests on port 0. A fixed port is shared by
 // every checkout's verify on the machine: a second journeys run could not
 // start its stand-in, and a second smoke run's skein view exited and the run
 // read the other checkout's binary. (scripts/view-run's and the Makefile's
-// part of this moved here with them, #3457.)
+// part of this moved here with them.)
 //
 // What it costs when this fails: verify red, or green on another checkout's
 // page, whenever two checkouts run it at once.
@@ -46,7 +46,7 @@ func TestTheBrowserRunsTakeFreePorts(t *testing.T) {
 	}
 }
 
-// B-621: a test that cannot run twice in one process went unseen for days
+// A test that cannot run twice in one process went unseen for days
 // (the banner is drawn once a process, so the help screen's second picture
 // had none). The repeat member runs the screens test three times in one
 // process, the cheapest place to catch state a run leaves behind, on every

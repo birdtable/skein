@@ -8,7 +8,7 @@ import (
 
 // holdBound is the longest a hold on a folder runs, longer than any test: a
 // test killed before its cleanup never removes the folder, and the hold is
-// detached, so nothing else ends it (#3844).
+// detached, so nothing else ends it.
 var holdBound = 10 * time.Minute //nolint:gochecknoglobals // test seam: the bound's test shortens it
 
 // hold is a stand-in started to be left running. Its second argument is

@@ -182,7 +182,7 @@ const plist = `<?xml version="1.0" encoding="UTF-8"?>
 // call in calls.log.
 //
 // What it costs when this fails: the launchd watch's tests pass against
-// answers launchd never gives, or miss the codesigning spawn B-659 was.
+// answers launchd never gives, or miss the codesigning spawn one answer once was.
 func TestTheLaunchctlStandInAnswersAsTheScriptDid(t *testing.T) {
 	t.Parallel()
 	for impl, argv := range programs(t, "launchctl") {

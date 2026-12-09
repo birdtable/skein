@@ -101,7 +101,7 @@ var errFromHome = errors.New("a folder from ~ reached the matcher unexpanded: th
 // real path. A folder it may not read, a loop of links, or a ..
 // among the names not made yet is an error, never the spelling (go-files
 // confine.Resolve). A path from ~ is an error: every folder an agent is
-// matched by comes expanded from Dirs (#3455), and a ~ left is never read
+// matched by comes expanded from Dirs, and a ~ left is never read
 // against the working folder.
 func resolved(path string) (string, error) {
 	if path == "~" || strings.HasPrefix(path, "~/") {

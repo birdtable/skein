@@ -16,7 +16,7 @@ type osDisk struct{}
 func (osDisk) ReadDir(dir string) ([]fs.DirEntry, error) { return os.ReadDir(dir) }
 func (osDisk) Readlink(path string) (string, error)      { return os.Readlink(path) }
 
-// #1831, 11.5, wired by #909. An agent's worktree holding a link to skein's
+// 11.5, wired by #909. An agent's worktree holding a link to skein's
 // folder is a warning naming the link and the rm that removes it, through
 // the roster's own rule; an agent whose folder is not there yet adds nothing,
 // and neither does a clean worktree.

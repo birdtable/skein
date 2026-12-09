@@ -1,6 +1,6 @@
 package claude
 
-// plugins_enabled, the roster's allow-list of plugins (G-528, #423): a
+// plugins_enabled, the roster's allow-list of plugins (#423): a
 // config home enables plugins on its own, and each adds to every session's
 // context. enabledPlugins in a launch's settings file wins over the
 // person's own for each id it names, and an id it leaves out keeps theirs,

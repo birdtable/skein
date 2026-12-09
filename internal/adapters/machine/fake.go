@@ -1,6 +1,6 @@
 package machine
 
-// A Locker in memory, for the tests of what takes a lock (#1104): the same
+// A Locker in memory, for the tests of what takes a lock: the same
 // answers as Files, and no file.
 
 import (

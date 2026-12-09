@@ -71,7 +71,7 @@ func TestKeyLinesNamesTheLineThatSetsEachKey(t *testing.T) {
 // read, a # inside its quotes part of its name. A reader looking up the name
 // the decoder gave finds that key's own line, in the view the readers take
 // (keyLines) as in KeyLines. The hand-written scanner this walk replaced
-// (#1010) trimmed the spaces, kept the backslash and cut at the #, naming
+// trimmed the spaces, kept the backslash and cut at the #, naming
 // keys the file does not hold, and the lookup fell back to the parent's line.
 //
 // What it costs when this fails: check or config show names, for a quoted

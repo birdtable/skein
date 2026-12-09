@@ -50,7 +50,7 @@ func asked(t *testing.T, yes bool, roster string, argv ...string) ([]string, boo
 
 // askedAfter is asked, after running each line of r.before with --apply.
 // The agents' clones are made only for a line that reads them: each is
-// two trees copied, most of what a case cost (#3844).
+// two trees copied, most of what a case cost.
 func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...string) ([]string, bool) {
 	t.Helper()
 	dir := t.TempDir()
@@ -93,7 +93,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	tree.SetOut(new(strings.Builder))
 	ui.Died = ""
 	// What was asked and written is the test; a fake that does not answer in time is
-	// a timeout, said as one with the load it happened at (B-620, #801).
+	// a timeout, said as one with the load it happened at.
 	err := tree.Execute()
 	if err != nil && timedOut() != "" {
 		t.Errorf("%v: %v%s", argv, err, timedOut())
@@ -102,7 +102,7 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 	return p.Asked(), serr == nil
 }
 
-// #137: at a terminal a dry run that ends on its --apply line asks
+// at a terminal a dry run that ends on its --apply line asks
 // "Apply?", and a yes runs that line, so a person never retypes it; a no
 // leaves the dry run as it was. In an agent's session nothing is asked, as
 // off a terminal, and the dry run ends as before.
@@ -299,7 +299,7 @@ func reachFor(c *cobra.Command) (reachLine, bool) {
 	return r, ok
 }
 
-// #137: no command that takes --apply asks anything in an agent's session,
+// no command that takes --apply asks anything in an agent's session,
 // though each one asks there for a person; and a yes to a dry run runs the
 // line it printed: the same command, its arguments and flags, with --apply.
 //
@@ -309,7 +309,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	t.Setenv("SKEIN_SEND_WAIT", "0") // send to a held agent would wait for a hook no test runs
 	// The fake tmux is a program, which a loaded machine can hold past the
 	// 10 s of the machine's own tmux while it does nothing wrong: this walks every
-	// command with --apply through it, and failed on that limit at load 18 (B-620).
+	// command with --apply through it, and failed on that limit at load 18.
 	// A hang still fails, at the minute the acceptance suite gives it.
 	t.Setenv("SKEIN_TMUX_TIMEOUT", "60s")
 	dir := t.TempDir()
@@ -380,7 +380,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 // pickerAsks runs argv as agent ("" for a person), in a folder with no
 // roster and two projects registered, answering no to every yes or no,
 // zeta to which project and quit to the menu (a pick can't be backed out of
-// as lines, #3460), and returns what it asked.
+// as lines), and returns what it asked.
 func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	t.Helper()
 	t.Setenv("SKEIN_AGENT", agent)
@@ -404,7 +404,7 @@ func pickerAsks(t *testing.T, agent string, argv ...string) []string {
 	return p.Asked()
 }
 
-// #137: every row the menu offers is a command in the tree, under the name
+// every row the menu offers is a command in the tree, under the name
 // package names gives it, so a rename or a removal can't leave a row that
 // runs nothing.
 func TestTheMenuOffersOnlyCommands(t *testing.T) {
@@ -425,7 +425,7 @@ func loadNow() string {
 }
 
 // timedOut says a command's failure was a fake that did not answer in time, and at what
-// load, or is empty when it was something else (B-620, #801).
+// load, or is empty when it was something else.
 func timedOut() string {
 	if !strings.Contains(ui.Died, "did not answer in") {
 		return ""

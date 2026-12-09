@@ -26,7 +26,7 @@ func (c *fatalCase) Fatalf(format string, args ...any) {
 	runtime.Goexit()
 }
 
-// #3609: cases run side by side on one HOME each write its .gitconfig at
+// Cases run side by side on one HOME each write its .gitconfig at
 // their first run. The second waits for the first and finds the file, so
 // git's config lock never refuses one, and the file holds one rewrite.
 //

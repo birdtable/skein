@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec/hookrunner"
 )
 
-// #1841: Runner keeps the HookRunner port's promises, as the fake does.
+// Runner keeps the HookRunner port's promises, as the fake does.
 //
 // What it costs when this fails: a hook the guard runs for real reads as a
 // pass where the fake it was tested against read as a failure.
@@ -22,7 +22,7 @@ func TestRunnerKeepsThePort(t *testing.T) {
 	})
 }
 
-// #1841: a hook past its context's deadline is ended there and reads as the
+// A hook past its context's deadline is ended there and reads as the
 // deadline, which the guard judges by the hook's mode.
 //
 // What it costs when this fails: a closed hook that hangs reads as some

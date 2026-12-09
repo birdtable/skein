@@ -9,13 +9,13 @@ import (
 )
 
 // longRuns is the section of docs/releasing.md that names the runs made by
-// hand (#3846).
+// hand.
 const longRuns = "## Long-run checks, by hand"
 
 // A command in backticks that starts with task, and the task it names.
 var longRunCmd = regexp.MustCompile("`task ([a-z0-9][a-z0-9:_-]*)[^`]*`")
 
-// #3846: the runs made by hand, the WebKit journeys, a shuffled suite and a
+// The runs made by hand, the WebKit journeys, a shuffled suite and a
 // flake hunt, are written down where AGENTS.md points, each with a command
 // that is a task of the Taskfile, so a renamed task or a
 // raw go test line in their place is found here and not on the day a person

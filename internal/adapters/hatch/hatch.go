@@ -1,4 +1,4 @@
-// Package hatch arms a clone's git hooks through hatch (#3482):
+// Package hatch arms a clone's git hooks through hatch:
 // `hatch hook arm` installs a ref's hooks folder into the clone's git dir and
 // points core.hooksPath there, so no branch checked out in it changes what
 // runs, and `hatch hook armed` proves it. It is the one place skein runs
@@ -33,7 +33,7 @@ const (
 
 // PinFile is the go.mod, relative to a clone's top, that pins the clone's
 // hatch: where it is, that hatch arms and reads the clone, never the
-// machine's, which may be older than the pin it reads (#4694).
+// machine's, which may be older than the pin it reads.
 const PinFile = "tools/hatch.mod"
 
 // Var names the hatch to run in place of the one on PATH: under go test,
@@ -155,7 +155,7 @@ func run(ctx context.Context, dir, verb, folder, from string) (int, string, erro
 // held is c with stopGrace where go-proc holds a grace for it: on Unix the
 // tree is sent SIGTERM and killed once the grace is gone. On Windows go-proc
 // holds none for a run without a console, so c runs without one and its tree
-// is ended at once, never sent a signal it cannot catch (#3458).
+// is ended at once, never sent a signal it cannot catch.
 func held(c proc.Cmd) proc.Cmd {
 	g := c
 	g.Grace = stopGrace

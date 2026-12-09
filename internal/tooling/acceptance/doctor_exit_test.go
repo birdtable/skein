@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// #3468 (G-603): on a home Claude is not signed in to, doctor prints one
+// On a home Claude is not signed in to, doctor prints one
 // finding and ends not ready, and up ends with the same code for it.
 //
 // What it costs when this fails: a script reads doctor as ready and up as

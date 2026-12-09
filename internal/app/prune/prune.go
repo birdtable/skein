@@ -1,5 +1,5 @@
-// Package prune is what of skein's agents' folders may go, and their going
-// (#3475): a roster agent's scratch and tmp untouched for a while, and the whole
+// Package prune is what of skein's agents' folders may go, and their going:
+// a roster agent's scratch and tmp untouched for a while, and the whole
 // folder of an agent no roster names, an orphan. Nothing goes that holds a
 // change no commit has or a commit no remote holds, nor a live agent's
 // folder (R3), nor anything whose state could not be read (R5); each item
@@ -80,7 +80,7 @@ func Plan(ctx context.Context, o Options) ([]Item, error) {
 }
 
 // held are the folders of a roster agent that are pruned by age: its
-// scratch and its TMPDIR (#3481).
+// scratch and its TMPDIR.
 func held() []string { return []string{"scratch", "tmp"} }
 
 // agent is the items of one agent's folder.

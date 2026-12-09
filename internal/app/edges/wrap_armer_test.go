@@ -28,8 +28,7 @@ func (s stubArmer) Arm(_ context.Context, dir, folder, from string) error {
 
 // The wrapped armer returns what hatch underneath returns, its error the
 // very one, hatch sees the same clone, folder and ref, and each call
-// appends one hatch edge event, a failed one with its reason (7.7 rule 10,
-// #3482).
+// appends one hatch edge event, a failed one with its reason (7.7 rule 10).
 //
 // What it costs when this fails: an arm that failed is in no record, or
 // the wrapper changes what doctor says of a clone.

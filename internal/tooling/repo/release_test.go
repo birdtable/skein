@@ -396,8 +396,8 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 			t.Errorf("release.yml:%d: %s: with no credential kept, the job fetches nothing", i+1, strings.TrimSpace(l))
 		}
 	}
-	if checkouts != 7 || gos != 5 {
-		t.Errorf("%d checkouts and %d setup-go steps, want a checkout in each of the seven jobs and setup-go in the guard, engine, build, rebuild and install", checkouts, gos)
+	if checkouts != 8 || gos != 6 {
+		t.Errorf("%d checkouts and %d setup-go steps, want a checkout in each of the eight jobs and setup-go in the guard, engine, build, rebuild, install and os", checkouts, gos)
 	}
 
 }
@@ -461,8 +461,8 @@ func TestTheReleaseChecksItsArchivesBeforeItPublishes(t *testing.T) {
 		t.Error("release.yml's build does not hold every archive and package to carrying skein-engine (task release-carries)")
 	}
 	jobs := regexp.MustCompile(`(?m)^  ([\w-]+):\n((?:    .*\n|\n)*)`).FindAllStringSubmatch(string(wf[strings.Index(string(wf), "\njobs:\n"):]), -1)
-	if len(jobs) != 7 {
-		t.Errorf("%d jobs, want the guard, verdict, engine, build, rebuild, install and publish", len(jobs))
+	if len(jobs) != 8 {
+		t.Errorf("%d jobs, want the guard, verdict, engine, build, rebuild, install, os and publish", len(jobs))
 	}
 	for _, j := range jobs {
 		if !regexp.MustCompile(`(?m)^    timeout-minutes: \d+$`).MatchString(j[2]) {

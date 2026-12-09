@@ -31,7 +31,7 @@ func pooled() map[string]machine.Job {
 	}
 }
 
-// #3419: a pool's jobs wait in one folder, the pool's, so two waiters on a
+// A pool's jobs wait in one folder, the pool's, so two waiters on a
 // pool of two run at once whichever job each asked for, and a third waits;
 // a job outside a pool keeps its own folder.
 //
@@ -72,7 +72,7 @@ func TestAPoolsJobsShareItsSlots(t *testing.T) {
 	}
 }
 
-// #3342: every part of a chain says the job it needs, the match is the
+// Every part of a chain says the job it needs, the match is the
 // most constrained of them, not the first part's, and a skein job run
 // refuses a part its job's slots don't hold: a heavy-test run inside skein
 // job check, bare or in sh -c's script. A part of the same pool, or of the
@@ -112,7 +112,7 @@ func TestEveryPartSaysItsJobAndAWrapperCarriesOnlyItsOwn(t *testing.T) {
 	}
 }
 
-// #3342: the hook denies a wrapper that carries another queue's command,
+// The hook denies a wrapper that carries another queue's command,
 // naming the wrapper to use, and a bare chain whose parts need two queues,
 // naming each part's; a chain within one pool is told the one wrapper, as
 // before, naming the pool.

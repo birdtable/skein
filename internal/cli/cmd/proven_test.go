@@ -31,7 +31,7 @@ func commitTrees(trees map[string]string) func(context.Context, string) (string,
 	}
 }
 
-// #3067: skein proven takes a verdict's tree only where the line's commit is that tree in the
+// skein proven takes a verdict's tree only where the line's commit is that tree in the
 // clone. A line whose commit's tree is another reports no proof and names the line and both
 // hashes; a line that names no commit cannot be checked and proves nothing; a commit the clone
 // cannot read is unread, so the hook runs its check (R9).

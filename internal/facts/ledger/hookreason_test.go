@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// #1794: a start line carries the programs its repo's hooks need and the
+// A start line carries the programs its repo's hooks need and the
 // agent's PATH lacks, through the ledger and back; a start line written
 // before the field reads with none and is written back as it was.
 //

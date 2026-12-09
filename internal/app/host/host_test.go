@@ -19,7 +19,7 @@ func (p probe) State(context.Context, string) (spec.ServiceJob, error) {
 	return spec.ServiceJob{}, p.err
 }
 
-// #3606: a host whose user lookup and launchd answer has no fault; one that
+// A host whose user lookup and launchd answer has no fault; one that
 // fails either is named, each in one line that says what still works and
 // that a reboot clears it; a reader not handed in is not read.
 //

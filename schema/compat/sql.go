@@ -7,7 +7,7 @@ import (
 
 // SQL is every difference between two versions of the DDL d writes, each
 // classed for a third party who reads the record through its tables and
-// views (12.3, "the views are the contract"; #2762):
+// views (12.3, "the views are the contract"):
 //
 //   - breaking: a table, a column or a view removed; a column retyped,
 //     made NOT NULL, given a CHECK or a collation, or computed otherwise;

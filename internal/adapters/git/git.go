@@ -1,14 +1,17 @@
-// Package git is skein's one effector that writes with git (
-// G-605 and G-604, operator, 28 Oct 2026; R8): `git clone` of a repo's main
+// Package git is skein's one effector that writes with git (operator,
+// 28 Oct 2026; R8): `git clone` of a repo's main
 // clone where it is missing, `git worktree add` of an agent's folder, for a
 // launcher that makes no folder of its own, the copy of the ignored
-// files a repo's .worktreeinclude names into it (D26), and `git merge
+// files a repo's .worktreeinclude names into it (D26), `git merge
 // --ff-only` of the roster's own clone to its origin's default branch when
-// it is clean and behind (B-665, operator, 29 Oct, option A, #657). It reads nothing
-// and decides nothing: what to add, and whether to, is internal/app/lifecycle's
-// over gitread's reads, and whether to fast-forward the watch's: one
-// source, one effector. A repo test holds it to its verbs: no
-// remove, push, checkout or reset, and a merge only as --ff-only.
+// it is clean and behind, and `git
+// worktree remove` of an agent's folder skein added, never forced, on
+// `skein remove --apply` once it stood down clean and pushed (R3). It
+// reads nothing and decides nothing: what to add or remove, and whether to,
+// is internal/app/lifecycle's over gitread's reads, and whether to
+// fast-forward the watch's: one source, one effector. A repo test holds it
+// to its verbs: no push, checkout or reset, a merge only as --ff-only, and
+// a remove only as worktree remove, never forced.
 //
 // A clone runs with the login already on the machine, its credential
 // helper or its ssh agent, and never prompts: with none, git fails and says
@@ -39,7 +42,7 @@ const Timeout = gitrun.MaxDeadline
 
 // Writer is the GitWrite of this machine. Run runs each git command line;
 // nil runs git. Refuse is asked of the main clone before a worktree add
-// checks files out of it (#3518): an error refuses the add, naming why. The
+// checks files out of it: an error refuses the add, naming why. The
 // wiring sets it to gitread.RefuseCheckoutConfig, which refuses a program
 // the clone's own config names (a filter's smudge, say); this package reads
 // nothing, so it is handed in.
@@ -54,7 +57,7 @@ var _ workspace.GitWrite = Writer{}
 // when create, which tracks nothing, so a push names its own branch; else
 // the branch the clone has, or origin's, which git checks out tracking it.
 // A dir that is already main's worktree on branch is left as it is, with
-// nothing run: the add is idempotent, for every launcher (#2395).
+// nothing run: the add is idempotent, for every launcher.
 func (w Writer) WorktreeAdd(ctx context.Context, main, dir, branch string, base workspace.Ref, create bool) error {
 	argv, err := AddArgv(main, dir, branch, base, create)
 	if err != nil {
@@ -140,7 +143,7 @@ func AddArgv(main, dir, branch string, base workspace.Ref, create bool) ([]strin
 // written beyond it. A link that stays inside its folder is followed. A
 // source is opened without waiting and judged by its handle: a pipe, or
 // anything else not a regular file, is refused, and so is one past
-// MaxInclude (#3547, A-35).
+// MaxInclude.
 func (Writer) Include(_ context.Context, main, dir string, files []string) (copied []string, err error) {
 	src, err := os.OpenRoot(main)
 	if err != nil {

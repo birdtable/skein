@@ -4,7 +4,7 @@ package repo
 // describe the tool, never the project, machine or people it was first built
 // for. Examples use made-up values (a project called acme, a host called box,
 // example.com, 192.0.2.x). This holds every tracked file to that, this one
-// included, in two halves (#3535):
+// included, in two halves:
 //
 //   - hatch names, over a list kept outside the tree: the floor of digests and
 //     SKEIN_R7_ROSTER's names (internal/tooling/r7names), with the exceptions
@@ -70,7 +70,7 @@ func r7Args(t *testing.T) []string {
 }
 
 // treeScan is hatch names' answer over this clone's tree, read once a run:
-// the scan is the package's slowest step (#3844), and hard rule 11 and the
+// the scan is the package's slowest step, and hard rule 11 and the
 // private test ask it the same question. Only a scan that ran to its end is
 // kept, so one stopped by a failed test is run again, never read as clean.
 var treeScan struct { //nolint:gochecknoglobals // one scan a run, shared by the two tests that read it
@@ -197,7 +197,7 @@ func TestARosterOutsideTheRepoGivesTheWords(t *testing.T) {
 	}
 }
 
-// B-626: a repo a roster names outside its agents, in a kind's table, a team's
+// A repo a roster names outside its agents, in a kind's table, a team's
 // repos list or a worktree's folder, is a name too. The names are made up, in
 // the shape #445's real ones had: a hyphenated web repo, an adapter and a
 // service. The worktree's own folder, an agent's name, is none, and the repo

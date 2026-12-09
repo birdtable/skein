@@ -48,7 +48,7 @@ func shardRun(t *testing.T, env []string, args ...string) (ends map[string]strin
 	return ends, all.String()
 }
 
-// #3450: Shard runs a package's tests in child processes, side by side. The tests a -run names
+// Shard runs a package's tests in child processes, side by side. The tests a -run names
 // are the tests that run, each once, in more than one process; and go test -json reads the run
 // as one, a pass for each test and for the package.
 func TestShardRunsTheNamesARunGivesInChildren(t *testing.T) {
@@ -68,7 +68,7 @@ func TestShardRunsTheNamesARunGivesInChildren(t *testing.T) {
 	}
 }
 
-// #3450: a red child fails the run, and the run names the tests its chunk held; the other
+// A red child fails the run, and the run names the tests its chunk held; the other
 // children's tests still pass.
 func TestARedChildFailsTheShardedRun(t *testing.T) {
 	t.Parallel()
@@ -81,7 +81,7 @@ func TestARedChildFailsTheShardedRun(t *testing.T) {
 	}
 }
 
-// #3450, #813: a -run that matches nothing says so, as an unsharded run does, and never passes
+// #813: a -run that matches nothing says so, as an unsharded run does, and never passes
 // silently.
 func TestAShardedRunThatMatchesNothingSaysSo(t *testing.T) {
 	t.Parallel()

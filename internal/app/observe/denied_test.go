@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// A deny rule's refusals are counted by rule (#3590).
+// A deny rule's refusals are counted by rule.
 //
 // What it costs when this fails: nobody sees which rule keeps stopping an
 // agent, so a rule that needs a why or a change is never found.

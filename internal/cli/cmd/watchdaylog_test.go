@@ -9,7 +9,7 @@ import (
 	"testing"
 )
 
-// #3527: a watch given --log writes its lines to that day log, its rounds
+// a watch given --log writes its lines to that day log, its rounds
 // and the line it stops on, and prints none of them on its own streams,
 // which the login service keeps as its crash file; the streams are its
 // own again once it stops. Without the log taken (fleetwatch.go's WatchLog),

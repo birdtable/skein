@@ -9,7 +9,7 @@ import (
 
 // The disk guard's reading is the volume's free space at the nearest folder
 // that is there, and a folder it cannot reach is unread, never free (R5,
-// #3475).
+// the state folder.
 func TestDiskReadsTheNearestFolderThatIsThere(t *testing.T) {
 	dir := t.TempDir()
 	r := Disk(filepath.Join(dir, "not", "made", "yet"))
@@ -28,7 +28,7 @@ func TestDiskReadsTheNearestFolderThatIsThere(t *testing.T) {
 	}
 }
 
-// Read takes the disk guard's reading at skein's state folder (#3475).
+// Read takes the disk guard's reading at skein's state folder.
 func TestReadTakesTheStateFoldersDisk(t *testing.T) {
 	dir := t.TempDir()
 	if d := Read(filepath.Join(dir, "skein")).Disk; d.Free == nil || d.Path != dir {

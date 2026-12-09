@@ -1,6 +1,6 @@
 package cmd
 
-// proven, whether E2E's run log says make verify ran on a tree (#195). The pre-push hook
+// proven, whether E2E's run log says make verify ran on a tree. The pre-push hook
 // asks it before make check: a tree E2E proved is not checked again. It only reads.
 
 import (
@@ -41,7 +41,7 @@ func Proven(d paths.Dirs, o ProvenOptions) int {
 	return proven(f, tree, runlog.SourceWith(d, g), func(ctx context.Context, sha string) (string, error) { return g.CommitTree(ctx, ".", sha) })
 }
 
-// proven is Proven on the roster f, its run logs opened by open, a commit's tree by commitTree (#3067).
+// proven is Proven on the roster f, its run logs opened by open, a commit's tree by commitTree.
 func proven(f *formation.Formation, tree string, open func(*formation.Formation, formation.Runs) (runlog.Source, error), commitTree func(context.Context, string) (string, error)) int {
 	v, ok, refused, errs := runlog.ProofOf(context.Background(), f, tree, reportNow().Add(-provenWindow), open, commitTree)
 	if ok {

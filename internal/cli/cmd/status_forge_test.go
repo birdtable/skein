@@ -67,7 +67,7 @@ func (r *forgeRecord) decisions(project string) int {
 	return n
 }
 
-// TestStatusNamesAnAgentLoopingOnOneGet is #3586's first gate: an agent
+// TestStatusNamesAnAgentLoopingOnOneGet is the forge shim's first gate: an agent
 // that calls one gh api GET again and again, through the shim, is seen by
 // name in status's lines as soon as status reads, each call counted, and a
 // person's calls are not (Ask 1).
@@ -104,8 +104,8 @@ func TestStatusNamesAnAgentLoopingOnOneGet(t *testing.T) {
 	}
 }
 
-// TestALoopingAgentIsCachedThenRefusedPastItsShare is #3586's gate for Asks
-// 2 and 3, the ticket's Test line whole: an agent looping on one gh api GET
+// TestALoopingAgentIsCachedThenRefusedPastItsShare is the forge shim's
+// gate for its cache and its share: an agent looping on one gh api GET
 // is named by status, every call it runs asks the program to keep the
 // answer for [forge] cache, so the calls after the first are read from that
 // cache, and its call past its share of the hour is refused with a reason

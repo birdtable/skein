@@ -16,7 +16,7 @@ import (
 //
 // What it costs when this fails: a reviewer started with skein run works in
 // the operator's clone of the roster, beside whatever the operator has open
-// there, and its stop is refused over files it never touched (#3584).
+// there, and its stop is refused over files it never touched.
 func TestAThrowawayStartsInAFolderOfItsOwn(t *testing.T) {
 	p := newProject(t, `project = "acme"
 skein = "0.1"

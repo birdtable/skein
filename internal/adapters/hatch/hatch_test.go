@@ -89,7 +89,7 @@ func TestArmedReadsHatchsExits(t *testing.T) {
 	}
 }
 
-// TestAStopEndsHatchsTree (#3458): a hatch told to stop is ended with every
+// TestAStopEndsHatchsTree: a hatch told to stop is ended with every
 // process it started, through go-proc's stop. Before, the stop was an
 // os.Interrupt to hatch alone, an error on Windows, and a hatch that ignored
 // it was killed after the grace with its children left running. The fake

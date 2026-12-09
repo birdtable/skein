@@ -23,7 +23,7 @@ type Ask struct {
 	Cwd     string // where the walk up starts
 	Home    string // the walk stops at its parent; "" for Dirs.Home
 	// Dirs is skein's folders: the registry in its state folder, and the
-	// person's home the walk stops under (#3455).
+	// person's home the walk stops under.
 	Dirs paths.Dirs
 }
 

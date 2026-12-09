@@ -1,5 +1,5 @@
 // Package keyclass is the class of a key a config file holds that skein
-// does not know (#1780): refused in the security class, since a guard
+// does not know: refused in the security class, since a guard
 // ignored in silence is the dangerous failure (R9), and a warning anywhere
 // else, read past, so a file written for a newer skein still reads in this
 // one. The roster, machine.toml, the settings files and check read it.
@@ -12,15 +12,15 @@ import (
 )
 
 // Security are the config keys and tables whose unknown spelling is
-// refused (#1780): a guard ignored in silence is the dangerous failure
+// refused: a guard ignored in silence is the dangerous failure
 // (R9). The roster's deny, mcp_deny, allow and scope, rules.* and
 // protected_paths, and plugins_enabled, the allow-list of the plugins
-// whose hooks and servers a session runs (#2635), and claude_ai_skills,
-// which keeps the account's synced skills out of a session (#2656);
+// whose hooks and servers a session runs, and claude_ai_skills,
+// which keeps the account's synced skills out of a session;
 // machine.toml's locked, its [guards] and its [accounts] thresholds, and
-// its [forge], whose share bounds each agent's calls of the forge (#3586),
+// its [forge], whose share bounds each agent's calls of the forge,
 // and its [launcher], the ssh launcher only the machine's owner chooses
-// (#4422); the codex runtime's sandbox_mode and approval_policy; and the
+// ; the codex runtime's sandbox_mode and approval_policy; and the
 // roster's [record] classes and retention, which say what content is kept. Every other
 // unknown key is a warning, so a file written for a newer skein still
 // reads in this one.

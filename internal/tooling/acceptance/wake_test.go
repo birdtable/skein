@@ -67,9 +67,9 @@ func TestANoteSentToASleepingAgentWakesIt(t *testing.T) {
 	}
 
 	// No hook runs here to take the note, so send's wait for one is cut
-	// from 5 s to what still shows the note was not taken (#3844). Idle at
+	// from 5 s to what still shows the note was not taken. Idle at
 	// its prompt, it is parked, and the next round resumes it with the note:
-	// nobody runs a second command for it (#4694).
+	// nobody runs a second command for it.
 	env["SKEIN_SEND_WAIT"] = "300ms"
 	if r := run("send", "builder", "and ticket 42", "--apply"); r.Code != 0 || !parkedForTheNote(r.Out()) {
 		t.Fatalf("a send to it running, whose hook takes nothing: exit %d:\n%s", r.Code, r.Out())

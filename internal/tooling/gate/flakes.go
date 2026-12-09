@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
-// flakesFile is the tracked list of known flakes (#3840).
+// flakesFile is the tracked list of known flakes.
 const flakesFile = "gate/flakes.yaml"
 
 // module is the import path a package's folder is below.
@@ -95,7 +95,7 @@ func rerunAlone(ctx context.Context, pkg, test string) (string, error) {
 // A red is a test a proof saw fail: its package, its name, and the file its failure text is in.
 type red struct{ pkg, test, output string }
 
-// retry is the one retry a known flake gets (#3840): the red test of pkg, whose failure text is
+// retry is the one retry a known flake gets: the red test of pkg, whose failure text is
 // in the file at r.output, is run again once, alone, when a row of the flakes file matches its
 // name and its text. It says "retried: <row>" and exits 0 when that run is green; otherwise it
 // says "red: " and why, and exits 1.

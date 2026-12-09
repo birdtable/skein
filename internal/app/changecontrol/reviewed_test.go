@@ -45,7 +45,7 @@ func one(t *testing.T, read changecontrol.Reviews, v changecontrol.Version) chan
 	return r.Results[0]
 }
 
-// TestReviewedFindsAVersionItsAuthorAloneApproved is #1983's case and its
+// TestReviewedFindsAVersionItsAuthorAloneApproved is the reviewed change's case and its
 // drive: a version whose pull request only its author approved is a
 // finding; the same pull request approved by another person is not.
 func TestReviewedFindsAVersionItsAuthorAloneApproved(t *testing.T) {

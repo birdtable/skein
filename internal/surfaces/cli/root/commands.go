@@ -278,8 +278,8 @@ start runs in and its account now.
 		Long: names.Expand(`Each field that changed since the agent's last start, by the hash the start
 recorded, and what it takes: the next compaction, a restart and resume, or a
 fresh start, the next round, for idle_timeout, or the next
-start, for resume_max. Exits 2 when something changed, and 69 when no
-start recorded a config.
+start, for resume_max. Exits 0 when nothing changed, and 1 when something
+changed or no start recorded a config.
 
   skein {config} diff builder-2`),
 		Args: cobra.ExactArgs(1),
@@ -465,7 +465,8 @@ each agent's scratch and tmp, and the size of the build caches every fleet
 shares, which skein never cleans. It changes nothing, and never a
 setting of Claude's. --edges lists every adapter skein links, whether the
 roster names it, and the outside calls it made in the last week, from the
-record. Exits 69 when something could not be read.
+record. Exits 1 when something could not be read, and 4 when an access a
+start needs is missing.
 
   skein {doctor}
   skein {doctor} --json
@@ -524,7 +525,7 @@ While claude's session list can't be read, every start is refused with why,
 what tmux holds is left, and it ends failed (exit 1). With --capacity, how many agents
 of each role fit on a machine machine.toml's [profiles.<name>] describes,
 from what the roster's live agents cost now: one sample
-each, so the plan says it is thin. Exits 69 when
+each, so the plan says it is thin. Exits 1 when
 a role has no sample.
 
   skein {plan}
@@ -1245,7 +1246,7 @@ func provenCmd() *cobra.Command {
 the tree ("tree <hash>") and says make verify ran on it, with no later failed verdict
 for the same tree. It matches the tree, not a commit, so a merge that rewraps a proven
 tree counts. The pre-push hook asks it before make check and skips the check on a yes.
-Exits 0 for a proof, 1 for none, 69 when the run logs could not be read. It only reads.
+Exits 0 for a proof, and 1 for none or when the run logs could not be read. It only reads.
 
   skein {proven} $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),

@@ -8,7 +8,7 @@ import (
 )
 
 // trustFirst gives the folder c starts in its trust record before the argv
-// is built or anything runs (G-608, G-050): a background session has no pane
+// is built or anything runs: a background session has no pane
 // to answer the prompt in. Only the runtime's own Truster writes, and only the
 // folder's trust record, never a login (R6). A write it refuses stops the start
 // with the reason. With no Truster or no home there is nothing to give.

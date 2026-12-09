@@ -30,7 +30,7 @@ func (d Dirs) Scratch(project, agent string) (string, error) {
 }
 
 // Shims is project's agent's folder of shims, beside its scratch: the
-// programs a session start puts first on the session's PATH (#3586).
+// programs a session start puts first on the session's PATH.
 func (d Dirs) Shims(project, agent string) (string, error) { return d.beside(project, agent, "bin") }
 
 // Tmp is project's agent's TMPDIR, beside its scratch.

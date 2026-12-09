@@ -10,9 +10,9 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// #3547 (A-35): an ignored file that is a pipe is refused at once, never
+// An ignored file that is a pipe is refused at once, never
 // waited on, and the worktree is not given it; a link that stays inside the
-// main clone is still followed and copied (#3439's rule).
+// main clone is still followed and copied.
 //
 // What it costs when this fails: a pipe a repository plants among its
 // ignored files stops every start into it, or a repo's .env -> .env.local

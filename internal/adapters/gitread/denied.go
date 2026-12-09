@@ -1,7 +1,7 @@
 package gitread
 
 // A fetch that git refused for want of a login is the A-1 access finding of
-// a repo already cloned (G-614, #593). It is read from the fetch the plan
+// a repo already cloned (#593). It is read from the fetch the plan
 // already makes: git's words are classified, and nothing more is asked of
 // the network. A failure that is not the login's (a lock, a timeout, an
 // unreachable host) stays the error it was.

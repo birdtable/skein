@@ -17,7 +17,7 @@ type (
 	Cswap = cswap.Cswap
 	// Fake is cswap.Fake.
 	Fake = cswap.Fake
-	// Port is cswap.Port, cswap's files through the Accounts port (#2063).
+	// Port is cswap.Port, cswap's files through the Accounts port.
 	Port = cswap.Port
 )
 

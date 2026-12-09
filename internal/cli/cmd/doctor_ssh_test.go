@@ -13,7 +13,7 @@ import (
 
 // Where machine.toml chooses the ssh launcher, doctor lists the host's checks, asked through the
 // probe the wiring hands in and nothing else; with no ssh launcher it asks nothing and the report
-// holds no ssh entry, so its --json and goldens are as they were (#4424).
+// holds no ssh entry, so its --json and goldens are as they were.
 //
 // What it costs when this fails: doctor names no host a person's agents will start on, or runs ssh
 // on a machine that never chose it.

@@ -14,7 +14,7 @@ import (
 // read (an oversized file stands for it), no rung of the status ladder has
 // spoken for the builder tmux holds: status prints unknown, never idle, and
 // up --apply starts nothing beside it, the hub being refused on the
-// unreadable list (R5, R4, B-106).
+// unreadable list (R5, R4).
 //
 // What it costs when this fails: a runtime whose only rung is the process
 // table shows its running agents idle, and a stop or a park takes one for an

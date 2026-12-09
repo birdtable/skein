@@ -11,7 +11,7 @@ import (
 )
 
 // confinedKeys are what every run's environment holds of its own, whatever
-// the test sets (B-643): the home, whose .gitconfig is git's global file,
+// the test sets: the home, whose .gitconfig is git's global file,
 // and the config and state folders, each in the temp folder.
 func confinedKeys() []string {
 	return []string{"HOME", "XDG_CONFIG_HOME", "XDG_STATE_HOME", "XDG_DATA_HOME"}
@@ -27,10 +27,10 @@ func envOf(env []string) map[string]string {
 	return m
 }
 
-// B-643: an acceptance run's git reads only the config the test gives it:
+// An acceptance run's git reads only the config the test gives it:
 // HOME and the XDG folders are in the temp folder, the home's .gitconfig
 // holds the one rewrite of github.com, and no GIT_CONFIG_ variable is set,
-// since skein's git, through gitrun, reads none (#3542). A run's environment
+// since skein's git, through gitrun, reads none. A run's environment
 // that leaves one of them out fails here.
 //
 // What it costs when this fails: a host's insteadOf for github.com sends an
@@ -71,7 +71,7 @@ func TestARunsGitReadsNoHostConfig(t *testing.T) {
 	}
 }
 
-// B-643's control: a host whose HOME and XDG config hold an insteadOf for
+// 's control: a host whose HOME and XDG config hold an insteadOf for
 // github.com, the rewrite a person's ssh setup plants, and whose
 // GIT_CONFIG_GLOBAL and GIT_CONFIG_NOSYSTEM come in from the run that
 // started the tests: git under a run's environment, as gitrun starts it
@@ -101,7 +101,7 @@ func TestARunsGitDoesNotFollowTheHostsInsteadOf(t *testing.T) {
 	t.Setenv("XDG_CONFIG_HOME", filepath.Join(host, "xdg"))
 	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(host, "global"))
 	t.Setenv("GIT_CONFIG_NOSYSTEM", "")
-	// runEnv starts from testkit.Clean(os.Environ()), which leaves out every GIT_ variable (B-656)
+	// runEnv starts from testkit.Clean(os.Environ()), which leaves out every GIT_ variable
 	env := runEnv(t, nil)
 	home, err := gitenv.Home(envOf(env)["HOME"])
 	if err != nil {

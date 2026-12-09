@@ -4,7 +4,7 @@ import "testing"
 
 // A PostToolUse payload's response gives Event.Output the text the model
 // reads: a string as it is, a shell tool's stdout then its stderr, and
-// nothing for a response with no text (G-529).
+// nothing for a response with no text.
 //
 // What it costs when this fails: the redaction at the tool call scans
 // nothing, or scans the response's JSON, and a secret a command printed

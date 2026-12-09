@@ -54,7 +54,7 @@ type Guard struct {
 // answers, outside their throttle. The page and its files, everything outside
 // /api/, are the binary's own bytes and read nothing, so they pass neither: a
 // page whose answers are at the limit still loads, where a refused document
-// was a page with no page in it (#4706).
+// was a page with no page in it.
 func (g Guard) Wrap(next http.Handler) http.Handler {
 	if g.Log == nil {
 		g.Log = logx.Discard()

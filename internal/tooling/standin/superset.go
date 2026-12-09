@@ -29,13 +29,13 @@ import (
 //	ws/<id>/panes/<p>           a pane of the desktop, holding its terminal's id
 //	SKEIN_FAKE_SUPERSET_FAIL    a word: any call naming it exits 1
 //	SKEIN_FAKE_SUPERSET_EMPTY   set: workspaces list answers [], as a host
-//	                            that is restarting may (B-662)
+//	                            that is restarting may
 //	SKEIN_FAKE_SUPERSET_NOPANE  set: a terminal create opens no pane, as
-//	                            Superset 1.38's mostly doesn't (B-546)
+//	                            Superset 1.38's mostly doesn't
 //
 // workspaces create --session makes a workspace of type session, with no
 // project and no checkout, and refuses --tag without --project, as Superset
-// does (G-241); workspaces update <id> --tag sets its tag. Their shapes are
+// does; workspaces update <id> --tag sets its tag. Their shapes are
 // Superset 1.40.0's (#648): a session workspace lists with
 // "projectId":null, ~/.superset/sessions/<name> as worktreePath and
 // "branch":"main", and its tags as one string, as every workspace's; update

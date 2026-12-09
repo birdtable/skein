@@ -12,7 +12,7 @@ import (
 
 func u64(n uint64) *uint64 { return new(n) }
 
-// A-31 (#3543): the memory guard's words for recorded readings are the ones
+// The memory guard's words for recorded readings are the ones
 // skein's own readers gave. PSI's ten-second averages past 10% are elevated
 // (some task) and high (every task); macOS's levels 1, 2 and 4 are normal,
 // elevated and high, and a level skein does not know is unread. Memory in use
@@ -65,7 +65,7 @@ func TestTheGuardsWordsForRecordedReadings(t *testing.T) {
 	}
 }
 
-// A-31 (#3543): a reading with no pressure, Linux without
+// A reading with no pressure, Linux without
 // /proc/pressure/memory, leaves pressure unread and the rest read; a boot
 // time not given reads as "boot time: …", the line a crash's check looks
 // for; a reading that failed whole leaves every figure nil and says so.

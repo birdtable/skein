@@ -32,7 +32,7 @@ type Claude struct {
 	// default (for Sessions).
 	Homes []Home
 	// UserHome is the person's home folder, the default home's parent, as
-	// skein read it at its start (#3455): "" names no default home.
+	// skein read it at its start: "" names no default home.
 	UserHome string
 	// Alive is List's alive: proc.Alive, or nil to keep every unlisted record.
 	Alive spec.Liveness
@@ -58,7 +58,7 @@ func (*Claude) Name() string { return binary }
 // name: the settings file, the MCP definitions, the session list, the setup
 // environment, the stand-down words, and its homes, their trust
 // and its openers. cmd/skein's wire_claude.go calls it, with home the
-// person's home folder it read (#3455).
+// person's home folder it read.
 func Register(l *spec.Launchers, home string) error {
 	c := &Claude{UserHome: home}
 	return l.AddRuntime(binary, spec.RuntimeCaps{Settings: c, MCP: c, Sessions: c, Env: c, StandDown: c, Floor: floorCaps{}, Homes: homeCaps{}, Trust: homeCaps{}, Open: homeCaps{}, Maker: examiner{}, Doctor: examiner{}, Plugin: Plugin{}, StartContext: startContext{}})
@@ -66,8 +66,8 @@ func Register(l *spec.Launchers, home string) error {
 
 // Caps is what Claude can do, by name: its hooks can be told to fail closed, it says
 // waiting, keeps a live record, messages across sessions, takes Remote Control and a minted
-// session id, the six it declared as flags, and rewrites a tool's output through PostToolUse
-// (G-529); a check of any other says Claude lacks it.
+// session id, the six it declared as flags, and rewrites a tool's output through PostToolUse;
+// a check of any other says Claude lacks it.
 func (*Claude) Caps() spec.CapabilitySet {
 	return spec.CapabilitySet{
 		spec.CapGuardClosed:   true, // a hook can be told to block when it fails: onFailure
@@ -76,7 +76,7 @@ func (*Claude) Caps() spec.CapabilitySet {
 		spec.CapMessaging:     true, // cross-session messages
 		spec.CapAttach:        true, // Remote Control
 		spec.CapSessionID:     true, // takes the session id skein mints
-		spec.CapOutputRewrite: true, // PostToolUse's updatedToolOutput and updatedMCPToolOutput (G-529)
+		spec.CapOutputRewrite: true, // PostToolUse's updatedToolOutput and updatedMCPToolOutput
 	}
 }
 
@@ -209,7 +209,7 @@ func (*Claude) Resume(ref spec.SessionRef, s spec.StartSpec) (spec.Command, erro
 const AccountDialogVar = "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"
 
 // command is argv in the agent's folder with its environment. An agent with
-// a temp folder of its own (#3481) gets every name a program reads it by,
+// a temp folder of its own gets every name a program reads it by,
 // and a folder TempEnv refuses stops the start, by name.
 func command(argv []string, s spec.StartSpec) (spec.Command, error) {
 	env := spec.Env(s)
@@ -277,10 +277,10 @@ func unreadAll(unread []string, homes []Home) bool {
 }
 
 // EnvHome is the home this process's environment names: CLAUDE_CONFIG_DIR,
-// or <home>/.claude, the default. home is the person's home folder as skein read it at its start
-// (#3455); "" with CLAUDE_CONFIG_DIR unset names no home, an error.
+// or <home>/.claude, the default. home is the person's home folder as skein read it at its start;
+// "" with CLAUDE_CONFIG_DIR unset names no home, an error.
 func EnvHome(home string) (Home, error) {
-	if d := os.Getenv(ConfigDirVar); d != "" { //nolint:forbidigo // Claude's own variable, the one read of where Claude's home is (#3455)
+	if d := os.Getenv(ConfigDirVar); d != "" { //nolint:forbidigo // Claude's own variable, the one read of where Claude's home is
 		return Home{Label: DefaultLabel, Dir: filepath.Clean(d)}, nil
 	}
 	if home == "" {

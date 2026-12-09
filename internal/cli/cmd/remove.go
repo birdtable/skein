@@ -3,9 +3,10 @@ package cmd
 // remove, downsize: one agent out of the roster, after its stand-down (R3),
 // and a team left with fewer than two agents back to solo, since a team of
 // one is no team. A dry run until --apply (R1). The workspace a launcher made
-// for it is archived, and its folder in skein's state is pruned as
-// an orphan's, unless it holds unsaved work (#3475); its worktree and its
-// agents/<name>.* stay, and are named.
+// for it is archived, its folder in skein's state is pruned as
+// an orphan's, unless it holds unsaved work, and the worktree skein
+// added for it is removed once it stood down clean and pushed (R3);
+// any other folder, and its agents/<name>.*, stay, and are named.
 
 import (
 	"context"
@@ -102,6 +103,8 @@ func Remove(o RemoveOptions) int {
 		}
 		planOrphan(o)
 	}
+	launchers, lerr := projectLaunchers(d, t)
+	planRetireOf(ctx, tg, launchers, lerr, s.Running)
 	if left := leftBehind(t, tg); len(left) > 0 {
 		con.Info("left as they are, for a person to delete when nothing needs them: %s", strings.Join(left, "; "))
 	}
@@ -125,11 +128,11 @@ func Remove(o RemoveOptions) int {
 	clearAccountBy(ctx, d, f.Project, a.Name)
 	// A stand-down's close has retired its workspace already; an agent that
 	// was not running still has one.
-	if l, err := projectLaunchers(d, t); err == nil {
-		failed := archiveOrphans(ctx, l, f.Project, removedOrphans(ctx, d, t, after, a.Name))
-		for _, why := range failed {
+	if lerr == nil {
+		for _, why := range archiveOrphans(ctx, launchers, f.Project, removedOrphans(ctx, d, t, after, a.Name)) {
 			con.Info("%s", con.Attn(why))
 		}
+		retire(ctx, tg, launchers)
 	}
 	pruneSaid(a.Name, true)(prune.ForRemoved(ctx, a.Name, deps))
 	what := fmt.Sprintf("removed %s; %s left in the roster", a.Name, plural(len(after.Formation.Agents), "agent is", "agents are"))
@@ -234,7 +237,7 @@ func shrunk(src []byte, f *formation.Formation, a formation.Agent, sh shrink) ([
 }
 
 // leftBehind is what of t's agent remove leaves where it is: its own config
-// files and its worktree.
+// files. Its worktree is retire's (remove_retire.go).
 func leftBehind(tree *config.Tree, t Target) []string {
 	var out []string
 	for _, ext := range []string{".toml", ".md"} {
@@ -248,9 +251,6 @@ func leftBehind(tree *config.Tree, t Target) []string {
 		return b.Name != t.Agent.Name && b.Role == t.Agent.Role
 	}) {
 		out = append(out, config.KindsDir+"/"+t.Agent.Role+".toml, which no agent is of now")
-	}
-	if _, err := os.Stat(t.Dir); err == nil {
-		out = append(out, "its worktree "+ui.Name(t.Dir))
 	}
 	return out
 }

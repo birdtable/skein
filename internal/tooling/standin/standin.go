@@ -1,5 +1,5 @@
-// Package standin is skein's stand-in for the programs its tests never run
-// (A-48, #3561): one Go program (./program), placed by go-testkit's fake under
+// Package standin is skein's stand-in for the programs its tests never run:
+// one Go program (./program), placed by go-testkit's fake under
 // each program's name, whose handlers model what skein's adapters read of
 // that program. It replaces the shell scripts under testdata/fake, which no
 // Windows test could run.

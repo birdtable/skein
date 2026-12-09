@@ -12,7 +12,7 @@ var methods = []string{"get", "put", "post", "delete", "options", "head", "patch
 
 // OpenAPI is every difference between two versions of an OpenAPI 3 document
 // in JSON, by route, parameter and body, each classed for a client of the
-// old one (#2764; 6.2, ruling 30):
+// old one (6.2, ruling 30):
 //
 //   - breaking: a route or a method removed, a parameter removed or made
 //     required (a new one or an old one), a request or response body, a

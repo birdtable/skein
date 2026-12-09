@@ -27,7 +27,7 @@ func stagesOf(words []string) ([]stage, bool) {
 	return ss, len(ss) > 0
 }
 
-// took is one stage of a proof's line (#3838, #3845): the seconds the slowest of its members
+// took is one stage of a proof's line: the seconds the slowest of its members
 // took, from the start each noted to its result, ? when one left no result, and whether one
 // was red, skipped or left no result.
 func took(out string, ids []string) (string, bool) {
@@ -74,7 +74,7 @@ func stages(out string, words []string, o, e *lines) int {
 	return 0
 }
 
-// proofMac prints the Mac proof's last line (#3838), key=value for the verdict to quote: the
+// proofMac prints the Mac proof's last line, key=value for the verdict to quote: the
 // wall time since gate -out dir start proof-mac, the load it started at, each stage's
 // seconds and the red stages, or none. It writes the line to dir/proof-mac.line, and the exit
 // is 1 when a stage is red.

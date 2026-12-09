@@ -11,7 +11,7 @@ import (
 )
 
 // A folder weighs its files, is as new as its newest file, names each
-// repository in it, and goes whole with its read-only folders (#3475); a
+// repository in it, and goes whole with its read-only folders; a
 // folder not there lists nothing.
 func TestWeighAndRemove(t *testing.T) {
 	dir := t.TempDir()

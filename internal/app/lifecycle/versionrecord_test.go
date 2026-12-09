@@ -241,7 +241,7 @@ func (statusOnly) Caps() spec.CapabilitySet { return spec.CapabilitySet{spec.Cap
 // A recorder over a runtime whose Caps hold no hook-bound capability keeps
 // a version whose hooks part is the one empty part, though the inputs it is
 // handed carry a hook (ruling 10); over a runtime with hooks it keeps the
-// hook. Until #1861 gives the hooks part a source the inputs carry none, so
+// hook. Until the hooks part has a source the inputs carry none, so
 // the test hands the recorder one.
 //
 // What it costs when this fails: a recorded-only run's version names a

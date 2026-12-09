@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #3839 (LC-3): a proof's go tier keeps what each package and test ended with under its tree,
+// A proof's go tier keeps what each package and test ended with under its tree,
 // a flake retried green as pass, a red as fail. A tree that is not a whole hash writes nothing.
 //
 // What it costs when this fails: the next drain has no baseline to compare with, and a seat
@@ -60,7 +60,7 @@ func TestTheGoTierKeepsItsResultsUnderItsTree(t *testing.T) {
 	}
 }
 
-// #3839 (LC-3): gate baseline says whether main's tree has its results (0 with the path, 1
+// Gate baseline says whether main's tree has its results (0 with the path, 1
 // none, so the seat runs a baseline, 2 a file it cannot read or that names another tree), and
 // gate compare names only the tests red on head and not on base: a red base shared is not the
 // head's.
@@ -131,13 +131,13 @@ func TestABaselineIsFoundByItsTreeAndACompareNamesOnlyTheHeadsReds(t *testing.T)
 	}
 }
 
-// #3839 (LC-3, the Linux box's A-36): a test red on base is known on head only with the same
+// A test red on base is known on head only with the same
 // failure. A subtest that newly fails, or the same test failing with another text, is the
 // head's, and a temporary path, a duration or a line number that moved is the same failure. A
 // format 1 baseline holds no text, so its compare is by name and says so.
 //
 // What it costs when this fails: a test red on main hides every new failure inside it, as
-// TestCommandParity hid #3879's golden drift from the Linux box; or every known red reads as
+// TestCommandParity hid a golden's drift from the Linux box; or every known red reads as
 // new on each run, since its temporary folder differs.
 func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 	t.Parallel()
@@ -206,7 +206,7 @@ func TestACompareKeysARedOnItsSubtestAndItsFailureText(t *testing.T) {
 
 // TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion: the same failure on base and head,
 // run by seats whose TMPDIR sits outside /tmp and /var/folders and whose builds no tag reaches,
-// keeps one digest, while a real change in its text still moves it (#4008).
+// keeps one digest, while a real change in its text still moves it.
 func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 	t.Parallel()
 	const one, two = "/home/box/scratch/one", "/home/box/scratch/two/"
@@ -231,7 +231,7 @@ func TestAFailureKeepsItsDigestAcrossTheRunsTmpdirAndVersion(t *testing.T) {
 
 // TestAFailureKeepsItsDigestAcrossTheClonesRoot: the same panic on base and head, run from
 // clones in two folders, keeps one digest though its trace names each file by its absolute path,
-// while a change to the path below the root still moves it (#4008).
+// while a change to the path below the root still moves it.
 func TestAFailureKeepsItsDigestAcrossTheClonesRoot(t *testing.T) {
 	t.Parallel()
 	const one, two, tmp = "/home/box/agents/hub", "/Users/acme/clones/skein/", "/home/box/tmp"
@@ -248,7 +248,7 @@ func TestAFailureKeepsItsDigestAcrossTheClonesRoot(t *testing.T) {
 	}
 }
 
-// #3450: a package whose cached result is not its uncached one is named, and only that one.
+// A package whose cached result is not its uncached one is named, and only that one.
 func TestDiffersNamesAPackageWhoseCachedResultIsNotItsUncachedOne(t *testing.T) {
 	t.Parallel()
 	dir, tree := t.TempDir(), strings.Repeat("1", 40)

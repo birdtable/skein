@@ -1,6 +1,6 @@
 package lifecycle
 
-// The runtime part of a start's configuration version (#1782): the runtime's
+// The runtime part of a start's configuration version: the runtime's
 // version as the runtime reports it through its port, so a new runtime release
 // moves the version's id. A probe that fails, or answers nothing, reads as
 // unread, never as "" and never as a guess (R5).

@@ -1,7 +1,7 @@
 package claude
 
 // claude_ai_skills, the roster's switch for the account's synced claude.ai
-// skills (G-528, G-458, #423): each one adds to every session's context, and
+// skills (#423): each one adds to every session's context, and
 // Claude's own syncClaudeAiSkills turns them off. In a launch's --settings
 // file it blocks and hides them for that session alone and moves nothing;
 // Claude honours false only, since the sync is turned on for the account by
