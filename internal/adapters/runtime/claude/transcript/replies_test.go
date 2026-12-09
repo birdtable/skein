@@ -16,7 +16,7 @@ import (
 // sidechain's reply, a user line and a last line still being written are
 // none of the session's replies.
 //
-// What it costs when this fails: status's rise and the watch's warning
+// What it costs when this fails: status's rise and the context warning
 // read a subagent's context as the session's, or read the whole file back.
 func TestARiseReadsTheRepliesNewestFirstAndStopsWhereAsked(t *testing.T) {
 	t.Parallel()
