@@ -65,7 +65,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 			t.Fatal(err)
 		}
 		view := viewSays(t, cfg, project)
-		st := statusRead{dirs: envDirs(t)}.report(f, reads)
+		st := statusRead{dirs: envDirs(t)}.report(t.Context(), f, reads)
 		if len(st.Agents) == 0 {
 			t.Fatalf("%s: status read no agent", project)
 		}

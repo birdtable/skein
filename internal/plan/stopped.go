@@ -54,10 +54,15 @@ func HoldsIn(rows spec.HoldRows, project string) Holds { return Holds{rows: rows
 
 // within runs do with a context bounded by holdsWithin.
 func (h Holds) within(do func(ctx context.Context, rows spec.HoldRows) error) error {
+	return h.withinCtx(context.Background(), do) //nolint:forbidigo // go.concurrency.1: bounded by holdsWithin; the holds' writers take no context
+}
+
+// withinCtx runs do with a context bounded by holdsWithin under parent.
+func (h Holds) withinCtx(parent context.Context, do func(ctx context.Context, rows spec.HoldRows) error) error {
 	if h.err != nil {
 		return h.err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), holdsWithin) //nolint:forbidigo // go.concurrency.1: bounded by holdsWithin; the holds' writers take no context
+	ctx, cancel := context.WithTimeout(parent, holdsWithin)
 	defer cancel()
 	return do(ctx, h.rows)
 }
@@ -98,8 +103,13 @@ func Wakes(reason string) bool { return reason == Asleep || reason == Parked }
 
 // ReadStopped is the holds, none when there are none.
 func (h Holds) ReadStopped() (map[string]Stop, error) {
+	return h.ReadStoppedIn(context.Background()) //nolint:forbidigo // the holds' readers take no context
+}
+
+// ReadStoppedIn is ReadStopped under ctx.
+func (h Holds) ReadStoppedIn(ctx context.Context) (map[string]Stop, error) {
 	out := map[string]Stop{}
-	err := h.within(func(ctx context.Context, rows spec.HoldRows) error {
+	err := h.withinCtx(ctx, func(ctx context.Context, rows spec.HoldRows) error {
 		held, err := rows.Holds(ctx, h.project)
 		for _, x := range held {
 			out[x.Agent] = Stop{By: x.By, At: x.At, Reason: x.Reason, For: x.For}

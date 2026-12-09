@@ -50,7 +50,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed, listErr error) loop.Listing {
 	fl := r.fl
 	l := sessions(ctx, fl.Homes)
-	rep := statusRead{dirs: fl.Dirs}.report(fl.Roster, l.Reads)
+	rep := statusRead{dirs: fl.Dirs}.report(ctx, fl.Roster, l.Reads)
 	if len(fl.Homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, fl.Homes)) {
 		for i := range rep.Agents {
 			rep.Agents[i].State, rep.Agents[i].Why = string(contract.Unknown), "no config home could be read: "+strings.Join(l.Unread, "; ")

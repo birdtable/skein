@@ -32,7 +32,7 @@ func TestALostSessionIsStoppedUnexpectedlyAndResumed(t *testing.T) {
 	}
 	f := tr.Formation
 	got := func() map[string]string {
-		r := statusRead{dirs: envDirs(t)}.report(f, nil)
+		r := statusRead{dirs: envDirs(t)}.report(t.Context(), f, nil)
 		out := map[string]string{}
 		for _, a := range r.Agents {
 			out[a.Name] = a.State
@@ -88,7 +88,7 @@ func TestStatusSaysAStoppedAgentIsHeldByYou(t *testing.T) {
 	if err := path.HoldStopped([]string{"builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
-	for _, a := range (statusRead{dirs: envDirs(t)}).report(tr.Formation, nil).Agents {
+	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
 		if want := map[string]contract.State{"hub": contract.NotStarted, "builder": contract.Held}[a.Name]; a.State != string(want) {
 			t.Errorf("%s: %s, not %s", a.Name, a.State, want)
 		}
@@ -120,7 +120,7 @@ func TestAnAgentAtTheTrustDialogWaitsOnYou(t *testing.T) {
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
 	got := map[string]AgentStatus{}
-	for _, a := range (statusRead{dirs: envDirs(t)}).report(tr.Formation, nil).Agents {
+	for _, a := range (statusRead{dirs: envDirs(t)}).report(t.Context(), tr.Formation, nil).Agents {
 		got[a.Name] = a
 	}
 	if h := got["hub"]; h.State != string(contract.WaitingOnYou) || h.Note != "trust this folder: /box/acme/repos/shop" {
