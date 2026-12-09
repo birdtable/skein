@@ -340,7 +340,9 @@ func TestUpRestartsAnOnDemandAgentTheHostRebootKilled(t *testing.T) {
 		restarts bool
 	}{{"rebooted", time.Hour, true}, {"no reboot since", 5 * time.Hour, false}, {"boot unread", 0, false}} {
 		t.Run(c.name, func(t *testing.T) {
-			p := newProject(t, strings.Replace(asleepRoster, `idle_timeout = "30m"`, `start        = "on-demand"`, 1))
+			// [sweep] restart would start it again for its uncommitted file
+			// whatever the boot: this is the reboot's restart alone.
+			p := newProject(t, strings.Replace(asleepRoster, `idle_timeout = "30m"`, `start        = "on-demand"`, 1)+"\n[sweep]\nrestart = false\n")
 			dir := p.worktree(t, "builder")
 			_ = os.WriteFile(filepath.Join(dir, "wip.txt"), []byte("x"), 0o600)
 			p.fake.Hold("acme", "builder")

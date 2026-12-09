@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -41,9 +42,9 @@ func init() { //nolint:gochecknoinits // registry: wired once, as cmd/skein wire
 	spec.RegisterSessionFiles(runclaude.SessionFiles{})
 }
 
-// statusDrift is status's side of observe.Drift, as internal/cli/cmd sets
+// statusDrift is status's side of observed.Drift, as internal/cli/cmd sets
 // it; that package's own same-answer test runs the command.
-var statusDrift = observe.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true, //nolint:gochecknoglobals // a fixed value the tests read
+var statusDrift = observed.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true, //nolint:gochecknoglobals // a fixed value the tests read
 	Count: func(n int) string {
 		if n == 1 {
 			return "1 session record"
@@ -81,7 +82,7 @@ func record(pid int, status string) string {
 
 // TestStatusAndTheViewAgree holds status's and the view's state and reason
 // for each situation an agent can be in, both as they are today. Where
-// they differ the row names the observe.Drift field that makes them, so
+// they differ the row names the observed.Drift field that makes them, so
 // settling one turns its row to one answer. A row with no pin must give
 // one answer.
 //
@@ -176,11 +177,11 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	if err != nil {
 		t.Fatal(err)
 	}
-	cands, unbound := observe.Candidates(bound.Read, d, "acme", []observe.Member{{Name: subject, Dir: folder}})
+	cands, unbound := observe.Candidates(bound.Read, d, "acme", []observed.Member{{Name: subject, Dir: folder}})
 	lines, _, ledgerErr := ledger.Read(d, "acme")
 	p := observe.Match(reads, cands).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, alive) })
 	mine := p.Found[subject]
-	in := observe.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil}
+	in := observed.Agent{Binding: cands[0].Binding, BindingErr: unbound[subject], Records: mine, LedgerRead: ledgerErr == nil}
 	if in.LedgerRead {
 		in.Ran, in.Clean = ledger.Ended(lines, subject)
 	}

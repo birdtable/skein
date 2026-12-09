@@ -142,8 +142,11 @@ an agent gets and where each value came from.
 **Guardrails on every start.** A start is checked against the cap, its team's share, its
 kind's maximum, the project's phase, the machine cap, free memory, free disk and the Claude
 account's usage, in that order. A start that doesn't fit is queued, never forced, and the
-plan says why. An agent idle at its prompt can be parked to make room: closed with its
-worktree and conversation kept, and resumed by its next start.
+plan says why; `status` names the limit that holds it, `skein.toml`'s cap or the machine's.
+Each team's share is of `skein.toml`'s cap, so where that cap is below `machine.toml`'s,
+`plan` and `doctor` say so, with the seats each team gets under both. An agent idle at its
+prompt can be parked to make room: closed with its worktree and conversation kept, and
+resumed by its next start.
 
 **A floor per fleet.** The cap's places are shared by every project on the machine.
 `machine.toml` can give a project's fleet a floor, a count of those places it keeps:
@@ -230,7 +233,7 @@ terminal and it offers them.
 | `skein stop A B C` | stand several agents down, each checked on its own |
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
@@ -529,7 +532,10 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   leaves it stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause`
   is the one pause before each start again (`"60s"` unless set, at least `"5s"`), and
   `restart = "off"` leaves a dead Engine stopped until the next login. `skein setup --apply`
-  writes both into an installed unit.
+  writes both into an installed unit. A fleet's worker that ends is run again by the Engine
+  after `worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
+  (`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+  Engine's log, until its fleet is handed over again or the Engine starts again.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless
