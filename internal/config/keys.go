@@ -158,15 +158,21 @@ var Inbounds = []string{"accept", "hold", "refuse"}
 // is not the one that wrote the session it would resume, which the runtime meets
 // with a dialog asking whether to resume another account's session.
 // AccountDialogFresh avoids the dialog by starting fresh with the brief;
-// AccountDialogReport resumes into it, and the agent's lead is told.
+// AccountDialogResume resumes the conversation with the runtime's own switch
+// that keeps the dialog shut (Claude's CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG,
+// from 2.1.339); AccountDialogReport resumes into it, and the agent's lead is
+// told as the session starts, naming the agent and its kind.
 const (
 	AccountDialogFresh  = "fresh"
+	AccountDialogResume = "resume"
 	AccountDialogReport = "report"
 )
 
 // AccountDialogs are account_dialog's values, and DefaultAccountDialog the
 // one a start takes where no level sets it: the one place it is defined.
-func AccountDialogs() []string { return []string{AccountDialogFresh, AccountDialogReport} }
+func AccountDialogs() []string {
+	return []string{AccountDialogFresh, AccountDialogResume, AccountDialogReport}
+}
 
 // DefaultAccountDialog avoids the dialog by starting fresh.
 const DefaultAccountDialog = AccountDialogFresh

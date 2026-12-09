@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"hash/fnv"
 	"strings"
 	"time"
 
@@ -309,7 +310,9 @@ func (d Deps) admitted(project string, a Agent, did, waited, why string) {
 
 // InboxTell is Deps.Tell through the build's inbox (spec.Inbox): the note
 // goes to the parent's inbox from the agent, at now, so the surface posts
-// none itself, in d's state folder.
+// none itself, in d's state folder. Its id carries the text's hash, so two
+// notes of one start in the same millisecond (its queue and its dialog) are
+// two notes, as an inbox keeps the first of an id alone.
 func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, agent, text string) error {
 	return func(parent, agent, text string) error {
 		in, err := spec.WiredInbox()
@@ -320,7 +323,10 @@ func InboxTell(d paths.Dirs, project string, now func() time.Time) func(parent, 
 			return errNoState
 		}
 		at := now().UTC()
-		return in.Post(d.State, project, parent, spec.InboxNote{ID: "started-" + agent + "-" + at.Format("20060102T150405.000"), At: at, From: agent, Text: text})
+		h := fnv.New32a()
+		_, _ = h.Write([]byte(text)) // a hash's Write never fails
+		id := fmt.Sprintf("started-%s-%s-%08x", agent, at.Format("20060102T150405.000"), h.Sum32())
+		return in.Post(d.State, project, parent, spec.InboxNote{ID: id, At: at, From: agent, Text: text})
 	}
 }
 
@@ -567,14 +573,40 @@ func (d Deps) accept(ctx context.Context, act Action, mode string) (recorded, no
 	return recorded, "", nil
 }
 
-// afterStart lets a hold go once a start has gone through. A dispatch's lead
-// is told nothing: the start's own line in the run log says the agent was
-// woken for its held note, and a note that asks for nothing is not sent
-// (#3602; it was #128's quiet note).
-func (d Deps) afterStart(project string, a Agent, _ Action) {
+// afterStart lets a hold go once a start has gone through, and tells the
+// agent's lead of a runtime dialog the start launched into (act.Dialog). A
+// dispatch's lead is told nothing: the start's own line in the run log says
+// the agent was woken for its held note, and a note that asks for nothing is
+// not sent (#3602; it was #128's quiet note).
+func (d Deps) afterStart(project string, a Agent, act Action) {
 	if (a.Asleep || a.Parked) && d.Woke != nil {
 		if err := d.Woke(a); err != nil {
 			d.log(project, a.Name, spec.LedgerFailed, "letting its hold go: "+err.Error())
+		}
+	}
+	d.dialogTold(project, a, act)
+}
+
+// dialogTold tells a's lead, through its inbox and never a person, that
+// act's start launched into a runtime dialog: the agent, its kind and the
+// dialog, as the session opens, and what account_dialog does instead. An
+// agent with no lead, or a note that can't be posted, is said on the ledger
+// and changes nothing else (R9).
+func (d Deps) dialogTold(project string, a Agent, act Action) {
+	if act.Dialog == "" {
+		return
+	}
+	kind := a.Kind
+	if kind == "" {
+		kind = "unread"
+	}
+	text := fmt.Sprintf("%s (kind %s) was resumed into %s, and sits at it before its brief until it is answered (account_dialog = report). account_dialog = resume passes it with the runtime's own switch, and fresh starts it fresh with its brief.", a.Name, kind, act.Dialog)
+	switch {
+	case d.Tell == nil || a.Parent == "":
+		d.log(project, a.Name, spec.LedgerFailed, "its dialog is told to no one, as it has no lead: "+text)
+	default:
+		if err := d.Tell(a.Parent, a.Name, text); err != nil {
+			d.log(project, a.Name, spec.LedgerFailed, fmt.Sprintf("telling %s of its dialog: %v", a.Parent, err))
 		}
 	}
 }
