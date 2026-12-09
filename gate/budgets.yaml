@@ -18,6 +18,7 @@ budgets:
   - {id: register-placeholder, limit: 1, reason: "one git grep over docs/register at HEAD"}
   - {id: golden-ticket, limit: 1, reason: "reads the changed paths and the change files"}
   - {id: tempdirs, limit: 2, reason: "reads the test files gate/tempdirs.txt names and the changed ones, about 360, and counts their bare temp folder calls"}
+  - {id: os-files, limit: 6, reason: "go list over the module for four systems at once, cgo off, no compile: about 3 s warm"}
   - {id: budget-rise, limit: 1, reason: "reads two budget files and the change files"}
   - {id: secrets, limit: 10, reason: "gitleaks over the commits and files a push carries"}
   - {id: lint, limit: 30, reason: "golangci-lint's new lines for linux and darwin; 8 of 11 failed pushes were lint (3 Dec)"}
