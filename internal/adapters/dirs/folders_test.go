@@ -1,6 +1,7 @@
 package dirs
 
 import (
+	"strings"
 	"testing"
 
 	"github.com/birdtable/go-files/appdirs"
@@ -15,8 +16,9 @@ type folderCase struct {
 	name string
 	env  map[string]string // HOME and the XDG variables; a missing one is unset
 	// want, by folder: state, data (a project's home is <data>/<project>),
-	// config (machine.toml's folder), and the agent's own files.
-	state, data, config, agent, scratch, tmp, project string
+	// config (machine.toml's folder), and the agent's own files; the
+	// agent's folder is the one that holds its scratch.
+	state, data, config, scratch, tmp, project string
 }
 
 // folderCases is the environments the folder tests read, made new for each,
@@ -27,7 +29,6 @@ func folderCases() []folderCase {
 			name:  "no XDG variable",
 			env:   map[string]string{"HOME": "/home/you"},
 			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
-			agent:   "/home/you/.local/state/skein/acme/agents/hub",
 			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
 			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
 			project: "/home/you/.local/share/skein/acme",
@@ -36,7 +37,6 @@ func folderCases() []folderCase {
 			name:  "every XDG variable",
 			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "/x/state", "XDG_DATA_HOME": "/x/data", "XDG_CONFIG_HOME": "/x/config"},
 			state: "/x/state/skein", data: "/x/data/skein", config: "/x/config/skein",
-			agent:   "/x/state/skein/acme/agents/hub",
 			scratch: "/x/state/skein/acme/agents/hub/scratch",
 			tmp:     "/x/state/skein/acme/agents/hub/tmp",
 			project: "/x/data/skein/acme",
@@ -45,7 +45,6 @@ func folderCases() []folderCase {
 			name:  "XDG_STATE_HOME alone",
 			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "/x/state"},
 			state: "/x/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
-			agent:   "/x/state/skein/acme/agents/hub",
 			scratch: "/x/state/skein/acme/agents/hub/scratch",
 			tmp:     "/x/state/skein/acme/agents/hub/tmp",
 			project: "/home/you/.local/share/skein/acme",
@@ -54,7 +53,6 @@ func folderCases() []folderCase {
 			name:  "XDG_DATA_HOME alone",
 			env:   map[string]string{"HOME": "/home/you", "XDG_DATA_HOME": "/x/data"},
 			state: "/home/you/.local/state/skein", data: "/x/data/skein", config: "/home/you/.config/skein",
-			agent:   "/home/you/.local/state/skein/acme/agents/hub",
 			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
 			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
 			project: "/x/data/skein/acme",
@@ -63,7 +61,6 @@ func folderCases() []folderCase {
 			name:  "XDG_CONFIG_HOME alone",
 			env:   map[string]string{"HOME": "/home/you", "XDG_CONFIG_HOME": "/x/config"},
 			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/x/config/skein",
-			agent:   "/home/you/.local/state/skein/acme/agents/hub",
 			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
 			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
 			project: "/home/you/.local/share/skein/acme",
@@ -72,7 +69,6 @@ func folderCases() []folderCase {
 			name:  "XDG variables set empty",
 			env:   map[string]string{"HOME": "/home/you", "XDG_STATE_HOME": "", "XDG_DATA_HOME": "", "XDG_CONFIG_HOME": ""},
 			state: "/home/you/.local/state/skein", data: "/home/you/.local/share/skein", config: "/home/you/.config/skein",
-			agent:   "/home/you/.local/state/skein/acme/agents/hub",
 			scratch: "/home/you/.local/state/skein/acme/agents/hub/scratch",
 			tmp:     "/home/you/.local/state/skein/acme/agents/hub/tmp",
 			project: "/home/you/.local/share/skein/acme",
@@ -106,7 +102,7 @@ func TestReadPutsTheFoldersWhereTheyWere(t *testing.T) {
 			if got["project"], err = d.ProjectHome("acme", ""); err != nil {
 				t.Fatal(err)
 			}
-			want := map[string]string{"state": c.state, "data": c.data, "config": c.config, "agent": c.agent, "scratch": c.scratch, "tmp": c.tmp, "project": c.project}
+			want := map[string]string{"state": c.state, "data": c.data, "config": c.config, "agent": strings.TrimSuffix(c.scratch, "/scratch"), "scratch": c.scratch, "tmp": c.tmp, "project": c.project}
 			for k, w := range want {
 				if got[k] != w {
 					t.Errorf("%s, %s: %s %s, want %s", goos, c.name, k, got[k], w)

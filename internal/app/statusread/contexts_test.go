@@ -52,8 +52,8 @@ func TestEveryAgentAskedOfHasAReadingOrWhyNot(t *testing.T) {
 		t.Errorf("with the Engine down: %+v", down)
 	}
 
-	if text := LastTextOf(t.Context(), reads(readings{asked: &asked}), "/state", "acme", "hub")("/home/a/.claude/projects/x/s1.jsonl"); text != "see #7" ||
-		len(asked.Agents) != 1 || !asked.Agents[0].LastText || asked.Agents[0].Binding.Transcript != "/home/a/.claude/projects/x/s1.jsonl" {
+	if text := LastTextOf(t.Context(), reads(readings{asked: &asked}), "/state", "acme", "hub")("/claude/projects/x/s1.jsonl"); text != "see #7" ||
+		len(asked.Agents) != 1 || !asked.Agents[0].LastText || asked.Agents[0].Binding.Transcript != "/claude/projects/x/s1.jsonl" {
 		t.Errorf("last text %q, asked %+v", text, asked)
 	}
 	if text := LastTextOf(t.Context(), reads(readings{asked: &asked, err: spec.ErrEngineDown}), "/state", "acme", "hub")("/x.jsonl"); text != "" {
