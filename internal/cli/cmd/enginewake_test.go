@@ -59,7 +59,8 @@ func (w wakeLedger) LedgerAfter(context.Context, string, string, uint64, io.Writ
 }
 
 // backup, export and verify, run by a person while the Engine is down,
-// have its unit started, say so in one line, and go on; an agent's run and
+// have its unit started, say so in one line, and go on, except verify,
+// which has no --apply and starts nothing; an agent's run and
 // a dry run start nothing, and end as the Engine down ends.
 //
 // What it costs when this fails: a person told a command can't run while
@@ -99,6 +100,10 @@ func TestAPersonsBackupExportAndVerifyStartTheEngine(t *testing.T) {
 				}
 				out, code := capture(t, func() int { return c.run(unit) })
 				switch {
+				case c.name == "verify": // it has no --apply, so it never starts the Engine, and says which command does
+					if unit.starts != 0 || code != 4 || saysStart.MatchString(out) || !strings.Contains(out, "skein engine start --apply starts it") {
+						t.Errorf("verify: exit %d, %d starts, want 4 and none, naming skein engine start --apply:\n%s", code, unit.starts, out)
+					}
 				case who == "person" && (code != 0 || unit.starts != 1 || !saysStart.MatchString(out)):
 					t.Errorf("exit %d, %d starts, want 0 and one, said:\n%s", code, unit.starts, out)
 				case who != "person" && unit.starts != 0:

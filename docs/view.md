@@ -5,7 +5,7 @@ The Engine serves Skein Web, a read-only page of every project on the machine, o
 each agent is doing, its conversations with the others, and the project as it was earlier. It
 writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
 says where it answers, opened on the project you are in, and serves nothing itself; where
-nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+nothing answers, it says so and names `skein engine start --apply`. To read it from a phone, put
 Tailscale in front of it:
 
 ```bash
