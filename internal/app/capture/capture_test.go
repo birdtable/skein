@@ -216,3 +216,64 @@ func TestARecordThatDoesNotAnswerHoldsThePassForItsBoundOnly(t *testing.T) {
 		t.Errorf("the pass says %q, want that the calls were not put", lines)
 	}
 }
+
+// dropFirst is a record that refuses the first note put to it, as one held at another offset does.
+type dropFirst struct {
+	spec.FactRows
+	dropped bool
+}
+
+func (d *dropFirst) PutFacts(ctx context.Context, project string, notes []spec.FactNote, sweeps []spec.FactSweep) (spec.FactRound, error) {
+	if d.dropped || len(notes) == 0 {
+		return d.FactRows.PutFacts(ctx, project, notes, sweeps)
+	}
+	d.dropped = true
+	var r spec.FactRound
+	for _, n := range notes {
+		r.Refused = append(r.Refused, spec.FactRefused{ID: n.ID})
+	}
+	return r, nil
+}
+
+// A note the record refused is read again from where the record holds the file on the next pass,
+// though the file has not changed since.
+//
+// What it costs when this fails: a file whose first note was refused is never fed until it grows,
+// and its spend is short for as long as it is quiet.
+func TestARefusedNoteIsFedAgainWithTheFileUnchanged(t *testing.T) {
+	t.Parallel()
+	dir, rows := isolate.TempDir(t), &dropFirst{FactRows: &factfake.FactRows{}}
+	p := session(t, dir, "s1", 40_000, 50_000)
+	f := feed(t, rows, time.Minute, time.Millisecond)
+	agents := []Agent{{Name: "builder", Folders: []string{dir}}}
+	f.Round(t.Context(), agents)
+	if _, _, ok := held(t, rows, p); ok {
+		t.Fatal("the record holds a file whose note it refused")
+	}
+	f.Round(t.Context(), agents)
+	if _, tokens, ok := held(t, rows, p); !ok || tokens != 90_010 {
+		t.Errorf("after the next pass the record holds %d tokens (held %v), want 90010", tokens, ok)
+	}
+}
+
+// Two agents that share a folder both keep their files' rows over several passes: one sweep names
+// every agent's files.
+//
+// What it costs when this fails: a pass of one agent drops the rows of the file another agent's
+// folder holds, and its spend reads short.
+func TestAgentsSharingAFolderKeepEachOthersRows(t *testing.T) {
+	t.Parallel()
+	shared, own, rows := isolate.TempDir(t), isolate.TempDir(t), &factfake.FactRows{}
+	a := session(t, shared, "sa", 1_000)
+	b := session(t, own, "sb", 2_000)
+	agents := []Agent{{Name: "one", Folders: []string{shared}}, {Name: "two", Folders: []string{shared, own}}}
+	f := feed(t, rows, time.Minute, time.Millisecond)
+	for range 3 {
+		f.Round(t.Context(), agents)
+	}
+	for p, want := range map[string]int64{a: 1_005, b: 2_005} {
+		if _, tokens, ok := held(t, rows, p); !ok || tokens != want {
+			t.Errorf("%s holds %d tokens (held %v), want %d", filepath.Base(p), tokens, ok, want)
+		}
+	}
+}

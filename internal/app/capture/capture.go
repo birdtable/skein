@@ -54,19 +54,13 @@ type Feed struct {
 	cache  spec.TranscriptCache
 	mu     sync.Mutex
 	owner  map[string]string // session -> agent
-	done   map[string]stamp  // path -> what was read of it
-}
-
-// A stamp is a file as a pass last read it.
-type stamp struct {
-	mod  time.Time
-	size int64
+	read   map[string]stamp  // path -> the file as a pass last gave it to the cache
 }
 
 // New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
 func New(ctx context.Context, o Options) *Feed {
 	o.Machine = cmp.Or(o.Machine, event.LocalMachine())
-	f := &Feed{o: o, owner: map[string]string{}, done: map[string]stamp{}}
+	f := &Feed{o: o, owner: map[string]string{}, read: map[string]stamp{}}
 	f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
 		Resolve: f.resolve, Machine: o.Machine, After: o.After,
 		Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
@@ -83,9 +77,17 @@ func (f *Feed) resolve(session string) (string, string, bool) {
 	return f.o.Project, a, ok
 }
 
+// A stamp is a file as a pass last gave it to the cache: it orders the files of a pass, it
+// never keeps one from the cache, which alone knows what the record refused.
+type stamp struct {
+	mod  time.Time
+	size int64
+}
+
 type entry struct {
 	spec.TranscriptEntry
-	agent string
+	agent   string
+	changed bool
 }
 
 // Round is one pass over agents' transcripts: the files that changed since
@@ -96,6 +98,9 @@ type entry struct {
 func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 	var files []entry
 	var out []string
+	var seen []transcriptfact.FileID
+	var under []string
+	whole := true
 	for _, a := range agents {
 		mains, subs, err := f.o.Reader.List(a.Folders)
 		if err != nil {
@@ -106,36 +111,54 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 			f.owner[strings.TrimSuffix(filepath.Base(m.Path), ".jsonl")] = a.Name
 		}
 		f.mu.Unlock()
-		if ids, whole := f.ids(mains, subs); whole && err == nil {
-			f.feeder.Sweep(ids, a.Folders)
-		}
+		ids, ok := f.ids(mains, subs)
+		whole = whole && ok && err == nil
+		seen, under = append(seen, ids...), append(under, a.Folders...)
 		for _, e := range slices.Concat(mains, subs) {
-			files = append(files, entry{e, a.Name})
+			files = append(files, entry{TranscriptEntry: e, agent: a.Name})
 		}
 	}
-	slices.SortStableFunc(files, func(a, b entry) int { return b.Mod.Compare(a.Mod) })
+	// one sweep over every agent's files and folders: agents may share a folder, and a sweep
+	// per agent would drop the rows of a file another agent's folder holds
+	if whole && len(under) > 0 {
+		slices.Sort(under)
+		f.feeder.Sweep(seen, slices.Compact(under))
+	}
+	f.mu.Lock()
+	for i := range files {
+		files[i].changed = f.read[files[i].Path] != stamp{files[i].Mod, files[i].Size}
+	}
+	f.mu.Unlock()
+	// what changed first, newest first: a bound spent on files already fed starves none
+	slices.SortStableFunc(files, func(a, b entry) int {
+		if a.changed != b.changed {
+			if a.changed {
+				return -1
+			}
+			return 1
+		}
+		return b.Mod.Compare(a.Mod)
+	})
 	bound := f.o.Bound()
 	end := f.o.Now().Add(bound)
 	var failed []string
 	later := 0
 	for _, e := range files {
-		s := stamp{e.Mod, e.Size}
-		f.mu.Lock()
-		same := f.done[e.Path] == s
-		f.mu.Unlock()
-		switch {
-		case same:
-		case !f.o.Now().Before(end):
-			later++
-		default:
-			if _, err := f.cache.Read(e.Path); err != nil {
-				failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
-				continue
+		if !f.o.Now().Before(end) {
+			if e.changed {
+				later++
 			}
-			f.mu.Lock()
-			f.done[e.Path] = s
-			f.mu.Unlock()
+			continue
 		}
+		// the cache decides what is new in a file, and learns from the feeder which
+		// notes the record refused, so a file that did not change is still given to it
+		if _, err := f.cache.Read(e.Path); err != nil {
+			failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
+			continue
+		}
+		f.mu.Lock()
+		f.read[e.Path] = stamp{e.Mod, e.Size}
+		f.mu.Unlock()
 	}
 	// the put is held to the bound too: a record that does not answer does not hold the round
 	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
