@@ -38,6 +38,7 @@
 //	compare <base.json> <head.json>      the tests red on head and not on base
 //	differs <cached.json> <fresh.json>   the packages whose two results for a tree are not the same
 //	lintdirs <pattern>...                the packages among them that hold a Go file for GOOS and cgo as set
+//	osfiles <exemptions> <goos>...       a Go file built on some of the systems and left out on others, with no row in <exemptions>
 //
 // -out is the results folder (default .tools/gate), -members the members file
 // (default gate/members.yaml). Every member's result is <out>/<id>.rc, the
@@ -101,7 +102,7 @@ func (l *lines) f(format string, a ...any) {
 type cfg struct{ out, members string }
 
 // usage is run's refusal when it is given no command.
-const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs ...\n"
+const usage = "usage: gate [-out <dir>] [-members <file>] reset|skip|judge|summary|slow|start|started|embed|overlay|budget-rise|golden-ticket|tempdirs|r7list|linktmp|linkdone|hold|parity-stamp|parity-pass|parity-passed|browsers|notices|version|release-state|clear-none|rebatch|install|toolmod|tools|node|tell|stages|proof-mac|elapsed|head-check|freeze-check|retry|go|baseline|compare|differs|lintdirs|osfiles ...\n"
 
 func run(args []string, stdout, stderr io.Writer) int {
 	o, e := &lines{w: stdout}, &lines{w: stderr}
@@ -254,6 +255,14 @@ func more(args []string, o, e *lines) int {
 	}
 	if len(args) == 4 && args[0] == "baseline" && args[2] == "--results" {
 		return baseline(args[1], args[3], o, e)
+	}
+	if len(args) > 2 && args[0] == "osfiles" {
+		wd, err := os.Getwd()
+		if err != nil {
+			e.f("gate osfiles: %v\n", err)
+			return 1
+		}
+		return osfiles(wd, goListFor, args[1], args[2:], o, e)
 	}
 	if len(args) > 1 && args[0] == "lintdirs" {
 		return lintdirs(goList, args[1:], o, e)
