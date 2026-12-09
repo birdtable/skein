@@ -142,7 +142,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 	con.Change("ask %s to stand down  session %s", s.Name, s.Session)
 	wait := waitOr(o.Wait)
 	asked := fleetNow()
-	deadline, unheard := asked.Add(wait), asked.Add(min(deliverWait, wait))
+	deadline, unheard := fl.by, asked.Add(min(deliverWait, wait)) // the command's wait, from its start (Stop)
 	for {
 		if why, ok := fl.Settled(a.Name, s.Request); ok {
 			con.Info("%s", con.Note(why))

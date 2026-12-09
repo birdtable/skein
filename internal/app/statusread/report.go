@@ -51,7 +51,7 @@ type Input struct {
 	Limits map[string]int
 	// Hooks is the hook events' last word on the matched sessions, or why
 	// they could not be read.
-	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error)
+	Hooks func(d paths.Dirs, project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error)
 	// Untrusted is the root of dir's repository where the runtime does not
 	// trust it, "" otherwise.
 	Untrusted func(dir string) string
@@ -196,7 +196,7 @@ func boundTo(cands []state.Candidate, agent string) *state.Binding {
 // adopt's and names the session rd, which runs: a session skein starts has
 // its binding rewritten by its SessionStart hook, so one still bound by
 // adopt has not started through skein since.
-func adoptedOutside(cands []state.Candidate, agent string, rd spec.SessionRead, d state.Derived) bool {
+func adoptedOutside(cands []state.Candidate, agent string, rd spec.SessionRead, d contract.Derived) bool {
 	for _, c := range cands {
 		if b := c.Binding; c.Agent == agent && b != nil && b.Source == state.SourceAdopt && b.SessionID != "" && b.SessionID == rd.Record.SessionID && d.State.Running() {
 			return true
