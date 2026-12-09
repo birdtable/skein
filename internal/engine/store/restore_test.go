@@ -3,11 +3,14 @@
 package store
 
 import (
+	"bytes"
 	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
+	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -146,5 +149,107 @@ func TestARestoreThatFailsAtTheEndLosesNothing(t *testing.T) {
 	}
 	if got := names(t, stopped); !slices.Equal(got, []string{"fleet.duckdb", "fleet.duckdb.wal"}) {
 		t.Errorf("the folder holds %v", got)
+	}
+}
+
+// heldRead is a reader's end that takes its first line and then holds the read
+// open until it is let go, as a slow client of the ledger does.
+type heldRead struct {
+	reading, let chan struct{}
+	once         sync.Once
+}
+
+func (h *heldRead) Write(b []byte) (int, error) {
+	h.once.Do(func() { close(h.reading); <-h.let })
+	return len(b), nil
+}
+
+// The driver opens a path through DuckDB's cache of open databases, so a
+// database a read still holds is the one the next open of its path gets. A
+// restore closes the fleet's writer, moves the backup into its place and
+// writes the gap on what it opens there: the restored database, only once
+// the writer's close has waited out every read in flight.
+//
+// What it costs when this fails: the gap line goes into the replaced
+// database, kept aside, and the restored ledger chains on with no word of
+// what it lost.
+func TestARestoreWritesOnTheRestoredDatabaseWhileAReadWasInFlight(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	database, backup := filepath.Join(dir, "fleet.duckdb"), filepath.Join(dir, "backup.duckdb")
+	w, err := OpenWriter(t.Context(), database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	record := func(w *Writer, action string) {
+		t.Helper()
+		if err := w.RecordLine(t.Context(), "acme", []byte(`{"project":"acme","machine":"box","action":"`+action+`","at":"2026-01-02T03:04:05Z"}`)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	record(w, "started")
+	if err := w.Backup(t.Context(), backup); err != nil {
+		t.Fatal(err)
+	}
+	record(w, "watch")
+	h := &heldRead{reading: make(chan struct{}), let: make(chan struct{})}
+	read := make(chan error, 1)
+	go func() { read <- w.LedgerLines(t.Context(), "", h) }()
+	<-h.reading
+
+	restored := make(chan error, 1)
+	go func() {
+		if err := w.Close(); err != nil {
+			restored <- err
+			return
+		}
+		if _, err := Restore(t.Context(), backup, database, time.Unix(0, 0)); err != nil {
+			restored <- err
+			return
+		}
+		g, err := OpenWriter(t.Context(), database)
+		if err != nil {
+			restored <- err
+			return
+		}
+		err = g.RecordLine(t.Context(), "acme", []byte(`{"project":"acme","machine":"box","action":"gap","at":"2026-01-02T03:04:06Z"}`))
+		restored <- errors.Join(err, g.Close())
+	}()
+	// A close that does not wait lets the restore end while the read is
+	// held; one that waits holds it until the read is let go.
+	var err2 error
+	ended := false
+	select {
+	case err2 = <-restored:
+		ended = true
+	case <-time.After(time.Second):
+	}
+	close(h.let)
+	if err := <-read; err != nil {
+		t.Fatal(err)
+	}
+	if !ended {
+		err2 = <-restored
+	}
+	if err2 != nil {
+		t.Fatal(err2)
+	}
+
+	s, err := Open(t.Context(), database)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got bytes.Buffer
+	err = errors.Join(s.LedgerLines(t.Context(), "", &got), s.Close())
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []struct {
+		action string
+		n      int
+	}{{"started", 1}, {"watch", 0}, {"gap", 1}} {
+		if n := strings.Count(got.String(), `"action":"`+want.action+`"`); n != want.n {
+			t.Errorf("the restored ledger holds %d %s lines, want %d:\n%s", n, want.action, want.n, got.String())
+		}
 	}
 }

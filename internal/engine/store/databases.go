@@ -187,8 +187,8 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 // Path is where the machine's database sits.
 func (m *Machine) Path() string { return m.path }
 
-// Close closes the machine's database.
-func (m *Machine) Close() error { return m.db.Close() }
+// Close closes the machine's database, once no read holds it (closeOnce).
+func (m *Machine) Close() error { return closeOnce(m.db) }
 
 var _ spec.DatabaseSizes = (*Writer)(nil)
 
