@@ -9,9 +9,11 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A start on another account is the one the plan says: a session bound in the
@@ -177,3 +179,75 @@ func TestAStartOnTheSwitchersOtherAccountStartsFresh(t *testing.T) {
 		t.Errorf("resumes into the other account's session, or the plan does not say why: %v\n%s", argv, out)
 	}
 }
+
+// The same session, with account_dialog = resume, resumes past Claude's
+// dialog by its own switch on the resume, and with account_dialog = report
+// resumes into it, and the agent's lead is told through its inbox as the
+// session opens.
+//
+// What it costs when this fails: the agent sits at "This session belongs to
+// another account" before its brief, and no one hears of it but a person who
+// reads its screen.
+func TestAStartOnTheSwitchersOtherAccountResumesPastTheDialogOrTellsItsLead(t *testing.T) {
+	for _, dialog := range []string{"resume", "report"} {
+		t.Run(dialog, func(t *testing.T) {
+			now := time.Now()
+			t.Setenv("SKEIN_CSWAP_DIR", switcherAt(t, now, now.Add(5*24*time.Hour), 20))
+			p := newProject(t, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[defaults]\naccount_dialog = \""+dialog+"\"\n\n[agents]\n"+
+				"hub = { kind = \"lead\", repo = \"me/acme\" }\nbuilder = { kind = \"builder\", reports_to = \"hub\", repo = \"me/acme\" }\n")
+			wt := p.worktree(t, "builder")
+			dryRun(t, false)
+			if o, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) }); code != 0 {
+				t.Fatalf("first start: exit %d\n%s", code, o)
+			}
+			id, err := readLaunched(envDirs(t), "acme", "builder")
+			if err != nil || id == "" {
+				t.Fatalf("launched %q: %v", id, err)
+			}
+			tx := transcript.Path(p.claude, wt, id)
+			writeFile(t, tx, "{}\n")
+			if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
+				Transcript: tx, Source: "startup", Home: "default", Account: "acme-gone", At: time.Now()}); err != nil {
+				t.Fatal(err)
+			}
+			hs, _ := p.fake.List(context.Background(), "acme")
+			for _, h := range hs {
+				_ = p.fake.Close(context.Background(), h, time.Second)
+			}
+			// the lead's inbox, for what the start tells it
+			in := &leadInbox{}
+			t.Cleanup(spec.RegisterInbox(in))
+			out, code := capture(t, func() int { return Start(StartOptions{File: p.file, Name: "builder"}) })
+			if code != 0 {
+				t.Fatalf("second start: exit %d\n%s", code, out)
+			}
+			started := p.fake.Started["builder"]
+			told, err := len(in.notes), error(nil)
+			switch {
+			case !slices.Contains(started.Argv, "--resume") || !strings.Contains(out, "(account_dialog = "+dialog+")"):
+				t.Errorf("did not resume the other account's session, or the plan does not say why: %v\n%s", started.Argv, out)
+			case dialog == "resume" && (started.Env[claude.AccountDialogVar] != "1" || told != 0):
+				t.Errorf("a resume past the dialog: env %v, hub told %d (%v)", started.Env, told, err)
+			case dialog == "report" && (started.Env[claude.AccountDialogVar] != "" || told != 1):
+				t.Errorf("a resume into the dialog: env %v, hub told %d (%v)", started.Env, told, err)
+			case dialog == "report" && (in.to[0] != "hub" || !strings.Contains(in.notes[0].Text, "builder (kind builder) was resumed into the runtime's dialog asking whether to resume account acme-gone's session")):
+				t.Errorf("the lead's note: %v %+v", in.to, in.notes)
+			}
+		})
+	}
+}
+
+// leadInbox is an inbox that keeps what is posted to it, and holds nothing.
+type leadInbox struct {
+	to    []string
+	notes []spec.InboxNote
+}
+
+func (l *leadInbox) Post(_, _, agent string, n spec.InboxNote) error {
+	l.to, l.notes = append(l.to, agent), append(l.notes, n)
+	return nil
+}
+
+func (*leadInbox) Pending(string, string, string) (int, error) { return 0, nil }
+
+func (*leadInbox) Waiting(string, string, string) ([]spec.InboxNote, error) { return nil, nil }

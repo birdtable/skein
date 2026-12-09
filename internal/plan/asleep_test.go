@@ -98,7 +98,7 @@ func TestUpLeavesAnAgentAsleep(t *testing.T) {
 	if err := HoldStopped(path, []string{"hub"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldAsleep(path, "builder-1", "idle_timeout", t0); err != nil {
+	if err := HoldAsleep(path, "builder-1", t0); err != nil {
 		t.Fatal(err)
 	}
 	if h, err := ReadStopped(path); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {

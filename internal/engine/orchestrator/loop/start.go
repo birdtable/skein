@@ -93,6 +93,7 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 		return spec.StartSpec{}, fmt.Errorf("which config home it runs in: %w", err)
 	}
 	s.Home, s.Account, s.AccountBy = l.Home, l.Label, l.By
+	s.PastAccountDialog = e.AccountDialogOr() == config.AccountDialogResume
 	if !l.Default {
 		s.ConfigDir = l.Dir
 	}

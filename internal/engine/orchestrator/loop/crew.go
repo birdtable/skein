@@ -83,7 +83,8 @@ type Crew struct {
 	// whether it is a dry run, which writes nothing.
 	Say Say
 	Dry func() bool
-	// By is who runs the command, as the ledger names them.
+	// By is who runs the command, as the ledger names them: plan.BySkein
+	// for the rounds of the Engine's worker, which no person runs.
 	By string
 	// TicketState is a ticket's state as one comparable word.
 	TicketState func(context.Context, string) (string, error)

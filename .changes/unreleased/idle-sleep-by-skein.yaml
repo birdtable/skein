@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - An agent skein puts to sleep past its `idle_timeout`, or parks to make room or to deliver its notes, is recorded as held by skein, with `idle_timeout` as the reason for a sleep, instead of by the operator, who did nothing. The ledger lines of the Engine's rounds, and of a held note dropped by its rule, name skein too. A hold or a line names a person only for a command a person ran.
+time: 2026-12-09T04:16:50.000000+01:00
