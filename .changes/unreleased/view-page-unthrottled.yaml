@@ -1,0 +1,3 @@
+body: |-
+  - The view's page and its fonts and scripts now load even when the view is already building its limit of answers at once. Before, a page opened at such a moment could come back as an error with nothing on it, or draw without its fonts.
+time: 2026-12-09T06:40:00.000000+00:00

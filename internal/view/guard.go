@@ -51,7 +51,10 @@ type Guard struct {
 // check and the headers, then chi's Throttle, one for answers and one for
 // /api/v1/events streams, each refusing at once with a 503 and Retry-After when
 // full (no backlog), and the standard library's TimeoutHandler around the
-// answers, outside their throttle.
+// answers, outside their throttle. The page and its files, everything outside
+// /api/, are the binary's own bytes and read nothing, so they pass neither: a
+// page whose answers are at the limit still loads, where a refused document
+// was a page with no page in it (#4706).
 func (g Guard) Wrap(next http.Handler) http.Handler {
 	if g.Log == nil {
 		g.Log = logx.Discard()
@@ -77,11 +80,14 @@ func (g Guard) Wrap(next http.Handler) http.Handler {
 		timed.ServeHTTP(w, r)
 	})
 	limited := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == api.RouteEvents {
+		switch {
+		case r.URL.Path == api.RouteEvents:
 			streams.ServeHTTP(w, r)
-			return
+		case r.URL.Path == api.Prefix || strings.HasPrefix(r.URL.Path, "/api/"):
+			answers.ServeHTTP(w, r)
+		default:
+			next.ServeHTTP(w, r)
 		}
-		answers.ServeHTTP(w, r)
 	})
 	recovered := middleware.Recoverer(g.headers().Handler(limited))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
