@@ -26,10 +26,12 @@ func (f Fleet) Same(g Fleet) bool {
 }
 
 // A FleetList is the fleets the Engine was handed: up --apply --watch hands
-// one over, down takes it back, and the Engine reads it.
+// one over, down takes it back, and the Engine keeps it in the machine's
+// database. A person's command reaches it through the Engine's door alone,
+// so with the Engine down it is unread, never empty.
 type FleetList interface {
-	// Read is every fleet listed, by name; a list not there is none.
-	Read() ([]Fleet, error)
+	// Read is every fleet listed, by name.
+	Read(ctx context.Context) ([]Fleet, error)
 	// Hand lists f, or its new file and environment in place of the ones
 	// listed, and is whether the list changed.
 	Hand(ctx context.Context, f Fleet) (bool, error)

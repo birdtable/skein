@@ -76,7 +76,7 @@ func (n Notices) failing(ctx context.Context, project string) (spec.NoticesFaili
 // were not read where they were not, a list that can't be read among them.
 func (n Notices) Failing(list func(state string) spec.FleetList) func(ctx context.Context, project string) (*spec.NoticesFailing, error) {
 	return func(ctx context.Context, project string) (*spec.NoticesFailing, error) {
-		handed, err := OnList(list, n.State, project)
+		handed, err := OnList(ctx, list, n.State, project)
 		switch {
 		case err != nil:
 			return nil, fmt.Errorf("the Engine's list is unread: %w", err)
@@ -109,7 +109,7 @@ func (r NoticesReading) Doctor(loc *time.Location) string {
 // in the last day for want of a push channel. None for a fleet not on the
 // list, or a list that can't be read, which doctor says of its own.
 func (n Notices) Warnings(ctx context.Context, list func(state string) spec.FleetList, project string) []string {
-	handed, err := OnList(list, n.State, project)
+	handed, err := OnList(ctx, list, n.State, project)
 	if err != nil {
 		return nil
 	}

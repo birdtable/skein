@@ -44,7 +44,8 @@ type Config struct {
 	// opens none.
 	Databases Databases
 	// List keeps the fleets owned, so a new process owns them again: Own
-	// puts a fleet on it and LetGo takes it off. nil keeps none.
+	// puts a fleet on it and LetGo takes it off. nil keeps them in the
+	// machine's database where Databases opens one (list.go), else none.
 	List spec.FleetList
 	// Traces reads what the engine leaves in Folder, for the read of its log;
 	// nil reads none.
@@ -237,19 +238,20 @@ func openDatabases(ctx context.Context, c Config, fl *Fleets) (func() error, err
 	return func() error { return errors.Join(fl.closeAll(), fl.closeMachine()) }, nil
 }
 
-// ownListed owns again each fleet c.List names, as a new process does,
-// and has fl keep the list as fleets are owned and let go. No List is
-// nothing to own.
+// ownListed owns again each fleet its list names (listOf), as a new
+// process does, and has fl keep the list as fleets are owned and let go.
+// No list is nothing to own.
 func ownListed(ctx context.Context, c Config, fl *Fleets) error {
-	if c.List == nil {
+	list := listOf(c, fl)
+	if list == nil {
 		return nil
 	}
-	listed, err := c.List.Read()
+	listed, err := list.Read(ctx)
 	if err != nil {
 		return fmt.Errorf("the list of fleets this engine owns can't be read, so the engine does not start: %w", err)
 	}
-	fl.keep = func(f spec.Fleet) error { _, err := c.List.Hand(ctx, f); return err }
-	fl.drop = func(name string) error { _, err := c.List.Take(ctx, name); return err }
+	fl.keep = func(f spec.Fleet) error { _, err := list.Hand(ctx, f); return err }
+	fl.drop = func(name string) error { _, err := list.Take(ctx, name); return err }
 	fl.restore(listed, c.Say)
 	return nil
 }
@@ -260,8 +262,9 @@ func ownListed(ctx context.Context, c Config, fl *Fleets) error {
 func runWorkers(ctx context.Context, c Config, fl *Fleets) <-chan error {
 	w := c.Workers
 	w.Fleets = fl.Workers
-	if c.List != nil {
-		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(c.List.Read, said(c.Say)); return fl.Workers() }
+	if list := listOf(c, fl); list != nil {
+		read := func() ([]spec.Fleet, error) { return list.Read(ctx) }
+		w.Fleets = func() ([]spec.Fleet, error) { fl.follow(read, said(c.Say)); return fl.Workers() }
 	}
 	return beside(ctx, w)
 }

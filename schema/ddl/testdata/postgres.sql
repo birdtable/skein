@@ -230,6 +230,13 @@ CREATE TABLE IF NOT EXISTS deliveries (
   next_try_at BIGINT,
   PRIMARY KEY (project, action_id, to_agent)
 );
+CREATE TABLE IF NOT EXISTS engine_fleets (
+  name TEXT NOT NULL,
+  roster TEXT NOT NULL CHECK (roster LIKE '/%' OR roster LIKE '_:%'),
+  env TEXT NOT NULL,
+  handed_at BIGINT NOT NULL,
+  PRIMARY KEY (name)
+);
 CREATE TABLE IF NOT EXISTS engine_runs (
   machine TEXT NOT NULL,
   started_at BIGINT NOT NULL,

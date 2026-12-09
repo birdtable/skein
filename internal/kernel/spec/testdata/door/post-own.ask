@@ -2,3 +2,4 @@ spec.EngineOwn
 contract int
 name string
 file string
+env map[string]string omitempty

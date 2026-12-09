@@ -100,10 +100,10 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 
 // handOver lists f with the Engine, said with the config home its watch
 // runs with, where it is not listed so already. 0 when it is listed.
-func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet) int {
-	listed, err := engine.Listed(list, f)
+func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet, ready func() error) int {
+	listed, err := engine.ListedOnceReady(ctx, list, f, con.DryRun(), ready)
 	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read the Engine's list: %v", err))
+		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", f.Name, err))
 	}
 	if listed {
 		return 0
