@@ -7,6 +7,7 @@ report.go config.Stored
 report.go contract.State
 report.go contract.State
 report.go contract.Unknown
+report.go event.Read
 report.go formation.Formation
 report.go formation.Formation
 report.go formation.Formation
@@ -26,4 +27,3 @@ report.go machine.ReadConfig
 report.go runlog.ReadAll
 report.go runlog.Source
 report.go runlog.SourceWith
-report.go event.Read

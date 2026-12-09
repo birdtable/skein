@@ -1,8 +1,8 @@
-config.go accounts.Auto
-config.go accounts.Pathless
-config.go accounts.Place
-config.go accounts.Place
-config.go accounts.Place
+config.go account.Auto
+config.go account.Pathless
+config.go account.Place
+config.go account.Place
+config.go account.Place
 config.go config.Change
 config.go config.Change
 config.go config.Change
