@@ -17,6 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/logx"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -121,7 +122,7 @@ func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls v
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}
-	cfg.Observe, cfg.Projects, cfg.LastHooks, cfg.Notices = observe.Port{}, func() ([]registry.Project, error) { return at.scope.Served(d) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For, statusread.Notices{State: d.State, Reads: EngineReads}.Failing(Engine.List)
+	cfg.Observe, cfg.Projects, cfg.LastHooks, cfg.Notices, cfg.Stalled = observe.Port{}, func() ([]registry.Project, error) { return at.scope.Served(d) }, statusread.LastHooks{State: d.State, Reads: EngineReads}.For, statusread.Notices{State: d.State, Reads: EngineReads}.Failing(Engine.List), jobs.StalledNow(d)
 	ctx, stop := signal.NotifyContext(ctx, os.Interrupt)
 	defer stop()
 	con.Log("serving the view on %s", con.Action(at.where))

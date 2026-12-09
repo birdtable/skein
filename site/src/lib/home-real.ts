@@ -17,6 +17,7 @@ import { region } from './regions'
 import { got } from './state'
 import { ans } from './load'
 import { copyHTML, wireCopy } from './agent-parts'
+import { slotsUnread } from './slots'
 import type { Home, Layout, ProjectSummary } from './types'
 
 const meter = (v: number, max: number, cls = ''): Html =>
@@ -265,7 +266,7 @@ export function renderHomeReal(): void {
         : EMPTY
     put(
         box,
-        markup`<div class="hwrap">${strip(h)}${noConfig(h.machine)}<section><h2 class="htitle">Needs you</h2>${needsList(h)}</section>${list}${capacityReal()}${foot}</div>`,
+        markup`<div class="hwrap">${strip(h)}${slotsUnread(h.machine)}${noConfig(h.machine)}<section><h2 class="htitle">Needs you</h2>${needsList(h)}</section>${list}${capacityReal()}${foot}</div>`,
     )
     wireCopy(box)
     rowsOpen(box, had)

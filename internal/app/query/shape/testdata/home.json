@@ -23,6 +23,13 @@
       "source": "machine"
     },
     "cpuSeries": null,
+    "unreadSlots": [
+      {
+        "queue": "heavy-test",
+        "slot": 1,
+        "why": "its holder's note could not be read"
+      }
+    ],
     "source": "machine"
   },
   "accounts": [
