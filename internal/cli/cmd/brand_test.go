@@ -19,7 +19,7 @@ func TestNoBannerForAScreenReader(t *testing.T) { //nolint:paralleltest // swaps
 		var out strings.Builder
 		useConsole(t, NewConsole(ui.On(ui.Terminal{Colour: true, Width: 96, Unicode: true, Accessible: accessible}), ui.Out(&out)))
 		drew := Arrive("dev")
-		if braille := strings.ContainsAny(out.String(), "⠢⠊⡨█"); drew != !accessible || braille != !accessible {
+		if braille := strings.ContainsAny(out.String(), glyph+"█"); drew != !accessible || braille != !accessible {
 			t.Errorf("accessible %v: drew %v, printed %q", accessible, drew, out.String())
 		}
 	}

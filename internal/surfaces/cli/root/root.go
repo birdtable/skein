@@ -162,7 +162,7 @@ func keepInterrupt() { signal.Reset() }
 
 // wantsBanner is the hello: a run with no command, help, init and setup draw
 // the banner (version draws its own). Every other command's answer comes
-// first: one that keeps running (view, up --watch, run --wait, tui, wait)
+// first: one that keeps running (view, run --wait, tui, wait)
 // opens with its own line (runningLine, in internal/cli/cmd), an everyday
 // one with nothing, and what a program reads (--json, the hook, job,
 // completion) and an error page with nothing either.

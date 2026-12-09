@@ -129,7 +129,9 @@ func Server(o Options) http.Handler {
 	mux.HandleFunc("GET /p/{project}", pages.ServeHTTP)
 	// The page's own files, beside the pages (internal/surfaces/view/web).
 	mux.HandleFunc("GET /_astro/", pages.ServeHTTP)
-	mux.HandleFunc("GET /skein.svg", pages.ServeHTTP)
+	for _, icon := range []string{"skein.svg", "favicon-16.png", "favicon-32.png", "favicon-48.png", "apple-touch-icon.png"} {
+		mux.HandleFunc("GET /"+icon, pages.ServeHTTP)
+	}
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
 		// A project is a path, which a bookmark and tailscale serve
 		// --set-path treat as a place; a query is sent to it.

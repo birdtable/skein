@@ -239,7 +239,7 @@ func TestTheServerIsReadOnly(t *testing.T) {
 		}
 	}
 	// /p/acme too: the page handler sends it on relatively, where the mux would redirect absolutely
-	for _, path := range []string{"/", "/p/acme/", "/p/acme", "/_astro/x.js", "/skein.svg"} {
+	for _, path := range []string{"/", "/p/acme/", "/p/acme", "/_astro/x.js", "/skein.svg", "/favicon-16.png", "/favicon-32.png", "/favicon-48.png", "/apple-touch-icon.png"} {
 		if rec := get(t, h, path); rec.Code != 200 || !strings.Contains(rec.Body.String(), "<title>skein view</title>") {
 			t.Errorf("%s: %d", path, rec.Code)
 		}
