@@ -112,6 +112,7 @@ v0.4.0 runs a fleet unattended for long stretches. Its state lives in databases 
 - **Trust.** A start marks its folders trusted in Claude's config home first. `trust_folders = false` in `skein.toml` turns that off.
 - **Another account's session.** `account_dialog` in `skein.toml` says what a start does when another account wrote the session in the same Claude home. `fresh`, the default, starts fresh with its brief. `resume` resumes past the dialog with Claude's own switch. `report` resumes into the dialog and tells the lead through its inbox.
 - **Messages.** Past `message_max` in `message_window`, a message to a teammate waits in its inbox. Only past `message_ceiling` (30 unless set) is one refused. A note about a ticket is dropped, unread, once that ticket closes or moves.
+- **The mark and the banner.** skein's mark is three geese in one tile, light or dark with the theme. Only help, `version`, `init`, `setup` and a bare `skein` draw the banner: the block letters, the tagline, and `⠕` before the version. `view`, `run --wait`, `wait` and `tui` open with one line, `⠕ skein v0.4.0` and where, such as the view's address. Every other command prints its answer first.
 
 ### Packaging
 
