@@ -214,7 +214,7 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 	}, Waiting: []Holder{{Slot: -1, Project: "acme", Agent: "hub"}}}
 	was := slots
 	t.Cleanup(func() { slots = was })
-	slots = &readsInTurn{says: []Status{st}}
+	slots = saysStatus{st: st}
 	got, unread, why := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]machine.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
 	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 || !slices.Equal(got[0].Waiters, []string{"acme/hub"}) {
 		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, acme/hub waiting", got)
@@ -224,3 +224,12 @@ func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest //
 		t.Errorf("unread %+v, %q; want %+v", unread, why, want)
 	}
 }
+
+// saysStatus is a Slots whose Read says st, on every system: stop_test.go's
+// fake is unix's alone.
+type saysStatus struct {
+	kspec.Slots
+	st Status
+}
+
+func (s saysStatus) Read(string, int) (Status, error) { return s.st, nil }
