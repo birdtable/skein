@@ -49,6 +49,8 @@ type StatusReport struct {
 	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
 	LastRound string `json:"lastRound,omitempty"`
+	// statusBudgets is the budgets past warn_at (status_budgets.go).
+	statusBudgets
 }
 
 // AgentStatus is one declared agent.
@@ -153,10 +155,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		}
 		printMachine(d, r.Project) // status_forge.go
 	}
-	printEach(con.Note, "not read: ", r.Unread)
-	printEach(con.Attn, "not synced: ", r.Sync)
-	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus above: the command has no context of its own
+	printWarnings(r) // status_budgets.go
 	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
@@ -178,6 +177,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
 		r.LastRound, r.Unread = statusread.LastRound(d, f.Project, r.Unread)
+		markBudgets(ctx, d, f.Path(), &r)
 	}
 	return r, code
 }

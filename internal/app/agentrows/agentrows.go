@@ -134,7 +134,7 @@ func New(rows spec.EngineRows, project string) *Sender {
 }
 
 // LocalMachine names this machine, as its ledger chain does: the binary's
-// wiring, spool.LocalMachine in skein. A build that wires none, a test, has
+// wiring, event.LocalMachine in skein. A build that wires none, a test, has
 // "local", the name a machine whose own can't be read goes under.
 var LocalMachine func() string //nolint:gochecknoglobals // the binary's wiring
 

@@ -121,13 +121,13 @@ func TestABrokenFormationIsRefusedWithWhatIsWrong(t *testing.T) {
 		{"agent called operator", base + strings.Replace(builder, `name     = "builder"`, `name     = "operator"`, 1), `"operator" is not a name`},
 		{"unknown parent", base + builder + "reports_to = \"lead\"\n", "reports to lead, which is neither an agent nor the operator"},
 		{"unknown team", base + builder + "team = \"shop\"\n", "team shop, which has no [teams.shop]"},
-		{"kind without ttl", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\n", "kind scout needs a ttl"},
-		{"kind named like an agent", base + builder + "\n[[kind]]\nname = \"builder\"\nmax = 1\nttl = \"20m\"\n", "kind builder has the name of another kind or agent"},
+		{"kind with a ttl", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"20m\"\n", "ttl was removed in v0.4.0"},
+		{"kind named like an agent", base + builder + "\n[[kind]]\nname = \"builder\"\nmax = 1\n", "kind builder has the name of another kind or agent"},
 		{"summary of two lines", base + builder + "summary = \"one\\ntwo\"\n", "summary is one line"},
 		{"summary too long", base + builder + "summary = \"" + strings.Repeat("a", MaxSummary+1) + "\"\n", "is 201 characters"},
 		{"summary padded", base + builder + "summary = \" ships \"\n", "summary starts or ends with a space"},
 		{"summary with a bell", base + builder + "summary = \"ring\\u0007\"\n", "summary holds a control character"},
-		{"kind summary", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"20m\"\nsummary = \"a\\nb\"\n", "kind scout: summary is one line"},
+		{"kind summary", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nsummary = \"a\\nb\"\n", "kind scout: summary is one line"},
 		{"phase half set", base + builder + "\n[phase]\nrepo = \"acme/hq\"\n", "[phase] needs both repo and file"},
 	}
 	for _, c := range cases {
@@ -239,7 +239,7 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 func TestAnAccountIsALabel(t *testing.T) {
 	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\naccount = %q\n" +
-		"[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"45m\"\naccount = %q\n"
+		"[[kind]]\nname = \"scout\"\nmax = 1\naccount = %q\n"
 	for _, ok := range []string{"auto", "work", "account-3", "3"} {
 		if _, err := Parse("skein.toml", []byte(fmt.Sprintf(base, ok, ok))); err != nil {
 			t.Errorf("%q: %v", ok, err)

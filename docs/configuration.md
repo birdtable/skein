@@ -46,3 +46,31 @@ on-demand ones.
 Only starts that ended by themselves count toward `restart_max`. A close, a
 park, a stand-down asked for or a session that expired ends the run, and the
 count starts again from the next start.
+
+## `[report]`
+
+The morning report (`skein report`) has a section called the night in numbers.
+For each agent and for the fleet, it counts what happened in the report's span:
+
+- restarts;
+- turns that failed at the usage limit;
+- turns that failed for any other reason;
+- the minutes its sessions ran.
+
+The counts come from the events skein-engine keeps. A count it could not read
+says unread, never 0. `[report]` says which counts are worth a flag under the
+table, and how near a session's start a note's delivery is for the report to
+count the note as the wake that started it.
+
+```toml
+[report]
+wake_within = "1m"     # a note delivered this near a session's start woke it
+restarts_flag = 3      # flag an agent restarted this often in the span
+failed_turns_flag = 3  # flag an agent with this many failed turns
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `wake_within` | `1m` | A note delivered to an agent within this time of a session's start counts as the wake that started the session. `skein check` refuses a value that is not a time, `never`, or one past 10m: past it, a note to a session already at work would read as its wake. |
+| `restarts_flag` | `3` | An agent with at least this many restarts in the span is flagged. A compact or a clear is not a restart. `0` flags nothing. `skein check` refuses a value below 0. |
+| `failed_turns_flag` | `3` | An agent with at least this many failed turns in the span is flagged. A turn that failed at the usage limit is counted under limits hit, not here. `0` flags nothing. `skein check` refuses a value below 0. |

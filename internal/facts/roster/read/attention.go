@@ -34,6 +34,9 @@ const (
 	PerWeek = "week"
 )
 
+// ModeWarn is the mode of a team's attention that names none.
+const ModeWarn = "warn"
+
 // An AttentionLimit is a team's attention: the items it may hold open, and
 // its mode as written (ModeWarn when the key names none).
 type AttentionLimit struct {

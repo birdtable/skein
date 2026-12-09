@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -42,7 +42,7 @@ func TestAMessageHandedToTheEngineReachesTheSession(t *testing.T) {
 	if _, err := c.Own(t.Context(), "acme", file); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
-	machine, now := spool.LocalMachine(), time.Now().UTC()
+	machine, now := event.LocalMachine(), time.Now().UTC()
 	if err := c.PutAgentState(t.Context(), spec.AgentState{Project: "acme", Agent: "builder-2", Machine: machine, State: spec.AgentRunning,
 		Session: "s-1", Launcher: "tmux", Since: now, Seen: now}); err != nil {
 		t.Fatalf("builder-2's row: %v", err)

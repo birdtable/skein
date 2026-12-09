@@ -26,7 +26,7 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 	return RegisterIn(d.State, name, file, now)
 }
 
-// Reserved is the machine scope's name, spool.Machine: <state>/_machine is the machine's
+// Reserved is the machine scope's name, event.Machine: <state>/_machine is the machine's
 // spool, so no project may take the name (#1370).
 const Reserved = paths.MachineScope
 

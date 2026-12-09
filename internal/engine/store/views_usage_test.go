@@ -11,7 +11,7 @@ const usageOrder = " ORDER BY coalesce(project, ''), coalesce(agent, ''), "
 // Question 3: where an agent's tokens go, by the kind of action that spent
 // them. Over the ticket data set, builder-2's replies (its calls with no tool
 // call) keep their own output and the next call's fresh input, its two Agent
-// calls are tool_kinds' spawn, and its Read, which the seed does not class,
+// calls are tool_kinds' spawn, and its Read, which the fixture does not class,
 // is unclassed and named; a session no agent claims is its own row.
 //
 // What it costs when this fails: skein usage puts a night's tokens on the
