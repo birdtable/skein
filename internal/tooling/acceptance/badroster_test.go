@@ -18,9 +18,8 @@ import (
 // less the banner and stderr, the case's temp folder written as $ROOT.
 // Today a bad key or value is told three ways (the formation's parse, the
 // config's load and machine.toml's parse); this pins the words, so a
-// change is seen as a diff of the table
-// (#1005). A misspelt key outside the security class is a
-// warning, and check passes it (#1780): the first four cases and the
+// change is seen as a diff of the table. A misspelt key outside the security class is a
+// warning, and check passes it: the first four cases and the
 // unknown table show it.
 //
 // What it costs when this fails: an error a person reads changes words,

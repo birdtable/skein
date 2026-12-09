@@ -1,7 +1,6 @@
 package clitest
 
-// Shard runs a test package's tests in child processes of its own test binary, side by side
-// (#3450). A package whose tests run the commands in process, as internal/cli/cmd's do, reads
+// Shard runs a test package's tests in child processes of its own test binary, side by side. A package whose tests run the commands in process, as internal/cli/cmd's do, reads
 // process env and package globals in nearly every test, so t.Parallel cannot run them together;
 // a child process each can, since each has its own env and globals.
 
@@ -122,7 +121,7 @@ func childTimeout() time.Duration {
 // childOutput is the most each stream of a child keeps: far past a package's -v output.
 const childOutput = 1 << 28
 
-// runChild runs this test binary through go-proc's proc.Run (A-14: no exec of its own, R8), its
+// runChild runs this test binary through go-proc's proc.Run (no exec of its own, R8), its
 // stdout and stderr into out in the order they were written, and whether it exited 0.
 func runChild(ctx context.Context, self string, args, env []string, out *bytes.Buffer) error {
 	r, err := proc.Run(ctx, proc.Cmd{Path: self, Args: args, Env: env,

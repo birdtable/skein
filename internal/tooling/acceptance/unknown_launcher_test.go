@@ -44,8 +44,8 @@ func launcherMachine(t *testing.T, files map[string]string) func(args ...string)
 	return run
 }
 
-// A launcher this build does not have, such as one an earlier build had
-// (#3578), is refused by check and by plan as any name skein does not know,
+// A launcher this build does not have, such as one an earlier build had,
+// is refused by check and by plan as any name skein does not know,
 // in the roster and in a kind's file, through the binary: the name in the
 // refusal is the one the person wrote. A machine.toml that keeps a table
 // this build does not read is warned of by check, at its line, and blocks

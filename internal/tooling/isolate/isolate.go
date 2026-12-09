@@ -2,7 +2,7 @@
 // with nothing of the run that started it: a tool, git or a script of the
 // repo's, given go-testkit's Clean of this process's environment when the
 // test names none. The environment a test package runs in is its TestMain's,
-// testkit.Main (#3449). It imports nothing of the module, so a package that
+// testkit.Main. It imports nothing of the module, so a package that
 // only runs a program is not re-run on every change that reaches the binary.
 package isolate
 

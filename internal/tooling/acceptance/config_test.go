@@ -54,7 +54,7 @@ func TestTheAcmeTreeThroughTheBinary(t *testing.T) {
 var banner = regexp.MustCompile(`\Askein  v\S+(?: \(\S+\))?\n`)
 
 // The goldens take off the banner of every build the binary names, a tagged
-// one too (#3566): with the tag on the commit, a build printed "skein  v0.2.1
+// one too: with the tag on the commit, a build printed "skein  v0.2.1
 // (ec29055)", which the banner left in, and every golden of the acceptance
 // suite was red at the release's tag and nowhere else.
 //

@@ -15,8 +15,8 @@ var alias = regexp.MustCompile(`(t[0-9]*): repository`)
 // repos/<owner>/<repo>/issues/<n>` or `gh api repos/<owner>/<repo>` prints
 // the file SKEIN_FAKE_GH_STATE names (an issue's or a repo's JSON), and ends
 // 1 when there is none. `gh api graphql -f query=...` answers each alias t<n>
-// of the query with that same issue (#4013); a query with no such alias,
-// a repo's pull requests (#4209), is answered with the file as it is. Each call is a line in the file
+// of the query with that same issue; a query with no such alias,
+// a repo's pull requests, is answered with the file as it is. Each call is a line in the file
 // SKEIN_FAKE_GH_CALLS names, when it names one. With SKEIN_FAKE_GH_ROUTES
 // set, every call is answered from that file instead (ghRoutes).
 func gh(s sys, args []string) (int, bool) {

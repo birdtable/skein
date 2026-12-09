@@ -159,7 +159,7 @@ func runAdoptRows(t *testing.T, rows []flagRow) {
 // SKEIN_FILE names the roster when the folder holds none, and a SKEIN_PROJECT
 // the registry does not hold, with no roster to fall back on, ends not ready. Each is a
 // dry run, so neither writes. The folder holds other.toml alone, and the plan
-// names it (B-705).
+// names it.
 func editsEnvRows() []flagRow {
 	editors := []struct {
 		name string

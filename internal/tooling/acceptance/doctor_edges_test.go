@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// #2509, through the binary: after a start under --apply,
+// Through the binary: after a start under --apply,
 // doctor --edges lists every adapter the binary links. tmux, the roster's
 // launcher, is linked and named with the calls the start made; Superset,
 // linked and never called, is a row with no calls, not named by the

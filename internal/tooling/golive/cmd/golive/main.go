@@ -1,4 +1,4 @@
-// Command golive runs the one-way link check (internal/tooling/golive, #3576).
+// Command golive runs the one-way link check (internal/tooling/golive).
 package main
 
 import (

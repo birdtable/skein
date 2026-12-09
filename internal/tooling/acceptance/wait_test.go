@@ -68,7 +68,7 @@ func serveWaits(t *testing.T, env map[string]string) *contract.Kept {
 // A wait on a tag is only said by a dry run and recorded by --apply, in the
 // Engine, for an agent of the roster and for the time --for gives; with no
 // Engine it ends not ready, naming the line to type; a person, who has no
-// inbox to tell, is refused (#3591).
+// inbox to tell, is refused.
 //
 // What it costs when this fails: an agent is told of a run it never asked
 // for, or a wait is recorded by a dry run, or one a person made waits for

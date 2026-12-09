@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// A-30 (#3542, #3541): a GIT_CONFIG_COUNT in skein's own environment names
+// A GIT_CONFIG_COUNT in skein's own environment names
 // a credential.helper and a core.sshCommand, each a script that leaves a
 // mark. A plan that fetches an agent's main clone, through the binary,
 // reaches the remote and starts neither: skein's git takes none of the

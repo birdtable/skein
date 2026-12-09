@@ -73,7 +73,7 @@ func launchedSession(t *testing.T, env map[string]string, project, agent string)
 }
 
 // hadATurn writes the transcript of agent's last start, as Claude does at
-// its first turn: the conversation a resume picks up (B-103).
+// its first turn: the conversation a resume picks up.
 func hadATurn(t *testing.T, env map[string]string, project, agent, cwd string) {
 	t.Helper()
 	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, launchedSession(t, env, project, agent))
@@ -214,7 +214,7 @@ func TestTheJobSlotIsHeldForTheCommandsLife(t *testing.T) {
 	for i := 0; i < 200 && !fileHas(pidFile); i++ {
 		time.Sleep(20 * time.Millisecond)
 	}
-	// B-657: the listing says the rule it keeps, across projects
+	// The listing says the rule it keeps, across projects
 	if r := clitest.RunIn(t, t.TempDir(), env, "job"); r.Code != 0 || !strings.Contains(r.Stdout, "0 of 1 slots free") || !strings.Contains(r.Stdout, "acme/builder-3") ||
 		!strings.Contains(r.Stdout, "in turn: e2e first, from any project; then whoever asked first, across every project") {
 		t.Fatalf("job: exit %d:\n%s", r.Code, r.Out())
@@ -271,7 +271,7 @@ func fileHas(p string) bool {
 	return err == nil && len(strings.TrimSpace(string(b))) > 0
 }
 
-// G-152 through the binary: stop --all over a team of three, the builder's
+// The binary: stop --all over a team of three, the builder's
 // tree holding a file not committed. The dry run names it and asks nothing;
 // --apply asks all three at once, closes the two that are clean, the e2e
 // before the lead it reports to, and refuses the builder with what is
@@ -368,21 +368,21 @@ func supersetFleetIn(t *testing.T) (string, map[string]string, func(args ...stri
 	return dir, env, run, ss, agents
 }
 
-// G-006, the Superset launcher through the binary against the fake
+// The Superset launcher through the binary against the fake
 // superset and the fake claude: up --apply makes one tagged workspace for
 // the agent and runs skein's line in a terminal of it, status reads the
 // session idle, plan is in step, open names the workspace, a dirty stop is
 // refused and closes nothing, and a clean one closes the terminal and
 // archives the workspace skein made, and no other. Then, under a fake
-// whose terminals create opens no pane, as Superset 1.38's mostly doesn't
-// (B-546), up, park and start, stop and up each show every live terminal
+// whose terminals create opens no pane, as Superset 1.38's mostly doesn't,
+// up, park and start, stop and up each show every live terminal
 // by one tab.
 //
 // What it costs when this fails: launcher = "superset" starts nothing, as
-// in the second live trial (B-225), or a stop leaves every workspace
+// in the second live trial, or a stop leaves every workspace
 // behind, or archives one with work in it; or a started or resumed agent
 // runs where nobody can see it, as five starts in six did in e2e's live
-// check (B-546).
+// check.
 func TestASupersetFleetStartsAndStops(t *testing.T) {
 	t.Parallel()
 	dir, env, run, ss, agents := supersetFleetIn(t)
@@ -428,7 +428,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 		t.Fatalf("a clean stop: exit %d:\n%s", r.Code, r.Out())
 	}
 	c = ss()
-	// the pane showing the terminal is closed with it (B-546)
+	// the pane showing the terminal is closed with it
 	if !strings.Contains(c, "panes close --workspace 00000000-0000-4000-8000-000000000002 --pane pane-") ||
 		!strings.Contains(c, "workspaces archive 00000000-0000-4000-8000-000000000002 --local --json") ||
 		strings.Contains(c, "archive 00000000-0000-4000-8000-000000000001") {
@@ -438,7 +438,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	if r := run("plan"); r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), "1 to start") || !strings.Contains(r.Out(), "held down by skein stop") {
 		t.Errorf("after the stop: exit %d:\n%s", r.Code, r.Out())
 	}
-	// B-546, live on Superset 1.38: its terminals create mostly opens no
+	// Live on Superset 1.38: its terminals create mostly opens no
 	// pane, so a start opens a tab for its terminal. From here the fake's
 	// create opens none, and up, park and start, stop and up each leave
 	// every live terminal of the agent's workspace shown by one tab, and no
@@ -474,7 +474,7 @@ func TestASupersetFleetStartsAndStops(t *testing.T) {
 	shown(t, env, "stop, then up")
 }
 
-// G-618, through the binary: a project whose skein.toml sets [superset]
+// Through the binary: a project whose skein.toml sets [superset]
 // workspaces = "session" starts its agent in a --session workspace, tagged
 // with workspaces update, with no Superset project read and no checkout,
 // its terminal in the agent's own folder; a clean stop archives it.
@@ -522,7 +522,7 @@ func TestASessionLayoutFleetStartsAndStops(t *testing.T) {
 }
 
 // shown fails t unless every live terminal of the agent's workspace is
-// shown by one tab and no tab shows a dead one (B-546).
+// shown by one tab and no tab shows a dead one.
 func shown(t *testing.T, env map[string]string, when string) {
 	t.Helper()
 	ws, _ := filepath.Glob(filepath.Join(env["SKEIN_FAKE_SUPERSET_DIR"], "ws", "*"))

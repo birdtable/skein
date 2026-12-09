@@ -37,7 +37,7 @@ slots = 2
 commands = ["Bash(make verify*)", "Bash(npm run gates:e2e)"]
 `
 
-// #909, G-537, R9. Through the binary: check and doctor list, per job, the
+// R9. Through the binary: check and doctor list, per job, the
 // package.json scripts and Makefile targets its commands catch and its
 // except leaves out, read at the commit origin's default branch names in
 // the repo's main clone, never its working tree, which here is dirty with

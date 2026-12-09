@@ -13,7 +13,7 @@ import (
 // skein.toml and in an agent's file. cross_session_inbound there ends the
 // warning. The same keys in their old place are refused by both, naming the
 // block, so neither warning goes quiet over a roster skein no longer reads
-// that way (#1751).
+// that way.
 //
 // What it costs when this fails: a fleet runs with no prompts and nothing says
 // so, or a hub's team holds every message it is sent.

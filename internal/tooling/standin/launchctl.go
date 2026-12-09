@@ -24,11 +24,11 @@ import (
 //	kickstart -k gui/<uid>/<l>  a new pid, or with SKEIN_FAKE_LAUNCHCTL_CODESIGN
 //	                            set none and the last exit reason
 //	                            OS_REASON_CODESIGNING, as launchd's first spawn
-//	                            after -k did on macOS (B-659)
+//	                            after -k did on macOS
 //	kickstart gui/<uid>/<l>     a new pid, the reason cleared
 //	SKEIN_FAKE_LAUNCHCTL_FAULT  set: every call fails with error 141, as
 //	                            launchd did when the host's user lookups
-//	                            failed on 30 Nov (#3606)
+//	                            failed on 30 Nov
 func launchctl(s sys, args []string) (int, bool) {
 	d := s.env("SKEIN_FAKE_LAUNCHCTL_DIR")
 	if d == "" {
