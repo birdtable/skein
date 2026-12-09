@@ -78,6 +78,29 @@ type Row struct {
 	Reason string `json:"reason"`
 	WarnAt int    `json:"warn_at"`
 	budget contract.Budget
+	// item is the agent's per_item, and itemUnread why it could not be read.
+	item       contract.Budget
+	itemUnread string
+	// lead is a roster agent's parent, "" for any other.
+	lead string
+}
+
+// An Item is one agent's tokens on one open work item, held to its
+// per_item: ok, warn from warn_at, past, unread, or none for an agent skein
+// did not start.
+type Item struct {
+	Agent       string  `json:"agent"`
+	Kind        string  `json:"kind,omitempty"`
+	Item        string  `json:"item"`
+	Tokens      int64   `json:"tokens"`
+	UnreadCalls int64   `json:"unread_calls"`
+	Budget      Ceiling `json:"budget"`
+	WarnAt      int     `json:"warn_at"`
+	// Lead is who the agent reports to, a roster agent's parent; "" for
+	// any other, whose lead the roster does not name.
+	Lead    string `json:"lead,omitempty"`
+	Verdict string `json:"verdict"`
+	Reason  string `json:"reason"`
 }
 
 // A Report is usage's answer: the windows, a row an agent, the week's
@@ -92,6 +115,7 @@ type Report struct {
 	Rows    []Row             `json:"agents"`
 	Kinds   []spec.KindTokens `json:"kinds"`
 	Cache   []spec.CacheUse   `json:"cache"`
+	Items   []Item            `json:"items"`
 }
 
 // None is the verdict of an agent skein did not start: it is listed and
@@ -114,7 +138,7 @@ func Usage(ctx context.Context, a Ask) Report {
 	project, _ := Budgets(a.Tree, "") // the windows are the project's alone
 	day, week := Windows(project)
 	r := Report{Project: a.Tree.Formation.Project, Day: Span(day), Week: Span(week), To: a.Now.UTC(),
-		Kinds: []spec.KindTokens{}, Cache: []spec.CacheUse{}}
+		Kinds: []spec.KindTokens{}, Cache: []spec.CacheUse{}, Items: []Item{}}
 	rows := map[string]*Row{}
 	for _, name := range a.Tree.Agents() {
 		rows[name] = a.row(name)
@@ -164,7 +188,36 @@ func Usage(ctx context.Context, a Ask) Report {
 		row.Verdict, row.Reason = string(d.Verdict), d.Reason
 		r.Rows = append(r.Rows, *row)
 	}
+	for _, it := range got.Items {
+		row, ok := rows[it.Agent]
+		if !ok {
+			row = a.row(it.Agent)
+		}
+		r.Items = append(r.Items, itemOf(it, row))
+	}
 	return r
+}
+
+// itemOf is it held to row's per_item.
+func itemOf(it spec.ItemTokens, row *Row) Item {
+	out := Item{Agent: it.Agent, Kind: row.Kind, Item: it.Item, Tokens: it.Tokens, UnreadCalls: it.UnreadCalls, WarnAt: row.WarnAt, Lead: row.lead}
+	if row.item.Limit > 0 {
+		out.Budget = Ceiling{Tokens: row.item.Limit, Set: true}
+	}
+	spend := contract.Spend{Used: it.Tokens}
+	if it.UnreadCalls > 0 {
+		spend.Unread = fmt.Sprintf("%d of the item's calls were not read", it.UnreadCalls)
+	}
+	d := budget.Verdict(spend, row.item)
+	switch {
+	case !row.Skeins:
+		d = contract.Decision{Verdict: None, Reason: "a session skein did not start: listed and left alone"}
+	case row.itemUnread != "":
+		out.Budget = Ceiling{Unread: row.itemUnread}
+		d = contract.Decision{Verdict: contract.Unread, Reason: "the item's budget could not be read: " + row.itemUnread}
+	}
+	out.Verdict, out.Reason = string(d.Verdict), d.Reason
+	return out
 }
 
 // Span is a window as [budgets] writes it: two days or more of whole days
@@ -204,6 +257,9 @@ func (a Ask) row(name string) *Row {
 		e, err = a.Tree.Resolve(m[1])
 	}
 	row.Skeins = true
+	if a, ok := a.Tree.Formation.Agent(name); ok {
+		row.lead = a.Parent()
+	}
 	if err == nil {
 		row.Kind, row.Account = e.Kind, e.Account
 	}
@@ -217,6 +273,10 @@ func (a Ask) row(name string) *Row {
 	case set:
 		row.Ceiling = Ceiling{Tokens: l.Tokens, Set: true}
 		row.budget = contract.Budget{Limit: l.Tokens, WarnAt: row.WarnAt}
+	}
+	row.itemUnread = unread
+	if l, set := b.Limits[read.KeyPerItem]; set && unread == "" {
+		row.item = contract.Budget{Limit: l.Tokens, WarnAt: row.WarnAt}
 	}
 	return row
 }

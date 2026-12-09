@@ -515,7 +515,11 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   whether its tokens over `day_window` are past `warn_at` of it. An instance takes its kind's
   budget; a session skein did not start shows its tokens with the verdict `none`; then the week's tokens by the kind of action and
   the share of input the cache served, by model. `--json` prints the same. Without
-  skein-engine, the tokens are unread.
+  skein-engine, the tokens are unread. `status` and the morning report name each agent whose
+  day is at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its
+  `per_item` or past it. The watch tells the agent's lead once per item and budget, through
+  its inbox and never the operator's channel, and the ledger keeps a `budget.warned` line.
+  None of this stops an agent.
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
   origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml

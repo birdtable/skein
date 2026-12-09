@@ -33,6 +33,9 @@ type Deps struct {
 	// Notify is the roster's [notify]: its routes are the only way a
 	// finding reaches a person, and nil routes none.
 	Notify *formation.Notify
+	// Ledger takes the line a told item budget writes, budget.warned; nil
+	// writes none.
+	Ledger spec.LedgerAppender
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -49,6 +52,9 @@ func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
 		return in.Post(dirs.State, project, agent, n)
 	}
 	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error { return spec.SpoolAppend(ctx, dirs.State, events, e) }
+	if l, err := spec.WiredLedger(d.Dirs.State); err == nil {
+		d.Ledger = l
+	}
 	return d
 }
 
@@ -111,6 +117,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	for _, f := range findings {
 		out = append(out, endWait(ctx, project, f, res.Rows, d)...)
 	}
+	warned(ctx, project, out, now, d)
 	for _, s := range out {
 		if d.Record != nil {
 			_ = d.Record(d.Dirs, spec.SpoolEvent{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spec.SpoolNotified, Src: "reconcile", //nolint:errcheck // a record of a notice; the notices are the truth
@@ -136,7 +143,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 	if f.Operator {
 		kind = formation.NoticeAsk
 	}
-	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now)}
+	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
 	if f.Kind == NoteHeld {
 		a.Record = f.Lead != "" || len(f.Senders) > 0
 	} else {
@@ -151,7 +158,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 // told of may still stand, so its rows stay until the lead idles again. A
 // CI run's is another, for CIWindow: a round that reads no forge finds none.
 func kept(key string, findings []Finding, now time.Time) bool {
-	if ciKept(key, now) {
+	if ciKept(key, now) || budgetKept(key) {
 		return true
 	}
 	agent, rest, ok := strings.Cut(key, "|")

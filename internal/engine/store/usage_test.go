@@ -15,7 +15,9 @@ import (
 // day and over the week; the hub's call whose tokens_in was not read is
 // counted unread and adds nothing; a session no agent claims is no row. The
 // tokens by kind and the cache's share are the views' rows over the week's
-// calls alone: narrowed, a call before the window is not counted.
+// calls alone: narrowed, a call before the window is not counted. Each
+// agent's tokens on an open item are every call call_ticket_v gives it, and
+// a merged item is not open.
 //
 // What it costs when this fails: skein usage shows a day's tokens with a
 // call left unread as 0, or the cache's share over calls outside the week.
@@ -72,6 +74,15 @@ func TestUsageReadsTheDayAndTheWeek(t *testing.T) {
 		t.Errorf("cache, as cache_efficiency_v's golden for acme:\n%+v\nwant\n%+v", gotCache, wantCache)
 	}
 
+	wantItems := []spec.ItemTokens{
+		{Agent: "builder-2", Item: "acme/acme#4", Tokens: 201},
+		{Agent: "builder-2", Item: "acme/acme#7", Tokens: 12},
+		{Agent: "hub", Item: "acme/acme#5", Tokens: 64, UnreadCalls: 1},
+	}
+	if !reflect.DeepEqual(got.Items, wantItems) {
+		t.Errorf("open items, acme#1 merged and left out:\n%+v\nwant\n%+v", got.Items, wantItems)
+	}
+
 	narrow, err := usageOf(t.Context(), db, spec.UsageAsk{Project: "acme", Day: day, Week: day, To: to})
 	if err != nil {
 		t.Fatal(err)
@@ -80,7 +91,7 @@ func TestUsageReadsTheDayAndTheWeek(t *testing.T) {
 		t.Errorf("a week from the day's start counts the day's calls alone: %+v, %+v", narrow.Agents[0], narrow.Cache[0])
 	}
 	none, err := usageOf(t.Context(), db, spec.UsageAsk{Project: "other", Day: day, Week: day, To: to})
-	if err != nil || none.Agents == nil || len(none.Agents)+len(none.Kinds)+len(none.Cache) != 0 {
+	if err != nil || none.Agents == nil || len(none.Agents)+len(none.Kinds)+len(none.Cache)+len(none.Items) != 0 {
 		t.Errorf("a fleet with no rows is empty lists: %+v, %v", none, err)
 	}
 }

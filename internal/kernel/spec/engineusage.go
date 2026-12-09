@@ -12,7 +12,8 @@ const EngineUsagePath = "/usage"
 
 // UsageAsk asks for the tokens of each agent of the fleet Project: over the
 // day, from Day to To, and over the week, from Week to To, and the week's
-// tokens by kind and the cache's share of its input.
+// tokens by kind and the cache's share of its input, and each agent's
+// tokens on each open item up to To.
 type UsageAsk struct {
 	Contract int       `json:"contract"`
 	Project  string    `json:"project"`
@@ -58,11 +59,21 @@ type CacheUse struct {
 	ModelDiffers *bool    `json:"model_differs"`
 }
 
+// ItemTokens is one agent's tokens on one open work item, every call the
+// record gives the item, for its per_item budget; UnreadCalls add nothing.
+type ItemTokens struct {
+	Agent       string `json:"agent"`
+	Item        string `json:"item"`
+	Tokens      int64  `json:"tokens"`
+	UnreadCalls int64  `json:"unread_calls"`
+}
+
 // FleetUsage answers it.
 type FleetUsage struct {
 	Agents []AgentTokens `json:"agents"`
 	Kinds  []KindTokens  `json:"kinds"`
 	Cache  []CacheUse    `json:"cache"`
+	Items  []ItemTokens  `json:"items"`
 }
 
 // EngineUsageRows is the answer as the socket carries it.

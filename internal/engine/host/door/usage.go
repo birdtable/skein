@@ -16,7 +16,7 @@ func usageRoute(mux *http.ServeMux, k Keeper) {
 			return
 		}
 		rows, err := k.Ledger(m.Project, false)
-		got := spec.FleetUsage{Agents: []spec.AgentTokens{}, Kinds: []spec.KindTokens{}, Cache: []spec.CacheUse{}}
+		got := spec.FleetUsage{Agents: []spec.AgentTokens{}, Kinds: []spec.KindTokens{}, Cache: []spec.CacheUse{}, Items: []spec.ItemTokens{}}
 		if err == nil && rows != nil {
 			got, err = rows.Usage(r.Context(), m)
 		}
