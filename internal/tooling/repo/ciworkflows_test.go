@@ -842,9 +842,9 @@ func TestTheHookGateListsCFilesWithCgoOn(t *testing.T) {
 		}
 	}
 	_, rest, found := strings.Cut(tasks, "c=$(CGO_ENABLED=1 go list -deps -f '")
-	format, _, closed := strings.Cut(rest, "' ./cmd/skein)")
+	format, _, closed := strings.Cut(rest, "' ./cmd/skein ./cmd/skein-plain)")
 	if !found || !closed {
-		t.Fatal("Taskfile.yml's hook-gate does not list cmd/skein's dependencies with cgo on")
+		t.Fatal("Taskfile.yml's hook-gate does not list the client's dependencies, cmd/skein's and cmd/skein-plain's, with cgo on")
 	}
 	for pass := range 2 {
 		tmpl, err := template.New("format").Parse(format)
