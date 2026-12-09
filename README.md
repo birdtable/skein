@@ -33,7 +33,7 @@ mv ./skein ./skein-engine ./skein-hook ~/.local/bin/
 skein version
 ```
 
-Upgrading from v0.3? Read [what changed](CHANGELOG.md) for v0.4.0 before the first start.
+Upgrading from v0.3? Read the [v0.4.0 upgrade steps](CHANGELOG.md#v040-9-december-2026) before the first start.
 
 On Linux the same page has a `.deb` and an `.rpm`, which put all three programs in `/usr/bin`. On
 a Mac, `skein-engine` needs macOS 15 or later. The binaries are not signed.
