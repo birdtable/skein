@@ -21,6 +21,7 @@ internal/app/factfeed
 internal/app/observe
 internal/app/runrecord
 internal/cli/cmd
+internal/app/capture
 internal/engine/host/door
 internal/app/statusread
 internal/engine/host/process

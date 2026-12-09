@@ -32,6 +32,8 @@ func TestSweepDefaultsAndItsCheck(t *testing.T) {
 		{"every = \"2h\"", `[sweep] every "2h" is outside 10s to 1h`},
 		{"restart_after = \"later\"", `[sweep] restart_after "later" is not a time`},
 		{"restart_window = \"0s\"", `[sweep] restart_window "0s" is not a time`},
+		{"feed_for = \"soon\"", `[sweep] feed_for "soon" is not a time`},
+		{"feed_for = \"0s\"", `[sweep] feed_for "0s" is not a time`},
 		{"restart_gap = \"soon\"", `[sweep] restart_gap "soon" is not a time`},
 		{"restart_max = -1", `[sweep] restart_max -1 is not a count`},
 	} {
@@ -49,12 +51,18 @@ func TestRestartBoundDefaultsAndSet(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if got := f.FeedFor(); got != DefaultFeedFor {
+		t.Errorf("unset feed_for: %v", got)
+	}
 	if most, window, gap := f.RestartBound(); most != 5 || window != 2*time.Hour || gap != time.Minute {
 		t.Errorf("unset: %d, %v, %v", most, window, gap)
 	}
-	f, err = Parse("skein.toml", []byte(base+"[sweep]\nrestart_max = 3\nrestart_window = \"6h\"\nrestart_gap = \"5m\"\n"+builder))
+	f, err = Parse("skein.toml", []byte(base+"[sweep]\nrestart_max = 3\nrestart_window = \"6h\"\nrestart_gap = \"5m\"\nfeed_for = \"20s\"\n"+builder))
 	if err != nil {
 		t.Fatal(err)
+	}
+	if got := f.FeedFor(); got != 20*time.Second {
+		t.Errorf("set feed_for: %v", got)
 	}
 	if most, window, gap := f.RestartBound(); most != 3 || window != 6*time.Hour || gap != 5*time.Minute {
 		t.Errorf("set: %d, %v, %v", most, window, gap)

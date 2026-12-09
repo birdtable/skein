@@ -87,29 +87,34 @@ func TestEveryRouteIsItsGoldenFile(t *testing.T) {
 	goldens(t, h)
 }
 
-// A view that keeps its transcripts in a fleet's record answers every
-// route as its golden file says, the first start that writes the record
-// and a second that reads on from it alike, so emptying the record changes
-// no answer.
+// A view that reads its transcripts on from a fleet's record answers every
+// route as its golden file says, cold while the worker's feeder writes the
+// record and from the record it wrote alike, so emptying the record
+// changes no answer.
 //
 // What it costs when this fails: the view says one thing cold and another
 // once the record is warm, and nobody can tell which is true.
 func TestEveryRouteIsItsGoldenFileThroughTheRecord(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	rows, cfg := &factfake.FactRows{}, readtest.Config(t)
-	for _, start := range []string{"cold", "from the record"} { //nolint:paralleltest // serial: the second start reads what the first wrote
-		t.Run(start, func(t *testing.T) {
-			c := cfg
-			c.Owners = read.NewSessionOwners()
-			f := factfeed.New(t.Context(), factfeed.Options{Rows: rows, Fleets: func() []string { return []string{"acme"} }, Resolve: c.Owners.Resolve, Machine: "box",
-				Read: spec.FactRead{Format: transcript.Reader{}.CheckpointVersion(), Steps: transcript.Reader{}.MaxSteps(), Messages: transcript.Reader{}.MaxMessages()}})
-			c.Store, c.Sweep = f, f.Sweep
-			goldens(t, Server(Options{Reader: read.New(c), Version: "v0.1.0", Poll: 10 * time.Millisecond, Ping: 15 * time.Millisecond}))
-			if err := f.Close(t.Context()); err != nil {
-				t.Errorf("the record: %v", err)
-			}
-		})
-	}
+	fr := spec.FactRead{Format: transcript.Reader{}.CheckpointVersion(), Steps: transcript.Reader{}.MaxSteps(), Messages: transcript.Reader{}.MaxMessages()}
+	acme := func() []string { return []string{"acme"} }
+	t.Run("cold, as the worker feeds the record", func(t *testing.T) { //nolint:paralleltest // serial: the next start reads what this one wrote
+		c := cfg
+		c.Owners = read.NewSessionOwners()
+		// the worker's feeder, standing in: the one writer of the record
+		f := factfeed.New(t.Context(), factfeed.Options{Rows: rows, Fleets: acme, Resolve: c.Owners.Resolve, Machine: "box", Read: fr})
+		c.Store = f
+		goldens(t, Server(Options{Reader: read.New(c), Version: "v0.1.0", Poll: 10 * time.Millisecond, Ping: 15 * time.Millisecond}))
+		if err := f.Close(t.Context()); err != nil {
+			t.Errorf("the record: %v", err)
+		}
+	})
+	t.Run("from the record", func(t *testing.T) { //nolint:paralleltest // serial: reads what the start before wrote
+		c := cfg
+		c.Owners, c.Store = read.NewSessionOwners(), read.NewFactsStore(rows, acme, "box", fr)
+		goldens(t, Server(Options{Reader: read.New(c), Version: "v0.1.0", Poll: 10 * time.Millisecond, Ping: 15 * time.Millisecond}))
+	})
 }
 
 // goldens holds every route h answers to its golden file, or writes them

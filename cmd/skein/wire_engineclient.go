@@ -121,7 +121,10 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineJobHistory = func(state string) spec.JobHistory {
 		return linked(edges.WrapJobHistory(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
-	read.FactRows = func(state string) spec.FactRows {
+	read.FactRows = func(state string) spec.FactHolds { // the view reads the record; the fleet's worker feeds it
+		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	}
+	cmd.EngineFacts = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
 	read.Machine = event.LocalMachine

@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/factfeed"
 	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -19,10 +18,6 @@ func (downRows) FactsHeld(context.Context, string, fact.FileID, spec.FactRead) (
 	return fact.Held{}, false, spec.ErrEngineDown
 }
 
-func (downRows) PutFacts(context.Context, string, []spec.FactNote, []spec.FactSweep) (spec.FactRound, error) {
-	return spec.FactRound{}, spec.ErrEngineDown
-}
-
 // With skein-engine down the view's store holds nothing, so each
 // transcript is read from its start, as the view read it with no store.
 //
@@ -31,10 +26,8 @@ func (downRows) PutFacts(context.Context, string, []spec.FactNote, []spec.FactSw
 func TestADownEngineHoldsNothingAndTheTranscriptIsReadWhole(t *testing.T) { //nolint:paralleltest // serial: readtest.Config sets the state folder with t.Setenv
 	cfg := readtest.Config(t)
 	cfg.Owners = read.NewSessionOwners()
-	f := factfeed.New(t.Context(), factfeed.Options{Rows: downRows{}, Fleets: func() []string { return []string{"acme"} },
-		Resolve: cfg.Owners.Resolve, Machine: "box", Warn: func(error) {}})
-	t.Cleanup(func() { _ = f.Close(context.Background()) }) // the engine is down: the close's put fails, as the test means
-	cfg.Store, cfg.Sweep, cfg.ReadBudget = f, f.Sweep, 20*time.Second
+	cfg.Store = read.NewFactsStore(downRows{}, func() []string { return []string{"acme"} }, "box", spec.FactRead{})
+	cfg.ReadBudget = 20 * time.Second
 	r := read.New(cfg)
 	defer r.Close()
 	s, err := r.Snapshot(bg, "acme", time.Time{})
