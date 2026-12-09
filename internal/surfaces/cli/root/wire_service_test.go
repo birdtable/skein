@@ -1,6 +1,6 @@
 package root
 
-// The watch's host, launchd's gui domain, as cmd/skein's wire_service.go hands
+// The Engine's host, launchd's gui domain, as cmd/skein's wire_service.go hands
 // it in.
 
 import (
@@ -9,5 +9,5 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-204)
-	cmd.Service = service.New()
+	cmd.UseService(service.New())
 }

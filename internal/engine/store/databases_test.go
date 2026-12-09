@@ -105,7 +105,7 @@ func allFacts(t *testing.T, s *Store) [][]string {
 // events and messages, and the machine's database the machine's live
 // tables and its events, each with the record's columns in its order, made once: a reopen
 // makes nothing again and keeps the rows, and a table's key is enforced.
-// machine_room and engine_runs, keyed by machine and not by fleet, and
+// machine_room, engine_runs and job_runs, keyed by machine and not by fleet, and
 // sends, which the record marks, are the machine's alone; but for events,
 // neither database holds a table of the other's.
 //
@@ -123,14 +123,14 @@ func TestTheLiveTablesSitInTheFleetsDatabaseOrTheMachines(t *testing.T) {
 		case tb.Name == "events", tb.Name == "decisions", tb.Name == "messages", tb.Name == "sources": // what the Writer writes: the fleet's
 			fleets = append(fleets, tb)
 		case tb.Kind != record.Live:
-		case tb.Name == "machine_room", tb.Name == "sends", tb.Name == "engine_runs":
+		case tb.Name == "machine_room", tb.Name == "sends", tb.Name == "engine_runs", tb.Name == "job_runs":
 			machines = append(machines, tb)
 		default:
 			fleets = append(fleets, tb)
 		}
 	}
-	if len(fleets) != 21 || len(machines) != 3 {
-		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 17 live ones with events, decisions, messages and sources, and machine_room, sends and engine_runs", len(fleets), len(machines))
+	if len(fleets) != 21 || len(machines) != 4 {
+		t.Fatalf("the record's tables made here are %d of a fleet and %d of the machine, want its 17 live ones with events, decisions, messages and sources, and machine_room, sends, engine_runs and job_runs", len(fleets), len(machines))
 	}
 
 	acme, err := OpenFleet(ctx, d, "acme")
@@ -232,4 +232,45 @@ func columnsOf(t *testing.T, db *sql.DB, table string) []string {
 		t.Fatal(err)
 	}
 	return out
+}
+
+// A fleet's database is made with tool_kinds' seed: kind_tokens_v's join
+// classes Bash as run and leaves a tool the seed does not name unclassed,
+// and a second open writes no tool twice.
+//
+// What it costs when this fails: skein usage and the view put every tool's
+// tokens under unclassed, or count a tool's kind twice after a restart.
+func TestAFleetDatabaseIsMadeWithToolKindsSeed(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	for range 2 {
+		s, err := OpenFleet(ctx, d, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := OpenFleet(ctx, d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	for tool, want := range map[string]string{"Bash": "run", "Frobnicate": "unclassed"} {
+		var got string
+		err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN k.tool IS NULL THEN 'unclassed' ELSE k.kind END
+			FROM (SELECT ? AS tool) c LEFT JOIN tool_kinds k ON k.tool = c.tool`, tool).Scan(&got)
+		if err != nil || got != want {
+			t.Errorf("%s is %q (%v), want %q", tool, got, err, want)
+		}
+	}
+	var rows, tools int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*), count(DISTINCT tool) FROM tool_kinds`).Scan(&rows, &tools); err != nil {
+		t.Fatal(err)
+	}
+	if want := len(record.ToolKinds()); rows != want || tools != want {
+		t.Errorf("tool_kinds after three opens holds %d rows of %d tools, want %d of each", rows, tools, want)
+	}
 }

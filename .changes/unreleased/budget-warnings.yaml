@@ -1,0 +1,3 @@
+body: |-
+  - `skein status` and the morning report warn of each agent whose tokens over the day are at `warn_at` of its `per_run` or past it, and of each open work item at `warn_at` of its `per_item` or past it. The watch tells the agent's lead once per item and budget, through its inbox and never the operator's channel, and writes a `budget.warned` ledger line. A budget never stops an agent.
+time: 2026-12-09T01:55:00.000000+01:00

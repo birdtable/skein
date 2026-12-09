@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"strconv"
+	"strings"
 	"time"
 )
 
@@ -114,6 +115,36 @@ type SlotHolder struct {
 	Group   int       `json:"group,omitempty"`
 	Command string    `json:"command"`
 	Since   time.Time `json:"since"`
+	// Progress is when the holder's command last used CPU time, as skein job
+	// samples its tree once a minute: zero where no sample has read it, which
+	// is never stalled (jobs.Stalled).
+	Progress time.Time `json:"progress,omitzero"`
+}
+
+// A StalledSlot is a held slot whose run has used no CPU time for its job's
+// stall_after (#396): the holder as the slot says it, the queue it holds a
+// slot of, how long its run has been quiet, and how many wait behind it.
+type StalledSlot struct {
+	Holder  SlotHolder
+	Queue   string
+	Quiet   time.Duration
+	Waiting int
+	// Waiters are those waiting behind it, in turn, each as Who says it.
+	Waiters []string
+}
+
+// QuietFor is how long the run has used no CPU time, to the minute, as
+// skein job says it: "42m", "1h5m".
+func (s StalledSlot) QuietFor() string {
+	return strings.TrimSuffix(s.Quiet.Round(time.Minute).String(), "0s")
+}
+
+// An UnreadSlot is a held slot whose holder could not be read: whose it is
+// and whether its run stalls are both unread, never quiet (#396).
+type UnreadSlot struct {
+	Queue string
+	Slot  int
+	Why   string
 }
 
 // Who is the holder as one word: project/agent, or the pid of a person's

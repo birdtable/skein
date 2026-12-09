@@ -23,7 +23,7 @@ is not on the distro's `PATH`.
 
 Keep skein's state folder and every clone under your home in the distro (`/home/you`),
 never on a Windows drive (`/mnt/c`). A Windows drive is slow for git and its locks are
-unreliable, and skein's ledger, spool and index all take their locks through flock. File
+unreliable, and skein's ledger and index take their locks through flock. File
 events do not arrive from it either.
 
 `skein doctor` checks this and warns, with the fix beside each warning:
@@ -40,7 +40,7 @@ Nothing is refused: doctor warns, and a start goes ahead.
 
 The Engine, `skein-engine`, runs as a systemd user unit, which `skein up --apply --watch`
 installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
-watch's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
+Engine's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
 root may edit:
 
 ```ini

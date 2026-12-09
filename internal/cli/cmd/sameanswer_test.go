@@ -10,11 +10,10 @@ import (
 	"time"
 
 	runclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -25,7 +24,7 @@ import (
 // Status and the view (#250)
 // read the same machine through observe and say the same state of every
 // agent, from the same source, save where a ticket says they still decide
-// apart (observe.Drift). Each of those is pinned here by its ticket, both
+// apart (observed.Drift). Each of those is pinned here by its ticket, both
 // answers as they are, so settling one is one line. Both read skein-engine's
 // rows of the same events, so an agent the hook events decide is decided by
 // them on both sides, and the rest by the same list or records.
@@ -82,7 +81,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 			if a.State != v.state || a.Source != v.source {
 				t.Errorf("%s: status says %q from %q (%s), the view %q from %q", key, a.State, a.Source, a.Why, v.state, v.source)
 			}
-			if want, ok := hooked[key]; ok && (a.State != want || a.Source != state.SourceHook) {
+			if want, ok := hooked[key]; ok && (a.State != want || a.Source != contract.SourceHook) {
 				t.Errorf("%s: %q from %q, want %q from the hook events", key, a.State, a.Source, want)
 			}
 		}
@@ -114,47 +113,35 @@ func viewSays(t *testing.T, cfg read.Config, project string) map[string]said {
 	return out
 }
 
-// sharedHooks is the hook events both sides read: acme's spool under
-// stateDir, and the Engine's rows of the same events. hub asked for a
-// permission, and shop-lead's turn ended.
+// sharedHooks is the hook events both sides read: acme's events kept under
+// stateDir, which status reads as the build's event source, and the
+// Engine's rows of the same events. hub asked for a permission, and
+// shop-lead's turn ended.
 func sharedHooks(t *testing.T, stateDir string) []spec.LastHook {
 	t.Helper()
-	dir, err := spool.Dir(paths.Dirs{State: stateDir}, "acme")
-	if err != nil || dir != filepath.Join(stateDir, "acme", "events") {
-		t.Fatalf("status's spool %q and the view's %q are not one folder: %v", dir, filepath.Join(stateDir, "acme", "events"), err)
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	var lines []byte
 	last := map[string]spec.LastHook{}
 	for i, e := range []struct{ agent, session, kind, why string }{
-		{"hub", "11111111-1111-4111-8111-111111111111", spool.TurnStart, ""},
-		{"hub", "11111111-1111-4111-8111-111111111111", spool.Attention, "permission"},
-		{"shop-lead", "22222222-2222-4222-8222-222222222222", spool.TurnEnd, ""},
+		{"hub", "11111111-1111-4111-8111-111111111111", event.TurnStart, ""},
+		{"hub", "11111111-1111-4111-8111-111111111111", event.Attention, "permission"},
+		{"shop-lead", "22222222-2222-4222-8222-222222222222", event.TurnEnd, ""},
 	} {
-		ev := spool.Event{V: spool.Version, ID: string(rune('a' + i)), TS: readtest.Now.Add(time.Duration(i-10) * time.Minute), Project: "acme",
+		ev := event.Event{V: event.Version, ID: string(rune('a' + i)), TS: readtest.Now.Add(time.Duration(i-10) * time.Minute), Project: "acme",
 			Agent: e.agent, Session: e.session, Kind: e.kind, Src: "hook"}
 		if e.why != "" {
 			ev.Data = map[string]any{"why": e.why}
 		}
 		last[e.session] = spec.LastHook{Session: e.session, Agent: e.agent, Kind: e.kind, Why: e.why, At: ev.TS}
-		b, err := spool.Encode(ev)
-		if err != nil {
+		if err := book.Append(paths.Dirs{State: stateDir}, ev); err != nil {
 			t.Fatal(err)
 		}
-		lines = append(append(lines, b...), '\n')
-	}
-	if err := os.WriteFile(spool.Day(dir, readtest.Now), lines, 0o600); err != nil {
-		t.Fatal(err)
 	}
 	return slices.Collect(maps.Values(last))
 }
 
 // rowsOf is the events as skein-engine's rows hold them: each of the
 // sessions asked's last one, every session's where none are asked.
-func rowsOf(last []spec.LastHook) func(string) observe.HookRows {
-	return func(string) observe.HookRows {
+func rowsOf(last []spec.LastHook) func(string) observed.HookRows {
+	return func(string) observed.HookRows {
 		return func(_ context.Context, sessions []string, _, _ time.Time) ([]spec.LastHook, error) {
 			var out []spec.LastHook
 			for _, h := range last {

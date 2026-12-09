@@ -10,10 +10,14 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-type engineLeft struct{ at time.Time }
+type engineLeft struct {
+	at     time.Time
+	panics string
+}
 
 func (l engineLeft) LastUp() (time.Time, error)  { return l.at, nil }
 func (engineLeft) LogTail(int) ([]string, error) { return []string{"skein-engine: stopped"}, nil }
+func (l engineLeft) Panics() (string, error)     { return l.panics, nil }
 
 func (f *fakeEngineUnit) Units() ([]string, error) { return []string{f.EngineLabel()}, nil }
 
@@ -28,7 +32,7 @@ func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // seri
 	door, unit := &fakeDoor{}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseFailed, Reason: "oom-kill"}}
 	engineHere(t, door, unit)
 	at := time.Date(2026, 12, 7, 1, 5, 0, 0, time.UTC)
-	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{at} })
+	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{at: at} })
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	said, _ := capture(t, func() int { return endStatus(t.Context(), d, "", "") })
 	want := []string{"the Engine is down: every agent's tool call is refused", "last up 2026-12-07 01:05Z", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}

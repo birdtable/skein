@@ -7,7 +7,11 @@ package loop
 //
 //   - the sender withdraws it (skein send --withdraw), or sends a newer note
 //     about the same ticket, which replaces it;
-//   - its ticket closed, or moved to another milestone, since it was sent;
+//   - its ticket closed, or moved to another milestone, since it was sent:
+//     a ticket already closed when the note was sent, a landed pull request
+//     the note points at, keeps it, and so does a ticket not read then. A
+//     note younger than tickets.KeptFor is not judged by its ticket, whose
+//     state may be read from before the note;
 //   - it was held past the roster's held_note_ttl, 12h unless it says.
 //
 // Only a note a person or an agent sent is judged: skein's own notes (a
@@ -22,11 +26,15 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/tickets"
 	"github.com/birdtable/skein/internal/plan"
 )
 
 // skeinSender is who a note from skein itself says it is from.
 const skeinSender = "skein"
+
+// closed begins a closed ticket's state (tickets.Tickets).
+const closed = "closed|"
 
 // Counted is a with the notes held in its inbox counted, for an on-demand
 // agent, which a note wakes, once those that went stale are out.
@@ -71,7 +79,7 @@ func (c *Crew) sweep(agent string) (gone, waking int, err error) {
 		if n.Quiet || !n.Sent {
 			continue
 		}
-		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why, c.By) {
+		if why := c.stale(n, now, ttl, limited, states, serr); why != "" && c.dropHeld(agent, n, why) {
 			gone++
 			continue
 		}
@@ -85,8 +93,8 @@ func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, sta
 	if limited && now.Sub(n.At) > ttl {
 		return fmt.Sprintf("held %s, past held_note_ttl (%s)", now.Sub(n.At).Round(time.Minute), ttl)
 	}
-	if n.Ticket == "" {
-		return ""
+	if n.Ticket == "" || now.Sub(n.At) < tickets.KeptFor {
+		return "" // a younger note's ticket may be read as it was before the note was sent
 	}
 	cur, ok := states[n.Ticket]
 	if !ok {
@@ -94,9 +102,11 @@ func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, sta
 		return ""
 	}
 	switch {
-	case strings.HasPrefix(cur, "closed|"):
-		return "its ticket " + n.Ticket + " is closed"
-	case n.Seen != "" && cur != n.Seen:
+	case n.Seen == "":
+		return "" // its ticket was not read when it was sent, so no change since can be told
+	case strings.HasPrefix(cur, closed) && !strings.HasPrefix(n.Seen, closed):
+		return "its ticket " + n.Ticket + " closed since it was sent"
+	case cur != n.Seen:
 		return fmt.Sprintf("its ticket %s changed state since it was sent (%s, now %s)", n.Ticket, n.Seen, cur)
 	}
 	return ""
@@ -104,7 +114,7 @@ func (c *Crew) stale(n Note, now time.Time, ttl time.Duration, limited bool, sta
 
 // dropHeld takes n out of agent's inbox unread, logs it and tells its
 // sender, and says whether n is gone (or would be, under a dry run).
-func (c *Crew) dropHeld(agent string, n Note, why, by string) bool {
+func (c *Crew) dropHeld(agent string, n Note, why string) bool {
 	if c.Dry() {
 		c.Say("would drop the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 		return true
@@ -114,7 +124,7 @@ func (c *Crew) dropHeld(agent string, n Note, why, by string) bool {
 		c.Say("could not drop the note %s held for %s: %v", n.ID, agent, err)
 		return false
 	}
-	c.Mail.Dropped(c.Roster.Project, agent, n, why, by, at)
+	c.Mail.Dropped(c.Roster.Project, agent, n, why, plan.BySkein, at) // its rule dropped it, whoever ran the command
 	c.Say("dropped the note %s from %s to %s, unread: %s", n.ID, n.From, agent, why)
 	c.tellSender(agent, n, why)
 	return true

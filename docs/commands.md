@@ -14,7 +14,7 @@ does nothing until you add `--apply`.
 | `skein adopt SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein rename OLD NEW` | call an agent something else once it stands down: its roster lines, files, state, session and worktree move; its branch stays |
 | `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work, and archive what its launcher made for it |
-| `skein check` | check `skein.toml` and every file beside it |
+| `skein check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on |
 | `skein config show NAME` | an agent's effective config, each value with its file and line |
 | `skein config diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
 | `skein projects` | the projects skein knows and the roster each names; `add` and `forget` change the list with `--apply` |
@@ -36,7 +36,8 @@ does nothing until you add `--apply`.
 | `skein send NAME TEXT` | a note to an agent, waking it if it sleeps |
 | `skein release NAME` | deliver the notes held for an agent, waking it if it sleeps |
 | `skein wait OWNER/REPO RUN\|TAG\|BRANCH` | be told once in the inbox when a CI run ends, even one that ended before the ask; needs the project on the Engine (`skein up --apply --watch`), whose rounds read it |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
+| `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein open NAME` | print the line that attaches you to an agent's session |
 
 Inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents
@@ -47,7 +48,7 @@ under it; a top agent and a person act on anyone.
 | Command | What it does |
 |---|---|
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
-| `skein report` | the morning report: what needs you, failures, stalls, tokens |
+| `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein view` | where the read-only live view of every project answers, which the Engine serves ([the view](view.md)) |
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein prune` | the agents' folders in skein's state that may go |
@@ -66,7 +67,7 @@ unit on Linux. `skein up --apply --watch` installs its unit and hands it the fle
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls are refused until it answers |
-| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
+| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |
 | `skein restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, and with `--apply` put it in the database's place; `--machine` for the machine's own database |
@@ -76,6 +77,15 @@ unit on Linux. `skein up --apply --watch` installs its unit and hands it the fle
 1m or more; `never` when unset) the Engine copies each database again once its newest copy is
 that old. `skein doctor` says how old each database's newest copy is and which file it is, or
 that no backup is set.
+
+**How fast the databases grow.** Every hour the Engine measures the machine's database and each
+owned fleet's, its file with its write-ahead log, into a row a day in the machine's database.
+`skein doctor` says each one's size and how much it grew a day over the last week, and warns of
+one growing faster than `store_growth` under `[disk]` in machine.toml (`"1G"` a day when unset,
+`"0"` turns the warning off; `skein check` refuses a value that is not a size). The morning
+report says them in one line: all of them together, their growth a day and the fastest. A size
+that could not be read is said unread, never 0, and so is the growth of a database measured on
+one day only.
 
 **Exporting.** `skein export <fleet> --apply` has `skein-engine` write each table to a Parquet
 file of its own, in a new folder under `exports` beside the database, with a manifest of the

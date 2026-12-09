@@ -29,8 +29,8 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Cap != 12 || f.Agents[0].Context != 400_000 || f.Teams["shop"].Lead != "shop-lead" {
-		t.Errorf("read wrong: cap %d, context %d, lead %q", f.Cap, f.Agents[0].Context, f.Teams["shop"].Lead)
+	if f.Cap != 12 || f.Agents[0].Repo != "acme/hq" || f.Teams["shop"].Lead != "shop-lead" {
+		t.Errorf("read wrong: cap %d, repo %q, lead %q", f.Cap, f.Agents[0].Repo, f.Teams["shop"].Lead)
 	}
 	if got := f.Agents[2].Parent(); got != "shop-lead" {
 		t.Errorf("builder-2 reports to %q", got)
@@ -38,11 +38,8 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	if got := f.Agents[0].Parent(); got != Operator {
 		t.Errorf("hub, with no reports_to, reports to %q", got)
 	}
-	if f.Agents[0].Summary == "" || f.Agents[1].Summary != "" || f.Kinds[1].Summary == "" {
-		t.Errorf("summary read wrong: %q %q %q", f.Agents[0].Summary, f.Agents[1].Summary, f.Kinds[1].Summary)
-	}
-	if len(f.Kinds) != 2 || f.Kinds[0].Max != 2 {
-		t.Errorf("kinds read wrong: %+v", f.Kinds)
+	if f.Agents[0].Summary == "" || f.Agents[1].Summary != "" {
+		t.Errorf("summary read wrong: %q %q", f.Agents[0].Summary, f.Agents[1].Summary)
 	}
 }
 
@@ -124,13 +121,13 @@ func TestABrokenFormationIsRefusedWithWhatIsWrong(t *testing.T) {
 		{"agent called operator", base + strings.Replace(builder, `name     = "builder"`, `name     = "operator"`, 1), `"operator" is not a name`},
 		{"unknown parent", base + builder + "reports_to = \"lead\"\n", "reports to lead, which is neither an agent nor the operator"},
 		{"unknown team", base + builder + "team = \"shop\"\n", "team shop, which has no [teams.shop]"},
-		{"kind without ttl", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\n", "kind scout needs a ttl"},
-		{"kind named like an agent", base + builder + "\n[[kind]]\nname = \"builder\"\nmax = 1\nttl = \"20m\"\n", "kind builder has the name of another kind or agent"},
+		{"kind with a ttl", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"20m\"\n", "ttl was removed in v0.4.0"},
+		{"kind named like an agent", base + builder + "\n[[kind]]\nname = \"builder\"\nmax = 1\n", "kind builder has the name of another kind or agent"},
 		{"summary of two lines", base + builder + "summary = \"one\\ntwo\"\n", "summary is one line"},
 		{"summary too long", base + builder + "summary = \"" + strings.Repeat("a", MaxSummary+1) + "\"\n", "is 201 characters"},
 		{"summary padded", base + builder + "summary = \" ships \"\n", "summary starts or ends with a space"},
 		{"summary with a bell", base + builder + "summary = \"ring\\u0007\"\n", "summary holds a control character"},
-		{"kind summary", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"20m\"\nsummary = \"a\\nb\"\n", "kind scout: summary is one line"},
+		{"kind summary", base + builder + "\n[[kind]]\nname = \"scout\"\nmax = 1\nsummary = \"a\\nb\"\n", "kind scout: summary is one line"},
 		{"phase half set", base + builder + "\n[phase]\nrepo = \"acme/hq\"\n", "[phase] needs both repo and file"},
 	}
 	for _, c := range cases {
@@ -242,7 +239,7 @@ func TestAnAgentsFolderComesFromHome(t *testing.T) {
 func TestAnAccountIsALabel(t *testing.T) {
 	base := "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n" +
 		"[[agent]]\nname = \"hub\"\nrole = \"hub\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\naccount = %q\n" +
-		"[[kind]]\nname = \"scout\"\nmax = 1\nttl = \"45m\"\naccount = %q\n"
+		"[[kind]]\nname = \"scout\"\nmax = 1\naccount = %q\n"
 	for _, ok := range []string{"auto", "work", "account-3", "3"} {
 		if _, err := Parse("skein.toml", []byte(fmt.Sprintf(base, ok, ok))); err != nil {
 			t.Errorf("%q: %v", ok, err)
@@ -323,6 +320,34 @@ func TestHeldNoteTTLDefaultsToTwelveHours(t *testing.T) {
 		if got, ok := f.HeldNoteLimit(); got != c.want || ok != c.limit {
 			t.Errorf("held_note_ttl %q: %v, %v, want %v, %v", c.ttl, got, ok, c.want, c.limit)
 		}
+	}
+}
+
+// A roster that leaves trust_folders out has each start trust its folders,
+// skein's default, read from the one place that defines it; false turns the
+// writes off, and a value that is not true or false is refused by check.
+//
+// What it costs when this fails: an unattended start sits at a trust dialog,
+// or a roster that turned the writes off has them made anyway.
+func TestTrustFoldersDefaultsToOn(t *testing.T) {
+	t.Parallel()
+	for _, c := range []struct {
+		line string
+		want bool
+	}{{"", DefaultTrustFolders}, {"trust_folders = false\n", false}, {"trust_folders = true\n", true}} {
+		f, err := Parse("skein.toml", []byte(base+c.line+builder))
+		if err != nil {
+			t.Fatalf("%q: %v", c.line, err)
+		}
+		if f.Trusts() != c.want {
+			t.Errorf("%q: trusts %v, want %v", c.line, f.Trusts(), c.want)
+		}
+	}
+	if !DefaultTrustFolders {
+		t.Error("skein's default is to trust the folders it hands the runtime")
+	}
+	if _, err := Parse("skein.toml", []byte(base+"trust_folders = \"yes\"\n"+builder)); err == nil || !strings.Contains(err.Error(), "trust_folders") {
+		t.Errorf("a trust_folders that is not a bool: %v", err)
 	}
 }
 

@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -50,8 +50,8 @@ func TestWrapNotify(t *testing.T) {
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			inner := &stubNotifier{routes: c.routes, err: c.err}
-			var got []spool.Event
-			rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 			w, err := WrapNotify(inner, rec)
 			if err != nil {
 				t.Fatal(err)

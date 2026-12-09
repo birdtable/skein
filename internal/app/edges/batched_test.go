@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/edges"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -26,7 +26,7 @@ func (r *rowsOf) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) e
 func TestARecordedCallIsRedactedBeforeItIsSent(t *testing.T) {
 	t.Parallel()
 	var rows rowsOf
-	b := &spool.Batch{To: &rows}
+	b := &event.Batch{To: &rows}
 	r := &edges.Recorder{Append: func(e spec.SpoolEvent) error { return b.Add(t.Context(), e) }}
 	if err := r.Call("ntfy", "send", "https://hub:hunter2@example.com/topic?auth=sesame", func() (edges.Sent, error) { return edges.Sent{}, nil }); err != nil {
 		t.Fatal(err)

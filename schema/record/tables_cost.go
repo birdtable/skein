@@ -25,7 +25,7 @@ var (
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "cost_lines", Kind: Fact, PrimaryKey: []string{"step_id", "cause_kind", "cause_ref"},
+		Name: "cost_lines", Kind: Fact, Class: ClassDetail, PrimaryKey: []string{"step_id", "cause_kind", "cause_ref"},
 		Note: "one cause's share of one step's cost; WITHOUT ROWID in SQLite",
 		Columns: []Column{
 			{Name: "step_id", Type: Text},

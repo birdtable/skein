@@ -61,7 +61,7 @@ func (*Claude) Name() string { return binary }
 // person's home folder it read (#3455).
 func Register(l *spec.Launchers, home string) error {
 	c := &Claude{UserHome: home}
-	return l.AddRuntime(binary, spec.RuntimeCaps{Settings: c, MCP: c, Sessions: c, Env: c, StandDown: c, Floor: floorCaps{}, Homes: homeCaps{}, Trust: homeCaps{}, Open: homeCaps{}, Maker: examiner{}, Doctor: examiner{}, Plugin: Plugin{}})
+	return l.AddRuntime(binary, spec.RuntimeCaps{Settings: c, MCP: c, Sessions: c, Env: c, StandDown: c, Floor: floorCaps{}, Homes: homeCaps{}, Trust: homeCaps{}, Open: homeCaps{}, Maker: examiner{}, Doctor: examiner{}, Plugin: Plugin{}, StartContext: startContext{}})
 }
 
 // Caps is what Claude can do, by name: its hooks can be told to fail closed, it says
@@ -194,8 +194,19 @@ func (*Claude) Resume(ref spec.SessionRef, s spec.StartSpec) (spec.Command, erro
 	if wake := oneLine(s.Wake); wake != "" {
 		argv = append(argv, "--", wake)
 	}
-	return command(argv, s)
+	c, err := command(argv, s)
+	if err == nil && s.PastAccountDialog {
+		c.Env[AccountDialogVar] = "1"
+	}
+	return c, err
 }
+
+// AccountDialogVar is Claude's own switch that keeps its "This session
+// belongs to another account" dialog shut (changelog, 2.1.339): a resume
+// with account_dialog = resume carries it, so no dialog stands between the
+// session and its brief. A Claude before 2.1.339 has no such dialog, and
+// reads no such variable.
+const AccountDialogVar = "CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG"
 
 // command is argv in the agent's folder with its environment. An agent with
 // a temp folder of its own (#3481) gets every name a program reads it by,

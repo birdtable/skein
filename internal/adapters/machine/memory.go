@@ -2,19 +2,28 @@ package machine
 
 // The machine's memory, cores and boot as go-proc reads them (A-31, #3543):
 // memory.Read and load.Online read the platform's figures, on Linux from
-// /proc and sysfs and on macOS from its sysctls, with no gopsutil and so no
-// purego. What stays skein's is the policy over those figures: the three
-// pressure words, PSI's 10% thresholds, memory in use where the system gives
-// it, and a figure not given left nil and said, never 0 (R5). On Windows,
-// where go-proc reads neither, the figures are gopsutil's (platform_windows.go).
+// /proc and sysfs, on macOS from its sysctls and on Windows from its system
+// calls, with no gopsutil and so no purego. What stays skein's is the policy
+// over those figures: the three pressure words, PSI's 10% thresholds, memory
+// in use where the system gives it, and a figure not given left nil and
+// said, never 0 (R5). Which pressure the kernel gave is read from the
+// reading itself: a level is macOS's, stall figures Linux's. Memory in use is
+// the reading's own, as each system's tools count it, so nothing here is
+// decided by the system's name.
 
 import (
-	"runtime"
 	"strconv"
 	"strings"
 
+	"github.com/birdtable/go-proc/load"
 	"github.com/birdtable/go-proc/memory"
 )
+
+// platformMemory is go-proc's reading of this machine's memory (A-31).
+func platformMemory() (memory.Reading, error) { return memory.Read() }
+
+// onlineCores is go-proc's count of this machine's cores online.
+func onlineCores() (int, error) { return load.Online() }
 
 // psiStalled is the share of the last ten seconds, in percent, past which a
 // stall on memory raises the pressure word: some task stalled is elevated,
@@ -35,24 +44,16 @@ func darwinLevel(level int) string {
 	return ""
 }
 
-// darwin is runtime.GOOS on macOS, where the pressure is a kernel level and
-// memory in use is not given.
-const darwin = "darwin"
-
-// usedUnread is what Info says of memory in use on macOS, which gives it
-// only through the Mach host calls.
-const usedUnread = "memory in use: macOS gives it only through the Mach host calls"
-
 // readMemory is go-proc's reading of this machine.
 func readMemory(i *Info) {
 	r, err := platformMemory()
-	fill(i, r, err, runtime.GOOS)
+	fill(i, r, err)
 }
 
-// fill puts the reading r, or the error that stopped it, into i, by skein's
-// words for goos. A figure r does not give is nil in i and a line in Unread;
+// fill puts the reading r, or the error that stopped it, into i, in skein's
+// words. A figure r does not give is nil in i and a line in Unread;
 // boot time's line starts "boot time:", which a crash's check reads.
-func fill(i *Info, r memory.Reading, err error, goos string) {
+func fill(i *Info, r memory.Reading, err error) {
 	if err != nil {
 		i.Unread = append(i.Unread, "memory: "+err.Error(), "boot time: "+err.Error())
 		return
@@ -61,16 +62,16 @@ func fill(i *Info, r memory.Reading, err error, goos string) {
 	if r.Available != nil {
 		avail := int64(*r.Available) //nolint:gosec // bytes of memory fit
 		i.Available = &avail
-		if goos != darwin {
-			used := i.RAM - avail
-			i.Used = &used
-		}
+	}
+	if r.InUse != nil {
+		used := int64(*r.InUse) //nolint:gosec // bytes of memory fit
+		i.Used = &used
 	}
 	if r.SwapUsed != nil {
 		swap := int64(*r.SwapUsed) //nolint:gosec // bytes of swap fit
 		i.Swap = &swap
 	}
-	i.Pressure = pressureWord(r.Pressure, goos)
+	i.Pressure = pressureWord(r.Pressure)
 	if r.Pressure.Known && i.Pressure == "" {
 		i.Unread = append(i.Unread, "kern.memorystatus_vm_pressure_level: level "+strconv.Itoa(r.Pressure.Level)+" is no level skein knows")
 	}
@@ -84,18 +85,16 @@ func fill(i *Info, r memory.Reading, err error, goos string) {
 		}
 		i.Unread = append(i.Unread, u)
 	}
-	if goos == darwin {
-		i.Unread = append(i.Unread, usedUnread)
-	}
 }
 
 // pressureWord is the kernel's pressure p as one of Info's three words, ""
-// when the kernel gave none or a level skein does not know.
-func pressureWord(p memory.Pressure, goos string) string {
+// when the kernel gave none or a level skein does not know: macOS gives a
+// level, 1 or more, and Linux stall figures with no level.
+func pressureWord(p memory.Pressure) string {
 	switch {
 	case !p.Known:
 		return ""
-	case goos == darwin:
+	case p.Level != 0:
 		return darwinLevel(p.Level)
 	case p.Full10 > psiStalled:
 		return PressureHigh

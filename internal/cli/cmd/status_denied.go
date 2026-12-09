@@ -9,7 +9,7 @@ func (a AgentStatus) details() []string {
 	for _, d := range a.Denied {
 		out = append(out, "refused today by "+d.Rule+": "+strconv.Itoa(d.Count))
 	}
-	if a.Why != "" {
+	if a.Why != "" && a.holding() == "" { // a queued agent's is on its line
 		out = append(out, a.Why)
 	}
 	return out

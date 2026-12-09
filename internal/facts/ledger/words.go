@@ -9,27 +9,27 @@ import (
 
 // The actions a line records. The morning report reads them.
 const (
-	Started      = "started"
-	Resumed      = "resumed"
-	Queued       = "queued"  // refused start, held in the queue with its reason
-	Refused      = "refused" // refused start, not queued: unread, or a person asked once
-	Expired      = "expired" // a throwaway's --wait ran out
+	Started      = spec.LedgerStarted
+	Resumed      = spec.LedgerResumed
+	Queued       = spec.LedgerQueued  // refused start, held in the queue with its reason
+	Refused      = spec.LedgerRefused // refused start, not queued: unread, or a person asked once
+	Expired      = spec.LedgerExpired // a throwaway's --wait ran out
 	Requested    = "standdown requested"
 	RefusedStop  = "refused stop"
-	Closed       = "closed"
-	Parked       = "parked" // closed at its prompt with no stand-down: its next start resumes it
-	Watch        = "watch"  // a watch round's trigger
-	FailedAction = "failed"
-	Adopted      = "adopted"             // a session skein did not start, bound to an agent: its next start resumes it
+	Closed       = spec.LedgerClosed
+	Parked       = spec.LedgerParked // closed at its prompt with no stand-down: its next start resumes it
+	Watch        = spec.LedgerWatch  // a watch round's trigger
+	FailedAction = spec.LedgerFailed
+	Adopted      = spec.LedgerAdopted    // a session skein did not start, bound to an agent: its next start resumes it
 	Sent         = spec.LedgerSent       // a note posted to an agent's inbox by skein send: a watch round wakes it
 	WithYou      = "with-you"            // a park, stop or note held because the operator focused on the agent, or a held note's release
 	Dropped      = "dropped"             // a held note taken out of an agent's inbox unread: withdrawn, replaced, expired or its ticket changed
 	LastLinks    = "last answer"         // the links in a session's last answer, written just before its close
-	Cloned       = "cloned"              // a repo's main clone made before the first start that needs it
-	Worktree     = "worktree"            // an agent's folder made before its start, the plan's line its reason
-	Included     = "included"            // the ignored files copied into an agent's folder before its start
-	Armed        = "armed"               // a main clone armed with its repo's hooks from origin's default branch
-	Blocked      = "blocked"             // refused start: its folder is a path skein does not own, or its clone is not one
+	Cloned       = spec.LedgerCloned     // a repo's main clone made before the first start that needs it
+	Worktree     = spec.LedgerWorktree   // an agent's folder made before its start, the plan's line its reason
+	Included     = spec.LedgerIncluded   // the ignored files copied into an agent's folder before its start
+	Armed        = spec.LedgerArmed      // a main clone armed with its repo's hooks from origin's default branch
+	Blocked      = spec.LedgerBlocked    // refused start: its folder is a path skein does not own, or its clone is not one
 	OutOfChain   = spec.LedgerOutOfChain // a note delivered between agents of no chain or lane, counted and warned on, never refused (G-522)
 	// FastForwarded is the roster's clone moved to its origin's default
 	// branch by the watch, the commits it applied its reason.
@@ -38,6 +38,10 @@ const (
 	// was down (DownReason), or what was written since the backup it
 	// restored a database from.
 	Gap = "gap"
+	// Swept is the Engine's line for one detail table's sweep: its
+	// cut-off, the rows it deleted, those kept for a session with no total
+	// yet, and the config that set the rule (SweptLine).
+	Swept = "swept"
 )
 
 // KindOK is the check an action must pass before Append writes its line:

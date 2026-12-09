@@ -12,10 +12,23 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
+// wires it: it writes every goroutine's stack to the worker's log and ends
+// the worker past that (engine/host/worker, #4695).
+var RoundWatchdog func(state, fleet string, limit time.Duration) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
+
+// Watchdog is RoundWatchdog for one fleet, nil where the binary wires none,
+// as in a test, so the Watcher runs its rounds unbounded.
+func Watchdog(state, fleet string, limit time.Duration) func(why string) (done func()) {
+	if RoundWatchdog == nil {
+		return nil
+	}
+	return RoundWatchdog(state, fleet, limit)
+}
 
 // A Trigger watches one thing and says, on ch, why a round should run.
 // It returns when ctx ends.
@@ -39,12 +52,18 @@ type Watcher struct {
 	Round    func(ctx context.Context, why string) (Plan, error)
 	Triggers []Trigger
 	Floor    time.Duration
+	// Every, when set, is the floor read again before each wait: the
+	// roster's [sweep] every, which a person may change while it runs.
+	Every func() time.Duration
 	// Gap, when set, is the least time from a round's end to the next
 	// round a trigger starts (Gap, the const); the floor and a held
 	// start's lift time are not held back by it.
 	Gap time.Duration
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
+	// Watchdog, when set, is told each round as it starts, Rounds' telling
+	// included, and the func it returns as that round ends (#4695).
+	Watchdog func(why string) (done func())
 }
 
 // Run runs rounds until ctx ends.
@@ -65,14 +84,24 @@ func (w *Watcher) Run(ctx context.Context) error {
 	}
 	why := "the watch started"
 	for {
+		done := func() {}
+		if w.Watchdog != nil {
+			done = w.Watchdog(why)
+		}
 		p, err := w.Round(ctx, why)
 		if w.Rounds != nil {
 			w.Rounds(why, p, err)
 		}
+		done()
 		ended := time.Now()
 		var lift <-chan time.Time
 		if next := p.Next(); next != nil {
 			lift = time.After(max(time.Until(*next), time.Second))
+		}
+		if w.Every != nil {
+			if d := w.Every(); d > 0 {
+				floor = d
+			}
 		}
 		select {
 		case <-ctx.Done():
@@ -133,11 +162,17 @@ func Changed(poll time.Duration, paths ...string) Trigger {
 }
 
 // A Ledger reads a fleet's ledger as it stands.
-type Ledger func() ([]ledger.Line, int, error)
+type Ledger func() ([]spec.LedgerLine, int, error)
 
-// LedgerOf is project's ledger under d.
+// LedgerOf is project's ledger under d, as the build wired it.
 func LedgerOf(d paths.Dirs, project string) Ledger {
-	return func() ([]ledger.Line, int, error) { return ledger.Read(d, project) }
+	return func() ([]spec.LedgerLine, int, error) {
+		b, err := spec.WiredLedgerBook(d.State)
+		if err != nil {
+			return nil, 0, err
+		}
+		return b.LedgerLines(project)
+	}
 }
 
 // where is how far a ledger had got at one read: its lines, those that did
@@ -160,7 +195,7 @@ func since(read Ledger, was where) (where, bool) {
 		return now, true
 	}
 	for _, l := range lines[was.lines:] {
-		if l.Action != ledger.Watch {
+		if l.Action != spec.LedgerWatch {
 			return now, true
 		}
 	}
@@ -221,7 +256,7 @@ func send(ctx context.Context, ch chan<- string, why string) {
 
 // Freed is a trigger that fires when what is available climbs back over
 // floor: the memory sample crossing back, read every poll.
-func Freed(poll time.Duration, read func(state string) machine.Info, state string, floor int64) Trigger {
+func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state string, floor int64) Trigger {
 	return func(ctx context.Context, ch chan<- string) {
 		below := false
 		for {

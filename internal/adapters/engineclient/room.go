@@ -5,6 +5,7 @@ package engineclient
 
 import (
 	"context"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -19,7 +20,7 @@ func (c Client) HoldRoom(ctx context.Context, h spec.RoomHolding) error {
 
 // ReleaseRoom is spec.MachineRoom's.
 func (c Client) ReleaseRoom(ctx context.Context, machine, resource, holder string) error {
-	return c.write(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.ContractVersion,
+	return c.write(ctx, spec.EngineReleaseRoomPath, spec.EngineReleaseRoom{Contract: spec.DoorVersion,
 		Machine: machine, Resource: resource, Holder: holder})
 }
 
@@ -27,7 +28,7 @@ func (c Client) ReleaseRoom(ctx context.Context, machine, resource, holder strin
 // first, as the engine has committed them.
 func (c Client) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHolding, error) {
 	var got spec.EngineRoom
-	err := c.ask(ctx, spec.EngineRoomHeldPath, spec.EngineRoomAsk{Contract: spec.ContractVersion, Machine: machine}, &got)
+	err := c.ask(ctx, spec.EngineRoomHeldPath, spec.EngineRoomAsk{Contract: spec.DoorVersion, Machine: machine}, &got)
 	if err == nil {
 		err = contract(got.Contract)
 	}
@@ -39,4 +40,18 @@ func (c Client) RoomHeld(ctx context.Context, machine string) ([]spec.RoomHoldin
 		out = append(out, h.Row())
 	}
 	return out, nil
+}
+
+// DatabaseSizes is spec.DatabaseSizes' read: the machine's databases'
+// sizes from since's day on, by database and the oldest day first.
+func (c Client) DatabaseSizes(ctx context.Context, machine string, since time.Time) ([]spec.DatabaseSize, error) {
+	var got spec.EngineSizes
+	err := c.ask(ctx, spec.EngineDatabaseSizesPath, spec.EngineSizesAsk{Contract: spec.DoorVersion, Machine: machine, Since: since}, &got)
+	if err == nil {
+		err = contract(got.Contract)
+	}
+	if err != nil {
+		return nil, err
+	}
+	return got.Sizes, nil
 }

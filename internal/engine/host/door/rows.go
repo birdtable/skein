@@ -104,6 +104,9 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)
 	lastHooksRoute(mux, k)
+	usageRoute(mux, k)
+	contextsRoute(mux)
+	reportRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the
@@ -136,7 +139,7 @@ func writeInto[M any](mux *http.ServeMux, rowsOf func(string) (Rows, error), pat
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.ContractVersion})
+		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.DoorVersion})
 	})
 }
 

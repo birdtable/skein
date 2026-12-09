@@ -13,7 +13,8 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
+	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
@@ -33,7 +34,7 @@ func sessionsHeldTwice(ctx context.Context, homes []spec.Home) []string {
 			continue
 		}
 		seen[id] = true
-		if n := state.Several(state.Holders(reads, id, proc.Alive)); n != "" {
+		if n := statecontract.Several(state.Holders(reads, id, proc.Alive)); n != "" {
 			out = append(out, fmt.Sprintf("session %s: %s, one of them resumed by hand", id[:min(8, len(id))], strings.TrimPrefix(n, "session held by ")))
 		}
 	}
@@ -63,7 +64,7 @@ func inboundHeld(ctx context.Context, d paths.Dirs, file string) []string {
 	if fl.read(ctx); fl.World.Unread != "" {
 		return nil
 	}
-	return append(fl.inbound(), plan.UnreadAll(fl.Roster, fl.World, fleetNow())...)
+	return append(fl.inbound(ctx), plan.UnreadAll(fl.Roster, fl.World, fleetNow())...)
 }
 
 // readContract is the latest contract.mismatch of each agent of the roster at
@@ -89,9 +90,9 @@ func readContract(d paths.Dirs, file string, now time.Time, unread []string) ([]
 	for _, u := range rd.Unread {
 		unread = append(unread, u)
 	}
-	latest := map[string]spool.Event{}
+	latest := map[string]event.Event{}
 	for _, e := range rd.Events { // oldest first, so the last wins
-		if e.Kind == spool.ContractMismatch {
+		if e.Kind == event.ContractMismatch {
 			latest[e.Agent] = e
 		}
 	}

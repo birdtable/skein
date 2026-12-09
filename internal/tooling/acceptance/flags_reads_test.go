@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // readsFlagRows are the flags and variables of the commands that only read:
@@ -39,10 +40,10 @@ var readsFlagRows = []flagRow{
 	{name: "report --since of no time is usage", args: []string{"report", "--since", "bogus"}, flags: []string{"--since"}, files: roster(),
 		code: ending.Code(ending.Usage), stderr: []string{`--since "bogus" is not a time like 18:00, 12h or 2026-10-20T18:00`}},
 
-	{name: "usage is not built", args: []string{"usage", "--file", "skein.toml"}, flags: []string{"--file"},
-		code: 1, stdout: []string{"skein usage is not built"}},
-	{name: "usage --json is not built either", args: []string{"usage", "--json"}, flags: []string{"--json"},
-		code: 1, stdout: []string{"skein usage is not built"}},
+	{name: "usage reads each agent's tokens, unread with no engine", args: []string{"usage", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
+		stdout: []string{"tokens over the last 24h and 7d", "ceiling", "unread"}, stderr: []string{"tokens unread: skein-engine's rows"}},
+	{name: "usage --json is the report", args: []string{"usage", "--json", "--file", "skein.toml"}, flags: []string{"--json"}, files: roster(),
+		stdout: []string{`"day_window": "24h"`, `"week_window": "7d"`, `"day": null`}},
 	{name: "usage --resources is not built", args: []string{"usage", "--resources"}, flags: []string{"--resources"},
 		code: 1, stdout: []string{"skein usage --resources is not built"}},
 
@@ -65,17 +66,16 @@ var readsFlagRows = []flagRow{
 
 	{name: "check counts what the roster holds", args: []string{"check", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"ok  1 agent, 0 teams, 1 kind, depth 1"}},
-	{name: "check --suggest writes nothing and says what it would split", args: []string{"check", "--suggest"}, flags: []string{"--suggest"}, files: roster(),
-		stdout: []string{"nothing to split"}},
 }
 
 // roster is the folder's skein.toml, tidy's one builder.
 func roster() map[string]string { return map[string]string{"skein.toml": setupRoster} }
 
-// readsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each reading command. Five
-// read the roster: SKEIN_FILE names it when the folder holds none, and a
+// readsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each reading command with a
+// flag of its own to name (check has only --file, which would stand in for
+// SKEIN_FILE). Five read the roster: SKEIN_FILE names it when the folder holds none, and a
 // SKEIN_PROJECT the registry does not hold is said and the run ends not ready when
-// there is no roster in the folder to fall back on. The three that are not
+// there is no roster in the folder to fall back on. The two that are not
 // built, or read none, ignore both.
 func readsEnvRows() []flagRow {
 	readers := []struct {
@@ -88,17 +88,13 @@ func readsEnvRows() []flagRow {
 		{"report", []string{"report"}, "--json", `"project": "tidy"`},
 		{"config show", []string{"config", "show", "builder"}, "--json", `"project": "tidy"`},
 		{"config diff", []string{"config", "diff", "builder"}, "--json", `"agent": "builder"`},
-		{"check", []string{"check"}, "--suggest", "ok  1 agent"},
+		{"usage", []string{"usage"}, "--json", `"project": "tidy"`},
 	}
 	var rows []flagRow
 	for _, c := range readers {
 		args := append(append([]string{}, c.args...), c.flag)
-		// check finds no roster as it finds any problem, failed; the rest
-		// have nothing to run on until one loads, not ready.
+		// each has nothing to run on until a roster loads: not ready
 		noRoster, word := ending.Code(ending.NotReady), "not ready"
-		if c.name == "check" {
-			noRoster, word = ending.Code(ending.Failed), "failed"
-		}
 		rows = append(rows,
 			flagRow{name: c.name + " SKEIN_FILE names the roster", args: args, flags: []string{c.flag},
 				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: readsExit(c.name), stdout: []string{c.word}},
@@ -108,8 +104,6 @@ func readsEnvRows() []flagRow {
 	rows = append(rows,
 		flagRow{name: "version ignores SKEIN_PROJECT", args: []string{"version", "--json"}, flags: []string{"--json"},
 			env: map[string]string{"SKEIN_PROJECT": "ghost"}, stdout: []string{`"commit"`}},
-		flagRow{name: "usage ignores SKEIN_PROJECT", args: []string{"usage", "--json"}, flags: []string{"--json"},
-			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: 1, stdout: []string{"not built"}},
 		flagRow{name: "hook list ignores SKEIN_PROJECT", args: []string{"hook", "list", "--file", "skein.toml"}, flags: []string{"--file"},
 			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: 1, stdout: []string{"not built"}})
 	return rows
@@ -132,6 +126,32 @@ func readsExit(name string) int {
 func TestTheReadingCommandsFlagsHoldAsRowsSay(t *testing.T) {
 	t.Parallel()
 	runFlagRows(t, append(append([]flagRow{}, readsFlagRows...), readsEnvRows()...))
+}
+
+// check reads SKEIN_FILE and SKEIN_PROJECT as the other reading commands
+// do: SKEIN_FILE names the roster when the folder holds none, and a
+// SKEIN_PROJECT the registry does not hold is said, with no roster to fall
+// back on, and ends failed, as check ends on any problem. Check has no flag
+// but --file, which would stand in for SKEIN_FILE, so its rows are run here
+// and not in the flag matrix, which wants a flag a row holds.
+//
+// What it costs when this fails: check reads another roster than the one
+// the variable names, or passes a project nobody registered.
+func TestCheckReadsTheRostersVariables(t *testing.T) {
+	t.Parallel()
+	for _, r := range []flagRow{
+		{name: "check SKEIN_FILE names the roster", args: []string{"check"},
+			files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, stdout: []string{"ok  1 agent"}},
+		{name: "check SKEIN_PROJECT of no project, and no roster, is failed", args: []string{"check"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: ending.Code(ending.Failed), stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			if d := r.run(t, isolate.TempDir(t)); len(d) > 0 {
+				t.Errorf("%s: %s", r.name, strings.Join(d, "\n"))
+			}
+		})
+	}
 }
 
 // status draws no tree and lists no other sessions unless asked: both flags

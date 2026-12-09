@@ -114,3 +114,5 @@ site/test/reference/view.html 9855c121490cc23f47735262b58c0b6971384a0414f0224a2e
 site/test/reference/view.html d18b8ef21deaf7149c36d1bc6dfd69d76e8b87d1e09485bb6d2184c88a4d4886 #3385 the Accounts tile names a model's scoped week where it binds, "86% · opus week", its rows on one grid
 site/src/lib/key.ts #2159 the Traffic key showed over a window with no message; its rule needs a module that imports nothing, for the node tests
 site/src/lib/scoped.ts #3384 an account's scoped windows and the window that binds, beside types.ts, which is at its line limit
+site/src/lib/own-needs.ts #384 the view lists the operator's own needs; a module apart from needs.ts, which reads the page, so the node tests can import it
+site/src/lib/slots.ts #396 a held heavy-job slot whose holder is unread, as lines in the machine tile; a module apart from home-real.ts, which reads the page, so the node tests can import it

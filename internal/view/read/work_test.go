@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -88,7 +89,7 @@ func TestWorkRunsOnlyWithALiveShellBehindIt(t *testing.T) {
 		{"a zsh at no launch", tree(lstart(now.Add(-50 * time.Minute))), contract.Idle, [2]int{0, 0}, 0},
 		{"two zsh whose starts are ticks", tree("1234", "5678"), contract.Idle, [2]int{2, 0}, 0},
 	} {
-		p := &project{w: &world{now: now, table: c.table}}
+		p := &project{w: &world{now: now, table: c.table, r: &Reader{cfg: Config{ProcStart: proc.When}}}}
 		ag := &agent{alive: spec.Yes, rec: &spec.SessionRead{Record: spec.Session{PID: 7, StartedAt: began.UnixMilli()}},
 			current: &transcript.File{Background: bg}}
 		n, _ := p.work(ag, string(c.state))
@@ -187,13 +188,13 @@ func TestAnOutsideSessionShowsWhatTheListSaysOfIt(t *testing.T) {
 		return spec.SessionRead{Record: spec.Session{PID: pid, Name: name, Status: status, Cwd: cwd}, Source: spec.SourceList}
 	}
 	p := &project{f: acme, w: &world{
-		r:        &Reader{cfg: Config{ClaudeHome: "/home/you/.claude"}},
+		r:        &Reader{cfg: Config{ClaudeHome: "/srv/you/.claude", Observe: observe.Port{}}},
 		table:    proc.Table{7: {PID: 7, PPID: 1, Name: "claude"}, 8: {PID: 8, PPID: 1, Name: "claude"}},
 		projects: []registry.Project{{Name: "tidy", Status: registry.OK, Formation: tidy}},
 		records: []spec.SessionRead{
-			rec(7, "reviewer", spec.StatusIdle, "/home/you/repos/tidy"),
+			rec(7, "reviewer", spec.StatusIdle, "/srv/you/repos/tidy"),
 			rec(8, "scratch", spec.StatusBusy, "/srv/other"),
-			rec(9, "gone", spec.StatusIdle, "/home/you/gone"), // not in the table: not alive
+			rec(9, "gone", spec.StatusIdle, "/srv/you/gone"), // not in the table: not alive
 		},
 	}}
 	o := p.resolveOutside("reviewer")

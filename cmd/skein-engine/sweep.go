@@ -1,0 +1,54 @@
+package main
+
+import (
+	"errors"
+	"fmt"
+
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/retain"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/registry"
+)
+
+// sweepRule is a fleet's rule for its database's detail, read as the Engine
+// asks: its skein.toml's [record] keep_days, else machine.toml's [store]
+// keep_days, else retain's default; machine.toml's sweep_every and
+// note_keep_days. Each names the file's version that set it.
+func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
+	return func(fleet string) (spec.SweepRule, error) {
+		rule := spec.SweepRule{KeepDays: retain.DefaultKeepDays, From: "the default", Every: retain.DefaultSweepEvery,
+			NoteKeepDays: retain.DefaultNoteKeepDays}
+		path, err := machine.ConfigPath(d)
+		if err != nil {
+			return rule, err
+		}
+		c, err := machine.ReadConfig(path)
+		switch {
+		case errors.Is(err, machine.ErrNoConfig):
+		case err != nil:
+			return rule, err
+		default:
+			rule.Every, rule.NoteKeepDays = c.SweepEvery(), c.NoteKeepDays()
+			if c.Store.KeepDays != nil {
+				rule.KeepDays, rule.From = c.KeepDays(), "machine.toml [store] keep_days"
+				if rule.Config, err = machine.ConfigVersion(path); err != nil {
+					return rule, err
+				}
+			}
+		}
+		e, ok, err := registry.Lookup(d, fleet)
+		if err != nil || !ok {
+			return rule, err
+		}
+		f, err := formation.Load(d, e.File)
+		if err != nil {
+			return rule, fmt.Errorf("%s's skein.toml: %w", fleet, err)
+		}
+		if n, set := f.KeepDays(); set {
+			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", f.Version()
+		}
+		return rule, nil
+	}
+}

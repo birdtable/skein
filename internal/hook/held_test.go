@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -210,11 +209,11 @@ func TestANewerHeldMessageOnTheSameTicketReplacesTheOlderOne(t *testing.T) {
 	}
 }
 
-// focusOn writes agent's typed /skein:focus 1h into the real spool now, as
+// focusOn sends agent's typed /skein:focus 1h now, as
 // its prompt hook records it, so talk reads the window open.
 func focusOn(t *testing.T, agent string) {
 	t.Helper()
-	if err := spool.Append(fixtureDirs(), spec.SpoolEvent{TS: time.Now(), Project: "acme", Agent: agent, Kind: spec.SpoolTurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
+	if err := book.Append(fixtureDirs(), spec.SpoolEvent{TS: time.Now(), Project: "acme", Agent: agent, Kind: spec.SpoolTurnStart, Src: "claude", Data: map[string]any{"head": "/skein:focus 1h"}}); err != nil {
 		t.Fatal(err)
 	}
 }

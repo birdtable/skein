@@ -15,7 +15,10 @@ and where each value came from. [Configuration](configuration.md) says what each
 
 A start is checked against the cap, its team's share, its kind's maximum, the project's
 phase, the machine cap, free memory, free disk and the Claude account's usage, in that order.
-A start that doesn't fit is queued, never forced, and the plan says why. An agent idle at its
+A start that doesn't fit is queued, never forced, and the plan says why; `status` names the limit
+that holds it, `skein.toml`'s cap or the machine's. Each team's share is of `skein.toml`'s cap, so
+where that cap is below `machine.toml`'s, `plan` and `doctor` say so, with the seats each team gets
+under both. An agent idle at its
 prompt can be parked to make room: closed with its worktree and conversation kept, and resumed
 by its next start.
 
@@ -60,8 +63,29 @@ failed and `skein engine start`. An agent's command never starts the Engine, and
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
 one pause before each start again (`"60s"` unless set, at least `"5s"`), and `restart =
 "off"` leaves a dead Engine stopped until the next login. `skein setup --apply` writes both
-into an installed unit. Starting the Engine at boot with nobody logged in is yours to set up:
+into an installed unit. A fleet's worker that ends is run again by the Engine after
+`worker_restart_gap` (`"10s"`), doubled for each other end in `worker_restart_window`
+(`"30m"`); one that ended `worker_restart_max` (5) times in it is held, said once in the
+Engine's log, until its fleet is handed over again or the Engine starts again.
+`job_history_days` is how long the Engine keeps `skein job`'s runs, which `skein job history`
+reads (90 unless set, at least 1). Starting the Engine at boot with nobody logged in is yours to set up:
 a login item on macOS, `loginctl enable-linger` on Linux.
+
+**A hung Engine or round.** A fleet's round that runs past `round_limit` (`"15m"` unless set, at
+least `"1m"`) writes every goroutine's stack to the worker's log and ends the worker, which the
+Engine runs again. The Engine asks its own door "are you up" every `door_every` (`"1m"`, at least
+`"10s"`), and one that does not answer within `door_limit` (`"30s"`, at least `"5s"`) ends the
+Engine the same way, stacks in its log, for its unit to start again. Each is an `[engine]` key in
+machine.toml, a time in whole seconds. `skein status` says when the fleet's worker last finished
+a round.
+
+**The Engine's log.** The Engine started by its unit or by skein writes its log to
+`engine/engine.log` in skein's state folder, a new file at local midnight, the old ones beside it
+named for their day. `log_keep` under `[engine]` in machine.toml is how many files it keeps,
+today's among them (7 unless set, at least 1, which `skein check` holds). What the process prints
+before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
+engine log` names when it holds anything. A unit written before this logs to `engine.log` itself
+until `skein setup --apply` writes it again.
 
 ## Root and credentials
 

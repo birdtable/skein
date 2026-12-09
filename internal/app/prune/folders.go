@@ -13,7 +13,6 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/facts/agentdir"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
@@ -82,7 +81,7 @@ func Folders(reg Registry, d paths.Dirs) ([]Folder, []string) {
 	known := map[string]bool{}
 	for _, p := range ps {
 		known[p.Name] = true
-		if p.Name == spool.Machine {
+		if p.Name == paths.MachineScope {
 			continue // the machine scope's spool, skein's own and no project's
 		}
 		fs, u := projectFolders(d, p)

@@ -1,19 +1,41 @@
 // Package jobtake writes the fact of a job slot take (G-537): one line in
-// runs.jsonl for each hold, written once the slot is free.
+// the ledger for each hold, written once the slot is free, and the run's row
+// in the Engine's job history, written at the take and again at the release.
 package jobtake
 
 import (
+	"context"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
+
+// writeWait bounds each write to the job history: a run waits on nothing
+// the Engine does (R9).
+const writeWait = 2 * time.Second
+
+// A History is where a take's run is kept beside the ledger's line: the
+// Engine's job history of Machine, which keeps it as long as the machine
+// says. Runs nil or Machine "" keeps none. Pulse reads the machine's load
+// and memory pressure at the take and the release.
+type History struct {
+	Runs     spec.JobHistory
+	Machine  string
+	Kind     string
+	Priority int
+	Pulse    func() (*float64, string)
+}
 
 // A Timer times one take, from the ask to the release.
 type Timer struct {
 	asked, taken                 time.Time
 	d                            paths.Dirs
 	project, agent, job, command string
+	h                            History
+	run                          spec.JobRun
+	told                         bool
 }
 
 // Ask starts the wait for a slot of job. command comes masked.
@@ -21,18 +43,58 @@ func Ask(d paths.Dirs, project, agent, job, command string) *Timer {
 	return &Timer{asked: time.Now(), d: d, project: project, agent: agent, job: job, command: command}
 }
 
-// Taken marks the slot as held and says how long the wait was.
-func (t *Timer) Taken() time.Duration {
+// Keeping has t keep its run in h too.
+func (t *Timer) Keeping(h History) *Timer {
+	t.h = h
+	return t
+}
+
+// Taken marks slot as held, keeps the run so far in the job history, and
+// says how long the wait was.
+func (t *Timer) Taken(ctx context.Context, slot int, tell func(string, ...any)) time.Duration {
 	t.taken = time.Now()
+	t.run = spec.JobRun{Machine: t.h.Machine, Job: t.job, Slot: slot, QueuedAt: instant(t.asked), StartedAt: instant(t.taken),
+		Project: t.project, Agent: t.agent, Kind: t.h.Kind, Priority: t.h.Priority, Command: t.command}
+	if t.h.Pulse != nil {
+		t.run.LoadStart, t.run.PressureStart = t.h.Pulse()
+	}
+	t.keep(ctx, tell)
 	return t.taken.Sub(t.asked)
 }
 
-// Release frees the slot, then writes the take: the append is never under
-// the slot, and one that fails is said and changes nothing else (R9).
-func (t *Timer) Release(free func() error, tell func(string, ...any)) {
+// Release frees the slot, then writes the take and the run's end with the
+// command's exit: neither write is under the slot, and one that fails is
+// said and changes nothing else (R9).
+func (t *Timer) Release(ctx context.Context, free func() error, exit int, tell func(string, ...any)) {
 	_ = free() //nolint:errcheck // a slot is also freed when its holder exits
-	take := ledger.Take{Job: t.job, Command: t.command, Start: t.taken, End: time.Now(), WaitedS: int64(t.taken.Sub(t.asked) / time.Second)}
+	end := time.Now()
+	take := ledger.Take{Job: t.job, Command: t.command, Start: t.taken, End: end, WaitedS: int64(t.taken.Sub(t.asked) / time.Second)}
 	if err := ledger.Append(t.d, ledger.TakeLine(t.project, t.agent, take)); err != nil {
 		tell("skein: this %s slot take was not recorded: %v\n", t.job, err)
 	}
+	ended := instant(end)
+	t.run.EndedAt, t.run.Exit = &ended, &exit
+	if t.h.Pulse != nil {
+		t.run.LoadEnd, t.run.PressureEnd = t.h.Pulse()
+	}
+	t.keep(ctx, tell)
 }
+
+// keep writes the run as it is now, saying once in a run that one was not
+// kept: the release writes it whole, so a take the Engine missed is kept
+// then.
+func (t *Timer) keep(ctx context.Context, tell func(string, ...any)) {
+	if t.h.Runs == nil || t.h.Machine == "" {
+		return
+	}
+	ctx, cancel := context.WithTimeout(ctx, writeWait)
+	defer cancel()
+	if err := t.h.Runs.KeepJobRun(ctx, t.run, time.Time{}); err != nil && !t.told {
+		t.told = true
+		tell("skein: this %s run was not kept in the job history: %v\n", t.job, err)
+	}
+}
+
+// instant is t as the job history keeps it: UTC, to the microsecond, so the
+// take's key and the release's are the same.
+func instant(t time.Time) time.Time { return t.UTC().Truncate(time.Microsecond) }

@@ -31,6 +31,7 @@ func StopFleet(o StopOptions) int {
 	if _, ok := fl.Roster.Teams[o.Team]; o.Team != "" && !ok {
 		return ending.As(ending.Usage, ui.Die("%s has no team called %s", fl.Roster.Project, o.Team))
 	}
+	fl.by = fleetNow().Add(waitOr(o.Wait))
 	ctx := context.Background()
 	fl.read(ctx)
 	if fl.World.Unread != "" {
@@ -131,7 +132,7 @@ func closeLeavesFirst(ctx context.Context, fl *crew, agents []plan.Agent, pendin
 		parent[a.Name] = a.Parent
 	}
 	asked := fleetNow()
-	deadline, unheard := asked.Add(wait), asked.Add(min(deliverWait, wait))
+	deadline, unheard := fl.by, asked.Add(min(deliverWait, wait)) // the command's wait, from its start (StopFleet)
 	for len(pending) > 0 {
 		for _, a := range agents {
 			s, ok := pending[a.Name]

@@ -10,18 +10,20 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/view"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
 // capacityConfig is what the plan reads the machine with: the view's own,
 // and the tests' made-up machine.
-var capacityConfig = read.Default
+var capacityConfig = view.ReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
 
 // CapacityPlan prints the plan for one machine.toml profile over the
 // project's roster. Done with a cap, failed when a role's cost could not be
@@ -35,7 +37,7 @@ func CapacityPlan(d paths.Dirs, o PlanOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the plan reads: %v", err))
 	}
-	cfg.Projects = func() ([]registry.Project, error) {
+	cfg.Observe, cfg.Projects = observe.Port{}, func() ([]registry.Project, error) {
 		return []registry.Project{{Name: f.Project, File: f.Path(), Status: registry.OK, Formation: f}}, nil
 	}
 	c, err := read.New(cfg).Capacity(context.Background(), o.Capacity)

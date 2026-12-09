@@ -9,30 +9,25 @@ package read
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
-	"io/fs"
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
-	"sort"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/adapters/proc"
+	"golang.org/x/sync/singleflight"
+
 	"github.com/birdtable/skein/internal/app/factfeed"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
-
-	"golang.org/x/sync/singleflight"
 )
 
 // Terminals reads each terminal's title by the session name it shows, as
@@ -91,8 +86,10 @@ type Config struct {
 	// the state folder, for the spool, the bindings and the index, and the
 	// home, for ~ (#3455).
 	Dirs paths.Dirs
-	// MachineFile is machine.toml.
+	// MachineFile is machine.toml, and MachineView its reader, the machine
+	// file's (Host.MachineView). Nil reads no machine.toml, and says so.
 	MachineFile string
+	MachineView func(path string) (spec.MachineFileView, error)
 	// Store keeps what the transcripts said between processes: each
 	// fleet's record, through skein-engine. Nil parses every transcript
 	// from its start, as a reader did before it. Sweep, with it, retires
@@ -100,10 +97,24 @@ type Config struct {
 	// is whose each session listed is, which the store asks.
 	Store  spec.TranscriptStore
 	Owners *SessionOwners
+	// Observe is observe's gathering and derivation, which the wiring
+	// hands in (observe.Port): every agent's state is its Derive's. A
+	// reader asked for a project's agents with none panics.
+	Observe Observer
 	// LastHooks is a project's last hook events in skein-engine's rows,
 	// the one place the view reads them; nil reads none.
-	LastHooks func(project string) observe.HookRows
-	Sweep     func(seen []transcriptfact.FileID, under []string)
+	LastHooks func(project string) observed.HookRows
+	// Notices is a project's notices to the operator that do not get
+	// through, spec.FailingOf's reading of the Engine's rows: nil while
+	// they do, and why the rows were not read where they were not. A nil
+	// Notices reads none.
+	Notices func(ctx context.Context, project string) (*spec.NoticesFailing, error)
+	Sweep   func(seen []transcriptfact.FileID, under []string)
+	// Stalled is the machine's heavy-job slots at now, every holder's: the
+	// runs that read stalled (jobs.Stalled, never judged again here), the
+	// holders that could not be read, and why the slots were not read, ""
+	// when they were. A nil Stalled reads none.
+	Stalled func(now time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
 	// left to finish in the cache and its agent's part of the answer is
@@ -114,14 +125,17 @@ type Config struct {
 	Projects func() ([]spec.OpenedProject[*formation.Formation], error)
 
 	Now       func() time.Time
-	Procs     func() (proc.Table, error)
+	Procs     func() (spec.ProcTable, error)
 	Footprint func(pid int) (int64, error)
-	Git       func(ctx context.Context, dir string) (gitread.State, error)
+	// ProcStart is when a process started, from the start text the table
+	// gives (spec.Proc.Start): false for a text it can't read.
+	ProcStart func(start string) (time.Time, bool)
+	Git       func(ctx context.Context, dir string) (spec.Worktree, error)
 	// Untrusted is the repository root of dir that no config home trusts,
 	// "" when one does or it can't be told (the reader's Untrusted). Nil
 	// asks nothing.
 	Untrusted func(ctx context.Context, dir string) string
-	Machine   func() machine.Info
+	Machine   func() spec.MachineInfo
 	// Phase is a project's phase now. Nil reads none, and says so.
 	Phase func(ctx context.Context, f *formation.Formation) spec.PhaseSight
 
@@ -136,12 +150,62 @@ type Config struct {
 	HomeGitTTL time.Duration
 }
 
+// Host is what the view reads of this machine through the Host's adapters:
+// the OS's figures, the process table and git. Each is set in Wired by the
+// file of cmd/skein that wires its adapter, so this package imports no Host
+// code.
+type Host struct {
+	// Machine is the machine now, its disk read at the state folder.
+	Machine   func(state string) spec.MachineInfo
+	Procs     func() (spec.ProcTable, error)
+	Alive     spec.Liveness
+	Footprint func(pid int) (int64, error)
+	ProcStart func(start string) (time.Time, bool)
+	Git       func(ctx context.Context, dir string) (spec.Worktree, error)
+	// Branches reads a clone's default branch, which the trust check
+	// asks for a worktree's repository.
+	Branches spec.Git
+}
+
+// Wired is this machine's readers, as cmd/skein wires them; Default refuses
+// one left unset, naming it.
+var Wired Host //nolint:gochecknoglobals // the binary's wiring, as FactRows
+
+// unwired names each reader of h left unset.
+func (h Host) unwired() []string {
+	var out []string
+	for name, set := range map[string]bool{"the machine": h.Machine != nil,
+		"the process table": h.Procs != nil && h.Alive != nil && h.Footprint != nil && h.ProcStart != nil, "git": h.Git != nil && h.Branches != nil} {
+		if !set {
+			out = append(out, name)
+		}
+	}
+	slices.Sort(out)
+	return out
+}
+
+// MachineFiles is machine.toml as the view's caller hands it: where it is
+// under skein's folders, and its reader, the machine file's.
+type MachineFiles struct {
+	Path func(d paths.Dirs) (string, error)
+	Read func(path string) (spec.MachineFileView, error)
+}
+
 // Default is the machine's own, under d, skein's folders as the command
 // read them: CLAUDE_CONFIG_DIR or ~/.claude, cswap's folder, skein's state
-// folder, machine.toml, and the registry.
-func Default(d paths.Dirs) (Config, error) {
+// folder, machine.toml as machineFiles has it, and the registry, with the Host's
+// readers Wired holds.
+func Default(d paths.Dirs, machineFiles MachineFiles) (Config, error) {
 	if d.Home == "" || d.State == "" {
 		return Config{}, errNoDirs
+	}
+	h := Wired
+	missing := h.unwired()
+	if machineFiles.Path == nil || machineFiles.Read == nil {
+		missing = append(missing, "machine.toml")
+	}
+	if len(missing) > 0 {
+		return Config{}, fmt.Errorf("the view's readers of %s: %w", strings.Join(missing, ", "), spec.ErrNotRegistered)
 	}
 	claude := os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the runtime's own variable, as on main (#3455: the line only takes the run's Dirs)
 	if claude == "" {
@@ -159,7 +223,7 @@ func Default(d paths.Dirs) (Config, error) {
 	if err != nil {
 		return Config{}, err
 	}
-	mf, err := machine.ConfigPath(d)
+	mf, err := machineFiles.Path(d)
 	if err != nil {
 		return Config{}, err
 	}
@@ -195,15 +259,13 @@ func Default(d paths.Dirs) (Config, error) {
 	}
 	finder := &HomeFinder{TTL: HomesTTL, Now: time.Now, Find: func() []spec.ConfigHome {
 		var extra []spec.ExtraHome
-		if cfg, err := machine.ReadConfig(mf); err == nil {
-			for _, h := range cfg.Accounts.Homes {
-				extra = append(extra, spec.ExtraHome{Label: h.Label, Dir: h.Dir, Account: h.Account})
-			}
+		if v, err := machineFiles.Read(mf); err == nil {
+			extra = v.Homes
 		}
 		return accts.Homes(d, cswap, extra, def)
 	}}
 	homes := func() []spec.Home { h, _ := files.HomesOf(finder.Homes()); return h }
-	list := files.Lister(proc.Alive, homes, 2*time.Second)
+	list := files.Lister(h.Alive, homes, 2*time.Second)
 	sessions := func(ctx context.Context) spec.SessionListing {
 		_, unreadHomes := files.HomesOf(finder.Homes())
 		l := list(ctx)
@@ -211,10 +273,10 @@ func Default(d paths.Dirs) (Config, error) {
 		return l
 	}
 	return Config{ClaudeDir: claude, FindHomes: finder.Homes, Sessions: sessions, Terminals: Terminals, ReadAccounts: accts.Read, Binding: binding, CswapDir: cswap, ClaudeHome: filepath.Join(d.Home, ".claude"), Dirs: d,
-		MachineFile: mf, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: proc.ReadTable, Footprint: proc.Footprint,
-		Git: gitread.Read, Machine: func() machine.Info { return machine.Read(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
+		MachineFile: mf, MachineView: machineFiles.Read, Store: store, Owners: owners, Sweep: sweep, ReadBudget: ReadBudget, Projects: func() ([]spec.OpenedProject[*formation.Formation], error) { return projects(d) }, Now: time.Now, Procs: h.Procs, Footprint: h.Footprint,
+		ProcStart: h.ProcStart, Git: h.Git, Machine: func() spec.MachineInfo { return h.Machine(d.State) }, Phase: func(ctx context.Context, f *formation.Formation) spec.PhaseSight { return phase(ctx, d, f) }, ProcTTL: 2 * time.Second, GitTTL: 5 * time.Second, HomeGitTTL: 30 * time.Second,
 		Untrusted: func(ctx context.Context, dir string) string {
-			return files.Untrusted(ctx, gitread.DefaultBranch{}, homes(), dir)
+			return files.Untrusted(ctx, h.Branches, homes(), dir)
 		}}, nil
 }
 
@@ -291,7 +353,7 @@ type Reader struct {
 
 	mu      sync.Mutex
 	procAt  time.Time
-	procs   proc.Table
+	procs   spec.ProcTable
 	procErr error
 	git     capped[gitEntry]
 	gitOne  singleflight.Group
@@ -319,7 +381,7 @@ type phaseEntry struct {
 
 type gitEntry struct {
 	at  time.Time
-	st  gitread.State
+	st  spec.Worktree
 	err error
 }
 
@@ -332,7 +394,7 @@ func New(cfg Config) *Reader {
 // Config is what the reader was made with.
 func (r *Reader) Config() Config { return r.cfg }
 
-func (r *Reader) table() (proc.Table, error) {
+func (r *Reader) table() (spec.ProcTable, error) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	now := r.cfg.Now()
@@ -346,10 +408,15 @@ func (r *Reader) table() (proc.Table, error) {
 	return r.procs, r.procErr
 }
 
+// quickGit bounds one worktree status read for an answer, as a caller that
+// must answer fast bounds it (the worktree reader's Quick): a stalled disk
+// must not hang the page.
+const quickGit = 3 * time.Second
+
 // worktree is dir's status, read again when the one kept is older than
 // ttl. A request that asks while it is read waits for that read and never
 // starts its own.
-func (r *Reader) worktree(ctx context.Context, dir string, ttl time.Duration) (gitread.State, error) {
+func (r *Reader) worktree(ctx context.Context, dir string, ttl time.Duration) (spec.Worktree, error) {
 	r.mu.Lock()
 	e, ok := r.git.get(dir)
 	now := r.cfg.Now()
@@ -365,7 +432,7 @@ func (r *Reader) worktree(ctx context.Context, dir string, ttl time.Duration) (g
 		if ok && r.cfg.Now().Sub(kept.at) < ttl {
 			return kept, nil
 		}
-		quick, cancel := context.WithTimeout(context.WithoutCancel(ctx), gitread.Quick)
+		quick, cancel := context.WithTimeout(context.WithoutCancel(ctx), quickGit)
 		st, err := r.cfg.Git(quick, dir)
 		cancel()
 		e := gitEntry{at: now, st: st, err: err}
@@ -379,7 +446,7 @@ func (r *Reader) worktree(ctx context.Context, dir string, ttl time.Duration) (g
 		e, _ := res.Val.(gitEntry) // the flight returns nothing else
 		return e.st, e.err
 	case <-ctx.Done():
-		return gitread.State{}, ctx.Err()
+		return spec.Worktree{}, ctx.Err()
 	}
 }
 
@@ -443,13 +510,17 @@ type world struct {
 	// and listed whether any reading came from Claude's own list.
 	listUnread []string
 	listed     bool
-	table      proc.Table
+	table      spec.ProcTable
 	tableErr   error
 	accts      spec.SwitcherSight
 	acctsErr   error
 	projects   []spec.OpenedProject[*formation.Formation]
 	projErr    error
 	foot       map[int]*int64
+
+	// slots is Config.Stalled's answer, asked once per request.
+	slotsOnce sync.Once
+	slots     slotsRead
 
 	// titles is Config.Terminals' answer, asked once per request.
 	titlesOnce sync.Once
@@ -548,73 +619,16 @@ func ProjectDir(claudeDir, cwd string) string {
 	return rd.Dir(claudeDir, cwd)
 }
 
-// A tfile is one transcript a folder listing found, with when it was last
-// written: a file not written since a window began holds nothing in it.
-type tfile struct {
-	path string
-	mod  time.Time
-	info os.FileInfo
-}
-
-// transcripts are the files of every folder in dirs: the sessions' own and,
-// apart, each one's subagents. A folder that is not there holds none;
-// one that will not list is the error. Folders are one where they resolve
-// to one: a config home whose projects folder links to another's lists
-// its transcripts once, not twice.
-func transcripts(dirs []string) (main, subs []tfile, err error) {
-	seen := map[string]bool{}
-	for _, d := range dirs {
-		where := d
-		if r, err := filepath.EvalSymlinks(d); err == nil {
-			where = r
-		}
-		if seen[where] {
-			continue
-		}
-		seen[where] = true
-		m, s, e := listTranscripts(d)
-		main, subs, err = append(main, m...), append(subs, s...), errors.Join(err, e)
-	}
-	byPath := func(s []tfile) func(i, j int) bool { return func(i, j int) bool { return s[i].path < s[j].path } }
-	sort.Slice(main, byPath(main))
-	sort.Slice(subs, byPath(subs))
-	return main, subs, err
-}
-
-func listTranscripts(d string) (main, subs []tfile, err error) {
-	entries, err := os.ReadDir(d)
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil, nil
-	}
+// transcripts are the files of every folder in dirs, as the wired
+// transcript reader lists them (spec.TranscriptReader.List): the sessions'
+// own and, apart, each one's subagents, a folder that will not list the
+// error.
+func transcripts(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return nil, nil, err
 	}
-	for _, en := range entries {
-		name := en.Name()
-		if !en.IsDir() {
-			if info, e := en.Info(); e == nil && strings.HasSuffix(name, ".jsonl") {
-				main = append(main, tfile{filepath.Join(d, name), info.ModTime(), info})
-			}
-			continue
-		}
-		sub := filepath.Join(d, name, "subagents")
-		files, e := os.ReadDir(sub)
-		if errors.Is(e, fs.ErrNotExist) {
-			continue
-		}
-		if e != nil {
-			// listed in part: said, and the sweep skipped, so no file in
-			// it is taken for one Claude swept
-			err = errors.Join(err, e)
-			continue
-		}
-		for _, f := range files {
-			if info, e := f.Info(); e == nil && strings.HasSuffix(f.Name(), ".jsonl") {
-				subs = append(subs, tfile{filepath.Join(sub, f.Name()), info.ModTime(), info})
-			}
-		}
-	}
-	return main, subs, err
+	return rd.List(dirs)
 }
 
 // cleanup is cleanupPeriodDays from Claude's user settings, read-only: how
@@ -632,19 +646,14 @@ func (r *Reader) cleanup(dirs ...string) int {
 	return days
 }
 
-// cleanupDays is cleanupPeriodDays in the settings of the home at dir.
+// cleanupDays is cleanupPeriodDays in the settings of the home at dir, as
+// the wired transcript reader reads it, Claude's 30 where none is wired.
 func cleanupDays(dir string) int {
-	b, err := os.ReadFile(filepath.Join(dir, "settings.json")) //nolint:gosec // Claude's own settings, read
+	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return 30
 	}
-	var s struct {
-		Days *int `json:"cleanupPeriodDays"`
-	}
-	if json.Unmarshal(b, &s) != nil || s.Days == nil || *s.Days < 1 {
-		return 30
-	}
-	return *s.Days
+	return rd.CleanupDays(dir)
 }
 
 // agentHome is the folder of the home agent's session runs in, by the label
@@ -669,12 +678,12 @@ const hookDays = 24 * time.Hour
 
 // hooks are the last hook events of project's matched sessions, from
 // skein-engine's rows, with why they could not be read.
-func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
-	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
+func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
+	return w.r.cfg.Observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), w.r.cfg.Observe.SessionsOf(found))
 }
 
 // hookRows reads project's hook events, nil where none are read.
-func (w *world) hookRows(project string) observe.HookRows {
+func (w *world) hookRows(project string) observed.HookRows {
 	if w.r.cfg.LastHooks == nil {
 		return nil
 	}

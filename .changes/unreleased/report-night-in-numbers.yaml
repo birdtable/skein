@@ -1,0 +1,3 @@
+body: |-
+  - The morning report has a new section, the night in numbers. For each agent and for the fleet it counts restarts, turns that failed at the usage limit, other failed turns and the minutes its sessions ran in the span, from the events skein-engine keeps. A count it could not read says unread, never 0. A new `[report]` table in skein.toml sets how many restarts (`restarts_flag`) and failed turns (`failed_turns_flag`) flag an agent under the table, 3 each by default, and `skein check` refuses a value below 0.
+time: 2026-12-09T01:47:31.000000+00:00

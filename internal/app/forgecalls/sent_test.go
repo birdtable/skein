@@ -5,7 +5,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -28,7 +28,7 @@ func TestACountedCallIsSentToTheEngine(t *testing.T) {
 	if _, err := forgecalls.Run(context.Background(), d, forgecalls.Caller{Project: "acme", Agent: "builder-2"}, []string{"pr", "view", "1"}); err != nil {
 		t.Fatal(err)
 	}
-	if len(sent) != 1 || sent[0].Kind != spool.ForgeCall || sent[0].ID == "" || sent[0].Project != "acme" {
+	if len(sent) != 1 || sent[0].Kind != event.ForgeCall || sent[0].ID == "" || sent[0].Project != "acme" {
 		t.Errorf("sent %+v, want the call's line", sent)
 	}
 }

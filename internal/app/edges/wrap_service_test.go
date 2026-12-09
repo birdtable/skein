@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -17,8 +17,9 @@ type stubService struct {
 	asked *[]string
 }
 
-func (stubService) Label(project string) string { return "dev.skein." + project }
-func (stubService) EngineLabel() string         { return "dev.skein.engine" }
+func (stubService) Label(project string) string  { return "dev.skein." + project }
+func (stubService) Manager() spec.ServiceManager { return spec.ManagerLaunchd }
+func (stubService) EngineLabel() string          { return "dev.skein.engine" }
 
 func (s stubService) Install(_ context.Context, u spec.ServiceUnit) error {
 	*s.asked = append(*s.asked, "install "+u.Label+" "+u.Skein)
@@ -77,9 +78,9 @@ func TestWrapService(t *testing.T) { //nolint:paralleltest // serial: freshLinks
 		{"timed out", context.DeadlineExceeded, spec.OutcomeFailed, ReasonTimeout},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
+			var got []event.Event
 			var asked, wrappedAsked []string
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			bare := stubService{err: tc.err, asked: &asked}
 			w, err := WrapService(stubService{err: tc.err, asked: &wrappedAsked}, r, ServiceLink())
 			if err != nil {

@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -22,8 +22,8 @@ func (s stubRestores) Restore(_ context.Context, name, _ string) (string, error)
 // What it costs when this fails: a restore the edges do not show.
 func TestWrapEngineRestores(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
-	var got []spool.Event
-	rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+	var got []event.Event
+	rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 	w, err := WrapEngineRestores(stubRestores{err: spec.ErrEngineDown}, rec, EngineDoorLink())
 	if err != nil {
 		t.Fatal(err)

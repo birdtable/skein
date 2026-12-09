@@ -24,7 +24,7 @@
     padding: var(--s1) var(--s3);
     min-height: 34px;
     font-size: var(--fs-s);
-    cursor: pointer;
+    display: inline-block;
     max-width: 420px;
     white-space: nowrap;
     overflow: hidden;

@@ -42,3 +42,33 @@ func TestTheScheduleIsTheMachineFilesBackup(t *testing.T) {
 		}
 	}
 }
+
+// The job history's keep is the machine file's [engine] job_history_days,
+// read at each call, and its default without a file or with one that can't
+// be read.
+//
+// What it costs when this fails: skein job's runs are dropped sooner than a
+// person set, or kept for longer than they asked.
+func TestTheJobHistoryKeepIsTheMachineFiles(t *testing.T) {
+	t.Parallel()
+	root := isolate.TempDir(t)
+	keep := jobHistoryKeep(paths.Dirs{Home: root, Config: root})
+	day := 24 * time.Hour
+	for _, c := range []struct {
+		file string
+		want time.Duration
+	}{
+		{file: "", want: 90 * day},
+		{file: "[engine]\njob_history_days = 3\n", want: 3 * day},
+		{file: "[engine]\njob_history_days = 0\n", want: 90 * day},
+	} {
+		if c.file != "" {
+			if err := os.WriteFile(filepath.Join(root, "machine.toml"), []byte(c.file), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := keep(); got != c.want {
+			t.Errorf("%q: kept %s, want %s", c.file, got, c.want)
+		}
+	}
+}

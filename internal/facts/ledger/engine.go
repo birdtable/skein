@@ -13,7 +13,6 @@ import (
 	"slices"
 	"sync"
 
-	"github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -103,34 +102,6 @@ func (e *Engine) Lines(d paths.Dirs, project string) ([]Line, int, error) {
 		return nil, 0, err
 	}
 	return slices.Clone(c.lines), c.bad, nil
-}
-
-// Feed notes in store what this machine's chain of project says past where
-// store holds it.
-func (e *Engine) Feed(ctx context.Context, store Store, d paths.Dirs, project string) error {
-	c, err := e.read(ctx, d, project)
-	if err != nil || len(c.text) == 0 {
-		return err
-	}
-	return feedChain(ctx, store, "skein-engine/"+project+"/"+e.Machine(), c.text)
-}
-
-// feedChain notes in store what text, the chain named name, says past where
-// store holds it.
-func feedChain(ctx context.Context, store Store, name string, text []byte) error {
-	size := int64(len(text))
-	id := fact.Named(fact.SourceRuns, name, size, text)
-	r, from := NewReader(), int64(0)
-	h, ok, err := store.Resume(ctx, id)
-	if err != nil {
-		return err // the index could not be read: nothing is read again from 0
-	}
-	if ok && h.Offset <= size {
-		if q, err := ResumeReader(h.State); err == nil {
-			r, from = q, h.Offset
-		}
-	}
-	return note(store, id, name, r, bytes.NewReader(text[from:]), from)
 }
 
 // read is the fleet's chain as it stands: what is held, and what is past

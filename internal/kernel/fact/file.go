@@ -29,7 +29,6 @@ var ErrState = errors.New("the parser's state is over its cap")
 const (
 	SourceTranscript = "transcript"
 	SourceSpool      = "spool"
-	SourceRuns       = "runs"   // skein's ledger, runs.jsonl
 	SourceRunLog     = "runlog" // a project's run log of NOW lines
 )
 

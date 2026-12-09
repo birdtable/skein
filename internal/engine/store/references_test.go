@@ -38,9 +38,17 @@ func TestEveryReferenceCountsItsOrphansInDuckDB(t *testing.T) {
 	if len(refs) == 0 || len(refs) != len(keys) {
 		t.Fatalf("%d references for %d keys", len(refs), len(keys))
 	}
+	byName := map[string]ddl.Reference{}
+	for _, r := range refs {
+		byName[r.Name] = r
+	}
 	optional := 0
-	for i, r := range refs {
-		k := keys[i]
+	for _, k := range keys {
+		r, ok := byName[k.Table+"("+strings.Join(k.Columns, ", ")+") -> "+k.Ref+"("+strings.Join(k.RefColumns, ", ")+")"]
+		if !ok {
+			t.Errorf("no reference for the key of %s(%v) -> %s(%v)", k.Table, k.Columns, k.Ref, k.RefColumns)
+			continue
+		}
 		count := func(tx *sql.Tx, when string) {
 			t.Helper()
 			var n int
@@ -181,6 +189,8 @@ var checked = map[string]map[string]any{ //nolint:gochecknoglobals // a fixed ta
 	"content": {"digest": strings.Repeat("0", 64)},
 	"anchors": {"reason": "offline"},
 	"prices":  {"from_day": "2026-12-07"},
+	// a size row holds a size or the reason it is unread, never neither
+	"database_sizes": {"bytes": int64(0)},
 }
 
 // rowInsert is insertRow's statement and its values.

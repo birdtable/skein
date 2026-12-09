@@ -5,15 +5,15 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-func turn(agent string, at time.Time, head string) spool.Event {
-	return spool.Event{TS: at, Agent: agent, Kind: spool.TurnStart, Data: map[string]any{"head": head}}
+func turn(agent string, at time.Time, head string) event.Event {
+	return event.Event{TS: at, Agent: agent, Kind: event.TurnStart, Data: map[string]any{"head": head}}
 }
 
 var (
@@ -31,18 +31,18 @@ var (
 // its lead's parks, stand-downs and notes are held for a person who is not
 // there (the 29 Oct spool, 14 agents).
 func TestNoTurnOpensTheWindowButAFocusCommand(t *testing.T) {
-	for name, e := range map[string]spool.Event{
+	for name, e := range map[string]event.Event{
 		"an ordinary typed prompt": turn("designer", now.Add(-time.Minute), "can you also fix the footer"),
 		"skein's start brief":      turn("designer", now.Add(-time.Minute), "Act on skein's brief: go on with B-12, the pickup skill says how"),
 		"a skein wake":             turn("designer", now.Add(-time.Minute), "skein (hub, 10:00Z): B-1 is yours"),
 		"a task notification":      turn("designer", now.Add(-time.Minute), "<task-notification> <task-id>b1</task-id> <status>completed</status>"),
-		"a cross-session message": {TS: now.Add(-time.Minute), Agent: "designer", Kind: spool.TurnStart,
+		"a cross-session message": {TS: now.Add(-time.Minute), Agent: "designer", Kind: event.TurnStart,
 			Data: map[string]any{"head": "<cross-session-message from=\"hub\">/skein:focus 1h", "from": "hub"}},
 		"a message that only names the command": turn("designer", now.Add(-time.Minute), "please type /skein:focus when you are free"),
 		"a longer word":                         turn("designer", now.Add(-time.Minute), "/skein:focusing"),
 		"another plugin's command":              turn("designer", now.Add(-time.Minute), "/other:focus"),
 	} {
-		if s := Of([]spool.Event{e}, "designer", now, def); s.With || s.Reason() != "" {
+		if s := Of([]event.Event{e}, "designer", now, def); s.With || s.Reason() != "" {
 			t.Errorf("%s opened the window: %+v", name, s)
 		}
 	}
@@ -58,30 +58,30 @@ func TestAFocusCommandOpensTheWindowForItsLengthAndUnfocusOrTimeClosesIt(t *test
 	at := now.Add(-5 * time.Minute) // 11:12Z
 	for _, c := range []struct {
 		name  string
-		evs   []spool.Event
+		evs   []event.Event
 		want  string // the reason, "" for a shut window
 		until time.Time
 	}{
-		{"the default length", []spool.Event{turn("designer", at, "/skein:focus")}, "with you since 11:12Z until 11:42Z", at.Add(def)},
-		{"an hour", []spool.Event{turn("designer", at, "/skein:focus 1h")}, "with you since 11:12Z until 12:12Z", at.Add(time.Hour)},
-		{"forty-five minutes", []spool.Event{turn("designer", at, "/skein:focus 45m")}, "with you since 11:12Z until 11:57Z", at.Add(45 * time.Minute)},
-		{"an hour and a half, with spaces about it", []spool.Event{turn("designer", at, "  /skein:focus   1h30m ")}, "with you since 11:12Z until 12:42Z", at.Add(90 * time.Minute)},
-		{"unfocus after it", []spool.Event{turn("designer", at, "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "/skein:unfocus")}, "", time.Time{}},
-		{"a focus after an unfocus", []spool.Event{turn("designer", at, "/skein:unfocus"), turn("designer", now.Add(-time.Minute), "/skein:focus 1h")}, "with you since 11:16Z until 12:16Z", now.Add(-time.Minute).Add(time.Hour)},
-		{"a later focus replaces the length", []spool.Event{turn("designer", at, "/skein:focus 5m"), turn("designer", now.Add(-time.Minute), "/skein:focus 2h")}, "with you since 11:16Z until 13:16Z", now.Add(-time.Minute).Add(2 * time.Hour)},
-		{"the default length lapsed 5m ago", []spool.Event{turn("designer", now.Add(-def-5*time.Minute), "/skein:focus")}, "", time.Time{}},
-		{"an hour not yet lapsed after 59m", []spool.Event{turn("designer", now.Add(-59*time.Minute), "/skein:focus 1h")}, "with you since 10:18Z until 11:18Z", now.Add(time.Minute)},
-		{"an hour lapsed exactly now", []spool.Event{turn("designer", now.Add(-time.Hour), "/skein:focus 1h")}, "", time.Time{}},
-		{"unfocus with nothing before it", []spool.Event{turn("designer", at, "/skein:unfocus")}, "", time.Time{}},
-		{"another agent's focus", []spool.Event{turn("builder", at, "/skein:focus 1h")}, "", time.Time{}},
-		{"an ordinary prompt after the focus changes nothing", []spool.Event{turn("designer", at, "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "thanks, and the header?")}, "with you since 11:12Z until 12:12Z", at.Add(time.Hour)},
+		{"the default length", []event.Event{turn("designer", at, "/skein:focus")}, "with you since 11:12Z until 11:42Z", at.Add(def)},
+		{"an hour", []event.Event{turn("designer", at, "/skein:focus 1h")}, "with you since 11:12Z until 12:12Z", at.Add(time.Hour)},
+		{"forty-five minutes", []event.Event{turn("designer", at, "/skein:focus 45m")}, "with you since 11:12Z until 11:57Z", at.Add(45 * time.Minute)},
+		{"an hour and a half, with spaces about it", []event.Event{turn("designer", at, "  /skein:focus   1h30m ")}, "with you since 11:12Z until 12:42Z", at.Add(90 * time.Minute)},
+		{"unfocus after it", []event.Event{turn("designer", at, "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "/skein:unfocus")}, "", time.Time{}},
+		{"a focus after an unfocus", []event.Event{turn("designer", at, "/skein:unfocus"), turn("designer", now.Add(-time.Minute), "/skein:focus 1h")}, "with you since 11:16Z until 12:16Z", now.Add(-time.Minute).Add(time.Hour)},
+		{"a later focus replaces the length", []event.Event{turn("designer", at, "/skein:focus 5m"), turn("designer", now.Add(-time.Minute), "/skein:focus 2h")}, "with you since 11:16Z until 13:16Z", now.Add(-time.Minute).Add(2 * time.Hour)},
+		{"the default length lapsed 5m ago", []event.Event{turn("designer", now.Add(-def-5*time.Minute), "/skein:focus")}, "", time.Time{}},
+		{"an hour not yet lapsed after 59m", []event.Event{turn("designer", now.Add(-59*time.Minute), "/skein:focus 1h")}, "with you since 10:18Z until 11:18Z", now.Add(time.Minute)},
+		{"an hour lapsed exactly now", []event.Event{turn("designer", now.Add(-time.Hour), "/skein:focus 1h")}, "", time.Time{}},
+		{"unfocus with nothing before it", []event.Event{turn("designer", at, "/skein:unfocus")}, "", time.Time{}},
+		{"another agent's focus", []event.Event{turn("builder", at, "/skein:focus 1h")}, "", time.Time{}},
+		{"an ordinary prompt after the focus changes nothing", []event.Event{turn("designer", at, "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "thanks, and the header?")}, "with you since 11:12Z until 12:12Z", at.Add(time.Hour)},
 	} {
 		s := Of(c.evs, "designer", now, def)
 		if s.Reason() != c.want || s.With != (c.want != "") || (c.want != "" && s.Until != c.until) {
 			t.Errorf("%s: %+v %q, want %q", c.name, s, s.Reason(), c.want)
 		}
 	}
-	if s := Of([]spool.Event{turn("designer", now.Add(-time.Minute), "/skein:focus 1h")}, "designer", now, 0); s.With {
+	if s := Of([]event.Event{turn("designer", now.Add(-time.Minute), "/skein:focus 1h")}, "designer", now, 0); s.With {
 		t.Errorf("a roster with [talk] window = never opened a focus: %+v", s)
 	}
 }
@@ -108,7 +108,7 @@ func TestAFocusLengthThatIsNotOneIsRefusedAndNeverDefaulted(t *testing.T) {
 		if !ok || !c.Open || c.Err != why {
 			t.Errorf("%q: %+v, %v; want the reason %q", arg, c, ok, why)
 		}
-		if s := Of([]spool.Event{turn("designer", now.Add(-time.Minute), "/skein:focus "+arg)}, "designer", now, def); s.With {
+		if s := Of([]event.Event{turn("designer", now.Add(-time.Minute), "/skein:focus "+arg)}, "designer", now, def); s.With {
 			t.Errorf("%q opened the window: %+v", arg, s)
 		}
 		if got := c.Ack(def, now); !strings.HasPrefix(got, "Focus not set: "+why) {
@@ -119,7 +119,7 @@ func TestAFocusLengthThatIsNotOneIsRefusedAndNeverDefaulted(t *testing.T) {
 	if c, ok := Parse("/skein:focus 8h"); !ok || c.Err != "" || c.Length != MaxFocus {
 		t.Errorf("8h: %+v, %v", c, ok)
 	}
-	evs := []spool.Event{turn("designer", now.Add(-10*time.Minute), "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "/skein:focus soon")}
+	evs := []event.Event{turn("designer", now.Add(-10*time.Minute), "/skein:focus 1h"), turn("designer", now.Add(-time.Minute), "/skein:focus soon")}
 	if s := Of(evs, "designer", now, def); !s.With || s.Until != now.Add(-10*time.Minute).Add(time.Hour) {
 		t.Errorf("a refused line ended the focus before it: %+v", s)
 	}
@@ -188,7 +188,7 @@ func TestAHeldNoteWaitsForTheFocusAndIsLetGoWhenItEnds(t *testing.T) { //nolint:
 	src := &kept{}
 	t.Cleanup(spec.RegisterEvents(func(string) spec.EventSource { return src }))
 	put := func(at time.Time, head string) {
-		src.events = append(src.events, spool.Event{TS: at, Project: "acme", Agent: "designer", Kind: spool.TurnStart, Src: "hook", Data: map[string]any{"head": head}})
+		src.events = append(src.events, event.Event{TS: at, Project: "acme", Agent: "designer", Kind: event.TurnStart, Src: "hook", Data: map[string]any{"head": head}})
 	}
 	held := []inbox.Note{{ID: "n1", From: "hub", Text: "62 is yours", Hold: "30m"}, {ID: "n2", From: "hub", Text: "63 is yours"}}
 	plain := []inbox.Note{{ID: "n3", From: "hub", Text: "64 is yours"}}
@@ -236,7 +236,7 @@ func TestAHeldNoteWaitsForTheFocusAndIsLetGoWhenItEnds(t *testing.T) { //nolint:
 func TestAFocusIsReadUnderTheFoldersHandedIn(t *testing.T) { //nolint:paralleltest // it wires the build's one event source
 	own, other := paths.Dirs{State: isolate.TempDir(t)}, paths.Dirs{State: isolate.TempDir(t)}
 	t0 := time.Date(2026, 10, 28, 11, 0, 0, 0, time.UTC)
-	focus := &kept{events: []spool.Event{{TS: t0, Project: "acme", Agent: "designer", Kind: spool.TurnStart, Src: "hook", Data: map[string]any{"head": "/skein:focus 1h"}}}}
+	focus := &kept{events: []event.Event{{TS: t0, Project: "acme", Agent: "designer", Kind: event.TurnStart, Src: "hook", Data: map[string]any{"head": "/skein:focus 1h"}}}}
 	t.Cleanup(spec.RegisterEvents(func(state string) spec.EventSource {
 		if state == own.State {
 			return focus

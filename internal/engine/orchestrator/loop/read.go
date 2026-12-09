@@ -18,6 +18,9 @@ import (
 // A Bound is what an agent's binding records, as a read asks of it.
 type Bound struct {
 	Session, Transcript, Home string
+	// Account is the label of the account the session ran on at its start,
+	// "" where the launch said none.
+	Account string
 	// CommandHome is the home a command put the agent on, "" for none, and
 	// By the binding's word for that.
 	CommandHome, By string
@@ -30,7 +33,7 @@ type Bound struct {
 
 // A Seen is the reading of one roster agent's state.
 type Seen struct {
-	Name, State, Why                         string
+	Name, State, Why, Note                   string
 	Adopted, Several, BoundRuns, AdoptedDown bool
 	IdleSince                                time.Time
 }
@@ -52,8 +55,9 @@ type Log interface {
 	// Ending is whether skein asked the agent's last run to stand down, and
 	// whether that run ended by itself.
 	Ending(agent string) (asked, finished bool)
-	// LastRan is when the agent was last started, zero for never.
-	LastRan(agent string) time.Time
+	// Runs is when the agent was last started, zero for never, and when
+	// each of its runs that skein did not end began, for the restart bound.
+	Runs(agent string) plan.Runs
 	// Tickets reads agents' open tickets, as the log names them.
 	Tickets() Tickets
 }
@@ -139,9 +143,12 @@ func (c *Crew) Read(ctx context.Context, h Host) {
 	c.MarkAccount()
 	w.Agents = c.Agents
 	w.Pick = h.Pick
+	w.Sweep.Restart, w.Sweep.After = f.SweepRestart()
+	w.Sweep.Max, w.Sweep.Window, w.Sweep.Gap = f.RestartBound()
 	c.World = w
 	c.observeEnds(context.WithoutCancel(ctx), &c.World, h) // a cancelled read still reads the tickets' states, as it always did
 	c.observeCrash(&c.World, h)
+	c.observeLive(context.WithoutCancel(ctx), &c.World, h) // its reads are bounded, as the tickets' above
 }
 
 // markFromLog marks w and the agents with what the ledger holds. It says who
@@ -233,6 +240,7 @@ func (c *Crew) observeStates(ctx context.Context, w *plan.World, h Host, listErr
 		o.BoundRuns = a.BoundRuns
 		o.AdoptedDown = a.AdoptedDown
 		o.IdleSince = a.IdleSince
+		o.Limited = strings.HasPrefix(a.Note, contract.LimitPrefix)
 		if s, err := h.StandDown(a.Name); err == nil {
 			c.StandingDown(&o, s)
 		}
@@ -251,7 +259,7 @@ func (c *Crew) observeSession(o *plan.Observed, agent string, h Host, reads []sp
 	var tx string
 	if b, err := h.Bound(agent); err == nil && b.Session != "" {
 		o.Session, tx = b.Session, b.Transcript
-		o.Home, o.BoundTranscript = b.Home, b.Transcript
+		o.Home, o.BoundTranscript, o.Account = b.Home, b.Transcript, b.Account
 		if b.Closed {
 			o.Transcript = b.Transcript
 		}

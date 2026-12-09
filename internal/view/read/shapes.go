@@ -12,9 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -83,6 +81,10 @@ func (p *project) snapshot(at time.Time) api.Snapshot {
 	s.Sources = p.sources(live)
 	s.Outside = p.outside(at.Add(-feedWindow), at)
 	s.NeedsYou = needsYou(p.f.Project, s.Agents)
+	if live {
+		s.NeedsYou, s.Unread = p.notices(s.NeedsYou, s.Unread)
+		s.NeedsYou, s.Unread = p.stalled(s.NeedsYou, s.Unread)
+	}
 	s.Events = p.events(at.Add(-feedWindow), at, maxFeed)
 	s.MCP = top(p.mcp(nil, at.Add(-feedWindow), at), 10)
 	if live {
@@ -225,7 +227,7 @@ func (p *project) common(live bool) []api.Unread {
 }
 
 // needsYou is what a person can do now about the agents, newest first:
-// state.NeedOf's rule, the one status and the report keep. The runtime's
+// contract.NeedOf's rule, the one status and the report keep. The runtime's
 // waitingFor is the agent's first annotation (apiAgent).
 func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 	out := []api.NeedsYou{}
@@ -234,7 +236,7 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 		if len(a.Annotate) > 0 {
 			note = a.Annotate[0]
 		}
-		need, ok := state.NeedOf(contract.State(a.State), note)
+		need, ok := contract.NeedOf(contract.State(a.State), note)
 		if !ok {
 			continue
 		}
@@ -244,12 +246,33 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 	return out
 }
 
+// notices adds to needs the item that says the notices to the operator do
+// not get through, decided by spec.FailingOf alone, or to unread why their
+// rows were not read: with them unread there is no item (V-9, V-11).
+func (p *project) notices(needs []api.NeedsYou, why []api.Unread) ([]api.NeedsYou, []api.Unread) {
+	if p.w.r.cfg.Notices == nil {
+		return needs, why
+	}
+	f, err := p.w.r.cfg.Notices(p.w.ctx, p.f.Project)
+	switch {
+	case err != nil:
+		return needs, append(why, unread("notices to you", api.FromRunLog, err.Error()))
+	case f == nil:
+		return needs, why
+	}
+	since := f.Since
+	needs = append(needs, api.NeedsYou{Project: p.f.Project, Kind: string(contract.NeedNotices), Since: &since,
+		Headline: spec.NoticesHeadline, Title: spec.NoticesTitle, What: f.What(time.Local)})
+	sortNeeds(needs)
+	return needs, why
+}
+
 // needWords are each need as the list says it.
-var needWords = map[state.Need]string{
-	state.NeedPermission: "waiting on a permission prompt",
-	state.NeedQuestion:   "waiting on an answer",
-	state.NeedLogin:      "waiting on a trust or login step",
-	state.NeedStandDown:  "refused to stand down with unsaved work",
+var needWords = map[contract.Need]string{ //nolint:gochecknoglobals // a table, read only
+	contract.NeedPermission: "waiting on a permission prompt",
+	contract.NeedQuestion:   "waiting on an answer",
+	contract.NeedLogin:      "waiting on a trust or login step",
+	contract.NeedStandDown:  "refused to stand down with unsaved work",
 }
 
 // sortNeeds puts the newest first, and those with no time last.
@@ -409,7 +432,7 @@ func (p *project) resolveOutside(name string) api.Outside {
 	}
 	for _, rd := range p.w.records {
 		if rd.Err == nil && rd.Record.Name == name && p.w.alive(rd) == spec.Yes {
-			d := observe.Session(rd, spec.Yes)
+			d := p.w.r.cfg.Observe.Session(rd, spec.Yes)
 			o.State = string(d.State)
 			if rd.Record.Cwd != "" {
 				o.Dir = ptr(p.w.r.tilde(rd.Record.Cwd))

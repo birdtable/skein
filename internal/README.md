@@ -131,11 +131,12 @@ same session.
 ## facts
 
     ledger/   every action taken or refused with its reason, kept by skein-engine
-    spool/    every event, one line each, a file per project per day
+    event/    an event's shape, its kinds and its sending to skein-engine, which keeps it
     inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
               fleet's inbox table; on disk only the agent's wake file, which its hook watches
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through
-              a spec.Git, so it parses and never runs git
+              a spec.Git, so it parses and never runs git; Append writes a NOW line through
+              spec.Forge's RunLog and PutRunLog, read again and retried on a moved file
 
 ## The rest
 
@@ -193,7 +194,8 @@ same session.
                  stream held open for as long as its context (stream.go). HoldNote,
                  HeldNotes, HandNotes and DropNotes are spec.InboxRows': a fleet's inbox,
                  the notes its Host holds for an agent until its session takes them (inbox.go)
-    adapters/forge/github/ spec.Forge over gh, read only: a ticket's state (open or closed, its milestone), a repo's default branch, its
+    adapters/forge/github/ spec.Forge over gh, read only but for the run log's day file (runlog.go,
+                 fenced to the runs folder before gh runs): a ticket's state (open or closed, its milestone), a repo's default branch, its
                  open pull requests and the CI runs on each head (#4209), held
                  notes' expiry (B-631); surfaces reach it through kernel/tickets's Tickets
     adapters/runtime/claude/read/   Claude's session records, ~/.claude/sessions/<pid>.json,

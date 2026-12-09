@@ -1,0 +1,8 @@
+spec.EngineHoldRoom
+contract int
+machine string
+resource string
+holder string
+project string omitempty
+amount int64
+since time.Time

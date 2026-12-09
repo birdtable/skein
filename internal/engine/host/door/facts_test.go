@@ -30,9 +30,9 @@ func TestAFactsCallOfAFleetThatKeepsNoneIsRefused(t *testing.T) {
 		{spec.EngineFactsHeldPath, "tidy", http.StatusNotFound, "not owned"},
 		{spec.EngineFactsPutPath, "tidy", http.StatusNotFound, "not owned"},
 	} {
-		body := fmt.Sprintf(`{"contract":%d,"project":%q,"notes":[]}`, spec.ContractVersion, c.fleet)
+		body := fmt.Sprintf(`{"contract":%d,"project":%q,"notes":[]}`, spec.DoorVersion, c.fleet)
 		if c.path == spec.EngineFactsHeldPath {
-			body = fmt.Sprintf(`{"contract":%d,"project":%q,"id":%s}`, spec.ContractVersion, c.fleet, id)
+			body = fmt.Sprintf(`{"contract":%d,"project":%q,"id":%s}`, spec.DoorVersion, c.fleet, id)
 		}
 		status, got := call(t, h, http.MethodPost, c.path, body)
 		if status != c.status || !strings.Contains(got, c.says) {

@@ -1,9 +1,13 @@
 package door
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -46,7 +50,7 @@ func TestTheStopCommand(t *testing.T) {
 			s := httptest.NewServer(mux)
 			t.Cleanup(s.Close)
 			var q spec.EngineQueued
-			m := spec.EngineCommand{Contract: spec.ContractVersion, Command: spec.EngineCommandStop, Plan: tc.plan, Caller: tc.caller}
+			m := spec.EngineCommand{Contract: spec.DoorVersion, Command: spec.EngineCommandStop, Plan: tc.plan, Caller: tc.caller}
 			if code := served(t, s, http.MethodPost, ApplyPath, m, &q); code != http.StatusOK {
 				t.Fatalf("the stop: %d", code)
 			}
@@ -86,5 +90,62 @@ func TestAStopNobodyReadsStillEnds(t *testing.T) {
 	case <-ended:
 	case <-time.After(10 * time.Second):
 		t.Fatal("the engine did not end")
+	}
+}
+
+func (k *keeper) Sizes() (spec.DatabaseSizes, error) { return &k.rows, nil }
+
+// sizeless is a keeper whose engine opened no machine's database.
+type sizeless struct{ keeper }
+
+func (*sizeless) Sizes() (spec.DatabaseSizes, error) {
+	return nil, errors.New("this engine has no machine's database open")
+}
+
+// The databases' sizes are read through the door from the machine's
+// database with no fleet owned, on their machine alone, an empty read is
+// an empty list, and an engine with no machine's database is 500.
+//
+// What it costs when this fails: doctor and the report say no database
+// grows, or read another machine's sizes as this one's.
+func TestTheSizesReachTheMachinesDatabase(t *testing.T) {
+	t.Parallel()
+	c := spec.DoorVersion
+	k := &keeper{}
+	day := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
+	for _, s := range []spec.DatabaseSize{
+		{Machine: "box", Database: "fleet-acme", Day: day, MeasuredAt: day, Bytes: 4096},
+		{Machine: "box", Database: "machine", Day: day, MeasuredAt: day, Unread: "permission denied"},
+		{Machine: "other", Database: "machine", Day: day, MeasuredAt: day, Bytes: 1},
+	} {
+		if err := k.rows.PutDatabaseSize(t.Context(), s); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ask := func(h http.Handler, machine string) (int, spec.EngineSizes) {
+		t.Helper()
+		body := fmt.Sprintf(`{"contract":%d,"machine":%q,"since":%q}`, c, machine, day.Format("2006-01-02T15:04:05Z"))
+		code, out := call(t, h, http.MethodPost, spec.EngineDatabaseSizesPath, body)
+		var m spec.EngineSizes
+		if code == http.StatusOK {
+			if err := json.Unmarshal([]byte(strings.TrimSpace(out)), &m); err != nil || m.Contract != c || m.Sizes == nil {
+				t.Fatalf("%s: %s (%v)", machine, out, err)
+			}
+		}
+		return code, m
+	}
+	code, m := ask(Handler(k), "box")
+	var got []string
+	for _, s := range m.Sizes {
+		got = append(got, fmt.Sprintf("%s %d %s", s.Database, s.Bytes, s.Unread))
+	}
+	if want := "fleet-acme 4096 ,machine 0 permission denied"; code != http.StatusOK || strings.Join(got, ",") != want {
+		t.Errorf("box: %d %q, want %q", code, got, want)
+	}
+	if code, m := ask(Handler(k), "away"); code != http.StatusOK || len(m.Sizes) != 0 {
+		t.Errorf("a machine with no rows: %d %+v, want 200 and none", code, m)
+	}
+	if code, _ := ask(Handler(&sizeless{}), "box"); code != http.StatusInternalServerError {
+		t.Errorf("no machine's database: %d, want 500", code)
 	}
 }

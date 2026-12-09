@@ -1,31 +1,27 @@
 package cmd
 
-// The watch's host in a person's words: launchd on macOS, systemd's
+// The Engine's host in a person's words: launchd on macOS, systemd's
 // user manager on Linux, each through the one Service.
 
 import (
 	"os"
-	goruntime "runtime"
 )
 
-// systemdHere is whether the watch's host here is systemd's user manager.
-var systemdHere = goruntime.GOOS == "linux" //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
+// systemdHere is whether the Engine's host here is systemd's user manager (UseService).
+var systemdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // watchUnitVar names the unit in the environment its systemd unit gives
 // it: launchd names a job's label to its process, systemd does not.
 const watchUnitVar = "SKEIN_WATCH_UNIT"
 
-// underService is whether this process is project's watch as the login
-// service runs it: the Engine's worker for it (engineFleetVar), or its own
-// unit from before the Engine, named in XPC_SERVICE_NAME or watchUnitVar,
-// which loading again from inside would boot out.
+// underService is whether this process is project's watch as the Engine
+// runs it: its worker for the fleet (engineFleetVar), which loading again
+// from inside would boot out.
 func underService(project string) bool {
-	label := oldLabel(project)
-	return project != "" && os.Getenv(engineFleetVar) == project || //nolint:forbidigo // what the Engine or the login service told this process
-		os.Getenv("XPC_SERVICE_NAME") == label || os.Getenv(watchUnitVar) == label //nolint:forbidigo // as above
+	return project != "" && os.Getenv(engineFleetVar) == project //nolint:forbidigo // what the Engine told this process
 }
 
-// hostName is the watch's host, as a person reads it.
+// hostName is the Engine's host, as a person reads it.
 func hostName() string {
 	if systemdHere {
 		return "systemd"
@@ -33,7 +29,7 @@ func hostName() string {
 	return "launchd"
 }
 
-// watchUnitName is what --apply writes for the watch, as a person reads it.
+// watchUnitName is what --apply writes for the Engine, as a person reads it.
 func watchUnitName() string {
 	if systemdHere {
 		return "systemd user unit"
@@ -41,7 +37,7 @@ func watchUnitName() string {
 	return "launchd agent"
 }
 
-// unitWord is the host's word for the watch's unit file.
+// unitWord is the host's word for the Engine's unit file.
 func unitWord() string {
 	if systemdHere {
 		return "unit"

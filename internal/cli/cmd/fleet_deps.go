@@ -28,7 +28,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 		}
 	}
-	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead),
+	return plan.Deps{Launcher: fl.Launcher, Runtime: spec.Wired.Runtime("").Maker.Make(proc.Alive, fl.Homes, GitRead), NoTrust: !fl.Roster.Trusts(),
 		Provide: fl.Provide, Running: fl.launchCheck,
 		Clone: fl.CloneRepo, Include: fl.Include, Arm: armClone,
 		Spec:   func(a plan.Agent) (spec.StartSpec, error) { return fl.Spec(a, prompts[a.Name]) },
@@ -43,7 +43,7 @@ func (fl *crew) deps(prompts map[string]string) plan.Deps {
 			}
 			return err
 		},
-		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: caller(), LastQueued: last,
+		Log: tee(plan.LedgerLog(fl.Dirs)), NewID: newID, Now: fleetNow, By: fl.By, LastQueued: last,
 		Queue: loop.Queued(fl.Dirs, engineEvents(fl.Dirs.State), fl.Roster.Project, fleetNow),
 		Sleep: fl.Sleep, Tell: plan.InboxTell(fl.Dirs, fl.Roster.Project, fleetNow),
 		Park: fl.Park, Hooks: hooknotice.Starter(fl.Dirs),

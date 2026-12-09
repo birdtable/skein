@@ -187,6 +187,12 @@ type TranscriptTail struct {
 	Read int64
 }
 
+// A TranscriptReading is the context one main-thread reply held, and when.
+type TranscriptReading struct {
+	At      time.Time
+	Context int64
+}
+
 // A TranscriptUsage is one reply's token counts, as its usage gives them:
 // the input, the output, the cache read and the cache written.
 type TranscriptUsage struct {
@@ -227,6 +233,13 @@ type TranscriptReader interface {
 	// line's time and the last reply's context, and with mode the newest
 	// permission mode too.
 	ReadTail(path string, mode bool) (TranscriptTail, error)
+	// ReadReplies reads the transcript at path from its end back, for the
+	// context each main-thread reply held, newest first, until stop says
+	// enough of a reply, that one included, or the reader's bound.
+	ReadReplies(path string, stop func(TranscriptReading) bool) ([]TranscriptReading, error)
+	// ContextOf is q's agent's context at at, from its transcripts under
+	// homes: the one written last in its folders and its session's own.
+	ContextOf(homes []string, q ContextAsk, at time.Time) ContextReading
 	// SentText and ReceivedText are a message's text, read from its line in
 	// the transcript again where f does not hold it: false when the line no
 	// longer gives it, unread, never "" (R5).
@@ -244,6 +257,31 @@ type TranscriptReader interface {
 	// and inode, read from the open file, and its size. A file that is not
 	// there is an error that is fs.ErrNotExist.
 	FileID(path string) (transcriptfact.FileID, error)
+	// List is the transcripts in every folder of dirs: the sessions' own and,
+	// apart, their subagents', each sorted by path. A folder that resolves to
+	// one already listed is listed once, one that is not there holds none,
+	// and one that will not list is the error, joined, beside every file
+	// that did.
+	List(dirs []string) (main, subs []TranscriptEntry, err error)
+	// CleanupDays is cleanupPeriodDays in the settings of the config home at
+	// home: how many days the runtime keeps a transcript, its default where
+	// the settings do not say.
+	CleanupDays(home string) int
+	// Folders are the folders an agent working in dir keeps its transcripts
+	// in, under each config home in homes, and the folder of transcript, its
+	// binding's, where that is not "".
+	Folders(homes []string, dir, transcript string) []string
+	// Mode is the permission mode session was last seen in, read off its own
+	// transcript in dirs; unread says why it is "", never a guess.
+	Mode(dirs []string, session string) (mode, unread string)
+}
+
+// A TranscriptEntry is one transcript file a folder listing found: its
+// path, when it last changed and its size.
+type TranscriptEntry struct {
+	Path string
+	Mod  time.Time
+	Size int64
 }
 
 // SessionFiles is what the view calls of the runtime's session list and

@@ -13,10 +13,11 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
-	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -28,20 +29,37 @@ import (
 )
 
 // Host is the person's own service manager through Run: launchd's gui
-// domain on macOS, systemd's user manager on Linux. GOOS is the system its
-// units are written for, this one's where New made it.
+// domain on macOS, systemd's user manager on Linux. Kind is the one
+// go-proc/service renders units for here, as New reads it.
 type Host struct {
 	Run  gp.Runner
-	GOOS string
+	Kind spec.ServiceManager
 }
 
 var _ spec.Service = Host{}
 
 // New is the person's service manager, through the machine's tool.
-func New() Host { return Host{Run: Exec, GOOS: runtime.GOOS} } //nolint:forbidigo // go-proc/service drives the system it runs on, and the unit's format follows it
+func New() Host { return Host{Run: Exec, Kind: manager()} }
+
+// manager is the login service manager go-proc/service drives here, as its
+// HostManager names it. Task Scheduler, which skein renders no unit for, and
+// a system with none are none.
+func manager() spec.ServiceManager {
+	switch gp.HostManager() {
+	case gp.ManagerSystemd:
+		return spec.ManagerSystemd
+	case gp.ManagerLaunchd:
+		return spec.ManagerLaunchd
+	case gp.ManagerTaskScheduler, gp.ManagerNone:
+	}
+	return spec.ManagerNone
+}
+
+// Manager is the login service manager h drives.
+func (h Host) Manager() spec.ServiceManager { return h.Kind }
 
 // linux is whether h writes systemd user units.
-func (h Host) linux() bool { return h.GOOS == "linux" }
+func (h Host) linux() bool { return h.Kind == spec.ManagerSystemd }
 
 // EngineLabel is the Engine's one unit as the system names it, one per
 // user: dev.skein.engine to launchd, skein-engine.service to systemd.
@@ -108,12 +126,59 @@ func (h Host) Units() ([]string, error) {
 	return out, nil
 }
 
-// Unit is u's unit file as the system reads it.
+// Unit is u's unit file as the system reads it, as go-proc/service renders
+// it, nil for one it refuses. On Linux it starts with skein's marker line.
 func (h Host) Unit(u spec.ServiceUnit) []byte {
-	if h.linux() {
-		return systemdUnit(u)
+	p, err := unitPlan(u)
+	if err != nil || len(p.Files) == 0 {
+		return nil
 	}
-	return plist(u)
+	return []byte(p.Files[0].Body)
+}
+
+// restartPause is how long the system waits before it runs a unit that
+// died again, where the machine sets none: one that cannot start retries
+// once a minute.
+const restartPause = time.Minute
+
+// description is u as go-proc/service's Description: skein with u.Args in
+// u.Dir, its output appended to u.Log, at login and again whenever it exits
+// non-zero or dies, after u.Restart's pause. The Engine exits 0 only when
+// it is stopped on purpose (^C, or the manager's SIGTERM), so a stopped
+// Engine stays stopped. With u.Restart.Off a unit that died stays stopped
+// until the next login. On Linux the Name is the label without .service,
+// which go-proc/service adds.
+func description(u spec.ServiceUnit) gp.Description {
+	d := gp.Description{
+		Name: strings.TrimSuffix(u.Label, ".service"),
+		Argv: append([]string{u.Skein}, u.Args...),
+		Dir:  u.Dir, Log: u.Log,
+		Restart: gp.RestartOnFailure, RestartDelay: restartPause,
+	}
+	keys := slices.Sorted(maps.Keys(u.Env))
+	for _, k := range keys {
+		d.Env = append(d.Env, k+"="+u.Env[k])
+	}
+	switch {
+	case u.Restart.Off:
+		d.Restart, d.RestartDelay = gp.RestartNever, 0
+	case u.Restart.Pause > 0:
+		d.RestartDelay = u.Restart.Pause.Truncate(time.Second)
+	}
+	return d
+}
+
+// unitPlan is u's plan as go-proc/service renders it here, a systemd unit
+// with skein's marker line first.
+func unitPlan(u spec.ServiceUnit) (gp.Plan, error) {
+	p, err := description(u).Plan()
+	if err != nil {
+		return gp.Plan{}, err
+	}
+	if strings.HasSuffix(p.Name, ".service") && len(p.Files) > 0 {
+		p.Files[0].Body = unitMarker + "\n" + p.Files[0].Body
+	}
+	return p, nil
 }
 
 // UnitProgram is the program the unit at path runs.
@@ -172,12 +237,14 @@ func (h Host) plan(label string, body []byte) (gp.Plan, error) {
 }
 
 // Install writes u's unit and has the system take it, enabled and running;
-// a changed unit replaces the one it holds.
+// a changed unit replaces the one it holds. A log the system wrote before,
+// readable by others, is made the owner's alone first, as go-proc/service
+// takes no other.
 func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 	if err := h.ours(u.Label); err != nil {
 		return err
 	}
-	p, err := h.plan(u.Label, h.Unit(u))
+	p, err := unitPlan(u)
 	if err != nil {
 		return err
 	}
@@ -185,8 +252,30 @@ func (h Host) Install(ctx context.Context, u spec.ServiceUnit) error {
 		if err := os.MkdirAll(filepath.Dir(u.Log), 0o700); err != nil {
 			return fmt.Errorf("the unit's log folder: %w", err)
 		}
+		if err := ownersLog(u.Log); err != nil {
+			return err
+		}
 	}
 	return gp.Install(ctx, p, h.Run)
+}
+
+// ownersLog makes the regular file at log the owner's alone, as an older
+// unit's log, made by the system under its umask, is not. A missing log is
+// go-proc/service's to make; anything else at the path it refuses by name.
+func ownersLog(log string) error {
+	fi, err := os.Lstat(log)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return nil
+	case err != nil:
+		return fmt.Errorf("the unit's log: %w", err)
+	case !fi.Mode().IsRegular() || fi.Mode().Perm()&0o077 == 0:
+		return nil
+	}
+	if err := os.Chmod(log, fi.Mode().Perm()&0o700); err != nil {
+		return fmt.Errorf("the unit's log, made the owner's alone: %w", err)
+	}
+	return nil
 }
 
 // Remove has the system drop label, ending its process, and removes its

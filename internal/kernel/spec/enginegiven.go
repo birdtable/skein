@@ -81,7 +81,7 @@ func (m EngineGiven) Given() Given {
 // and an empty one empty.
 func EngineGivenOf(project string, g Given) EngineGiven {
 	return EngineGiven{
-		Contract: ContractVersion, Project: project,
+		Contract: DoorVersion, Project: project,
 		Config:    rowsOf(g.Config, func(r GivenConfig) EngineGivenConfig { return EngineGivenConfig(r) }),
 		Leases:    rowsOf(g.Leases, func(r GivenLease) EngineGivenLease { return EngineGivenLease(r) }),
 		Limits:    rowsOf(g.Limits, func(r GivenLimit) EngineGivenLimit { return EngineGivenLimit(r) }),

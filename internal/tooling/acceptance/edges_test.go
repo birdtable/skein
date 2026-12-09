@@ -48,7 +48,7 @@ var tmuxOps = map[string]struct {
 // is matched to the launcher ops that run it (tmuxOps): an anchor's calls
 // are as many as its ops' events, and a follower's op has an event. The
 // claude fake's agents --json is the session list's, and each POST is a
-// notify.send. A dry run writes no edge (R1, cmd/skein's wire_spool.go),
+// notify.send. A dry run writes no edge (R1, cmd/skein's wire_event.go),
 // so every step here applies. The Engine's worker keeps listing while this
 // reads and sends its records in batches, so each count of edges is held
 // between the fake's calls before the read, once they have arrived, and

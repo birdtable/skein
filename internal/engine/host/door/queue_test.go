@@ -21,7 +21,7 @@ func TestTheDoorKeepsAFleetsQueueAndTimers(t *testing.T) {
 	t.Parallel()
 	k := &keeper{}
 	h := Handler(k)
-	c := strconv.Itoa(spec.ContractVersion)
+	c := strconv.Itoa(spec.DoorVersion)
 	row := `{"contract":` + c + `,"project":"acme","seq":0,"action":"start","agent":"builder-2","machine":"box",` +
 		`"not_before":"2026-12-07T10:00:00Z","state":"waiting","attempts":0,"created_at":"2026-12-07T09:00:00Z"}`
 	if code, body := call(t, h, http.MethodPost, QueueRowPath, row); code != http.StatusOK {
@@ -49,7 +49,7 @@ func TestTheDoorKeepsAFleetsQueueAndTimers(t *testing.T) {
 		{"a row of a fleet not owned", QueueRowPath, strings.Replace(row, `"acme"`, `"tidy"`, 1), http.StatusNotFound},
 		{"a read of a fleet not owned", QueueOpenPath, `{"contract":` + c + `,"project":"tidy"}`, http.StatusNotFound},
 		{"a timer of a fleet not owned", TimerPath, strings.Replace(timer, `"acme"`, `"tidy"`, 1), http.StatusNotFound},
-		{"a row of another contract", QueueRowPath, strings.Replace(row, `"contract":`+c, `"contract":`+strconv.Itoa(spec.ContractVersion+1), 1), http.StatusConflict},
+		{"a row of another contract", QueueRowPath, strings.Replace(row, `"contract":`+c, `"contract":`+strconv.Itoa(spec.DoorVersion+1), 1), http.StatusConflict},
 	} {
 		if code, body := call(t, h, http.MethodPost, r.path, r.body); code != r.status {
 			t.Errorf("%s: %d %s, want %d", r.what, code, body, r.status)

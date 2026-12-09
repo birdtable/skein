@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // One rule decides every start (#126): resume where the agent has
@@ -25,7 +26,8 @@ import (
 // What it costs when this fails: a parked agent boots cold and spends 23 to
 // 84 seconds orienting, or a finished one drags its last ticket's context
 // into the next.
-func TestAStartAfterAStopResumesOrStartsFreshByOneRule(t *testing.T) {
+func TestAStartAfterAStopResumesOrStartsFreshByOneRule(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	reply := func(in int) string {
 		return `{"sessionId":"s","type":"assistant","timestamp":"2026-10-21T08:00:00Z","message":{"id":"m1","role":"assistant","model":"claude-opus-5-5","content":[{"type":"text","text":"ok"}],"usage":{"input_tokens":` +
 			strconv.Itoa(in) + `,"output_tokens":5,"cache_read_input_tokens":0,"cache_creation_input_tokens":0}}}` + "\n"

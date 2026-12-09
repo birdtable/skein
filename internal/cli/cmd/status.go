@@ -9,9 +9,11 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -40,10 +42,15 @@ type StatusReport struct {
 	Sync []string `json:"sync,omitempty"`
 	// Unarmed is each clone whose git runs hooks from another folder than the one skein armed (#3482).
 	Unarmed []string `json:"unarmed,omitempty"`
-	// Roster is the line saying the roster's clone is behind its origin,
-	// so what was pushed to it is not what runs, "" when it is in step or
-	// can't be told.
-	Roster string `json:"roster,omitempty"`
+	// Roster says the roster's clone is behind its origin, so what was pushed
+	// to it is not what runs; "" when it is in step or can't be told.
+	Roster  string `json:"roster,omitempty"`
+	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
+	Channel string `json:"channel,omitempty"` // that no notice reaches the operator, the machine naming no channel; "" while one does
+	// LastRound is when the fleet's worker last finished a round, UTC, "" when none has (#4695).
+	LastRound string `json:"lastRound,omitempty"`
+	// statusBudgets is the budgets past warn_at (status_budgets.go).
+	statusBudgets
 }
 
 // AgentStatus is one declared agent.
@@ -66,17 +73,16 @@ type AgentStatus struct {
 	Home    string `json:"home,omitempty"`
 	Account string `json:"account,omitempty"`
 	// ID is a background session's short id, which claude attach takes.
-	ID           string `json:"id,omitempty"`
-	PID          int    `json:"pid,omitempty"`
-	Session      string `json:"session,omitempty"`
-	ContextLimit int    `json:"contextLimit,omitempty"` // the roster's context
-	// Context is the context used at the session's last reply, from its
-	// transcript as the view reads it, so the two say one figure: null when none is read,
-	// unread, never 0.
-	Context *int `json:"context"`
+	ID       string `json:"id,omitempty"`
+	PID      int    `json:"pid,omitempty"`
+	Session  string `json:"session,omitempty"`
+	agentRun        // the roster's context, model and effort (status_columns.go)
+	// Context is the context used at the session's last reply, from its transcript as the
+	// view reads it, so the two say one figure: null when none is read, unread, never 0.
+	Context     *int              `json:"context"`
+	ContextRise *spec.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
-	// now, with the fields that changed; absent for an
-	// agent not running.
+	// now, with the fields that changed; absent for an agent not running.
 	Config *config.Drift `json:"config,omitempty"`
 	Engine *EngineAgent  `json:"engine,omitempty"` // skein-engine's row, beside State (status_engine.go)
 	// Adopted is a session adopt bound that still runs where it was
@@ -102,7 +108,8 @@ type AgentStatus struct {
 	// started is the ledger's last start of an agent it read no session
 	// record for, and zero otherwise: markPanes asks its launcher whether
 	// its pane still runs.
-	started time.Time
+	started    time.Time
+	limitUntil time.Time // a limited agent's reset as its account says it now, zero where unread
 }
 
 // OtherSession is a session record no declared agent matched.
@@ -148,10 +155,8 @@ func Status(d paths.Dirs, o StatusOptions) int {
 		}
 		printMachine(d, r.Project) // status_forge.go
 	}
-	printEach(con.Note, "not read: ", r.Unread)
-	printEach(con.Attn, "not synced: ", r.Sync)
-	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster}, func(s string) bool { return s == "" }))
+	printWarnings(r) // status_budgets.go
+	printEach(con.Note, "last round ", slices.DeleteFunc([]string{r.LastRound}, func(s string) bool { return s == "" }))
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
@@ -171,6 +176,8 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 		markAsked(f, &r)
 		r.Unread = append(r.Unread, observe.MarkDenied(d, f.Project, fleetNow(), r.Agents, func(a *AgentStatus) (string, *[]observe.Denial) { return a.Name, &a.Denied })...)
 		r.Unarmed = pointsOff(ctx, f.ClonesIn(d))
+		r.LastRound, r.Unread = statusread.LastRound(d, f.Project, r.Unread)
+		markBudgets(ctx, d, f.Path(), &r)
 	}
 	return r, code
 }
