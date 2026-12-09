@@ -24,7 +24,7 @@ type WaitOptions struct {
 
 // Wait records the calling agent's wait (waitfor.Record).
 func Wait(o WaitOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := runningIf(true)(startFleet(o.File))
 	if fl == nil {
 		return code
 	}

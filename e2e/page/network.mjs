@@ -1,6 +1,6 @@
 // What the page asks the network for (#2154, rule 7: the page has no reader of its own). Every
 // browser context page-tests opens is watched, and each request the page makes is held to one
-// list. In real mode: the page's own assets (/_astro/, /skein.svg), the pages themselves, and
+// list. In real mode: the page's own assets (/_astro/, /skein.svg and its PNG icons), the pages themselves, and
 // the view's contract, its routes as the Go side writes them: internal/app/query/shape's
 // testdata/golden/routes.json, which make goldens writes from api.go and goldens-check holds.
 // So the list moves with the contract and asks for nothing the server does not serve. In demo
@@ -29,7 +29,12 @@ export function contract(src = readFileSync(join(ROOT, ROUTES), 'utf8')) {
     )
 }
 
-const ASSETS = [/^\/_astro\/[^/]+$/, /^\/skein\.svg$/]
+const ASSETS = [
+    /^\/_astro\/[^/]+$/,
+    /^\/skein\.svg$/,
+    /^\/favicon-(16|32|48)\.png$/,
+    /^\/apple-touch-icon\.png$/,
+]
 
 // why a request at url is refused in that mode, or '' when it is allowed
 export function refused(url, demo, routes = contract()) {

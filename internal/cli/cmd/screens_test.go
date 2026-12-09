@@ -1,7 +1,8 @@
 package cmd
 
 // The README's pictures: what each command prints at a terminal on the
-// made-up project acme, banner first. `make screens` draws them again.
+// made-up project acme, init with the banner first. `make screens` draws
+// them again.
 
 import (
 	"os"
@@ -18,12 +19,15 @@ import (
 )
 
 // painted is what run prints at a terminal screens.Width cells wide, the
-// banner first as every command a person reads has it.
-func painted(t *testing.T, run func() int) string {
+// banner first where the command is a hello (the root draws it for init and
+// setup, not for status).
+func painted(t *testing.T, hello bool, run func() int) string {
 	t.Helper()
 	useConsole(t, NewConsole(ui.On(ui.Terminal{Colour: true, ErrColour: true, ColourBits: 24, Width: screens.Width, Unicode: true})))
 	out, _ := capture(t, func() int {
-		con.Arrive(Brand(), "dev")
+		if hello {
+			con.Arrive(Brand(), "dev")
+		}
 		return run()
 	})
 	return out
@@ -75,14 +79,17 @@ func acme(t *testing.T) string {
 func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 	cases := []struct {
 		name, title string
+		hello       bool
 		run         func(t *testing.T) func() int
 	}{
-		{"status", "skein status --tree", func(t *testing.T) func() int {
+		{"status", "skein status --tree", false, func(t *testing.T) func() int {
+			t.Helper()
 			file := acme(t)
 			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 			return func() int { return Status(envDirs(t), StatusOptions{File: file, Tree: true}) }
 		}},
-		{"init", "skein init", func(t *testing.T) func() int {
+		{"init", "skein init", true, func(t *testing.T) func() int {
+			t.Helper()
 			dryRun(t, true)
 			dir := filepath.Join(t.TempDir(), "tidy")
 			o := InitOptions{Dir: dir, Pin: "0.1", Now: time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC)}
@@ -91,7 +98,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 	}
 	for _, s := range cases {
 		t.Run(s.name, func(t *testing.T) {
-			out := painted(t, s.run(t))
+			out := painted(t, s.hello, s.run(t))
 			if !strings.Contains(out, "\x1b[") {
 				t.Fatalf("%s printed no colour:\n%s", s.title, out)
 			}

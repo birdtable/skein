@@ -29,7 +29,7 @@ require (
 	charm.land/lipgloss/v2 v2.1.0
 	code.cloudfoundry.org/bytefmt v0.100.0
 	github.com/DeRuina/timberjack v1.4.10
-	github.com/birdtable/go-console v0.22.0
+	github.com/birdtable/go-console v0.23.0
 	github.com/birdtable/go-files v0.27.0
 	github.com/birdtable/go-gitrun v0.3.7
 	github.com/birdtable/go-proc v0.33.0
