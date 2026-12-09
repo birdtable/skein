@@ -48,14 +48,20 @@ func TestAContextRiseIsTheClimbSinceTheLastCompaction(t *testing.T) {
 // from a guess.
 func TestStatusSaysARiseAndTheTimeLeftOnlyWhereItRises(t *testing.T) {
 	used := 240_000
-	if got := RiseText(&ContextRise{PerMinute: 2000, Read: true}, &used, 300_000); got != ", rising 2,000 a minute, about 30m left" {
+	if got := riseText(&ContextRise{PerMinute: 2000, Read: true}, &used, 300_000); got != ", rising 2,000 a minute, about 30m left" {
 		t.Errorf("got %q", got)
 	}
-	if got := RiseText(&ContextRise{PerMinute: 500, Read: true}, &used, 300_000); got != ", rising 500 a minute, about 2h00m left" {
+	if got := riseText(&ContextRise{PerMinute: 500, Read: true}, &used, 300_000); got != ", rising 500 a minute, about 2h00m left" {
+		t.Errorf("got %q", got)
+	}
+	if got := ContextText(&used, 300_000, &ContextRise{PerMinute: 2000, Read: true}); got != "context 240,000 of 300,000, rising 2,000 a minute, about 30m left" {
+		t.Errorf("got %q", got)
+	}
+	if got := ContextText(nil, 0, nil); got != "context unread" {
 		t.Errorf("got %q", got)
 	}
 	for _, r := range []*ContextRise{nil, {PerMinute: 2000}, {PerMinute: 0, Read: true}, {PerMinute: -10, Read: true}} {
-		if got := RiseText(r, &used, 300_000); got != "" {
+		if got := riseText(r, &used, 300_000); got != "" {
 			t.Errorf("%+v: got %q, want nothing", r, got)
 		}
 	}

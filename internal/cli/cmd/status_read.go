@@ -7,6 +7,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
@@ -44,7 +45,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		r.Agents[i].Account = accountOf(found, r.Agents[i].Home)
 	}
 	markTalking(f, &r, fleetNow())
-	readContexts(f, &r, homes, fleetNow())
+	readContexts(f, &r, homes, fleetNow(), contextLimits(r.dirs, f))
 	return r, homes, 0
 }
 
@@ -102,7 +103,7 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 
 // readContexts fills each agent's context from its transcripts, by the
 // view's own reader, so status and the view say the same figure.
-func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time) {
+func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
 	dirs := make([]string, 0, len(homes))
 	for _, h := range homes {
 		dirs = append(dirs, h.Dir)
@@ -112,10 +113,7 @@ func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, no
 		a := &r.Agents[i]
 		for _, c := range cands {
 			if c.Agent == a.Name && c.Dir != "" {
-				a.Context = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now)
-				if rise := read.ContextRiseOf(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now, a.limit.Window, a.limit.Floor()); rise.Read || !rise.Since.IsZero() {
-					a.ContextRise = &rise
-				}
+				a.Context, a.ContextRise = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now), read.ContextRiseOf(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now, limits[a.Name].Tokens, limits[a.Name].WarnShare, limits[a.Name].Window)
 			}
 		}
 	}

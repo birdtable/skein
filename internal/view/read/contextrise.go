@@ -15,22 +15,41 @@ import (
 // A ContextRise is how an agent's context rose over a window: PerMinute
 // tokens a minute between the oldest and newest replies in it since the
 // last compaction, and Read false where fewer than two replies say, which
-// is unread, never 0. Since is when its climb reached the floor it was
-// asked about, zero where its context is under it.
+// is unread, never 0. Since is when its climb reached Share percent of its
+// limit, zero where its context is under it.
 type ContextRise struct {
 	PerMinute int       `json:"perMinute"`
 	Read      bool      `json:"-"`
 	Since     time.Time `json:"pastWarnSince,omitzero"`
+	Share     int       `json:"warnShare"`
+}
+
+// PastSince is when r's climb passed its share: zero for a nil r or one
+// under it.
+func (r *ContextRise) PastSince() time.Time {
+	if r == nil {
+		return time.Time{}
+	}
+	return r.Since
+}
+
+// WarnShare is the share r's warning is at, 0 for a nil r.
+func (r *ContextRise) WarnShare() int {
+	if r == nil {
+		return 0
+	}
+	return r.Share
 }
 
 // ContextRiseOf is the agent's ContextRise at now over window, from the
-// transcript ContextNow reads, with floor the context its warning is at (0
-// for none).
-func ContextRiseOf(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time, window time.Duration, floor int64) ContextRise {
+// transcript ContextNow reads, with its warning at share percent of limit
+// tokens: nil where it neither reads a rate nor stands past the share.
+func ContextRiseOf(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time, limit, share int, window time.Duration) *ContextRise {
 	rd, err := spec.WiredTranscripts()
-	if err != nil {
-		return ContextRise{}
+	if err != nil || window <= 0 {
+		return nil
 	}
+	floor := int64(limit) * int64(share) / 100
 	var best []spec.TranscriptReading
 	for _, f := range agentMains(homes, dir, b, session, others) {
 		rs, err := rd.ReadReplies(f.path, riseStop(now.Add(-window), floor))
@@ -38,7 +57,12 @@ func ContextRiseOf(homes []string, dir string, b *spec.Binding, session string, 
 			best = rs
 		}
 	}
-	return riseOf(best, now, window, floor)
+	r := riseOf(best, now, window, floor)
+	if !r.Read && r.Since.IsZero() {
+		return nil
+	}
+	r.Share = share
+	return &r
 }
 
 // riseStop says when a read back has enough: past the window's start with
@@ -99,10 +123,23 @@ func riseOf(rs []spec.TranscriptReading, now time.Time, window time.Duration, fl
 	return out
 }
 
-// RiseText is how status says r beside an agent's context of used tokens of
-// limit: ", rising 2,900 a minute, about 20m left", and "" where the rise
-// is unread or nothing rises.
-func RiseText(r *ContextRise, used *int, limit int) string {
+// ContextText is how status says an agent's context of used tokens of
+// limit, rising by r: "context 240,873 of 300,000, rising 2,900 a minute,
+// about 20m left"; "context unread" where used is nil.
+func ContextText(used *int, limit int, r *ContextRise) string {
+	ctx := "context unread"
+	if used != nil {
+		ctx = "context " + config.Thousands(*used)
+	}
+	if limit > 0 {
+		ctx += " of " + config.Thousands(limit)
+	}
+	return ctx + riseText(r, used, limit)
+}
+
+// riseText is the rise ContextText says: ", rising 2,900 a minute, about
+// 20m left", and "" where the rise is unread or nothing rises.
+func riseText(r *ContextRise, used *int, limit int) string {
 	if r == nil || !r.Read || r.PerMinute <= 0 {
 		return ""
 	}

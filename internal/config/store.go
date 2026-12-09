@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -265,8 +266,8 @@ func Fields(e Effective) []Field {
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
-		{keyContextWarn, num(e.ContextWarn)},
-		{keyContextWindow, e.ContextWindow},
+		{keyContextWarn, num(e.WarnShare())},
+		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
 		{keyWakeWindow, e.WakeWindow},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},

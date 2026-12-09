@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -72,16 +71,10 @@ type AgentStatus struct {
 	PID          int    `json:"pid,omitempty"`
 	Session      string `json:"session,omitempty"`
 	ContextLimit int    `json:"contextLimit,omitempty"` // the roster's context
-	// Context is the context used at the session's last reply, from its
-	// transcript as the view reads it, so the two say one figure: null when none is read,
-	// unread, never 0.
-	Context *int `json:"context"`
-	// ContextRise is how fast Context rose over the agent's context_window,
-	// and since when it stands past its context_warn share: absent where
-	// fewer than two replies in the window say. limit is its context's
-	// settings, which the rise is read by.
-	ContextRise *read.ContextRise `json:"contextRise,omitempty"`
-	limit       statusread.ContextLimit
+	// Context is the context used at the session's last reply, from its transcript as the
+	// view reads it, so the two say one figure: null when none is read, unread, never 0.
+	Context     *int              `json:"context"`
+	ContextRise *read.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
 	// now, with the fields that changed; absent for an
 	// agent not running.

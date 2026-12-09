@@ -21,21 +21,8 @@ func paint(s string) string {
 	}
 }
 
-// contextText is a's context as status says it: used, of its limit, and
-// how fast it rises.
-func (a AgentStatus) contextText() string {
-	ctx := "context unread"
-	if a.Context != nil {
-		ctx = "context " + commas(*a.Context)
-	}
-	if a.ContextLimit > 0 {
-		ctx += " of " + commas(a.ContextLimit)
-	}
-	return ctx + read.RiseText(a.ContextRise, a.Context, a.ContextLimit)
-}
-
 func printAgent(prefix string, a AgentStatus) {
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(a.contextText())
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(read.ContextText(a.Context, a.ContextLimit, a.ContextRise))
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
