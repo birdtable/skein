@@ -157,7 +157,7 @@ func TestSeatsAndRoom(t *testing.T) {
 		cap   int
 		want  int
 	}{{0.5, 12, 6}, {0.25, 12, 3}, {0.1, 4, 1}, {1, 3, 3}, {0.3, 10, 3}} {
-		if got := Seats(c.share, c.cap); got != c.want {
+		if got := contract.Seats(c.share, c.cap); got != c.want {
 			t.Errorf("Seats(%g, %d) = %d, want %d", c.share, c.cap, got, c.want)
 		}
 	}

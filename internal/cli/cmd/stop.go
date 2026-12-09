@@ -78,6 +78,7 @@ func Stop(o StopOptions) int {
 	if fl == nil {
 		return code
 	}
+	fl.by = fleetNow().Add(waitOr(o.Wait))
 	ctx := context.Background()
 	fl.read(ctx)
 	if fl.World.Unread != "" {

@@ -14,8 +14,8 @@ func (t *Tree) ProjectFile() (show string, raw []byte, ok bool) {
 }
 
 // KindFile is kind's own file as it was read, kinds/<kind>.toml: shown as a
-// person reads it, and its bytes; false for a starter, an [[kind]] block or
-// a kind with no file.
+// person reads it, and its bytes; false for a starter or a kind with no
+// file.
 func (t *Tree) KindFile(kind string) (show string, raw []byte, ok bool) {
 	k := t.kinds[kind]
 	if k == nil || k.src == nil {

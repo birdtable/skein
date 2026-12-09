@@ -113,57 +113,33 @@ func When(unit spec.ServiceUnit) string {
 	return "at login, and again if it dies"
 }
 
-// Found is what the host and the Engine's list hold for one project.
+// Found is what the Engine's list holds for one project.
 type Found struct {
 	// Handed is whether the project is on the list.
 	Handed bool
-	// Old is the project's own unit from before the Engine as the host
-	// holds it, and OldThere whether its file is in the host's folder,
-	// loaded or not. OldErr is the host's, when it could not say.
-	Old      spec.ServiceJob
-	OldThere bool
-	OldErr   error
 }
 
-// Find is what svc and list hold for project. Its error is the list's or
-// the host folder's, read before anything else; the host's word on the
-// old unit is Found's OldErr, which a caller may stand in for.
-func Find(ctx context.Context, svc spec.Service, list spec.FleetList, project string) (Found, error) {
+// Find is what list holds for project: nothing where there is no list.
+func Find(list spec.FleetList, project string) (Found, error) {
 	var f Found
-	if list != nil {
-		listed, err := list.Read()
-		if err != nil {
-			return f, err
-		}
-		f.Handed = slices.ContainsFunc(listed, func(g spec.Fleet) bool { return g.Name == project })
+	if list == nil {
+		return f, nil
 	}
-	units, err := svc.Units()
+	listed, err := list.Read()
 	if err != nil {
 		return f, err
 	}
-	f.OldThere = slices.Contains(units, svc.Label(project))
-	f.Old, f.OldErr = svc.State(ctx, svc.Label(project))
+	f.Handed = slices.ContainsFunc(listed, func(g spec.Fleet) bool { return g.Name == project })
 	return f, nil
 }
 
-// OldProjects are the projects whose own watch unit from before the
-// Engine has a file in svc's folder, by name: each label svc gives some
-// project, but the Engine's and those in theirs.
-func OldProjects(svc spec.Service, theirs ...string) ([]string, error) {
-	const mark = "\x00" // a project's name, which no label holds, to cut the label's words around it
-	before, after, _ := strings.Cut(svc.Label(mark), mark)
-	labels, err := svc.Units()
-	if err != nil {
-		return nil, err
+// Stale is why the Engine's loaded unit should run again, "" when it need
+// not: it does not run. One whose program is replaced, as by an upgrade,
+// ends by itself and its unit starts the new one, and so does a worker
+// whose skein is (the commands' stale watch), so neither is stale here.
+func Stale(job spec.ServiceJob) string {
+	if job.PID == 0 {
+		return "loaded, and its watch does not run"
 	}
-	theirs = append(theirs, svc.EngineLabel())
-	var out []string
-	for _, l := range labels {
-		rest, ok := strings.CutPrefix(l, before)
-		project, ok2 := strings.CutSuffix(rest, after)
-		if ok && ok2 && project != "" && !slices.Contains(theirs, l) {
-			out = append(out, project)
-		}
-	}
-	return out, nil
+	return ""
 }

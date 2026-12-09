@@ -22,7 +22,7 @@ func factRoutes(mux *http.ServeMux, k Keeper) {
 				return nil, err
 			}
 			held, ok, err := f.FactsHeld(ctx, m.Project, m.ID, m.Read)
-			return spec.EngineFactsHeld{Contract: spec.ContractVersion, Held: held, OK: ok}, err
+			return spec.EngineFactsHeld{Contract: spec.DoorVersion, Held: held, OK: ok}, err
 		})
 	askUpTo(mux, k, spec.EngineFactsPutPath, spec.EngineFactsMax, func(m *spec.EngineFactsPut) (*int, string) { return &m.Contract, m.Project },
 		func(ctx context.Context, r Rows, m *spec.EngineFactsPut) (any, error) {
@@ -31,7 +31,7 @@ func factRoutes(mux *http.ServeMux, k Keeper) {
 				return nil, err
 			}
 			round, err := f.PutFacts(ctx, m.Project, m.Notes, m.Sweeps)
-			return spec.EngineFactsRound{Contract: spec.ContractVersion, Round: round}, err
+			return spec.EngineFactsRound{Contract: spec.DoorVersion, Round: round}, err
 		})
 }
 

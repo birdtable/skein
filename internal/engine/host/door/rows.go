@@ -137,7 +137,7 @@ func writeInto[M any](mux *http.ServeMux, rowsOf func(string) (Rows, error), pat
 			refused(w, err)
 			return
 		}
-		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.ContractVersion})
+		answer(w, http.StatusOK, spec.EngineDone{Contract: spec.DoorVersion})
 	})
 }
 

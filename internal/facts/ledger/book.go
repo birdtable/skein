@@ -17,9 +17,6 @@ type Book interface {
 	// is "", with the count of those that did not parse. A book that cannot
 	// be read is an error, never an empty ledger.
 	Lines(d paths.Dirs, project string) (lines []Line, bad int, err error)
-	// Feed notes in store what project's lines say past where store holds
-	// them.
-	Feed(ctx context.Context, store Store, d paths.Dirs, project string) error
 }
 
 // ErrUnwired is a ledger no Book was wired for: nothing is written and
@@ -28,8 +25,13 @@ var ErrUnwired = errors.New("the ledger is not wired: nothing was recorded or re
 
 var wired atomic.Pointer[Book] //nolint:gochecknoglobals // wired once at start, as redact.Use is
 
-// Use makes b the book. A program calls it once, before any command runs.
-func Use(b Book) { wired.Store(&b) }
+// Use makes b the book, and the build's spec.LedgerBook the Port over it
+// (Register), so a program or a test binary that wires a book wires the port
+// that reads it too. A program calls it once, before any command runs.
+func Use(b Book) {
+	wired.Store(&b)
+	Register()
+}
 
 func book() (Book, error) {
 	if b := wired.Load(); b != nil {

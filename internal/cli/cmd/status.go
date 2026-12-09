@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -42,7 +43,8 @@ type StatusReport struct {
 	// Roster is the line saying the roster's clone is behind its origin,
 	// so what was pushed to it is not what runs, "" when it is in step or
 	// can't be told.
-	Roster string `json:"roster,omitempty"`
+	Roster  string `json:"roster,omitempty"`
+	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 	// statusBudgets is the budgets past warn_at (status_budgets.go).
 	statusBudgets
 }
@@ -71,10 +73,10 @@ type AgentStatus struct {
 	PID          int    `json:"pid,omitempty"`
 	Session      string `json:"session,omitempty"`
 	ContextLimit int    `json:"contextLimit,omitempty"` // the roster's context
-	// Context is the context used at the session's last reply, from its
-	// transcript as the view reads it, so the two say one figure: null when none is read,
-	// unread, never 0.
-	Context *int `json:"context"`
+	// Context is the context used at the session's last reply, from its transcript as the
+	// view reads it, so the two say one figure: null when none is read, unread, never 0.
+	Context     *int              `json:"context"`
+	ContextRise *read.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
 	// now, with the fields that changed; absent for an
 	// agent not running.

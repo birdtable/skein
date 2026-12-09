@@ -57,7 +57,7 @@ func focusSaid(in spec.Event, d Deps) {
 // hook that failed open, or was sent before the focus began and
 // delivered after it. The receiving side only sees it as it
 // is handed to the agent, too late to hold, so it is logged: a with-you
-// line in runs.jsonl naming the sender. It changes nothing and fails
+// line in the ledger naming the sender. It changes nothing and fails
 // silent.
 func reachedInFocus(in spec.Event, d Deps) {
 	from := From(in.Prompt)

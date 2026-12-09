@@ -36,6 +36,11 @@ type Deps struct {
 	// Ledger takes the line a told item budget writes, budget.warned; nil
 	// writes none.
 	Ledger spec.LedgerAppender
+	// Unattended is a phase nobody watches, and Tell the notice kinds its
+	// state still sends a person: any other is held from the operator, and
+	// its lead is told as ever (notice.Round).
+	Unattended bool
+	Tell       []string
 }
 
 // Delivering is d with the fleet's own delivery, as the build wired it: a
@@ -94,7 +99,7 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	}
 	var out []Sent
 	var failed []error
-	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices,
+	r := notice.Round{Project: project, Notify: d.Notify, Now: now, Asks: asks, Store: d.Notices, Unattended: d.Unattended, Tell: d.Tell,
 		Keep: func(n spec.Notice) bool { return kept(n.Ask, findings, now) },
 		Send: func(ctx context.Context, rows []spec.Notice, text string) error {
 			err := send(ctx, project, rows, text, findingOf(rows[0], byKey), d)

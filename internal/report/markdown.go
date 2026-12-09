@@ -18,7 +18,10 @@ func Markdown(r Report) string {
 	var b strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
 	z := zoneOf(r)
-	p("# %s, %s to %s\n\n", r.Project, z.stamp(r.Since), z.stamp(r.Until))
+	p("# %s, %s to %s\n", r.Project, z.stamp(r.Since), z.stamp(r.Until))
+	itemSection(&b, "Decided", r.Decided, z)
+	itemSection(&b, "Open questions", r.Open, z)
+	p("\n")
 
 	p("## Needs you: %s, about %d minutes\n\n", english.Plural(len(r.NeedsYou), "item", ""), r.ReviewMinutes)
 	if len(r.NeedsYou) == 0 {

@@ -65,15 +65,14 @@ var readsFlagRows = []flagRow{
 
 	{name: "check counts what the roster holds", args: []string{"check", "--file", "skein.toml"}, flags: []string{"--file"}, files: roster(),
 		stdout: []string{"ok  1 agent, 0 teams, 1 kind, depth 1"}},
-	{name: "check --suggest writes nothing and says what it would split", args: []string{"check", "--suggest"}, flags: []string{"--suggest"}, files: roster(),
-		stdout: []string{"nothing to split"}},
 }
 
 // roster is the folder's skein.toml, tidy's one builder.
 func roster() map[string]string { return map[string]string{"skein.toml": setupRoster} }
 
-// readsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each reading command. Six
-// read the roster: SKEIN_FILE names it when the folder holds none, and a
+// readsEnvRows are SKEIN_FILE and SKEIN_PROJECT on each reading command with a
+// flag of its own to name (check has only --file, which would stand in for
+// SKEIN_FILE). Five read the roster: SKEIN_FILE names it when the folder holds none, and a
 // SKEIN_PROJECT the registry does not hold is said and the run ends not ready when
 // there is no roster in the folder to fall back on. The two that are not
 // built, or read none, ignore both.
@@ -88,18 +87,13 @@ func readsEnvRows() []flagRow {
 		{"report", []string{"report"}, "--json", `"project": "tidy"`},
 		{"config show", []string{"config", "show", "builder"}, "--json", `"project": "tidy"`},
 		{"config diff", []string{"config", "diff", "builder"}, "--json", `"agent": "builder"`},
-		{"check", []string{"check"}, "--suggest", "ok  1 agent"},
 		{"usage", []string{"usage"}, "--json", `"project": "tidy"`},
 	}
 	var rows []flagRow
 	for _, c := range readers {
 		args := append(append([]string{}, c.args...), c.flag)
-		// check finds no roster as it finds any problem, failed; the rest
-		// have nothing to run on until one loads, not ready.
+		// each has nothing to run on until a roster loads: not ready
 		noRoster, word := ending.Code(ending.NotReady), "not ready"
-		if c.name == "check" {
-			noRoster, word = ending.Code(ending.Failed), "failed"
-		}
 		rows = append(rows,
 			flagRow{name: c.name + " SKEIN_FILE names the roster", args: args, flags: []string{c.flag},
 				files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, code: readsExit(c.name), stdout: []string{c.word}},

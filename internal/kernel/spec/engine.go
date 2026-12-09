@@ -44,8 +44,8 @@ func OnCallQueue(fleet string) string { return fleet + "@on-call" }
 const EngineStartWait = 30 * time.Second
 
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
-// Contract, ContractVersion, the one number they carry: the engine refuses
-// a request of another contract.
+// Contract, DoorVersion, the one number they carry: the engine refuses
+// a request of another door number.
 
 // EngineUp answers "are you up": the contract the engine speaks.
 type EngineUp struct {
@@ -106,7 +106,7 @@ var ErrEngineNotOwned = errors.New("skein-engine does not own that fleet")
 
 // An EngineDoor is a client of skein-engine's socket, as cmd/skein wires
 // it. Each call is one request: Up asks "are you up" and holds the answer
-// to ContractVersion, Own asks the engine to own a fleet and LetGo to let
+// to DoorVersion, Own asks the engine to own a fleet and LetGo to let
 // one go, each answering every fleet it owns after the call, as Fleets
 // does with no change. Await waits,
 // until by, for the socket to take a call, then asks Up. Apply hands a
@@ -195,9 +195,9 @@ type EngineAgents struct {
 
 // AgentStates is a's rows as the read answers them.
 func AgentStates(a []AgentState) EngineAgents {
-	out := EngineAgents{Contract: ContractVersion, Rows: make([]EngineAgentState, 0, len(a))}
+	out := EngineAgents{Contract: DoorVersion, Rows: make([]EngineAgentState, 0, len(a))}
 	for _, r := range a {
-		out.Rows = append(out.Rows, EngineAgentState{Contract: ContractVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
+		out.Rows = append(out.Rows, EngineAgentState{Contract: DoorVersion, Project: r.Project, Agent: r.Agent, Machine: r.Machine,
 			State: r.State, Session: r.Session, Launcher: r.Launcher, Since: r.Since, Seen: r.Seen, Wake: r.Wake})
 	}
 	return out
@@ -213,4 +213,6 @@ type EngineReads interface { //nolint:iface // port: the engine's client impleme
 	AgentStates(ctx context.Context, project string) ([]AgentState, error)
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]SpoolEvent, error)
 	EngineLastHooks // each session's last hook event (enginelasthooks.go)
+	// OpenNotices is the fleet's notice rows that are not closed.
+	OpenNotices(ctx context.Context, project string) ([]Notice, error)
 }

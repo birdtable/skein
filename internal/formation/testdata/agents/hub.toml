@@ -1,0 +1,7 @@
+model        = "opus"
+effort       = "high"
+context      = 400_000
+allow        = ["Read", "Grep", "Bash(gh *)"]
+mcp          = ["github"]
+idle_timeout = "never"
+start_prompt = "Read your card, then your team's run log."

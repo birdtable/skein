@@ -37,7 +37,7 @@ func exportRoute(mux *http.ServeMux, k Keeper) {
 			refused(w, err)
 			return
 		}
-		out.Contract = spec.ContractVersion
+		out.Contract = spec.DoorVersion
 		answer(w, http.StatusOK, out)
 	})
 }

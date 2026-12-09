@@ -1,103 +1,150 @@
-// Package ddl renders the record schema's tables (schema/record) as one
-// SQL dialect's DDL, so the tables are typed once and every store creates
-// them from the same definition. The output is
-// deterministic: the tables by name, each one's columns and indexes in the
-// order its definition gives them, so two renders are the same bytes.
-// Foreign keys come only from the relations data (fk.go), each checked
-// at commit: DEFERRABLE INITIALLY DEFERRED.
+// Package ddl renders the record schema's tables (schema/record) through
+// go-sql's ddl, so the tables are typed once and every store creates them
+// from the same definition: PostgreSQL and DuckDB. This package
+// says what go-sql cannot know of skein's schema: which relations are keys
+// (fk.go), which integer key the database numbers, and how DuckDB reads a
+// time in a CHECK that holds a number.
 package ddl
 
 import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
+	"regexp"
 	"slices"
 	"strings"
+
+	goddl "github.com/birdtable/go-sql/ddl"
 
 	"github.com/birdtable/skein/schema/record"
 )
 
-// The words more than one dialect writes.
-const (
-	sqlText    = "TEXT"
-	sqlInteger = "INTEGER"
-	sqlBigint  = "BIGINT"
-	notNull    = " NOT NULL"
+// A Dialect is one database's DDL, as go-sql writes it.
+type Dialect = goddl.Dialect
+
+// The dialects.
+//
+//nolint:gochecknoglobals // go-sql's dialects, named here for skein's callers
+var (
+	Postgres = goddl.Postgres
+	DuckDB   = goddl.DuckDB
 )
 
-// createIndex is ix's CREATE INDEX on t, UNIQUE where it is, its columns
-// as names writes them.
-func createIndex(t record.Table, ix record.Index, names func([]string) string) string {
-	unique := ""
-	if ix.Unique {
-		unique = "UNIQUE "
-	}
-	return "CREATE " + unique + "INDEX " + ix.Name + " ON " + t.Name + " (" + names(ix.Columns) + ");"
-}
-
-// A Dialect writes one SQL dialect's statements for a table.
-type Dialect interface {
-	// Table is t's CREATE TABLE statement, with those of fks that it
-	// writes inside one, or what t holds that the dialect cannot write.
-	Table(t record.Table, fks []ForeignKey) (string, error)
-	// Index is ix's CREATE INDEX statement on t.
-	Index(t record.Table, ix record.Index) string
-	// Keys are the statements that add fks after every table is
-	// created, for a dialect that writes none inside a CREATE TABLE.
-	Keys(fks []ForeignKey) []string
-}
-
-// Render is every table of tables as d writes it: each CREATE TABLE, then
-// its indexes, the tables in name order whatever order they come in, and
-// last the keys d adds once every table is there. A key is written only
-// where both its tables are given.
-func Render(d Dialect, tables []record.Table) (string, error) {
-	sorted := slices.Clone(tables)
-	slices.SortFunc(sorted, func(a, b record.Table) int { return strings.Compare(a.Name, b.Name) })
-	fks := ForeignKeys(sorted)
-	var b strings.Builder
-	for i, t := range sorted {
-		if i > 0 && sorted[i-1].Name == t.Name {
-			return "", fmt.Errorf("table %s is given twice", t.Name)
+// Tables are tables as go-sql reads them: each column's type, default and
+// CHECK as the record gives them, the single integer key named id numbered
+// by the database, DuckDB's CHECK where it reads a time as a number, and
+// the keys of the relations both of whose tables are given.
+func Tables(tables []record.Table) []goddl.Table {
+	keys := ForeignKeys(tables)
+	out := make([]goddl.Table, 0, len(tables))
+	for _, t := range tables {
+		g := goddl.Table{Name: t.Name, PrimaryKey: t.PrimaryKey}
+		for _, c := range t.Columns {
+			g.Columns = append(g.Columns, column(t, c))
 		}
-		s, err := d.Table(t, keysOf(t.Name, fks))
-		if err != nil {
-			return "", err
-		}
-		b.WriteString(s)
-		b.WriteString("\n")
 		for _, ix := range t.Indexes {
-			b.WriteString(d.Index(t, ix))
-			b.WriteString("\n")
+			g.Indexes = append(g.Indexes, goddl.Index{Name: ix.Name, Columns: ix.Columns, Unique: ix.Unique})
 		}
-		b.WriteString("\n")
+		for _, k := range keys {
+			if k.Table == t.Name {
+				g.ForeignKeys = append(g.ForeignKeys, goddl.ForeignKey{Columns: k.Columns, Ref: k.Ref, RefColumns: k.RefColumns})
+			}
+		}
+		out = append(out, g)
 	}
-	if keys := d.Keys(fks); len(keys) > 0 {
-		b.WriteString(strings.Join(keys, "\n"))
-		b.WriteString("\n")
-	}
-	return b.String(), nil
+	return out
 }
+
+// column is c of t as go-sql reads it.
+func column(t record.Table, c record.Column) goddl.Column {
+	g := goddl.Column{Name: c.Name, Type: goddl.Type(c.Type), Nullable: c.Nullable, Default: c.Default, Check: c.Check,
+		Identity: len(t.PrimaryKey) == 1 && t.PrimaryKey[0] == c.Name && c.Name == "id" && c.Type == record.Integer}
+	if duck := duckCheck(t, c.Check); duck != c.Check {
+		g.CheckIn = map[goddl.Dialect]string{goddl.DuckDB: duck}
+	}
+	return g
+}
+
+// number finds a number in a CHECK, and literal a quoted string or name,
+// which says none.
+var (
+	number  = regexp.MustCompile(`\b[0-9]+\b`)
+	literal = regexp.MustCompile(`'(?:[^']|'')*'|"[^"]*"`)
+	word    = regexp.MustCompile(`\b[a-z_][a-z0-9_]*\b`)
+)
+
+// duckCheck is check, a CHECK on a column of t, as DuckDB reads it, where
+// a time is a TIMESTAMPTZ and PostgreSQL holds its milliseconds:
+// in a CHECK that compares with a number, each time column of t is its
+// epoch_ms, so the bound that says a time is milliseconds and a minute's
+// start still hold. A CHECK that compares two times is as written, and so
+// are literals.
+func duckCheck(t record.Table, check string) string {
+	if !number.MatchString(literal.ReplaceAllString(check, "")) {
+		return check
+	}
+	times := map[string]bool{}
+	for _, c := range t.Columns {
+		if c.Type == record.Time {
+			times[c.Name] = true
+		}
+	}
+	var b strings.Builder
+	last := 0
+	for _, lit := range append(literal.FindAllStringIndex(check, -1), []int{len(check), len(check)}) {
+		b.WriteString(word.ReplaceAllStringFunc(check[last:lit[0]], func(w string) string {
+			if times[w] {
+				return "epoch_ms(" + w + ")"
+			}
+			return w
+		}))
+		b.WriteString(check[lit[0]:lit[1]])
+		last = lit[1]
+	}
+	return b.String()
+}
+
+// Render is every table of tables as d writes it, one statement a line, in
+// go-sql's order: by table name, and last the keys d adds once every table
+// is there. A key is written only where both its tables are given.
+func Render(d Dialect, tables []record.Table) (string, error) {
+	statements, err := goddl.Render(d, Tables(tables))
+	if err != nil {
+		return "", err
+	}
+	return strings.Join(statements, "\n") + "\n", nil
+}
+
+// RenderJSON is sql with each JSON helper written as d reads it (go-sql's
+// ddl.RenderJSON).
+func RenderJSON(d Dialect, sql string) (string, error) { return goddl.RenderJSON(d, sql) }
+
+// A Reference is one foreign key as a query that counts the rows with no
+// parent, named as Unenforced names a relation.
+type Reference = goddl.Reference
+
+// References are the keys of tables as queries, which a store that holds no
+// key, DuckDB, runs to check its rows.
+func References(tables []record.Table) []Reference { return goddl.References(Tables(tables)) }
 
 // GoldenDir is where the golden files lie, from the repository's root: what
 // task schema-ddl writes and TestGolden reads.
 const GoldenDir = "schema/ddl/testdata"
 
 // Goldens is every table of the record schema as each dialect writes it, by
-// the golden file's name under GoldenDir: sqlite.sql, postgres.sql and
-// duckdb.sql, and references.sql, the query of each relation DuckDB holds
-// no key for (References). A column, a type, a key, an index or a CHECK
+// the golden file's name under GoldenDir: postgres.sql and duckdb.sql, and
+// references.sql, the query of each relation DuckDB holds no key for
+// (References). go-sql renders SQLite's too, which no store of skein's
+// creates, so it is left out. A column, a type, a key, an index or a CHECK
 // list that changes is a diff of these files in review.
 func Goldens() (map[string]string, error) {
-	out := map[string]string{"references.sql": renderReferences(record.Tables())}
-	for name, d := range map[string]Dialect{"sqlite.sql": SQLite, "postgres.sql": Postgres, "duckdb.sql": DuckDB} {
-		s, err := Render(d, record.Tables())
-		if err != nil {
-			return nil, fmt.Errorf("%s: %w", name, err)
-		}
-		out[name] = s
+	files, err := goddl.Goldens(Tables(record.Tables()))
+	if err != nil {
+		return nil, err
 	}
-	return out, nil
+	delete(files, "sqlite.sql")
+	return files, nil
 }
 
 // Check compares Goldens with the files of fsys, by name at its root, and
@@ -109,29 +156,21 @@ func Check(fsys fs.FS) error {
 	if err != nil {
 		return err
 	}
-	names := make([]string, 0, len(files))
-	for name := range files {
-		names = append(names, name)
-	}
-	slices.Sort(names)
-	var faults []string
-	for _, name := range names {
-		want, err := fs.ReadFile(fsys, name)
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		got, err := fs.ReadFile(fsys, name)
 		switch {
 		case err != nil:
-			faults = append(faults, fmt.Sprintf("%s: %v (task schema-ddl writes it)", name, err))
-		case files[name] != string(want):
-			faults = append(faults, name+" is stale (task schema-ddl writes it again): "+firstDiff(files[name], string(want)))
+			errs = append(errs, fmt.Errorf("ddl: golden %s: %w", name, err))
+		case files[name] != string(got):
+			errs = append(errs, fmt.Errorf("ddl: golden %s is stale: %s", name, firstDiff(files[name], string(got))))
 		}
 	}
-	if len(faults) > 0 {
-		return errors.New(strings.Join(faults, "\n"))
-	}
-	return nil
+	return errors.Join(errs...)
 }
 
-// firstDiff is the first line where rendered and golden part, numbered,
-// or how many lines each has when one is the other's start.
+// firstDiff is the first line where rendered and golden part, or how many
+// lines each has when one is the other's start.
 func firstDiff(rendered, golden string) string {
 	r, g := strings.Split(rendered, "\n"), strings.Split(golden, "\n")
 	for i := 0; i < len(r) && i < len(g); i++ {
@@ -139,5 +178,5 @@ func firstDiff(rendered, golden string) string {
 			return fmt.Sprintf("line %d: rendered %q, golden %q", i+1, r[i], g[i])
 		}
 	}
-	return fmt.Sprintf("the rendered DDL is %d lines and the golden %d", len(r), len(g))
+	return fmt.Sprintf("the rendered file is %d lines and the golden %d", len(r), len(g))
 }

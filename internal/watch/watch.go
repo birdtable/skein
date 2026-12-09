@@ -46,6 +46,14 @@ const (
 	// DiskWait is an agent whose skein job waits below the machine's disk
 	// floor: its lead is told once while it lasts.
 	DiskWait = "has a job waiting below the disk floor"
+	// ContextNear is an agent whose context stands past its context_warn
+	// share: it and its lead are told once each climb, so it writes its
+	// queue state down before compaction rather than after.
+	ContextNear = "near its context limit"
+	// RestartBound is an agent the restart bound holds: it went down by
+	// itself after each of its last starts, and no round starts it again
+	// until skein start does. Its lead is told once a hold.
+	RestartBound = "held by the restart bound"
 )
 
 // Thresholds are when a quiet agent becomes a finding.
@@ -92,6 +100,15 @@ type Agent struct {
 	JobsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
+	// ContextPast is when its context's climb passed its warning's share,
+	// zero while under it; ContextWords is its context as status says it,
+	// and WarnShare that share in percent.
+	ContextPast  time.Time
+	ContextWords string
+	WarnShare    int
+	// IdleSince is when an idle session went idle, from its record: zero
+	// where it is not idle or that was not read.
+	IdleSince time.Time
 }
 
 // A Finding is one agent needing someone, from Since.
@@ -179,7 +196,22 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return append(append(heldFinding(a, now, th), diskFinding(a)...), assessState(a, events, now, th)...)
+	return append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), assessState(a, events, now, th)...)
+}
+
+// contextFinding is the finding for an agent whose context stands past its
+// warning's share: it is told, and its lead, one note each for the climb,
+// which Since dates; a compaction ends the climb, and the next is told again.
+func contextFinding(a Agent) []Finding {
+	if a.ContextPast.IsZero() {
+		return nil
+	}
+	lead := a.Parent
+	if lead == formation.Operator {
+		lead = ""
+	}
+	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
+		Detail: fmt.Sprintf("%s, past its %d%% warning: write the queue state to the run log now, before compaction", a.ContextWords, a.WarnShare)}}
 }
 
 // heldFinding is the finding for notes waiting in a's inbox past
@@ -246,7 +278,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 		since := lastOf(mine, spec.SpoolAttention)
 		f := Finding{Agent: a.Name, Kind: kind, Lead: lead, Detail: orNote(a.Note, "the runtime did not say on what")}
 		if a.Note == dialogOpen {
-			f.Detail = dialogDetail(since)
+			f.Detail = dialogDetail(since) + kindOf(a)
 		}
 		switch {
 		case since != nil:
@@ -398,6 +430,15 @@ func dialogDetail(attn *spec.SpoolEvent) string {
 	return "the runtime says a dialog is open; the hook's type is unread"
 }
 
+// kindOf is the agent's kind, for the lead told of a dialog: which kind of
+// agent sits at it, said to be unread where the roster gave none.
+func kindOf(a Agent) string {
+	if a.Kind == "" {
+		return "; its kind is unread"
+	}
+	return "; its kind is " + a.Kind
+}
+
 func orNote(s, def string) string {
 	if s != "" {
 		return s
@@ -413,6 +454,27 @@ func OutsideFinding(agent, parent, reason string) Finding {
 		parent = ""
 	}
 	return Finding{Agent: agent, Kind: Outside, Lead: parent, Operator: true, Detail: reason}
+}
+
+// RestartFinding is the finding for an agent the restart bound holds, from
+// the plan's reason: told once to its lead, or to the operator where the
+// operator leads it. Since, its last start, dates the hold, so a hold after
+// another start is told again.
+func RestartFinding(agent, parent, reason string, last time.Time) Finding {
+	if parent == formation.Operator {
+		return Finding{Agent: agent, Kind: RestartBound, Since: last, Operator: true, Detail: reason}
+	}
+	return Finding{Agent: agent, Kind: RestartBound, Since: last, Lead: parent, Detail: reason}
+}
+
+// HoldFinding is the finding for an agent a plan holds and its lead is told
+// of once: the restart bound's, dated by its last start since, or, with no
+// since, a start refused over a process outside skein.
+func HoldFinding(agent, parent, reason string, since *time.Time) Finding {
+	if since == nil {
+		return OutsideFinding(agent, parent, reason)
+	}
+	return RestartFinding(agent, parent, reason, *since)
 }
 
 // HostFinding is the finding for a fault of the machine itself, from

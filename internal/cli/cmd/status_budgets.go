@@ -2,6 +2,7 @@ package cmd
 
 import (
 	"context"
+	"slices"
 
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/app/usage"
@@ -47,9 +48,7 @@ func printWarnings(r StatusReport) {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	if r.Roster != "" {
-		printEach(con.Attn, "", []string{r.Roster})
-	}
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 

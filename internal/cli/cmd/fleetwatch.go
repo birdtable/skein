@@ -45,7 +45,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	lag := ""
 	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
 	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
-	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl),
+	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
 		Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
@@ -84,7 +84,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			con.Log("%s", con.Note(clock.Stamp(fl.Now())+" "+why))
 			told = printPlanSince(p, told)
 			plan.Apply(ctx, p, fl.Agents, fl.World.Observed, hosted(Engine.Host, fl, fl.deps(nil))) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
-			endRound(release, fl, nudged)
+			endRound(ctx, release, fl, nudged)
 			// Stalls and waits, told to the lead and the operator:
 			// the watch is the one caller of WatchRound.
 			// It reads the status the plan was read from, not the fleet again.
@@ -109,7 +109,7 @@ func printQueued(a plan.Action, told func(string) bool) {
 		return
 	}
 	if line := fmt.Sprintf("queued %d %s %s%s%s", a.Position, a.Agent, a.Reason, a.Asked(), where(a)); told(line) {
-		con.Info("%s%s%s%s%s", con.Column(con.Attn("queued "+ordinal(a.Position)), 13), con.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
+		con.Info("%s%s%s%s%s", con.Column(con.Attn(a.QueuedAt()), 13), con.Column(a.Agent, 20), a.Reason, a.Asked(), where(a))
 	}
 }
 

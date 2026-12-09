@@ -59,7 +59,7 @@ func ownAcme(t *testing.T, addr, file string) int {
 		return (&net.Dialer{}).DialContext(ctx, "unix", addr)
 	}
 	client := &http.Client{Transport: &http.Transport{DialContext: dial}, Timeout: 10 * time.Second}
-	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.ContractVersion, "acme", file)
+	body := fmt.Sprintf(`{"contract":%d,"name":%q,"file":%q}`, spec.DoorVersion, "acme", file)
 	req, err := http.NewRequestWithContext(t.Context(), http.MethodPost, "http://engine"+door.OwnPath, strings.NewReader(body))
 	if err != nil {
 		t.Fatal(err)

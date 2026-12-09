@@ -21,7 +21,7 @@ var _ spec.EngineCommands = Client{}
 // id it was given: spec.ErrEngineNoWorker where the engine has none to
 // hand it to, or does not serve the call.
 func (c Client) Apply(ctx context.Context, m spec.EngineCommand) (spec.EngineQueued, error) {
-	m.Contract = spec.ContractVersion
+	m.Contract = spec.DoorVersion
 	body, err := json.Marshal(m)
 	if err != nil {
 		return spec.EngineQueued{}, err
@@ -59,7 +59,7 @@ func (c Client) Pending(ctx context.Context, fleet string, wait time.Duration) (
 
 // Done says what the worker did with its Command, a.ID.
 func (c Client) Done(ctx context.Context, a spec.EngineApplied) error {
-	a.Contract = spec.ContractVersion
+	a.Contract = spec.DoorVersion
 	body, err := json.Marshal(a)
 	if err != nil {
 		return err
