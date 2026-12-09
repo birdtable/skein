@@ -169,7 +169,7 @@ func TestTheWatchDoesNotWakeItselfWithItsOwnLine(t *testing.T) {
 	})
 }
 
-// A line that lands after the watch is wired and before the trigger's
+// A line that lands after the ledger trigger is made and before its
 // goroutine first reads the ledger is still a change: the baseline is the
 // ledger as it stood when the trigger was made, so a stand-down that lands
 // while a loaded machine is slow to start the poll runs its round, and not
