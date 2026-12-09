@@ -49,7 +49,7 @@ func osfiles(root string, list func(goos string) ([]byte, error), exemptions str
 		}
 		for line := range strings.Lines(string(got[i].out)) {
 			dir, files, _ := strings.Cut(strings.TrimSpace(line), "|")
-			for _, f := range strings.Fields(files) {
+			for f := range strings.FieldsSeq(files) {
 				p := filepath.ToSlash(filepath.Join(dir, f))
 				left[p] = append(left[p], goos)
 			}
@@ -80,7 +80,7 @@ var pathRow = regexp.MustCompile(`(?m)^\s+path:\s*(\S+)\s*$`)
 
 // exemptedPaths are the paths the rows of file name.
 func exemptedPaths(name string) ([]string, error) {
-	b, err := os.ReadFile(name)
+	b, err := os.ReadFile(name) //nolint:gosec // the exemptions file the gate names, as every gate helper reads its files
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func relTo(root, p string) string {
 // goListFor runs go list over the module for one system, cgo off, as lintdirs' goList does
 // (gate/runs.txt): the environment the gate was run in, with the system set.
 func goListFor(goos string) ([]byte, error) {
-	cmd := exec.CommandContext(context.Background(), "go", "list", "-e", "-f", osfilesFormat, "./...") //nolint:gosec,forbidigo // the Go tool, as lintdirs starts it (gate/runs.txt)
+	cmd := exec.CommandContext(context.Background(), "go", "list", "-e", "-f", osfilesFormat, "./...") //nolint:forbidigo // the Go tool, as lintdirs starts it (gate/runs.txt)
 	cmd.Env = append(cmd.Environ(), "GOOS="+goos, "GOARCH=amd64", "CGO_ENABLED=0")
 	return cmd.Output()
 }
