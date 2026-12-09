@@ -76,7 +76,6 @@ HOST-8	HOST-6	reads	in process	direct	HOST-8	HOST-6	-	-	yes
 HOST-8	HOST-11	asks	in process	direct	HOST-8	HOST-11	-	-	yes
 HOST-9	HOST-7	is told by	in process	direct	HOST-7	HOST-9	-	-	yes
 HOST-9	HOST-11	reads	in process	direct	HOST-9	HOST-11	-	-	yes
-HOST-9	ORCH-7	reads	in process	direct	HOST-9	ORCH-7	-	-	yes
 HOST-9	HOST-6	reads	in process	-	HOST-9	-	-	-	yes
 HOST-12	WEB-1	is told by	loopback HTTP	contract	-	-	-	-	yes
 HOST-12	ORCH-7	asks	in process	-	HOST-12	-	-	-	yes
