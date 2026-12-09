@@ -423,7 +423,7 @@ tasks:
     vars: *tools
     cmds: [{task: member, vars: {ID: armed, CMD: '{{.HATCH}} hook armed'}}]
   names:
-    desc: The pushed commits' messages against R7's words (hatch names, #3571)
+    desc: The pushed commits' messages against R7's words (hatch names)
     vars: *tools
     cmds:
       - task: member
@@ -454,7 +454,7 @@ tasks:
             rows=$(git grep -l -F PR_LINK HEAD -- 'docs/register/*.md' ':!docs/register/README.md' || true);
             [ -z "$rows" ] || { echo "register-placeholder: these rows still hold PR_LINK; put the pull request's link in its place before it lands on main:"; echo "$rows"; false; }
   golden-ticket:
-    desc: A command parity golden that changed names its ticket in the change file (#3393)
+    desc: A command parity golden that changed names its ticket in the change file
     vars: *select
     cmds: [{task: member, vars: {ID: golden-ticket, CMD: '{{.GATE}} golden-ticket .changes {{splitLines .CHANGED | join " "}}'}}]
   tempdirs:
@@ -465,7 +465,7 @@ tasks:
     desc: No Go file is built on some systems and not on others (a package of one system alone too) without its row in gate/exemptions.yaml (arch.ports.24, a static go list, no test)
     cmds: [{task: member, vars: {ID: os-files, CMD: '{{.GATE}} osfiles gate/exemptions.yaml darwin linux freebsd windows'}}]
   budget-rise:
-    desc: A limit in gate/budgets.yaml that rose carries its reason in the change file (#3088)
+    desc: A limit in gate/budgets.yaml that rose carries its reason in the change file
     vars:
       BASE_BUDGETS: '{{.OUT}}/base-budgets.yaml'
     cmds:
@@ -537,7 +537,7 @@ tasks:
             {{.HATCH}} tests --timeout {{.TEST_TIMEOUT}} --red-when failed,none-ran --green-word ok --red-word FAIL -count=1 -timeout {{.TEST_TIMEOUT}}
             -run '^(TestEveryOSFileHasAnExemptionRowAndEveryRowAFile|TestTheOSCodeCheckSeesEachKindRed|TestAPlantedOSFileWithNoRowIsRed|TestTheOSCodeRowsOnlyFall)$' ./internal/tooling/repo
   vet-cross:
-    desc: Build and vet for every system skein ships or keeps building (#2740)
+    desc: Build and vet for every system skein ships or keeps building
     vars:
       # Beside a Linux proof (a proven release, proof-mac) only the systems no proof builds: the
       # box's tests and lint build and vet linux, and the Mac's own tiers darwin.
@@ -683,7 +683,7 @@ tasks:
   # tree's read (main's go tier run first, in a tree of its own, where none are stored), and the
   # tree judged by gate compare, not by go test's exit: a test red here and not on main is its own.
   go-proof:
-    desc: go test over every package for a Linux proof, its results kept and judged against main's tree's by gate compare (#3839)
+    desc: go test over every package for a Linux proof, its results kept and judged against main's tree's by gate compare
     vars:
       RESULTS: '{{default (print .HOME "/.local/state/skein/gate") .GATE_RESULTS}}'
     cmds:
@@ -702,7 +702,7 @@ tasks:
     desc: go test over every package at the proof's timeout, a flake gate/flakes.yaml names retried once alone (gate go)
     cmds: [{task: member, vars: {ID: go-all, CMD: '{{.G}} go --results {{shellQuote .PROOF_OUT}} --tree "$(git rev-parse "HEAD^{tree}")" -count=1 -timeout {{.PROOF_TIMEOUT}} ./...'}}]
   race3:
-    desc: The race detector on the three packages that panic under it on the Linux box, for the Mac's proof (#3838)
+    desc: The race detector on the three packages that panic under it on the Linux box, for the Mac's proof
     vars: *tools
     cmds:
       - task: member
@@ -851,7 +851,7 @@ tasks:
           ID: parity
           REACH: '{{.REACH}}'
           CMD: >-
-            {{if .PARITY_DONE}}echo "parity: the release ran it first, alone (#3842)"{{else}}{{.GATE}} browsers chromium webkit && cd e2e &&
+            {{if .PARITY_DONE}}echo "parity: the release ran it first, alone"{{else}}{{.GATE}} browsers chromium webkit && cd e2e &&
             {{.HEAVYJOB}}node lib/view-run.mjs parity/run.mjs{{end}}
   parity-stamp-write:
     desc: Write the parity stamp after a full pass of COMPARISONS (e2e/parity/run.mjs runs it)
@@ -895,7 +895,7 @@ tasks:
     status: ['{{.HATCH}} tools check --platform {{OS}}/{{ARCH}} goreleaser']
     cmds: ['{{.HATCH}} tools fetch --platform {{OS}}/{{ARCH}} goreleaser']
   smoke-install:
-    desc: The release archive, built as a snapshot, unpacked and run in a home of its own, its page served (Part of #3464, B-719)
+    desc: The release archive, built as a snapshot, unpacked and run in a home of its own, its page served
     deps: [goreleaser-bin, build]
     vars: *tools
     cmds:
@@ -921,7 +921,7 @@ tasks:
   # The head check: it runs the tiers a branch push leaves out, each past a red: lint over the whole
   # tree (red as the lint member is), tooling/repo, and the head's packages plain and under race.
   head-check:
-    desc: 'A ready head on the newest main: lint over the tree, tooling/repo, its packages plain and under race (#3836); AGENT and PR name its line'
+    desc: 'A ready head on the newest main: lint over the tree, tooling/repo, its packages plain and under race; AGENT and PR name its line'
     preconditions:
       - sh: '[ -n "{{.AGENT}}" ] && [ -n "{{.PR}}" ]'
         msg: 'the head check names its line: AGENT=<seat> PR=<#n> go tool -modfile=tools/task.mod task head-check'
@@ -956,7 +956,7 @@ tasks:
   # red, and exits 1 if it names one. A fetch that fails refuses, and a day with no log is an empty
   # one. Not a member: it judges no time, and writes nothing.
   freeze-check:
-    desc: "A drain's heads without a green head check line at their commit (#3836); HEADS and RUNS name them and the run logs"
+    desc: "A drain's heads without a green head check line at their commit; HEADS and RUNS name them and the run logs"
     deps: [gate-bin]
     preconditions:
       - sh: '[ -n "{{.HEADS}}" ] && [ -n "{{.RUNS}}" ]'
@@ -1131,7 +1131,7 @@ tasks:
               exit 1 ;;
             batch)
               {{.CHANGIE}} batch "$v" $keep && {{.CHANGIE}} merge && $clear
-              say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead (#3841)"
+              say "batched $v into .changes/$v.md and CHANGELOG.md from the change files. Read it, write its opening in plain words if it needs one, commit it, and run task release VERSION=$v again. A batch committed on main is a tree no drain proved: batch on the release's last drain instead"
               exit 1 ;;
             none) say "no change file under .changes/unreleased for $v: write one in plain words (changie new), commit it, and run task release VERSION=$v again"; exit 1 ;;
             *) exit 1 ;;
@@ -1225,7 +1225,7 @@ tasks:
     desc: Write the golden files again, the view contract's and the commands' (goldens-check compares them)
     cmds: ['SKEIN_GOLDEN=write go test -count=1 -run Golden ./internal/app/query/shape/ ./internal/view/ ./internal/cli/cmd/', {task: schema-ddl}]
   schema-ddl:
-    desc: Write the record schema's DDL again, each dialect, into schema/ddl/testdata (goldens-check fails on a stale one, #1572)
+    desc: Write the record schema's DDL again, each dialect, into schema/ddl/testdata (goldens-check fails on a stale one)
     cmds: [go run ./schema/ddl/cmd/ddl]
   screens:
     desc: Draw docs/images again, the commands' pictures and the view's from its page (needs build)

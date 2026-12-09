@@ -35,8 +35,8 @@ func renderCalls(rows []usesRow) (forbid, spared string, faults []string) {
 			continue
 		}
 		c := r.field
-		if c["pick"] == "" || c["forbid"] == "" || c["why"] == "" || c["instead"] == "" || c["owner"] == "" || c["owner_why"] == "" || !regexp.MustCompile(`^#\d+$`).MatchString(c["ticket"]) {
-			faults = append(faults, fmt.Sprintf("calls row %q is not whole: pick, forbid, why, instead, owner, owner_why and a ticket #N", c["pick"]))
+		if c["pick"] == "" || c["forbid"] == "" || c["why"] == "" || c["instead"] == "" || c["owner"] == "" || c["owner_why"] == "" || c["ticket"] == "" {
+			faults = append(faults, fmt.Sprintf("calls row %q is not whole: pick, forbid, why, instead, owner, owner_why and a ticket", c["pick"]))
 			continue
 		}
 		for _, re := range []string{c["forbid"], c["owner"]} {
@@ -50,8 +50,8 @@ func renderCalls(rows []usesRow) (forbid, spared string, faults []string) {
 		byTicket, tickets := map[string][]string{}, []string{}
 		for e := range strings.FieldsSeq(c["spared"]) {
 			p, tk := sparedEntry(e, c["ticket"])
-			if !regexp.MustCompile(`^#\d+$`).MatchString(tk) {
-				faults = append(faults, fmt.Sprintf("calls row %s: spared %s names no ticket #N", c["pick"], e))
+			if tk == "" {
+				faults = append(faults, fmt.Sprintf("calls row %s: spared %s names no ticket", c["pick"], e))
 				continue
 			}
 			if byTicket[tk] == nil {
@@ -143,7 +143,7 @@ func TestTheSharedCallsAreRenderedFromTheRegister(t *testing.T) {
 
 	// Planted: a calls row no rendered row holds, a row with no ticket, and a spared file that
 	// no longer calls.
-	plant := usesRow{section: "calls", field: map[string]string{"pick": "planted", "forbid": `^os\.Planted$`, "why": "w", "instead": "i", "owner": `_test\.go$`, "owner_why": "o", "spared": "internal/plant/gone.go", "ticket": "#1"}}
+	plant := usesRow{section: "calls", field: map[string]string{"pick": "planted", "forbid": `^os\.Planted$`, "why": "w", "instead": "i", "owner": `_test\.go$`, "owner_why": "o", "spared": "internal/plant/gone.go", "ticket": "wave-0"}}
 	if f, _, _ := renderCalls(append(slices.Clone(rows), plant)); f == forbid || !strings.Contains(f, `^os\.Planted$`) {
 		t.Error("a planted calls row changed nothing in the render")
 	}
@@ -152,9 +152,9 @@ func TestTheSharedCallsAreRenderedFromTheRegister(t *testing.T) {
 		t.Error("a calls row with no ticket was rendered")
 	}
 	badEntry := usesRow{section: "calls", field: maps.Clone(plant.field)}
-	badEntry.field["spared"] = "internal/plant/x.go=3458"
+	badEntry.field["spared"] = "internal/plant/x.go="
 	if _, _, f := renderCalls([]usesRow{badEntry}); len(f) == 0 {
-		t.Error("a spared file with a ticket that is not #N was rendered")
+		t.Error("a spared file with a ticket that names none was rendered")
 	}
 	if f := sparedFaults([]usesRow{plant}, tree); len(f) != 1 {
 		t.Errorf("a spared file that is gone was let through: %v", f)
