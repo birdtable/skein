@@ -8,8 +8,9 @@ you reach the page.
 ## Install in the distro
 
 Open the distro's shell, not PowerShell, and follow the README's
-[Installation](../README.md#installation) with the Linux archive: `ARCH=linux_amd64`, or
-`linux_arm64` on an Arm machine. Put `skein` in `~/.local/bin` and check it:
+[Installation](../README.md#installation) with the Linux archive, `linux_amd64` in place of
+`darwin_arm64`, or `linux_arm64` on an Arm machine. Put `skein` and `skein-engine` in
+`~/.local/bin` and check it:
 
 ```bash
 skein version
@@ -37,9 +38,10 @@ Nothing is refused: doctor warns, and a start goes ahead.
 
 ## Turn systemd on
 
-The Engine runs as a user unit, which needs systemd, and WSL has it off until you ask.
-`skein doctor` says `systemd is off: the Engine's user unit cannot be installed` until you
-add this to `/etc/wsl.conf`, a file only root may edit:
+The Engine, `skein-engine`, runs as a systemd user unit, which `skein up --apply --watch`
+installs, and WSL has systemd off until you ask. `skein doctor` says `systemd is off: the
+Engine's user unit cannot be installed` until you add this to `/etc/wsl.conf`, a file only
+root may edit:
 
 ```ini
 [boot]
@@ -47,6 +49,11 @@ systemd=true
 ```
 
 Then run `wsl.exe --shutdown` in Windows and open the distro's shell again.
+
+Without systemd there is no login service to run the Engine, so run it by hand: start
+`skein-engine` in a shell of its own, such as a tmux window, where it runs until Ctrl+C.
+`skein up --apply --watch` hands it the fleet, and with no systemd says to run the Engine in
+a terminal. Start it again each time the distro starts.
 
 ## Reach the page from Windows
 

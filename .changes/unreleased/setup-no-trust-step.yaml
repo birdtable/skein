@@ -1,0 +1,3 @@
+body: |-
+  - `skein setup` no longer tells you to open Claude in each clone and accept its trust dialog, since a start marks the folders it starts in trusted itself. The step is printed only when `skein.toml` sets `trust_folders = false`.
+time: 2026-12-09T05:50:00.000000+00:00
