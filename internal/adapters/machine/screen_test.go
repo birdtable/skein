@@ -30,7 +30,7 @@ func fakeRun(out map[string]string) run {
 	}
 }
 
-// #3592: the screen reads as the OS prints it: locked or not from the
+// The screen reads as the OS prints it: locked or not from the
 // console users, the idle time from the HID system in nanoseconds, and the
 // app in front only when asked. Output that does not read, or a program that
 // fails, is unread with why, never unlocked or idle (R5).

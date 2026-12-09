@@ -17,7 +17,7 @@ import (
 // nothing without one.
 const MaxTimeout = time.Minute
 
-// Runner is hookrunner.Runner (#1838) over go-proc: the guard's port, with
+// Runner is hookrunner.Runner over go-proc: the guard's port, with
 // the hook's first word as an absolute path, run in Dir with the event's
 // payload on its stdin. Its deadline is the context's.
 type Runner struct {

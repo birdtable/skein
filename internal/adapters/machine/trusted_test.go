@@ -47,7 +47,7 @@ func groupOf(t *testing.T, p string) uint32 {
 	return gid
 }
 
-// #3548: a roster in a folder another account can write is refused with
+// A roster in a folder another account can write is refused with
 // what was seen and the command that fixes it, and nothing of it is read.
 //
 // What it costs when this fails: another account on the machine drops its
@@ -72,7 +72,7 @@ func TestATrustedReadRefusesAFolderOthersCanWrite(t *testing.T) {
 	}
 }
 
-// #3548: a 0664 roster in a 0775 folder passes where its group is this
+// A 0664 roster in a 0775 folder passes where its group is this
 // account's alone, and the same modes with a group not admitted are refused.
 //
 // What it costs when this fails: every roster in a git checkout on a host
@@ -99,7 +99,7 @@ func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
 	}
 }
 
-// #3548: the account's group is read with a deadline, so systemd's userdb
+// The account's group is read with a deadline, so systemd's userdb
 // may answer for it, and its gid is admitted; an error, a timeout or a
 // group not its alone admits none.
 //
@@ -131,12 +131,12 @@ func TestTheAccountsGroupIsReadWithADeadline(t *testing.T) {
 // noHome is a home that does not read.
 func noHome() (string, error) { return "", errors.New("no home") }
 
-// #3548: inside a user namespace that maps no root, root's folders read as
+// Inside a user namespace that maps no root, root's folders read as
 // the kernel's overflow account, and trust takes it as root's only on / and
 // the folders strictly between / and the folder OverflowAbove names. skein
 // names the account's home, cleaned, and nothing where the home does not
 // read as an absolute folder. Which names the overflow account passes on,
-// the seven cases of #3548's narrowing, is go-files' trust's, held by its
+// the seven cases of the narrowing, is go-files' trust's, held by its
 // own table over its /proc seam (trust's overflowabove_test.go); go-files
 // exports no seam over those reads, so this test holds what skein hands it.
 //
@@ -170,7 +170,7 @@ func TestTrustingNamesTheAccountsHomeAsOverflowAbove(t *testing.T) {
 	}
 }
 
-// #3548: a read under the Who trusting hands trust, its home spelled with a
+// A read under the Who trusting hands trust, its home spelled with a
 // trailing separator, still passes for a file this account owns: trust
 // refuses every name with an OverflowAbove that is not clean, so a home
 // cleaned too late would stop every roster read.
@@ -188,7 +188,7 @@ func TestATrustedReadPassesUnderTheHomeTrustingNames(t *testing.T) {
 	}
 }
 
-// #3548: a machine.toml that is a link to a file this account owns, as a
+// A machine.toml that is a link to a file this account owns, as a
 // dotfile manager makes, is read, and a missing one is fs.ErrNotExist.
 //
 // What it costs when this fails: a dotfile-managed machine.toml stops
@@ -210,7 +210,7 @@ func TestATrustedReadFollowsALinkTheAccountOwns(t *testing.T) {
 	}
 }
 
-// #3548: a link swapped in at the answered name after the judgement is
+// A link swapped in at the answered name after the judgement is
 // refused by the read, and the file it names is not read.
 //
 // What it costs when this fails: the walk passes a plain file, a link to
@@ -228,7 +228,7 @@ func TestATrustedReadRefusesALinkSwappedInAfterTheJudgement(t *testing.T) {
 	}
 }
 
-// #3547 (A-35): a config file that is a pipe is refused at once, never
+// A config file that is a pipe is refused at once, never
 // waited on, and one past the cap is refused whole.
 //
 // What it costs when this fails: a pipe where skein.toml stands stops every

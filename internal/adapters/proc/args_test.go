@@ -59,7 +59,7 @@ func TestALeftOutProcessReadsUnknownNeverNotRunning(t *testing.T) {
 	}
 }
 
-// #3461: an npm install of claude runs as node with the package's cli.js in
+// An npm install of claude runs as node with the package's cli.js in
 // its arguments, by the shim or by hand: that line counts, from cli.js on, so
 // the runtime reads its flags; a plain node does not.
 //

@@ -1,6 +1,6 @@
 package machine
 
-// The disk guard's reading (#3475): the free space of the volume a folder
+// The disk guard's reading: the free space of the volume a folder
 // is on, through go-files' appdirs.Free, never a program (R8).
 
 import (

@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #4694: a clone that pins hatch in tools/hatch.mod is armed and read by
+// A clone that pins hatch in tools/hatch.mod is armed and read by
 // that hatch, through go tool in the clone, never the machine's; a clone
 // that pins none keeps hatch on PATH.
 //

@@ -11,7 +11,7 @@ import (
 )
 
 // metricsFixture is a period's rows and, beside them, the totals the rows give by hand: the oracle,
-// since no usage command's total is on main to compare with (hub waiver, 6 Dec, #1722).
+// since no usage command's total is on main to compare with.
 func metricsFixture() ([]Call, []Cost, map[string]int64, int64) {
 	calls := []Call{
 		{ID: "m1", Model: "claude-sonnet-5-5", DurationMs: new(int64(1500)), TokensIn: new(int64(100)), TokensOut: new(int64(40)), CacheRead: new(int64(900)), CacheWrite: new(int64(60))},

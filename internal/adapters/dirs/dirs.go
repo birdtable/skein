@@ -1,4 +1,4 @@
-// Package dirs fills paths.Dirs from go-files appdirs (#3455): skein's
+// Package dirs fills paths.Dirs from go-files appdirs: skein's
 // config, state, cache, run and data folders, in the XDG layout on Linux and
 // macOS, as skein has always kept them, and under LOCALAPPDATA on Windows.
 // It reads nothing of the process: the entry, cmd/skein, hands it the
@@ -21,7 +21,7 @@ import (
 // is not one is refused: appdirs names no folder under it. Run is "" where
 // XDG_RUNTIME_DIR is unset, and the other folders are given. RealHome is
 // the home by its real path, links followed, so Tilde knows a path under the
-// folder a linked home points at (#3519); "" where the home can't be
+// folder a linked home points at; "" where the home can't be
 // resolved, which is no error: Tilde then reads the home as written.
 func Read(goos, home string, getenv func(string) string) (paths.Dirs, error) {
 	f, err := appdirs.For(goos, names.Tool, home, getenv, appdirs.XDG)

@@ -1,7 +1,7 @@
 package machine
 
-// The machine's one file-lock primitive (resolution c014, #1104): go-files'
-// lock (#3451), the kernel's lock on an opened file (flock(2) on Unix,
+// The machine's one file-lock primitive: go-files'
+// lock, the kernel's lock on an opened file (flock(2) on Unix,
 // LockFileEx on Windows), held for its holder's life. internal/jobs and the
 // watch take theirs this way today, each with its own calls; they move to
 // this in their own tickets.

@@ -1,4 +1,4 @@
-// Package daylog is a day log (#3527): a file that starts anew at local
+// Package daylog is a day log: a file that starts anew at local
 // midnight and keeps a count of days, written through timberjack, this
 // package being its one importer in skein. The watch's keeps seven:
 // cmd/skein hands Streams to the Engine's worker, which takes it with

@@ -1,10 +1,9 @@
 package proc
 
-// The command lines of one program (#3594, #3595), for the runtime that
+// The command lines of one program, for the runtime that
 // names it (R8), which reads its own flags from them and drops the rest.
 // They are never shown or logged: arguments are where secrets travel, and
-// ReadTable never reads them. go-proc's Cmdlines reads them on every system
-// (A-32), so nothing here is decided by the system's name.
+// ReadTable never reads them. go-proc's Cmdlines reads them on every system, so nothing here is decided by the system's name.
 
 import (
 	"context"
@@ -75,7 +74,7 @@ func argsOf(lines []gp.Cmdline, err error, program string) ([]spec.ProcArgs, err
 }
 
 // entries are the npm entry scripts of program, by its name: the script
-// node runs, through the npm shim or by hand, for an npm install (#3461). A
+// node runs, through the npm shim or by hand, for an npm install. A
 // launch check that missed those would let two processes open one
 // transcript (R4).
 func entries(program string) []string {
