@@ -1,8 +1,8 @@
 # The full parity passed with 0 differences. Written by gate parity-stamp; do not edit.
-5e4dcea32387db8e023d7b3c46e19e6fe910686e3bbbaef9add449c66f67feaf  site/test/reference/view.html
+3050f236b9f5bbd95c8cfbd12b571d29aa0cf44be879c4aace5ccdece270990d  site/test/reference/view.html
 1a3c5c5aecc8c4838907d6f6ce81a2acbcc038e92286504dc6b13c59cda7f3e8  site/test/reference/harness.html
-15a38cc6726a49152b0e93622983f2a61076ce2c9f7b3984fcc38a267d5eee19  site/src/styles/palette.css
+2885d53c1ba9580181437e198b1d7149fbc44fb51d0e9d1b05db561cf30bf324  site/src/styles/palette.css
 457e1e19fe376a7be0bdcf5b7eb09c33093f9b7c859ad76aa79353dcab8cccbc  e2e/parity/matrix.json
 page f4eca93aed400a1c84ec259075f6d9d96b0fa777deaae60011c436a376ca28e5
 comparisons 1724
-commit 98c90dd
+commit ddddc75
