@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - A stand-down, close or park that skein makes on its own, such as asking an idle agent to stand down or closing the pane of a session that has ended, is logged as by skein in the ledger, not by the operator. A person's own stop or park still names the person.
+time: 2026-12-09T04:45:00.000000+00:00

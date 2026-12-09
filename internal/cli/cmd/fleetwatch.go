@@ -21,7 +21,7 @@ import (
 // each trigger, until ctx ends. The Engine runs one worker for a fleet, and
 // ends them all when skein is replaced, to run them again from the new one.
 func watchFleet(ctx context.Context, fl *crew) int {
-	fl.Watching, fl.By = true, plan.BySkein
+	fl.AsRound()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	// --log's day log: the Engine runs one worker for a fleet, so its file
 	// has one writer (#3527)
@@ -29,7 +29,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	// The roster is a trigger too: a cap raised in the file starts what it
 	// queued, with nothing else happening.
 	triggers := []plan.Trigger{plan.RunsChanged(statusPoll, book), plan.Changed(statusPoll, fl.Roster.Path())}
-	if m := fl.Tree.Machine.Memory; m != nil && m.Available != "" {
+	if m := machineOf(fl.Tree.Machine).Memory; m != nil && m.Available != "" {
 		if floor, err := machine.ParseSize(m.Available); err == nil {
 			triggers = append(triggers, plan.Freed(10*time.Second, machineInfo, fl.Dirs.State, floor))
 		}
@@ -41,7 +41,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 	// its CI runs' reads (#4209), the held notes each agent was nudged for, and what its rounds could not tell
 	ci, nudged, untold := newCIWatch(), map[string]int{}, &loop.Untold{}
 	w := &plan.Watcher{Triggers: triggers, Gap: watchGap, Rounds: rowsAfter(ctx, &fl), Every: func() time.Duration { return fl.Roster.SweepEvery() },
-		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, fl.Tree.Machine.Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
+		Watchdog: plan.Watchdog(fl.Dirs.State, fl.Roster.Project, machineOf(fl.Tree.Machine).Engine.Rounds()), Round: func(ctx context.Context, why string) (plan.Plan, error) {
 			// the roster clone fast-forwarded, the world read and the
 			// plan made before the turn, and again in it only when a
 			// Command applied something meanwhile
@@ -86,7 +86,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
 			markDrift(fl.Roster, &st)
-			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(fl.Tree.Machine.NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
+			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
 			untold.Say(err, ui.Warn, con.Info)
 			return p, nil
 		}}

@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-proc/proc"
+
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	kspec "github.com/birdtable/skein/internal/kernel/spec"
@@ -48,26 +50,42 @@ func TestStalledHolder(t *testing.T) {
 	}
 }
 
-// A tree's sample is the CPU time of what runs below skein job, not of skein
-// job itself, whose sampling uses CPU; a process whose CPU time is unread, or
-// a root not in the table, makes the sample unread.
-func TestATreeSampleLeavesOutItsRoot(t *testing.T) {
+// A tree's sample is its CPU time and its live processes, as go-proc's
+// Usage reads them; a tree with a process whose CPU time is refused, with no
+// process listed while it lives, or gone, is unread and never stalled.
+//
+// What it costs when this fails: a run whose sudo step's CPU time macOS
+// refuses reads as using none, and its lead is told it stalled while it
+// works.
+func TestATreeWithUnreadCPUNeverReadsStalled(t *testing.T) {
 	t.Parallel()
-	tb := kspec.ProcTable{
-		10: {PID: 10, Used: time.Hour, UsedRead: true},
-		11: {PID: 11, PPID: 10, Used: 2 * time.Second, UsedRead: true},
-		12: {PID: 12, PPID: 11, Used: 3 * time.Second, UsedRead: true},
-		20: {PID: 20, PPID: 1, Used: time.Minute, UsedRead: true},
-	}
-	if s, ok := treeSample(tb, 10); !ok || s != (sample{used: 5 * time.Second, n: 2}) {
+	if s, ok := treeSample(proc.TreeUsage{CPU: 5 * time.Second, Live: 2}, nil); !ok || s != (sample{used: 5 * time.Second, n: 2}) {
 		t.Errorf("got %+v %v", s, ok)
 	}
-	if _, ok := treeSample(tb, 99); ok {
-		t.Error("a root not in the table was read")
+	for name, c := range map[string]struct {
+		u   proc.TreeUsage
+		err error
+	}{
+		"a process's CPU time refused": {proc.TreeUsage{CPU: 5 * time.Second, Live: 2, Unread: 1}, nil},
+		"every process hidden":         {proc.TreeUsage{}, nil},
+		"the tree gone":                {proc.TreeUsage{}, proc.ErrStale},
+		"no tree recorded":             {proc.TreeUsage{}, errNoTree},
+	} {
+		if _, ok := treeSample(c.u, c.err); ok {
+			t.Errorf("%s was read", name)
+		}
 	}
-	tb[12] = kspec.Proc{PID: 12, PPID: 11}
-	if _, ok := treeSample(tb, 10); ok {
-		t.Error("a process whose CPU time is unread was read as 0")
+	// a quiet tree whose every read leaves one process unread never stalls:
+	// its progress stays cleared, and Stalled reads a cleared one as unread
+	var p progress
+	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
+	var at time.Time
+	for m := range 120 {
+		s, ok := treeSample(proc.TreeUsage{CPU: time.Second, Live: 2, Unread: 1}, nil)
+		at = p.next(s, ok, t0.Add(time.Duration(m)*time.Minute), at)
+	}
+	if _, stalled := Stalled(Holder{Slot: 0, Since: t0, Progress: at}, t0.Add(2*time.Hour), 30*time.Minute); stalled {
+		t.Errorf("a tree with unread CPU reads stalled, progress %s", at)
 	}
 }
 
@@ -101,7 +119,8 @@ func TestProgressMovesOnlyWhenTheTreeUsesCPU(t *testing.T) {
 }
 
 // A held run writes its progress into its slot, where every reader of the
-// slots sees it, and an unread table clears it there.
+// slots sees it, from the tree the slot records, and an unread tree clears
+// it there.
 //
 // What it costs when this fails: the stall is judged in skein job's own
 // memory, and status, the stall and wait round and other agents never see it.
@@ -114,26 +133,32 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 	}
 	defer h.Release()
 	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
-	table := kspec.ProcTable{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}}
-	// each sample takes its table and its time from steps, on the sampler's
-	// own goroutine, so the test shares no variable with it; a nil table, or
-	// steps closed, is a table that can't be read
+	if err := h.RecordTree("4242"); err != nil {
+		t.Fatal(err)
+	}
+	usage := &proc.TreeUsage{CPU: time.Second, Live: 1}
+	// each sample takes its usage and its time from steps, on the sampler's
+	// own goroutine, so the test shares no variable with it; a nil usage, or
+	// steps closed, is a tree that can't be read
 	type step struct {
-		table kspec.ProcTable
+		usage *proc.TreeUsage
 		at    time.Time
 	}
 	steps := make(chan step)
 	var at time.Time
-	read := func() (kspec.ProcTable, error) {
+	read := func(tree string) (proc.TreeUsage, error) {
 		s, ok := <-steps
-		if !ok || s.table == nil {
-			return nil, errors.New("the table is not there")
+		if tree != "4242" {
+			return proc.TreeUsage{}, errors.New("sampled tree " + tree)
+		}
+		if !ok || s.usage == nil {
+			return proc.TreeUsage{}, proc.ErrStale
 		}
 		at = s.at
-		return s.table, nil
+		return *s.usage, nil
 	}
 	tick := make(chan time.Time)
-	stop := h.watch(10, read, func() time.Time { return at }, tick)
+	stop := h.watch(read, func() time.Time { return at }, tick)
 	progressIs := func(want time.Time) {
 		t.Helper()
 		st, err := Read(dir, 1)
@@ -146,9 +171,9 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 	}
 	// the tick is taken only once the sample of the step is recorded
 	take := func(s step) { steps <- s; tick <- s.at }
-	take(step{table, t0})
+	take(step{usage, t0})
 	progressIs(t0)
-	take(step{table, t0.Add(time.Minute)})
+	take(step{usage, t0.Add(time.Minute)})
 	progressIs(t0)
 	take(step{nil, t0.Add(2 * time.Minute)})
 	close(steps)

@@ -26,6 +26,34 @@ type StateRules struct {
 	// Tell is the notice kinds a person is still sent in an unattended
 	// state; empty sends none, and every finding goes to its lead alone.
 	Tell []string `toml:"tell"`
+	// AskMode is what a question to a person does in an unattended state,
+	// from an agent Ask names or one with no lead: AskRecord (the default)
+	// records it and the agent goes on, AskBlock lets it wait for a person.
+	// An agent's or a kind's ask_mode wins over it.
+	AskMode string `toml:"ask_mode"`
+}
+
+// The ask modes: a question recorded while the agent goes on, or one that
+// waits for a person.
+const (
+	AskRecord = "record"
+	AskBlock  = "block"
+)
+
+// AskModes are the values ask_mode takes.
+func AskModes() []string { return []string{AskRecord, AskBlock} }
+
+// AskModeOf is the ask mode of an agent whose own or kind's ask_mode is
+// own, in a state whose ask_mode is state: own when set, else state, else
+// AskRecord.
+func AskModeOf(state, own string) string {
+	switch {
+	case own != "":
+		return own
+	case state != "":
+		return state
+	}
+	return AskRecord
 }
 
 // foldStates puts each [states.<name>] into Phases, the map the phase
@@ -38,7 +66,7 @@ func (f *Formation) foldStates() {
 			f.Phases = map[string]PhaseRules{}
 		}
 		r := f.Phases[name]
-		r.Roles, r.Repos, r.Unattended, r.Ask, r.Tell = s.Roles, s.Repos, s.Unattended, s.Ask, s.Tell
+		r.Roles, r.Repos, r.Unattended, r.Ask, r.Tell, r.AskMode = s.Roles, s.Repos, s.Unattended, s.Ask, s.Tell, s.AskMode
 		f.Phases[name] = r
 	}
 }
@@ -112,6 +140,12 @@ func (f *Formation) checkPhaseTables() []error {
 			if !slices.Contains(NoticeKinds(), k) {
 				bad(at, "states.%s tell holds %q, which is no notice kind: one of %s", name, k, strings.Join(NoticeKinds(), ", "))
 			}
+		}
+		if r.AskMode != "" && !slices.Contains(AskModes(), r.AskMode) {
+			bad(at, "states.%s ask_mode is %q: one of %s", name, r.AskMode, strings.Join(AskModes(), ", "))
+		}
+		if r.AskMode != "" && !r.Unattended {
+			bad(at, "states.%s ask_mode says what a question to a person does in an unattended state, and the state is not unattended", name)
 		}
 		if len(r.Tell) > 0 && !r.Unattended {
 			bad(at, "states.%s tell lists what a person is still sent in an unattended state, and the state is not unattended", name)

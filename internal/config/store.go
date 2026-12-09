@@ -179,7 +179,7 @@ func Diff(old, now Effective) []Change {
 
 func applies(field string) string {
 	switch field {
-	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow, keyAskMode:
 		return NextRound
 	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
@@ -268,6 +268,7 @@ func Fields(e Effective) []Field {
 		{keyLauncher, e.Launcher},
 		{keyStart, e.Start},
 		{keyInbound, e.Inbound},
+		{keyAskMode, e.AskMode},
 		{keyMessageMax, num(e.MessageMax)},
 		{keyMessageWindow, e.MessageWindow},
 		{keyMessageCeiling, num(e.MessageCeiling)},
@@ -313,8 +314,8 @@ func Unset(e Effective) []string {
 		if ok && e.Agent != "" && slices.Equal(def.levels, kOnly) && f.Name != keySummary {
 			continue // a throwaway's own: no roster agent has one
 		}
-		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict {
-			continue // unset is the project's launcher, auto, or strict: never Claude's
+		if f.Name == keyLauncher || f.Name == keyStart || f.Name == keyMCPStrict || f.Name == keyAskMode {
+			continue // unset is the project's launcher, auto, strict, or the state's ask mode: never Claude's
 		}
 		if f.Value == "" && ok {
 			out = append(out, f.Name)

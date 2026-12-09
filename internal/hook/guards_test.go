@@ -31,6 +31,8 @@ const ask = `{"session_id":"s1","hook_event_name":"PreToolUse","tool_name":"AskU
 
 // The hook hands the ask guard the roster's kind and a freshly fetched
 // phase, prints guard.Ask's refusal as the runtime's deny and records it,
+// records the question of an agent the ask list names, the hub, which goes
+// on,
 // hands it the unread roster and payload it could not read, and guards no
 // session skein did not start (R2). The decision's own rows are
 // domain/guard's TestTheAskGuardDeniesInAnUnattendedPhaseAndFailsClosed.
@@ -51,8 +53,12 @@ func TestTheHookAsksTheAskGuardWithAFreshPhase(t *testing.T) {
 		t.Errorf("%v", k)
 	}
 	hub := newFixture(t, "hub", "night")
-	if hub.run("PreToolUse", GuardAsk, ask); denied(t, hub) != "" {
-		t.Error("ask = [hub] and the hub was denied")
+	if hub.run("PreToolUse", GuardAsk, ask); !strings.HasPrefix(denied(t, hub), brief.Recorded) {
+		t.Error("ask = [hub] and the hub's question was not recorded")
+	}
+	golden(t, "deny-ask-hub-night.json", hub.out.String())
+	if k := hub.kinds(); len(k) != 1 || k[0] != "guard.decision" || hub.events[0].Str("decision") != "record" || hub.events[0].Str("question") != "Which repo?" {
+		t.Errorf("the hub's recorded question: %v %+v", k, hub.events)
 	}
 	y := newFixture(t, "builder-2", "building")
 	if y.run("PreToolUse", GuardAsk, ask); denied(t, y) != "" || y.phase.Fetched != 1 {

@@ -318,7 +318,7 @@ func logStop(fl *crew, agent, action, reason string) { logStopExit(fl, agent, ac
 // status it ended with is what tells a finished agent from a crash (B-497).
 func logStopExit(fl *crew, agent, action, reason string, exit *int) {
 	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.Dirs, LastText: statusread.LastTextOf(EngineReads, fl.Dirs.State, fl.Roster.Project, agent)}, //nolint:errcheck // the command's own output says it
-		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: caller(), Exit: exit})
+		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: fl.By, Exit: exit})
 }
 
 // recordedSession is the session skein recorded for name: the binding's,

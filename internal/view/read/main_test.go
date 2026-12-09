@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // bindings are the agents' bindings the tests' program keeps, a fleet's
@@ -23,6 +24,7 @@ var bindings bindingfake.ByState
 // variable of the agent or lander that started them, and a HOME of their
 // own.
 func TestMain(m *testing.M) {
+	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go)
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(claude.SessionFiles{})

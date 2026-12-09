@@ -69,6 +69,11 @@ export function failedFirst(): void {
 
 let started = false
 const queued: string[] = []
+// the page's own answer failed at first: the start waits here for a retry to bring it in
+let landed: (() => void) | null = null
+/** Resolves once the page's own answer, which failed at first, comes in from a retry, so the
+ *  start goes on and draws it: the error it showed is never the page's last word (#4706). */
+export const anchored = (): Promise<void> => new Promise((r) => (landed = r))
 /** The first view is drawn: what came in while it was being drawn is applied now. */
 export function go(): void {
     started = true
@@ -93,7 +98,11 @@ export function wire(r: Redraws): void {
     }
     onLate((what) => {
         if (started) late(what)
-        else if (what === anchor()) stalled()
+        else if (what === anchor() && got[what] === 'ok' && landed) {
+            const go = landed
+            landed = null
+            go()
+        } else if (what === anchor()) stalled()
         // the registry's names are the home's first view while its own answer reads (v48)
         else if (what === 'registry' && !V.project) r.home()
         else queued.push(what)

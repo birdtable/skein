@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
+	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
@@ -27,6 +28,7 @@ var bindings bindingfake.ByState
 // TestMain keeps the run's environment out of the tests: only make's
 // switches pass, and the tests have a HOME of their own.
 func TestMain(m *testing.M) {
+	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	if os.Getenv(helperEnv) != "" {
 		if err := Run(New(widgets.Look{})); err != nil {
 			panic(err) // the child failed, and its exit says so

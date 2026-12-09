@@ -50,6 +50,12 @@ type Deliverer struct {
 // Deliverer's. A message it could not take is an error, and its row says
 // how far it got where it got anywhere.
 func (d Deliverer) Deliver(ctx context.Context, m spec.HostMessage) (spec.HostMessage, error) {
+	if len(m.Text) > spec.InboxMaxText {
+		// The inbox cuts a note at its limit, so a longer one would be
+		// reported delivered with its end gone.
+		return m, fmt.Errorf("the message to %s is %d bytes, and a note holds %d: nothing was delivered; keep the text in a file and send a pointer to it: %w",
+			m.To, len(m.Text), spec.InboxMaxText, spec.ErrNoteTooLong)
+	}
 	now := d.Now()
 	m.Project, m.Machine, m.Delivered, m.Held, m.Session = d.Project, d.Machine, time.Time{}, "", ""
 	if m.At.IsZero() {

@@ -1279,6 +1279,32 @@ async function served(browser, url, size, theme) {
     await ctx.close()
 }
 
+// The home's own answer late, then failed once, the way a cold or loaded server answers 503 when
+// it takes longer than its budget: the registry's names are drawn first, the error stands in its
+// place, and the retry's answer is the home, drawn in full, with no switcher said in words. The
+// held answer and the failure are the check's own, not a run's luck, so it fails every time the
+// page stops at its error (#4706).
+async function recovered(browser, m, size, theme) {
+    const where = `home recovered ${size[0]} ${theme}`
+    const { ctx, page, errors } = await open(browser, 'about:blank', size, theme)
+    let asked = 0
+    await page.route('**/api/v1/projects', async (route) => {
+        if (asked++) return route.continue()
+        // past the registry's first draw, then the server's own refusal
+        await page.waitForFunction(() => /reading/.test(document.querySelector('#home')?.innerText ?? ''), null, { timeout: 15000 }).catch(() => {})
+        await route.fulfill({ status: 503, contentType: 'text/plain', body: 'the view took longer than 15s to answer' })
+    })
+    await page.goto(m.url)
+    await until(page, () => /no account switcher/.test(document.querySelector('#home .mtile:last-child')?.innerText ?? ''))
+    const tile = await drawn(page, where, '#home .mtile:last-child')
+    if (asked < 2) fail(where, `the home was asked ${asked} time(s); the check needs its failure and a retry`)
+    if (!tile.includes('no account switcher on this machine'))
+        fail(where, `the home stays on its error after the retry's answer: ${JSON.stringify(tile)}`)
+    if (errors.length) fail(where, 'page errors: ' + errors.join('; '))
+    await page.unrouteAll({ behavior: 'ignoreErrors' })
+    await ctx.close()
+}
+
 // The switcher's own states: its usage file cut off is red in the strip, on the
 // Accounts button and in the panel, every limit "unread" in words, never a figure and never 0;
 // every account past its line is one amber need, and the board says until when a start waits; no
@@ -1519,6 +1545,7 @@ export function tasks(fleet, empty, cswap = {}, outsiders) {
     }
     for (const [kind, m] of Object.entries(cswap))
         for (const size of SIZES) for (const theme of THEMES) out.push((b) => switcher(b, m, kind, size, theme))
+    if (cswap.none) for (const size of SIZES) for (const theme of THEMES) out.push((b) => recovered(b, cswap.none, size, theme))
     if (cswap.past) for (const size of SIZES) for (const theme of THEMES) out.push((b) => scopedNamed(b, cswap.past, size, theme))
     return out
 }

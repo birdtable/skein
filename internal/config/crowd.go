@@ -12,7 +12,6 @@ import (
 	"strings"
 
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // MaxLines is how many lines of keys a config file holds before check calls
@@ -80,8 +79,8 @@ func (t *Tree) unknownKeys() []Warning {
 			out = append(out, Warning{File: t.project.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
-	if t.machine != nil {
-		for _, u := range t.Machine.Unknown {
+	if t.machine != nil && t.Machine != nil {
+		for _, u := range t.Machine.MachineUnknown() {
 			out = append(out, Warning{File: t.machine.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
@@ -91,12 +90,15 @@ func (t *Tree) unknownKeys() []Warning {
 // pastMax is a machine.toml [git] status_timeout longer than a status read
 // takes, said once, so a longer one is not cut short silently (#3517).
 func (t *Tree) pastMax() []Warning {
-	d := t.Machine.Git.Timeout()
-	if t.machine == nil || d <= machine.MaxStatusTimeout {
+	if t.machine == nil || t.Machine == nil {
+		return nil
+	}
+	said, d, longest := t.Machine.StatusTimeout()
+	if d <= longest {
 		return nil
 	}
 	return []Warning{{File: t.machine.show, Line: formation.LineOf(t.machine.lines, "git.status_timeout"),
-		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", t.Machine.Git.StatusTimeout, machine.MaxStatusTimeout, machine.MaxStatusTimeout)}}
+		Msg: fmt.Sprintf("git.status_timeout is %s, and a git status read is ended at %s: it is read as %s", said, longest, longest)}}
 }
 
 // long is a file of more than MaxLines lines of keys, and the old single
