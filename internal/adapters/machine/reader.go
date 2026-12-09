@@ -9,6 +9,8 @@ import (
 	"runtime"
 	"time"
 
+	"github.com/birdtable/go-proc/load"
+
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,6 +27,9 @@ type Info struct {
 	Available *int64
 	// Pressure is normal, elevated or high, "" when not read.
 	Pressure string
+	// Load is the one-minute load average, through go-proc, nil when not
+	// read.
+	Load *float64
 	// Boot is when the machine last booted, nil when not read (R5): a
 	// session whose last event is before it did not end by itself.
 	Boot *time.Time
@@ -43,6 +48,9 @@ type Info struct {
 func Read(state string) Info {
 	i := Info{Cores: runtime.NumCPU()}
 	readMemory(&i)
+	if r, err := load.Read(); err == nil {
+		i.Load = &r.One
+	}
 	i.Disk = stateDisk(state)
 	readWSL(&i)
 	return i

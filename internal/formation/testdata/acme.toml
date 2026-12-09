@@ -23,13 +23,6 @@ repo         = "acme/hq"
 worktree     = "hub"
 card         = "roles/orchestrator.md"
 summary      = "Delivery: tickets in, dispatched through the leads, verified before they close."
-model        = "opus"
-effort       = "high"
-context       = 400_000
-tools        = ["Read", "Grep", "Bash(gh *)"]
-mcp          = ["github"]
-idle_timeout = "never"
-start_prompt = "Read your card, then your team's run log."
 
 [[agent]]
 name         = "shop-lead"
@@ -39,11 +32,6 @@ reports_to   = "hub"
 repo         = "acme/shop"
 worktree     = "shop-lead"
 card         = "roles/lead.md"
-model        = "opus"
-effort       = "medium"
-context       = 300_000
-idle_timeout = "never"
-start_prompt = "Read your card, then your team's run log."
 
 [[agent]]
 name         = "builder-2"
@@ -54,27 +42,3 @@ repo         = "acme/shop"
 worktree     = "builder-2"
 card         = "roles/builder.md"
 summary      = "The shop's tickets, one at a time, each gated before review."
-model        = "sonnet"
-effort       = "medium"
-context       = 200_000
-idle_timeout = "30m"
-start_prompt = "Pick up your next ticket from the board."
-
-[[kind]]
-name     = "reviewer"
-card     = "roles/reviewer.md"
-model    = "opus"
-context  = 200_000
-max      = 2
-ttl      = "45m"
-worktree = true
-
-[[kind]]
-name     = "scout"
-card     = "roles/scout.md"
-summary  = "Reads ahead for a builder and reports what it found."
-model    = "sonnet"
-context  = 100_000
-max      = 4
-ttl      = "20m"
-worktree = false

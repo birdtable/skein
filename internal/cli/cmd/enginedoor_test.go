@@ -211,7 +211,7 @@ func TestAPersonsCommandStartsTheEngine(t *testing.T) { //nolint:paralleltest //
 // What it costs when this fails: a person's one round leaves the fleet to
 // the Engine, which goes on starting agents that person meant to run once.
 func TestOnlyUpWatchHandsTheFleetToTheEngine(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor, launchd, launchdHere and con.DryRun()
-	p := newProject(t, asleepRoster)
+	p := newAsleepProject(t)
 	service := launchd
 	door, unit := &fakeDoor{upAt: 1}, &fakeEngineUnit{job: spec.ServiceJob{Installed: true, Phase: spec.PhaseRunning}}
 	engineHere(t, door, unit)

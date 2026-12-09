@@ -39,7 +39,7 @@ func newStart(agent string) *start {
 		Now:      func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) },
 		Load:     func(string) (*Project, error) { return &Project{Tree: &config.Tree{}}, nil },
 		Brief:    func(_ context.Context, _ *Project, agent string) string { return "you are          " + agent },
-		Watchers: []Watcher{inboxAt{path: "/state/agents/" + agent + "/inbox.jsonl"}},
+		Watchers: []Watcher{inboxAt{path: "/state/agents/" + agent + "/wake"}},
 		Record:   func(_ paths.Dirs, e spool.Event) error { s.events = append(s.events, e); return nil },
 		Bind:     func(_ paths.Dirs, b bound.Binding) error { s.bindings = append(s.bindings, b); return nil },
 	}
@@ -80,7 +80,7 @@ func startBindsRecordsAndBriefs(t *testing.T) {
 	if len(s.events) != 1 || s.events[0].Kind != spool.SessionStart || s.events[0].Str("config") != "3f2a9c1d0e4b" || s.events[0].Str("model") != "sonnet" {
 		t.Errorf("%+v", s.events)
 	}
-	if r.Brief != "you are          builder-2" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/inbox.jsonl" {
+	if r.Brief != "you are          builder-2" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/wake" {
 		t.Errorf("%+v", r)
 	}
 	s.d.Env.InstanceOf = "reviewer"
@@ -176,7 +176,7 @@ func TestAnUnreadableProjectStillWatchesTheInbox(t *testing.T) {
 	briefed := false
 	s.d.Brief = func(context.Context, *Project, string) string { briefed = true; return "a brief" }
 	r := s.run(spec.Event{})
-	if briefed || r.Brief != "" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/inbox.jsonl" {
+	if briefed || r.Brief != "" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/wake" {
 		t.Errorf("briefed %v: %+v", briefed, r)
 	}
 	if len(s.events) != 1 || s.events[0].Kind != spool.SessionStart {

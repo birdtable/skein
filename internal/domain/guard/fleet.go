@@ -8,7 +8,6 @@ package guard
 import (
 	"context"
 	"fmt"
-	"math"
 	"slices"
 	"strings"
 	"time"
@@ -85,11 +84,6 @@ type Share struct {
 // Name is "share".
 func (Share) Name() string { return NameShare }
 
-// Seats is a team's seats under cap.
-func Seats(share float64, limit int) int {
-	return max(1, int(math.Floor(share*float64(limit)+1e-9)))
-}
-
 // Check refuses a start that would take its team past its share.
 func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	if s.Team == "" {
@@ -102,7 +96,7 @@ func (g Share) Check(_ context.Context, s contract.Start) contract.Verdict {
 	if !ok {
 		return unreadV("team %s is not in skein.toml's [teams]", s.Team)
 	}
-	seats, n := Seats(share, g.Cap), s.Fleet.ByTeam[s.Team]
+	seats, n := contract.Seats(share, g.Cap), s.Fleet.ByTeam[s.Team]
 	if n >= seats {
 		return refusedV("team %s's share %g of cap %d is %d, and %d run", s.Team, share, g.Cap, seats, n)
 	}

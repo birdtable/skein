@@ -34,8 +34,8 @@ func ReadTable() (Table, error) {
 }
 
 // tableOf is go-proc's sample as the slot's table, read at now: the start as
-// a record writes it (FormatStart), and CPU as the process's average over its
-// life, as ps's is. A resident size or CPU time the system would not give is
+// a record writes it (FormatStart), the CPU time used, and CPU as the
+// process's average over its life, as ps's is. A resident size or CPU time the system would not give is
 // 0 here, which spec.Proc can't tell from an idle process.
 func tableOf(procs map[int]goproc.Proc, now time.Time) Table {
 	t := make(Table, len(procs))
@@ -43,6 +43,9 @@ func tableOf(procs map[int]goproc.Proc, now time.Time) Table {
 		p := Proc{PID: pid, PPID: g.PPID, Name: g.Name, Start: FormatStart(g.Born)}
 		if g.ResidentRead {
 			p.RSS = g.Resident
+		}
+		if g.CPURead {
+			p.Used, p.UsedRead = g.CPU, true
 		}
 		if born := g.Born.Time(); g.CPURead && !born.IsZero() {
 			if life := now.Sub(born); life > 0 {

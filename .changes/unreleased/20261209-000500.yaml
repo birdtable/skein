@@ -1,0 +1,3 @@
+body: |-
+  - **status says when Claude Code is a version skein was not proven on.** Where the machine runs a Claude Code version outside the ones skein has read, `skein status` says so in one line, naming the version the release was proven on, as `skein doctor` already did. The release notes name that version.
+time: 2026-12-09T00:05:00.000000+01:00

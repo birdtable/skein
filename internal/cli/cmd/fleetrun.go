@@ -13,7 +13,6 @@ import (
 
 	"github.com/birdtable/go-files/write"
 
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -169,9 +168,9 @@ func writeInstance(d paths.Dirs, project, name string, in instance) error {
 	return write.File(p, append(b, '\n'), write.Mode(0o600))
 }
 
-// outsideHolds are the agents p refuses a start for over a process skein did
-// not start, as findings: their notes cannot be delivered, and the lead and
-// the operator are told so once.
+// outsideHolds are the agents p holds and tells of once, as findings: a start
+// refused over a process skein did not start (lead and operator), and one the
+// restart bound holds (its lead).
 func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	parent := map[string]string{}
 	for _, a := range agents {
@@ -179,8 +178,8 @@ func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	}
 	var out []watch.Finding
 	for _, a := range p.Actions {
-		if a.Do == plan.Queued && a.Guard == guard.NameHolder {
-			out = append(out, watch.OutsideFinding(a.Agent, parent[a.Agent], a.Reason))
+		if a.Told() {
+			out = append(out, watch.HoldFinding(a.Agent, parent[a.Agent], a.Reason, a.Since))
 		}
 	}
 	return out

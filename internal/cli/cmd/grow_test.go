@@ -187,7 +187,7 @@ func TestTeamRefusesWhatItCannotPromote(t *testing.T) {
 	old := filepath.Join(t.TempDir(), "skein.toml")
 	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
-	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--suggest first") {
+	if out, code := capture(t, func() int { return Team(TeamOptions{File: old, Team: "x"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
 	}
 }
@@ -345,7 +345,7 @@ func TestRemoveRefusesWhatWouldBreakTheTree(t *testing.T) {
 	old := filepath.Join(t.TempDir(), "skein.toml")
 	b, _ := os.ReadFile("../../formation/testdata/acme.toml")
 	_ = os.WriteFile(old, b, 0o600)
-	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: old, Name: "builder-2"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "--suggest first") {
+	if out, code := capture(t, func() int { return Remove(RemoveOptions{File: old, Name: "builder-2"}) }); code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("old roster: exit %d:\n%s", code, out)
 	}
 }
