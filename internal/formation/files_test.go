@@ -25,7 +25,7 @@ func TestTheRosterHoldsItsKindsAndAgentsFiles(t *testing.T) {
 	for _, k := range f.Kinds {
 		got[k.Name] = k
 	}
-	if k := got["reviewer"]; k.Max != 2 || k.Model != "opus" || k.Context != 200_000 || k.TTL != "45m" || !k.Worktree {
+	if k := got["reviewer"]; k.Max != 2 || k.Model != "opus" || k.Context != 200_000 || !k.Worktree {
 		t.Errorf("reviewer is %+v, not kinds/reviewer.toml's", k)
 	}
 	if k := got["scout"]; k.Max != 4 || k.Summary == "" || k.Worktree {

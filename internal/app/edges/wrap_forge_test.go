@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -82,8 +82,8 @@ func TestWrapForge(t *testing.T) {
 			}},
 		} {
 			t.Run(c.name+"/"+m.op, func(t *testing.T) {
-				var got []spool.Event
-				rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+				var got []event.Event
+				rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 				w, err := WrapForge(inner, rec, aForge)
 				if err != nil {
 					t.Fatal(err)
@@ -117,7 +117,7 @@ func TestWrapForge(t *testing.T) {
 // state go unread on every machine once the forge is wrapped.
 func TestAWrappedForgeKeepsItsRoles(t *testing.T) {
 	freshLinks(t)
-	w, err := WrapForge(fakeForge{}, &Recorder{Append: func(spool.Event) error { return nil }}, aForge)
+	w, err := WrapForge(fakeForge{}, &Recorder{Append: func(event.Event) error { return nil }}, aForge)
 	if err != nil {
 		t.Fatal(err)
 	}

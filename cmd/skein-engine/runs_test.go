@@ -11,7 +11,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/dirs"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -51,7 +51,7 @@ func TestTheProgramKeepsItsRun(t *testing.T) {
 			t.Error(err)
 		}
 	}()
-	got, err := w.RunsOfEngine(t.Context(), spool.LocalMachine())
+	got, err := w.RunsOfEngine(t.Context(), event.LocalMachine())
 	if err != nil || len(got) != 1 {
 		t.Fatalf("the runs kept: %+v (%v), want one", got, err)
 	}

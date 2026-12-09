@@ -50,7 +50,7 @@ type Source string
 
 // The sources, one per kind of reader a value can come from.
 const (
-	FromHook       Source = "hook"       // the runtime's hook events, through the spool
+	FromHook       Source = "hook"       // the runtime's hook events, as skein-engine keeps them
 	FromTranscript Source = "transcript" // the runtime's transcripts
 	FromList       Source = "list"       // Claude's own session list, claude agents --json
 	FromRecord     Source = "record"     // the runtime's live session records

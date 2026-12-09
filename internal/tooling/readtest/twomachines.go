@@ -19,7 +19,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -27,7 +26,7 @@ import (
 type Box struct {
 	// Name is the machine's name, on each of its ledger lines.
 	Name string
-	// State is its skein state folder: its ledger's, and <project>/events.
+	// State is its skein state folder: its ledger's.
 	State string
 	// MachineFile is its machine.toml.
 	MachineFile string
@@ -37,11 +36,6 @@ type Box struct {
 	Launcher *fake.Launcher
 	// Agents are the acme agents it runs, in its launcher and its ledger.
 	Agents []string
-}
-
-// Spool is the path of b's spool file for acme on its clock's day.
-func (b Box) Spool() string {
-	return spool.Day(filepath.Join(b.State, project, "events"), b.Now())
 }
 
 // project is the project both machines run agents of.
@@ -85,14 +79,11 @@ func build(t testing.TB, l *fake.Launcher, name string, now time.Time, toml stri
 		t.Fatal(err)
 	}
 	var lines []ledger.Line
-	var events []spool.Event
 	for i, agent := range agents {
 		b.Launcher.Hold(project, agent)
 		at := now.Add(time.Duration(i-len(agents)) * 10 * time.Minute)
 		lines = append(lines, ledger.Line{At: at, Project: project, Agent: agent, Action: ledger.Started,
 			Reason: "declared and not running", By: "operator", Class: ledger.ClassFull})
-		events = append(events, spool.Event{V: spool.Version, ID: name + "-" + agent, TS: at, Project: project, Agent: agent,
-			Kind: spool.SessionStart, Src: "hook"})
 	}
 	lines = append(lines, ledger.Line{At: now.Add(-time.Minute), Project: project, Agent: agents[0], Action: ledger.Sent,
 		Reason: "a note from the operator, 12 characters", By: "operator", Class: ledger.ClassFull})
@@ -104,20 +95,6 @@ func build(t testing.TB, l *fake.Launcher, name string, now time.Time, toml stri
 		if err := ledger.Append(paths.Dirs{State: b.State}, l); err != nil {
 			t.Fatal(err)
 		}
-	}
-	var sp bytes.Buffer
-	for _, e := range events {
-		line, err := spool.Encode(e)
-		if err != nil {
-			t.Fatal(err)
-		}
-		sp.Write(line)
-	}
-	if err := os.MkdirAll(filepath.Dir(b.Spool()), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(b.Spool(), sp.Bytes(), 0o600); err != nil {
-		t.Fatal(err)
 	}
 	return b
 }

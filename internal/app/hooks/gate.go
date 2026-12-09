@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/gate"
 	"github.com/birdtable/skein/internal/domain/gate/dir"
 	"github.com/birdtable/skein/internal/domain/guard"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/phase"
@@ -99,7 +99,7 @@ func (v verdict) answer(guard string, in spec.Event, d Deps) spec.Reply {
 		if v.rule != "" {
 			data["rule"] = v.rule
 		}
-		_ = RecordKind(d.ctx(), in, spool.GuardDecision, data, d) //nolint:errcheck // R9: fails open
+		_ = RecordKind(d.ctx(), in, event.GuardDecision, data, d) //nolint:errcheck // R9: fails open
 	}
 	if v.deny {
 		return spec.Reply{Deny: v.reason}

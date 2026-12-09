@@ -409,11 +409,11 @@ func TestEveryDryRunsLineKeepsItsFlags(t *testing.T) {
 // A command that refuses as not built says so first in its help, and in
 // its one line, before what the design has it do.
 //
-// What it costs when this fails: `skein usage --help` describes the tokens
-// it reads and the --json it prints, and every `skein usage` refuses.
+// What it costs when this fails: `skein assign --help` describes what it
+// would do, and every `skein assign` refuses.
 func TestANotBuiltCommandsHelpSaysSoFirst(t *testing.T) {
 	r := newRoot("", "")
-	for _, at := range [][]string{{names.Usage}, {names.Assign}, {names.Hook, names.List}} {
+	for _, at := range [][]string{{names.Assign}, {names.Hook, names.List}} {
 		c, _, err := r.Find(at)
 		if err != nil {
 			t.Fatal(err)

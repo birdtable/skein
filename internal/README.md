@@ -131,7 +131,7 @@ same session.
 ## facts
 
     ledger/   every action taken or refused with its reason, kept by skein-engine
-    spool/    every event, one line each, a file per project per day
+    event/    an event's shape, its kinds and its sending to skein-engine, which keeps it
     inbox/    notes skein delivers to an agent without typing, kept by skein-engine in the
               fleet's inbox table; on disk only the agent's wake file, which its hook watches
     runlog/   the run logs on the default branch: NOW lines and E2E verdicts, read through

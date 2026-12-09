@@ -457,9 +457,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
-                           its reason; spool/, an event's shape, redacted and capped, and
-                           its sending to skein-engine; it writes no day file, and reads
-                           the ones on disk for the readers still on them; unsent/,
+                           its reason; event/, an event's shape, redacted and capped, and
+                           its sending to skein-engine, which keeps it; no file holds one;
+                           unsent/,
                            a file per event whose send failed or was skipped, which
                            skein-engine takes in, its large data as content, and which
                            keeps its session's rows from being read until then;
