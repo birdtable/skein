@@ -29,6 +29,12 @@ func (f *Formation) PushRetries() int {
 	return DefaultPushRetries
 }
 
+// RunLogBudget is the time a run-log line's tries take together, each
+// RunLogTry: within the Engine's bound on a command.
+func (f *Formation) RunLogBudget() time.Duration {
+	return time.Duration(f.PushRetries()+1) * RunLogTry
+}
+
 // checkRunLog is [runlog]'s findings, each with its line.
 func (f *Formation) checkRunLog(bad func(line int, format string, a ...any)) {
 	if f.RunLog == nil || f.RunLog.PushRetries == nil {

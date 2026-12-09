@@ -11,7 +11,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -20,10 +19,18 @@ type Line struct {
 	Repo, File, Text string
 }
 
-// Plan is who's line, text at at, on the day's log in r's own folder: what
-// a dry run says before the worker looks for the team's.
-func Plan(r formation.Runs, who, text string, at time.Time) Line {
-	return Line{Repo: r.Repo, File: dayLog(r.Folder(), at), Text: lineText(who, text, at)}
+// Runs is where a team's run logs are, as the roster names them, and what
+// a write to them may take: Retries more tries, all within Budget.
+type Runs struct {
+	Repo, Folder string
+	Retries      int
+	Budget       time.Duration
+}
+
+// Plan is a's line on the day's log in r's own folder: what a dry run says
+// before the worker looks for the team's.
+func Plan(r Runs, a Ask) Line {
+	return Line{Repo: r.Repo, File: dayLog(r.Folder, a.At), Text: lineText(a.Who, a.Text, a.At)}
 }
 
 // Ask is one line asked for: who asks it, of which team, and its text at At.
@@ -32,23 +39,15 @@ type Ask struct {
 	At              time.Time
 }
 
-// Write puts a's line on the day's log of team's folder under the run
-// logs f names for team where the team's log for the day is there already,
-// the folder's own otherwise, as one commit on the default branch, and is
-// the line and that commit. Its tries together fit the Engine's bound on a
-// command.
-func Write(ctx context.Context, forge spec.Forge, f *formation.Formation, a Ask) (Line, string, error) {
-	team, who, at := a.Team, a.Who, a.At
-	r, _, ok := f.RunsFor(team)
-	if !ok {
-		return Line{}, "", fmt.Errorf("the roster sets no [runs], so %s has no run log to write to", who)
-	}
-	retries := f.PushRetries()
-	ctx, cancel := context.WithTimeout(ctx, time.Duration(retries+1)*formation.RunLogTry)
+// Write puts a's line on the day's log of a's team's folder under r where
+// the team's log for the day is there already, r's own otherwise, as one
+// commit on the default branch, and is the line and that commit.
+func Write(ctx context.Context, forge spec.Forge, r Runs, a Ask) (Line, string, error) {
+	ctx, cancel := context.WithTimeout(ctx, r.Budget)
 	defer cancel()
-	l := Line{Repo: r.Repo, File: teamLog(ctx, forge, r, team, at), Text: lineText(who, a.Text, at)}
-	commit, err := runlog.Append(ctx, forge, runlog.Entry{Repo: r.Repo, Runs: r.Folder(), File: l.File, Text: l.Text,
-		Message: "Run log: " + who + "'s NOW line"}, retries)
+	l := Line{Repo: r.Repo, File: teamLog(ctx, forge, r, a.Team, a.At), Text: lineText(a.Who, a.Text, a.At)}
+	commit, err := runlog.Append(ctx, forge, runlog.Entry{Repo: r.Repo, Runs: r.Folder, File: l.File, Text: l.Text,
+		Message: "Run log: " + a.Who + "'s NOW line"}, r.Retries)
 	return l, commit, err
 }
 
@@ -64,12 +63,12 @@ func dayLog(folder string, at time.Time) string {
 
 // teamLog is the day's log in team's folder under r, where the team's log
 // for the day is there already; the folder's own otherwise.
-func teamLog(ctx context.Context, forge spec.Forge, r formation.Runs, team string, at time.Time) string {
+func teamLog(ctx context.Context, forge spec.Forge, r Runs, team string, at time.Time) string {
 	if team != "" {
-		file := dayLog(r.Folder()+"/"+team, at)
+		file := dayLog(r.Folder+"/"+team, at)
 		if got, err := forge.RunLog(ctx, r.Repo, file, ""); err == nil && got.Version != "" {
 			return file
 		}
 	}
-	return dayLog(r.Folder(), at)
+	return dayLog(r.Folder, at)
 }
