@@ -18,7 +18,8 @@ tmux internal/adapters/launcher/tmux
 
 # A program chosen where the check cannot see it, each package with where the
 # program comes from:
-#   forge/github       github.go: the path LookPath(gh) found, gh or the program SKEIN_GH names under go test
+#   forge/github       github.go: the path LookPath(gh) found, gh or the program SKEIN_GH names under go test;
+#                      reads, and one write, a run log's day file through the contents API (runlog.go)
 #   forge/github/shim  shim.go: the agent's own gh, the first on its PATH past skein's shim, or the program SKEIN_GH names under go test, through go-proc (#3586)
 #   hookrun            run.go and runner.go: a team hook's run[0], an absolute path from the roster's [[hook]], through go-proc (#3463, #1841)
 #   launcher/superset  run.go: the path LookPath(supersetProgram) found

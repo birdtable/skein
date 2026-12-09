@@ -30,6 +30,7 @@ internal/engine/store
 internal/facts/event
 internal/facts/inbox
 internal/facts/ledger
+internal/facts/runlog
 internal/hook
 internal/jobs
 internal/kernel/spec

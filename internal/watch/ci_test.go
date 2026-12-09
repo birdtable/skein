@@ -48,6 +48,12 @@ func (*standinForge) Protection(context.Context, string, string) (spec.Protectio
 func (*standinForge) Reviews(context.Context, string) ([]spec.Review, error) {
 	return nil, spec.ErrNotBuilt
 }
+func (*standinForge) RunLog(context.Context, string, string, string) (spec.RunLogFile, error) {
+	return spec.RunLogFile{}, spec.ErrNotBuilt
+}
+func (*standinForge) PutRunLog(context.Context, spec.RunLogPut) (string, error) {
+	return "", spec.ErrNotBuilt
+}
 func (f *standinForge) Runs(_ context.Context, _ string, since time.Time) ([]spec.CIRun, error) {
 	f.sinces = append(f.sinces, since)
 	if f.runErr != nil {
