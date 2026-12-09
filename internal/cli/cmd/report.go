@@ -229,17 +229,6 @@ func fieldsOf(d paths.Dirs, project string) func(agent, from, to string) []strin
 	}
 }
 
-// readTranscript is the transcript at path, through the process's one
-// cache: stop's read of a session's last words, which the report no longer
-// makes (#407).
-func readTranscript(path string) (*spec.TranscriptFile, string) {
-	f, err := read.Transcripts.Read(path)
-	if err != nil {
-		return nil, err.Error()
-	}
-	return f, ""
-}
-
 // readLogs are the run logs from the day before since on (runlog.ReadAll).
 func readLogs(ctx context.Context, f *formation.Formation, since time.Time, open func(*formation.Formation, formation.Runs) (runlog.Source, error)) (map[string]string, []string) {
 	return runlog.ReadAll(ctx, f, since, open)

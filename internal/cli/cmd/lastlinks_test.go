@@ -11,6 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/facts/ledger"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // parkedWithAnswer parks builder after a session whose last answer says text,
@@ -44,11 +45,14 @@ func parkedWithAnswer(t *testing.T, text string) []string {
 // A close writes the references in the session's last answer, its
 // url and its #123, to the run log with the close's reason and none of the
 // answer's words, and the close stays the agent's last line. A last answer
-// with no reference writes nothing: the control.
+// with no reference writes nothing: the control. The answer is read by
+// skein-engine, so with the Engine down the close is written with no links
+// line, and the command reads no transcript of its own.
 //
 // What it costs when this fails: a page link an agent delivered to a person
 // is gone with the session that parked before the person read it.
-func TestACloseWritesTheLinksOfTheLastAnswerToTheRunLog(t *testing.T) {
+func TestACloseWritesTheLinksOfTheLastAnswerToTheRunLog(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	got := parkedWithAnswer(t, "The page is at https://example.com/pages/abc, and the fix is #123. Done, tell the operator.")
 	var links, parked int
 	for i, l := range got {
@@ -73,6 +77,17 @@ func TestACloseWritesTheLinksOfTheLastAnswerToTheRunLog(t *testing.T) {
 		if strings.HasPrefix(l, ledger.LastLinks) {
 			t.Errorf("a last answer with no link wrote a line: %s", l)
 		}
+	}
+
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
+	down := parkedWithAnswer(t, "The page is at https://example.com/pages/abc.")
+	for _, l := range down {
+		if strings.HasPrefix(l, ledger.LastLinks) {
+			t.Errorf("with the Engine down a links line was written: %s", l)
+		}
+	}
+	if !strings.HasPrefix(down[len(down)-1], ledger.Parked+" builder: ") {
+		t.Errorf("with the Engine down the close is not the last line:\n%s", strings.Join(down, "\n"))
 	}
 }
 

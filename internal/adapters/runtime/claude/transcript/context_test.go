@@ -118,3 +118,38 @@ func TestNoTranscriptIsUnreadNeverZero(t *testing.T) {
 		t.Errorf("a session whose transcript is not there, beside another's: %+v", got)
 	}
 }
+
+// The context answer carries, where asked, the mode the session was last
+// seen in and the last text of its bound transcript, which the plan's
+// warnings and a stop's ledger line read through skein-engine; a binding
+// with no transcript says so, never a guess.
+//
+// What it costs when this fails: the plan warns of no held message where
+// Claude holds one, or a stop's links are lost, and the CLI reads the
+// transcript itself again.
+func TestTheContextAnswerCarriesTheModeAndTheLastText(t *testing.T) {
+	t.Parallel()
+	dir := "/acme/agents/hub"
+	home := homeWith(t, dir, "s1", 1200, 0)
+	path := filepath.Join(Dir(home, dir), "s1.jsonl")
+	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = f.WriteString(`{"type":"user","timestamp":"2026-10-21T12:59:00Z","sessionId":"s1","permissionMode":"acceptEdits","message":{"role":"user","content":"go"}}` + "\n" +
+		`{"type":"assistant","timestamp":"2026-10-21T13:00:00Z","sessionId":"s1","message":{"id":"b","model":"claude-opus-5-5","role":"assistant","content":[{"type":"text","text":"Opened https://example.com/pull/7"}]}}` + "\n")
+	if cerr := f.Close(); err != nil || cerr != nil {
+		t.Fatal(err, cerr)
+	}
+	q := spec.ContextAsk{Agent: "hub", Dir: dir, Session: "s1", Binding: &spec.Binding{Transcript: path}, Mode: true, LastText: true}
+	got := ContextOf([]string{home}, q, time.Now())
+	if got.Mode != "acceptEdits" || got.ModeUnread != "" || got.LastText != "Opened https://example.com/pull/7" || got.LastUnread != "" {
+		t.Fatalf("got %+v, want mode acceptEdits and the last text", got)
+	}
+	if plain := ContextOf([]string{home}, spec.ContextAsk{Agent: "hub", Dir: dir, Session: "s1"}, time.Now()); plain.Mode != "" || plain.LastText != "" {
+		t.Fatalf("got %+v unasked, want neither", plain)
+	}
+	if none := ContextOf([]string{home}, spec.ContextAsk{Agent: "hub", Dir: dir, LastText: true}, time.Now()); none.LastText != "" || none.LastUnread == "" {
+		t.Fatalf("got %+v with no binding, want the last text unread", none)
+	}
+}

@@ -29,3 +29,5 @@ agents[].others []string omitempty
 agents[].limit int omitempty
 agents[].share int omitempty
 agents[].window time.Duration omitempty
+agents[].mode bool omitempty
+agents[].lastText bool omitempty
