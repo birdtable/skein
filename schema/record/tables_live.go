@@ -216,6 +216,29 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "agent_configs", Kind: Live, PrimaryKey: []string{"project", "agent", "kind", "key"},
+		Note: "each config an agent's start kept, as skein reads it back for the plan's drift, config show and the report; the runtime is handed its own files, never these; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "kind", Type: Text, Check: "kind IN ('effective', 'version')", Note: "the effective config, or its configuration version"},
+			{Name: "key", Type: Text, Note: "the effective config's 12-hex hash, which SKEIN_CONFIG carries, or the version's 16-hex id"},
+			{Name: "body", Type: JSON, Note: "the config as internal/config or the version's record writes it"},
+			{Name: "at", Type: Time, Note: "when a start last kept it"},
+		},
+	})
+	Register(Table{
+		Name: "config_starts", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "which effective config an agent was last started with; only the Engine writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "key", Type: Text, Note: "the hash of its effective config, a row of agent_configs"},
+			{Name: "flags", Type: Text, Nullable: true, Note: "the names of the flags its runtime was passed, space-separated, never a value"},
+			{Name: "at", Type: Time, Note: "when it was started"},
+		},
+	})
+	Register(Table{
 		Name: "holds", Kind: Live, PrimaryKey: []string{"project", "agent"},
 		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Engine writes it",
 		Columns: []Column{

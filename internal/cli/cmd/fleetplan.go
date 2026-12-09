@@ -159,7 +159,7 @@ func planFor(ctx context.Context, fl *crew) (plan.Plan, int) {
 	place(ctx, fl, &p)
 	p.Warnings = append(append(p.Warnings, fl.inbound(ctx)...), fl.homeWrites(ctx, p)...)
 	p.Warnings, p.Notes = append(p.Warnings, fl.actingAs(ctx, p)...), append(fl.runtimeNotes(), fl.hooksNote()...) //nolint:contextcheck // only the runtime is read here: nothing is woken
-	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(&p)...)
+	p.Warnings = append(append(p.Warnings, ownPluginStarts(fl.Dirs, p)...), fl.Changes(ctx, &p)...)
 	return p, 0
 }
 

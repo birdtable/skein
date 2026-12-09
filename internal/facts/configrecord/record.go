@@ -1,8 +1,8 @@
-// Package configrecord is the configuration version a start keeps in an
-// agent's config folder (11.3, 12.2 config_versions): config/<id>.json,
-// schema 2, its parts, its id, the roster's and template's ids and the
-// roster's commit beside the effective config, named by the 16-hex id. A
-// file named otherwise, or of another schema, is refused.
+// Package configrecord is the configuration version a start keeps (11.3,
+// 12.2 config_versions): schema 2, its parts, its id, the roster's and
+// template's ids and the roster's commit beside the effective config, kept
+// under the 16-hex id as a row of the fleet's database (config.KeepVersion).
+// A record under another id, or of another schema, is refused.
 package configrecord
 
 import (
@@ -11,12 +11,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
-
-	fwrite "github.com/birdtable/go-files/write"
 )
 
 // Unread is a roster commit that could not be read (R5).
@@ -46,10 +42,10 @@ type Part struct {
 	ValueDigest string `json:"value_digest"`
 }
 
-// A Config is one stored configuration, config/<id>.json.
+// A Config is one stored configuration, kept under its id.
 type Config struct {
 	Schema int `json:"schema"`
-	// ID is the config_version, 16 hex, which the file is named by.
+	// ID is the config_version, 16 hex, which it is kept under.
 	ID string `json:"id"`
 	// RosterVersion and TemplateVersion are the roster's and the template's
 	// ids when the start ran, 16 hex, "" where they were not read (R5).
@@ -67,10 +63,10 @@ type Config struct {
 	Effective json.RawMessage `json:"effective"`
 }
 
-// Keep writes c to dir as <id>.json, schema 2, its parts in their canonical
-// order (the version package's: kind, name, level, digest, mode, value
-// digest), so one version is one file, byte for byte, however its parts came.
-func Keep(dir string, c Config) error {
+// Encode is c as it is kept, schema 2, its parts in their canonical order
+// (the version package's: kind, name, level, digest, mode, value digest), so
+// one version is one record, byte for byte, however its parts came.
+func Encode(c Config) ([]byte, error) {
 	c.Schema = Schema2
 	c.Parts = slices.Clone(c.Parts)
 	slices.SortStableFunc(c.Parts, func(a, b Part) int {
@@ -84,30 +80,19 @@ func Keep(dir string, c Config) error {
 		)
 	})
 	if c.RosterCommit == "" {
-		return errors.New("a configuration version that does not say its roster's commit: unread is " + Unread + ", never empty")
+		return nil, errors.New("a configuration version that does not say its roster's commit: unread is " + Unread + ", never empty")
 	}
 	if err := c.check2(); err != nil {
-		return err
+		return nil, err
 	}
-	b, err := json.MarshalIndent(c, "", "  ")
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return err
-	}
-	return fwrite.File(filepath.Join(dir, c.ID+".json"), append(b, '\n'), fwrite.Mode(0o600))
+	return json.Marshal(c)
 }
 
-// Stored reads the configuration version kept in dir under id, 16 hex, a
-// schema-2 file. Any other name is refused, a 12-hex config hash among them.
-func Stored(dir, id string) (Config, error) {
+// Decode is the configuration version b holds, kept under id, 16 hex, a
+// schema-2 record. Any other id is refused, a 12-hex config hash among them.
+func Decode(id string, b []byte) (Config, error) {
 	if !idOK.MatchString(id) {
 		return Config{}, fmt.Errorf("%q is not a config version", id)
-	}
-	b, err := os.ReadFile(filepath.Join(dir, id+".json")) //nolint:gosec // skein's own state folder
-	if err != nil {
-		return Config{}, err
 	}
 	var head struct {
 		Schema int `json:"schema"`

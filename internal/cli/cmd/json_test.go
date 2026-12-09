@@ -106,7 +106,7 @@ func TestGoldenJSONForms(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _ := tr.Resolve("builder")
-	if err := config.Record(envDirs(t), e); err != nil {
+	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
 	jsonForm(t, "config-diff-same.json", 0, func() int { return ConfigDiff(envDirs(t), ConfigOptions{File: p.file, Agent: "builder", JSON: true}) }, dirs...)

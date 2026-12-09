@@ -2,8 +2,6 @@ package lifecycle
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
 	"time"
 
@@ -29,11 +27,7 @@ func TestGivenNamesTheVersionARecordKeeps(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir, err := config.Dir(d, e.Project, e.Agent)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(filepath.Join(dir, got.Version+".json")); err != nil {
+	if _, err := config.Version(t.Context(), d, e.Project, e.Agent, got.Version); err != nil {
 		t.Errorf("no kept version %q: %v", got.Version, err)
 	}
 	var back config.Effective
