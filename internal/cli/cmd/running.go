@@ -2,14 +2,6 @@ package cmd
 
 import "github.com/birdtable/skein/internal/kernel/names"
 
-// glyph is skein's mark in one cell: three geese, the braille dots of
-// U+2815. It stands before the version in the banner and opens the line
-// of a command that keeps running.
-const glyph = "⠕"
-
-// tagline is the line beside the wordmark's top row.
-const tagline = "agents that fly in formation"
-
 // runningLine is the one line a command that keeps running opens with, in
 // place of the banner: the glyph in teal, skein in bold, the version dim, and
 // where it is when the command knows (the view's address, a fleet's
