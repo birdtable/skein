@@ -21,7 +21,7 @@ holds starts to what the machine can take, and stops an agent only once its work
 
 Download the archive for your system from the
 [releases page](https://github.com/birdtable/skein/releases): `darwin_arm64`, `darwin_amd64`,
-`linux_amd64` or `linux_arm64`. It holds two programs, `skein` and `skein-engine`, which must
+`linux_amd64` or `linux_arm64`. It holds three programs, `skein`, `skein-engine` and `skein-hook`, which must
 sit in the same folder on your `PATH`.
 
 ```bash
@@ -29,13 +29,13 @@ curl -fLO https://github.com/birdtable/skein/releases/download/v0.4.0/skein_0.4.
 curl -fLO https://github.com/birdtable/skein/releases/download/v0.4.0/checksums.txt
 shasum -a 256 -c --ignore-missing checksums.txt   # sha256sum on Linux
 tar -xzf skein_0.4.0_darwin_arm64.tar.gz
-mv ./skein ./skein-engine ~/.local/bin/
+mv ./skein ./skein-engine ./skein-hook ~/.local/bin/
 skein version
 ```
 
 Upgrading from v0.3? Read [what changed](CHANGELOG.md) for v0.4.0 before the first start.
 
-On Linux the same page has a `.deb` and an `.rpm`, which put both programs in `/usr/bin`. On
+On Linux the same page has a `.deb` and an `.rpm`, which put all three programs in `/usr/bin`. On
 a Mac, `skein-engine` needs macOS 15 or later. The binaries are not signed.
 
 From source, with Go 1.27 or later (and Node, for the view's page):
@@ -47,11 +47,12 @@ go build -o skein-engine ./cmd/skein-engine  # with cgo, for DuckDB
 ```
 
 `go install github.com/birdtable/skein/cmd/skein@latest` gives `skein` alone, without the
-view's page or `skein-engine`: it plans and checks a roster but starts no agent, so install
+view's page, `skein-engine` or `skein-hook`: it plans and checks a roster but starts no agent, so install
 from the release archive first. On Windows, use WSL: [docs/wsl.md](docs/wsl.md).
 
 skein drives [Claude Code](https://claude.ai/code), tmux or [Superset](https://superset.sh),
-git and gh. Install and sign in to those yourself.
+git and gh. Install and sign in to those yourself. `cswap` is the Claude account switcher whose
+usage skein reads, and `hatch` is the tool that arms a clone's git hooks (`hatch hook arm`).
 
 ## Quick start
 
@@ -71,8 +72,8 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop" }
 ```
 
 Every command that changes something prints its plan and does nothing until you add `--apply`.
-A start marks the folders it starts in trusted in Claude itself, so no trust dialog waits for
-you; with `trust_folders = false` in `skein.toml`, `setup` lists a trust step for each clone.
+`skein setup` prints the clone, worktree and trust lines a person types for each agent, and
+the folders a start uses are marked trusted in Claude itself, so no trust dialog waits for you; with `trust_folders = false` in `skein.toml`, `setup` lists a trust step for each clone.
 
 ```console
 $ skein check
@@ -94,6 +95,10 @@ $ skein status --tree            # each agent and its state, as in the picture a
 $ skein stop builder-2 --apply   # it commits and pushes, then its session closes
 ```
 
+To stop the fleet: `skein stop --all --apply` stands every running agent down, leads last, and
+refuses any that has unsaved work. `skein down --apply` takes the fleet off the Engine so it does
+not come back at login; it stops no agent. `skein engine stop --apply` stops the Engine itself.
+
 ## What it does
 
 - Checks the roster before it runs: `skein check` refuses a mistake at its file and line,
@@ -108,13 +113,14 @@ $ skein stop builder-2 --apply   # it commits and pushes, then its session close
 - Stops an agent only once it has stood down: committed, pushed and settled. A refused stop
   says what is unsaved. `skein park` closes an idle agent and keeps its worktree and
   conversation for its next start.
-- Runs one Engine per user, `skein-engine`, as a login service (launchd on macOS, a systemd
-  user unit on Linux). It runs each fleet's rounds in a worker of its own and keeps each
-  fleet's record in a DuckDB database, with a hash-chained ledger `skein verify` checks.
+- Runs one Engine per user, `skein-engine`, as a login service (launchd `dev.skein.engine` on
+  macOS, a systemd user unit on Linux). It runs each fleet's rounds in a worker of its own and
+  keeps each fleet's record in a DuckDB database, with a hash-chained ledger `skein verify` checks.
+  It starts at your login, not at boot; a fleet's worker applies its plan one round at a time.
 - Gates an agent's pushes: a project's phase can hold them, and a commit that skips its hooks
   is refused. A gate that can't run refuses.
-- Serves a read-only page of every project on `127.0.0.1:7420` from the Engine, which
-  `skein view` opens: the fleet as a graph or a list, the messages between agents, and the
+- Serves a read-only page of every project on `127.0.0.1:7420` from the Engine. `skein view`
+  tells you where to open it: the fleet as a graph or a list, the messages between agents, and the
   fleet as it was earlier.
 
 ## How it works
@@ -146,10 +152,9 @@ what an agent gets and the file and line each value came from.
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
   already on the machine. The view listens on loopback alone, the Engine on a socket only you
   can reach.
-- **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name another machine of yours
-  to reach over ssh. It is never a default; skein reads and checks the key, and no start runs
-  over ssh. [SECURITY.md](SECURITY.md) says what you
-  trust with it.
+- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session. The ssh
+  launcher, which machine.toml's `[launcher]` can name, is not usable yet: no start runs over
+  ssh. [SECURITY.md](SECURITY.md) says what you trust with it.
 - Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a public issue.
 
 ## Licence
