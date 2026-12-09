@@ -294,16 +294,17 @@ func TestTheTablesStoreMarksWhatLeftTheInbox(t *testing.T) {
 	}
 }
 
-// given is an inbox table that notes the time each note's hold was given.
+// given is an inbox table that notes the deadline each note's hold was
+// given.
 type given struct {
 	fakeRows
-	within []time.Duration
+	by []time.Time
 }
 
 func (g *given) HoldNote(ctx context.Context, n spec.HeldNote) error {
 	if dl, ok := ctx.Deadline(); ok {
 		g.mu.Lock()
-		g.within = append(g.within, time.Until(dl))
+		g.by = append(g.by, dl)
 		g.mu.Unlock()
 	}
 	return g.fakeRows.HoldNote(ctx, n)
@@ -326,11 +327,13 @@ func TestACommandsNoteWaitsAsLongAsAnEngineWriteAndAHooksDoesNot(t *testing.T) {
 		in := &given{}
 		r := rowsOver(in)
 		r.Hook = c.hook
-		if err := r.Post(d, "acme", "builder-2", Note{ID: "send-1", At: time.Now(), From: "hub", Text: "x"}); err != nil {
+		before := time.Now()
+		if err := r.Post(d, "acme", "builder-2", Note{ID: "send-1", At: before, From: "hub", Text: "x"}); err != nil {
 			t.Fatal(err)
 		}
-		if len(in.within) != 1 || in.within[0] > c.want || in.within[0] < c.want-time.Second {
-			t.Errorf("hook %v: the hold was given %v, want %v", c.hook, in.within, c.want)
+		after := time.Now()
+		if len(in.by) != 1 || in.by[0].Before(before.Add(c.want)) || in.by[0].After(after.Add(c.want)) {
+			t.Errorf("hook %v: the hold's deadline was %v, want %v after the post began, by %v", c.hook, in.by, c.want, before.Add(c.want))
 		}
 	}
 }
