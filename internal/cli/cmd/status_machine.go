@@ -73,7 +73,7 @@ func accountOf(f accounts.Found, home, note string, now time.Time) (label, noted
 	for _, h := range f.Homes {
 		if h.Label == home {
 			if a, ok := f.Report.AccountOf(h); ok {
-				return a.Label(), observe.LimitedNote(note, a.ReadAt != nil, a.Windows(), now)
+				return a.Label(), observe.LimitedNote(note, a.ReadAt != nil, a.UsageWindows(), now)
 			}
 		}
 	}

@@ -83,9 +83,9 @@ type Account struct {
 	ScopedWhy string
 }
 
-// Windows are a's usage windows, its five-hour and weekly ones and the
-// model-scoped weeks, each as full as the switcher read it.
-func (a Account) Windows() []spec.UsageWindow {
+// UsageWindows are a's usage windows, its five-hour and weekly ones and the
+// model-scoped weeks, each as full as the switcher read it, with its reset.
+func (a Account) UsageWindows() []spec.UsageWindow {
 	out := []spec.UsageWindow{{Pct: a.SessionPct, Reset: a.SessionReset}, {Pct: a.WeekPct, Reset: a.WeekReset}}
 	for _, s := range a.Scoped {
 		out = append(out, spec.UsageWindow{Pct: s.Pct, Reset: s.Reset})
