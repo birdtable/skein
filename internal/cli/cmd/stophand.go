@@ -171,7 +171,7 @@ func waitThenClose(ctx context.Context, fl *crew, a plan.Agent, o StopOptions, h
 
 // stopFromArgs is the worker's step of a stop, from a Command's args.
 func stopFromArgs(ctx context.Context, file string, args map[string]string) int {
-	fl, code := startFleet(file)
+	fl, code := startFleet(file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}

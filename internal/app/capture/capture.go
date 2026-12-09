@@ -1,0 +1,203 @@
+// Package capture is the Host's capture of what its sessions' transcripts
+// say: the calls and their tokens, put in the fleet's record as the
+// worker's rounds run, so a budget or a context is read from rows no one
+// had to ask for. The parse, the resolve and the write are
+// internal/app/factfeed's; this package says which files, in what order,
+// for how long, and what it could not read.
+package capture
+
+import (
+	"cmp"
+	"context"
+	"fmt"
+	"path/filepath"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/birdtable/skein/internal/app/factfeed"
+	"github.com/birdtable/skein/internal/facts/event"
+	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// MostNamed is the most unread files a pass names: the rest are counted.
+const MostNamed = 3
+
+// An Agent is a roster agent and the folders its sessions' transcripts are
+// in. Only these folders are read: a session no agent of the fleet holds a
+// folder for is read by no one, and no row of an agent's is made of it.
+type Agent struct {
+	Name    string
+	Folders []string
+}
+
+// Options are a Feed's: the fleet's record, the runtime's transcripts and
+// how long a pass may run.
+type Options struct {
+	Project string
+	Rows    spec.FactRows
+	Reader  spec.TranscriptReader
+	Machine string // the machine reading, the local one when empty
+	// Bound is the longest a pass reads for, the rest left to the next.
+	Bound func() time.Duration
+	Now   func() time.Time
+	// After is how long the Feeder holds a note no pass flushed: FlushAfter when zero.
+	After time.Duration
+}
+
+// A Feed reads a fleet's transcripts a pass at a time.
+type Feed struct {
+	o      Options
+	feeder *factfeed.Feeder
+	cache  spec.TranscriptCache
+	mu     sync.Mutex
+	owner  map[string]string // session -> agent
+	read   map[string]stamp  // path -> the file as a pass last gave it to the cache
+}
+
+// New is a Feed of o. Its feeder lives as long as the Feed and ctx's values.
+func New(ctx context.Context, o Options) *Feed {
+	o.Machine = cmp.Or(o.Machine, event.LocalMachine())
+	f := &Feed{o: o, owner: map[string]string{}, read: map[string]stamp{}}
+	f.feeder = factfeed.New(ctx, factfeed.Options{Rows: o.Rows, Fleets: func() []string { return []string{o.Project} },
+		Resolve: f.resolve, Machine: o.Machine, After: o.After,
+		Read: spec.FactRead{Format: o.Reader.CheckpointVersion(), Steps: o.Reader.MaxSteps(), Messages: o.Reader.MaxMessages()}})
+	f.cache = o.Reader.NewCache(f.feeder)
+	return f
+}
+
+// resolve is the agent a session belongs to: one found in an agent's own
+// folders, and no one's otherwise, never a guess.
+func (f *Feed) resolve(session string) (string, string, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	a, ok := f.owner[session]
+	return f.o.Project, a, ok
+}
+
+// A stamp is a file as a pass last gave it to the cache: it orders the files of a pass, it
+// never keeps one from the cache, which alone knows what the record refused.
+type stamp struct {
+	mod  time.Time
+	size int64
+}
+
+type entry struct {
+	spec.TranscriptEntry
+	agent   string
+	changed bool
+}
+
+// Round is one pass over agents' transcripts: the files that changed since
+// it last read them, newest first, until the bound, then one put. It never
+// stops on a file it cannot read. It says, in lines for status and the
+// report, what it left unread: a file it could not read, a backlog the bound
+// cut, a put that failed. A pass that says nothing read everything there is.
+func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
+	files, out := f.list(agents)
+	bound := f.o.Bound()
+	failed, later := f.feedAll(files, bound)
+	// the put is held to the bound too: a record that does not answer does not hold the round
+	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
+	defer cancel()
+	if err := f.feeder.Flush(putCtx); err != nil {
+		out = append(out, "the transcripts' calls were not put in the record: "+err.Error())
+	}
+	if n := len(failed); n > 0 {
+		named := failed[:min(n, MostNamed)]
+		out = append(out, fmt.Sprintf("%d transcript(s) could not be read: %s", n, strings.Join(named, "; ")))
+	}
+	if later > 0 {
+		out = append(out, fmt.Sprintf("%d transcript(s) wait for the next round: the pass reads for %s at most", later, bound))
+	}
+	return out
+}
+
+// list is every agent's transcripts, changed first and newest first, who owns each session,
+// and one sweep over every agent's files and folders: agents may share a folder, and a sweep
+// per agent would drop the rows of a file another agent's folder holds.
+func (f *Feed) list(agents []Agent) ([]entry, []string) {
+	var files []entry
+	var out []string
+	var seen []transcriptfact.FileID
+	var under []string
+	whole := true
+	for _, a := range agents {
+		mains, subs, err := f.o.Reader.List(a.Folders)
+		if err != nil {
+			out = append(out, fmt.Sprintf("the transcripts of %s: %v", a.Name, err))
+		}
+		f.mu.Lock()
+		for _, m := range mains {
+			f.owner[strings.TrimSuffix(filepath.Base(m.Path), ".jsonl")] = a.Name
+		}
+		f.mu.Unlock()
+		ids, ok := f.ids(mains, subs)
+		whole = whole && ok && err == nil
+		seen, under = append(seen, ids...), append(under, a.Folders...)
+		for _, e := range slices.Concat(mains, subs) {
+			files = append(files, entry{TranscriptEntry: e, agent: a.Name})
+		}
+	}
+	if whole && len(under) > 0 {
+		slices.Sort(under)
+		f.feeder.Sweep(seen, slices.Compact(under))
+	}
+	f.mu.Lock()
+	for i := range files {
+		files[i].changed = f.read[files[i].Path] != stamp{files[i].Mod, files[i].Size}
+	}
+	f.mu.Unlock()
+	// what changed first, newest first: a bound spent on files already fed starves none
+	slices.SortStableFunc(files, func(a, b entry) int {
+		if a.changed != b.changed {
+			if a.changed {
+				return -1
+			}
+			return 1
+		}
+		return b.Mod.Compare(a.Mod)
+	})
+	return files, out
+}
+
+// feedAll gives the cache each file until the bound, and says the files it could not read and how
+// many changed ones the bound left. The cache decides what is new in a file and learns from the
+// feeder which notes the record refused, so a file that did not change is still given to it.
+func (f *Feed) feedAll(files []entry, bound time.Duration) (failed []string, later int) {
+	end := f.o.Now().Add(bound)
+	for _, e := range files {
+		if !f.o.Now().Before(end) {
+			if e.changed {
+				later++
+			}
+			continue
+		}
+		if _, err := f.cache.Read(e.Path); err != nil {
+			failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
+			continue
+		}
+		f.mu.Lock()
+		f.read[e.Path] = stamp{e.Mod, e.Size}
+		f.mu.Unlock()
+	}
+	return failed, later
+}
+
+// ids are the files' keys, whole where every one has one.
+func (f *Feed) ids(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
+	var out []transcriptfact.FileID
+	for _, l := range lists {
+		for _, e := range l {
+			id, err := f.o.Reader.FileID(e.Path)
+			if err != nil {
+				return nil, false
+			}
+			id.Machine = f.o.Machine // a sweep keeps the files of its machine, by their keys
+			out = append(out, id)
+		}
+	}
+	return out, true
+}

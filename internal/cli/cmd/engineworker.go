@@ -24,7 +24,7 @@ type EngineWorkerOptions struct {
 // to end it. It applies, so it runs with --apply, as the Engine starts it;
 // without, it plans nothing and says so (workerFleet).
 func EngineWorker(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
-	fl, code := workerFleet(o)
+	fl, code := workerFleet(o) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}

@@ -104,5 +104,8 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineHeldStartsPath, Ask: EngineHeldStarts{}, Answer: EngineHeld{}},
 		{Method: post, Path: EngineKeepJobRunPath, Ask: EngineKeepJobRun{}, Answer: done},
 		{Method: post, Path: EngineJobRunsPath, Ask: EngineJobRunsAsk{}, Answer: EngineJobRuns{}},
+		{Method: post, Path: EngineProjectsPath, Ask: EngineProjectsAsk{}, Answer: EngineProjects{}},
+		{Method: post, Path: EnginePutProjectPath, Ask: EnginePutProject{}, Answer: done},
+		{Method: post, Path: EngineForgetProjectPath, Ask: EngineForgetProject{}, Answer: EngineForgot{}},
 	}
 }

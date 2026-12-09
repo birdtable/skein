@@ -28,7 +28,7 @@ func parkFirst(ctx context.Context, park bool, fleets []spec.EngineFleet) int {
 	var parks []held
 	var refused []string
 	for _, f := range fleets {
-		fl, code := startFleet(f.File)
+		fl, code := startFleet(f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		if fl == nil {
 			return code
 		}

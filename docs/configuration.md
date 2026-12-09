@@ -18,6 +18,7 @@ restart_after = "30m"  # but not sooner than this after its last start
 restart_max = 5        # held after this many starts that went down by themselves
 restart_window = "2h"  # counted over this long, back from the last start
 restart_gap = "1m"     # the pause before a second restart, doubled for each after it
+feed_for = "5s"        # the longest a round reads the agents' transcripts for
 ```
 
 | Key | Default | What it does |
@@ -27,6 +28,7 @@ restart_gap = "1m"     # the pause before a second restart, doubled for each aft
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein check` refuses a value that is not a time. |
 | `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein start` naming it starts it. `skein check` refuses a negative count. |
 | `restart_window` | `2h` | How far back from an agent's last start its starts are counted. `skein check` refuses a value that is not a time. |
+| `feed_for` | `5s` | The longest a round spends reading the agents' transcripts into the fleet's record, which the item budgets and the context warnings are read from. Files are read newest first; what the bound leaves waits for the next round, and status says how many wait. `skein check` refuses a value that is not a time. |
 | `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein check` refuses a value that is not a time. |
 
 Live work is either of:

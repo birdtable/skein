@@ -43,7 +43,7 @@ const argText = "text"
 
 // LogNow writes the caller's NOW line, o.Text, to its team's run log.
 func LogNow(ctx context.Context, o LogNowOptions) int {
-	fl, code := startFleet(o.File)
+	fl, code := startFleet(o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}

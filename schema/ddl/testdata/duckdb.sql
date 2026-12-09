@@ -660,6 +660,12 @@ CREATE TABLE IF NOT EXISTS prices (
   version VARCHAR,
   PRIMARY KEY (model, from_day)
 );
+CREATE TABLE IF NOT EXISTS projects (
+  name VARCHAR NOT NULL,
+  roster VARCHAR NOT NULL CHECK (roster LIKE '/%' OR roster LIKE '_:%'),
+  registered_at TIMESTAMPTZ NOT NULL,
+  PRIMARY KEY (name)
+);
 CREATE TABLE IF NOT EXISTS proofs (
   id VARCHAR NOT NULL,
   run_id VARCHAR,

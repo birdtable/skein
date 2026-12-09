@@ -104,6 +104,9 @@ type Registry struct {
 	// Machine is what the home's strip draws, read with the registry, so
 	// the first paint holds the boxes the answer fills and nothing moves.
 	Machine Layout `json:"machine"`
+	// Unread is the registry itself when it could not be read: the Engine
+	// that keeps it does not answer. Never an empty list that reads as none.
+	Unread []Unread `json:"unread"`
 }
 
 // Layout is the home's strip before its figures are read: the cards it

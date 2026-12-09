@@ -71,7 +71,7 @@ type Keeper interface {
 // is of: MachineEvents the write of the events no fleet holds, and
 // MachineEventSums their sums; Sends the count of the messages its agents
 // send; Room what its agents and jobs hold of the things it shares
-// (room.go); and JobHistory skein job's runs (jobruns.go).
+// (room.go); JobHistory skein job's runs (jobruns.go); and Projects the registry of projects (projects.go).
 type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
@@ -79,6 +79,7 @@ type MachineKeeper interface {
 	Room() (spec.MachineRoom, error)
 	Sizes() (spec.DatabaseSizes, error)
 	JobHistory() (spec.JobHistory, error)
+	ProjectRows() (spec.ProjectRows, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -134,6 +135,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	roomRoutes(mux, k)
 	sizesRoute(mux, k)
 	jobRunsRoutes(mux, k)
+	projectRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)

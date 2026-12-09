@@ -20,6 +20,16 @@ type chains struct {
 	*opened
 	mu    sync.Mutex
 	lines map[string][]ledger.Line
+	kept  *machineDB // the machine's database, the same one each start, which holds the runs
+}
+
+func (c *chains) Machine(context.Context) (MachineDatabase, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.kept == nil {
+		c.kept = &machineDB{o: c.opened, name: "machine"}
+	}
+	return c.kept, nil
 }
 
 type chainDB struct {

@@ -15,9 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// ProjectsFileName is the registry of projects, in skein's state folder.
-const ProjectsFileName = "projects.toml"
-
 // What an OpenedProject's roster file turned out to be.
 const (
 	ProjectOK           = "ok"

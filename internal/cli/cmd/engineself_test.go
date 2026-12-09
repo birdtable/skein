@@ -72,7 +72,7 @@ func TestAnEngineThatCantBeBroughtUpRefuses(t *testing.T) { //nolint:paralleltes
 			door := &fakeDoor{}
 			engineHere(t, door, &fakeEngineUnit{})
 			ran := c.setup(t, door)
-			err := bringUp(t.Context(), d, door)
+			err := BringUp(t.Context(), d, door)
 			if !errors.Is(err, spec.ErrEngineDown) || len(*ran) != c.runs {
 				t.Fatalf("bringUp: %v, programs run %v, want ErrEngineDown and %d runs", err, *ran, c.runs)
 			}

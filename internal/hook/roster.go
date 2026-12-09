@@ -17,12 +17,14 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
-	"github.com/birdtable/skein/internal/registry"
 )
 
 // errUncommitted is a line that commits a roster file and pushes in one go:
 // what it would push is not yet a commit to load.
 var errUncommitted = errors.New("the line commits and pushes with a roster file not yet committed: commit first, then push in a command of its own")
+
+// rosterOf is a project and the path of its roster file.
+type rosterOf struct{ project, file string }
 
 // pushedRoster is whether dir is a clone of the repo that holds project's
 // roster, and, when it is, why the roster at src there does not load.
@@ -30,8 +32,9 @@ var errUncommitted = errors.New("the line commits and pushes with a roster file 
 // that changes a roster file is judged: one that leaves the roster as its
 // base holds it, a run log on a stale base among them, is not refused for a
 // roster it did not write. A push whose changes can't be read is judged.
-func pushedRoster(ctx context.Context, d paths.Dirs, project, dir, src string, commits bool) (fleet bool, err error) {
-	sub, ok := rosterIn(ctx, d, project, dir)
+func pushedRoster(ctx context.Context, d paths.Dirs, r rosterOf, dir, src string, commits bool) (fleet bool, err error) {
+	project, file := r.project, r.file
+	sub, ok := rosterIn(ctx, file, dir)
 	if !ok {
 		return false, nil
 	}
@@ -63,12 +66,11 @@ func changesRoster(ctx context.Context, dir, sub, src string) bool {
 
 // rosterIn is the folder, from the repo's root, that holds project's roster,
 // when dir is a clone of that repo.
-func rosterIn(ctx context.Context, d paths.Dirs, project, dir string) (string, bool) {
-	e, ok, err := registry.Lookup(d, project)
-	if err != nil || !ok {
+func rosterIn(ctx context.Context, file, dir string) (string, bool) {
+	if file == "" {
 		return "", false
 	}
-	home := filepath.Dir(e.File)
+	home := filepath.Dir(file)
 	want, err1 := gitread.Remote(ctx, home)
 	got, err2 := gitread.Remote(ctx, dir)
 	root, err3 := gitread.Root(ctx, home)

@@ -43,7 +43,7 @@ var machineFlagRows = []flagRow{
 		stdout: []string{"skein knows no project yet"}},
 	{name: "projects add says what it would register and writes nothing", args: []string{"projects", "add", "tidy", "skein.toml"}, flags: []string{"add"}, files: roster(),
 		stdout: []string{"would register", "dry run, nothing written", "skein projects add tidy skein.toml --apply"}},
-	{name: "projects add --apply registers the roster outside its folder", args: []string{"projects", "add", "tidy", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(),
+	{name: "projects add --apply registers the roster outside its folder", args: []string{"projects", "add", "tidy", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(), engine: true,
 		stdout: []string{"registered tidy"}},
 	{name: "projects add under a name the roster does not hold ends usage", args: []string{"projects", "add", "acme", "skein.toml", "--apply"}, flags: []string{"--apply"}, files: roster(),
 		code: ending.Code(ending.Usage), stdout: []string{"names the project tidy, not acme"}},

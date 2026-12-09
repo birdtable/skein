@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
@@ -80,6 +81,7 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 	if s.Prompt == "" {
 		s.Prompt = e.StartPrompt
 	}
+	s.Roster = filepath.Join(c.Tree.Dir(), formation.FileName)
 	s.Wake, s.WakeMark = c.Wake(f.Project, a.Name)
 	if s.PluginDir, err = c.Start.Plugin(); err != nil {
 		return spec.StartSpec{}, err

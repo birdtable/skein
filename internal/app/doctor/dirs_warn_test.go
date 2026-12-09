@@ -21,12 +21,12 @@ func TestDoctorWarnsOfAFolderTwoRostersClaimOrNoneOwns(t *testing.T) {
 		{Path: "/link/shared", Where: "home", Project: "shop", Roster: "/r/shop/skein.toml", Real: "/h/shared"},
 		{Path: "/link/shared/agents/x", Where: "home", Project: "shop", Agent: "x", Roster: "/r/shop/skein.toml", Real: "/h/shared/agents/x"},
 		{Path: "/h/shared/agents/x", Where: "home", Project: "acme", Agent: "x", Roster: "/r/acme/skein.toml", Orphan: true, Why: "the roster at /r/acme/skein.toml names no agent x", Real: "/h/shared/agents/x"},
-		{Path: "/s/gone", Where: "state", Project: "gone", Orphan: true, Why: "project gone is unregistered: a spool at /s/gone and no entry in projects.toml"},
+		{Path: "/s/gone", Where: "state", Project: "gone", Orphan: true, Why: "project gone is unregistered: a spool at /s/gone and no entry in the registry"},
 		{Path: "/s/gone/agents/y", Where: "state", Project: "gone", Agent: "y", Orphan: true, Why: "project gone is unregistered"},
 	}
 	got := DirWarnings(folders)
 	want := []string{
-		"/s/gone: its owner, gone, is no longer in the registry (project gone is unregistered: a spool at /s/gone and no entry in projects.toml); add its roster back with skein projects add gone <skein.toml> --apply, or delete the folder once nothing in it is needed",
+		"/s/gone: its owner, gone, is no longer in the registry (project gone is unregistered: a spool at /s/gone and no entry in the registry); add its roster back with skein projects add gone <skein.toml> --apply, or delete the folder once nothing in it is needed",
 		"/h/shared, acme's home folder, is claimed by 2 rosters, /r/acme/skein.toml and /r/shop/skein.toml: a cleanup from one would delete the others' folders; give each of them a home of its own (home = in its skein.toml)",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {

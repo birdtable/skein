@@ -29,14 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 1
-
-// waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
-// fullAutoWaiting, word for word, so a part is never skipped silently.
-func waitingOn(t *testing.T, part, row string) {
-	t.Helper()
-	t.Skipf("waiting on %s (%s)", row, part) //nolint:forbidigo // tests.admission.5: every call is a line of testdata/full-auto/waiting.txt, which only falls
-}
+const fullAutoMostWaiting = 0
 
 // A fleet in a full-auto state, through the real binary and the fakes alone: nothing reaches a
 // person. A question from every rung of the chain is refused, sent up it or, at the top, recorded; the folder a start
@@ -56,10 +49,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 	t.Run("notices", fullAutoNotices)
 	// the long run: weeks unattended, each part a change that lets the fleet run that long alone
 	t.Run("heavy slot", fullAutoSlot)
-	t.Run("budget", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "budget", "the lead told once, through its inbox, at 80% of an item's budget")
-	})
+	t.Run("budget", fullAutoBudget)
 	t.Run("context", fullAutoContext)
 	t.Run("quiet", fullAutoQuiet)
 	// engine hang: a hung round or door ending the Engine is held by the watchdog's unit tests, as no stand-in hangs a round through the binary
@@ -87,8 +77,7 @@ func fullAutoQuestions(t *testing.T) {
 		"lead-1 = { kind = \"lead\", repo = \"acme/hq\", reports_to = \"hub\" }\n" +
 		"builder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"lead-1\" }\n"
 	writeFile(t, filepath.Join(fleet, "skein.toml"), roster)
-	writeFile(t, filepath.Join(state, "skein", "projects.toml"),
-		"[project.acme]\nfile = \""+filepath.Join(fleet, "skein.toml")+"\"\nregistered = 2026-10-21T08:00:00Z\n")
+	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	// the phase as a fetch an instant ago left it, so the guard reads it and fetches nothing
 	body := `{"phase":"night","decision":"the operator, for the night"}`
 	cache, err := json.Marshal(map[string]any{"at": time.Now().UTC(), "body": json.RawMessage(body)})

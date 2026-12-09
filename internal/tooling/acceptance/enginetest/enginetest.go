@@ -271,3 +271,31 @@ func Settled(t *testing.T, env map[string]string) {
 		}
 	}
 }
+
+// Register keeps file as project name's roster in the registry of the Engine
+// of env's state folder: the case's own registration, put there before the
+// command it runs.
+func Register(t *testing.T, env map[string]string, name, file string) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if r, err := filepath.EvalSymlinks(file); err == nil {
+		file = r // as the registry holds it, its links followed: a Mac's /tmp reads as /private/tmp
+	}
+	e := spec.ProjectEntry{Name: name, File: file, Registered: time.Now().UTC()}
+	if err := client(env).PutProject(ctx, e); err != nil {
+		t.Fatalf("register %s: %v", name, err)
+	}
+}
+
+// Registered is the projects the Engine of env's state folder keeps.
+func Registered(t *testing.T, env map[string]string) []spec.ProjectEntry {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	es, err := client(env).Projects(ctx)
+	if err != nil {
+		t.Fatalf("the registry: %v", err)
+	}
+	return es
+}

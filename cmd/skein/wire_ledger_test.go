@@ -80,7 +80,7 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 	// heads' log, an agent's inbox holding a note, the run log, an agent's
 	// binding and its last launch, the fleet's holds, an instance's record,
 	// the fleets the Engine owned, and the config an agent started with and
-	// which it started with last.
+	// which it started with last, the machine's registry of projects and when a person's up last ran.
 	oldFiles := map[string]string{
 		"runs.jsonl":                                     `{"schema":1,"project":"acme","agent":"builder-2","action":"sent","at":"2026-01-02T03:04:05Z"}`,
 		"anchors/heads.jsonl":                            `{"seq":1,"root":"00"}`,
@@ -94,6 +94,8 @@ func TestAStartAndAHookTouchNoOldFile(t *testing.T) {
 		"engine/fleets.json":                             `{"acme":{"file":"/acme/skein.toml"}}`,
 		"acme/agents/builder-2/config/aaaaaaaaaaa1.json": `{"project":"acme","agent":"builder-2","hash":"aaaaaaaaaaa1"}`,
 		"acme/agents/builder-2/config/started":           "aaaaaaaaaaa1",
+		"projects.toml":                                  "[acme]\nfile = \"/acme/skein.toml\"",
+		"engine/last-up":                                 "2026-01-02T03:04:05Z",
 	}
 	state := isolate.TempDir(t)
 	d := paths.Dirs{State: state}

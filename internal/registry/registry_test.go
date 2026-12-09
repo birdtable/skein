@@ -6,8 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 )
 
 const roster = `project  = "%s"
@@ -35,22 +38,14 @@ func write(t *testing.T, dir, project string) string {
 	return p
 }
 
-// register writes the registry from name/file pairs.
+// register keeps name/file pairs in the registry of d's state folder.
 func register(t *testing.T, d paths.Dirs, pairs ...string) {
 	t.Helper()
-	var b strings.Builder
-	for i := 0; i < len(pairs); i += 2 {
-		b.WriteString("[project." + pairs[i] + "]\nfile = \"" + pairs[i+1] + "\"\nregistered = 2026-10-21T08:00:00Z\n\n")
-	}
-	path, err := Path(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(b.String()), 0o600); err != nil {
-		t.Fatal(err)
+	rows := projectfake.At(d.State)
+	for i := 0; i+1 < len(pairs); i += 2 {
+		if err := rows.PutProject(t.Context(), spec.ProjectEntry{Name: pairs[i], File: pairs[i+1], Registered: time.Date(2026, 10, 21, 8, 0, 0, 0, time.UTC)}); err != nil {
+			t.Fatal(err)
+		}
 	}
 }
 
@@ -95,7 +90,7 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 	if e, ok, err := Lookup(d, "acme"); err != nil || !ok || e.File != acme {
 		t.Errorf("lookup: %+v %v %v", e, ok, err)
 	}
-	// the view's home lists what projects.toml holds, and never a state
+	// the view's home lists what the registry holds, and never a state
 	// folder left from a project nobody registered
 	reg, err := Registered(d)
 	if err != nil {
@@ -111,16 +106,15 @@ func TestEveryProjectStaysInTheOverview(t *testing.T) {
 	}
 }
 
-func TestABrokenRegistryIsAnErrorNeverEmpty(t *testing.T) {
+func TestAnUnreadRegistryIsAnErrorNeverEmpty(t *testing.T) {
+	t.Parallel()
 	d := paths.Dirs{State: t.TempDir()}
-	path, _ := Path(d)
-	_ = os.MkdirAll(filepath.Dir(path), 0o700)
-	_ = os.WriteFile(path, []byte("[project.acme\n"), 0o600)
+	projectfake.At(d.State).(*projectfake.Projects).Down = errors.New("the Engine does not answer")
 	if _, err := Projects(d); err == nil {
-		t.Error("a registry that does not parse read as no projects")
+		t.Error("a registry that was not read said no projects")
 	}
 	if _, err := Resolve(Ask{Dirs: d, Project: "acme"}); err == nil {
-		t.Error("--project over a broken registry resolved")
+		t.Error("--project over an unread registry resolved")
 	}
 }
 

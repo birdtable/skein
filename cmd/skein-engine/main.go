@@ -142,7 +142,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	c := process.Config{
 		Lock:   filepath.Join(d.State, process.LockName),
 		Folder: door.Dir(sockets),
-		Beat:   door.Dir(d.State),
 		Record: func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) {
 			say("listening at %s", addr)
@@ -160,10 +159,10 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		JobHistoryKeep: jobHistoryKeep(d),
 		Decide:         decide(getenv, skein),
 		Down:           ledger.DownLine,
-		Sweep:          sweepRule(d),
+		Sweep:          sweepRule(d), //nolint:contextcheck // the registry bounds its own wait on the Engine
 		Swept:          ledger.SweptLine,
 		Notes:          inbox.Bodies{Dirs: d},
-		Registered: func(fleet string) (bool, error) {
+		Registered: func(fleet string) (bool, error) { //nolint:contextcheck // the registry bounds its own wait on the Engine
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err
 		},
