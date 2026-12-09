@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Test (#3839, carried from scripts/check-linux's recipe): the Linux proof's go tier keeps
+// Test (carried from scripts/check-linux's recipe): the Linux proof's go tier keeps
 // the tree's results, reads main's tree's stored ones, running main's go tier first in a tree
 // of its own where there are none, and is judged by gate compare against them, not by go
 // test's exit. The control is the member with its compare taken out, which the check refuses.

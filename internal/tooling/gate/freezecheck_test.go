@@ -48,7 +48,7 @@ func freezeRun(t *testing.T, heads string, logs map[string]string) (string, int)
 	return out.String() + errs.String(), code
 }
 
-// Test 13 (#3836, LC-1): before a cut, the freeze check holds each of a
+// Test 13: before a cut, the freeze check holds each of a
 // drain's heads to its head check's line at its exact commit, the newest
 // one in the run logs. Each case plants one head that has a fault beside
 // one that is green, and the green one alone passes: a head with no line,

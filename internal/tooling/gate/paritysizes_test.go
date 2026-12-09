@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// Test (G-593, #532, carried from main's TestParityRunsAt1512And2560AndOnlyMakeParityRunsThem):
+// Test (carried from main's TestParityRunsAt1512And2560AndOnlyMakeParityRunsThem):
 // the full parity runs at 1512×982, where the spec is drawn, and at 2560×1440, where its wide
 // frames are, and only the parity tasks start the checker: parity, parity-quick, and the
 // release, which runs parity by name. verify, the push tiers and the Mac's proof check the
@@ -18,7 +18,7 @@ import (
 // from the design unseen, or every verify pays for sixteen more comparisons per engine.
 func TestParityRunsAt1512And2560AndOnlyTheParityTasksRunIt(t *testing.T) {
 	t.Parallel()
-	// the sizes are e2e/parity/matrix.json's, the file the parity stamp holds (#3566)
+	// the sizes are e2e/parity/matrix.json's, the file the parity stamp holds
 	var matrix struct{ Sizes [][2]int }
 	if err := json.Unmarshal([]byte(read(t, "e2e/parity/matrix.json")), &matrix); err != nil || len(matrix.Sizes) == 0 {
 		t.Fatalf("e2e/parity/matrix.json holds no sizes: %v", err)

@@ -22,7 +22,7 @@ func readFile(p string) ([]byte, error) {
 
 // budgetRise is 1 when a limit in head is above base's for the same unit and
 // the change files under changes hold no line "budget <id>: <reason>" for it
-// (#3088): a squash with a blank body drops a commit trailer, so the reason is
+// a squash with a blank body drops a commit trailer, so the reason is
 // a line of the change file, which lands with the code.
 func budgetRise(base, head, changes string, o, e *lines) int {
 	read := func(p string) (map[string]gatefile.Budget, bool) {
@@ -84,7 +84,7 @@ const parityTable = "internal/tooling/acceptance/testdata/command_parity/table/"
 func ticketID() *regexp.Regexp { return regexp.MustCompile(`#\d+|\b[BGAX]-\d+\b`) }
 
 // goldenTicket is 1 when paths change a command parity golden and the change
-// text names no ticket (#3393). It takes the paths and the text as given, and
+// text names no ticket. It takes the paths and the text as given, and
 // asks neither gh nor git.
 func goldenTicket(changes string, paths []string, o *lines) int {
 	var goldens []string

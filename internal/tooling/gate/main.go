@@ -1,5 +1,5 @@
 // Command gate is what skein's Taskfile cannot say in go-task's own shell
-// (#3450): it reads gate/members.yaml and the results each member leaves, and
+// it reads gate/members.yaml and the results each member leaves, and
 // starts nothing. go-task runs the members; hatch judges each one's time
 // against gate/budgets.yaml; this says, for a tier, which members ran, which
 // failed, cheapest first, and which were skipped and why.
@@ -22,14 +22,14 @@
 //	r7list <roster>               write R7's list outside the tree and print its path
 //	linktmp                       a folder reached through a link, outside the tree; print the link
 //	linkdone <link>               remove the folder linktmp made for link, and nothing else
-//	hold                          print the hold set, the members rows with a hold and their engines (#2171)
+//	hold                          print the hold set, the members rows with a hold and their engines
 //	parity-stamp check|write <n> <commit>  the full parity's stamp against the reference, or written
 //	browsers <name>...            Playwright's browsers installed, or the line that installs them
 //	notices <dir> <target>... [--after=<file>]...  THIRD_PARTY_NOTICES from go-licenses' reports in <dir>, each file after
 //	carries <dist>                every archive and Linux package GoReleaser made carries skein-engine, Linux's static
 //	mtime <unix> <path>...        each file at path, or under it, at that time; a path not there is passed over
-//	head-check <agent> <pr> <head> <main> <tree>  the head check's line (#3836)
-//	freeze-check <heads> <run log|->...  a drain's heads without a green head check line at their commit (#3836)
+//	head-check <agent> <pr> <head> <main> <tree>  the head check's line
+//	freeze-check <heads> <run log|->...  a drain's heads without a green head check line at their commit
 //	retry <package> <test> <output>      a known flake's one retry, alone (gate/flakes.yaml)
 //	go [--results <dir> --tree <tree>] <go test arguments>
 //	                                     the proof's go tier: go test -json, each red judged by retry's
@@ -63,7 +63,7 @@ func main() {
 }
 
 // stateFolder is skein's state folder, read once from the helper's own
-// environment as cmd/skein reads it, through internal/adapters/dirs (#3455).
+// environment as cmd/skein reads it, through internal/adapters/dirs.
 func stateFolder() (string, error) {
 	d, err := dirs.ReadHere(os.Getenv) //nolint:forbidigo // the helper's door: its environment, handed to the one reader of skein's folders
 	return d.State, err

@@ -9,10 +9,9 @@ import (
 // task lint runs golangci-lint with a cache and a lock of this clone's own:
 // by default golangci-lint locks a file in the system's temp folder, and a
 // second checkout's run beside it exits "parallel golangci-lint is running",
-// so the gate failed at random while two checkouts ran it (B-334). Since A-27
+// so the gate failed at random while two checkouts ran it. Since then
 // it also runs with --allow-parallel-runners, so its two GOOS runs never wait
-// on each other's lock. (Ported from tooling/repo, where it held scripts/lint,
-// #3450 B2.)
+// on each other's lock. (Ported from tooling/repo, where it held scripts/lint.)
 //
 // What it costs when this fails: a red gate that says nothing about the
 // change, and a push that waits for another clone's lint.

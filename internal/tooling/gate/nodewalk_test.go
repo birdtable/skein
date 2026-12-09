@@ -142,7 +142,7 @@ func TestNoGoWalkOverTheModuleReadsAFolderNpmWrites(t *testing.T) {
 	}
 	for _, drop := range ignores {
 		if !slices.Contains(folders, drop) {
-			continue // ignored for another reason, as internal/tooling/differential is (#1573): no npm under it
+			continue // ignored for another reason, as internal/tooling/differential is: no npm under it
 		}
 		rest := slices.DeleteFunc(slices.Clone(ignores), func(i string) bool { return i == drop })
 		if out, code := walk(t, folders, rest); code == 0 || !strings.Contains(out, drop+"/node_modules") {

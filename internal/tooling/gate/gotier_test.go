@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #3840 (LC-4): the proof's go tier is one call, gate go, which runs go test -json and judges
+// The proof's go tier is one call, gate go, which runs go test -json and judges
 // each red by gate/flakes.yaml. Planted in a module of the test's own, with the clone's module
 // path so the rows read as the real file's: a listed flake that fails once and then passes ends
 // the tier green with one "retried: ... ok" line; a red no row matches, a listed flake red again

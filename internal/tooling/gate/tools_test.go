@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// #3816: the members run copies of the Go tools, not the build cache's own,
+// The members run copies of the Go tools, not the build cache's own,
 // which another checkout's build may hold open for writing. A copy is made
 // in one rename, is left as it is when it holds the same bytes, and is
 // replaced when the cache's differs.
@@ -62,7 +62,7 @@ func TestTheMembersRunTheirOwnCopiesOfTheGoTools(t *testing.T) {
 	}
 }
 
-// A-23: tool-mods reads each tools/<name>.mod in a module of its own, outside
+// Tool-mods reads each tools/<name>.mod in a module of its own, outside
 // every clone, so go mod tidy -diff sees the tool alone and not skein's
 // go.mod: toolmod makes that module, the modfile and its .sum beside a go.mod
 // that names the tools' module, and starts again from nothing each run.

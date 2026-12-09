@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// program writes a program the test runs, through the fork lock (#3609).
+// program writes a program the test runs, through the fork lock.
 func program(t *testing.T, dir, name, text string) string {
 	t.Helper()
 	p := filepath.Join(dir, name)
@@ -29,7 +29,7 @@ exit 2
 `)
 }
 
-// Test 25 (#3450 B1): held runs a tier in the machine's check and heavy-test
+// Test 25: held runs a tier in the machine's check and heavy-test
 // slots, through skein job, where machine.toml declares them, and tells the
 // tier it holds them, so nothing inside wraps itself again; a caller that
 // holds a slot already is not wrapped in it twice, and a machine with no
@@ -37,7 +37,7 @@ exit 2
 //
 // What it costs when this fails: a push to main and a verify run side by
 // side past the machine's check slot, or a heavy member waits forever behind
-// the slot its own caller holds (B-681).
+// the slot its own caller holds.
 func TestHeldTakesEachSlotOnceAndSaysSo(t *testing.T) {
 	t.Parallel()
 	p := newPlant(t, spec{tasks: "  slotted:\n    cmds: [{task: held, vars: {RUN: tiny, TAKE: check heavy}}]\n" +
@@ -67,7 +67,7 @@ func TestHeldTakesEachSlotOnceAndSaysSo(t *testing.T) {
 	}
 }
 
-// Test 26 (#3450 B1): the pre-push hook's run takes the check slot on a full
+// Test 26: the pre-push hook's run takes the check slot on a full
 // push alone: a branch push takes none, and a full push of a tree E2E proved
 // takes none, since every member skips.
 //
@@ -124,7 +124,7 @@ func reach(t *testing.T, p plant) string {
 	return ""
 }
 
-// Test 27 (#3450 B1): a change reaches the page, as scripts/verify-set read
+// Test 27: a change reaches the page, as scripts/verify-set read
 // it, when it touches the page, the journeys, the view or the command tree,
 // a package the view imports, or a path the table does not name; a document,
 // or Go the view does not import, reaches none.

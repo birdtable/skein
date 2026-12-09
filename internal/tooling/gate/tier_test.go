@@ -15,7 +15,7 @@ import (
 // goMod is a plant's module, for planted Go packages its members test.
 const goMod = "module example.com/plant\n\ngo 1.27\n"
 
-// Test 5 (#3450): a tier runs every member past the first red, and its summary
+// Test 5: a tier runs every member past the first red, and its summary
 // lists the red ones cheapest first, then the skipped ones with their reasons,
 // and fails.
 //
@@ -88,7 +88,7 @@ func slowPlant(t *testing.T) plant {
 	})
 }
 
-// Test 6 (#3450): a member over its limit is red, and its slowest tests are
+// Test 6: a member over its limit is red, and its slowest tests are
 // named; on a box loaded past the limit's load, the same time is not
 // measured, never judged by a higher limit (R6). Each case sets the load the
 // verdict reads past, so neither waits on what the machine is doing.
@@ -184,7 +184,7 @@ func installs(t *testing.T, p plant) []string {
 	return strings.Split(log, "\n")
 }
 
-// Test 7 (#3450): the web install runs once a tier, however many web members
+// Test 7: the web install runs once a tier, however many web members
 // need it, and installs the page's packages and the journeys' from their locks.
 //
 // What it costs when this fails: four npm ci runs at once over one
@@ -227,7 +227,7 @@ func emptyPlant(t *testing.T, redWhen string) plant {
 	})
 }
 
-// Test 8 (#3450): a test member whose run ran no test is red, and every test
+// Test 8: a test member whose run ran no test is red, and every test
 // member of the Taskfile says so (--red-when none-ran): a selection that
 // reaches nothing, or a -run that matches nothing, never passes as green.
 //

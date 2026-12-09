@@ -42,7 +42,7 @@ func (f tests) Run() int { return f() }
 // made once in a folder the package owns. The copy go tool -n names is in the
 // shared build cache, which other checkouts' builds write: an exec of it while
 // another process writes it fails "text file busy", and a fork lock in this
-// process cannot hold a writer in another one (#3816, on the Linux box at load 22).
+// process cannot hold a writer in another one (on the Linux box at load 22).
 // The gate helper is built into the same folder once, for every plant (it was built
 // per plant: 21 builds a run, most of the package's time on the box).
 var pinned struct { //nolint:gochecknoglobals // one copy of each a test binary, made once, read by every test

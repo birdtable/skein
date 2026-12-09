@@ -22,7 +22,7 @@ func taskBlock(taskfile, name string) string {
 // with SKEIN_GOLDEN emptied, so they compare, then fails on any golden file the
 // tree differs in. It must never write, and every package it lists must exist,
 // so a package that moves cannot drop out of the gate unseen. (Ported from
-// tooling/repo, where it held the Makefile's recipe, #3450 B2.)
+// tooling/repo, where it held the Makefile's recipe.)
 //
 // What it costs when this fails: a gate that is meant to catch a changed
 // golden file rewrites it and passes, or runs the tests of a folder that is no

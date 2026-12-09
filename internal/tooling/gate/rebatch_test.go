@@ -20,7 +20,7 @@ const (
 	lateLine = "- **Two.** A fix that landed after the batch."
 )
 
-// Test (#3841, LC-5): change files that came after a release's batch go into
+// Test: change files that came after a release's batch go into
 // the batch on the release's last drain, with no files restored by hand: the
 // release takes changie's lines for them and puts them after the batch's last
 // line, keeping its heading and the opening a person wrote, merges
@@ -102,7 +102,7 @@ func TestAReleaseDrainMergesChangeFilesThatCameAfterItsBatch(t *testing.T) {
 		}
 		// committed as the drain's last commit, the drain carries the entry
 		commitAll(t, p.dir, "the batch again")
-		// and runs the full parity there (#3842), still with no tier and no tag
+		// and runs the full parity there, still with no tier and no tag
 		out, code = p.run(t, pushEnv(skeinSays(t, true)), "release", "VERSION=v9.9.9")
 		if code != 0 || !strings.Contains(out, drain+" carries v9.9.9's entry. Merge nothing onto it after") ||
 			!strings.Contains(out, "parity ran") || strings.Contains(out, "release-mac ran") ||
@@ -133,7 +133,7 @@ func TestAReleaseDrainMergesChangeFilesThatCameAfterItsBatch(t *testing.T) {
 	})
 }
 
-// Test (#3841): rebatch puts changie's lines after the batch's last line, a
+// Test: rebatch puts changie's lines after the batch's last line, a
 // line after a list and a blank line after a paragraph, keeps the heading and
 // the opening, and removes the files it was named. It refuses, removing
 // nothing, a file not under .changes/unreleased, a batch that is not the

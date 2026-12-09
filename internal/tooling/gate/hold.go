@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/gate/gatefile"
 )
 
-// hold prints the hold set (#2171, ruling 82), what the frozen page keeps: each
+// hold prints the hold set, what the frozen page keeps: each
 // members row with a hold, as "<id> (<hold>) on <engines>", in one line that
 // task verify prints first. internal/tooling/testsel's TestHoldSet holds the
 // rows to the files on disk.

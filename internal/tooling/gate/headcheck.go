@@ -6,7 +6,7 @@ import (
 )
 
 // headTiers are the head check's tiers, in the order it runs them: the ones a
-// branch push leaves out (#3836). Each leaves hc-<tier>.start and hc-<tier>.rc
+// branch push leaves out. Each leaves hc-<tier>.start and hc-<tier>.rc
 // in the results folder, and hc-done.start notes the last one's end.
 func headTiers() []string { return []string{"lint", "repo", "go", "race"} }
 

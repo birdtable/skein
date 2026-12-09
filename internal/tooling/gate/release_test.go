@@ -54,14 +54,14 @@ func skeinSays(t *testing.T, proven bool) string {
 	return program(t, t.TempDir(), "skein", body)
 }
 
-// Test 29 (#3450 B2, #3457, #888): the release task tags main after the Mac's
+// Test 29: the release task tags main after the Mac's
 // tiers, never pushing. It takes the Linux box's proof of the tree's Go tiers,
 // SKEIN_GO_PROVEN or a verdict skein proven reads, and runs release-mac with
 // GOPROVEN, so the members that proof stands for skip; with none it runs them
 // all. A proof of another tree, an abbreviated one among them, refuses, naming
 // both, and tags nothing. A branch that is not main refuses, and so does a
 // detached HEAD that is not origin/main's commit; one that is, as e2e stands
-// in a fleet's shared clone (#453, B-619), tags.
+// in a fleet's shared clone, tags.
 //
 // What it costs when this fails: a release on a box's proof runs every Go tier
 // again on the Mac, or a release is tagged on a proof of the tree before, or
@@ -181,7 +181,7 @@ func TestReleaseTakesTheLinuxProofOfTheGoTiers(t *testing.T) {
 	}
 }
 
-// Test 30 (#3450 B2, #3457): with no CHANGELOG entry for the version, the
+// Test 30: with no CHANGELOG entry for the version, the
 // release task says how to write a change file when there is none, and tags
 // nothing; a version that is not vX.Y.Z refuses before anything is read.
 //
@@ -205,7 +205,7 @@ func TestAReleaseWithNoEntryStopsBeforeItsTiers(t *testing.T) {
 	}
 }
 
-// Test 33 (#3841, LC-5, carried from #3909): a drain-* branch is the
+// Test 33 (LC-5, carried from): a drain-* branch is the
 // release's last drain. Without the version's entry, the release batches the
 // change files there and stops, saying to commit the batch as the drain's last
 // commit; with it and no change file waiting, the release says the drain
@@ -293,7 +293,7 @@ func TestAReleaseDrainBatchesAndTagsNothing(t *testing.T) {
 	}
 }
 
-// Test 31 (#3450 B2, #888): the members marked proof: go skip on a release
+// Test 31: the members marked proof: go skip on a release
 // whose tree the Linux box proved, and every other member runs.
 //
 // What it costs when this fails: the Mac runs again what the box proved, or
@@ -315,7 +315,7 @@ func TestTheLinuxProofSkipsOnlyTheGoTiers(t *testing.T) {
 	}
 }
 
-// Test 32 (#3450 B2): install puts the binary in place by one rename, so the
+// Test 32: install puts the binary in place by one rename, so the
 // old file is whole until the new one replaces it, and leaves nothing beside it.
 //
 // What it costs when this fails: a hook runs a half-written skein and the
@@ -348,7 +348,7 @@ func TestInstallReplacesTheBinaryInOneRename(t *testing.T) {
 	}
 }
 
-// Test (#3842, carried from scripts/release): a release starts the full parity as soon as its
+// Test (carried from scripts/release): a release starts the full parity as soon as its
 // tree exists: it says the tree's one Linux proof and the line that runs it, then
 // runs the stamp and the parity alone at RELEASE_PARITY_WORKERS (4 unless set) and says its
 // time, and only then reads the proof and runs release-mac, which leaves the parity out. The
@@ -411,7 +411,7 @@ func TestAReleaseRunsTheFullParityFirstAndAlone(t *testing.T) {
 	}
 }
 
-// Test (#3842): the release drain that carries the entry runs the full parity itself, beside
+// Test: the release drain that carries the entry runs the full parity itself, beside
 // the Linux proof, and the release on main does not run it again for that tree. A red parity
 // is remembered for no tree, and another tree runs it again.
 //

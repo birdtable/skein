@@ -27,7 +27,7 @@ func checkTakers(text string) []string {
 	return got
 }
 
-// Test (#3450, carried from main's TestSelfTakingNamesEveryGoalThatTakesTheCheckSlot):
+// Test (carried from main's TestSelfTakingNamesEveryGoalThatTakesTheCheckSlot):
 // the tasks that take the check slot themselves are jobs.TaskSelfTaking, no more and no
 // fewer, and none of jobs.TaskSlotFree takes it. skein job reads that list to leave a run
 // that takes its own slot unwrapped. The control plants one more task that takes it, which

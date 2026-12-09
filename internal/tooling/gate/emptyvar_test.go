@@ -100,7 +100,7 @@ func emptyCommandVars(text string) []string {
 	return out
 }
 
-// Test (#3450, 25q's Mac proof): no task runs a variable it never sets as its
+// Test (25q's Mac proof): no task runs a variable it never sets as its
 // program. race3 ran {{.HATCH}} tests with no tools vars, so HATCH was empty, the
 // shell ran "tests", exit 127, and the race on three packages never ran while its
 // member said only that it was red. The control is the same Taskfile with race3's
