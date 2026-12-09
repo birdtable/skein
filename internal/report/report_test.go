@@ -49,6 +49,10 @@ func night(t *testing.T) Inputs {
 	e2e := spanOf(p.File(), "s-e2e")
 	return Inputs{
 		Project: "acme", Since: since, Now: now,
+		Questions: Questions{
+			Decided: []Item{{At: at(2, 10), Agent: "builder-2", What: "answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z"}},
+			Open:    []Item{{At: at(3, 0), Agent: "builder-3", What: "builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)"}},
+		},
 		Agents: []Agent{
 			{Name: "hub", Kind: "lead", Parent: "operator", State: contract.Idle},
 			{Name: "shop-lead", Kind: "lead", Parent: "hub", State: contract.Idle},
@@ -110,8 +114,11 @@ func TestGoldenMorningReport(t *testing.T) {
 	b, _ := json.MarshalIndent(r, "", "  ")
 	golden(t, "night.json", string(b)+"\n")
 
-	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00\n\n## Needs you: 1 item, about 2 minutes") {
-		t.Errorf("the report does not lead with what needs the operator:\n%s", md[:200])
+	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00\n\n## Decided\n\n- 02:10 builder-2: answered by shop-lead") {
+		t.Errorf("the report does not lead with what was decided without the operator:\n%s", md[:200])
+	}
+	if !strings.Contains(md, "## Open questions\n\n- 03:00 builder-3: builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)\n\n## Needs you: 1 item, about 2 minutes") {
+		t.Errorf("the open questions do not come before what needs the operator:\n%s", md[:600])
 	}
 	if len(r.E2E.Proven) != 3 || r.E2E.Proven[0].Subject != "shop#41" || r.E2E.Proven[0].SHA != "3f2a9c1" || r.E2E.Proven[2].Subject != "shop#43" {
 		t.Errorf("proven: %+v", r.E2E.Proven)

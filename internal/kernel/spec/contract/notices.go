@@ -13,8 +13,8 @@ import (
 // step, channel and recipient and a second is refused with
 // ErrNoticeExists, though one to another recipient is not; Put writes
 // over a row and refuses one that is not there; Open is a project's rows
-// that are not closed, by ask, step, channel and recipient, with every
-// field as it was put, an unset time unset.
+// that are not closed, a cut one among them, by ask, step, channel and
+// recipient, with every field as it was put, an unset time unset.
 func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	t.Helper()
 	const shopLead = "shop-lead"
@@ -54,10 +54,12 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	open("acme", msg, a1inbox, a1push, lead, a2, b2)
 	open("tidy", other)
 
-	a1push.State, a1push.Sent, a1push.Attempts = spec.NoticeSent, at.Add(90*time.Second+250*time.Millisecond), 1
+	a1push.State, a1push.Sent, a1push.Attempts, a1push.Tried = spec.NoticeSent, at.Add(90*time.Second+250*time.Millisecond), 1, at.Add(90*time.Second+250*time.Millisecond)
 	a1inbox.State, a1inbox.Due, a1inbox.Attempts, a1inbox.Err = spec.NoticeFailed, at.Add(2*time.Minute), 1, "the channel is down"
+	a1inbox.Tried, a1inbox.Failing = at.Add(time.Minute), at.Add(time.Minute)
 	b2.State, b2.Closed = spec.NoticeClosed, at.Add(time.Hour)
-	for _, n := range []spec.Notice{a1push, a1inbox, b2} {
+	a2.State = spec.NoticeCut // to a person while nobody watches: kept, and open
+	for _, n := range []spec.Notice{a1push, a1inbox, b2, a2} {
 		if err := s.PutNotice(ctx, n); err != nil {
 			t.Fatalf("put %+v: %v", n, err)
 		}

@@ -12,6 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
@@ -56,7 +57,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
-		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
+		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project), Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
 	in.Spans, in.SpansErr = reportSpans(context.Background(), d, f.Project, f.WakeWithin(), since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r := morning.Build(in)
 	r.Unread = append(g.unread, r.Unread...)
@@ -85,7 +86,7 @@ func WatchRound(ctx context.Context, d paths.Dirs, file string, n spec.Notifier,
 // derives the fleet once.
 func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok bool, n spec.Notifier, now time.Time, extra []watch.Finding) ([]watch.Sent, error) {
 	g := gatherFleet(ctx, f, st, ok, now.Add(-24*time.Hour), now)
-	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify}, now)
+	return loop.Watch(ctx, st.dirs, f.Project, append(g.findings, extra...), loop.Outside{Notifier: n, Waits: engineKept(st.dirs.State), Events: engineEvents(st.dirs.State), Notices: engineNotices(st.dirs.State), Notify: f.Notify, Unattended: lifecycle.Unattended(f, st.dirs, now, phaseSource)}, now)
 }
 
 // fleet is what the report and the watch read.
@@ -140,7 +141,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started}
+		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}
@@ -163,7 +164,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
 	}
-	g.unread = append(g.unread, jobsUnread...)
+	stalled := append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...)
+	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, stalled, append(g.unread, jobsUnread...))
 	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
 	return g
 }

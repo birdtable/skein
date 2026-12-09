@@ -14,7 +14,7 @@ type past struct{ asked }
 
 func (past) QueuedSince() map[string]time.Time { return nil }
 func (past) Ending(agent string) (bool, bool)  { return agent == "hub", false }
-func (past) LastRan(string) time.Time          { return time.Time{} }
+func (past) Runs(string) plan.Runs             { return plan.Runs{} }
 func (past) Tickets() Tickets {
 	return func(context.Context, []string) map[string]Ticket { return nil }
 }

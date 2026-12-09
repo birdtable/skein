@@ -150,7 +150,7 @@ func teamRefusal(t *config.Tree, o TeamOptions) ([]formation.Agent, string) {
 			continue
 		}
 		if !a.Entry() {
-			return nil, fmt.Sprintf("%s is an [[agent]] block, and team edits [agents] lines: %s first", a.Name, names.Expand(names.Tool+" {check} --suggest"))
+			return nil, fmt.Sprintf("%s is an [[agent]] block, and team edits [agents] lines: write it as an [agents] line first", a.Name)
 		}
 		members = append(members, a)
 	}

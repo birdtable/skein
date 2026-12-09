@@ -1,5 +1,13 @@
 # acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00
 
+## Decided
+
+- 02:10 builder-2: answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z
+
+## Open questions
+
+- 03:00 builder-3: builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)
+
 ## Needs you: 1 item, about 2 minutes
 
 - builder-2 waiting on permission for 42m: permission prompt (2 min)

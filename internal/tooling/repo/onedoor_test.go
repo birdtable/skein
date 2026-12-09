@@ -19,9 +19,7 @@ import (
 //   - the Engine's socket: door.Open, in the Engine's process, which only
 //     skein-engine imports;
 //   - Skein Web: view.Serve in serveWeb, which only engine web (the
-//     Engine's child) calls, and skein view on a socket launchd hands it,
-//     from the unit setup installed before the Engine served the page and
-//     now removes;
+//     Engine's child) calls, and skein view on a socket launchd hands it;
 //   - go-socket's listen, called only by the packages that wrap it.
 //
 // The approvals socket listens for no caller of the program.
