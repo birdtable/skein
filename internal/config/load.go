@@ -644,7 +644,7 @@ func sortedKeys[V any](m map[string]V) []string {
 }
 
 // RunsWarn is the project of the roster t and the lines an hour of
-// runs.jsonl doctor warns above: "" and the default for a roster that
+// the ledger doctor warns above: "" and the default for a roster that
 // did not load (nil), whose reading is then the zero one.
 func (t *Tree) RunsWarn() (project string, limit int) {
 	if t == nil || t.Formation == nil {

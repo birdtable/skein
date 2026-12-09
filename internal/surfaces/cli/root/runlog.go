@@ -1,7 +1,7 @@
 package root
 
 // The run log: each run that changes something keeps one
-// record, through app/runrecord, never in the ledger's runs.jsonl. The root
+// record, through app/runrecord, never in the ledger. The root
 // says which run keeps one and how it ended: it is told every real change
 // through the session's OnChange (root.go), which a dry run never calls, so a run that changes
 // nothing leaves nothing; and the hook keeps none, its volume being the

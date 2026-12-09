@@ -4,7 +4,7 @@
 // (R1). Apply does it.
 //
 // The queue is the plan's held-back starts, in order: priority, then who
-// queued first (runs.jsonl), then roster order. A child waits for
+// queued first (the ledger), then roster order. A child waits for
 // its parent to be at its prompt whatever its priority. A head of the
 // queue held by the machine or the project being full holds everything
 // behind it, so a stream of small starts never starves a large one; a
