@@ -1,7 +1,6 @@
 package github
 
-// A pull request's reviews, read through gh api, read only (spec.Forge,
-// #1946).
+// A pull request's reviews, read through gh api, read only (spec.Forge).
 
 import (
 	"context"

@@ -1,7 +1,7 @@
 package github
 
-// A branch's protection, read through gh api, read only (spec.Forge,
-// #1946): the reviews and the status checks a merge needs, so what a level
+// A branch's protection, read through gh api, read only (spec.Forge):
+// the reviews and the status checks a merge needs, so what a level
 // asks can be held against the forge's own gate (D9).
 
 import (
