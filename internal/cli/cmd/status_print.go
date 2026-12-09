@@ -22,7 +22,7 @@ func paint(s string) string {
 }
 
 func printAgent(prefix string, a AgentStatus) {
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(read.ContextText(a.Context, a.ContextLimit, a.ContextRise))
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(read.ContextText(a.Context, a.ContextLimit, a.ContextRise)+a.columns())
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
