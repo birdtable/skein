@@ -9,6 +9,10 @@ const (
 	DecisionAllow  = "allow"
 	DecisionDeny   = "deny"
 	DecisionUnread = "unread"
+	// DecisionAnswered is a question an agent up the chain answered while
+	// nobody watched (skein send --decides): its line on the chain reads
+	// "answered <ask>".
+	DecisionAnswered = "answered"
 )
 
 // A Decision is one guard's answer to a hook's question: one row of the

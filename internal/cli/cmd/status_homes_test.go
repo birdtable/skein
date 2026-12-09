@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/view/read"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // status reads Claude's own list in every config home: the default and a
@@ -134,13 +134,16 @@ func TestOpenPrintsTheLineAndRunsNothing(t *testing.T) {
 	}
 }
 
-// status reads an agent's context from its session's transcript, by the
-// view's own reader, and names it with the limit its kind sets: hub's
-// session's last reply used 1,210 tokens of its kind's 100,000.
+// status has skein-engine read an agent's context from its session's
+// transcript, and names it with the limit its kind sets: hub's session's
+// last reply used 1,210 tokens of its kind's 100,000. With the Engine down
+// it says so, and the context is unread: nil, never 0, in --json too.
 //
 // What it costs when this fails: status said "context unread of 100,000"
-// beside a view that drew the figure from the same transcript.
-func TestStatusReadsTheContextAsTheViewDoes(t *testing.T) {
+// beside a view that drew the figure from the same transcript, or 0 of
+// 100,000 when nothing read it, and a lead parks or wakes on that.
+func TestStatusReadsTheContextAsTheViewDoes(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 	p := newProject(t, `project = "acme"
 skein = "0.1"
 launcher = "tmux"
@@ -174,7 +177,15 @@ hub = { kind = "lead", repo = "me/acme" }
 	if code != 0 || !strings.Contains(out, "context 1,210 of 100,000") || strings.Contains(out, "context unread") {
 		t.Errorf("status: exit %d\n%s", code, out)
 	}
-	if got := read.ContextNow([]string{p.claude}, wt, nil, "11111111-1111-4111-8111-111111111110", nil, time.Now()); got == nil || *got != 1210 {
-		t.Errorf("the view's reader: %v", got)
+	swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{err: spec.ErrEngineDown} })
+	r, _ := ReadStatus(t.Context(), envDirs(t), p.file)
+	if len(r.Agents) != 1 || r.Agents[0].Context != nil || !strings.Contains(strings.Join(r.Unread, "\n"), "the agents' contexts: skein-engine's read of their transcripts: "+spec.ErrEngineDown.Error()) {
+		t.Errorf("with the Engine down: %+v, unread %q", r.Agents, r.Unread)
+	}
+	if js, _ := capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file, JSON: true}) }); !strings.Contains(js, `"context": null`) {
+		t.Errorf("--json with the Engine down holds no null context:\n%s", js)
+	}
+	if got := transcript.ContextOf([]string{p.claude}, spec.ContextAsk{Agent: "hub", Dir: wt, Session: "11111111-1111-4111-8111-111111111110"}, time.Now()); got.Context == nil || *got.Context != 1210 {
+		t.Errorf("the Engine's reader: %+v", got)
 	}
 }

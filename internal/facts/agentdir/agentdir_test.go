@@ -6,6 +6,8 @@ import (
 	"slices"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // A folder weighs its files, is as new as its newest file, names each
@@ -43,5 +45,29 @@ func TestWeighAndRemove(t *testing.T) {
 	}
 	if ents, err := List(dir); ents != nil || err != nil {
 		t.Errorf("a folder not there: %v %v", ents, err)
+	}
+}
+
+// When the Engine's prune last ran is kept in skein's state: none yet is
+// zero, a mark reads back to the second, and a file that is not a time is an
+// error, never zero.
+func TestThePruneMarksWhenItRan(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	if at, err := LastPruned(state); err != nil || !at.IsZero() {
+		t.Fatalf("none yet: %v %v", at, err)
+	}
+	at := time.Date(2026, 12, 9, 12, 0, 0, 0, time.UTC)
+	if err := MarkPruned(state, at); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := LastPruned(state); err != nil || !got.Equal(at) {
+		t.Errorf("read back %v %v, want %v", got, err, at)
+	}
+	if err := os.WriteFile(filepath.Join(state, pruned), []byte("yesterday\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LastPruned(state); err == nil {
+		t.Error("a file that is not a time read as one")
 	}
 }

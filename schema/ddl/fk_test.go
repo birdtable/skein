@@ -9,15 +9,15 @@ import (
 	"github.com/birdtable/skein/schema/record"
 )
 
-// every relation is a foreign key in both dialects, once,
+// every relation is a foreign key in PostgreSQL, once,
 // checked at commit, but the ones ddl.Unenforced names with their reason;
 // each of those names a relation, and each key's target is its table's
 // primary key, as a REFERENCES needs.
 //
 // What it costs when this fails: a relation the diagram draws that no
 // store holds, so an orphan row goes in unrefused; or a key on a column
-// that is not its target's key, and SQLite refuses every write to the
-// table with "foreign key mismatch".
+// that is not its target's key, and PostgreSQL refuses the table's
+// CREATE with "there is no unique constraint matching given keys".
 func TestEveryRelationIsAForeignKey(t *testing.T) {
 	t.Parallel()
 	names := map[string]bool{}
@@ -33,20 +33,15 @@ func TestEveryRelationIsAForeignKey(t *testing.T) {
 		}
 	}
 	want := len(record.Relations) - len(ddl.Unenforced)
-	for _, d := range []struct {
-		name    string
-		dialect ddl.Dialect
-	}{{"SQLite", ddl.SQLite}, {"PostgreSQL", ddl.Postgres}} {
-		src, err := ddl.Render(d.dialect, record.Tables())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if got := strings.Count(src, " REFERENCES "); got != want {
-			t.Errorf("%s writes %d REFERENCES, for %d relations of which %d are unenforced", d.name, got, len(record.Relations), len(ddl.Unenforced))
-		}
-		if got := strings.Count(src, " DEFERRABLE INITIALLY DEFERRED"); got != want {
-			t.Errorf("%s defers %d keys of %d", d.name, got, want)
-		}
+	src, err := ddl.Render(ddl.Postgres, record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := strings.Count(src, " REFERENCES "); got != want {
+		t.Errorf("PostgreSQL writes %d REFERENCES, for %d relations of which %d are unenforced", got, len(record.Relations), len(ddl.Unenforced))
+	}
+	if got := strings.Count(src, " DEFERRABLE INITIALLY DEFERRED"); got != want {
+		t.Errorf("PostgreSQL defers %d keys of %d", got, want)
 	}
 	duck, err := ddl.Render(ddl.DuckDB, record.Tables())
 	if err != nil {

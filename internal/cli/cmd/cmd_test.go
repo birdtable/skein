@@ -315,14 +315,14 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	}
 }
 
-// The hook under uid 0: a closed guard in a session skein started denies
+// The hook as root: a closed guard in a session skein started denies
 // with R6's reason, and the recording entry and a session skein did not
 // start are left as a hook leaves what it cannot read: exit 0, nothing said.
 //
 // What it costs when this fails: a fleet run as root pushes through the
 // gate, or a root session's hook breaks a turn it only records.
 func TestTheHookUnderRoot(t *testing.T) {
-	swap(t, &UID, func() int { return 0 })
+	swap(t, &Root, func() bool { return true })
 	t.Setenv("SKEIN_PROJECT", "acme")
 	t.Setenv("SKEIN_AGENT", "builder")
 	out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") })
@@ -338,7 +338,7 @@ func TestTheHookUnderRoot(t *testing.T) {
 	if out, code := capture(t, func() int { return Hook("claude", "PreToolUse", "gate") }); code != 0 || out != "" {
 		t.Errorf("the gate as root, outside a skein session: %d %q", code, out)
 	}
-	swap(t, &UID, func() int { return 501 })
+	swap(t, &Root, func() bool { return false })
 	if code := RefuseRoot(); code != 0 {
 		t.Errorf("a user is refused: %d", code)
 	}

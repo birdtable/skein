@@ -60,18 +60,13 @@ func installedEngine(d paths.Dirs) (path, skein, from string) {
 	return resolved(EngineBeside(p)), resolved(p), from
 }
 
-// moveUnits is setup's moves of the login units: each project's own from
-// before the Engine (moveOldUnits), then the Engine's own (moveEngine). The
-// count of those that failed.
-func moveUnits(ctx context.Context, d paths.Dirs, project, roster string) int {
-	failed := 0
-	if moveOldUnits(ctx, d, project, roster) {
-		failed++
-	}
+// moveUnits is setup's move of the Engine's login unit to its program
+// (moveEngine): 1 when it failed.
+func moveUnits(ctx context.Context, d paths.Dirs, project string) int {
 	if moveEngine(ctx, d, project) {
-		failed++
+		return 1
 	}
-	return failed
+	return 0
 }
 
 // unitFailed is the end of a command that could not tell the Engine's

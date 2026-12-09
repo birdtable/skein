@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/readtest"
@@ -65,7 +65,7 @@ func TestAPastSnapshotIsEachAgentsHookEventsByThen(t *testing.T) {
 // pastRows are acme's rows: hub began a turn three hours before the
 // fixtures' moment and asked for a permission two hours before; shop-lead's
 // session ended in between.
-func pastRows(string) observe.HookRows {
+func pastRows(string) observed.HookRows {
 	return func(_ context.Context, _ []string, from, to time.Time) ([]spec.LastHook, error) {
 		var out []spec.LastHook
 		for _, e := range []struct {

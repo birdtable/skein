@@ -14,7 +14,9 @@ import (
 	"context"
 	"errors"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -49,22 +51,14 @@ func Machine(ctx context.Context, s Sources) (Observation, []string) {
 	return Observation{Reads: reads, NoList: noList}, unread
 }
 
-// A BindingReader reads an agent's session binding: spec.ErrNoBinding where it
-// has none, and any other error where it is unread.
-type BindingReader func(d paths.Dirs, project, agent string) (spec.Binding, error)
-
-// A Member is a roster agent as Candidates takes it: its name, and its
-// folder, "" for one that could not be found.
-type Member struct{ Name, Dir string }
-
 // Candidates are project's members as state.Assign matches records to
 // them: each one's folder and binding, and the binding of each that could
 // not be read, by agent.
-func Candidates(read BindingReader, d paths.Dirs, project string, members []Member) ([]state.Candidate, map[string]error) {
-	cands := make([]state.Candidate, 0, len(members))
+func Candidates(read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error) {
+	cands := make([]contract.Candidate, 0, len(members))
 	unbound := map[string]error{}
 	for _, m := range members {
-		c := state.Candidate{Agent: m.Name, Dir: m.Dir}
+		c := contract.Candidate{Agent: m.Name, Dir: m.Dir}
 		switch b, err := read(d, project, m.Name); {
 		case err == nil:
 			c.Binding = &b
@@ -76,49 +70,15 @@ func Candidates(read BindingReader, d paths.Dirs, project string, members []Memb
 	return cands, unbound
 }
 
-// A Project is a roster's sessions as matched: each agent's records, the
-// readings no agent matched, and how many of those could not be read,
-// any of which could be an agent's.
-type Project struct {
-	Found      map[string][]spec.SessionRead
-	Unmatched  []spec.SessionRead
-	Unreadable int
-}
-
 // Match is reads assigned to cands (state.Assign, in its order).
-func Match(reads []spec.SessionRead, cands []state.Candidate) Project {
+func Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project {
 	found, none := state.Assign(reads, nil, cands)
-	p := Project{Found: found, Unmatched: none}
+	p := observed.Project{Found: found, Unmatched: none}
 	for _, rd := range none {
 		if rd.Err != nil {
 			p.Unreadable++
 		}
 	}
-	return p
-}
-
-// Living is p with the readings whose process is gone dropped from each
-// agent that more than one reading matched, while one that may run is left:
-// a session record its process outlived, or a list
-// entry for a pid that is gone, is not a second session, and does not make
-// the agent "2 sessions match". An agent all of whose readings are gone
-// keeps them all: which one it was is not decided here. alive is each
-// reading's liveness; an unread one is kept.
-func (p Project) Living(alive func(spec.SessionRead) spec.Tri) Project {
-	found := make(map[string][]spec.SessionRead, len(p.Found))
-	for agent, rds := range p.Found {
-		var live []spec.SessionRead
-		for _, rd := range rds {
-			if len(rds) == 1 || alive(rd) != spec.No {
-				live = append(live, rd)
-			}
-		}
-		if len(live) == 0 {
-			live = rds
-		}
-		found[agent] = live
-	}
-	p.Found = found
 	return p
 }
 

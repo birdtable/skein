@@ -18,7 +18,10 @@ func Markdown(r Report) string {
 	var b strings.Builder
 	p := func(format string, a ...any) { fmt.Fprintf(&b, format, a...) }
 	z := zoneOf(r)
-	p("# %s, %s to %s\n\n", r.Project, z.stamp(r.Since), z.stamp(r.Until))
+	p("# %s, %s to %s\n", r.Project, z.stamp(r.Since), z.stamp(r.Until))
+	itemSection(&b, "Decided", r.Decided, z)
+	itemSection(&b, "Open questions", r.Open, z)
+	p("\n")
 
 	p("## Needs you: %s, about %d minutes\n\n", english.Plural(len(r.NeedsYou), "item", ""), r.ReviewMinutes)
 	if len(r.NeedsYou) == 0 {
@@ -66,6 +69,7 @@ func sections(b *strings.Builder, r Report, z zone) {
 	refusalSection(b, r.Refusals, z)
 	restartSection(b, r.Restarts, z)
 	roleSection(b, r.Roles)
+	spanSection(b, r)
 	queueSection(b, r.QueueWaits, z)
 	if len(r.Disk) > 0 {
 		p("\n## Disk\n\n")
@@ -155,7 +159,10 @@ func roleSection(b *strings.Builder, roles []Role) {
 		tok := func(n int64) string { return config.Thousands(int(n)) }
 		agents := strings.Join(x.Agents, ", ")
 		if len(x.TokensUnread) > 0 {
-			agents += " (transcript unread: " + strings.Join(x.TokensUnread, ", ") + ")"
+			agents += " (tokens unread: " + strings.Join(x.TokensUnread, ", ") + ")"
+		}
+		if x.CallsUnread > 0 {
+			agents += " (" + english.Plural(int(x.CallsUnread), "call", "") + " unread)"
 		}
 		p("| %s | %s | %s | %s | %s | %s | %s |\n", x.Role, agents, tok(x.Tokens.Input), tok(x.Tokens.Output), tok(x.Tokens.CacheRead), tok(x.Tokens.CacheWrite), ram)
 	}

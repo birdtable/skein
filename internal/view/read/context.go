@@ -6,8 +6,6 @@ package read
 import (
 	"context"
 	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -49,50 +47,6 @@ func contextAt(files []*spec.TranscriptFile, at time.Time) (*int, *spec.Transcri
 		}
 	}
 	return used, best
-}
-
-// ContextNow is the context the agent working in dir used at its last
-// reply, read from its transcripts under homes as the view reads it: the
-// one written last, and session's own. nil when none holds a reply, which
-// is unread, never 0. Each is read from its end back to its last
-// reply, never whole. others are the session ids other agents of the
-// roster hold: agents that share a dir share its transcripts folder, and the
-// newest one there is another's, never this agent's.
-func ContextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) *int {
-	used, _ := contextNow(homes, dir, b, session, others, now)
-	return used
-}
-
-// contextNow is ContextNow, and how many bytes of transcript it read.
-func contextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
-	mains, _, _ := transcripts(transcriptDirs(homes, dir, b)) //nolint:errcheck // a folder that will not list holds no reply read
-	mains = slices.DeleteFunc(mains, func(f tfile) bool {
-		id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
-		return id != session && others[id]
-	})
-	newest := -1
-	for i, f := range mains {
-		if newest < 0 || f.mod.After(mains[newest].mod) {
-			newest = i
-		}
-	}
-	var used *int
-	var read int64
-	bestAt := int64(-1)
-	for i, f := range mains {
-		if i != newest && (session == "" || filepath.Base(f.path) != session+".jsonl") {
-			continue
-		}
-		t, n, err := tailOf(f.path, false)
-		read += n
-		if err != nil || !t.HasContext {
-			continue
-		}
-		if last := earlier(t.Last, now).Unix(); last > bestAt {
-			used, bestAt = ptr(int(t.Context)), last
-		}
-	}
-	return used, read
 }
 
 // tailOf is the transcript at path read from its end back, and how many

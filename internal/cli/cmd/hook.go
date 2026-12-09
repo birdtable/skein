@@ -24,7 +24,7 @@ var (
 // Hook handles one event of one runtime; guard is the closed guard a
 // PreToolUse entry names, "" for the recording entry.
 func Hook(runtime, event, guard string) int {
-	if UID() == 0 {
+	if Root() {
 		return hookAsRoot(guard)
 	}
 	// the run's folders, read once here; unread, every store refuses by name

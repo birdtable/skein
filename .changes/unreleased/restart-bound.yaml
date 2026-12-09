@@ -1,0 +1,4 @@
+body: |-
+  - An agent that goes down by itself after each start is no longer started again every round. The first restart is at once, and each one after it waits longer than the one before (1m, 2m, 4m), and after 5 such starts in 2 hours the agent is held and its lead is told once. `skein start` naming it starts it. `[sweep]` in skein.toml sets the count, the window and the first pause (`restart_max`, `restart_window`, `restart_gap`).
+  - A fleet's worker that keeps ending is bound the same way: the Engine's pause doubles from 10s, and after 5 ends in 30 minutes the worker is held, said once in the Engine's log, until the fleet is handed over again or the Engine starts again. `[engine]` in machine.toml sets it (`worker_restart_max`, `worker_restart_window`, `worker_restart_gap`).
+time: 2026-12-09T00:35:30.000000+01:00

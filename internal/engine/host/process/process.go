@@ -69,6 +69,10 @@ type Config struct {
 	Sweep func(fleet string) (spec.SweepRule, error)
 	Swept SweptLine
 	Notes spec.NoteBodies
+	// JobHistoryKeep, when not nil, is how long skein job's runs are kept,
+	// read at each run written, so a change takes no restart; nil keeps
+	// every run.
+	JobHistoryKeep func() time.Duration
 	// Decide answers a hook's question; nil answers none, so each hook
 	// refuses its tool call.
 	Decide Decide
@@ -130,7 +134,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	}
 	fl := NewFleets(now)
 	fl.traces = c.Traces
-	fl.decide, fl.host, fl.registered = c.Decide, c.Machine, c.Registered
+	fl.decide, fl.host, fl.registered, fl.jobKeep = c.Decide, c.Machine, c.Registered, c.JobHistoryKeep
 	closeDatabases, err := openDatabases(ctx, c, fl)
 	if err != nil {
 		return err
@@ -166,6 +170,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
 	swept := make(chan struct{})
 	go func() { defer close(swept); fl.sweeping(wctx, c, now) }() // sweep.go
+	measured := make(chan struct{})
+	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
 	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
@@ -174,6 +180,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	endWorkers()
 	<-scheduled
 	<-swept
+	<-measured
 	<-taken
 	return errors.Join(err, <-ended, <-served)
 }

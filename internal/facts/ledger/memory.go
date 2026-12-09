@@ -62,19 +62,6 @@ func (m *Memory) Lines(d paths.Dirs, project string) ([]Line, int, error) {
 	return slices.DeleteFunc(c.lines, func(l Line) bool { return l.Project != project }), c.bad, nil
 }
 
-// Feed notes in store what the lines held for d's state folder say past
-// where store holds them: every fleet's, as they are one chain here.
-func (m *Memory) Feed(ctx context.Context, store Store, d paths.Dirs, _ string) error {
-	if d.State == "" {
-		return errNoState
-	}
-	text := m.held(d)
-	if len(text) == 0 {
-		return nil
-	}
-	return feedChain(ctx, store, "memory/"+d.State, text)
-}
-
 // held is a copy of the text held for d's state folder.
 func (m *Memory) held(d paths.Dirs) []byte {
 	m.mu.Lock()

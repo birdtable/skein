@@ -8,9 +8,11 @@ package ntfy
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -49,7 +51,7 @@ func (t Ntfy) Send(ctx context.Context, route spec.Route, note spec.Note, _ []sp
 	defer cancel()
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, url, strings.NewReader(note.Body))
 	if err != nil {
-		return spec.Delivery{}, err
+		return spec.Delivery{}, errors.New("the ntfy channel's address is not one skein can post to")
 	}
 	req.Header.Set("Title", oneLine(note.Title))
 	if note.Priority > 0 {
@@ -64,14 +66,24 @@ func (t Ntfy) Send(ctx context.Context, route spec.Route, note spec.Note, _ []sp
 	}
 	resp, err := c.Do(req)
 	if err != nil {
-		return spec.Delivery{}, err
+		return spec.Delivery{}, unreached(err)
 	}
 	defer resp.Body.Close()                                       //nolint:errcheck // read only
 	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10)) //nolint:errcheck // drained for reuse
 	if resp.StatusCode/100 != 2 {
-		return spec.Delivery{}, fmt.Errorf("ntfy answered %s", resp.Status)
+		return spec.Delivery{}, fmt.Errorf("the ntfy channel answered %s", resp.Status)
 	}
 	return spec.Delivery{Route: spec.Route{Kind: "topic", Addr: url}}, nil
+}
+
+// unreached is a post that got no answer, without the topic's URL: anyone
+// who has it can read and post to the topic, and a send's error is said by
+// status, doctor and the view, and pasted on from there.
+func unreached(err error) error {
+	if ue, ok := errors.AsType[*url.Error](err); ok {
+		err = ue.Err
+	}
+	return fmt.Errorf("the ntfy channel could not be reached: %w", err)
 }
 
 func oneLine(s string) string { return strings.NewReplacer("\n", " ", "\r", " ").Replace(s) }

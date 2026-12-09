@@ -24,14 +24,13 @@ import (
 	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
-
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // Config is machine.toml: a person writes it, and skein never does (R1).
@@ -225,6 +224,23 @@ type Notify struct {
 	// HeldAfter is how long a note may wait in an agent's inbox before its
 	// sender and its lead are told it has not arrived. Default 5m.
 	HeldAfter string `toml:"held_after"`
+	// QuietAfter is how long an agent may sit idle at its prompt while it
+	// holds live work, an open ticket or unsaved work in its folder, before
+	// its lead is told. Default 30m.
+	QuietAfter string `toml:"quiet_after"`
+}
+
+// DefaultQuietAfter is [notify] quiet_after unset.
+const DefaultQuietAfter = 30 * time.Minute
+
+// QuietDuration is [notify] quiet_after, DefaultQuietAfter when unset.
+func (n *Notify) QuietDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.QuietAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultQuietAfter
 }
 
 // Memory is [memory]. Sizes are bytes as ParseSize reads them.
@@ -292,10 +308,43 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// StoreGrowth is the growth a day past which doctor warns of a
+	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
+	StoreGrowth string `toml:"store_growth"`
+	// PruneEvery is how often the Engine prunes every project's agents'
+	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	PruneEvery string `toml:"prune_every"`
+	// PruneFloorEvery is how often it prunes again while the disk is below
+	// available, where a start or a job waits; unset is
+	// DefaultPruneFloorEvery.
+	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
 // DefaultScratchDays is [disk] scratch_days unset (#3475).
 const DefaultScratchDays = 7
+
+// DefaultPruneEvery and DefaultPruneFloorEvery are [disk] prune_every and
+// prune_floor_every unset.
+const (
+	DefaultPruneEvery      = 24 * time.Hour
+	DefaultPruneFloorEvery = time.Hour
+)
+
+// PruneTimes are [disk] prune_every and prune_floor_every, each its default
+// where unset or not a time (check says which).
+func (c Config) PruneTimes() (every, onFloor time.Duration) {
+	every, onFloor = DefaultPruneEvery, DefaultPruneFloorEvery
+	if c.Disk == nil {
+		return every, onFloor
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneEvery); err == nil && d > 0 {
+		every = d
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneFloorEvery); err == nil && d > 0 {
+		onFloor = d
+	}
+	return every, onFloor
+}
 
 // ScratchAfter is how long scratch is kept untouched: [disk] scratch_days,
 // or DefaultScratchDays.
@@ -318,6 +367,14 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
+		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
+	}
+	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
+		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
+			errs = append(errs, fmt.Errorf("disk.%s %q is not a time like 24h", k, v))
+		}
 	}
 	return errs
 }
@@ -353,10 +410,26 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// StallAfter is how long a holder's run may use no CPU time before skein
+	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
+	// DefaultStallAfter.
+	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own (#3419). ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+}
+
+// DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
+const DefaultStallAfter = 30 * time.Minute
+
+// Stall is the job's stall_after, DefaultStallAfter when unset or not a time
+// (checkJobs says which).
+func (j Job) Stall() time.Duration {
+	if d, err := time.ParseDuration(j.StallAfter); err == nil && d > 0 {
+		return d
+	}
+	return DefaultStallAfter
 }
 
 // Queue is the name of the slots and the queue the job named name waits
@@ -791,6 +864,11 @@ func (c Config) checkJobs() []error {
 		if len(j.Except) > 0 && len(j.Commands) == 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: except leaves out of commands, and the job has none", name))
 		}
+		if v := j.StallAfter; v != "" {
+			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
+				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
+			}
+		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
 				if err := bashRule(r); err != nil {
@@ -869,7 +947,7 @@ func (n Notify) check() []error {
 			errs = append(errs, fmt.Errorf("notify.ntfy holds a login, and skein holds no credential (R6): let the tailnet be the lock"))
 		}
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter} {
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "quiet_after": n.QuietAfter} {
 		if v == "" {
 			continue
 		}
@@ -960,4 +1038,28 @@ func (c Config) NotifyURL() string {
 		return ""
 	}
 	return c.Notify.Ntfy
+}
+
+// [disk] store_growth: how fast a database of skein's may grow before
+// doctor warns of it (#747).
+
+// DefaultStoreGrowth is [disk] store_growth unset: a database that grows
+// more than this a day is one whose old rows are not swept, or a fleet
+// writing far more than it should.
+const DefaultStoreGrowth = "1G"
+
+// StoreGrowth is the bytes a day past which doctor warns of a database's
+// growth: [disk] store_growth, or DefaultStoreGrowth, and 0 where it is
+// "0", which turns the warning off. A value check refuses reads as the
+// default here.
+func (c Config) StoreGrowth() int64 {
+	text := DefaultStoreGrowth
+	if c.Disk != nil && c.Disk.StoreGrowth != "" {
+		text = c.Disk.StoreGrowth
+	}
+	n, err := ParseSize(text)
+	if err != nil { // check refuses it; a file read past that keeps the default
+		n, _ = ParseSize(DefaultStoreGrowth) //nolint:errcheck // the default is a size
+	}
+	return n
 }

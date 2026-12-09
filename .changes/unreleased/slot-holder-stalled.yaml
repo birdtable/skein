@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - A heavy-slot holder whose run has used no CPU time for its job's `stall_after` (default `30m`, `[jobs.<name>]` in machine.toml, which `skein check` refuses when it is not a time) is shown as stalled. `skein job` says so on its line, with how long and since when, above the waiters behind it, and its lead is told once for each stall. skein job samples its command's process tree once a minute. Nothing is ended: the holder or its lead decides, with `skein job stop`. A holder whose tree can't be read is never stalled.
+time: 2026-12-09T00:02:00Z
