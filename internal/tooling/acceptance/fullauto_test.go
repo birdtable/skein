@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 4
+const fullAutoMostWaiting = 1
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -60,14 +60,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "budget", "the lead told once, through its inbox, at 80% of an item's budget")
 	})
-	t.Run("repeat notice", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "repeat notice", "a notice sent once per episode, never again while the agent works")
-	})
-	t.Run("context", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "context", "a lead warned before an agent's context reaches its limit")
-	})
+	t.Run("context", fullAutoContext)
 	t.Run("quiet", fullAutoQuiet)
 	// engine hang: a hung round or door ending the Engine is held by the watchdog's unit tests, as no stand-in hangs a round through the binary
 	t.Run("restart bound", fullAutoRestart)
@@ -77,10 +70,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		fullAutoPrune(t)
 		t.Run("floor", fullAutoPruneOnTheFloor)
 	})
-	t.Run("store", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")
-	})
+	t.Run("store", fullAutoStore)
 }
 
 // fullAutoQuestions: in a state marked unattended whose ask list is empty, a question from a

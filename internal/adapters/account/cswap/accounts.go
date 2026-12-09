@@ -16,12 +16,12 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
-	"runtime"
 	"sort"
 	"strconv"
 	"strings"
 	"time"
 
+	"github.com/birdtable/go-files/appdirs"
 	"github.com/birdtable/go-files/nowait"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -38,21 +38,24 @@ const (
 	defaultSwitch = 90.0               // cswap's own default threshold, settings.py
 )
 
-// Dir is the switcher's folder: SKEIN_CSWAP_DIR, then cswap's own rule, the
-// XDG data folder on Linux and ~/.claude-swap-backup elsewhere.
+// Dir is the switcher's folder: SKEIN_CSWAP_DIR, then cswap's own rule, its
+// data folder where the system lays out XDG folders (XDG_DATA_HOME, else
+// ~/.local/share) and ~/.claude-swap-backup elsewhere. go-files' appdirs says
+// which layout the system has, so no system is named here.
 func Dir() (string, error) {
 	if d := os.Getenv("SKEIN_CSWAP_DIR"); d != "" {
 		return d, nil
 	}
+	if xdg, err := appdirs.Sources(appdirs.Native); err == nil && xdg.Data == "XDG_DATA_HOME" {
+		f, err := appdirs.Here("claude-swap", appdirs.Native)
+		if err != nil {
+			return "", err
+		}
+		return f.Data, nil
+	}
 	home, err := os.UserHomeDir()
 	if err != nil {
 		return "", err
-	}
-	if runtime.GOOS == "linux" {
-		if x := os.Getenv("XDG_DATA_HOME"); filepath.IsAbs(x) {
-			return filepath.Join(x, "claude-swap"), nil
-		}
-		return filepath.Join(home, ".local", "share", "claude-swap"), nil
 	}
 	return filepath.Join(home, ".claude-swap-backup"), nil
 }
