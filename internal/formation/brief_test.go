@@ -9,7 +9,7 @@ import (
 
 // [brief] chars_per_token is how many bytes skein counts as one token in a
 // start's context: 4 unset, the roster's own where it sets one, and a value
-// below 1 or over the most refused, naming the key (#2649).
+// below 1 or over the most refused, naming the key.
 //
 // What it costs when this fails: skein hook floor's tokens are off by the
 // roster's ratio, or a 0 that meant "unset" divides by nothing.

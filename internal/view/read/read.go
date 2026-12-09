@@ -82,7 +82,7 @@ type Config struct {
 	Binding      spec.BindingRead
 	// Dirs is skein's folders, as the command read them once at its start:
 	// the state folder, for the spool, the bindings and the index, and the
-	// home, for ~ (#3455).
+	// home, for ~.
 	Dirs paths.Dirs
 	// MachineFile is machine.toml, and MachineView its reader, the machine
 	// file's (Host.MachineView). Nil reads no machine.toml, and says so.
@@ -204,7 +204,7 @@ func Default(d paths.Dirs, machineFiles MachineFiles) (Config, error) {
 	if len(missing) > 0 {
 		return Config{}, fmt.Errorf("the view's readers of %s: %w", strings.Join(missing, ", "), spec.ErrNotRegistered)
 	}
-	claude := os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the runtime's own variable, as on main (#3455: the line only takes the run's Dirs)
+	claude := os.Getenv("CLAUDE_CONFIG_DIR") //nolint:forbidigo // the runtime's own variable, as on main (the line only takes the run's Dirs)
 	if claude == "" {
 		claude = filepath.Join(d.Home, ".claude")
 	}
@@ -331,7 +331,7 @@ func (c Config) claudeDirs() []string {
 }
 
 // dirs is skein's folders as the view is configured with them: its state
-// folder, which holds every store it reads (#3455).
+// folder, which holds every store it reads.
 func (r *Reader) dirs() paths.Dirs { return r.cfg.Dirs }
 
 // A Reader answers the view's routes. One is shared by every request; its

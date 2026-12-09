@@ -4,7 +4,7 @@ import "slices"
 
 // Uses is every launcher and every runtime the roster's agents and kinds
 // run under, the project's own first, each once: what doctor --edges reads
-// as the adapters the roster names (#2509).
+// as the adapters the roster names.
 func (t *Tree) Uses() (launchers, runtimes []string) {
 	add := func(to *[]string, name string) {
 		if name != "" && !slices.Contains(*to, name) {

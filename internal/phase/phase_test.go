@@ -139,7 +139,7 @@ func FuzzParse(f *testing.F) {
 
 // A reading from the cache says so, and keeps when the remote said it; a fresh read (plan's and
 // up's) goes to the source past a cache younger than max_age, caches what it read, and takes
-// that cache only when the source can't be read, saying it is cached (#3473).
+// that cache only when the source can't be read, saying it is cached.
 //
 // What it costs when this fails: phase.json flips to building on the remote, and plan holds
 // the leads for minutes on the paused phase it cached, printed as if it were live.

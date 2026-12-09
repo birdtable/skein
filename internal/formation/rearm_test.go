@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #4694: [repos."owner/name"] rearm is on unless set false; true where the
+// [repos."owner/name"] rearm is on unless set false; true where the
 // repo's hooks are none or a tool fails check, naming the line, since it
 // would arm nothing.
 //
