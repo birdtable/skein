@@ -148,15 +148,10 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 // agent's context, or an agent is never told what it is responsible for.
 func TestSessionStartBriefsTheAgent(t *testing.T) {
 	t.Parallel()
-	state := t.TempDir()
-	if err := os.MkdirAll(filepath.Join(state, "skein"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reg := "[project.acme]\nfile = \"" + acme(t) + "\"\nregistered = 2026-10-21T08:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
-		t.Fatal(err)
-	}
-	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": t.TempDir(),
+	engine := map[string]string{}
+	enginetest.Start(t, isolate.TempDir(t), engine)
+	enginetest.Register(t, engine, "acme", acme(t))
+	env := map[string]string{"XDG_STATE_HOME": engine["XDG_STATE_HOME"], "XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 		"SKEIN_PROJECT": "acme", "SKEIN_AGENT": "hub", "CLAUDE_PID": "", "SKEIN_CONFIG": "3f2a9c1d0e4b"}
 	r := clitest.RunStdin(t, t.TempDir(), env, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"compact"}`, "hook", "claude", "SessionStart")
 	var out struct {
@@ -175,7 +170,7 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if strings.Count(r.Stdout, "\n") != 1 {
 		t.Errorf("SessionStart printed more than its one JSON line: %q", r.Stdout)
 	}
-	if _, err := os.Stat(filepath.Join(state, "skein", "acme", "agents", "hub", "session.json")); err == nil {
+	if _, err := os.Stat(filepath.Join(env["XDG_STATE_HOME"], "skein", "acme", "agents", "hub", "session.json")); err == nil {
 		t.Error("the start wrote a binding file, which nothing reads")
 	}
 }
@@ -198,11 +193,7 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(fleet, "skein.toml"), []byte(roster), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	_ = os.MkdirAll(filepath.Join(state, "skein"), 0o700)
-	reg := "[project.acme]\nfile = \"" + filepath.Join(fleet, "skein.toml") + "\"\nregistered = 2026-10-21T08:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": t.TempDir(), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 		"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": "builder-2"}
 	// acme's database is opened here, by a first row, so a guard's row has not

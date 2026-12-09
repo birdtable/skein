@@ -82,7 +82,7 @@ func liftFromArgs(_ context.Context, file string, args map[string]string) int {
 	if code != 0 {
 		return code
 	}
-	fl, code := openFleetQuiet(d, file)
+	fl, code := openFleetQuiet(d, file) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}

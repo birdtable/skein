@@ -83,7 +83,7 @@ func engineInstalled(ctx context.Context) (string, spec.ServiceJob, int) {
 // what it resumes.
 func startEngine(ctx context.Context, d paths.Dirs, door spec.EngineDoor, label string, runs bool) int {
 	if label == "" {
-		if err := bringUp(ctx, d, door); err != nil {
+		if err := BringUp(ctx, d, door); err != nil {
 			return ending.As(ending.NotReady, ui.Die("%v", err))
 		}
 		sayResumed(ctx, d, "resumed")
@@ -117,7 +117,7 @@ func sayResumed(ctx context.Context, d paths.Dirs, verb string) {
 		con.Info("%s", con.Note("no fleet is handed to the Engine"))
 	}
 	for _, f := range have {
-		sayFleet(d, verb, f.Name, f.File)
+		sayFleet(d, verb, f.Name, f.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	}
 }
 

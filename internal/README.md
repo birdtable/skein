@@ -43,7 +43,7 @@ If you're looking for something, start here.
     accounts/    the account switcher's files (cswap), read only: usage, resets, the active
                  account, the threshold, never a credential; Match chooses a start's home and
                  account once, as a value (kernel/spec.Account), and imports no machine.toml
-    registry/    the projects on this machine (projects.toml), read only, and which one a
+    registry/    the projects on this machine (rows of the machine's database), read only, and which one a
                  command means
     engine/store/ the Store port (kernel/spec.Store) on DuckDB, in one file or in memory, with
                  the download and autoload of extensions off; built with cgo alone, and

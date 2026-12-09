@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"slices"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -14,8 +13,7 @@ const downLogLines = 5
 
 // Stopped is what is known of an Engine that is down.
 type Stopped struct {
-	LastUp time.Time // zero where it never said it was up
-	How    string    // one of spec's Ended words, "" where that is not known
+	How    string // one of spec's Ended words, "" where that is not known
 	Log    []string
 	Unread []string
 }
@@ -40,11 +38,9 @@ func Down(ctx context.Context, door spec.EngineDoor, svc spec.Service, traces sp
 		}
 	}
 	unread("whether the Engine's unit is installed", err)
-	s.LastUp, err = traces.LastUp()
-	unread("when it was last up", err)
 	job, err := svc.State(ctx, label)
 	unread("how it stopped", err)
-	if err == nil && !s.LastUp.IsZero() {
+	if err == nil {
 		s.How = job.Ended()
 	}
 	s.Log, err = traces.LogTail(downLogLines)
@@ -54,11 +50,8 @@ func Down(ctx context.Context, door spec.EngineDoor, svc spec.Service, traces sp
 
 // Lines is s as status prints it under its word that the Engine is down.
 func (s Stopped) Lines() []string {
-	last := "never"
-	if !s.LastUp.IsZero() {
-		last = s.LastUp.UTC().Format("2006-01-02 15:04Z")
-	}
-	out := []string{"last up " + last}
+	// when it was last up is a row of the machine's database, which only the Engine opens
+	out := []string{"last up: not read, the Engine is down"}
 	if s.How != "" {
 		out = append(out, "how it stopped: "+s.How)
 	}

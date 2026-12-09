@@ -129,20 +129,6 @@ func TestTheEngineListensInItsSocketsFolderAndStops(t *testing.T) {
 	standsBy(t, standing, said)
 	cancel()
 	stopped(t, done, said, addr)
-	saidLastUp(t, getenv)
-}
-
-// saidLastUp is when the engine was last up, read where a command reads it
-// once the engine is down: in the state folder, not beside the socket.
-func saidLastUp(t *testing.T, getenv func(string) string) {
-	t.Helper()
-	d, err := dirs.ReadHere(getenv)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if at, err := engineclient.TracesAt(d.State).LastUp(); err != nil || at.IsZero() {
-		t.Errorf("when it was last up, in the state folder: %v, %v", at, err)
-	}
 }
 
 // scheduleIn writes home's machine file a schedule, so the engine backs up as

@@ -1,0 +1,3 @@
+body: |-
+  - The machine's registry of projects and the time a person's `up` last ran are rows of the Engine's database, and `projects.toml` and `engine/last-up` are no longer read or written; a copy left behind is ignored, and nothing is carried over (run `skein projects add` again, or `skein setup --apply`, for each project). With no Engine ever run, the registry is empty; a command that writes it starts the Engine first, and with the Engine down after it ran the registry is unread, so a plan refuses and says so, never an empty list. The down panel says the last up is not read, and the Engine's gap line counts from its previous run.
+time: 2026-12-09T08:00:00.000000+01:00

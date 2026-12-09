@@ -1,10 +1,11 @@
-// Package registry is the list of projects on this machine:
-// projects.toml in skein's state folder, and the rule that picks the
+// Package registry is the list of projects on this machine: the rows of
+// the machine's database, which the Engine keeps, and the rule that picks the
 // project a command means. Reading is here; Register (register.go) is the
 // one writer, which setup, up and start call with --apply.
 package registry
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"io/fs"
@@ -13,21 +14,16 @@ import (
 	"sort"
 	"time"
 
-	"github.com/pelletier/go-toml/v2"
-
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// FileName is the registry, in skein's state folder.
-const FileName = spec.ProjectsFileName
-
-// An Entry is one [project.<name>].
+// An Entry is one project the machine knows.
 type Entry struct {
-	Name       string    `toml:"-"`
-	File       string    `toml:"file"`
-	Registered time.Time `toml:"registered"`
+	Name       string
+	File       string
+	Registered time.Time
 }
 
 // The statuses a project has in the overview. Unreadable is a file
@@ -44,47 +40,49 @@ const (
 // where the file reads, and its status.
 type Project = spec.OpenedProject[*formation.Formation]
 
-// Path is the registry's file, in d's state folder.
-func Path(d paths.Dirs) (string, error) {
-	if d.State == "" {
-		return "", errNoState
-	}
-	return filepath.Join(d.State, FileName), nil
-}
-
 // errNoState is a Dirs with no state folder: the home and XDG_STATE_HOME
 // were not read.
 var errNoState = errors.New("skein's state folder is not known")
 
-// Read is every entry, by name. A missing registry is no projects, not an
-// error: nothing has registered one yet.
-func Read(d paths.Dirs) ([]Entry, error) {
-	path, err := Path(d)
-	if err != nil {
-		return nil, err
+// rowsWait is how long a read or a write of the registry waits for the
+// Engine, which keeps it.
+const rowsWait = 10 * time.Second
+
+// rowsOf is the registry's rows under the state folder state, the Engine's
+// machine database as the build wired it.
+func rowsOf(state string) (spec.ProjectRows, error) {
+	if state == "" {
+		return nil, errNoState
 	}
-	return ReadFile(path)
+	return spec.WiredProjectRows(state)
 }
 
-// ReadFile is Read from path.
-func ReadFile(path string) ([]Entry, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // skein's own state file
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
+// rootCtx is the context of a call its caller handed none: the registry's
+// readers and writers take only the folders, and bound their own wait.
+var rootCtx = context.Background() //nolint:gochecknoglobals,forbidigo // read only
+
+// bounded is rootCtx for wait.
+func bounded(wait time.Duration) (context.Context, context.CancelFunc) {
+	return context.WithTimeout(rootCtx, wait)
+}
+
+// Read is every entry, by name. Where no Engine ever ran, nothing has
+// registered a project: none, not an error. Where one ran and does not
+// answer, the registry is unread, and so is the error (R5).
+func Read(d paths.Dirs) ([]Entry, error) {
+	rows, err := rowsOf(d.State)
 	if err != nil {
 		return nil, err
 	}
-	var doc struct {
-		Project map[string]Entry `toml:"project"`
+	ctx, cancel := bounded(rowsWait)
+	defer cancel()
+	got, err := rows.Projects(ctx)
+	if err != nil {
+		return nil, fmt.Errorf("the registry of projects under %s is not read: %w", d.State, err)
 	}
-	if err := toml.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	out := make([]Entry, 0, len(doc.Project))
-	for name, e := range doc.Project {
-		e.Name = name
-		out = append(out, e)
+	out := make([]Entry, 0, len(got))
+	for _, e := range got {
+		out = append(out, Entry{Name: e.Name, File: e.File, Registered: e.Registered})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
@@ -132,7 +130,7 @@ func Open(d paths.Dirs, e Entry) Project {
 	return p
 }
 
-// Registered is every project projects.toml holds, opened, sorted: what
+// Registered is every project the registry holds, opened, sorted: what
 // the view's home lists. A state folder with no entry is not one of them.
 func Registered(d paths.Dirs) ([]Project, error) {
 	entries, err := Read(d)
@@ -167,7 +165,7 @@ func Projects(d paths.Dirs) ([]Project, error) {
 		}
 		if _, err := os.Stat(filepath.Join(dir, d.Name(), "events")); err == nil {
 			out = append(out, Project{Name: d.Name(), Status: Unregistered,
-				Err: fmt.Errorf("a spool at %s and no entry in %s", filepath.Join(dir, d.Name()), FileName)})
+				Err: fmt.Errorf("a spool at %s and no entry in the registry", filepath.Join(dir, d.Name()))})
 		}
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })

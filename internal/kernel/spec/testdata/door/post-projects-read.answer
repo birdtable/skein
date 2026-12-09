@@ -1,0 +1,6 @@
+spec.EngineProjects
+contract int
+projects []spec.ProjectEntry
+projects[].name string
+projects[].file string
+projects[].registered time.Time

@@ -90,7 +90,8 @@ type Kept struct {
 	runs  []spec.EngineRun
 	sizes []spec.DatabaseSize
 
-	jobRuns []spec.JobRun
+	jobRuns  []spec.JobRun
+	projects []spec.ProjectEntry
 }
 
 // CountSend is spec.SendLog's.

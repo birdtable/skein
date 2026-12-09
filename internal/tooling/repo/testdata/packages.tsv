@@ -198,6 +198,7 @@ internal/kernel/spec/holdfake	HOST-11
 internal/kernel/spec/hookrunner	HOST-11
 internal/kernel/spec/launchfake	HOST-11
 internal/kernel/spec/permission	HOST-11
+internal/kernel/spec/projectfake	HOST-11
 internal/kernel/spec/viewfake	HOST-11
 internal/kernel/tickets	ORCH-12
 internal/kernel/workspace	HOST-11

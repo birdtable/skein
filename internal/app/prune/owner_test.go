@@ -2,6 +2,7 @@ package prune
 
 import (
 	"context"
+	"errors"
 	"os"
 	"path/filepath"
 	"strings"
@@ -9,6 +10,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -55,9 +57,7 @@ func TestRemoveKeepsAFolderAnotherRosterOwns(t *testing.T) {
 	if it := removed(theirs); !it.Delete {
 		t.Errorf("the registered roster's own remove keeps its orphan: %+v", it)
 	}
-	if err := os.WriteFile(filepath.Join(d.State, registry.FileName), []byte("project = ["), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	projectfake.At(d.State).(*projectfake.Projects).Down = errors.New("the Engine does not answer")
 	if it := removed(theirs); it.Delete || !strings.Contains(it.Why, "could not be read, so it stays (R5)") {
 		t.Errorf("a remove while the registry can't be read: %+v", it)
 	}

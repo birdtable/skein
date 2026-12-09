@@ -2,6 +2,7 @@ package acceptance
 
 import (
 	"maps"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -31,10 +32,10 @@ func TestWithSkeinNotUpAToolCallIsRefusedAndNothingIsWritten(t *testing.T) {
 	}
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	pushed(t, folder)
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
 	state := filepath.Join(env["XDG_STATE_HOME"], "skein")
+	if err := os.MkdirAll(state, 0o700); err != nil {
+		t.Fatal(err)
+	}
 	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	const session = `"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110"`

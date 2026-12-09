@@ -6,10 +6,14 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 )
 
-// registerAcme writes a registry in a fresh state folder that holds the
-// fixture roster as acme.
+// registerAcme keeps the fixture roster as acme in the registry of a fresh
+// state folder.
 func registerAcme(t *testing.T) {
 	t.Helper()
 	t.Setenv("XDG_STATE_HOME", t.TempDir())
@@ -17,12 +21,9 @@ func registerAcme(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	dir := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reg := "[project.acme]\nfile = \"" + file + "\"\nregistered = 2026-10-21T08:00:00Z\n"
-	if err := os.WriteFile(filepath.Join(dir, "projects.toml"), []byte(reg), 0o600); err != nil {
+	state := filepath.Join(os.Getenv("XDG_STATE_HOME"), "skein")
+	e := spec.ProjectEntry{Name: "acme", File: file, Registered: time.Date(2026, 10, 21, 8, 0, 0, 0, time.UTC)}
+	if err := projectfake.At(state).PutProject(t.Context(), e); err != nil {
 		t.Fatal(err)
 	}
 }

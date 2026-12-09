@@ -120,12 +120,12 @@ func eachInARound(project string, try func(context.Context) (bool, string, error
 // a dry run says it would.
 func registerFor(d paths.Dirs, f *formation.Formation) error {
 	abs := rosterPath(f)
-	if e, ok, err := registry.Lookup(d, f.Project); err != nil {
-		return err
-	} else if ok && e.File == abs {
+	if e, ok, err := registry.Lookup(d, f.Project); err != nil && con.DryRun() {
+		return err // a write reads the rows after it starts the Engine (registry.Up)
+	} else if err == nil && ok && e.File == abs {
 		return nil
 	}
-	con.Change("register %s  %s, in projects.toml", f.Project, ui.Name(abs))
+	con.Change("register %s  %s, in the machine's database", f.Project, ui.Name(abs))
 	if con.DryRun() {
 		return nil
 	}

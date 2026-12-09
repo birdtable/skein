@@ -12,7 +12,7 @@ import (
 
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 )
 
 // A guard's question is answered over the folders the fleet's environment
@@ -24,12 +24,7 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 	t.Parallel()
 	own, theirs := testkit.ShortDir(t), testkit.ShortDir(t)
 	state := filepath.Join(theirs, "s")
-	if err := os.MkdirAll(filepath.Join(state, "skein"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(filepath.Join(state, "skein", registry.FileName), []byte("not toml ["), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	projectfake.At(filepath.Join(state, "skein")).(*projectfake.Projects).Down = errors.New("no Engine answers")
 	ask := spec.HookAsk{ID: "q1", Runtime: "claude", Event: "PreToolUse", Guard: "ask",
 		Caller:  spec.HookCaller{Project: "acme", Agent: "builder-2", LaunchContract: "2"},
 		Payload: []byte(`{"hook_event_name":"PreToolUse","session_id":"s-1","tool_name":"AskUserQuestion","tool_input":{}}`)}

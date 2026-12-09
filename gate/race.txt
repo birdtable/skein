@@ -40,6 +40,7 @@ internal/kernel/spec/factfake
 internal/kernel/spec/holdfake
 internal/kernel/spec/hookrunner
 internal/kernel/spec/launchfake
+internal/kernel/spec/projectfake
 internal/plan
 internal/view
 internal/view/read

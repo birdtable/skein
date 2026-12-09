@@ -11,7 +11,6 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -28,18 +27,6 @@ var _ spec.EngineTraces = Traces{}
 // TracesAt is the Traces of the engine whose state folder is state.
 func TracesAt(state string) Traces {
 	return Traces{Dir: filepath.Join(state, spec.EngineSocketFolder)}
-}
-
-// LastUp is the time in the engine's file, the zero time where it has none.
-func (t Traces) LastUp() (time.Time, error) {
-	b, err := os.ReadFile(filepath.Join(t.Dir, spec.EngineBeatFile))
-	switch {
-	case errors.Is(err, fs.ErrNotExist):
-		return time.Time{}, nil
-	case err != nil:
-		return time.Time{}, err
-	}
-	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }
 
 // LogTail is the log's last n lines that are not blank, from the last

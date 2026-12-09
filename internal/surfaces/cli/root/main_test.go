@@ -8,6 +8,8 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/cli/cmd"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -16,6 +18,7 @@ import (
 // only the environment: each adapter the tree's tests need is wired in an init
 // of a wire_<adapter>_test.go of its own, as cmd/skein wires the binary (X-204).
 func TestMain(m *testing.M) {
+	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
 	// the agent or lander this runs under is not the one under test
 	code, err := testkit.Main(tests(func() int {
 		tmp, err := os.MkdirTemp("", "skein-cmd-test")

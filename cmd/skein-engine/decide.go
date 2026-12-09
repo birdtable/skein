@@ -45,7 +45,7 @@ func decide(getenv func(string) string, skein string) process.Decide {
 		if err != nil {
 			return spec.HookAnswer{}, fmt.Errorf("%s's folders can't be read: %w", fleet.Name, err)
 		}
-		m := hook.Machine(d)
+		m := hook.Machine(d) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		m.Jobs = hook.JobsAs(d, skein)
 		m.Bind, m.Bound = hook.BindingsIn(ctx, binds)
 		a, err := hook.Answer(gitread.WithEnv(ctx, fleet.Env), ask, m.RecordsInto(ctx, put), nil)

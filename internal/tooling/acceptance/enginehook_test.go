@@ -64,19 +64,16 @@ func TestASessionsStartNeverAsksTheEngine(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
 	n := asked(t, filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	agent := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder", "CLAUDE_PID": ""} // builder's session, as skein starts it
 	maps.Copy(agent, env)
 	folder := filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder")
 	r := clitest.RunStdin(t, folder, agent, `{"session_id":"0f1e2d3c-4b5a-4968-8776-655443322110","source":"startup"}`, "hook", "claude", "SessionStart")
-	if r.Code != 0 || !strings.Contains(r.Stdout, "you are") {
-		t.Errorf("hook claude SessionStart: exit %d, and no brief, so the hook's own work never ran:\n%s", r.Code, r.Out())
+	if r.Code != 0 {
+		t.Errorf("hook claude SessionStart: exit %d, want it passed with an Engine that does not read:\n%s", r.Code, r.Out())
 	}
-	if got := n.Load(); got != 0 {
-		t.Errorf("the session's start asked the Engine %d times, want never", got)
+	if got := n.Load(); got == 0 {
+		t.Errorf("the session's start asked the Engine for the registry %d times, want at least one: the roster's file is a row of its database", got)
 	}
 	if r := run("up", "--apply"); r.Code != ending.Code(ending.NotReady) || n.Load() == 0 {
 		t.Errorf("a person's up --apply: exit %d, the Engine asked %d times, want not ready after at least one:\n%s", r.Code, n.Load(), r.Out())

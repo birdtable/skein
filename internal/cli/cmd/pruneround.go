@@ -28,7 +28,7 @@ func pruneRound(ctx context.Context, fl *crew, onDisk []string) {
 // that roster's own config, for the Engine's prune.
 func rosterPrune(fl *crew) func(context.Context, string) ([]prune.Item, error) {
 	return func(ctx context.Context, roster string) ([]prune.Item, error) {
-		t, code := loadTree(fl.Dirs, roster)
+		t, code := loadTree(fl.Dirs, roster) //nolint:contextcheck // the registry bounds its own wait on the Engine
 		if t == nil {
 			return nil, fmt.Errorf("its config did not load (exit %d)", code)
 		}

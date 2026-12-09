@@ -6,14 +6,15 @@ package registry
 // folder, a spool and bindings.
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
 	"time"
 
-	gwrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/pelletier/go-toml/v2"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Register adds name at file, an absolute path, to the registry in d's
@@ -23,8 +24,24 @@ func Register(d paths.Dirs, name, file string, now time.Time) (bool, error) {
 	if d.State == "" {
 		return false, errNoState
 	}
+	wrote, err := RegisterIn(d.State, name, file, now)
+	if !errors.Is(err, spec.ErrEngineDown) || Up == nil {
+		return wrote, err
+	}
+	ctx, cancel := bounded(spec.EngineStartWait * 2)
+	defer cancel()
+	if err := Up(ctx, d); err != nil {
+		return false, err
+	}
 	return RegisterIn(d.State, name, file, now)
 }
+
+// Up starts the Engine of d's state folder and waits for its socket, as a
+// command's start does; the binary wires it (cmd/skein/wire_engineclient.go).
+// A writer that finds the Engine not answering calls it once and writes
+// again, and with none wired, or one that can't start it, the write
+// refuses, naming why.
+var Up func(ctx context.Context, d paths.Dirs) error //nolint:gochecknoglobals // wired by cmd/skein, as the clients of the Engine are
 
 // Reserved is the machine scope's name, event.Machine: <state>/_machine is the machine's
 // spool, so no project may take the name (#1370).
@@ -42,63 +59,39 @@ func RegisterIn(state, name, file string, now time.Time) (bool, error) {
 	if r, err := filepath.EvalSymlinks(abs); err == nil {
 		abs = r
 	}
-	path := filepath.Join(state, FileName)
-	entries, err := ReadFile(path)
+	rows, err := rowsOf(state)
 	if err != nil {
 		return false, err
 	}
-	keep := make([]Entry, 0, len(entries)+1)
-	for _, e := range entries {
-		if e.Name == name {
-			if e.File == abs {
-				return false, nil
-			}
-			if _, err := os.Stat(e.File); err == nil {
-				return false, fmt.Errorf("a project called %s is registered already, at %s, and %s is another: two projects of one name would share a state folder", name, e.File, abs)
-			}
-			continue // the old file is gone: this one takes the name
-		}
-		keep = append(keep, e)
+	ctx, cancel := bounded(rowsWait)
+	defer cancel()
+	entries, err := rows.Projects(ctx)
+	if err != nil {
+		return false, fmt.Errorf("the registry of projects is not read: %w", err)
 	}
-	keep = append(keep, Entry{Name: name, File: abs, Registered: now.UTC().Truncate(time.Second)})
-	return true, writeAll(path, keep)
+	for _, e := range entries {
+		if e.Name != name {
+			continue
+		}
+		if e.File == abs {
+			return false, nil
+		}
+		if _, err := os.Stat(e.File); err == nil {
+			return false, fmt.Errorf("a project called %s is registered already, at %s, and %s is another: two projects of one name would share a state folder", name, e.File, abs)
+		}
+		break // the old file is gone: this one takes the name
+	}
+	return true, rows.PutProject(ctx, spec.ProjectEntry{Name: name, File: abs, Registered: now.UTC().Truncate(time.Second)})
 }
 
 // Forget drops name from the registry and reports whether it was there. Its
 // roster, its state folder and its spool are left as they are.
 func Forget(d paths.Dirs, name string) (bool, error) {
-	path, err := Path(d)
+	rows, err := rowsOf(d.State)
 	if err != nil {
 		return false, err
 	}
-	entries, err := ReadFile(path)
-	if err != nil {
-		return false, err
-	}
-	keep := make([]Entry, 0, len(entries))
-	for _, e := range entries {
-		if e.Name != name {
-			keep = append(keep, e)
-		}
-	}
-	if len(keep) == len(entries) {
-		return false, nil
-	}
-	return true, writeAll(path, keep)
-}
-
-// writeAll replaces the registry at path with entries.
-func writeAll(path string, entries []Entry) error {
-	doc := map[string]map[string]Entry{"project": {}}
-	for _, e := range entries {
-		doc["project"][e.Name] = e
-	}
-	b, err := toml.Marshal(doc)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		return err
-	}
-	return gwrite.File(path, b, gwrite.Mode(0o600))
+	ctx, cancel := bounded(rowsWait)
+	defer cancel()
+	return rows.ForgetProject(ctx, name)
 }

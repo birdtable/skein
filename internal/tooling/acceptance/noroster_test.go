@@ -5,10 +5,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -38,17 +37,13 @@ func TestNoRosterSaysWhatIsMissingAndWhereTheFleetsAre(t *testing.T) {
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := registry.RegisterIn(stateOf(env), "tidy", filepath.Join(dir, "skein.toml"), time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "tidy", filepath.Join(dir, "skein.toml"))
 	// A second project, so none is the only one.
 	more := t.TempDir()
 	if r := clitest.RunIn(t, more, env, "init", "--project", "more", "--repo", "me/more", "--apply"); r.Code != 0 {
 		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := registry.RegisterIn(stateOf(env), "more", filepath.Join(more, "skein.toml"), time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "more", filepath.Join(more, "skein.toml"))
 	// each line is the person's own command, its agent and flags, with only
 	// the project added
 	for _, args := range [][]string{{"status"}, {"plan"}, {"check"}, {"adopt", "x", "--as", "y"}, {"park", "boss", "--apply"}} {
@@ -83,9 +78,7 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 		t.Fatalf("init more: exit %d:\n%s", r.Code, r.Out())
 	}
 	tidyFile, moreFile := filepath.Join(dir, "skein.toml"), filepath.Join(more, "skein.toml")
-	if _, err := registry.RegisterIn(stateOf(env), "tidy", tidyFile, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "tidy", tidyFile)
 	// plan says the project it read in its first line
 	planned := func(in string, vars map[string]string, args ...string) string {
 		t.Helper()
@@ -103,9 +96,7 @@ func TestNoRosterNamedReadsTheFlagsTheEnvironmentTheFolderThenTheOneProject(t *t
 	if got := planned(away, nil); got != "tidy" {
 		t.Errorf("the one registered project: plan read %s", got)
 	}
-	if _, err := registry.RegisterIn(stateOf(env), "more", moreFile, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "more", moreFile)
 	for _, c := range []struct {
 		why  string
 		vars map[string]string
@@ -141,9 +132,7 @@ func TestNoRosterNamedEndsNotReadyWithoutATerminalOrInAnAgentsSession(t *testing
 		if r := clitest.RunIn(t, in, env, "init", "--project", name, "--repo", "me/"+name, "--apply"); r.Code != 0 {
 			t.Fatalf("init %s: exit %d:\n%s", name, r.Code, r.Out())
 		}
-		if _, err := registry.RegisterIn(stateOf(env), name, filepath.Join(in, "skein.toml"), time.Now()); err != nil {
-			t.Fatal(err)
-		}
+		enginetest.Register(t, env, name, filepath.Join(in, "skein.toml"))
 	}
 	agent := maps.Clone(env)
 	agent["SKEIN_AGENT"] = "builder"

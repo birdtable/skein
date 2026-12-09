@@ -20,7 +20,7 @@ import (
 // EngineOnCall is fl's worker on call: its Commands answered, with the
 // roster o names, until a wait for the next ends with none.
 func EngineOnCall(ctx context.Context, _ paths.Dirs, o EngineWorkerOptions) int {
-	fl, code := workerFleet(o)
+	fl, code := workerFleet(o) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if fl == nil {
 		return code
 	}
