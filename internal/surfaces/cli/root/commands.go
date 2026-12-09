@@ -872,7 +872,7 @@ tells nothing. A pull request's own runs are told to its pusher without this.
 }
 
 func sendCmd() *cobra.Command {
-	var body, ticket, withdraw string
+	var body, ticket, withdraw, decides, opinion string
 	var held bool
 	c := withApply(&cobra.Command{
 		Use:   names.Send + " <name> [<text>]",
@@ -912,7 +912,13 @@ sender takes a held note back with --withdraw, and --held lists them.
 
   skein {send} builder-2 "ticket 41 is yours" --ticket owner/repo#41 --apply
   skein {send} builder-2 --held
-  skein {send} builder-2 --withdraw send-1a2b3c4d --apply`),
+  skein {send} builder-2 --withdraw send-1a2b3c4d --apply
+
+While the phase is unattended, a question that climbs to a person goes to the
+agent's lead instead, with the line that answers it: the answer is the note, and
+--decides keeps it as the question's decision, which the morning report lists.
+
+  skein {send} builder-2 "take the second" --decides "builder-2|ask|2026-12-08T03:00:00Z" --apply`),
 		Args: func(c *cobra.Command, a []string) error {
 			if body != "" || held || withdraw != "" {
 				return cobra.ExactArgs(1)(c, a)
@@ -924,7 +930,7 @@ sender takes a held note back with --withdraw, and --held lists them.
 			if code != 0 {
 				return exitErr(code)
 			}
-			o := cmd.SendOptions{File: f, Name: a[0], BodyFile: body, Ticket: ticket, Withdraw: withdraw, List: held}
+			o := cmd.SendOptions{File: f, Name: a[0], BodyFile: body, Ticket: ticket, Withdraw: withdraw, List: held, Decides: decides, Opinion: opinion}
 			if len(a) > 1 {
 				o.Text = a[1]
 			}
@@ -935,6 +941,8 @@ sender takes a held note back with --withdraw, and --held lists them.
 	c.Flags().StringVar(&ticket, "ticket", "", "The ticket the note is about, its url or owner/repo#N: the note is dropped when it closes or moves (default: the first url in the text)")
 	c.Flags().StringVar(&withdraw, "withdraw", "", "Take back the held note with this id, one you sent")
 	c.Flags().BoolVar(&held, "held", false, "List the notes you sent that are still held for the agent")
+	c.Flags().StringVar(&decides, "decides", "", "The question the note answers, the key its note named: kept as that question's decision")
+	c.Flags().StringVar(&opinion, "opinion", "", "With --decides, the agent whose opinion the answer took")
 	return c
 }
 

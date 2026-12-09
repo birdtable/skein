@@ -397,6 +397,26 @@ With no route for a kind, no one is told of it. An ask is told once on each chan
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
 database.
 
+In a state nobody watches (`unattended = true` in its `[states.<name>]`), a notice goes to its
+lead as ever, and a step to the operator is cut instead of sent: its row stays, in the state
+`cut`, counted as its step, and goes if its ask is still open once the state is attended again.
+`tell` names the kinds a person is still sent then; it is empty by default, and `check` refuses a
+kind that is not info, ask or approval and a `tell` on a state that is not unattended.
+
+A question that reaches the lead then says how to decide it: `skein send <asker> "<answer>"
+--decides <ask> --apply`, with `--opinion <agent>` when another agent's view decided it. The
+answer goes to the asker as any note does, and the fleet's database keeps it as the question's
+decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
+it took, and a line in the ledger. `skein report` puts what was decided first, then the questions
+still cut with no answer, each with the `--decides` key that answers it.
+
+```
+# skein.toml
+[states.night]
+unattended = true
+tell       = ["approval"]   # an approval still reaches the operator at night
+```
+
 ## What the record keeps
 
 `skein.toml` says how much of each kind of content is kept, and for how long:

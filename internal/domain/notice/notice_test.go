@@ -27,6 +27,10 @@ type fleet struct {
 	sends []sent
 	fail  bool
 	keep  func(spec.Notice) bool
+	// unattended and tell are the phase's: nobody watches, and the kinds a
+	// person is still sent.
+	unattended bool
+	tell       []string
 }
 
 func newFleet() *fleet { return &fleet{store: fake.New()} }
@@ -34,7 +38,7 @@ func newFleet() *fleet { return &fleet{store: fake.New()} }
 // round runs one round at now with notify and asks.
 func (f *fleet) round(t *testing.T, n *formation.Notify, now time.Time, asks ...Ask) Result {
 	t.Helper()
-	r := Round{Project: "acme", Notify: n, Now: now, Asks: asks, Store: f.store, Keep: f.keep, Send: func(_ context.Context, b []spec.Notice, text string) error {
+	r := Round{Project: "acme", Notify: n, Now: now, Asks: asks, Store: f.store, Keep: f.keep, Unattended: f.unattended, Tell: f.tell, Send: func(_ context.Context, b []spec.Notice, text string) error {
 		if f.fail {
 			return errors.New("the channel is down")
 		}

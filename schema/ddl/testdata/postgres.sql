@@ -208,6 +208,8 @@ CREATE TABLE IF NOT EXISTS decisions (
   ledger_machine TEXT,
   ledger_seq BIGINT,
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
+  digest TEXT,
+  opinion TEXT,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS deliveries (
@@ -513,7 +515,7 @@ CREATE TABLE IF NOT EXISTS notices (
   kind TEXT NOT NULL CHECK (kind IN ('info', 'ask', 'approval')),
   agent TEXT NOT NULL,
   line TEXT NOT NULL,
-  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'closed')),
+  state TEXT NOT NULL CHECK (state IN ('held', 'sent', 'failed', 'cut', 'closed')),
   due_at BIGINT NOT NULL,
   sent_at BIGINT,
   closed_at BIGINT,
