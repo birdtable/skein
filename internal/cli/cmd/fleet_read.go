@@ -61,8 +61,7 @@ func (r reading) Listing(ctx context.Context, observed map[string]plan.Observed,
 		markPane(a, hold, err)
 	}
 	blind(&rep, l.NoList)
-	markBudgets(ctx, fl.Dirs, fl.Roster.Path(), &rep)
-	readFleetContexts(ctx, fl, &rep)
+	readFleetUse(ctx, fl, &rep)
 	fl.report = rep
 	out := loop.Listing{Reads: l.Reads, NoList: l.NoList}
 	for _, a := range rep.Agents {
