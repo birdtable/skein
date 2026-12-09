@@ -126,9 +126,9 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 		t.Parallel()
 		wantWrapped(t, "git's write", cmd.GitWrite)
 	})
-	t.Run("the watch's host", func(t *testing.T) {
+	t.Run("the Engine's host", func(t *testing.T) {
 		t.Parallel()
-		wantWrapped(t, "the watch's host", cmd.Service)
+		wantWrapped(t, "the Engine's host", cmd.Service)
 	})
 	t.Run("superset's terminal titles", func(t *testing.T) {
 		t.Parallel()

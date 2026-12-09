@@ -284,7 +284,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	plist := filepath.Join(clitest.Home(t), "Library", "LaunchAgents", "dev.skein.engine.plist")
-	home := "the watch runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
+	home := "the fleet's worker runs with CLAUDE_CONFIG_DIR=" + env["CLAUDE_CONFIG_DIR"]
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), home) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR set: exit %d, no %q:\n%s", r.Code, home, r.Out())
 	}
@@ -296,7 +296,7 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	}
 
 	env["CLAUDE_CONFIG_DIR"] = ""
-	const def = "the watch runs with the default config home"
+	const def = "the fleet's worker runs with the default config home"
 	if r := run("up", "--watch"); !strings.Contains(r.Out(), def) {
 		t.Errorf("up --watch's dry run with CLAUDE_CONFIG_DIR unset: exit %d, no %q:\n%s", r.Code, def, r.Out())
 	}

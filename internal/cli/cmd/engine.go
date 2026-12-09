@@ -37,15 +37,15 @@ func fleets(d paths.Dirs) (spec.FleetList, error) {
 	return Engine.List(d.State), nil
 }
 
-// configHomeLine says which runtime config home a watch with env runs
-// with. The Engine outlives the shell that handed the fleet over, so a
+// configHomeLine says which runtime config home the fleet's worker, handed
+// env, runs with. The Engine outlives the shell that handed the fleet over, so a
 // shell on another config home is said where the fleet is handed, never
 // passed on unseen (#206).
 func configHomeLine(env map[string]string) string {
 	if v := env[spec.ConfigDirVar]; v != "" {
-		return "the watch runs with " + spec.ConfigDirVar + "=" + v
+		return "the fleet's worker runs with " + spec.ConfigDirVar + "=" + v
 	}
-	return "the watch runs with the default config home"
+	return "the fleet's worker runs with the default config home"
 }
 
 // ensureEngine installs the Engine's unit where the host holds none or it

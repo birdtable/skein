@@ -14,6 +14,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -30,7 +31,7 @@ import (
 // UseService reads it from the Service.
 var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
-// Service is the watch's host, launchd here, as cmd/skein wires it (#781).
+// Service is the Engine's host, launchd here, as cmd/skein wires it (#781).
 var Service spec.Service
 
 // UseService wires s as the host of the Engine's unit, and whether it drives a login
@@ -44,9 +45,6 @@ func UseService(s spec.Service) {
 // WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
 var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
 var launchd = func() spec.Service { return Service }
-
-// crashFile, beside watch.log, holds the unit's own stdout and stderr (#3527).
-const crashFile = "watch.crash.log"
 
 // oldLabel is project's own watch unit from before the Engine, as the host
 // names it: dev.skein.<project> under launchd. It is read only to find one
@@ -192,12 +190,12 @@ func watchWarnings(ctx context.Context, d paths.Dirs, file string) []string {
 		return nil // placeRoster says it does not load
 	}
 	project, l := t.Formation.Project, launchd()
-	log, logErr := projectFile(d, project, "watch.log")
-	if logErr != nil {
-		log = "the watch's log"
+	log := "the Engine's log"
+	if d.State != "" {
+		log = filepath.Join(d.State, names.Engine, spec.EngineLogFile)
 	}
 	doc := engine.Doctor{OldLabel: oldLabel(project), Engine: l.EngineLabel(), Project: project, Login: loginItemLine(),
-		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " and " + crashFile + " beside it say why", Setup: names.Expand(names.Tool + " {setup} --apply")}
+		Up: names.Expand(names.Tool + " {up} --apply --watch"), Why: log + " says why", Setup: names.Expand(names.Tool + " {setup} --apply")}
 	list, err := fleets(d)
 	if err == nil {
 		doc.Found, err = engine.Find(ctx, l, list, project)

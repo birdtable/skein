@@ -45,7 +45,7 @@ func Streams(path string) func() {
 	out, errOut := os.Stdout, os.Stderr //nolint:forbidigo // the process's own streams, which the day log takes over
 	r, w, err := os.Pipe()
 	if err != nil {
-		_, _ = fmt.Fprintf(errOut, "the watch's log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is
+		_, _ = fmt.Fprintf(errOut, "the fleet worker's log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is
 		return func() {}
 	}
 	l := Logger(path)
