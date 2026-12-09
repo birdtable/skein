@@ -39,6 +39,12 @@ import (
 // memory, so a call that takes longer has no engine behind it to wait for.
 const Timeout = 3 * time.Second
 
+// OwnTimeout is the longest an own or a let-go may take: the engine opens
+// or closes the fleet's database and commits a row of the machine's before
+// it answers, behind the lock the list's follow holds while it reads that
+// database, so a loaded machine takes longer than a call from memory.
+const OwnTimeout = 30 * time.Second
+
 // maxAnswer is the most bytes an answer may hold: the fleets, by name.
 const maxAnswer = 1 << 20
 
@@ -156,11 +162,13 @@ func (c Client) Fleets(ctx context.Context) (spec.EngineFleets, error) { //nolin
 // Own asks the engine to own the fleet f: its name, its roster file, an
 // absolute path, and its worker's environment.
 func (c Client) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
+	c.timeout = OwnTimeout
 	return c.fleets(ctx, spec.EngineOwnPath, spec.EngineOwn{Contract: spec.DoorVersion, Name: f.Name, File: f.File, Env: f.Env})
 }
 
 // LetGo asks the engine to let the fleet name go.
 func (c Client) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	c.timeout = OwnTimeout
 	return c.fleets(ctx, spec.EngineLetGoPath, spec.EngineLetGo{Contract: spec.DoorVersion, Name: name})
 }
 
