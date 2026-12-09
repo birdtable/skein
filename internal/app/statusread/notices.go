@@ -48,6 +48,9 @@ func (r NoticesReading) Status(loc *time.Location) string {
 	if !r.Fails {
 		return r.Unread
 	}
+	if r.Failing.Next.IsZero() {
+		return r.Failing.Line(loc)
+	}
 	return r.Failing.Line(loc) + "; the next is at " + r.Failing.NextAt(loc)
 }
 
@@ -56,6 +59,9 @@ func (r NoticesReading) Status(loc *time.Location) string {
 func (r NoticesReading) Doctor(loc *time.Location) string {
 	if !r.Fails {
 		return r.Unread
+	}
+	if r.Failing.Next.IsZero() {
+		return r.Failing.Line(loc)
 	}
 	return r.Failing.Line(loc) + "; skein tries each again, the next at " + r.Failing.NextAt(loc)
 }

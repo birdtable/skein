@@ -16,7 +16,7 @@ const NoticeToOperator = "operator"
 
 // A NoticesFailing is the notices to the operator not delivered: how many, since
 // the first of them failed, when the last try was and what it said, and
-// when skein tries again.
+// when skein tries again, zero where it tries none of them.
 type NoticesFailing struct {
 	Count              int
 	Since, Tried, Next time.Time
@@ -25,8 +25,10 @@ type NoticesFailing struct {
 
 // FailingOf is the open notices to the operator that failed and were tried
 // after the last one delivered, and false where none is: a notice to the
-// operator delivered again clears it, and an ask that closes takes its row
-// out of the open ones but does not by itself say the channel works.
+// operator delivered again clears it. An ask that closes does not: its
+// failed row stays open, its Closed set and tried no more, until one is
+// delivered (domain/notice), and Next is the next try of a row still tried,
+// zero where none is.
 func FailingOf(open []Notice) (NoticesFailing, bool) {
 	var delivered time.Time
 	for _, n := range open {
@@ -50,7 +52,7 @@ func FailingOf(open []Notice) (NoticesFailing, bool) {
 		if n.Tried.After(f.Tried) {
 			f.Tried, f.Err = n.Tried, n.Err
 		}
-		if f.Next.IsZero() || n.Due.Before(f.Next) {
+		if n.Closed.IsZero() && (f.Next.IsZero() || n.Due.Before(f.Next)) {
 			f.Next = n.Due
 		}
 	}

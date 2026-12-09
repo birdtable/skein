@@ -85,19 +85,7 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	for _, a := range r.Asks {
 		live[a.Key] = true
 	}
-	var rows []spec.Notice
-	for _, n := range open {
-		if live[n.Ask] || r.Keep != nil && r.Keep(n) {
-			rows = append(rows, n)
-			continue
-		}
-		n.State, n.Closed = spec.NoticeClosed, r.Now
-		if err := r.Store.PutNotice(ctx, n); err != nil {
-			res.Errs = append(res.Errs, err)
-			continue
-		}
-		res.Closed++
-	}
+	rows, parked := r.closeGone(ctx, open, live, &res)
 	for _, a := range r.Asks {
 		for _, add := range []func(context.Context, Ask, []spec.Notice) ([]spec.Notice, []error){r.messages, r.add} {
 			added, errs := add(ctx, a, rows)
@@ -109,8 +97,106 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	sent, errs := r.sendDue(ctx, rows)
 	res.Sent += sent
 	res.Errs = append(res.Errs, errs...)
+	res.Errs = append(res.Errs, r.settle(ctx, parked, deliveredAt(rows))...)
 	res.Rows = rows
 	return res, nil
+}
+
+// closeGone closes the rows of open whose ask is not live and that Keep
+// does not keep, and returns the rows left open and those parked: a failed
+// notice to the operator whose ask is gone, kept failed and sent no more
+// until one is delivered after it (failedToOperator).
+func (r Round) closeGone(ctx context.Context, open []spec.Notice, live map[string]bool, res *Result) (rows, parked []spec.Notice) {
+	delivered := deliveredAt(open)
+	for _, n := range open {
+		switch {
+		case live[n.Ask] || r.Keep != nil && r.Keep(n):
+			rows = append(rows, r.reopen(ctx, n, res))
+		case failedToOperator(n) && n.Tried.After(delivered):
+			parked = append(parked, r.park(ctx, n, res))
+		default:
+			r.close(ctx, n, res)
+		}
+	}
+	return rows, parked
+}
+
+// reopen is n open again: a parked row whose ask is back is tried again.
+func (r Round) reopen(ctx context.Context, n spec.Notice, res *Result) spec.Notice {
+	if failedToOperator(n) && !n.Closed.IsZero() {
+		n.Closed = time.Time{}
+		res.Errs = appendErr(res.Errs, r.Store.PutNotice(ctx, n))
+	}
+	return n
+}
+
+// park is n parked, its Closed set the first round its ask is gone.
+func (r Round) park(ctx context.Context, n spec.Notice, res *Result) spec.Notice {
+	if n.Closed.IsZero() {
+		n.Closed = r.Now
+		res.Errs = appendErr(res.Errs, r.Store.PutNotice(ctx, n))
+		res.Closed++
+	}
+	return n
+}
+
+// close closes n. A parked row keeps the time its ask went, and was
+// counted then.
+func (r Round) close(ctx context.Context, n spec.Notice, res *Result) {
+	wasParked := failedToOperator(n) && !n.Closed.IsZero()
+	n.State = spec.NoticeClosed
+	if !wasParked {
+		n.Closed = r.Now
+	}
+	if err := r.Store.PutNotice(ctx, n); err != nil {
+		res.Errs = append(res.Errs, err)
+		return
+	}
+	if !wasParked {
+		res.Closed++
+	}
+}
+
+// failedToOperator is whether n is a notice to the operator whose last try
+// failed. One whose ask is gone stays failed, its Closed set and sent no
+// more, until a later notice to the operator is delivered: a closed ask
+// does not mend the channel, and the failing line holds (spec.FailingOf).
+func failedToOperator(n spec.Notice) bool {
+	return n.To == spec.NoticeToOperator && n.State == spec.NoticeFailed
+}
+
+// deliveredAt is when rows last delivered a notice to the operator, zero
+// for never.
+func deliveredAt(rows []spec.Notice) time.Time {
+	var at time.Time
+	for _, n := range rows {
+		if n.To == spec.NoticeToOperator && n.State == spec.NoticeSent && n.Sent.After(at) {
+			at = n.Sent
+		}
+	}
+	return at
+}
+
+// settle closes each parked row tried before delivered: a notice to the
+// operator went after it, so the channel works again.
+func (r Round) settle(ctx context.Context, parked []spec.Notice, delivered time.Time) []error {
+	var errs []error
+	for _, n := range parked {
+		if n.Tried.After(delivered) {
+			continue
+		}
+		n.State = spec.NoticeClosed
+		errs = appendErr(errs, r.Store.PutNotice(ctx, n))
+	}
+	return errs
+}
+
+// appendErr is errs with err, where there is one.
+func appendErr(errs []error, err error) []error {
+	if err != nil {
+		return append(errs, err)
+	}
+	return errs
 }
 
 // messages adds a's rows at step 0 that rows lacks: one per agent it is
