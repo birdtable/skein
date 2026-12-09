@@ -19,15 +19,16 @@ const diskFixture = "internal/tooling/acceptance/enginetest/enginetest.go"
 // enginetest's DiskOff, each with why the host's free disk can't decide it.
 // A case that tests the floor sets [disk] itself and is named here.
 var diskFloorLeft = map[string]string{ //nolint:gochecknoglobals // the table the test reads
-	"internal/tooling/acceptance/badroster_test.go":        "a broken machine.toml that check refuses: nothing starts",
-	"internal/tooling/acceptance/edges_test.go":            "appends [notify] to the file fleetMachine's Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/enginerestore_test.go":    "appends [backup] to the file its Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/fullauto_limit_test.go":   "appends [accounts], [guards] and [notify] to the file its Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/fullauto_prune_test.go":   "appends disk.prune_every to the file its Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/fullauto_slot_test.go":    "appends its heavy slot to the file its Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/fullauto_stall_test.go":   "appends [notify] to the file its Engine wrote, which holds DiskOff",
-	"internal/tooling/acceptance/unknown_launcher_test.go": "check names machine.toml's lines by number; its plans differ only by launcher, on one disk",
-	"internal/tooling/acceptance/view_test.go":             "the view's made-up machine: the view starts nothing",
+	"internal/tooling/acceptance/badroster_test.go":            "a broken machine.toml that check refuses: nothing starts",
+	"internal/tooling/acceptance/edges_test.go":                "appends [notify] to the file fleetMachine's Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/enginerestore_test.go":        "appends [backup] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_limit_test.go":       "appends [accounts], [guards] and [notify] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_prune_test.go":       "appends disk.prune_every to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_prune_floor_test.go": "tests the floor: raises the DiskOff line of the file its Engine wrote to 999T, so builder queues on it",
+	"internal/tooling/acceptance/fullauto_slot_test.go":        "appends its heavy slot to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_stall_test.go":       "appends [notify] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/unknown_launcher_test.go":     "check names machine.toml's lines by number; its plans differ only by launcher, on one disk",
+	"internal/tooling/acceptance/view_test.go":                 "the view's made-up machine: the view starts nothing",
 }
 
 // An acceptance case's machine.toml turns the disk guard's floor off,
