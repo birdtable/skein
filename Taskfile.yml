@@ -58,7 +58,7 @@ vars:
   LINKED_PKGS: >-
     ./internal/accounts ./internal/adapters/dirs ./internal/adapters/forge/github/shim ./internal/adapters/git ./internal/adapters/gitread
     ./internal/adapters/launcher/superset
-    ./internal/adapters/runtime/claude ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
+    ./internal/adapters/runtime/claude ./internal/adapters/runtime/claude/transcript ./internal/app/doctor/location ./internal/app/lifecycle ./internal/app/prune ./internal/cli/cmd
     ./internal/domain/roster/... ./internal/domain/state ./internal/hook ./internal/jobs
     ./internal/kernel/paths ./internal/registry ./internal/view/read
   # The head check's runs (#3836) take it too, 240 s when it is unset, as linked-tmp's do.
