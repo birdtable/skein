@@ -8,7 +8,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -83,9 +82,9 @@ func fileLinesAreConfigShows(t *testing.T) {
 	}
 	got := map[string]int{}
 	docLines(&doc.Root, "", got)
-	want := formation.KeyLines(src)
+	want := KeyLines(src)
 	if !maps.Equal(got, want) {
-		t.Errorf("the Doc's lines differ from formation's:\n got %v\nwant %v", got, want)
+		t.Errorf("the Doc's lines differ from the key lines config show prints:\n got %v\nwant %v", got, want)
 	}
 	if len(got) < 20 {
 		t.Errorf("%d keys read from acme's roster: the oracle holds nothing", len(got))

@@ -11,5 +11,5 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // wires the reader as cmd/skein does (X-204)
-	machine.Wire(rosterread.StarterKinds{})
+	machine.Wire(rosterread.Reader{})
 }

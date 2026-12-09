@@ -17,7 +17,7 @@ import (
 )
 
 func TestMain(m *testing.M) {
-	machine.Wire(rosterread.StarterKinds{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	machine.Wire(rosterread.Reader{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	code, err := testkit.Main(tests(func() int {
 		var err error
 		if pinned.dir, err = os.MkdirTemp("", "gate-task-"); err != nil {

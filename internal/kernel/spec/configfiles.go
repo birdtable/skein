@@ -12,11 +12,12 @@ import (
 // machine.toml and the instruction files beside them, each of which names
 // commands skein starts with the person's rights, so each is read only when
 // no other account can write it or a folder on its way. It also hands over
-// the starter kinds, which are built into the binary and are no file on
-// disk. The roster's reader and its checks take it handed in, and the
+// what the roster's reader gives: the starter kinds, which are built into
+// the binary and are no file on disk, and the line of each key in a file it
+// read. The roster's reader and its checks take it handed in, and the
 // machine file's package fills it.
 type ConfigFiles interface {
-	StarterKinds
+	RosterText
 	// Read is the file at path, no more than limit bytes, once no other
 	// account can write it or a folder on its way. A file that is not
 	// there matches fs.ErrNotExist, and one past limit is a *TooBig.
@@ -27,6 +28,23 @@ type ConfigFiles interface {
 	// Machine is machine.toml at path, read and its keys checked:
 	// ErrNoMachineFile when it is not there.
 	Machine(path string) (MachineFile, error)
+}
+
+// RosterText is what the roster's reader hands the config files' reader:
+// the starter kinds and the lines of a file's keys.
+type RosterText interface {
+	StarterKinds
+	KeyLines
+}
+
+// KeyLines is where a TOML file's keys are, from its bytes, since the
+// decoder gives no lines.
+type KeyLines interface {
+	// KeyLines maps each key's dotted path in src to the line that sets it.
+	KeyLines(src []byte) map[string]int
+	// TableLines counts src's lines of keys by the top-level table they
+	// sit in.
+	TableLines(src []byte) map[string]int
 }
 
 // StarterKinds are the kinds built into skein's binary, so a small project

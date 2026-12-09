@@ -1,0 +1,1 @@
+The config tree finds the line of each key through the roster's reader, as the roster's own Docs do, and the roster parser's copies of that reader's calls and its second fuzz target are gone. The lines it names are the same, so a person running skein sees nothing new.

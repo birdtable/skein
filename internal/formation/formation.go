@@ -1320,18 +1320,6 @@ type fileLines struct {
 	at map[[2]int]string
 }
 
-// KeyLines maps each key's dotted path in src to the line that sets it, as
-// fileLines says. A file the parser refuses gives the lines read before the
-// fault: the decoder says where the fault is.
-func KeyLines(src []byte) map[string]int { return readLines(src).keys }
-
-// TableLines counts src's lines of keys by the top-level table they sit in:
-// "defaults" for [defaults] and a dotted defaults.x, "agent" for every
-// [[agent]] block, "" for nothing, since a bare key above the first table is
-// counted under its own first part. A header is a line, and a value over
-// several lines counts each line that is not blank or a comment.
-func TableLines(src []byte) map[string]int { return readLines(src).tables }
-
 // LineOf is the line of path in lines, or of the nearest parent it names, 0
 // when none.
 func LineOf(lines map[string]int, path string) int {
