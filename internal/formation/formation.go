@@ -492,6 +492,9 @@ type Kind struct {
 	Max      int    `toml:"max"`
 	TTL      string `toml:"ttl"`
 	Worktree bool   `toml:"worktree"`
+	// filed is a kind kinds/ declares: its file's keys are config's to
+	// check, where an unset max or ttl is no limit, not a fault.
+	filed bool
 }
 
 // Load reads and checks the formation file at path, with machine.toml's
@@ -879,6 +882,9 @@ func (f *Formation) checkKinds(byName map[string]*Agent) []error {
 			bad(at, "kind %s has the name of another kind or agent", k.Name)
 		}
 		kinds[k.Name] = true
+		if k.filed {
+			continue
+		}
 		if err := f.checkRuntime(k.Runtime, k.Context); err != "" {
 			bad(at, "kind %s: %s", k.Name, err)
 		}
