@@ -12,6 +12,8 @@ hub  kind orchestrator  config 2850a24de85e
   mcp_deny         notes                              machine.toml:14
   account          auto → default (account unread)    skein's default
   idle_timeout     never                              kinds/orchestrator.toml:6
+  context_warn     80
+  context_window   30m
   remote_control   true                               skein's default
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default

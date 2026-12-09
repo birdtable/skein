@@ -5,6 +5,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 func paint(s string) string {
@@ -21,14 +22,7 @@ func paint(s string) string {
 }
 
 func printAgent(prefix string, a AgentStatus) {
-	ctx := "context unread"
-	if a.Context != nil {
-		ctx = "context " + commas(*a.Context)
-	}
-	if a.ContextLimit > 0 {
-		ctx += " of " + commas(a.ContextLimit)
-	}
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(ctx)
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(read.ContextText(a.Context, a.ContextLimit, a.ContextRise))
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}

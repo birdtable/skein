@@ -27,13 +27,7 @@ type engineKeptEdge struct {
 // keptCall makes call through w's recorder, one edge event named op for the
 // fleet project, and is what call returned.
 func keptCall[T any](ctx context.Context, w engineKeptEdge, op, project string, call func() (T, error)) (T, error) {
-	var out T
-	err := w.r.CallContext(ctx, w.adapter, op, project, func() (Sent, error) {
-		var err error
-		out, err = call()
-		return Sent{}, err
-	})
-	return out, err
+	return recorded(ctx, w.r, w.adapter, op, project, call)
 }
 
 // CountSend is spec.SendLog's CountSend, recorded.

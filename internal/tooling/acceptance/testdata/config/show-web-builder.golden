@@ -12,6 +12,8 @@ web-builder  kind builder  config 25f0006d25a4
   mcp_deny         notes                              machine.toml:14
   account          auto → default (account unread)    skein's default
   idle_timeout     30m                                kinds/builder.toml:4
+  context_warn     80
+  context_window   30m
   remote_control   true                               skein's default
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default

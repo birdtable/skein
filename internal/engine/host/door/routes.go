@@ -41,13 +41,10 @@ var (
 // A Keeper holds the fleets the engine owns. Own and LetGo answer every
 // fleet owned after the call, by name; Rows is an owned fleet's rows, as
 // its one writer commits them; Ledger is the rows a fleet's ledger and events
-// are kept in, owned or not (ledger.go, events.go); MachineEvents the write of
-// the events no fleet holds, and MachineEventSums their sums; Sends is the
-// machine's count of the messages
-// its agents send, whichever fleet they are of, and Room what its agents and
-// jobs hold of the things it shares (room.go). OnCall has a worker answer
+// are kept in, owned or not (ledger.go, events.go). OnCall has a worker answer
 // the Commands of a fleet not owned, whose roster is file, in env over the
-// engine's own, and makes no round for it. A refusal wraps one of the
+// engine's own, and makes no round for it. What the machine's database holds
+// for every fleet at once is its MachineKeeper. A refusal wraps one of the
 // errors above.
 type Keeper interface {
 	Own(name, file string) ([]spec.EngineFleet, error)
@@ -56,10 +53,20 @@ type Keeper interface {
 	Owned() []spec.EngineFleet
 	Rows(fleet string) (Rows, error)
 	Ledger(fleet string, write bool) (Rows, error)
+	MachineKeeper
+}
+
+// A MachineKeeper is what the machine's database keeps, whichever fleet it
+// is of: MachineEvents the write of the events no fleet holds, and
+// MachineEventSums their sums; Sends the count of the messages its agents
+// send; Room what its agents and jobs hold of the things it shares
+// (room.go); and JobHistory skein job's runs (jobruns.go).
+type MachineKeeper interface {
 	Sends() (spec.SendLog, error)
 	MachineEvents() (spec.MachineEvents, error)
 	MachineEventSums() (spec.MachineEventSums, error)
 	Room() (spec.MachineRoom, error)
+	JobHistory() (spec.JobHistory, error)
 }
 
 // Handler answers the socket's calls, the fleets kept by k: GET UpPath and
@@ -109,6 +116,7 @@ func handler(k Keeper, stop func()) http.Handler {
 	c := newCommands(time.Now)
 	c.stop = stop
 	roomRoutes(mux, k)
+	jobRunsRoutes(mux, k)
 	commandRoutes(mux, k, c)
 	hookRoute(mux, k)
 	machineEventSumsRoute(mux, k)
