@@ -101,7 +101,7 @@ func TestProgressMovesOnlyWhenTheTreeUsesCPU(t *testing.T) {
 // slots sees it, and an unread table clears it there.
 //
 // What it costs when this fails: the stall is judged in skein job's own
-// memory, and status, the watch and other agents never see it.
+// memory, and status, the stall and wait round and other agents never see it.
 func TestAHeldRunRecordsItsProgress(t *testing.T) {
 	t.Parallel()
 	dir := isolate.TempDir(t)
@@ -156,7 +156,7 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 // the limit, are neither.
 //
 // What it costs when this fails: skein job lists a hung run as a normal
-// holder, and the watch tells no lead.
+// holder, and the stall and wait round tells no lead.
 func TestAStalledSlotIsListedAndFound(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}

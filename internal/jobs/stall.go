@@ -3,7 +3,7 @@ package jobs
 // A held run's progress (#396): skein job samples its command's tree once a
 // minute and writes into its slot when the tree last used CPU time. A run
 // whose tree uses none for its job's stall_after reads stalled: shown, and
-// told to the holder's lead by the watch, never ended, since a person or the
+// told to the holder's lead by the stall and wait round, never ended, since a person or the
 // holder's own agent decides.
 
 import (
