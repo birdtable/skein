@@ -9,6 +9,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/domain/notice"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -16,7 +17,7 @@ import (
 // Questions are the questions an unattended phase routed up the chain
 // instead of to a person: Decided, each one an agent answered with send
 // --decides over the span, from the ledger's lines; Open, each one still
-// cut with no answer, from the notice rows; Unread, what could not be read.
+// cut or recorded with no answer, from the notice rows; Unread, what could not be read.
 type Questions struct {
 	Decided []Item
 	Open    []Item
@@ -88,8 +89,8 @@ func readAnswers(ctx context.Context, door spec.EngineLedger, project string) ([
 	return out, nil
 }
 
-// openQuestions are the asks among rows that are cut and that no answer
-// decided, one item an ask at its first row's time, oldest first.
+// openQuestions are the asks among rows that are cut, or kept as a record
+// (a question the ask guard recorded), and that no answer decided, one item an ask at its first row's time, oldest first.
 func openQuestions(rows []spec.Notice, answered []answer) []Item {
 	done := map[string]bool{}
 	for _, a := range answered {
@@ -97,7 +98,7 @@ func openQuestions(rows []spec.Notice, answered []answer) []Item {
 	}
 	first := map[string]spec.Notice{}
 	for _, n := range rows {
-		if n.State != spec.NoticeCut || n.Kind != formation.NoticeAsk || done[n.Ask] {
+		if (n.State != spec.NoticeCut && n.Channel != notice.ChannelRecord) || n.Kind != formation.NoticeAsk || done[n.Ask] {
 			continue
 		}
 		if was, ok := first[n.Ask]; !ok || n.Created.Before(was.Created) {

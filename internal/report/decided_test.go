@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/birdtable/skein/internal/domain/notice"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -22,6 +23,12 @@ func (l ledgerLines) LedgerAfter(context.Context, string, string, uint64, io.Wri
 	return nil
 }
 
+// record is n kept as a record, posted to no one.
+func record(n spec.Notice) spec.Notice {
+	n.Channel = notice.ChannelRecord
+	return n
+}
+
 type noticeRows struct {
 	spec.Notices
 	rows []spec.Notice
@@ -33,7 +40,9 @@ func (n noticeRows) OpenNotices(context.Context, string) ([]spec.Notice, error) 
 // An answer sent with --decides is in the report's Decided while it falls in
 // the span, and takes its question out of the open ones whenever it was
 // given; a cut ask with no answer is open once, at its first row, however
-// many steps it took; a held ask, an info and a sent ask are not open.
+// many steps it took, and so is a question the ask guard recorded,
+// kept as a record row whatever its state; a held ask, an info, a sent ask
+// and an info kept as a record (a held note's) are not open.
 //
 // What it costs when this fails: the operator reads the night's decisions
 // out of the ledger by hand, or a question an agent answered is shown as
@@ -56,13 +65,17 @@ func TestTheReportShowsWhatWasDecidedAndWhatIsStillOpen(t *testing.T) {
 		ask("builder-5|ask|c", "builder-5", spec.NoticeHeld, "ask", 1, 4, 0),
 		ask("builder-6|info|d", "builder-6", spec.NoticeCut, "info", 1, 4, 0),
 		ask("builder-7|ask|e", "builder-7", spec.NoticeSent, "ask", 1, 4, 0),
+		record(ask("hub|asked a person and went on|f", "hub", spec.NoticeSent, "ask", 0, 3, 10)),
+		record(ask("builder-8|note held|g", "builder-8", spec.NoticeSent, "info", 0, 3, 10)),
+		record(ask("builder-2|ask|2026-10-21T01:30:00Z", "builder-2", spec.NoticeSent, "ask", 0, 1, 30)),
 	}}
 	q := ReadQuestions(t.Context(), func(string) spec.EngineLedger { return ledger }, func(string) spec.Notices { return rows }, "state", "acme", since)
 	want := []Item{{At: at(2, 10), Agent: "builder-2", What: "answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z"}}
 	if !slices.Equal(q.Decided, want) {
 		t.Errorf("decided = %+v, want %+v", q.Decided, want)
 	}
-	open := []Item{{At: at(3, 0), Agent: "builder-3", What: "builder-3 asks (--decides builder-3|ask|b)"}}
+	open := []Item{{At: at(3, 0), Agent: "builder-3", What: "builder-3 asks (--decides builder-3|ask|b)"},
+		{At: at(3, 10), Agent: "hub", What: "hub asks (--decides hub|asked a person and went on|f)"}}
 	if !slices.Equal(q.Open, open) {
 		t.Errorf("open = %+v, want %+v", q.Open, open)
 	}

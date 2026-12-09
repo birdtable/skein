@@ -125,6 +125,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"agents/builder-2.toml", "summary = \"x\"\n", "summary is the roster's"},
 		{"kinds/builder.toml", "effort = \"huge\"\n", `kinds/builder.toml:1: effort "huge" is not one of low, medium, high, xhigh, max`},
 		{"kinds/builder.toml", "account_dialog = \"ask\"\n", `kinds/builder.toml:1: account_dialog "ask" is not one of fresh, report`},
+		{"agents/builder-2.toml", "ask_mode = \"wait\"\n", `agents/builder-2.toml:1: ask_mode "wait" is not one of record, block`},
 		{"kinds/builder.toml", "context = 50_000\n", "context 50000 is outside 100000 to 1000000"},
 		{"kinds/builder.toml", "context = \"big\"\n", "context is a whole number"},
 		{"kinds/builder.toml", "mcp = \"github\"\n", "mcp is a list of strings"},

@@ -105,6 +105,66 @@ func TestAsk(t *testing.T) {
 	}
 }
 
+// In an unattended state, the hub's question (the ask list names it, and
+// it reports to no one) is recorded, not asked: refused with the recorded
+// words, so it goes on, and written as one guard.decision line, decision
+// record, carrying the question's text and its tool call, which the watch
+// tells from. A builder the list leaves out is refused as before. A
+// question that cannot be written, a record that fails or none wired, is let
+// through, so it waits for a person; and a state whose ask_mode is block
+// lets the hub's question wait.
+//
+// What it costs when this fails: the hub asks the operator at night and the
+// whole run waits at its dialog, or a question is refused
+// and kept nowhere, so nobody ever answers it.
+func TestAQuestionFromTheTopOfTheChainIsRecordedAndTheAgentGoesOn(t *testing.T) {
+	t.Parallel()
+	q := spec.Event{Kind: EvPreToolUse, Tool: "AskUserQuestion", ToolUse: "toolu_1",
+		Raw: []byte(`{"tool_input":{"questions":[{"question":"Cut v0.4 tonight?","options":[{"label":"yes"}]},{"question":"Which\n drain?"}]}}`)}
+	w := newGuardWorld(t, "hub", pausedFile)
+	r := Ask(q, nil, w.d)
+	if !strings.HasPrefix(r.Deny, brief.Recorded) {
+		t.Errorf("the hub's question was not recorded and refused: %q", r.Deny)
+	}
+	if len(w.events) != 1 {
+		t.Fatalf("the recorded question wrote %d lines, want 1: %+v", len(w.events), w.events)
+	}
+	e := w.events[0]
+	if e.Kind != event.GuardDecision || e.Data["decision"] != spec.GuardRecord || e.Data["guard"] != spec.GuardAskName ||
+		e.Data[spec.KeyQuestion] != "Cut v0.4 tonight? / Which drain?" || e.Data[spec.KeyUseID] != "toolu_1" {
+		t.Errorf("the recorded question's line: %+v", e)
+	}
+
+	b := newGuardWorld(t, "builder-2", pausedFile)
+	if r := Ask(q, nil, b.d); !strings.HasPrefix(r.Deny, brief.Unattended) || len(b.events) != 1 || b.events[0].Data["decision"] != "deny" {
+		t.Errorf("a builder the ask list leaves out: %q, %+v", r.Deny, b.events)
+	}
+
+	fails := newGuardWorld(t, "hub", pausedFile)
+	fails.d.Record = func(paths.Dirs, event.Event) error { return errors.New("the engine is not up") }
+	if r := Ask(q, nil, fails.d); r.Deny != "" {
+		t.Errorf("a question that could not be recorded was refused, kept nowhere: %q", r.Deny)
+	}
+	none := newGuardWorld(t, "hub", pausedFile)
+	none.d.Record = nil
+	if r := Ask(q, nil, none.d); r.Deny != "" {
+		t.Errorf("a question with no record wired was refused, kept nowhere: %q", r.Deny)
+	}
+
+	block := newGuardWorld(t, "hub", pausedFile)
+	p, err := block.d.Load("acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	rules := p.Tree.Formation.Phases["paused"]
+	rules.AskMode = formation.AskBlock
+	p.Tree.Formation.Phases = map[string]formation.PhaseRules{"paused": rules, "building": p.Tree.Formation.Phases["building"]}
+	block.d.Load = func(string) (*Project, error) { return p, nil }
+	if r := Ask(q, nil, block.d); r.Deny != "" || len(block.events) != 1 || block.events[0].Data["decision"] != "allow" {
+		t.Errorf("ask_mode block: the hub's question did not wait: %q, %+v", r.Deny, block.events)
+	}
+}
+
 // guard.decision lines are written for a deny and for a held call, never
 // for a call the guard does not hold, and an unknown guard refuses and is
 // recorded under the name it was given. A session skein did not start is

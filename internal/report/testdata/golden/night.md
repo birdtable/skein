@@ -43,6 +43,10 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 - gate, builder-2: 2 refusals, last at 01:25: skein gate: the phase is paused (ruling 12)
 
+## Blocked on a person
+
+- phase night, config 9c1d044e7f21: 2 questions, 6 min, 1 with no end yet, unread
+
 ## Restarts
 
 - 02:10 builder-2, resume: config 3f2a9c1 → 9c1d044 (context (restart, resume))

@@ -159,6 +159,11 @@ func ask(f Finding, now time.Time) notice.Ask {
 	} else {
 		a.Agents = f.told()
 	}
+	if f.Kind == Question {
+		// kept as a record whoever it is told to: the top of a chain has
+		// no lead, and its question is still kept
+		a.Record = true
+	}
 	return a
 }
 
@@ -168,7 +173,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 // told of may still stand, so its rows stay until the lead idles again. A
 // CI run's is another, for CIWindow: a round that reads no forge finds none.
 func kept(key string, findings []Finding, now time.Time) bool {
-	if ciKept(key, now) || budgetKept(key) {
+	if ciKept(key, now) || budgetKept(key) || questionKept(key) {
 		return true
 	}
 	agent, rest, ok := strings.Cut(key, "|")

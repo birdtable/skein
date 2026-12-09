@@ -39,3 +39,16 @@ const (
 	// it wrote (#3586).
 	SpoolForgeCall = "forge.call"
 )
+
+// A recorded question's guard.decision line: the ask guard's,
+// decision GuardRecord, the question's text under KeyQuestion and its tool
+// call under KeyUseID. The watch tells its lead and the record from it, and
+// the morning report pairs a question let through with its tool.after by
+// the call.
+const (
+	GuardAskName = "ask"
+	GuardRecord  = "record"
+	GuardAllow   = "allow"
+	KeyQuestion  = "question"
+	KeyUseID     = "use_id"
+)

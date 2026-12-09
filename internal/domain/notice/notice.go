@@ -279,16 +279,26 @@ func (r Round) routes(kind string) []formation.NotifyRoute {
 // add adds a's rows for its next step: step 1 when it has none of its
 // kind, and the step after its latest once that step's escalate has
 // passed. An ask that was info and is now an ask climbs the ask's routes
-// from the first, skipping a row it was told as info.
+// from the first, skipping a row it was told as info, and an ask about an
+// agent with no lead passes over each route to its lead.
 func (r Round) add(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	if a.NoPerson {
 		return nil, nil
 	}
 	routes := r.routes(a.Kind)
+	// the top of a chain has no lead: a step to its lead is passed over,
+	// at once, to the route after it
+	leadless := func(i int) bool { return routes[i].To == formation.ToLead && a.Lead == "" }
 	step, since, have := latest(a, rows)
 	for step < len(routes) {
-		if step > 0 && !r.escalated(routes[step-1], since) {
+		if step > 0 && !leadless(step-1) && !r.escalated(routes[step-1], since) {
 			return nil, nil
+		}
+		for step < len(routes) && leadless(step) {
+			step++
+		}
+		if step == len(routes) {
+			break
 		}
 		rows, told, err := r.step(a, step, routes[step], have)
 		if err != nil {

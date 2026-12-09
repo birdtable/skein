@@ -134,6 +134,7 @@ const (
 	keyMessageMax     = "message_max"
 	keyLauncher       = "launcher"
 	keyStart          = "start"
+	keyAskMode        = "ask_mode"
 	keyAccount        = "account"
 	keyAccountResume  = "account_resume"
 	keyAccountDialog  = "account_dialog"
@@ -252,6 +253,9 @@ var keys = []key{
 	// kind of agents that wait for work sets it once, and the roster's own
 	// line for an agent wins over its kind's.
 	{name: keyStart, typ: tString, levels: ka, check: oneOf(formation.Starts)},
+	// What a question to a person does in an unattended state, for an
+	// agent or a kind: record (go on) or block, over the state's ask_mode.
+	{name: keyAskMode, typ: tString, levels: ka, check: oneOf(formation.AskModes())},
 	// Message hygiene: what Claude does with
 	// cross-session messages, and how many one agent may send one receiver
 	// in MessageWindow.

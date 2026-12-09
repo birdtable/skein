@@ -3,7 +3,10 @@ package guard
 // The ask guard's decision: in a
 // state marked unattended, a question to a person is refused to every agent
 // the phase's ask list leaves out, with the unattended reason, and anything
-// unread refuses. It reads nothing: the hook reads the roster and the phase
+// unread refuses. A question from an agent the ask list names, or from one
+// with no lead to send it to, is recorded instead, and the agent goes on
+// with its own default: it waits for a person only where its ask mode is
+// block. It reads nothing: the hook reads the roster and the phase
 // and hands them in as values.
 
 import (
@@ -61,20 +64,35 @@ type AskInput struct {
 	// word, which the brief also tells the session (brief.Unattended): the
 	// caller hands them in, so this package names no other domain's words.
 	Words string
+	// NoLead is an agent with no lead to send its question to: the top of
+	// its chain, whose question is recorded rather than refused.
+	NoLead bool
+	// Block is an ask mode of block: a question the state lets the agent
+	// ask waits for a person, where the default records it.
+	Block bool
+	// Recorded are what a recorded question's refusal says, the brief's
+	// words for it (brief.Recorded), handed in as Words are.
+	Recorded string
 }
 
 // A Decision is a hook guard's answer: refuse with a reason, or let the call
 // through; Held is whether the call was one the guard holds at all, which
-// is recorded either way.
+// is recorded either way. Record is a question refused only because it is
+// recorded for a person, the agent going on: where it cannot be recorded,
+// the caller lets it through instead, and it waits.
 type Decision struct {
 	Deny   bool
 	Held   bool
+	Record bool
 	Reason string
 }
 
 // Ask is the ask guard's decision on in, from the state. It
 // fails closed: an unread payload, roster or state refuses, since an unread
 // state may be unattended, and so does a state the roster has no table for.
+// In an unattended state, a question the ask list lets through, or one from
+// an agent with no lead, is recorded, unless the agent's ask mode is block
+// and the list lets it ask.
 func Ask(in AskInput) Decision {
 	deny := func(why string) Decision {
 		return Decision{Deny: true, Reason: in.Words + " (skein: " + why + ")"}
@@ -90,8 +108,14 @@ func Ask(in AskInput) Decision {
 		return Decision{}
 	case in.StateErr != nil:
 		return deny("the phase could not be read, and an unread phase may be unattended: " + in.StateErr.Error())
-	case phase.MayAsk(in.State, in.Agent, in.Kind):
-		return Decision{Held: in.State.Unattended, Reason: "phase " + in.State.Name + " lets " + in.Agent + " ask"}
+	case !in.State.Known || !in.State.Unattended:
+		if phase.MayAsk(in.State, in.Agent, in.Kind) {
+			return Decision{Reason: "phase " + in.State.Name + " lets " + in.Agent + " ask"}
+		}
+	case phase.MayAsk(in.State, in.Agent, in.Kind) && in.Block:
+		return Decision{Held: true, Reason: "phase " + in.State.Name + " lets " + in.Agent + " ask, and its ask mode is block"}
+	case phase.MayAsk(in.State, in.Agent, in.Kind) || in.NoLead:
+		return Decision{Deny: true, Held: true, Record: true, Reason: fmt.Sprintf("%s (skein: phase %s, %s)", in.Recorded, in.State.Name, in.State.Decision)}
 	}
 	return Decision{Deny: true, Reason: fmt.Sprintf("%s (skein: phase %s, %s)", in.Words, in.State.Name, in.State.Decision)}
 }
