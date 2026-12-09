@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -65,6 +65,7 @@ var unwrapped = map[string]string{
 	"wire_dirs.go: dirs.ReadHere":                   "names skein's folders from the environment it is handed (#3455); it calls nothing outside skein",
 	"wire_receipts.go: receipts.Folder":             "keeps an anchor's receipt as a file of skein's state; it calls nothing outside skein",
 	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state (#3527); it calls nothing outside skein",
+	"wire_proc.go: proc.Elevated":                   "R6's read of this process's own rights, root or an elevated token, through go-proc; it calls nothing outside skein",
 }
 
 // every adapter value cmd/skein builds is built through
@@ -298,7 +299,7 @@ func TestOnlyAnAppliedRunOrTheHookRecords(t *testing.T) {
 		os.Args = append([]string{"skein"}, row.args...)
 		cmd.Console().SetDryRun(row.dry)
 		wrote := 0
-		if err := onApply(func(spool.Event) error { wrote++; return nil })(spool.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
+		if err := onApply(func(event.Event) error { wrote++; return nil })(event.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := wrote == 1; got != row.writes {

@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -107,7 +107,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
 		if err == nil {

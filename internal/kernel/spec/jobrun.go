@@ -1,0 +1,102 @@
+package spec
+
+import (
+	"context"
+	"fmt"
+	"time"
+)
+
+// A JobRun is one run of skein job holding a slot, a row of the record's
+// job_runs: written when the slot is taken and again when it is let go.
+// EndedAt and Exit are nil until then, and for good where the holder died
+// before it could say. Load is the machine's one-minute load average and
+// Pressure its memory pressure word, each nil or "" where unread (R5).
+type JobRun struct {
+	Machine       string     `json:"machine"`
+	Job           string     `json:"job"`
+	Slot          int        `json:"slot"`
+	StartedAt     time.Time  `json:"started_at"`
+	QueuedAt      time.Time  `json:"queued_at"`
+	EndedAt       *time.Time `json:"ended_at,omitempty"`
+	Exit          *int       `json:"exit,omitempty"`
+	Project       string     `json:"project,omitempty"`
+	Agent         string     `json:"agent,omitempty"`
+	Kind          string     `json:"kind,omitempty"`
+	Priority      int        `json:"priority"`
+	Command       string     `json:"command"`
+	LoadStart     *float64   `json:"load_start,omitempty"`
+	LoadEnd       *float64   `json:"load_end,omitempty"`
+	PressureStart string     `json:"pressure_start,omitempty"`
+	PressureEnd   string     `json:"pressure_end,omitempty"`
+}
+
+// Check is r as the record would keep it, or ErrRefusedRow saying why not.
+func (r JobRun) Check() error {
+	switch {
+	case r.Machine == "" || r.Job == "" || r.StartedAt.IsZero() || r.QueuedAt.IsZero():
+		return fmt.Errorf("%w: a job run names its machine, its job, when it was queued and when it started: %+v", ErrRefusedRow, r)
+	case r.Slot < 0 || r.QueuedAt.After(r.StartedAt):
+		return fmt.Errorf("%w: a job run holds a slot from 0 and starts after it is queued: %+v", ErrRefusedRow, r)
+	case (r.EndedAt == nil) != (r.Exit == nil):
+		return fmt.Errorf("%w: a job run's end has both when and its exit: %+v", ErrRefusedRow, r)
+	case r.EndedAt != nil && r.EndedAt.Before(r.StartedAt):
+		return fmt.Errorf("%w: a job run ends after it starts: %+v", ErrRefusedRow, r)
+	case r.LoadStart != nil && *r.LoadStart < 0, r.LoadEnd != nil && *r.LoadEnd < 0:
+		return fmt.Errorf("%w: a load is not below 0: %+v", ErrRefusedRow, r)
+	}
+	return nil
+}
+
+// Waited is how long r waited for its slot.
+func (r JobRun) Waited() time.Duration { return r.StartedAt.Sub(r.QueuedAt) }
+
+// Ran is how long r held its slot, false while it has no end.
+func (r JobRun) Ran() (time.Duration, bool) {
+	if r.EndedAt == nil {
+		return 0, false
+	}
+	return r.EndedAt.Sub(r.StartedAt), true
+}
+
+// A JobRunsAsk narrows a read of the job history: runs of Machine started
+// at or after Since (zero: every run kept), and of Agent where it is set.
+type JobRunsAsk struct {
+	Machine string    `json:"machine"`
+	Since   time.Time `json:"since"`
+	Agent   string    `json:"agent,omitempty"`
+}
+
+// JobHistory is the runs of skein job, kept in the machine's database.
+// KeepJobRun writes the row of r's machine, job, slot and start, over one
+// kept already, and drops every run of r's machine that started before
+// before (zero drops none); JobRuns is the runs ask names, the oldest first.
+type JobHistory interface { //nolint:iface // port: the store implements it and skein job calls it, outside this package
+	KeepJobRun(ctx context.Context, r JobRun, before time.Time) error
+	JobRuns(ctx context.Context, ask JobRunsAsk) ([]JobRun, error)
+}
+
+// The socket's calls on the job history.
+const (
+	EngineKeepJobRunPath = "/job-runs/keep"
+	EngineJobRunsPath    = "/job-runs/read"
+)
+
+// EngineKeepJobRun writes Run, dropping the machine's runs started before
+// Before.
+type EngineKeepJobRun struct {
+	Contract int       `json:"contract"`
+	Run      JobRun    `json:"run"`
+	Before   time.Time `json:"before"`
+}
+
+// EngineJobRunsAsk asks for the runs Ask names.
+type EngineJobRunsAsk struct {
+	Contract int        `json:"contract"`
+	Ask      JobRunsAsk `json:"ask"`
+}
+
+// EngineJobRuns answers EngineJobRunsAsk: the runs, the oldest first.
+type EngineJobRuns struct {
+	Contract int      `json:"contract"`
+	Runs     []JobRun `json:"runs"`
+}

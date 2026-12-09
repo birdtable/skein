@@ -10,12 +10,13 @@ import (
 	"io/fs"
 	"path/filepath"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -38,6 +39,19 @@ func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabas
 // Has is whether name's database was made.
 func (b databases) Has(name string) (bool, error) {
 	return store.HasFleet(b.dirs, name)
+}
+
+// Size is process.Sizer's: the bytes the database name, "machine" or
+// "fleet-<name>", takes on disk.
+func (b databases) Size(name string) (int64, error) {
+	p, err := b.dirs.MachineDatabase()
+	if fleet, ok := strings.CutPrefix(name, "fleet-"); ok {
+		p, err = b.dirs.FleetDatabase(fleet)
+	}
+	if err != nil {
+		return 0, err
+	}
+	return store.FileSize(p)
 }
 
 // restoreMachine is Restore of the machine's database.
@@ -115,7 +129,7 @@ func writeGap(ctx context.Context, path, project string, taken time.Time) (err e
 		return err
 	}
 	defer func() { err = errors.Join(err, db.Close()) }()
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	head, err := db.Head(ctx, machine)
 	if err != nil {
 		return err

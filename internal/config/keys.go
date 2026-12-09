@@ -121,6 +121,8 @@ const (
 	keyResumeMax      = "resume_max"
 	keyContext        = "context"
 	keyContextMax     = "context_max"
+	keyContextWarn    = "context_warn"
+	keyContextWindow  = "context_window"
 	keyMCP            = "mcp"
 	keyRemote         = "remote_control"
 	keyStartPrompt    = "start_prompt"
@@ -143,6 +145,9 @@ const (
 	keyClaudeAISkills = "claude_ai_skills"
 	keyMCPStrict      = "mcp_strict"
 	keyEnv            = "env"
+	// keyBudget is a kind file's budget = { per_run, per_item }: read past
+	// by the key table, and read whole in the application layer (app/usage).
+	keyBudget = "budget"
 )
 
 // Inbounds are cross_session_inbound's values, Claude's crossSessionInbound
@@ -228,6 +233,13 @@ var keys = []key{
 	// How long a note to an idle agent may wait for the next one, so several
 	// cost one wake; 0 wakes per note.
 	{name: keyWakeWindow, typ: tString, levels: pka, check: durationOrZero},
+	// The share of its context limit, in percent, at which an agent and its
+	// lead are told, once each climb, to write the queue state down before
+	// compaction: DefaultContextWarn unset.
+	{name: keyContextWarn, typ: tInt, levels: pka, check: warnShare},
+	// How far back status reads an agent's replies for its context's rise:
+	// DefaultContextWindow unset.
+	{name: keyContextWindow, typ: tString, levels: pka, check: riseWindow},
 	{name: keyRemote, typ: tBool, levels: pka},
 	{name: keyStartPrompt, typ: tString, levels: pka},
 	// Claude in Chrome: true passes --chrome, false --no-chrome, and unset
@@ -348,6 +360,32 @@ func contextRange(v any) string {
 	n, _ := v.(int)
 	if n < MinContext || n > MaxContext {
 		return fmt.Sprintf("%d is outside %d to %d, which Claude takes, so Claude would ignore it", n, MinContext, MaxContext)
+	}
+	return ""
+}
+
+// The context warning's share and the rise's window: their defaults, and
+// the range check takes.
+const (
+	DefaultContextWarn   = 80
+	MinContextWarn       = 50
+	MaxContextWarn       = 95
+	DefaultContextWindow = 30 * time.Minute
+	MinContextWindow     = 5 * time.Minute
+	MaxContextWindow     = 2 * time.Hour
+)
+
+func warnShare(v any) string {
+	if n, ok := v.(int); !ok || n < MinContextWarn || n > MaxContextWarn {
+		return fmt.Sprintf("%d is outside %d to %d, a share of the context limit in percent", n, MinContextWarn, MaxContextWarn)
+	}
+	return ""
+}
+
+func riseWindow(v any) string {
+	s, ok := v.(string)
+	if d, err := time.ParseDuration(s); !ok || err != nil || d < MinContextWindow || d > MaxContextWindow {
+		return fmt.Sprintf("%q is not a time from %s to %s, like 30m", s, MinContextWindow, MaxContextWindow)
 	}
 	return ""
 }

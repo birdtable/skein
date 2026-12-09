@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -35,7 +36,7 @@ func CapacityPlan(d paths.Dirs, o PlanOptions) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the plan reads: %v", err))
 	}
-	cfg.Projects = func() ([]registry.Project, error) {
+	cfg.Observe, cfg.Projects = observe.Port{}, func() ([]registry.Project, error) {
 		return []registry.Project{{Name: f.Project, File: f.Path(), Status: registry.OK, Formation: f}}, nil
 	}
 	c, err := read.New(cfg).Capacity(context.Background(), o.Capacity)

@@ -10,7 +10,7 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -30,7 +30,7 @@ func TestMain(m *testing.M) {
 // passed, the next note goes through. Its steps after setup are two
 // commands with an Advance between them; advance is how far the day moves.
 func focusDay(advance time.Duration) []Step {
-	focus := spool.Event{Project: "tidy", Agent: "builder", Kind: spool.TurnStart, Src: "hook",
+	focus := event.Event{Project: "tidy", Agent: "builder", Kind: event.TurnStart, Src: "hook",
 		Data: map[string]any{"head": "/skein:focus"}}
 	steps := []Step{
 		Cmd("init", "--project", "tidy", "--repo", "me/tidy", "--apply").Exits(0),
@@ -89,7 +89,7 @@ func TestAFailingStepNamesItsNumberAndCommand(t *testing.T) {
 }
 
 // An Event is stamped at the journey's now, the binary's time, in whole
-// seconds, and lands in that day's spool file; the day's clock starts there.
+// seconds; the day's clock starts there.
 //
 // What it costs when this fails: an event stamped from somewhere else than
 // the time the binary reads makes every time-dependent journey pass or fail
@@ -99,15 +99,12 @@ func TestAnEventIsStampedAtTheJourneysNow(t *testing.T) {
 	j := New(t)
 	day := time.Date(2026, 10, 21, 9, 30, 15, 500_000_000, time.UTC)
 	j.now = func() time.Time { return day }
-	if err := j.play([]Step{Event(spool.Event{Project: "acme", Agent: "builder-2", Kind: spool.TurnStart, Src: "hook"})}); err != nil {
+	if err := j.play([]Step{Event(event.Event{Project: "acme", Agent: "builder-2", Kind: event.TurnStart, Src: "hook"})}); err != nil {
 		t.Fatal(err)
 	}
 	want := day.Truncate(time.Second)
-	if len(j.events) != 1 || !j.events[0].event.TS.Equal(want) {
+	if len(j.events) != 1 || !j.events[0].TS.Equal(want) {
 		t.Fatalf("the event's time: %+v, want %s", j.events, want)
-	}
-	if path := spool.Day(filepath.Join(j.State(), "acme", "events"), want); j.events[0].path != path {
-		t.Errorf("the event went to %s, want %s", j.events[0].path, path)
 	}
 	if !j.Clock.Equal(day) {
 		t.Errorf("the day's clock starts at %s, want %s", j.Clock, day)

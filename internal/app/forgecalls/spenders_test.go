@@ -8,7 +8,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -29,8 +29,8 @@ func (s events) OfKind(project, kind string, from, to time.Time) (spec.SpoolRead
 
 // call is agent's call of api at at, a forge.call event as the shim writes it.
 func call(agent, api string, at time.Time, write bool) spec.SpoolEvent {
-	return spec.SpoolEvent{Project: "acme", Agent: agent, TS: at, Kind: spool.ForgeCall, Src: spool.SrcForge,
-		Data: map[string]any{spool.KeyForgeAPI: api, spool.KeyForgeWrite: write}}
+	return spec.SpoolEvent{Project: "acme", Agent: agent, TS: at, Kind: event.ForgeCall, Src: event.SrcForge,
+		Data: map[string]any{event.KeyForgeAPI: api, event.KeyForgeWrite: write}}
 }
 
 // The spenders are the hour's forge.call events of the project, as the
@@ -48,7 +48,7 @@ func TestTheSpendersAreTheHoursCallsCountedByAgent(t *testing.T) {
 	t.Parallel()
 	now := time.Date(2026, 12, 6, 12, 0, 0, 0, time.UTC)
 	refused := call("builder-2", spec.ForgeREST, now.Add(-time.Minute), false)
-	refused.Kind = spool.GuardDecision
+	refused.Kind = event.GuardDecision
 	var asked []string
 	src := events{asked: &asked, read: spec.SpoolRead{Events: []spec.SpoolEvent{
 		call("builder-2", spec.ForgeREST, now.Add(-2*time.Hour), false), // before the hour

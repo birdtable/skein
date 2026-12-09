@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -57,8 +57,8 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 	} {
 		t.Run(c.name, func(t *testing.T) {
 			inner := stubEngineDoor{err: c.err}
-			var got []spool.Event
-			rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 			w, err := WrapEngineDoor(inner, rec, EngineDoorLink())
 			if err != nil {
 				t.Fatal(err)
@@ -135,8 +135,8 @@ func TestWrapEngineRows(t *testing.T) { //nolint:paralleltest // serial: freshLi
 		{name: "down", err: spec.ErrEngineDown, want: spec.OutcomeFailed, reason: ReasonError},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			var got []spool.Event
-			rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 			w, err := WrapEngineRows(stubEngineRows{err: c.err}, rec, EngineDoorLink())
 			if err != nil {
 				t.Fatal(err)
@@ -178,8 +178,8 @@ func TestWrapTheCommandCall(t *testing.T) { //nolint:paralleltest // serial: fre
 	freshLinks(t)
 	for _, failed := range []error{nil, spec.ErrEngineNoWorker} {
 		inner := stubEngineDoor{err: failed}
-		var got []spool.Event
-		rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+		var got []event.Event
+		rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 		d, err := WrapEngineDoor(inner, rec, EngineDoorLink())
 		if err != nil {
 			t.Fatal(err)
@@ -247,8 +247,8 @@ func TestWrapEngineLedger(t *testing.T) { //nolint:paralleltest // serial: fresh
 		{name: "down", err: spec.ErrEngineDown, want: spec.OutcomeFailed, reason: ReasonError},
 	} {
 		t.Run(c.name, func(t *testing.T) {
-			var got []spool.Event
-			rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 			w, err := WrapEngineLedger(stubEngineLedger{line: "box 1\n", err: c.err}, rec, EngineDoorLink())
 			if err != nil {
 				t.Fatal(err)

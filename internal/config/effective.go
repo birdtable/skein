@@ -1,6 +1,7 @@
 package config
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
@@ -8,6 +9,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/machine"
@@ -92,6 +94,12 @@ type Effective struct {
 	// IdleNoticeAfter is how long a lead idles at its prompt before its own
 	// lead is told that its team stands down: "" or never tells no one.
 	IdleNoticeAfter string `json:"idleNoticeAfter,omitempty"`
+	// ContextWarn is the share of its context limit, in percent, at which
+	// it and its lead are told to write the queue state down, and
+	// ContextWindow how far back its context's rise is read: 0 and "" for
+	// the defaults (WarnShare, RiseWindow).
+	ContextWarn   int    `json:"contextWarn,omitempty"`
+	ContextWindow string `json:"contextWindow,omitempty"`
 	// WakeWindow is how long a note to an idle agent waits for the next, "20s";
 	// "0" wakes per note, "" is the default.
 	WakeWindow    string `json:"wakeAfter,omitempty"`
@@ -258,7 +266,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
-	e.WakeWindow = str(keyWakeWindow)
+	e.WakeWindow, e.ContextWarn, e.ContextWindow = str(keyWakeWindow), num(keyContextWarn), str(keyContextWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
 	e.AccountResume, _ = got[keyAccountResume].(bool)
@@ -337,7 +345,7 @@ func (t *Tree) env(e *Effective, ls []layer) {
 }
 
 // hold applies the ceilings and the denies to what the scalars and grants
-// chose, and says so in Notes.
+// chose, and says so in Notes, with a project that tells no person.
 func (t *Tree) hold(e *Effective) {
 	if e.ContextMax > 0 && e.Context > e.ContextMax {
 		asked := e.Sources[keyContext][0]
@@ -346,6 +354,9 @@ func (t *Tree) hold(e *Effective) {
 			Thousands(e.Context), asked, Thousands(e.ContextMax), ceil, Thousands(e.ContextMax)))
 		e.Context = e.ContextMax
 		e.Sources[keyContext] = []Source{ceil, asked}
+	}
+	if t.Formation.Notify.TellsNoPerson() {
+		e.Notes = append(e.Notes, "notices to a person: none, by skein.toml")
 	}
 	if e.MCP != nil && len(e.MCPDeny) > 0 {
 		kept := []string{}
@@ -381,11 +392,8 @@ func (t *Tree) instructions(e *Effective) {
 		add(Project, ProjectMD, t.projectMD)
 	}
 	if k := t.kinds[e.Kind]; k != nil {
-		switch {
-		case k.md != "":
+		if k.md != "" {
 			add(Kind, k.md, filepath.Join(t.dir, k.md))
-		case k.card != "":
-			add(Kind, k.card, filepath.Join(t.dir, k.card))
 		}
 	}
 	if e.Agent == "" {
@@ -454,6 +462,19 @@ func (e Effective) digest() string {
 	return hex.EncodeToString(sum[:])[:12]
 }
 
+// WarnShare is the share of its context limit, in percent, at which the
+// agent and its lead are told: its own, else DefaultContextWarn.
+func (e Effective) WarnShare() int { return cmp.Or(e.ContextWarn, DefaultContextWarn) }
+
+// RiseWindow is how far back its context's rise is read: its own, else
+// DefaultContextWindow.
+func (e Effective) RiseWindow() time.Duration {
+	if d, err := time.ParseDuration(e.ContextWindow); err == nil && d > 0 {
+		return d
+	}
+	return DefaultContextWindow
+}
+
 // Strict is whether the agent's MCP set is the only one it gets: an mcp
 // list, and mcp_strict not false.
 func (e Effective) Strict() bool { return e.MCP != nil && (e.MCPStrict == nil || *e.MCPStrict) }
@@ -506,11 +527,11 @@ func (t *Tree) Declared() []string {
 }
 
 // HasKindFile is whether the project declares kind itself, in a
-// kinds/<kind>.toml or an [[kind]] block, rather than leaving it to a
+// kinds/<kind>.toml, rather than leaving it to a
 // starter or to nothing.
 func (t *Tree) HasKindFile(kind string) bool {
 	k := t.kinds[kind]
-	return k != nil && !k.builtin && (k.legacy || k.layer != nil)
+	return k != nil && !k.builtin && k.layer != nil
 }
 
 // AccountDialogOr is e's account_dialog, DefaultAccountDialog where no level

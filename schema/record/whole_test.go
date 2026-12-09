@@ -20,11 +20,11 @@ var twelveTwo = []string{
 }
 
 // auxiliary are the tables the store keeps for itself, apart from 12.2:
-// ten of today's index, job_takes (G-537), source_precedence and the
-// store's facts.
+// ten of today's index, job_takes (G-537), source_precedence, the
+// store's facts and its measure of its own databases' sizes.
 var auxiliary = []string{
 	"backgrounds", "meta", "job_takes", "now_lines", "now_work", "outcomes", "received", "session_totals",
-	"starts", "tool_kinds", "work", "source_precedence", "facts",
+	"starts", "tool_kinds", "work", "source_precedence", "facts", "database_sizes",
 }
 
 // live are the tables of what is so now, apart from 12.2: who orchestrates
@@ -34,7 +34,7 @@ var auxiliary = []string{
 // deliveries and a Host's outbox and inbox.
 //
 //nolint:gochecknoglobals // the test's data, read only
-var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "notices", "host_timers", "host_queue", "machine_room", "engine_runs",
+var live = []string{"fleet_orchestrator", "queue", "timers", "agent_state", "sends", "ci_waits", "notices", "host_timers", "host_queue", "machine_room", "engine_runs", "job_runs",
 	"given_config", "given_leases", "given_limits", "given_approvals", "given_scopes",
 	"fleet_hosts", "deliveries", "outbox", "inbox"}
 

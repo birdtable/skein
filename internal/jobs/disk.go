@@ -37,6 +37,10 @@ func Floor(d paths.Dirs, w io.Writer) func() string {
 	}
 }
 
+// BelowFloor is why a start or a run waits on d's disk floor now, "" where
+// none would, and an error where the disk or machine.toml can't be read.
+func BelowFloor(d paths.Dirs) (string, error) { return belowFloor(d) }
+
 func belowFloor(d paths.Dirs) (string, error) {
 	if d.State == "" {
 		return "", errNoState

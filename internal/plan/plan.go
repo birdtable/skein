@@ -4,7 +4,7 @@
 // (R1). Apply does it.
 //
 // The queue is the plan's held-back starts, in order: priority, then who
-// queued first (runs.jsonl), then roster order. A child waits for
+// queued first (the ledger), then roster order. A child waits for
 // its parent to be at its prompt whatever its priority. A head of the
 // queue held by the machine or the project being full holds everything
 // behind it, so a stream of small starts never starves a large one; a
@@ -242,6 +242,9 @@ type Observed struct {
 	// saw, No a process that vanished with no word, Unread (R5) is neither.
 	RanAt   time.Time
 	EndSeen spec.Tri
+	// Unended is when each of its last runs began, back to one skein
+	// ended (ledger.Unended): the restart bound counts them.
+	Unended []time.Time
 	// Conversation is whether Session's transcript is there to resume:
 	// only No starts it fresh, and Unread resumes (R5).
 	Conversation spec.Tri
@@ -362,6 +365,8 @@ type Action struct {
 	Finding string `json:"finding,omitempty"`
 	// Then is what a restart does after the close: start or resume.
 	Then string `json:"then,omitempty"`
+	// Bounded is an agent the restart bound holds: its lead is told once.
+	Bounded bool `json:"bounded,omitempty"`
 	// Dispatch is a start for a note held for the agent (a dispatch): the
 	// note is the go, so no parent gate holds it, and its lead is told once
 	// without being woken (#128). The parent gate is a roster's first boot.
@@ -585,6 +590,7 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 	var cands []Action
 	for _, a := range w.Agents {
 		act, ok := classify(w, a, w.Observed[a.Name], now)
+		act = w.bound(act, a, w.Observed[a.Name], now)
 		switch {
 		case !ok:
 		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
@@ -790,10 +796,58 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	return act, true
 }
 
-// A Sweep is the roster's [sweep] restart, as the plan reads it.
+// A Sweep is the roster's [sweep] restart, as the plan reads it: Max,
+// Window and Gap are its restart bound (formation.RestartBound).
 type Sweep struct {
 	Restart bool
 	After   time.Duration
+	Max     int
+	Window  time.Duration
+	Gap     time.Duration
+}
+
+// Told is whether a's lead is told of it once, by up --watch's rounds: a start refused over
+// a process skein did not start, or one the restart bound holds.
+func (a Action) Told() bool { return a.Do == Queued && a.Guard == spec.GuardHolder || a.Bounded }
+
+// RestartHeld begins the reason of an agent held by the restart bound, and
+// RestartWaits of one whose restart waits out its gap.
+const (
+	RestartHeld  = "held: it went down by itself after each of its last"
+	RestartWaits = "its restart waits"
+)
+
+// bound holds back act, a start of an agent that went down by itself:
+// started Max times in Window, it is held until skein start, and its lead
+// is told once (Bounded); else its next start waits Gap, doubled for each
+// other start in the window, from its last. An agent skein ended last, one
+// skein start names (a person or a lead is the go), or a bound unset passes
+// as it was.
+func (w World) bound(act Action, a Agent, o Observed, now time.Time) Action {
+	if !act.Starts() || a.Named || len(o.Unended) == 0 || w.Sweep.Max <= 0 {
+		return act
+	}
+	last := o.Unended[len(o.Unended)-1]
+	n := 0
+	for _, at := range o.Unended {
+		if last.Sub(at) < w.Sweep.Window {
+			n++
+		}
+	}
+	if n >= w.Sweep.Max {
+		act.Do, act.Then, act.Bounded, act.Since = Leave, "", true, &last
+		act.Reason = fmt.Sprintf("%s %d starts in %s, the last at %s; skein start starts it", RestartHeld, n, w.Sweep.Window, last.UTC().Format("15:04Z"))
+		return act
+	}
+	if n < 2 {
+		return act // one start that went down restarts at once, as before the bound
+	}
+	gap := w.Sweep.Gap << min(n-2, 20)
+	if until := last.Add(gap); now.Before(until) {
+		act.Do, act.Then = Leave, ""
+		act.Reason = fmt.Sprintf("%s until %s: %d of its starts in %s went down by themselves, so it waits %s after the last", RestartWaits, until.UTC().Format("15:04Z"), n, w.Sweep.Window, gap)
+	}
+	return act
 }
 
 // revives is whether a down on-demand agent starts again for the work it

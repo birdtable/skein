@@ -21,6 +21,24 @@ const (
 	Live      Kind = "live"      // what is so now, written over as it changes
 )
 
+// Class is how long a table's rows are kept. Only detail ages out: the
+// store's sweep deletes it at keep_days once its session's sums are in
+// session_totals. A table that names none is a fact, so one no one
+// classed is kept.
+type Class string
+
+// The classes of table.
+const (
+	ClassChain  Class = "chain"  // the ledger's chain: never aged out
+	ClassFact   Class = ""       // the facts of a run, and the zero value: kept
+	ClassDetail Class = "detail" // what a session did step by step: aged out at keep_days
+)
+
+// Classes are every class, in the order they are declared.
+//
+//nolint:gochecknoglobals // the schema's data, read only
+var Classes = []Class{ClassChain, ClassFact, ClassDetail}
+
 // Type is a column's type, in words every dialect can map. A dialect with
 // no type of its own for a time, a length of time, a truth, an exact amount
 // or a list writes the nearest it has: SQLite and PostgreSQL keep a time as
@@ -75,6 +93,7 @@ type Index struct {
 type Table struct {
 	Name       string
 	Kind       Kind
+	Class      Class // how long the table's rows are kept
 	Columns    []Column
 	PrimaryKey []string
 	Indexes    []Index
@@ -85,7 +104,7 @@ type Table struct {
 }
 
 // Check is what is wrong with t, nil when nothing is: a table needs a name,
-// a known kind and columns, each named once with a known type, and its key
+// a known kind, a known class and columns, each named once with a known type, and its key
 // and indexes name columns it has. A Bool column has no CHECK of its own:
 // a dialect with no boolean writes the one it needs.
 func (t Table) Check() error {
@@ -95,6 +114,9 @@ func (t Table) Check() error {
 	}
 	if !slices.Contains([]Kind{Fact, Rollup, Reference, Auxiliary, Live}, t.Kind) {
 		errs = append(errs, fmt.Errorf("table %s: kind %q is not fact, rollup, reference, auxiliary or live", t.Name, t.Kind))
+	}
+	if !slices.Contains(Classes, t.Class) {
+		errs = append(errs, fmt.Errorf("table %s: class %q is not chain, detail or unset (a fact)", t.Name, t.Class))
 	}
 	if len(t.Columns) == 0 {
 		errs = append(errs, fmt.Errorf("table %s has no columns", t.Name))
