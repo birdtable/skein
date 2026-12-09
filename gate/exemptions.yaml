@@ -81,13 +81,6 @@ exemptions:
     exit: internal/adapters/launcher/tmux/job_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-adapters-launcher-tmux-probe
-    rule: arch.ports.24
-    path: internal/adapters/launcher/tmux/probe.go
-    reason: "names an operating system; retired when #3462 takes what tmux and psmux differ in from the platform library rather than a GOOS branch (https://github.com/birdtable/skein/issues/3462)"
-    exit: internal/adapters/launcher/tmux/probe.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-adapters-machine-memory
     rule: arch.ports.24
     path: internal/adapters/machine/memory.go
