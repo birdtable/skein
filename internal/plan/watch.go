@@ -17,20 +17,6 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 )
 
-// RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
-// wires it: it writes every goroutine's stack to the worker's log and ends
-// the worker past that (engine/host/worker, #4695).
-var RoundWatchdog func(state, fleet string, limit time.Duration) func(why string) (done func()) //nolint:gochecknoglobals // the binary's wiring, one adapter a file
-
-// Watchdog is RoundWatchdog for one fleet, nil where the binary wires none,
-// as in a test, so the Watcher runs its rounds unbounded.
-func Watchdog(state, fleet string, limit time.Duration) func(why string) (done func()) {
-	if RoundWatchdog == nil {
-		return nil
-	}
-	return RoundWatchdog(state, fleet, limit)
-}
-
 // A Trigger watches one thing and says, on ch, why a round should run.
 // It returns when ctx ends.
 type Trigger func(ctx context.Context, ch chan<- string)
@@ -62,9 +48,6 @@ type Watcher struct {
 	Gap time.Duration
 	// Rounds, when set, is told each round's trigger and plan.
 	Rounds func(why string, p Plan, err error)
-	// Watchdog, when set, is told each round as it starts, Rounds' telling
-	// included, and the func it returns as that round ends (#4695).
-	Watchdog func(why string) (done func())
 }
 
 // Run runs rounds until ctx ends.
@@ -85,15 +68,10 @@ func (w *Watcher) Run(ctx context.Context) error {
 	}
 	why := "the watch started"
 	for {
-		done := func() {}
-		if w.Watchdog != nil {
-			done = w.Watchdog(why)
-		}
 		p, err := w.Round(ctx, why)
 		if w.Rounds != nil {
 			w.Rounds(why, p, err)
 		}
-		done()
 		ended := time.Now()
 		var lift <-chan time.Time
 		if next := p.Next(); next != nil {

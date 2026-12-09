@@ -414,7 +414,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		// the OS reader's names, forwarded to internal/adapters/machine (#868)
 		"Info": "reader.go", "Read": "reader.go", "PressureLevel": "reader.go",
 		// the trusted read of a config file, forwarded likewise (#3548)
-		"Untrusted": "reader.go", "ReadTrusted": "reader.go", "TooBig": "reader.go",
+		"Untrusted": "reader.go", "ReadTrusted": "reader.go", "TooBig": "reader.go", "ConfigFiles": "reader.go",
 	}
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",

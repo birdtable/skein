@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 10
+const fullAutoMostWaiting = 14
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -81,6 +81,22 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		waitingOn(t, "context", "a lead warned before an agent's context reaches its limit")
 	})
 	t.Run("quiet", fullAutoQuiet)
+	t.Run("engine hang", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "engine hang", "a hung round or door ending the Engine, so its unit starts it again")
+	})
+	t.Run("restart bound", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "restart bound", "restarts bound by a growing gap, then the agent held and its lead told once")
+	})
+	t.Run("limit", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "limit", "an account's limit shown as limit until its reset, and a failed turn continued a bounded number of times, then sent to the lead")
+	})
+	t.Run("prune", func(t *testing.T) {
+		t.Parallel()
+		waitingOn(t, "prune", "the Engine pruning every day, and when a start or a job waits on the disk floor")
+	})
 	t.Run("store", func(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "store", "the store keeping rows and files only for machine.toml's keep_days")

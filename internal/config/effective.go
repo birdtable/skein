@@ -392,11 +392,8 @@ func (t *Tree) instructions(e *Effective) {
 		add(Project, ProjectMD, t.projectMD)
 	}
 	if k := t.kinds[e.Kind]; k != nil {
-		switch {
-		case k.md != "":
+		if k.md != "" {
 			add(Kind, k.md, filepath.Join(t.dir, k.md))
-		case k.card != "":
-			add(Kind, k.card, filepath.Join(t.dir, k.card))
 		}
 	}
 	if e.Agent == "" {
@@ -530,11 +527,11 @@ func (t *Tree) Declared() []string {
 }
 
 // HasKindFile is whether the project declares kind itself, in a
-// kinds/<kind>.toml or an [[kind]] block, rather than leaving it to a
+// kinds/<kind>.toml, rather than leaving it to a
 // starter or to nothing.
 func (t *Tree) HasKindFile(kind string) bool {
 	k := t.kinds[kind]
-	return k != nil && !k.builtin && (k.legacy || k.layer != nil)
+	return k != nil && !k.builtin && k.layer != nil
 }
 
 // AccountDialogOr is e's account_dialog, DefaultAccountDialog where no level

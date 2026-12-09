@@ -14,12 +14,16 @@ import (
 )
 
 // The states a notice row holds: held until its time comes (a digest, the
-// quiet span), sent, failed and to be tried again, or closed, its ask
-// answered or gone.
+// quiet span), sent, failed and to be tried again, cut or closed, its ask
+// answered or gone. A cut row is one to a person in an unattended phase
+// whose [states.<name>] tell does not list its kind: kept, counted as its
+// step, and not sent while nobody watches. It is held again once the phase
+// is attended, if its ask is still open, and closes with its ask.
 const (
 	NoticeHeld   = "held"
 	NoticeSent   = "sent"
 	NoticeFailed = "failed"
+	NoticeCut    = "cut"
 	NoticeClosed = "closed"
 )
 

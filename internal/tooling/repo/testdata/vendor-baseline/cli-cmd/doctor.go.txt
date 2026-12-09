@@ -1,1 +1,1 @@
-internal/cli/cmd/doctor.go 37
+internal/cli/cmd/doctor.go 35

@@ -29,8 +29,8 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if f.Cap != 12 || f.Agents[0].Context != 400_000 || f.Teams["shop"].Lead != "shop-lead" {
-		t.Errorf("read wrong: cap %d, context %d, lead %q", f.Cap, f.Agents[0].Context, f.Teams["shop"].Lead)
+	if f.Cap != 12 || f.Agents[0].Repo != "acme/hq" || f.Teams["shop"].Lead != "shop-lead" {
+		t.Errorf("read wrong: cap %d, repo %q, lead %q", f.Cap, f.Agents[0].Repo, f.Teams["shop"].Lead)
 	}
 	if got := f.Agents[2].Parent(); got != "shop-lead" {
 		t.Errorf("builder-2 reports to %q", got)
@@ -38,11 +38,8 @@ func TestTheDesignsExamplesParse(t *testing.T) {
 	if got := f.Agents[0].Parent(); got != Operator {
 		t.Errorf("hub, with no reports_to, reports to %q", got)
 	}
-	if f.Agents[0].Summary == "" || f.Agents[1].Summary != "" || f.Kinds[1].Summary == "" {
-		t.Errorf("summary read wrong: %q %q %q", f.Agents[0].Summary, f.Agents[1].Summary, f.Kinds[1].Summary)
-	}
-	if len(f.Kinds) != 2 || f.Kinds[0].Max != 2 {
-		t.Errorf("kinds read wrong: %+v", f.Kinds)
+	if f.Agents[0].Summary == "" || f.Agents[1].Summary != "" {
+		t.Errorf("summary read wrong: %q %q", f.Agents[0].Summary, f.Agents[1].Summary)
 	}
 }
 

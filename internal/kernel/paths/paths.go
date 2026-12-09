@@ -51,19 +51,6 @@ func (d Dirs) FleetDatabase(fleet string) (string, error) {
 	return filepath.Join(d.State, fleet, "fleet.duckdb"), nil
 }
 
-// LastRound is the file that keeps when fleet's worker last finished a
-// round, <state>/<fleet>/last-round: the Engine's worker writes it and
-// status reads it (#4695).
-func (d Dirs) LastRound(fleet string) (string, error) {
-	if !safeName.MatchString(fleet) {
-		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
-	}
-	if d.State == "" {
-		return "", ErrNoState
-	}
-	return filepath.Join(d.State, fleet, "last-round"), nil
-}
-
 // MachineDatabase is the machine's own database,
 // <state>/_machine/machine.duckdb, which holds no fleet's rows.
 func (d Dirs) MachineDatabase() (string, error) {

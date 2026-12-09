@@ -107,7 +107,12 @@ type Config struct {
 	// LastHooks is a project's last hook events in skein-engine's rows,
 	// the one place the view reads them; nil reads none.
 	LastHooks func(project string) observed.HookRows
-	Sweep     func(seen []transcriptfact.FileID, under []string)
+	// Notices is a project's notices to the operator that do not get
+	// through, spec.FailingOf's reading of the Engine's rows: nil while
+	// they do, and why the rows were not read where they were not. A nil
+	// Notices reads none.
+	Notices func(ctx context.Context, project string) (*spec.NoticesFailing, error)
+	Sweep   func(seen []transcriptfact.FileID, under []string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
 	// left to finish in the cache and its agent's part of the answer is
