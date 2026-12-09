@@ -512,6 +512,22 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 
 - **Several Claude accounts.** skein reads every Claude config home on the machine, and an
   agent may pin one by label (`account = "work"`). The plan says where each start runs.
+- **Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly
+  window across every model always, and, on some plans, a weekly window of its own for one
+  model. The account guard holds a start at `[guards] account_reserve` (95%) in each window
+  it weighs: the five-hour and the weekly one for every agent, and a model's own week only
+  for an agent on that model, which machine.toml maps to the window's name as cswap reads it:
+
+  ```
+  # ~/.config/skein/machine.toml
+  [accounts.scoped]
+  "<model, as the config writes it>" = "<the window's name, as cswap shows it>"
+  ```
+
+  A start held there is queued to that week's reset, and the plan names the window
+  (`one-a is at 97% of its <window> 7-day limit`). A window that was not read refuses the
+  start; `--past-limit` lifts a full window, scoped or not, never an unread one. `skein
+  doctor` lists every window each account's reading holds, named the same way.
 - **The ssh launcher, opt-in.** A machine's owner may let skein start agents on another
   machine of theirs over ssh: machine.toml's `[launcher]` with `kind = "ssh"` and the
   `host`. It is never a roster's key and never a default. skein runs the system `ssh` by its
