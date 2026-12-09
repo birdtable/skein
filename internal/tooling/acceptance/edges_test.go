@@ -155,7 +155,8 @@ func edgeCounts(sums []spec.EventSum) (all, bounded map[string]int) {
 			continue
 		}
 		all[k] += s.Count
-		// the reasons edges.ReasonTimeout and edges.ReasonCanceled, which a test package does not import
+		// edges.ReasonTimeout and edges.ReasonCanceled (internal/app/edges/recorder.go), which a test package
+		// does not import: a change to either there needs this test to change
 		if s.Outcome == spec.OutcomeOK || (s.Reason != "timeout" && s.Reason != "canceled") {
 			bounded[k] += s.Count
 		}
