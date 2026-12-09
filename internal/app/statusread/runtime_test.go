@@ -14,7 +14,7 @@ func TestStatusSaysWhenClaudeIsNotAVersionItWasProvenOn(t *testing.T) {
 	if got := driftLine("2.1.304", tested); got != "" {
 		t.Errorf("an older version skein read: %q, want no line", got)
 	}
-	want := "claude 2.1.340 is not a version this skein was proven on (2.1.312); skein doctor says more"
+	want := "the runtime 2.1.340 is not a version this skein was proven on (2.1.312); skein doctor says more"
 	if got := driftLine("2.1.340", tested); got != want {
 		t.Errorf("a newer version:\n got %q\nwant %q", got, want)
 	}
