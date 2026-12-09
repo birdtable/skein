@@ -5,7 +5,7 @@ package claude
 // which no project, kind or person can lower. That file sits at an admin
 // location and sets policy for every Claude session on the machine. skein
 // writes it only where machine.toml's [floor] write turns it on (operator,
-// 6 Dec, #1859), and only where the person running skein may already write
+// 6 Dec), and only where the person running skein may already write
 // its folder: it runs no command, asks for no sudo and changes no folder's
 // rights (R6). Otherwise a person installs it as admin, from what doctor
 // prints. Read 2026-12-04 at code.claude.com/docs/en/settings: managed

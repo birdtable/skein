@@ -67,7 +67,7 @@ func madeUp() spec.PluginSpec {
 //
 // What it costs when this fails: a closed guard that fails open, a wake
 // that never comes, or a stale plugin that setup cannot tell from the
-// installed one (B-652).
+// installed one.
 func TestThePluginsHooksFile(t *testing.T) {
 	t.Parallel()
 	s := madeUp()

@@ -7,8 +7,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Claude declares mid-turn messaging partial, with a reason that names
-// G-019, and a shared MCP server off, with one that names G-032; both come
+// Claude declares mid-turn messaging partial, with a reason that says what
+// is not documented, and a shared MCP server off, with one that says what
+// sharing needs; both come
 // out as the notes plan and doctor print.
 //
 // What it costs when this fails: the brief assumes a mid-turn message fires
@@ -20,8 +21,8 @@ func TestCapsGaps(t *testing.T) {
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if m := d[spec.CapMessaging]; m.State != spec.CapPartial || !strings.Contains(m.Reason, "G-019") {
-		t.Errorf("messaging is %s (%q), want partial naming G-019", m.State, m.Reason)
+	if m := d[spec.CapMessaging]; m.State != spec.CapPartial || !strings.Contains(m.Reason, "is not documented") {
+		t.Errorf("messaging is %s (%q), want partial, saying what is not documented", m.State, m.Reason)
 	}
 	var shared *Gap
 	for _, g := range Gaps() {
@@ -29,11 +30,11 @@ func TestCapsGaps(t *testing.T) {
 			shared = &g
 		}
 	}
-	if shared == nil || shared.State != spec.CapOff || !strings.Contains(shared.Reason, "G-032") {
-		t.Errorf("shared MCP server gap is %+v, want off naming G-032", shared)
+	if shared == nil || shared.State != spec.CapOff || !strings.Contains(shared.Reason, "speak HTTP") {
+		t.Errorf("shared MCP server gap is %+v, want off, saying what sharing needs", shared)
 	}
 	notes := strings.Join((&Claude{}).Notes(), "\n")
-	for _, want := range []string{"messaging is partial: ", "G-019", "a shared MCP server is off: ", "G-032"} {
+	for _, want := range []string{"messaging is partial: ", "is not documented", "a shared MCP server is off: ", "speak HTTP"} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("the notes %q do not say %q", notes, want)
 		}

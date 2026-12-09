@@ -15,7 +15,7 @@ import (
 // every other plugin Claude knows off, from the home's installed plugins,
 // the home's settings and the folder's own; unset writes nothing, an empty
 // list turns every known one off, and a list that can't be read writes
-// nothing and says why (G-528, #423, R5).
+// nothing and says why (#423, R5).
 //
 // What it costs when this fails: every session loads every plugin the home
 // enables and pays its context, or a plugin the roster left out loads its

@@ -143,7 +143,7 @@ func (p Plugin) WritePlugin(dir string, s spec.PluginSpec) error {
 func (Plugin) HooksFile(dir string) string { return filepath.Join(dir, "hooks", "hooks.json") }
 
 // BinaryIn is the program a plugin's hooks file runs: the command of its
-// hooks, every one the same (B-652).
+// hooks, every one the same.
 func (Plugin) BinaryIn(hooksJSON []byte) (string, error) {
 	var h hooksFile
 	if err := json.Unmarshal(hooksJSON, &h); err != nil {
