@@ -105,7 +105,7 @@ func Remove(o RemoveOptions) int {
 	if left := leftBehind(t, tg); len(left) > 0 {
 		con.Info("left as they are, for a person to delete when nothing needs them: %s", strings.Join(left, "; "))
 	}
-	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
+	deps := pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), statusRead{dirs: d}.sessionAlive(f), declaredIn(t))
 	if con.DryRun() {
 		pruneSaid(a.Name, false)(prune.ForRemoved(ctx, a.Name, deps))
 		return ui.End(ui.NeedsYou("dry run, nothing written", applyLine(names.Expand(names.Tool+" {remove} "+a.Name+" --apply"))))

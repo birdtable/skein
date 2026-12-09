@@ -9,12 +9,14 @@ import (
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/machine"
 )
 
 // TestMain keeps the run's environment out of the tests: no SKEIN_ or GIT_
 // variable of the agent or lander that started them, and a HOME of their
 // own.
 func TestMain(m *testing.M) {
+	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	// the binary wires them (cmd/skein/wire_transcript.go, wire_claude.go)
 	spec.RegisterTranscripts(transcript.Reader{})
 	spec.RegisterSessionFiles(claude.SessionFiles{})

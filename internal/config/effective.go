@@ -12,7 +12,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Schema is the effective config's shape, in config show --json and in
@@ -323,7 +322,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	} else {
 		e.Sources[keyRuntime] = []Source{{Level: Builtin.String(), File: "skein's default"}}
 	}
-	if c := t.Machine.Cap; c != nil && t.machine != nil && *c < e.Limits.Cap {
+	if c := t.machineCap(); c != nil && *c < e.Limits.Cap {
 		e.Limits.Cap = *c
 		e.Sources["cap"] = []Source{{Level: Machine.String(), File: t.machine.show, Line: formation.LineOf(t.machine.lines, "cap")}}
 	}
@@ -386,12 +385,21 @@ func (t *Tree) hold(e *Effective) {
 	}
 }
 
+// machineCap is machine.toml's [cap], nil when it sets none or there is no
+// machine.toml.
+func (t *Tree) machineCap() *int {
+	if t.Machine == nil || t.machine == nil {
+		return nil
+	}
+	return t.Machine.MachineCap()
+}
+
 // instructions are the Markdown files of each level that has one, general
 // first, each read for its digest.
 func (t *Tree) instructions(e *Effective) {
 	add := func(lv Level, show, path string) {
 		in := Instruction{Level: lv.String(), Path: show, File: path}
-		b, err := machine.ReadTrusted(path, MaxFile)
+		b, err := t.reader.Read(path, MaxFile)
 		if err != nil {
 			e.Unread = append(e.Unread, show)
 		} else {

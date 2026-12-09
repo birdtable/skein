@@ -22,7 +22,7 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	if d.Load != nil {
 		p, perr = d.Load(d.Env.Project)
 	}
-	if perr == nil && p.Tree.Machine.Awake() && d.Awake != nil && d.Env.PID > 0 {
+	if perr == nil && holdsAwake(p.Tree.Machine) && d.Awake != nil && d.Env.PID > 0 {
 		data["awake"] = d.holdAwake(ev.Source)
 	}
 	_ = RecordKind(ctx, ev, event.SessionStart, data, d) //nolint:errcheck // fails open
@@ -36,6 +36,14 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	r.Watch = d.watched()
 	r.Path = d.shimPath()
 	return r
+}
+
+// holdsAwake is whether machine.toml's hold_awake keeps the machine awake
+// while a session works: the machine file the tree read says so, and no
+// machine.toml holds nothing.
+func holdsAwake(m spec.MachineFile) bool {
+	a, ok := m.(interface{ Awake() bool })
+	return ok && a.Awake()
 }
 
 // holdAwake is the session's hold on idle sleep, as its start's source

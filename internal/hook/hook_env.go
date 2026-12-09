@@ -213,7 +213,7 @@ func LoadProject(d paths.Dirs, name string) (*Project, error) {
 	if t.Formation.Project != name {
 		return nil, fmt.Errorf("the registry's file for %s holds project %s", name, t.Formation.Project)
 	}
-	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
+	gitread.SetFetchTimeout(machine.Of(t.Machine).Git.FetchTimeoutDur())
 	return &Project{Tree: t}, nil
 }
 

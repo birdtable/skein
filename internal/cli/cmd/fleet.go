@@ -74,8 +74,8 @@ func openFleet(d paths.Dirs, file string) (*crew, int) {
 	if err != nil {
 		return nil, ending.As(ending.Failed, ui.Die("could not tell where the account switcher keeps its files: %v", err))
 	}
-	gitread.SetStatusTimeout(t.Machine.Git.Timeout())
-	gitread.SetFetchTimeout(t.Machine.Git.FetchTimeoutDur())
+	gitread.SetStatusTimeout(machineOf(t.Machine).Git.Timeout())
+	gitread.SetFetchTimeout(machineOf(t.Machine).Git.FetchTimeoutDur())
 	return asked(withHost(&crew{Dirs: d, Tree: t, Roster: t.Formation, Launcher: l, Homes: homes, Switcher: cswap, Now: fleetNow, GitWrite: GitWrite, found: found})), 0
 }
 
