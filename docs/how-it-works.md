@@ -50,14 +50,26 @@ The unit runs the `skein-engine` in the folder `skein` is in, and never looks fo
 Each fleet's record is a DuckDB database in skein's state folder, written through one writer,
 and the machine has one of its own.
 
-**An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
+**When the Engine is down.** A person's `up`, `start`, `run`, `park` or `send` hands its round
 to the Engine, and starts the Engine where it does not answer: through its unit where one is
 installed, else the `skein-engine` beside `skein`, which then runs on its own and is not kept
 up at login. That command says so in one line, and `skein doctor` says it while it runs that
 way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's is
-the one Engine. One that can't be brought up within 30s is refused, not ready, saying what
-failed and `skein engine start`. An agent's command never starts the Engine, and nor does
-`skein stop`.
+the one Engine. A command refuses only where the Engine can't be brought up within 30s: it ends
+not ready (exit 4), saying what failed and `skein engine start --apply`. Command by command:
+
+| Command | With the Engine down |
+|---|---|
+| `skein up`, `start`, `run`, `park`, `send` | starts the Engine, then hands it the round; a dry run says it would start it |
+| `skein backup --apply` | starts the Engine, which alone opens the databases; without `--apply` it says so and ends failed (exit 1) |
+| `skein stop` | starts no Engine: it asks for the stand-down itself, ends the session once the tree is clean and pushed, and says its lines are not recorded |
+| `skein down` | refuses (exit 1): nothing is taken off; start the Engine and run it again |
+| `skein release` | refuses (exit 1): the agent's held notes are in the Engine's inbox, which can't be read |
+| `skein verify` | starts no Engine: the ledger is unread, and it ends not ready (exit 4) |
+| `skein status`, `plan`, `doctor` | start no Engine: they read Claude's list and records, and say the hook events are unread |
+| `skein engine start --apply` | starts it |
+| an agent's own command, `skein engine log` | never starts it |
+| a tool call in a session skein started | refused, saying skein is not up; a prompt and a stop are never refused |
 
 **Coming back.** The service manager starts the Engine again when it dies, and leaves it
 stopped after a clean exit. `[engine]` in machine.toml changes that: `restart_pause` is the
@@ -86,6 +98,19 @@ today's among them (7 unless set, at least 1, which `skein check` holds). What t
 before its log takes over, or a crash's trace, goes to `engine/engine-panic.log`, which `skein
 engine log` names when it holds anything. A unit written before this logs to `engine.log` itself
 until `skein setup --apply` writes it again.
+
+## Where skein keeps things
+
+| What | Where |
+|---|---|
+| the machine's limits | `~/.config/skein/machine.toml` |
+| skein's state folder | `~/.local/state/skein` (`$XDG_STATE_HOME/skein` where that is set) |
+| the machine's database | `_machine/machine.duckdb` in the state folder |
+| a fleet's database | `<fleet>/fleet.duckdb` in the state folder, one per fleet |
+| an agent's scratch | `<fleet>/agents/<agent>/scratch` in the state folder |
+| an agent's worktree | `~/.local/share/skein/<fleet>/agents/<agent>`, unless the roster names another folder |
+| the Engine's socket | in the run folder (`$XDG_RUNTIME_DIR`), else a temp folder of skein's own; its path is written in `engine/socket` in the state folder, where every command reads it |
+| the Engine's log | `engine/engine.log` in the state folder, and `engine/engine-panic.log` for what it printed before its log took over or a crash |
 
 ## Root and credentials
 

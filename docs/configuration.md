@@ -46,8 +46,7 @@ idle = "60s"       # since the last keyboard or pointer input
 **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
 (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
 started is running. Where logind or polkit refuses the hold, as on an ssh or headless
-session, the session starts anyway and its start event says the machine may sleep. On
-Windows a hold ends with the hook that asks it, so none is kept, and the start event says so.
+session, the session starts anyway and its start event says the machine may sleep.
 
 **Several Claude accounts.** skein reads every Claude config home on the machine, and an
 agent may pin one by label (`account = "work"`). The plan says where each start runs.
@@ -205,6 +204,10 @@ config version, and a question still waiting is unread there, never 0 minutes.
 
 ```
 # skein.toml
+[phase]                         # the file on acme/hq's default branch that names the live phase
+repo = "acme/hq"
+file = "phase.json"
+
 [states.night]
 unattended = true
 ask        = ["hub"]

@@ -39,6 +39,7 @@ does nothing until you add `--apply`.
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein open NAME` | print the line that attaches you to an agent's session |
+| `skein log now TEXT` | an agent's NOW line, written as the last line of today's run log on its repo's default branch by the fleet's worker; a person's run is refused |
 
 Inside an agent's session, `start`, `stop` and `park` act only on that agent and the agents
 under it; a top agent and a person act on anyone.
@@ -53,24 +54,29 @@ under it; a top agent and a person act on anyone.
 | `skein doctor` | what this machine gives skein, read-only |
 | `skein prune` | the agents' folders in skein's state that may go |
 | `skein proven TREE` | whether the run logs hold a passing verdict for that git tree; the pre-push hook asks it. It only reads |
-| `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks. It only reads ([the ledger's chain](ledger-chain.md)) |
+| `skein verify` | check the fleet's ledger as skein-engine keeps it, each machine's chain on its own; exit 1 where one breaks, 4 where the Engine could not be read. It only reads ([the ledger's chain](ledger-chain.md)) |
+| `skein usage` | each agent's tokens over the day and the week against its ceiling, then the week's by the kind of action that spent them; a budget warns and never stops an agent |
+| `skein tui` | skein's terminal app, on the alternate screen until q or ctrl+c; off a terminal it refuses |
 | `skein version` | this build |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
+| `skein hook floor NAME` | an agent's start context part by part, in tokens: skein's brief and skills, the plugins and skills Claude lists, its tool definitions and system prompt, and the keys that cut each |
 
 ## The Engine
 
 skein-engine is one per user, run by the login service: launchd on macOS, a systemd user
-unit on Linux. `skein up --apply --watch` installs its unit and hands it the fleet.
+unit on Linux. `skein up --apply --watch` installs its unit and hands it the fleet. What each
+command does while the Engine is down is in [How skein works](how-it-works.md#the-engine).
 
 | Command | What it does |
 |---|---|
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, the `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; an agent is refused |
-| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
-| `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls are refused until it answers |
+| `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start --apply` or your next login; running agents are not stopped, but every tool call of theirs is refused until the Engine is up again; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; an agent is refused |
+| `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start --apply` does; agents are not stopped, and their tool calls are refused until it answers |
+| `skein engine web` | serve Skein Web, every project on the machine, on loopback (`--addr`, else machine.toml's `view_addr`, else `127.0.0.1:7420`), as the Engine runs it in a process of its own |
 | `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein backup` | show the databases the Engine holds, the machine's and each fleet's, and with `--apply` copy each into one file while agents run |
 | `skein export FLEET` | name the export, and with `--apply` write every table of the fleet's database to Parquet |
-| `skein restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, and with `--apply` put it in the database's place; `--machine` for the machine's own database |
+| `skein restore` | name the newest backup of the fleet's database, its age and how many ledger lines were written since, and with `--apply` put it in the database's place; `--from` names the backups' folder (else `to` under `[backup]`), `--backup` the backup the plan named, refused once it is no longer the newest, and `--machine` restores the machine's own database |
 
 **Backing up.** The folder is `--to`, or `to` under `[backup]` in machine.toml; the newest
 `keep` copies of each database stay (7 when unset). With `every = "24h"` there (a duration of
