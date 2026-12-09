@@ -14,7 +14,7 @@ import (
 // starts the climb, and the floor's date, again.
 //
 // What it costs when this fails: status shows a rate that is not the
-// session's, and the watch warns twice for one climb or not again after a
+// session's, and an agent is warned twice for one climb or not again after a
 // compaction.
 func TestAContextRiseIsTheClimbSinceTheLastCompaction(t *testing.T) {
 	t.Parallel()
