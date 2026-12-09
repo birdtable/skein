@@ -1,4 +1,4 @@
-# The release (#462, B-625, #3457, #3574): built and published here, on a run a person starts
+# The release (B-625): built and published here, on a run a person starts
 # naming its tag, and on nothing else. No push to a branch, no pull request, no schedule. It runs
 # no test again: the tag's tree was proved once, by a drain's run of test.yml, and verdict asks for
 # that proof (the release checks the verdict, builds twice and
@@ -189,7 +189,7 @@ jobs:
     permissions:
       contents: read
     steps:
-      # The token is used for the checkout and not kept (#913).
+      # The token is used for the checkout and not kept.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -197,7 +197,7 @@ jobs:
           fetch-tags: true
           persist-credentials: false
 
-      # No build cache: what it builds comes from the tag alone (#913).
+      # No build cache: what it builds comes from the tag alone.
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -237,7 +237,7 @@ jobs:
       #
       # GORELEASER_CURRENT_TAG names the tag this run builds. Without it GoReleaser asks git
       # which tag is on the commit, and with a test tag and its real tag on one commit it took
-      # the other's name and published v0.1.8 as v0.1.8-ci-test (B-673, #694).
+      # the other's name and published v0.1.8 as v0.1.8-ci-test (B-673).
       - name: Build
         env:
           GORELEASER_CURRENT_TAG: ${{ env.TAG }}
@@ -326,7 +326,7 @@ jobs:
           path: dist/checksums.txt
           retention-days: 7
 
-  # The install smoke (#3464), on Linux and on macOS: the runner's own archive, from build, unpacked
+  # The install smoke, on Linux and on macOS: the runner's own archive, from build, unpacked
   # into a home of its own, runs version, init, check, a dry-run plan and the SessionStart hook
   # within its budget, each to done. Without the archive the test skips, so the step asks for its
   # PASS by name: a skip here is a red, never a pass.
@@ -384,7 +384,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      # The job's token can write releases, so it is used for the checkout and not kept (#913).
+      # The job's token can write releases, so it is used for the checkout and not kept.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: refs/tags/${{ env.TAG }}
@@ -413,7 +413,7 @@ jobs:
           (cd dist && sha256sum -c checksums.txt)
 
       # The notes are the version's change notes, .changes/<version>.md, without its heading. A
-      # test tag is published as a draft, for a person to delete: the positive control (#462). A
+      # test tag is published as a draft, for a person to delete: the positive control. A
       # real tag is never a draft.
       - name: Publish
         env:

@@ -1,3 +1,0 @@
-body: |-
-  - `skein status` names each heavy-job slot held by one of the project's agents whose run has used no CPU time for its job's `stall_after`: the slot, who holds it and with what, how long its run has been quiet and since when, and how many wait behind it. Nothing is ended. A slot whose holder could not be read is said unread, never stalled.
-time: 2026-12-09T02:20:00.000000+00:00

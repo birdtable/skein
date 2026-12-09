@@ -39,7 +39,7 @@ func (r *Reader) History(ctx context.Context, name string, win Window, bucket st
 		return api.History{}, err
 	}
 	h := api.History{Schema: api.Schema, Project: name, From: win.From, To: win.To, Bucket: bucket, Buckets: []api.Bucket{},
-		Unread: []api.Unread{unread("the states at each bucket's end", api.FromHook, "they rebuild from the hook events by bucket, which history does not read (G-638)")}}
+		Unread: []api.Unread{unread("the states at each bucket's end", api.FromHook, "they rebuild from the hook events by bucket, which history does not read")}}
 	h.Range.Transcript = p.oldestTranscript()
 	// The transcripts reach back to the oldest one still there. Claude
 	// sweeps those older than cleanupPeriodDays, so before it a bucket has
@@ -49,7 +49,7 @@ func (r *Reader) History(ctx context.Context, name string, win Window, bucket st
 			fmt.Sprintf("no data: the oldest transcript left starts there, and Claude keeps them %d days (cleanupPeriodDays)", r.cleanup(r.cfg.claudeDirs()...))))
 	}
 	if p.rows {
-		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "history does not read the hook events by bucket (G-638)"))
+		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "history does not read the hook events by bucket"))
 	} else {
 		h.Unread = append(h.Unread, unread("history from the hook events", api.FromHook, "no data: the view reads no hook events"))
 	}

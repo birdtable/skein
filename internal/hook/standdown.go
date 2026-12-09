@@ -156,7 +156,7 @@ func killDenied(command string, d Deps) string {
 		for _, r := range e.Deny {
 			if pat, ok := formation.GatePattern(r); ok && jobs.Pattern(pat, words) {
 				stop := names.Expand(names.Tool + " {job} stop")
-				return "skein: the roster denies Bash(" + pat + "): " + path.Base(words[0]) + " ends every process on the machine that answers to it, other agents' runs among them (G-523). " +
+				return "skein: the roster denies Bash(" + pat + "): " + path.Base(words[0]) + " ends every process on the machine that answers to it, other agents' runs among them. " +
 					stop + " ends your own heavy runs, each by the slot it holds, and " + stop + " <name> one job's; " + names.Expand(names.Tool+" {job}") + " lists every run and whose it is"
 			}
 		}

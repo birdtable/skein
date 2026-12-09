@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine runs a worker for each fleet it owns: the skein beside it, as `skein engine worker --apply --fleet <roster>`, each a process of its own, so a fault in one fleet's worker ends no other. A fleet let go has its worker ended. The fleets it owns are kept in the engine folder's `fleets.json`, so a new skein-engine owns them again as it starts, and says which listed fleet it could not own.
-time: 2026-12-07T07:20:20.000000+01:00

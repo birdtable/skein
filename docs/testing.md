@@ -1,7 +1,7 @@
 # Testing skein: the gate's tiers
 
 skein's checks are the gate's members, each one line in `gate/members.yaml`, run by go-task
-from `Taskfile.yml` (#3450). go-task is pinned in `tools/task.mod`, as every tool is (A-23):
+from `Taskfile.yml`. go-task is pinned in `tools/task.mod`, as every tool is:
 
     go tool -modfile=tools/task.mod task pre-commit   # what is staged, in about a second
     go tool -modfile=tools/task.mod task pre-push     # a branch push; HATCH_HOOK_FULL=1 for main's
@@ -13,7 +13,7 @@ from `Taskfile.yml` (#3450). go-task is pinned in `tools/task.mod`, as every too
 
 Each hook is one `hatch hook` line that runs its tier: `hooks/pre-commit` runs `task
 pre-commit` and `hooks/pre-push` runs `task pre-push`, with `HATCH_HOOK_FULL=1` when the push
-carries main (#3450). A push of a `v*` tag, and `SKEIN_PREPUSH=full`, is full too.
+carries main. A push of a `v*` tag, and `SKEIN_PREPUSH=full`, is full too.
 
 ## By hand, on our own machines
 
@@ -72,7 +72,7 @@ gta cannot see:
   tree: `tooling/register`, and every package whose tests run `git ls-files`;
 - a change that reaches `cmd/skein` adds every package that builds the binary through
   `tooling/clitest`;
-- any other file that is not Go adds every package whose tests name it (#3824): a change to
+- any other file that is not Go adds every package whose tests name it: a change to
   `gate/exemptions.yaml` alone selects `tooling/repo`, whose test reads it.
 
 The packages that read the machine (the adapters, the binary's runners, and the lists
@@ -85,7 +85,7 @@ A test makes its folders with `isolate.TempDir(t)` (`internal/tooling/isolate`),
 `t.TempDir()` with its links followed. On a Mac, TMPDIR can sit under a link (`/tmp` is
 `/private/tmp`, `/var` is `/private/var`), and code that follows links, such as
 `registry.Register` or `confine.Resolve`, then prints a path the test never wrote. Three drain
-proofs went red on that (26b, 26c and 26h; Refs #896). A seat whose TMPDIR is under no link never
+proofs went red on that. A seat whose TMPDIR is under no link never
 sees it. With the helper, the test's path and the code's are the same string on any TMPDIR.
 
 The branch push holds this without running a test. `gate tempdirs` counts each changed test

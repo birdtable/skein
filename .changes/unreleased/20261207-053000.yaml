@@ -1,3 +1,0 @@
-body: |-
-  - skein-engine opens its databases in skein's state folder: the machine's, `_machine/machine.duckdb`, as it starts and before it listens, and a fleet's, `<fleet>/fleet.duckdb`, as it owns the fleet, each fleet's written through one writer. It closes a fleet's database as it lets the fleet go, and every database at the stop. A database it can't open is said: the machine's stops the start, and a fleet's refuses the fleet. Built without cgo, skein-engine has no database and does not start.
-time: 2026-12-07T05:30:00.000000+01:00

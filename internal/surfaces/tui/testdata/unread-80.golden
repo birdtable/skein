@@ -10,7 +10,7 @@
            │             │ not readable    │ readable        │ readable
 
 the hook events: no data: the view reads no hook events
-assignments: skein assign is not built (G-011)
+assignments: skein assign is not built
 the process table: ps: exit status 1
 the session list: claude agents --json: exit status 1
 hub's transcripts: open $CLAUDE/projects/-acme-home-agents-hub: permission deni…

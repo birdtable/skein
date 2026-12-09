@@ -1,3 +1,0 @@
-body: |-
-  - `[[verdicts]]` is no longer a key in skein.toml: nothing read it. A roster that still sets it, an empty `verdicts = []` included, is refused at its line until you delete it.
-time: 2026-12-07T20:40:00+00:00

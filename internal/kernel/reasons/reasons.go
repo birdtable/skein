@@ -131,7 +131,7 @@ func DoorMismatch(engine, skein string) string {
 // StartEngine is the command a person types to start a stopped Engine. A
 // command an agent types never starts it.
 func StartEngine() string {
-	return names.Tool + " " + names.Engine + " " + names.Start
+	return names.Tool + " " + names.Engine + " " + names.Start + " --apply"
 }
 
 // NotUp is what a tool call says when skein-engine gives no answer, which

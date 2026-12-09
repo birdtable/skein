@@ -1,3 +1,0 @@
-body: |-
-  - An agent whose turn the account's usage limit ended reads idle with the note `limit, until 14:40Z`, its account's reset, and is neither told of as stalled nor stood down idle before then. A turn that ended on another API error is continued by a note from skein after `turn_retry_gap` (2m), up to `turn_retries` (3) failed turns in a row; then the agent's lead is told once. Both are machine.toml `[notify]` settings that `skein check` reads.
-time: 2026-12-09T00:14:07.000000+00:00

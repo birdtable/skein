@@ -1,6 +1,6 @@
 # From make to task
 
-skein had a Makefile until #3450 and #3457.
+skein had a Makefile until it moved to task.
 This page maps each target to what runs its check now. `TestTheMakeToTaskTableNamesOnlyTasksThatExist` (in
 `internal/tooling/gate`) holds every row to the Taskfile.
 

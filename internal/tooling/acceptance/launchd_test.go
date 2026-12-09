@@ -118,7 +118,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
 	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
-	if r := run("down", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "the Engine is down: nothing taken off; start it and run down again") {
+	if r := run("down", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "the Engine is down: nothing taken off; run skein engine start --apply, then skein down again") {
 		t.Errorf("down --apply, the Engine down: exit %d, want it refused:\n%s", r.Code, r.Out())
 	}
 	launchdsEngine(t, dir, env) // launchd's, started again

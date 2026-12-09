@@ -1,3 +1,0 @@
-body: |-
-  - The Engine's login unit, the launchd plist on macOS and the systemd user unit on Linux, is now written by go-proc's service package. The first `skein up --apply --watch` after the upgrade writes the unit once more, in the new form, and an Engine log an older unit left readable by others is made the owner's alone.
-time: 2026-12-08T23:46:00.000000+01:00

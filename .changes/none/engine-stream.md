@@ -1,1 +1,0 @@
-skein-engine's socket gains a stream of the tables its fleets' writes moved, and engineclient gains a call to follow it. Nothing a person runs reads it yet: the view's live updates take it in the Engine, in a later change.

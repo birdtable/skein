@@ -1,3 +1,0 @@
-body: |-
-  - `skein --help` and the exit codes page list codes 0 to 5, the ones a command ends on. 6, declined, ends no command.
-time: 2026-12-07T07:55:00.000000+01:00

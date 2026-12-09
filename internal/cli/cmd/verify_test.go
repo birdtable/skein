@@ -96,6 +96,9 @@ func TestVerifyListsAnchorsAndGaps(t *testing.T) { //nolint:paralleltest // seri
 		anchoring.Door = anchorsOf(c.rows...)
 		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })
 		for _, say := range c.say {
+			if strings.Contains(out, "would start the Engine") { // verify has no --apply, so it starts nothing and promises nothing
+				t.Errorf("%s: promised a start:\n%s", c.name, out)
+			}
 			if code != c.code || !strings.Contains(out, say) {
 				t.Errorf("%s: exit %d, said %q; want exit %d saying %q", c.name, code, out, c.code, say)
 			}
@@ -129,7 +132,7 @@ func TestVerifySaysEachChainWholeOrWhereItBreaks(t *testing.T) { //nolint:parall
 		{"whole", engineLedger{lines: whole}, 0, "acme on box: 3 lines, the chain whole, head "},
 		{"changed", engineLedger{lines: changed}, ending.Code(ending.Failed), "acme on box: the chain breaks at line 2, seq 2: its digest does not hold"},
 		{"empty", engineLedger{}, 0, "acme's ledger in skein-engine holds no line"},
-		{"down", engineLedger{err: spec.ErrEngineDown}, ending.Code(ending.NotReady), "skein-engine is not running"},
+		{"down", engineLedger{err: spec.ErrEngineDown}, ending.Code(ending.NotReady), "skein-engine is not running, so acme's ledger can't be read: skein engine start --apply starts it"},
 	} {
 		EngineLedger = func(string) spec.EngineLedger { return c.e }
 		out, code := capture(t, func() int { return Verify(t.Context(), envDirs(t), VerifyOptions{File: roster}) })

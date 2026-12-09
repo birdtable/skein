@@ -43,5 +43,5 @@ accepts no host key for you. Whoever can run ssh as you to that host can do what
 there, and that is the trust you extend to it.
 
 What is built today: machine.toml's `[launcher]` is read and checked, and a roster that
-names the ssh launcher is refused, saying it belongs in machine.toml (#4422). No start runs
+names the ssh launcher is refused, saying it belongs in machine.toml. No start runs
 over ssh.

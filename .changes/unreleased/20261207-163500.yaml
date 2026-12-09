@@ -1,3 +1,0 @@
-kind: Fixed
-body: '- An agent can run none of the `skein engine` commands: `engine worker` and `engine web` refuse it too, and the Engine names no agent to the worker and page it starts.'
-time: 2026-12-07T16:35:00Z

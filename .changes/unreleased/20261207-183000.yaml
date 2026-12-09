@@ -1,2 +1,0 @@
-body: '- The Engine keeps each of its runs in the machine database: whether its login unit or a person started it, when it was last up, and when and why it stopped. A unit installed before this reads as started by hand until it is written again.'
-time: 2026-12-07T18:30:00.000000+01:00

@@ -4,15 +4,15 @@
 the default, a command can override it for the starts it makes, and the conversation
 follows. Every layer above the runtime sees a label; only the runtime adapter knows that a
 label is a folder. A move a person pins carries the conversation, and one skein makes on
-its own starts fresh with the brief (G-629).**
+its own starts fresh with the brief.**
 
 ## What is true today
 
 | ask | state |
 |---|---|
 | a licence per project | built: `account` in `[defaults]`, a kind's file or an agent's file, with the home named in `machine.toml`'s `[accounts] homes`. An account in cswap's rotation can't be pinned, because it has no home of its own (`accounts.Choose`) |
-| no felt difference | built as far as it can be: `--settings`, `--plugin-dir` and `--mcp-config` are per agent and outside the home, trust and the mode acceptance are written to the chosen home, and the resume rule reads the home the binding started in (G-624, G-625). What is left is what skein can't remove, said in the plan (G-626) |
-| an override on the command | built: `--account` on `start`, `run` and `up` (G-621) |
+| no felt difference | built as far as it can be: `--settings`, `--plugin-dir` and `--mcp-config` are per agent and outside the home, trust and the mode acceptance are written to the chosen home, and the resume rule reads the home the binding started in. What is left is what skein can't remove, said in the plan |
+| an override on the command | built: `--account` on `start`, `run` and `up` |
 
 ## Which licence wins
 
@@ -20,8 +20,7 @@ The first one set decides:
 
 1. `--account` on the command: a person's, never an agent's. It covers the agents that
    command starts, including its queued starts, until each is stopped. A watch restart keeps
-   it, because the binding holds it (`account_by = command`). Both are built (G-621,
-   G-624).
+   it, because the binding holds it (`account_by = command`). Both are built.
 2. `agents/<name>.toml`, then `kinds/<kind>.toml`, then `[defaults]` in `skein.toml`.
 3. Nothing, or `auto`: whichever account cswap has active.
 
@@ -70,7 +69,7 @@ The decision in `domain/reconcile`, printed in the plan for every start:
 
 The check compares the **home**, the config folder behind `CLAUDE_CONFIG_DIR`, by its label,
 and the account only inside one home. A home cswap swaps logins in keeps its label, so a
-move between homes is read from the home alone (G-625). Inside one home, where the account
+move between homes is read from the home alone. Inside one home, where the account
 the start runs on is not the one the binding says wrote the session, Claude would ask whether
 to resume another account's session before the brief reaches it. `account_dialog` decides:
 `fresh`, the default, starts it fresh with its brief; `resume` resumes the conversation past the
@@ -85,7 +84,7 @@ that can't be looked in resumes by id, as an unread conversation does (R5). The 
 `account_resume` is false unless set. A move is a person's when the account came from `--account`
 or from an `account` pinned in the roster, with a value that names an account, and that move
 resumes whatever `account_resume` says. A move is skein's own when the account is `auto` or
-unset, and that one is the fresh branch above unless `account_resume` is set (G-629). Where a resume lands in a home that holds no copy of the transcript,
+unset, and that one is the fresh branch above unless `account_resume` is set. Where a resume lands in a home that holds no copy of the transcript,
 it names the binding's own path.
 
 An agent that runs is never moved by `--account`: the plan leaves it and says so, and a park
@@ -95,7 +94,7 @@ the rollout (`team.go`), and takes the same rule.
 ## Past a limit
 
 A start is held while a window is at the reserve, 95% by default, and the only way past is
-`[guards] account = false`, which is off for the whole machine and stays off. `--past-limit` on `start` and `up` lifts that one hold for that command's starts (G-630).
+`[guards] account = false`, which is off for the whole machine and stays off. `--past-limit` on `start` and `up` lifts that one hold for that command's starts.
 Usage that can't be read still refuses (R5). It is on
 `start`, `run` and `up`. It is a person's: an agent (`SKEIN_AGENT` set) is refused it with
 exit 5. Nothing stores it, so `up --past-limit` covers its first round only, a start held in
@@ -111,12 +110,12 @@ wrong costs a wait, not work. R4's wording changes with it.
 |---|---|
 | settings, skein's plugin, MCP | same: per agent, outside the home |
 | folder trust, the mode acceptance | same: written to the chosen home |
-| the conversation | built (G-625), seen live (G-622): a resume by id or by path continues the same file |
+| the conversation | built, seen live: a resume by id or by path continues the same file |
 | prompt cache | can't be removed: never crosses organisations, so the first turn resends the conversation, uncached, on the new licence |
-| earlier thinking | can't be removed: signed by the organisation; seen live (G-622) kept in the file and not refused, whether it is sent is unread |
-| a person's own `agents/` and hooks | per home: the plan and `doctor` warn of a home with no `agents/` or no hooks in `settings.json` where the default has them, by name and count only. Nothing is written (G-626) |
-| an organisation's policy | per home: `doctor` reports a `policy-limits.json` by the file's name and never opens it, and skein can't change it (G-626) |
-| a move between accounts | the plan names `<old> to <new>`, the transcript's size in MB and that the first turn on the new licence is not cached (G-626) |
+| earlier thinking | can't be removed: signed by the organisation; seen live kept in the file and not refused, whether it is sent is unread |
+| a person's own `agents/` and hooks | per home: the plan and `doctor` warn of a home with no `agents/` or no hooks in `settings.json` where the default has them, by name and count only. Nothing is written |
+| an organisation's policy | per home: `doctor` reports a `policy-limits.json` by the file's name and never opens it, and skein can't change it |
+| a move between accounts | the plan names `<old> to <new>`, the transcript's size in MB and that the first turn on the new licence is not cached |
 
 Carrying a conversation carries its content to the other organisation. So the plan names
 every move, and `--fresh` starts clean. That is the one difference a person still sees, on
@@ -128,18 +127,18 @@ purpose.
 |---|---|
 | R1, R2, R3, R4, R5 | fit: plan first, roster agents only, no moved live agent, unread stays unread |
 | R8, R10 | fit: only the runtime names the variable and the flag, and both are Claude's own |
-| R4 | changes: a person may lift the limit's hold for one command (G-630) |
-| `account_resume`, G-302 | a person's pinned move resumes, skein's own stays fresh unless it is set (G-629) |
+| R4 | changes: a person may lift the limit's hold for one command |
+| `account_resume` | a person's pinned move resumes, skein's own stays fresh unless it is set |
 | `account_dialog` | an account changed inside one home starts fresh with its brief, with `resume` resumes past Claude's dialog by its own switch, or with `report` resumes into Claude's dialog and the lead is told |
 
 ## Decisions
 
 1. **An account is the unit**, named by a label, and a folder never crosses L1.
-2. **The choice is made once**, in `reconcile`, and the action carries it (G-623).
-3. **The binding holds the account** and whether a command set it (G-624).
-4. **`--account` is a person's**, covers the starts of that command, and writes no file (#695).
-5. **A move a person makes resumes; an automatic move stays off** (G-629).
-6. **A person can lift the limit's hold for one command** (`--past-limit`, G-630).
+2. **The choice is made once**, in `reconcile`, and the action carries it.
+3. **The binding holds the account** and whether a command set it.
+4. **`--account` is a person's**, covers the starts of that command, and writes no file.
+5. **A move a person makes resumes; an automatic move stays off**.
+6. **A person can lift the limit's hold for one command** (`--past-limit`).
 
 ## Rejected
 

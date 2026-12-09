@@ -1,4 +1,0 @@
-kind: added
-body: |-
-  - With `to` and `every` under `[backup]` in machine.toml, skein-engine copies each of its databases into that folder as often as you say, keeping the newest `keep` of each.
-time: 2026-12-07T10:00:00+01:00

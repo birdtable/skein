@@ -1,7 +1,368 @@
 # Configuration
 
-What a roster's `skein.toml` sets beyond its agents, one table at a time:
-each key, what it does, its default, and what `skein check` refuses.
+What goes in each file is in [how skein works](how-it-works.md). This page takes the
+keys a project or a machine sets beyond the roster itself: the machine's limits, notices,
+the record, permissions, a repo's hooks, the launcher, the rounds and the morning report.
+
+## The machine
+
+**A floor per fleet.** The cap's places are shared by every project on the machine.
+`machine.toml` can give a project's fleet a floor, a count of those places it keeps:
+
+```
+# ~/.config/skein/machine.toml
+cap = 12
+[fleets.acme]   # the project's name, as its skein.toml gives it
+floor = 3
+```
+
+The sharing rule is first come, first served: a fleet below its floor takes any free place,
+and a fleet at or above it takes one only while more places are free than the other fleets'
+floors still hold. A start the rule turns away is held as one at the machine cap is, and
+nothing running is stopped to give a place back. `skein check` refuses a floor under 0, and
+floors that add up to more than the cap. With floors and no `cap`, the cap is derived from
+the machine's cores and memory, by `[memory]`'s numbers: starts are held to it, and `check`
+holds the floors to it. In a Linux container the memory that is derived from,
+`/proc/meminfo`, is the host's, not the container's cgroup limit.
+
+**A screen is driven only while nobody is at it.** On a machine whose `machine.toml` has
+`[guards.gui]`, a call that drives the screen (a computer-use or browser tool, or a shell line
+that sends keystrokes or clicks) is held while the screen is locked or a person used the
+keyboard or pointer within `idle`. A line that tells an app to type waits until that app is in
+front. A reading the system doesn't give lets the call through, and the event record says what
+was unread. Set `mode = "measure"` first: every call goes through, and each one that would have
+been held is recorded as `measure` under the agent's name, so you can count what holding would
+cost.
+
+```
+# ~/.config/skein/machine.toml
+[guards.gui]
+mode = "measure"   # or "hold", the default
+idle = "60s"       # since the last keyboard or pointer input
+# tools = ["mcp__computer-use__*", "mcp__claude-in-chrome__*"]   # the defaults
+# commands = ['\bosascript\b.*\b(keystroke|key code|click)\b', '\bcliclick\b']
+```
+
+**Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
+(caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
+started is running. Where logind or polkit refuses the hold, as on an ssh or headless
+session, the session starts anyway and its start event says the machine may sleep.
+
+**Several Claude accounts.** skein reads every Claude config home on the machine, and an
+agent may pin one by label (`account = "work"`). The plan says where each start runs.
+
+**Plans differ in their limits.** A plan has a five-hour window where it has one, a weekly window
+across every model always, and, on some plans, a weekly window of its own for one model. The
+account guard holds a start at `[guards] account_reserve` (95%) in each window it weighs: the
+five-hour and the weekly one for every agent, and a model's own week only for an agent on that
+model, which machine.toml maps to the window's name as cswap reads it:
+
+```
+# ~/.config/skein/machine.toml
+[accounts.scoped]
+"<model, as the config writes it>" = "<the window's name, as cswap shows it>"
+```
+
+A start held there is queued to that week's reset, and the plan names the window (`one-a is at
+97% of its <window> 7-day limit`). A window that was not read refuses the start; `--past-limit`
+lifts a full window, scoped or not, never an unread one. `skein doctor` lists every window each
+account's reading holds, named the same way.
+
+**Budgets.** `[budgets]` in skein.toml sets a run's tokens (`per_run = { tokens = 2_000_000 }`)
+and a work item's (`per_item`), and `warn_at`, the percent of a budget at which skein warns (80
+when unset). A kind's file may set its own: `budget = { per_run = { tokens = 300_000 } }`. A
+budget warns and never stops an agent: stopping is yours, so `check` refuses a `mode`. A budget
+nothing sets is none; one that can't be read is unread, never 0. A budget's tokens are input,
+output and cache writes; cache reads are left out. `skein usage` shows each agent's tokens over
+`day_window` and `week_window` (the last `"24h"` and `"7d"` when unset, a length above 0 that
+`check` holds), its account, its ceiling (`per_run`, or none), and whether its tokens over
+`day_window` are past `warn_at` of it. An instance takes its kind's budget; a session skein did
+not start shows its tokens with the verdict `none`; then the week's tokens by the kind of action
+and the share of input the cache served, by model. `--json` prints the same. Without
+skein-engine, the tokens are unread. `status` and the morning report name each agent whose day is
+at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its `per_item` or
+past it. Each round of `skein up --watch` tells the agent's lead once per item and budget,
+through its inbox and never a person's channel, and the ledger keeps a `budget.warned` line. None
+of this stops an agent.
+
+**The ssh launcher, opt-in.** machine.toml can name another machine of yours that skein
+reaches over ssh: machine.toml's `[launcher]` with `kind = "ssh"` and the
+`host`. It is never a roster's key and never a default. skein runs the system `ssh` by its
+argv in batch mode, as you, with your own keys and `known_hosts`, and still listens on
+nothing and holds no credential. The key is read and checked, and no start runs over
+ssh. [SECURITY.md](../SECURITY.md) says what you
+trust with it.
+
+## A repo's git hooks
+
+A push from an agent's worktree runs the hooks its repo holds on origin's default branch,
+armed once in the repo's main clone by hatch (`hatch hook arm`), so no branch checked out changes them. Without a setting, skein arms `hooks/` or
+`.githooks/`, the first the default branch holds. A repo says otherwise in `skein.toml`:
+
+```
+# skein.toml
+[repos."acme/shop"]
+hooks = "ci/git-hooks"   # a folder of the repo; or lefthook, husky, pre-commit, overcommit; or "none"
+```
+
+A hook manager's name is read and reported, never run: skein runs no `npm install` and no
+manager's install. `up` plans the arm ahead of a repo's first start. Each round, with a start
+or without, reads whether the clone is still armed and arms it again where hatch says it is not,
+as after a bump of the pinned hatch on that branch: one `hatch hook armed` a repo a round, run as
+the clone's `tools/hatch.mod` pins it (`go tool`), or hatch on PATH where the repo pins none.
+`rearm = false` in the repo's table arms it only ahead of a start. `check` and `doctor` run
+`hatch hook armed` and are red, naming the agents, for a clone whose pushes run none of its
+hooks; `status` says the same from git's config alone. A machine without hatch is a warning
+and a red line in `doctor`, never a refused start.
+
+## Notices
+
+An agent's notes to its lead, and to whoever pushed a CI run it waits on, go out as they come,
+once per episode. A person is told only by a route: who is told what, through which channel and
+when is the roster's to say, in `skein.toml`, and with no route nothing is sent to the address
+in machine.toml's `[notify]`. `plan` and `doctor` say so. `check` reads the routes and refuses
+a mistake at its line.
+
+```
+# skein.toml
+[notify]
+operator = "none"         # tells no person: plan and doctor stop asking for a channel
+digest = "30m"            # info notices held this long, then sent as one
+quiet  = "22:00-07:00"    # local time; inside it only the urgent kinds go at once
+urgent = ["ask", "approval"]   # the default
+
+[[notify.route]]          # the routes for a kind are its steps, in this order
+kinds    = ["ask", "approval"]   # of info, ask and approval
+to       = "lead"         # operator, lead (the agent's own) or an agent of the roster
+channels = ["inbox"]      # inbox for an agent, push for operator
+escalate = "20m"          # still open after this, the next route for the kind takes it
+
+[[notify.route]]
+kinds    = ["ask", "approval"]
+to       = "operator"
+channels = ["push"]
+
+[notify.channel.push]
+content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
+```
+
+A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the
+latest reset of the account's full windows, as the switcher read it, or `limit, reset unread`
+where it read no full window. Until then skein tells no one of it as stalled and the idle
+stand-down leaves it be. Once `limit_resume_after` has passed the reset, skein posts the agent one
+note telling it to carry on, never to a person; a reset never read gets none, and the agent stays
+limited. A turn that ended on any other API error is continued: once `turn_retry_gap` has passed,
+skein posts the agent a note telling it to continue, one for each failed turn and never to a
+person. After `turn_retries` failed turns in a row, skein stops continuing it and tells its lead
+once:
+
+```
+# machine.toml
+[notify]
+turn_retry_gap = "2m"   # the default
+turn_retries   = 3      # the default; 0 continues none
+limit_resume_after = "5m"  # the default: the wait past a limit's reset
+```
+
+`operator = "none"` is a project that tells no person: `plan` and `doctor` say nothing of a
+missing channel or route to a person, `check` refuses a route with `to = "operator"`, and `config
+show` and each agent's brief say `notices to a person: none, by skein.toml`.
+
+A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
+the first failure until one is delivered again: how many, since when, the last try and what it
+said, and when skein tries again. A notice whose ask has closed is not tried again, but it still
+counts until one is delivered. The view shows it in Needs you as `Notices to you are not getting
+through`. Where the Engine does not answer, they say whether notices reach you is unread.
+
+With no route for a kind, no one is told of it. An ask is told once on each channel at each
+step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
+database.
+
+In a state nobody watches (`unattended = true` in its `[states.<name>]`), a notice goes to its
+lead as ever, and a step to a person is cut instead of sent: its row stays, in the state `cut`,
+counted as its step, and goes if its ask is still open once the state is attended again. `tell`
+names the kinds a person is still sent then; it is empty by default, and `check` refuses a kind
+that is not info, ask or approval and a `tell` on a state that is not unattended.
+
+A question that reaches the lead then says how to decide it: `skein send <asker> "<answer>"
+--decides <ask> --apply`, with `--opinion <agent>` when another agent's view decided it. The
+answer goes to the asker as any note does, and the fleet's database keeps it as the question's
+decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
+it took, and a line in the ledger. `skein report` puts what was decided first, then the questions
+still cut or recorded with no answer, each with the `--decides` key that answers it.
+
+A question an agent asks a person with AskUserQuestion is not left waiting at the dialog. In an
+unattended state, a question from an agent `ask` names, or from one that reports to no one, is
+recorded instead: the agent is told to carry on with its own default, its lead gets the
+question with the line that decides it, the record keeps it, and a person gets it only where
+`tell` lists asks. An agent `ask` leaves out that has a lead is told to send its question up the
+ladder. `ask_mode = "block"` on the state, or in an agent's or a kind's file, lets a question
+from an agent `ask` names wait for a person instead; an agent's or kind's `ask_mode` wins over
+the state's, and `record` is the default. Where the question can't be recorded, it waits, so it
+is never lost. `skein report` adds the minutes sessions sat blocked on a person, per phase and
+config version, and a question still waiting is unread there, never 0 minutes.
+
+```
+# skein.toml
+[phase]                         # the file on acme/hq's default branch that names the live phase
+repo = "acme/hq"
+file = "phase.json"
+
+[states.night]
+unattended = true
+ask        = ["hub"]
+tell       = ["approval"]   # an approval still reaches a person at night
+ask_mode   = "record"       # the default: the hub's question is recorded and it goes on
+```
+
+## What the record keeps
+
+The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is
+kept `keep_days` days, 400 when unset; the facts of a run (sessions, starts, totals, decisions,
+messages, outcomes and the rest) and the ledger are never aged out. A fleet's database takes
+`keep_days` under `[record]` in its `skein.toml`, and otherwise `keep_days` under `[store]` in
+machine.toml:
+
+```
+# skein.toml
+[record]
+keep_days = 400
+
+# machine.toml
+[store]
+keep_days   = 400    # each fleet whose skein.toml sets none
+sweep_every = "24h"  # a duration of 1h or more
+
+[inbox]
+note_keep_days = 7   # a long note's file, after its delivery
+```
+
+`skein-engine` sweeps each owned fleet's database at its start and once every `sweep_every`: it
+deletes the detail older than `keep_days` of each session whose total Claude has written, and of
+none, keeps a row a kept decision or message points at, and writes one ledger line, `swept`, per
+table, with the cut-off, the count, the rows kept for a session with no total yet, and the setting
+and its file's version that set the rule. Then it checkpoints, so the file gives the space back. A
+long note's file goes `note_keep_days` after the last note naming it was taken. `check` refuses a
+`keep_days` or `note_keep_days` under 1 and a `sweep_every` under an hour, naming the key.
+
+`anchor` sends the head of this machine's [ledger chain](ledger-chain.md#anchors) somewhere
+skein cannot rewrite it:
+
+```
+# skein.toml
+[record]
+anchor = { to = "https://tsa.example.com/stamp", every = "1h" }
+```
+
+`to` is a time stamp service (RFC 3161) at an http or https address with no user, password or
+query, or the full path of a folder each receipt is written to once. `every` is an hour when
+unset. Unset, nothing is sent. The chain skein-engine keeps gets a line when the machine that
+orchestrates the fleet is first recorded or changes, and a restore's `gap` line, not for the
+actions in the local ledger file.
+
+## Permissions
+
+Eight keys are Claude's own and are written in its block, `[runtime.claude]`, at the top of
+`skein.toml`, `kinds/<kind>.toml` or `agents/<name>.toml`: `permission_mode`,
+`cross_session_inbound`, `remote_control`, `chrome`, `plugins`, `plugins_enabled`,
+`skills_enabled` and `claude_ai_skills`. Set anywhere else, they are refused at their line. A table runs to the next one, so the block goes after a file's other keys:
+
+```
+# kinds/builder.toml
+allow = ["Bash(make check)"]
+
+[runtime.claude]
+permission_mode = "acceptEdits"
+```
+
+`plugins_enabled = ["name@marketplace", ...]` is the plugins a session loads, an allow-list,
+the narrowest level that sets it winning. skein writes each named plugin on and every other
+plugin Claude knows off, in the session's settings: the ones installed in its config home, and
+the ones the home's settings and the worktree's `.claude` settings name. `[]` turns every one
+off, and unset leaves the home's own. Where those files can't be read, the start writes no
+plugin list and says so; a misspelling of the key is refused, since it guards what runs in a
+session.
+
+`skills_enabled = ["review", ...]` is the skills of the config home's `skills` folder a session
+lists, an allow-list as `plugins_enabled` is: skein writes each named skill `"on"` and every other
+one the folder holds `"off"` in Claude's `skillOverrides`, in the session's settings, which takes
+a skill out of what the session is told. A plugin's own skills are its plugin's, cut by
+`plugins_enabled`. `[]` turns every one off, and unset leaves the home's own. Where the folder
+can't be read, the start writes no skill list and says so.
+
+`skein hook floor <agent>` shows what a start puts in the agent's context before any work, part
+by part: skein's brief and skills, the plugins and the config home's skills, and Claude's own tool
+definitions and system prompt. Each is in tokens, estimated as its bytes over `[brief]
+chars_per_token` in `skein.toml` (4 unset), and each is read twice: before the roster's cuts and
+after them, as the agent starts. A part skein can't read, Claude's own two always among them, says
+unread, never 0, and the total says the start context is more than it counts. It names the keys
+that would cut what is on, and it only reads.
+
+`[brief] max_chars` in `skein.toml` caps skein's own brief: 9500 unset, today's cap, and from 2000
+to 9500 when set. Past the cap the instructions are cut, and each cut names the file a session
+reads for the rest. `skein hook floor` lists what the cap cut.
+
+`claude_ai_skills = false` keeps the skills the account syncs from claude.ai out of a session:
+skein writes Claude's own `syncClaudeAiSkills = false` in the session's settings, which blocks
+and hides them for that session alone and moves nothing. The narrowest level that sets it wins.
+Unset leaves Claude's own, and so does `true`, since Claude honours only false. A misspelling of
+the key is refused.
+
+An agent runs in the permission mode its files set (`permission_mode`), and the allow rules
+they set (`allow = [...]`) are what runs without asking. A command no rule allows is a
+permission prompt, and an unattended agent has nobody to answer it. `skein config show
+<agent>` prints the rules an agent gets, and the file and line each came from.
+
+In `bypassPermissions` nothing prompts and the allow rules have no effect. Deny rules and
+skein's own `PreToolUse` guards still hold, and `skein plan` and `skein doctor` name each
+agent that runs in the mode. Claude's
+[permission modes](https://code.claude.com/docs/en/permission-modes) page says to use it only
+in isolated environments.
+
+A plain deny is Claude's own glob, read over the whole command line from its start. A deny with a
+flag between wildcards, such as `Bash(git push * --no-verify*)`, also refuses a command that only
+quotes the flag, or that has the same flag in a command chained after it. `skein check` warns on
+each one and prints the `[rules]` table to put in its place: skein's gate matches a `[rules]` deny
+against each command's own words, so it catches the flag however it is spelled and nothing else.
+
+`skein doctor` also prints the roster's policy floor: Claude's managed settings file
+(`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
+agent of the roster runs in it) and the admin location it goes to. That file sets policy for
+every Claude session on the machine, so skein writes it only on a machine whose
+`machine.toml` says so:
+
+```
+# ~/.config/skein/machine.toml
+[floor]
+write = true    # skein setup --apply writes the managed file; missing or false writes nothing
+```
+
+Without the key `skein setup` says what it would write and where, and a person installs the
+file as admin. With it, `skein setup --apply` writes the file where you can already write its
+folder. Where you can't, setup writes nothing, names the path and leaves it to a person with
+admin rights. skein never asks for sudo and never changes a folder's rights.
+
+A lead whose team's run log lives in another repo writes it from its own worktree, and each
+of those commands needs a rule. For a lead in `acme/shop` whose team's log is in
+`acme/hq`:
+
+```
+# agents/shop-lead.toml: its team's run log is in acme/hq's main clone
+add_dirs = ["repos/acme/hq"]                 # relative to home: reading the log
+allow = [
+  "Bash(git -C ../../repos/acme/hq *)",      # pull, add, commit and push the log line
+  "Bash(head ../../repos/acme/hq/*)",
+  "Bash(git log @{u}..*)",                      # what is not pushed yet
+]
+```
+
+A rule matches the command's text, so `git -C /full/path` needs a rule of its own.
+
+**Sessions in different permission modes.** Claude holds a message between sessions in
+different mode classes (bypassing and prompting) until a person approves it. A team under a
+hub in the other class sets `cross_session_inbound = "accept"`, which skein writes into each
+agent's settings; `skein plan` and `skein doctor` warn while it is missing. See Claude's
+[cross-session messaging](https://code.claude.com/docs/en/cross-session-messaging#control-inbound-messages).
 
 ## `[sweep]`
 

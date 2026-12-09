@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - `skein status` and a start's resume rule have skein-engine read each agent's context, and its rise, from its transcripts, instead of reading them in the command. With skein-engine not answering, status says the contexts are unread and shows none, never 0, and `--json` has `"context": null`. An agent whose session's own transcript is not in its folders has no context read, though another transcript is there. skein-engine and skein of this version speak door number 3, and each refuses the other's older number.
-time: 2026-12-09T00:50:00Z

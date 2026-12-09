@@ -33,7 +33,7 @@ func Start(o StartOptions) int {
 		return code
 	}
 	if o.Branch != "" {
-		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087): check the branch out in its folder, then start it"))
+		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees: check the branch out in its folder, then start it"))
 	}
 	fl, code := startsFleet(o)
 	if fl == nil {
