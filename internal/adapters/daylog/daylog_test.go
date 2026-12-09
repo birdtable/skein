@@ -8,6 +8,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // #3527: the watch's log writer is a timberjack logger that starts a new
@@ -124,7 +126,7 @@ func TestDrainSendsWhatTheLogRefusesToTheFallback(t *testing.T) {
 // person's log_keep is not what is kept.
 func TestADayLogKeepsItsCountOfDaysAndTheOldestGoes(t *testing.T) {
 	t.Parallel()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	l := Logger(filepath.Join(dir, "engine.log"), 3)
 	t.Cleanup(func() { _ = l.Close() })
 	// timberjack tells days apart by the time in a file's name, so the
