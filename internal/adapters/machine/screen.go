@@ -1,6 +1,6 @@
 package machine
 
-// The screen as the OS says it, for the GUI guard (#3592): whether the
+// The screen as the OS says it, for the GUI guard: whether the
 // console session is locked and how long since a person typed or moved the
 // pointer, from ioreg, and the app in front, from lsappinfo, the two programs
 // this file runs (R8). A machine with neither, or output that does not read,

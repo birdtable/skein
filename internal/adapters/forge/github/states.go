@@ -1,6 +1,6 @@
 package github
 
-// Many tickets in one read, and an answer every process shares (#4013):
+// Many tickets in one read, and an answer every process shares:
 // each skein send is a process of its own, and a sweep read every held
 // note's ticket with a gh call of its own, so a send cost a call a note and
 // the shared API budget ran out. A sweep now asks once, by GraphQL with an

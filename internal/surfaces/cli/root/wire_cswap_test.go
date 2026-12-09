@@ -2,7 +2,7 @@ package root
 
 // The account guard asks cswap's files through the Accounts port, as the
 // binary does, which cmd/skein's wire_cswap.go wires and the tree run here
-// in-process does not (#2063): unwired, every start and every send's plan
+// in-process does not: unwired, every start and every send's plan
 // reads the account as unread and refuses before its dry run.
 
 import (

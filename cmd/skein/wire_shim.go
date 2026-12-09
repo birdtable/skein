@@ -1,6 +1,6 @@
 package main
 
-// The forge program's shim on an agent's PATH (#3586): a link named for the
+// The forge program's shim on an agent's PATH: a link named for the
 // forge's program that starts this binary, which counts the call and runs
 // the real program.
 

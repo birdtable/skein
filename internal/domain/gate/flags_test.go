@@ -3,7 +3,7 @@ package gate
 import "testing"
 
 // A rule's flag patterns hold on any command's words, not only git
-// commit's (#1811): a short flag is read in a cluster of short flags, a
+// commit's: a short flag is read in a cluster of short flags, a
 // long one with its =value, in git a flag is read only before -- (any
 // other program's dash words after -- are held, closed: R9), and a quoted
 // argument that is not an option word is never the flag.

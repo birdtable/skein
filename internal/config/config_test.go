@@ -157,7 +157,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 // An unknown key outside the security class is a warning with its file,
 // its line and the nearest name, and the tree loads past it: a settings
 // file's, a [runtime.<name>] block's, the roster's own and machine.toml's
-// (#1780). A file written for a newer skein still reads in this one.
+// . A file written for a newer skein still reads in this one.
 func TestAnUnknownKeyIsAWarningOutsideTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	base := map[string]string{"skein.toml": roster, "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"}
@@ -354,7 +354,7 @@ func TestConfigShowNamesTheRealLineOfAKey(t *testing.T) {
 // narrowest level that sets it winning: unset is nil, Claude's own, and
 // left out of the hash; [] is no plugin. An id that is not
 // name@marketplace is refused, and so is a misspelling of the key, which
-// is in the security class (#2635, G-528).
+// is in the security class.
 //
 // What it costs when this fails: a kind's list is widened by the project's,
 // an agent that never set it reads as changed after an upgrade, or a typo
@@ -423,7 +423,7 @@ func TestSkillsEnabled(t *testing.T) {
 // config show and the plan show it as a field, so a roster that turns the
 // synced skills off reads as a change the agent's next start applies. A
 // value that is not true or false is refused, and so is a misspelling of the
-// key, with the name it likely meant (#2656, G-528).
+// key, with the name it likely meant.
 //
 // What it costs when this fails: a kind's false is undone by the project's,
 // an agent that never set it reads as changed after an upgrade, plan says

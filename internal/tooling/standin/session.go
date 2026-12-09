@@ -18,7 +18,7 @@ import (
 // for agents --json, with the pid of a process of its own: a hold that runs
 // while the session's folder is there, in a session of its own as the real
 // host's server runs, so a run of skein that ends, and the process group it
-// leaves, take no session with them (A-14).
+// leaves, take no session with them.
 
 // begin starts the process of the session in folder dir, a hold of this
 // stand-in's, detached through go-proc as a host's server runs, and writes

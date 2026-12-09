@@ -1,4 +1,0 @@
-body: |-
-  - A start in a folder that is in no git repository, as every instance's own folder is, has that folder trusted in its Claude config home first, so the session no longer waits at Claude's trust dialog. The plan, `doctor` and `status` name such a folder as untrusted until it is.
-  - `trust_folders` in skein.toml, true when left out, says whether a start marks its folders trusted in Claude first. With `trust_folders = false` skein writes no trust, the plan says the dialog is yours, and a start goes ahead as it did before skein wrote any.
-time: 2026-12-09T00:08:00.000000+01:00

@@ -28,7 +28,7 @@ func stateFile(t *testing.T, rel string, ago time.Duration) string {
 	return p
 }
 
-// #3475: prune's dry run names what goes and what stays, and deletes
+// prune's dry run names what goes and what stays, and deletes
 // nothing (R1); --apply deletes a roster agent's scratch untouched for
 // [disk] scratch_days and the folder of an agent no roster names, and
 // keeps recent scratch.
@@ -55,7 +55,7 @@ func TestPruneDeletesOnlyOnApply(t *testing.T) {
 	}
 }
 
-// #3475: remove prunes the removed agent's folder in skein's state as an
+// remove prunes the removed agent's folder in skein's state as an
 // orphan's, its dry run saying so and deleting nothing.
 func TestRemovePrunesTheAgentsStateFolder(t *testing.T) {
 	roster, _ := grow(t, &fakeLife{})
@@ -76,7 +76,7 @@ func TestRemovePrunesTheAgentsStateFolder(t *testing.T) {
 	}
 }
 
-// #3475: a clean stop prunes its agent's scratch untouched for [disk]
+// a clean stop prunes its agent's scratch untouched for [disk]
 // scratch_days and keeps the rest; a stop whose session ended before it
 // stood down prunes nothing.
 func TestACleanStopPrunesItsOldScratch(t *testing.T) {

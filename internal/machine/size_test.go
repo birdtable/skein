@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// A-18. A size reads in units of 1024 however its unit is spelled, as skein
+// A size reads in units of 1024 however its unit is spelled, as skein
 // has always read it: 64G, 64GB, 64GiB and 64g are the one byte count, a
 // space before the unit is taken, and a bare number is bytes. A size that
 // is no size is refused, naming it.

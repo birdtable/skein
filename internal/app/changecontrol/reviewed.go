@@ -2,12 +2,11 @@
 // someone other than its author approved.
 //
 // Reviewed joins a configuration version's pull request to the forge's
-// reviews of it (spec.Forge's Reviews, #1946) and says, agent by agent,
+// reviews of it (spec.Forge's Reviews) and says, agent by agent,
 // whether it was reviewed: a finding, never a refusal. The versions are handed in, each with its
 // pull request and that request's author, as is the reader: nothing here
 // reads a commit or names the forge's program. Which pull request a version
-// came by is read where the versions are made, not here (#1983 says what
-// remains to link them).
+// came by is read where the versions are made, not here.
 package changecontrol
 
 import (

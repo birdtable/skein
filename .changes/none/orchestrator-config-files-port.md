@@ -1,1 +1,0 @@
-The roster's reader and the config tree read their files and machine.toml through spec.ConfigFiles, which the machine file's package fills and each binary wires, so the Orchestrator's packages import none of the Host's code. A person running skein sees nothing new.

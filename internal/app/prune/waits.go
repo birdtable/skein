@@ -5,7 +5,7 @@ import "time"
 // waited keeps in w the agents queued on the disk floor this round, each at
 // the round it was first seen queued there, now for one new to it, forgets
 // the rest, and returns w and when the latest of them began to wait: zero
-// where none waits (#4697). It is what keeps one wait from asking for a
+// where none waits. It is what keeps one wait from asking for a
 // prune every round.
 func waited(w map[string]time.Time, queued []string, now time.Time) (map[string]time.Time, time.Time) {
 	if w == nil {

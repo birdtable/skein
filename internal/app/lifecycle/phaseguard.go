@@ -13,7 +13,7 @@ import (
 // PhaseGuard is R4's phase check for f, none where f names no phase. A guard
 // fetches and never takes a stale read. Where releases holds (plan and up),
 // the first read goes to the source, past the cache a watch's round wrote,
-// and read notes it, so the reads after take what that one cached (#3473).
+// and read notes it, so the reads after take what that one cached.
 func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, releases, read *bool, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) guard.Phase {
 	var ph guard.Phase
 	if f.Phase == nil {

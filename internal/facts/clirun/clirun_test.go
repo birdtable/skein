@@ -3,10 +3,14 @@ package clirun
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // engine takes events while up, one row to an id.
@@ -33,7 +37,7 @@ func (e *engine) PutMachineEvents(_ context.Context, events []spec.SpoolEvent) e
 
 func begin(t *testing.T, e *engine, argv []string) spec.RunRecord {
 	t.Helper()
-	rec, err := records{e}.Begin(argv)
+	rec, err := records{to: e}.Begin(argv)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,5 +113,70 @@ func TestRowsNotTakenAreSentAgainAtTheEnd(t *testing.T) {
 	rec.Change("park builder-2")
 	if err := rec.Finish(0, "done", "parked"); err == nil || down.calls != 2 {
 		t.Errorf("with no engine, Finish gave %v after %d calls", err, down.calls)
+	}
+}
+
+// A run whose Engine is gone by its end, as `engine stop`'s is, is kept in the
+// state folder and sent by the next run that finds the Engine up, whole: the
+// stop records whole, and says nothing of a record that was not.
+//
+// What it costs when this fails: a clean `engine stop` warns that it was not
+// recorded whole, or its end is in no record.
+func TestARunTheEngineWentDownOnIsKeptAndSentByTheNext(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	e := &engine{up: true, ids: map[string]bool{}}
+	stop, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "stop", "--apply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	stop.Change("stop the Engine")
+	e.up = false // the Engine ends as it stops
+	if err := stop.Finish(0, "done", "the Engine is stopped"); err != nil {
+		t.Fatalf("a clean stop's record: %v", err)
+	}
+	if len(e.rows) != 2 {
+		t.Fatalf("%d rows while the Engine was up, want the start and the change", len(e.rows))
+	}
+	e.up = true
+	next, err := records{to: e, state: state}.Begin([]string{"skein", "engine", "start", "--apply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := next.Finish(0, "done", "started"); err != nil {
+		t.Fatal(err)
+	}
+	var kinds []string
+	for _, ev := range e.rows {
+		kinds = append(kinds, ev.Kind)
+	}
+	if got := strings.Join(kinds, " "); got != Started+" "+Changed+" "+Started+" "+Ended+" "+Ended {
+		t.Fatalf("kinds %s", got)
+	}
+	if left, _ := os.ReadDir(filepath.Join(state, keptFolder)); len(left) != 0 {
+		t.Errorf("%d records still kept after they were sent", len(left))
+	}
+}
+
+// A run that is not the Engine's stop, with no Engine at its end, keeps its
+// record the same way and says so: the record is behind, and the next run
+// with the Engine up sends it.
+//
+// What it costs when this fails: a status that is behind says nothing why, or
+// a record that was kept is lost.
+func TestARunWithNoEngineKeepsItsRecordAndSaysSo(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	e := &engine{ids: map[string]bool{}}
+	rec, err := records{to: e, state: state}.Begin([]string{"skein", "park", "builder-2", "--apply"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = rec.Finish(0, "done", "parked")
+	if err == nil || !strings.Contains(err.Error(), "kept") || !errors.Is(err, spec.ErrEngineDown) {
+		t.Fatalf("Finish gave %v, want the kept record and the Engine that is down", err)
+	}
+	if kept, _ := os.ReadDir(filepath.Join(state, keptFolder)); len(kept) != 1 {
+		t.Errorf("%d records kept, want 1", len(kept))
 	}
 }

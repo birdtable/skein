@@ -3,7 +3,7 @@ package repo
 // skein takes every lock through go-files' lock, so no Go file calls
 // flock by hand. It was a ratchet, testdata/flock-baseline, until the last
 // sites, the heavy-job slots' ticket queue, moved to go-files' lock
-// (#3546): now no site is left, and none may come back.
+//: now no site is left, and none may come back.
 
 import (
 	"fmt"

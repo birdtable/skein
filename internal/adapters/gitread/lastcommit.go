@@ -1,6 +1,6 @@
 package gitread
 
-// The last commit to a set of paths (#1983): a configuration version names
+// The last commit to a set of paths: a configuration version names
 // the commit its roster's files came from, so a reviewed-change check can
 // ask the forge who approved it. Read at the repository's HEAD, which is
 // what is on disk, and never the default branch's: a local commit a person

@@ -8,7 +8,7 @@ import (
 )
 
 // A fleet's own slot wrapper takes the slot itself, with its own priority,
-// so a command it leads needs no skein job around it (#3483): a rule is
+// so a command it leads needs no skein job around it: a rule is
 // anchored at the program, and never reaches the tier the wrapper carries.
 //
 // What it costs when this fails: the hook refuses the wrapper, and its

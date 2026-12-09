@@ -17,7 +17,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// A-14 (#3528): a planted binary that starts a child and hangs is ended at
+// A planted binary that starts a child and hangs is ended at
 // its run's deadline, and leaves no process: the child is ended with it, and
 // the error names the time it was given.
 //
@@ -81,7 +81,7 @@ func TestAHungBinaryIsEndedAtItsDeadlineAndLeavesNoProcess(t *testing.T) {
 	}
 }
 
-// A-14 (#3528): a run keeps the binary's two streams apart and its exit code,
+// A run keeps the binary's two streams apart and its exit code,
 // and one that leaves a process running when it exits says so, the process
 // ended with it.
 //
@@ -98,7 +98,7 @@ func TestARunKeepsItsStreamsItsCodeAndNamesWhatItLeft(t *testing.T) {
 	}
 }
 
-// #3609: a program written by isolate.WriteProgram runs at once, however many
+// A program written by isolate.WriteProgram runs at once, however many
 // processes the test binary is starting beside it. ETXTBSY is Linux's, so
 // on macOS this passes either way; e2e runs it on the Linux box.
 //

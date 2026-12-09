@@ -28,7 +28,7 @@ type Deps struct {
 	Clone func(ctx context.Context, c workspace.Clone) error
 	// Include copies an include action's files, and says which.
 	Include func(ctx context.Context, in workspace.Include) ([]string, error)
-	// Arm arms an arm action's main clone with its hooks (#3482).
+	// Arm arms an arm action's main clone with its hooks.
 	Arm func(ctx context.Context, a workspace.Arm) error
 	// Spec is the start's spec for a, its files written: the settings and
 	// MCP files, the plugin, the config home (internal/cli/cmd's).
@@ -67,8 +67,7 @@ type Deps struct {
 	Woke func(a Agent) error
 	// Running is who runs agent name now, read through rt again as its start
 	// launches, since a start can wait minutes behind the fleet's turn or its
-	// parent, and its session can come back by another way meanwhile (#3594,
-	// #3595): the live processes that hold session (the id the start
+	// parent, and its session can come back by another way meanwhile: the live processes that hold session (the id the start
 	// resumes, or the agent's last) or carry its name in dir, whoever started
 	// them, said as "pid 41 (started 14:05Z)". "" is none. An error is a
 	// reading that failed, and the launch is refused (R4, R9). nil checks
@@ -79,7 +78,7 @@ type Deps struct {
 	// it is already so. nil calls carry.
 	Host func(ctx context.Context, a spec.HostAction, carry func(context.Context) (string, error)) (string, error)
 	// Hooks, when set, tells a launched start's lead of each hook of its
-	// repo that cannot run for want of a program, once (#1792). nil tells
+	// repo that cannot run for want of a program, once. nil tells
 	// nobody.
 	Hooks func(ctx context.Context, s spec.HookStart) error
 }
@@ -93,7 +92,7 @@ func (d Deps) carried(ctx context.Context, project, do string, act Action, carry
 	return d.Host(ctx, spec.HostAction{Project: project, Agent: act.Agent, Do: do, Reason: act.Reason}, carry)
 }
 
-// A runningError is a launch not made because a already runs (#3594, #3595).
+// A runningError is a launch not made because a already runs.
 type runningError struct{ agent, held string }
 
 func (e *runningError) Error() string {
@@ -534,7 +533,7 @@ func (d Deps) trust(ctx context.Context, act Action, dir string) (string, error)
 // trustAdded gives each directory skein hands the runtime as an added one
 // (the roster's add_dirs and the agent's scratch, never one an agent names)
 // its trust in act's home before a start there, where the runtime can and
-// trust_folders is not off, so a fresh start asks nothing about them (#3476). It says which keys it trusted.
+// trust_folders is not off, so a fresh start asks nothing about them. It says which keys it trusted.
 func (d Deps) trustAdded(ctx context.Context, act Action, dirs []string) ([]string, error) {
 	t, ok := d.Runtime.(spec.AddedTruster)
 	if !ok || act.Home == "" || d.NoTrust {
@@ -579,7 +578,7 @@ func (d Deps) accept(ctx context.Context, act Action, mode string) (recorded, no
 // agent's lead of a runtime dialog the start launched into (act.Dialog). A
 // dispatch's lead is told nothing: the start's own line in the run log says
 // the agent was woken for its held note, and a note that asks for nothing is
-// not sent (#3602; it was #128's quiet note).
+// not sent.
 func (d Deps) afterStart(project string, a Agent, act Action) {
 	if (a.Asleep || a.Parked) && d.Woke != nil {
 		if err := d.Woke(a); err != nil {

@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// #4013. Through the binary with a fake gh that counts its calls: a send to
+// Through the binary with a fake gh that counts its calls: a send to
 // an on-demand builder holding ten notes, each about a ticket of its own,
 // reads every ticket in one call, and a second send within five minutes, a
 // process of its own, reads none, from the answer the first left in skein's

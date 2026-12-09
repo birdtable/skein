@@ -32,7 +32,7 @@ type armWords struct{ FolderWords }
 
 func (armWords) ArmLine(a workspace.Arm) string { return a.Repo }
 
-// #4694: a round with no start reads each roster repo's main clone at the
+// A round with no start reads each roster repo's main clone at the
 // first of its agents the plan names, and arms it again where hatch reads
 // it unarmed, as a bump of the pinned hatch on origin's default branch
 // leaves it; an armed clone, or a repo whose rearm is false, gets no step,

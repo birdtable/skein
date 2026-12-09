@@ -36,7 +36,7 @@ func TestAFactsHoldingAnyOneFactIsNotEmpty(t *testing.T) {
 	}
 }
 
-// TestMachineRequired is #2408's gate: every kind of fact names the machine
+// TestMachineRequired is the gate: every kind of fact names the machine
 // that observed it, and one that names none, or only spaces, fails Validate
 // naming its slice, while the same fact with a machine passes. The table is
 // every slice of Facts, read from the type, so a kind added later is held

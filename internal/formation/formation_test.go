@@ -59,7 +59,7 @@ worktree = "builder"
 
 // An unknown key is refused in the security class, where a typo read as
 // the default leaves a guard off, and anywhere else is a warning with its
-// line and the key it likely meant, the file read past it (#1780).
+// line and the key it likely meant, the file read past it.
 func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	warned := map[string]string{
@@ -302,7 +302,7 @@ func TestAMissingRosterSaysWhatIsMissing(t *testing.T) {
 }
 
 // A roster that sets no held_note_ttl holds a note for 12h, one that sets it
-// holds it that long, and "never" holds it for good (B-631).
+// holds it that long, and "never" holds it for good.
 func TestHeldNoteTTLDefaultsToTwelveHours(t *testing.T) {
 	for _, c := range []struct {
 		ttl   string

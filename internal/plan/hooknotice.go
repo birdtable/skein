@@ -12,7 +12,7 @@ import (
 const hookBudget = 5 * time.Second
 
 // tellHooks has d.Hooks tell a's lead, once, of each hook of the repo in dir
-// that cannot run for want of a program on a's PATH (#1792), once its session
+// that cannot run for want of a program on a's PATH, once its session
 // launched. It never undoes the start: what it could not read or send comes
 // back to be logged. With no Hooks it tells nobody.
 func (d Deps) tellHooks(ctx context.Context, project string, a Agent, dir string) error {

@@ -1,6 +1,6 @@
 package proc
 
-// A session record's start text (#3544): what a record writes as a process's
+// A session record's start text: what a record writes as a process's
 // start, so a binding and a record name one process and a pid given again is
 // not read as the first. On macOS it is ps's lstart in UTC, to the second; on
 // Linux the start in clock ticks from boot, /proc's stat field 22. go-proc

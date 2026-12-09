@@ -215,7 +215,7 @@ func keeps(d paths.Dirs, before, after *config.Tree, members []formation.Agent) 
 		changes := config.Diff(old, now)
 		if len(changes) == 0 {
 			if member {
-				dir, _ := before.Formation.AgentDir(d, a) //nolint:errcheck // no folder is no folder to name, as on main (#3455: the line only takes the run's Dirs)
+				dir, _ := before.Formation.AgentDir(d, a) //nolint:errcheck // no folder is no folder to name, as on main (the line only takes the run's Dirs)
 				con.Info("%s keeps its name, its worktree %s and %s: config %s unchanged, so nothing restarts",
 					a.Name, ui.Name(dir), sessionLine(d, before.Formation, a.Name), now.Hash)
 			}
@@ -251,7 +251,7 @@ func worst(changes []config.Change) string {
 }
 
 // A restarter restarts the agents a roster move moved, over the folders its
-// command read at its start (#3455).
+// command read at its start.
 type restarter struct{ dirs paths.Dirs }
 
 // restart stands down and starts again each running agent of moves, after

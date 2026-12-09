@@ -15,7 +15,7 @@ import (
 //     digest) each take one class. A key with no class, or a setter used on a key of another
 //     class, makes Spans fail rather than send.
 //
-// A metric's key is classed here beside the spans' (#2599).
+// A metric's key is classed here beside the spans'.
 
 // A Class is what an attribute's value is, and so whether it may leave.
 type Class string
@@ -92,7 +92,7 @@ func classes() map[string]Class {
 		"skein.prompt.digest":            ClassDigest,
 		"skein.prompt.size":              ClassNumber,
 		"service.name":                   ClassIdent,
-		// The metrics (#2599): a metric's name is classed by the value its points carry.
+		// The metrics: a metric's name is classed by the value its points carry.
 		metricTokenUsage:    ClassNumber,
 		metricDuration:      ClassNumber,
 		metricCost:          ClassNumber,

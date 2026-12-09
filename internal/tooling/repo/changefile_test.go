@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// changeFileOwed says whether a change carrying paths owes a change file (#3457): it changes
+// changeFileOwed says whether a change carrying paths owes a change file: it changes
 // the program skein ships, a .go file that is not a test and not under internal/tooling, and
 // adds no change file under .changes/unreleased, no batched version, and no .changes/none
 // marker, the file that says, with a line of reason, that the change needs none.

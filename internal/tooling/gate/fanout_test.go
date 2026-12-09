@@ -71,7 +71,7 @@ func without(t *testing.T, task string) func(string) string {
 	}
 }
 
-// Test (#3450, carried from main's repo test of the same name; 25q's Mac proof): a
+// Test (carried from main's repo test of the same name; 25q's Mac proof): a
 // fan-out whose members share a dependency runs it once. proof-mac-run's fan-out
 // started build four times at once, for page-tests, smoke, the journeys and
 // itself, four builds into one ./skein, and all four went red while build alone
@@ -101,7 +101,7 @@ func TestTheFanOutInstallsTheDependenciesOnce(t *testing.T) {
 	}
 }
 
-// Test (#3450, carried from main's repo test of the same name): the members that need
+// Test (carried from main's repo test of the same name): the members that need
 // the page's packages, fanned out from an empty node_modules ten times, never print
 // ENOTEMPTY and install once each time. One run that passed proved the fix only once.
 // The control is three runs with run: once off web-install, which must race, so a pass
@@ -146,7 +146,7 @@ func widest(t *testing.T, edit func(string) string) (int, string) {
 	return most, out
 }
 
-// Test (#3450, carried from main's repo test of the same name; the hub's ruling of 08:16Z,
+// Test (carried from main's repo test of the same name; the hub's ruling of 08:16Z,
 // 4 Dec): every tier runs in a child go-task capped at SKEIN_GATES tasks at once (6 when
 // unset, main's fixed width), so a loaded box is not handed a dozen members at once. The
 // control takes the cap off the child, and the four members run wider than two.

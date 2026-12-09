@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
-// #3482: [repos."owner/name"] hooks names how a repo's hooks are switched
+// [repos."owner/name"] hooks names how a repo's hooks are switched
 // on in the clones skein makes: a folder skein arms, a hook manager it only
 // reads, or none. Unset is "", which looks for hooks/ or .githooks/. A
 // folder that climbs out of the repo, a repo that is not owner/name, fails

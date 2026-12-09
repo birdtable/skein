@@ -38,7 +38,7 @@ func (f *fakeCLI) Run(_ context.Context, args []string) (int, error) {
 // TestAnAgentsCallIsCountedThenRun: an agent's call is a forge.call line
 // in its project's spool, naming the agent and the API, and then the real
 // program runs with the agent's arguments and its exit status is the
-// shim's; a person's call runs and is not counted (#3586).
+// shim's; a person's call runs and is not counted.
 //
 // What it costs when this fails: the meter misses the calls it is for, or
 // changes what the agent's gh answered.
@@ -73,7 +73,7 @@ func TestAnAgentsCallIsCountedThenRun(t *testing.T) {
 
 // TestTheShimFailsOpen is R9's gate for the shim: a call whose line skein
 // cannot write still runs, with the program's exit status, and the shim
-// says on stderr what it did not count (#3586).
+// says on stderr what it did not count.
 //
 // What it costs when this fails: every gh call of every agent stops while
 // skein's state folder is unwell, and the whole fleet with it.
@@ -97,7 +97,7 @@ func TestTheShimFailsOpen(t *testing.T) {
 // TestAWatchIsRefusedForEveryCaller is Ask 4's gate: a call that watches is
 // refused and not run whoever makes it, since the shim is on no PATH but a
 // session's skein started, a lent seat's among them; an agent's refusal is
-// a guard.decision line in its project's spool, naming the guard (#3586).
+// a guard.decision line in its project's spool, naming the guard.
 //
 // What it costs when this fails: one watch spends the quota every fleet on
 // the machine shares, as one did on 29 Nov.
@@ -126,7 +126,7 @@ func TestAWatchIsRefusedForEveryCaller(t *testing.T) {
 
 // TestAnUnreadShareRunsTheCall is R9 for the bound: a share whose count
 // cannot be read, the events unread, runs the call and says the share was
-// not checked; only a watch is refused without a count (#3586).
+// not checked; only a watch is refused without a count.
 //
 // What it costs when this fails: a sick record stops every agent's gh.
 func TestAnUnreadShareRunsTheCall(t *testing.T) {
@@ -153,7 +153,7 @@ func (m machineToml) ForgeCache() time.Duration { return time.Minute }
 
 // TestAnUnreadMachineTomlRunsTheCallUnchecked is R9 for the rule: a
 // machine.toml that cannot be read is no share, so a call goes ahead with
-// the default cache and the shim says the share was not checked (#3586).
+// the default cache and the shim says the share was not checked.
 //
 // What it costs when this fails: a typo in machine.toml stops every agent's
 // gh, or lets it past the share unseen.

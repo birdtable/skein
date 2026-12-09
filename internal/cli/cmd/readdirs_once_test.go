@@ -18,7 +18,7 @@ import (
 
 // A command reads no folders of its own: plan and status take the Dirs the
 // run read once at its start, where the command tree hands them in, and
-// read every agent with them; config show and diff take them the same way (#3455).
+// read every agent with them; config show and diff take them the same way.
 //
 // What it costs when this fails: a command reads its environment again
 // below its start, and two parts of one run can name different state
@@ -49,7 +49,7 @@ func TestACommandReadsNoFoldersOfItsOwn(t *testing.T) { //nolint:paralleltest //
 }
 
 // Where skein's folders can't be read, the run's one read refuses as
-// unread, naming them, in one read, and the command is never run (#3455).
+// unread, naming them, in one read, and the command is never run.
 //
 // What it costs when this fails: a run with no home goes on and writes
 // where nobody looks.
@@ -69,7 +69,7 @@ func TestUnreadFoldersRefuseTheRun(t *testing.T) { //nolint:paralleltest // seri
 
 // status reads the ledger under the folders its start read, not under the
 // state folder the environment names: an agent the ledger there says was
-// started and never closed reads stopped unexpectedly (#3455).
+// started and never closed reads stopped unexpectedly.
 //
 // What it costs when this fails: status, doctor and the view read the
 // ledger of another state folder than the one the run began with, and an
@@ -115,7 +115,7 @@ func (a *askedInbox) Waiting(state, _, _ string) ([]spec.InboxNote, error) {
 }
 
 // Status reads each agent's held notes through the inbox under the folders
-// it read at its start, never under the environment's (#3455).
+// it read at its start, never under the environment's.
 //
 // What it costs when this fails: status counts the notes of another state
 // folder than the one the run began with, and names an agent with a note
@@ -143,7 +143,7 @@ func TestStatusAsksTheInboxUnderItsFolders(t *testing.T) { //nolint:paralleltest
 }
 
 // Send posts its note to the agent's inbox under the folders it read at its
-// start, never under the environment's (#3455).
+// start, never under the environment's.
 //
 // What it costs when this fails: a note goes to an inbox under another
 // state folder than the one the agent's hook watches, and waits there
@@ -178,7 +178,7 @@ func TestSendPostsUnderItsFolders(t *testing.T) { //nolint:paralleltest // seria
 }
 
 // A command hands its launchers the state folder it read at its start, where
-// they keep their records, never the environment's (#3455).
+// they keep their records, never the environment's.
 //
 // What it costs when this fails: a launcher keeps a workspace's record under
 // another state folder than the run's, and the next run neither finds nor
@@ -207,7 +207,7 @@ func TestTheLaunchersKeepTheirRecordsUnderTheCommandsFolders(t *testing.T) { //n
 }
 
 // Status reads each agent's binding under the folders it read at its start,
-// never under the environment's (#3455): a binding there that will not read
+// never under the environment's: a binding there that will not read
 // is named as unread.
 //
 // What it costs when this fails: status matches an agent's session by a

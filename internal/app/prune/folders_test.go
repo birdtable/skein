@@ -43,7 +43,7 @@ func made(t *testing.T, root string, rel ...string) {
 // an instance of a declared kind's among them. An agent's folder the roster
 // does not name is an orphan, and so is a home folder of agents no project
 // skein knows owns, each with why; the machine scope's folder is skein's own
-// and no project's (G-526, #2504).
+// and no project's.
 //
 // What it costs when this fails: a folder is cleaned up as nobody's while a
 // roster still names it, or an orphan is kept forever, because nothing said

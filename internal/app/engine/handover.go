@@ -19,7 +19,7 @@ import (
 // closed, saying how to go on.
 func DownRefusal(err error) string {
 	if errors.Is(err, spec.ErrEngineDown) {
-		return "the Engine is down: nothing taken off; start it and run " + names.Expand("{down}") + " again"
+		return "the Engine is down: nothing taken off; run " + reasons.StartEngine() + ", then " + names.Expand(names.Tool+" {down}") + " again"
 	}
 	return fmt.Sprintf("could not read the Engine's list: %v", err)
 }

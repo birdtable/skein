@@ -120,26 +120,41 @@ func recorded(record string) (string, error) {
 }
 
 // Await waits, until by, for the engine to record its socket and for the
-// socket to take a call, then asks Up.
+// socket to take a call, then asks Up. The record is read again at each
+// try, so an engine started in another folder than the one recorded, as a
+// login unit is from an environment (TMPDIR) the command's shell need not
+// share, is found once it records its own socket, where the record a
+// stopped engine left behind names a socket nothing listens on.
 func (c Client) Await(ctx context.Context, by time.Time) error {
-	addr, err := c.where()
-	for errors.Is(err, spec.ErrEngineDown) && time.Now().Before(by) {
+	for {
+		addr, err := c.where()
+		if err == nil {
+			conn, derr := c.dial.Until(ctx, addr, earliest(by, time.Now().Add(poll)))
+			if derr == nil {
+				_ = conn.Close() //nolint:errcheck // a probe's connection: nothing was sent on it
+				return c.Up(ctx)
+			}
+			if err = dialErr(addr, derr); !errors.Is(derr, ErrNotRunning) {
+				return err
+			}
+		}
+		if !errors.Is(err, spec.ErrEngineDown) || !time.Now().Before(by) {
+			return err
+		}
 		select {
 		case <-ctx.Done():
 			return ctx.Err()
 		case <-time.After(poll):
 		}
-		addr, err = c.where()
 	}
-	if err != nil {
-		return err
+}
+
+// earliest is the earlier of a and b.
+func earliest(a, b time.Time) time.Time {
+	if b.Before(a) {
+		return b
 	}
-	conn, err := c.dial.Until(ctx, addr, by)
-	if err != nil {
-		return dialErr(addr, err)
-	}
-	_ = conn.Close() //nolint:errcheck // a probe's connection: nothing was sent on it
-	return c.Up(ctx)
+	return a
 }
 
 // Up asks the engine "are you up": nil when it answers with the contract

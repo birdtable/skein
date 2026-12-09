@@ -97,7 +97,7 @@ func TestForgetDropsOneProjectAndNothingElse(t *testing.T) {
 	}
 }
 
-// The machine scope's name is no project's (#1370): registering a project called _machine is
+// The machine scope's name is no project's: registering a project called _machine is
 // refused, saying the folder is the machine scope's spool, and nothing is written; an ordinary
 // name in the same state folder registers.
 //

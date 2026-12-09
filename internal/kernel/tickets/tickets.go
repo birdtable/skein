@@ -44,7 +44,7 @@ func (noTickets) State(context.Context, string) (string, error) {
 	return "", errors.New("no ticket reader is set up")
 }
 
-// A Many reads many tickets in one call to the forge (#4013): a reader
+// A Many reads many tickets in one call to the forge: a reader
 // that fills it is asked once for every ticket a sweep needs, not once a
 // ticket. A ticket missing from the answer is unread, never open (R5).
 type Many interface {

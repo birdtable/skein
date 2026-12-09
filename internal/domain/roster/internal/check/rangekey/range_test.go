@@ -6,7 +6,7 @@ import (
 )
 
 // A roster asking for a newer skein is refused, naming the range and the running version; one
-// the running skein is inside passes (#1749).
+// the running skein is inside passes.
 func TestARangeThatExcludesTheRunningSkeinIsRefused(t *testing.T) {
 	t.Parallel()
 	f := Check(">=9.0", "v0.14.2")

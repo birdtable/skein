@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// #1832: two [[hook]] blocks are read with all eight keys and their lines,
+// Two [[hook]] blocks are read with all eight keys and their lines,
 // at project, kind and agent level, each file as its level shows it; a hook
 // that leaves mode out is closed, and nothing is a finding.
 //
@@ -55,7 +55,7 @@ func TestHooks(t *testing.T) {
 	}
 }
 
-// #1832: a ninth key, and a value of the wrong shape, are findings at their
+// A ninth key, and a value of the wrong shape, are findings at their
 // lines, and the hook is read without them; a hook with no name, on or run,
 // or one whose name an earlier hook took, is a finding and is not read; a
 // roster with no hooks reads none; a file TOML cannot parse is an error
@@ -121,7 +121,7 @@ mode = "loud"
 	}
 }
 
-// #1832: whatever bytes a roster holds, Hooks returns hooks, findings or an
+// Whatever bytes a roster holds, Hooks returns hooks, findings or an
 // error and never panics, and every hook it returns can run: a name, an
 // event and a program. The seeds run in every go test; go test -fuzz
 // FuzzHooks looks further, as skein.toml's other readers are fuzzed.

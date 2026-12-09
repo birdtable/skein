@@ -42,7 +42,7 @@ type Lifecycle interface {
 
 // A Target is one roster agent, where it works and the session it last had.
 type Target struct {
-	// Dirs is skein's folders, read once at the command's start (#3455).
+	// Dirs is skein's folders, read once at the command's start.
 	Dirs      paths.Dirs
 	Formation *formation.Formation
 	Agent     formation.Agent
@@ -217,7 +217,7 @@ func unsaved(ctx context.Context, dir string) ([]string, string) {
 // binding's session.
 func target(ctx context.Context, d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
 	t := Target{Dirs: d, Formation: f, Agent: a}
-	t.Dir, _ = f.AgentDir(d, a) //nolint:errcheck // no folder is the target's empty Dir, as on main (#3455: the line only takes the run's Dirs)
+	t.Dir, _ = f.AgentDir(d, a) //nolint:errcheck // no folder is the target's empty Dir, as on main (the line only takes the run's Dirs)
 	if b, err := bound.Read(ctx, d, f.Project, a.Name); err == nil {
 		t.Session = b.SessionID
 	}

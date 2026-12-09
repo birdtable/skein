@@ -3,7 +3,7 @@ package buildname
 import "testing"
 
 // What Go recorded, with no stamp, is named as skein named it before go-run
-// read it (#3448): a release tag as it is, anything else below every release
+// read it: a release tag as it is, anything else below every release
 // with its short commit and -dirty, and no commit at all v0.0.0-dev, never
 // go-run's "(devel)".
 //

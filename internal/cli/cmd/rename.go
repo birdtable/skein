@@ -115,7 +115,7 @@ func Rename(o RenameOptions) int {
 		}
 	}
 	for _, m := range files {
-		if err := os.Rename(m[0], m[1]); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept, #3472)
+		if err := os.Rename(m[0], m[1]); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept)
 			return ui.Die("could not move %s: %v (the worktree is already at %s)", ui.Name(m[0]), err, ui.Name(newDir))
 		}
 	}
@@ -155,7 +155,7 @@ func renamePlanFor(t *config.Tree, a formation.Agent, newName string, tg Target)
 		}
 		rp.files = append(rp.files, [2]string{from, to})
 	}
-	oldState, _ := t.Dirs().Agent(f.Project, a.Name) //nolint:errcheck // no folder's path is no folder to move, as on main (#3455: the line only takes the run's Dirs)
+	oldState, _ := t.Dirs().Agent(f.Project, a.Name) //nolint:errcheck // no folder's path is no folder to move, as on main (the line only takes the run's Dirs)
 	newState, err := t.Dirs().Agent(f.Project, newName)
 	if err != nil {
 		return rp, ending.As(ending.Usage, ui.Die("%v", err))
@@ -169,7 +169,7 @@ func renamePlanFor(t *config.Tree, a formation.Agent, newName string, tg Target)
 	if a.Dir == "" {
 		na := a
 		na.Name = newName
-		rp.newDir, _ = f.AgentDir(t.Dirs(), na) //nolint:errcheck // no folder is the rename's empty newDir, as on main (#3455: the line only takes the run's Dirs)
+		rp.newDir, _ = f.AgentDir(t.Dirs(), na) //nolint:errcheck // no folder is the rename's empty newDir, as on main (the line only takes the run's Dirs)
 	}
 	rp.moveTree = rp.newDir != "" && pathExists(rp.oldDir)
 	if rp.moveTree && pathExists(rp.newDir) {

@@ -40,7 +40,7 @@ func ticks(step time.Duration) func() time.Time {
 	return func() time.Time { at = at.Add(step); return at }
 }
 
-// #1841: for a builder on tool.before, the open hook that times out writes
+// For a builder on tool.before, the open hook that times out writes
 // an unread line and the call goes on, the closed hook that denies stops the
 // call with its reason, and the hook after it never runs; the standdown
 // hook, on another event, and a hook whose scope leaves the agent out, are
@@ -94,7 +94,7 @@ func (h holdOne) Run(ctx context.Context, hk hookrunner.Hook, e spec.Event) hook
 	return held.Run(ctx, hk, e)
 }
 
-// #1841: a team hook's run, from its [[hook]] in the roster to its spool
+// A team hook's run, from its [[hook]] in the roster to its spool
 // line, carries the edge's cost beside its verdict: the bytes it puts
 // before the agent and the wall time of the run.
 //

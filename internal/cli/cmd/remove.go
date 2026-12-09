@@ -4,8 +4,8 @@ package cmd
 // and a team left with fewer than two agents back to solo, since a team of
 // one is no team. A dry run until --apply (R1). The workspace a launcher made
 // for it is archived, its folder in skein's state is pruned as
-// an orphan's, unless it holds unsaved work (#3475), and the worktree skein
-// added for it is removed once it stood down clean and pushed (G-612, R3);
+// an orphan's, unless it holds unsaved work, and the worktree skein
+// added for it is removed once it stood down clean and pushed (R3);
 // any other folder, and its agents/<name>.*, stay, and are named.
 
 import (

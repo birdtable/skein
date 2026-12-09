@@ -109,7 +109,7 @@ func TestStartRefusesWhatItCannotDoWithTheCodeThatSaysSo(t *testing.T) {
 		code int
 		out  []string
 	}{
-		{"--branch is not built", []string{"start", "builder", "--branch", "x"}, 1, []string{"--branch waits for skein to make worktrees (G-087)"}},
+		{"--branch is not built", []string{"start", "builder", "--branch", "x"}, 1, []string{"--branch waits for skein to make worktrees"}},
 		{"--account no home matches", []string{"start", "builder", "--account", "nope"}, ending.Code(ending.Refused), []string{`no config home is that account: "nope"`}},
 		{"--json with --apply", []string{"start", "builder", "--json", "--apply"}, ending.Code(ending.Usage), []string{"--json is the plan's form"}},
 		{"an agent the roster does not declare", []string{"start", "ghost"}, ending.Code(ending.Usage), []string{"tidy declares no agent called ghost"}},

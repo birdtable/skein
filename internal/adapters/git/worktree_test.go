@@ -12,7 +12,7 @@ import (
 )
 
 // A second WorktreeAdd of the same folder and branch changes nothing, and an
-// ignored file .worktreeinclude names is copied once (#2395, G-315): the
+// ignored file .worktreeinclude names is copied once: the
 // agent's commit, its edit of a copied file and the branch all stay as the
 // agent left them, whichever launcher asks again.
 //

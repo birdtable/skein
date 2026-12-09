@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -97,13 +98,24 @@ func (l *login) check(t *testing.T, alone bool) {
 	}
 }
 
-// configHooks is whether this machine's git runs config hooks, which came
+// configHooks is whether the git gitrun starts runs config hooks, which came
 // in 2.54, and so whether gitrun refuses a Login for one. Before it git
 // reads a [hook] section as nothing, gitrun refuses nothing, and a run
-// reads the account's whole config with no retry.
+// reads the account's whole config with no retry. It is the git gitrun.Find
+// finds, which skein runs, not the one a test's own git commands find on
+// PATH: on a Mac runner the first is Apple's /usr/bin/git, older than the
+// Homebrew git ahead of it on PATH.
 func configHooks(t *testing.T) bool {
 	t.Helper()
-	v := gitIn(t, t.TempDir(), "version")
+	p, err := gitAt()
+	if err != nil {
+		t.Fatalf("no git to run: %v", err)
+	}
+	out, err := exec.Command(p, "version").Output() //nolint:noctx,gosec // the git skein runs, asked its version
+	if err != nil {
+		t.Fatalf("%s version: %v", p, err)
+	}
+	v := strings.TrimSpace(string(out))
 	var major, minor int
 	if _, err := fmt.Sscanf(v, "git version %d.%d", &major, &minor); err != nil {
 		t.Fatalf("git's version %q: %v", v, err)

@@ -48,7 +48,7 @@ func golden(t *testing.T, name, got string) {
 
 // A brief renders in the theme to its golden at 80 and 120 columns, and the escape and
 // control sequences an agent's text may carry are taken out before glamour reads it: the
-// brief with them in it draws exactly as the brief without them (#2298).
+// brief with them in it draws exactly as the brief without them.
 //
 // What it costs when this fails: a transcript shown in the terminal app sets the window's
 // title, clears the screen or moves the cursor, or the brief's layout moves unseen.
@@ -76,7 +76,7 @@ func TestRenderStripsEscapes(t *testing.T) {
 }
 
 // With NO_COLOR set the brief holds no escape at all, colour or other, and is its plain
-// golden (#2298).
+// golden.
 //
 // What it costs when this fails: a person who turned colour off still gets it, or a log
 // of the terminal app is full of escapes.

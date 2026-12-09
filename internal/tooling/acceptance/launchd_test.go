@@ -14,6 +14,7 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
+	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -118,7 +119,7 @@ func TestUpWatchHandsTheWatchToLaunchdAndDownTakesItBack(t *testing.T) {
 		t.Errorf("the hook's events, the Engine stopped, called launchd, which only a person's command may:\n%s", calls)
 	}
 	launchctl := filepath.Join(env["SKEIN_FAKE_LAUNCHCTL_DIR"], "calls.log")
-	if r := run("down", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "the Engine is down: nothing taken off; start it and run down again") {
+	if r := run("down", "--apply"); r.Code == 0 || !strings.Contains(r.Out(), "the Engine is down: nothing taken off; run skein engine start --apply, then skein down again") {
 		t.Errorf("down --apply, the Engine down: exit %d, want it refused:\n%s", r.Code, r.Out())
 	}
 	launchdsEngine(t, dir, env) // launchd's, started again
@@ -394,5 +395,50 @@ func TestUpWatchSaysWhichConfigHomeItsWatchRunsWith(t *testing.T) {
 	}
 	if v, ok := listed[0].Env["CLAUDE_CONFIG_DIR"]; ok {
 		t.Errorf("with CLAUDE_CONFIG_DIR unset the fleet is handed with it: %q", v)
+	}
+}
+
+// A watched up hands its fleet to the Engine's login unit when the unit's
+// TMPDIR is not the shell's. With no runtime folder, the sockets folder is
+// under TMPDIR: the Engine a command started from the shell recorded its
+// socket under the shell's TMPDIR, and that record stays once it stops. The
+// unit's Engine, run with another TMPDIR as launchd runs it, records its own,
+// and the up finds it there and hands the fleet over.
+//
+// What it costs when this fails: up --apply --watch waits out the Engine's
+// whole start on the socket the shell's Engine left, and refuses the
+// hand-over while the unit's Engine answers (e2e, on the v0.4.0 binary).
+func TestUpWatchHandsOverToAUnitWhoseTMPDIRIsNotTheShells(t *testing.T) {
+	t.Parallel()
+	if goruntime.GOOS != "darwin" { //nolint:forbidigo // launchd is macOS's, and the case drives its fake launchctl
+		t.Skip("launchd is macOS's") //nolint:forbidigo // launchd is macOS's: no other system loads its unit
+	}
+	dir, env, run := unkeptFleetMachine(t)
+	engineBesideSkein(t, env)
+	env["SKEIN_FAKE_LAUNCHCTL_DIR"] = testkit.ShortDir(t)
+	env["XDG_STATE_HOME"] = testkit.ShortDir(t) // the socket's record is in it
+	env["XDG_RUNTIME_DIR"] = ""                 // none, as on macOS, so the socket's folder is under TMPDIR
+	env["TMPDIR"] = testkit.ShortDir(t)         // the shell's, short enough for a socket's path
+	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
+		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
+	}
+	if r := run("setup", "--apply"); r.Code != 0 {
+		log, _ := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "engine", "engine.log"))
+		t.Fatalf("setup: exit %d:\n%s\nthe Engine's log:\n%s", r.Code, r.Out(), log)
+	}
+	launchdsEngine(t, dir, env)() // a command's Engine, under the shell's TMPDIR, stopped: its record stays
+	unit := maps.Clone(env)
+	unit["TMPDIR"] = testkit.ShortDir(t) // launchd's
+	r, stop := upAsLaunchdRunsIt(t, dir, unit, run, "up", "--apply", "--watch")
+	defer stop()
+	if r.Code != 0 || !strings.Contains(r.Out(), "runs in the Engine's worker under launchd") {
+		t.Fatalf("up --apply --watch with the unit's TMPDIR not the shell's: exit %d:\n%s", r.Code, r.Out())
+	}
+	rec, err := os.ReadFile(door.RecordFile(filepath.Join(env["XDG_STATE_HOME"], "skein")))
+	if err != nil || !strings.Contains(string(rec), filepath.Base(unit["TMPDIR"])) {
+		t.Errorf("the socket's record %q (%v) does not name the unit's TMPDIR %s: the case did not move the socket", rec, err, unit["TMPDIR"])
+	}
+	if owned := engineFleets(t, env); len(owned) != 1 || owned[0].Name != "tidy" {
+		t.Errorf("the Engine owns %+v, want tidy handed over", owned)
 	}
 }

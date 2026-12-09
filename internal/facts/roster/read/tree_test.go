@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #3535: Tree reads a roster whole, keys no schema holds included, and a
+// Tree reads a roster whole, keys no schema holds included, and a
 // broken file is an error naming it and its line (A-17's go-toml/v2, where an
 // array of tables is a []any of maps).
 func TestTreeReadsARosterWhole(t *testing.T) {

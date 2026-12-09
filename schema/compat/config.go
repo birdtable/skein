@@ -25,7 +25,7 @@ var keyClasses = map[string]bool{ //nolint:gochecknoglobals // a fixed set, read
 const noClass = "override"
 
 // Config is every difference between two versions of a configuration table's
-// JSON Schema, each classed for a roster written against the old one (#2767):
+// JSON Schema, each classed for a roster written against the old one:
 // JSONSchema's verdict, and on top of it the key classes.
 //
 // A key's class is the "x-skein-class" keyword on its property, one of the

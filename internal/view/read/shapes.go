@@ -193,7 +193,7 @@ func (p *project) common(live bool) []api.Unread {
 	case !live && p.past.read && p.past.err != nil:
 		out = append(out, unread("the hook events", api.FromHook, p.past.err.Error()+": each state at that moment is unknown"))
 	}
-	out = append(out, unread("assignments", api.FromRunLog, "skein assign is not built (G-011)"))
+	out = append(out, unread("assignments", api.FromRunLog, "skein assign is not built"))
 	if !live {
 		return out
 	}

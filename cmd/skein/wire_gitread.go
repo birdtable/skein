@@ -1,9 +1,9 @@
 package main
 
-// Git's reads: a repository's root and its default branch (#771), recorded,
+// Git's reads: a repository's root and its default branch, recorded,
 // the repo hooks doctor and a start read through spec.HookReader, never
-// run (#415, #1792), on skein's own PATH where a roster sets none,
-// and what decides the hooks hatch arms in a clone (#3482).
+// run, on skein's own PATH where a roster sets none,
+// and what decides the hooks hatch arms in a clone.
 
 import (
 	"context"
@@ -17,7 +17,7 @@ import (
 )
 
 // refuseCheckout is the check wire_git.go's worktree add asks of the main
-// clone first (#3518): a function, so it is there before any init.
+// clone first: a function, so it is there before any init.
 func refuseCheckout(ctx context.Context, clone string) error {
 	return gitread.RefuseCheckoutConfig(ctx, clone)
 }

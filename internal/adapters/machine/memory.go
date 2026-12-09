@@ -1,6 +1,6 @@
 package machine
 
-// The machine's memory, cores and boot as go-proc reads them (A-31, #3543):
+// The machine's memory, cores and boot as go-proc reads them:
 // memory.Read and load.Online read the platform's figures, on Linux from
 // /proc and sysfs, on macOS from its sysctls and on Windows from its system
 // calls, with no gopsutil and so no purego. What stays skein's is the policy
@@ -19,7 +19,7 @@ import (
 	"github.com/birdtable/go-proc/memory"
 )
 
-// platformMemory is go-proc's reading of this machine's memory (A-31).
+// platformMemory is go-proc's reading of this machine's memory.
 func platformMemory() (memory.Reading, error) { return memory.Read() }
 
 // onlineCores is go-proc's count of this machine's cores online.

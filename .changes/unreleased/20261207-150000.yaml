@@ -1,5 +1,0 @@
-kind: Fixed
-body: |-
-  - The Engine's login unit keeps the folder of the git that the shell writing it finds on its PATH.
-  - skein's fetch of a clone does not recurse into its submodules.
-time: 2026-12-07T15:00:00.000000+00:00

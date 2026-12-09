@@ -1,4 +1,0 @@
-kind: Changed
-body: |-
-  - **The Engine releases a stop's hold.** `start` and `up` no longer release the hold themselves: the Engine's worker does. `remove`'s hold is written by the worker too, so a `remove` the Engine takes nothing of holds nothing.
-time: 2026-12-07T16:25:00Z

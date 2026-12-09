@@ -232,7 +232,7 @@ func TestAResumeByTranscriptNamesItsPath(t *testing.T) {
 // Claude declares its capabilities by name, the six it held as flags:
 // FailClosed is guard-closed, Waiting waiting, LiveRecord status, Messaging
 // messaging, RemoteCtl attach and SessionID session-id; and output-rewrite,
-// since PostToolUse's updatedToolOutput rewrites a tool's output (G-529).
+// since PostToolUse's updatedToolOutput rewrites a tool's output.
 //
 // What it costs when this fails: a check that reads guard-closed finds
 // Claude without it, and the push gate's hook is set to fail open.

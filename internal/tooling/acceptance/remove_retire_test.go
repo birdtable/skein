@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// G-612, through the binary: three agents whose folders skein added as
+// Through the binary: three agents whose folders skein added as
 // worktrees of the project's main clone, and a fourth whose folder is a
 // clone of its own that skein did not make. remove of the one clean and
 // pushed names its worktree in the plan (R1) and removes it on --apply; the

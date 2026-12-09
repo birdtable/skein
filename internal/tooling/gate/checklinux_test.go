@@ -13,9 +13,9 @@ import (
 // another tree, an abbreviated one among them, or HEAD's with changes beside
 // it, and the release refuses and tags nothing. (Ported from tooling/repo,
 // where it held scripts/check-linux's SKEIN_LINUX_PROVEN; that script's Docker
-// run went with it, as no tier runs Docker since #3457, and its recipe is task
+// run went with it, as no tier runs Docker since, and its recipe is task
 // proof-go's line, which TestTheGoProofPrintsItsTimedLineOnAGreenCleanTree
-// holds. #3450 B2.)
+// holds..)
 //
 // What it costs when this fails: a release is cut on a Linux proof of another
 // tree, or of a tree the change beside it never reached.

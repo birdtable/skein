@@ -1,6 +1,6 @@
 package cmd
 
-// What remove does with the worktree of the agent it takes out (G-612):
+// What remove does with the worktree of the agent it takes out:
 // lifecycle's RetireWorktree over folderReads, and its remove through
 // GitWrite, never forced. Only a worktree skein added, read clean and
 // pushed once its agent stood down, goes; any other folder stays, and the

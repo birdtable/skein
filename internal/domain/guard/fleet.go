@@ -133,7 +133,7 @@ type PhaseReading struct {
 	Roles []string
 	// Cached is a reading from skein's cache, not from the remote on this
 	// call, and Age how long ago the remote said it: a hold on it says so,
-	// since the remote may have moved since (#3473).
+	// since the remote may have moved since.
 	Cached bool
 	Age    time.Duration
 }
@@ -268,7 +268,7 @@ func (g Memory) cost(kind string) (int64, string) {
 	return flat, how + ", since " + kind + " has too few samples (thin)"
 }
 
-// size is n bytes in units of 1024 named for it, 79 MiB (A-18); a reading
+// size is n bytes in units of 1024 named for it, 79 MiB; a reading
 // is never below 0.
 func size(n int64) string { return humanize.IBytes(uint64(max(n, 0))) }
 

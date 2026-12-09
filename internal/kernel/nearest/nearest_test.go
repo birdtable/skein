@@ -108,7 +108,7 @@ func TestAPrefixIsOneEditAndTiesGoAlphabetically(t *testing.T) {
 
 // The package keeps no edit distance of its own: go-edlib computes it, and
 // what is here is the pick, the threshold, Keys and Key, the pick over
-// Keys (A-42, #3555). It fails when a function this list does not name is
+// Keys. It fails when a function this list does not name is
 // declared beside them.
 func TestNearestHoldsNoDistanceOfItsOwn(t *testing.T) {
 	files, err := filepath.Glob("*.go")

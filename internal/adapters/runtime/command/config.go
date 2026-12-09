@@ -40,7 +40,7 @@ type Config struct {
 // Parse reads block, a [runtime.command] table as TOML decoded it. A key of
 // the table's it does not know is a warning that names the nearest key
 // ("Did you mean"), read past, so a file written for a newer skein still
-// reads, and the table is still taken (#1780); a known key of the wrong type,
+// reads, and the table is still taken; a known key of the wrong type,
 // a stream it cannot read or a table with no argv is an error, and the Config
 // is then not to be run. An unknown key that is, or is a near miss of, a
 // security-class key is an error too (keyclass.Refused): a guard ignored in

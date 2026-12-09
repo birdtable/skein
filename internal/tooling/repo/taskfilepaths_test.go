@@ -29,7 +29,7 @@ func packageDir(p string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(strings.TrimPrefix(p, "./"), "/..."), "/")
 }
 
-// Test (#896): every package path Taskfile.yml names is a folder of the tree
+// Test: every package path Taskfile.yml names is a folder of the tree
 // holding a Go file. go test of a pattern that matches nothing only warns
 // ("matched no packages") and passes, so a package that moved left a member
 // running less than it says, as linked-tmp ran ./internal/launcher/... for
@@ -77,7 +77,7 @@ func linkedPackages(text string) ([]string, bool) {
 	return list, strings.Contains(text, "-timeout {{.LINKED_TIMEOUT}} {{.LINKED_PKGS}}")
 }
 
-// Test (#896, B-670): linked-tmp runs, under a TMPDIR reached through a link,
+// Test: linked-tmp runs, under a TMPDIR reached through a link,
 // the tests of every package whose code resolves a folder through its links
 // (confine.Resolve, filepath.EvalSymlinks), outside the tests and the
 // tooling: such a package reads a folder one way under a link and another

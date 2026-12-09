@@ -85,7 +85,7 @@ func TestWokenBy(t *testing.T) {
 		t.Parallel()
 		if !wokenByBuilt {
 			// skein does not read woken_by or refuse the wake.
-			t.Skip("#1902: send does not refuse a wake from an agent woken_by leaves out; #1901 reads the key") //nolint:forbidigo // tests.admission.5: the contract waits on #1902's refusal, and the skip names it
+			t.Skip("send does not refuse a wake from an agent woken_by leaves out, and nothing reads the key") //nolint:forbidigo // tests.admission.5: the contract waits on the refusal, and the skip names it
 		}
 		refusedWake(t)
 	})

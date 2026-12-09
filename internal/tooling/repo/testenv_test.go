@@ -138,7 +138,7 @@ func TestIsolateImportsNothingOfTheModule(t *testing.T) {
 
 // Every test package of the module, on every system it builds for, has a
 // TestMain that calls testkit.Main, or says in a //testkit:unisolated line
-// why it does not (#3449). The scan above catches a package that starts a
+// why it does not. The scan above catches a package that starts a
 // child; this one catches a package whose own reads take the run's HOME, XDG
 // folders or SKEIN_ variables, which starts nothing.
 //

@@ -2,8 +2,8 @@ package cmd
 
 // What doctor reads of the agents' repos and worktrees, handed down to the
 // application: what each job's rules catch among the repos' scripts on their
-// default branch, as check says it (G-537, #909), and each worktree's links
-// and copies of a protected folder (11.5, #1831).
+// default branch, as check says it, and each worktree's links
+// and copies of a protected folder (11.5).
 
 import (
 	"context"

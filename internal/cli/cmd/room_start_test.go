@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/proc"
 )
 
-// #3880: a start at the cap with twelve agents idle past their park_after
+// a start at the cap with twelve agents idle past their park_after
 // parks one, the longest idle, not all twelve, and starts the agent it was
 // asked for in the same call once the park lands.
 //

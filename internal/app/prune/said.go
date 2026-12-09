@@ -12,7 +12,7 @@ import (
 // so a huge scratch costs a bounded read and says "at least".
 const diskEntries = 100_000
 
-// Said is the disk of project as status and report say it (#3481): the free
+// Said is the disk of project as status and report say it: the free
 // space r against the floor of limits, whose reading failed with limitsErr,
 // then the total of the agents folder and each agent that holds anything,
 // with its largest items. What could not be read says so (R5).

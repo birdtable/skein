@@ -1,6 +1,6 @@
 package statusread
 
-// When a fleet's worker last finished a round, as status says it (#4695):
+// When a fleet's worker last finished a round, as status says it:
 // a worker hung in one shows a time that stops moving.
 
 import (

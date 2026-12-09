@@ -10,7 +10,7 @@ import (
 // with no fork of this process between its open and its close: a child
 // forked in that window holds the write descriptor until its own exec, and
 // Linux refuses an exec of the file meanwhile with ETXTBSY, "text file busy"
-// (golang/go#22315, B-682, #3609). forkExec takes syscall.ForkLock to fork,
+// (golang/go#22315). forkExec takes syscall.ForkLock to fork,
 // so holding it for reading here keeps every fork out of the window; a child
 // forked before the open never had the descriptor. It is the one way a test
 // writes a file it then runs, so a parallel test's fork never makes it busy.

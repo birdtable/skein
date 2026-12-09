@@ -13,7 +13,7 @@ import (
 // A Quota is one account's room as its reader last read it. None is a declared answer, a
 // reader with no limit to read, and is different from unread. Used, Limit and ResetAt are
 // the window nearest its limit; FiveHour and SevenDay are each window, for a guard that
-// weighs each (#2063). It stays comparable, so a zero Quota is still == Quota{}.
+// weighs each. It stays comparable, so a zero Quota is still == Quota{}.
 type Quota struct {
 	None       bool
 	Used       float64
@@ -32,7 +32,7 @@ type Quota struct {
 	Unread string
 	// Scoped is the account's model-scoped weekly windows, nil where the
 	// reading holds none. A pointer, so a Quota still compares to the zero
-	// one an unread account answers (#2065).
+	// one an unread account answers.
 	Scoped *ScopedWeeks
 }
 

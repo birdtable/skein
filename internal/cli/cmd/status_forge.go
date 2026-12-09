@@ -12,7 +12,7 @@ import (
 const forgeTop = 3
 
 // A ForgeSpender is one agent's calls of the forge's program in the last
-// hour, through skein's shim (#3586): the REST and the GraphQL ones apart,
+// hour, through skein's shim: the REST and the GraphQL ones apart,
 // which the forge meters each against a quota of its own.
 type ForgeSpender struct {
 	Agent         string

@@ -27,7 +27,7 @@ type Member struct {
 	HeldUnread bool
 	// Since is when it took up its Standing, and HeldSince when its oldest
 	// held note was written: zero when unread. Together they date the team's
-	// wait, which is what the lead is told of once (#3510).
+	// wait, which is what the lead is told of once.
 	Since, HeldSince time.Time
 }
 
@@ -37,7 +37,7 @@ type Member struct {
 // the operator through the notifier, once for the team's wait: the finding's
 // Spell is the latest a member took up its standing or had a note held, so a
 // turn the lead takes, the notice's own among them, starts no new one, and
-// Round keeps the mark while the lead is busy (#3510). Where a member's date
+// Round keeps the mark while the lead is busy. Where a member's date
 // is unread the lead's own idle start stands, as before. It is for a lead and for no other: not the top agent, whose idle
 // is the operator's to see, and not an engineer, which has no team. after
 // <= 0 tells no one: the roster opts in.
@@ -107,7 +107,7 @@ const IdleAgent = "idle at its prompt"
 // its lead's to act on. Not the top agent, whose idle is the operator's to
 // see, and not a lead (AssessLead's). An agent that holds or waits for a job
 // slot is running something, whatever its prompt shows, and its lead is not
-// told (#3354). An idle time, an inbox or the job slots that cannot be read
+// told. An idle time, an inbox or the job slots that cannot be read
 // tell no one and are said (R5). after <= 0 tells no one.
 func AssessIdle(a Agent, idleSince time.Time, now time.Time, after time.Duration) ([]Finding, []string) {
 	if after <= 0 || a.Parent == "" || a.Parent == formation.Operator || a.State != contract.Idle {

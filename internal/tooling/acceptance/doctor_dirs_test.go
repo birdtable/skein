@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #2504 (G-526), through the binary: doctor lists the folders skein made
+// Through the binary: doctor lists the folders skein made
 // with the roster that owns each, and marks an orphan: an agent's folder the
 // roster does not name, said with why, in the JSON and in the human form.
 //
@@ -61,7 +61,7 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 	}
 }
 
-// #2505 (G-526), through the binary: a copy of a registered roster, checked
+// Through the binary: a copy of a registered roster, checked
 // out in another folder with the project's name, claims the registered
 // roster's folder in skein's state. doctor run from the copy warns, naming
 // both rosters and the fix, and remove from the copy takes its agent out of

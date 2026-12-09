@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/tui/widgets"
 )
 
-// The sizes are at or above the 60x16 floor, below which the frame is one line (#2274).
+// The sizes are at or above the 60x16 floor, below which the frame is one line.
 // A resize reaches the model and lays the frame out again: the app is told the size
 // the pty gives it, as SIGWINCH does under ssh.
 //

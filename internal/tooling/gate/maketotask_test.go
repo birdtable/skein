@@ -76,7 +76,7 @@ func tableFaults(rows []tableRow, members, tasks []string) []string {
 	return out
 }
 
-// #3459: docs/make-to-task.md maps each make target the plan tickets' gate
+// docs/make-to-task.md maps each make target the plan tickets' gate
 // lines named to what runs its check now, and the pass over the tickets read
 // it. Each line names a member that is in gate/members.yaml, by task run,
 // which judges it, or a tier or a person's task that the Taskfile has; a

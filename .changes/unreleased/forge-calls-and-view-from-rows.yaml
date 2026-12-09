@@ -1,4 +1,0 @@
-kind: changed
-body: |-
-  - `status`'s count of the forge calls each agent made, `doctor --edges`'s outside calls and whether you are focused on an agent read only skein-engine's database; where the build has no read of it, they say so instead of reading the spool's files. The view no longer looks for a project's spool folder: its history says how far back the transcripts reach, and says when it reads no hook events.
-time: 2026-12-08T23:25:00+01:00

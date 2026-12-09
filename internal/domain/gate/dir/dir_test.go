@@ -11,7 +11,7 @@ import (
 
 // TestEachCommandSaysTheDirectoryItRunsIn: the gate holds a push against the repo it pushes
 // from, so git -C and the cd before it are read, and where the reading can't see whether a cd
-// took effect, every directory the push may run in is said (#1816, G-105).
+// took effect, every directory the push may run in is said.
 func TestEachCommandSaysTheDirectoryItRunsIn(t *testing.T) {
 	t.Parallel()
 	for _, tc := range []struct {

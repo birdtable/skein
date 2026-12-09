@@ -1,6 +1,6 @@
 package repo
 
-// The core's roster names no key only Claude has (#1778): the five keys of Claude's own block, which #1777 moved
+// The core's roster names no key only Claude has: the five keys of Claude's own block, which moved
 // into the adapter, and the names Claude's settings give them. The Go files of
 // domain/roster and facts/roster, their internal packages too, are read for
 // each as a whole word in a string literal, a struct tag included: a key

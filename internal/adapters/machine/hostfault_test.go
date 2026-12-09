@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// #3606: the lookup this machine answers is "", and one the OS refuses is
+// The lookup this machine answers is "", and one the OS refuses is
 // its error, so doctor and the watch can name the fault.
 //
 // What it costs when this fails: a host whose user lookups fail reads as

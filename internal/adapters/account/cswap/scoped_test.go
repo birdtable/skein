@@ -56,7 +56,7 @@ func TestScoped(t *testing.T) {
 	if a := read("4"); !strings.Contains(a.ScopedWhy, "has no name") {
 		t.Errorf("a window with no name: %q", a.ScopedWhy)
 	}
-	// The port carries them to the account guard as read (#2065).
+	// The port carries them to the account guard as read.
 	q, err := quotaOf("default", read("1"))
 	if err != nil || q.Scoped == nil || len(q.Scoped.Windows) != 2 || q.Scoped.Windows[0].Name != "fable" || pct(q.Scoped.Windows[0].Pct) != "99%" || q.Scoped.Windows[1].Pct != nil {
 		t.Errorf("the port's scoped weeks: %+v, %v, want fable at 99%% and model-b unread", q.Scoped, err)

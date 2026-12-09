@@ -31,10 +31,11 @@ func addCommands(root *cobra.Command, version, commit string) {
 		c.GroupID = groupMore
 		root.AddCommand(c)
 	}
-	root.AddCommand(forgeCmd())                 // hidden, in no group of help's
-	root.AddCommand(engineCmd(version, commit)) // hidden, in no group of help's
-	root.AddCommand(exportCmd())                // hidden, as the engine is
-	root.AddCommand(backupCmd(), restoreCmd())  // hidden, as the engine is
+	for _, c := range []*cobra.Command{engineCmd(version, commit), exportCmd(), backupCmd(), restoreCmd()} {
+		c.GroupID = groupMore
+		root.AddCommand(c)
+	}
+	root.AddCommand(forgeCmd()) // hidden: an agent's own forge command, in no group of help's
 }
 
 // stub is a command this build declares and does not do.
@@ -277,8 +278,8 @@ start runs in and its account now.
 		Long: names.Expand(`Each field that changed since the agent's last start, by the hash the start
 recorded, and what it takes: the next compaction, a restart and resume, or a
 fresh start, the next round, for idle_timeout, or the next
-start, for resume_max. Exits 2 when something changed, and 69 when no
-start recorded a config.
+start, for resume_max. Exits 0 when nothing changed, and 1 when something
+changed or no start recorded a config.
 
   skein {config} diff builder-2`),
 		Args: cobra.ExactArgs(1),
@@ -300,8 +301,8 @@ func setupCmd() *cobra.Command {
 		Short:      "Make this machine ready for the roster: the plugin, persistence, and the clones, trust and worktrees to type",
 		Long: names.Expand(`After a person has signed in to everything, writes skein's plugin, registers
 the project in the machine's registry. It starts nothing: skein {up} does, and on macOS
-skein {up} --apply --watch loads the launchd agent that brings the watch back
-at login (Linux has none: G-220). skein signs nobody in (R6) and never
+skein {up} --apply --watch loads the launchd agent, on Linux the systemd user
+unit, that brings the watch back at login. skein signs nobody in (R6) and never
 writes ~/.claude.json. It writes skein's plugin, and prints every other step
 as the line for a person to type: the clones, the worktrees and trust. Each
 folder an agent's add_dirs names that is not there is one step: the clone
@@ -326,7 +327,7 @@ func upCmd() *cobra.Command {
 		Short:      "Make what runs match the roster, inside the checks on a start",
 		Long: names.Expand(`Starts what is declared and not running, and starts again what crashed. An
 agent idle at least its idle_timeout is asked to stand down and held asleep,
-and closed once it has settled clean and pushed (R3, G-090): never one adopted,
+and closed once it has settled clean and pushed (R3): never one adopted,
 or with idle_timeout never or unset, and never one whose last stand-down was
 refused over unsaved work until it works again. While a start waits for room
 (the cap, the machine, memory, its team's share or its kind's max), the agent
@@ -339,16 +340,16 @@ parked nor stood down idle. {up} --apply leaves it asleep; {start}, or a note se
 start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory and the account first (R4), in the queue's order: a crashed
 agent's restart, then priority, then who queued first, then the roster's.
-While claude's session list can't be read, nothing starts and it exits 69
-(B-106); --watch waits for a round that reads it. Without --apply it is the
+While claude's session list can't be read, nothing starts and it ends failed (exit 1);
+--watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
-changed, reading the file again each round, and one watch runs per project:
-a second, such as a second {engine} worker, exits 3 and names the first's
-pid.
+changed, reading the file again each round. The Engine runs one worker per
+fleet, and a command that needs the fleet's turn while a round holds it ends
+busy (exit 3) and says so.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
-the watch goes to skein's Engine, one per user on the machine (#138): up
+the watch goes to skein's Engine, one per user on the machine: up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
 writes the Engine's own unit, which runs skein-engine from this skein's
@@ -464,7 +465,8 @@ each agent's scratch and tmp, and the size of the build caches every fleet
 shares, which skein never cleans. It changes nothing, and never a
 setting of Claude's. --edges lists every adapter skein links, whether the
 roster names it, and the outside calls it made in the last week, from the
-record. Exits 69 when something could not be read.
+record. Exits 1 when something could not be read, and 4 when an access a
+start needs is missing.
 
   skein {doctor}
   skein {doctor} --json
@@ -492,7 +494,7 @@ func checkCmd() *cobra.Command {
 		Long: names.Expand(`Reads skein.toml, machine.toml, kinds/ and agents/, and checks every key and
 the tree: every reports_to is an agent or the operator, there are no loops, and
 a team has a lead only when it runs two or more agents. Every problem is
-listed, with its line, and exits 78. A crowded file, more than 40 lines of
+listed, with its line, and ends failed (exit 1). A crowded file, more than 40 lines of
 keys, is a warning that names where each value belongs. In skein.toml only
 [defaults] counts: the roster, its teams, phases, gate and runs live nowhere
 else. An agent's settings go in agents/<name>.toml and a kind's in
@@ -518,12 +520,12 @@ func planCmd() *cobra.Command {
 		Long: names.Expand(`Each difference between the roster and what runs, with the action that closes
 it and the rule behind it. Each start says the config home and the account it
 runs on, by label: an agent's account pin, or the default home on cswap's
-active account. It changes nothing, and exits 2 when something differs.
+active account. It changes nothing, and ends failed (exit 1) when something differs.
 While claude's session list can't be read, every start is refused with why,
-what tmux holds is left, and it exits 69. With --capacity, how many agents
+what tmux holds is left, and it ends failed (exit 1). With --capacity, how many agents
 of each role fit on a machine machine.toml's [profiles.<name>] describes,
 from what the roster's live agents cost now: one sample
-each, so the plan says it is thin. Exits 69 when
+each, so the plan says it is thin. Exits 1 when
 a role has no sample.
 
   skein {plan}
@@ -570,7 +572,7 @@ launcher, with Remote Control on unless the roster says otherwise.
 			return exitErr(cmd.Start(o))
 		},
 	}, "Start it (default: say what would start)")
-	c.Flags().StringVar(&o.Branch, "branch", "", "Check its worktree out on this branch (not built: G-087)")
+	c.Flags().StringVar(&o.Branch, "branch", "", "Check its worktree out on this branch (not built)")
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
@@ -586,7 +588,7 @@ func runCmd() *cobra.Command {
 		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
---wait queued until there is, and expired with exit 75 when the wait runs out.
+--wait queued until there is, and expired, exit 5, when the wait runs out.
 With --wait, a start the Engine took and has not answered by the end of the wait
 and 30s more ends not ready, exit 4.
 
@@ -601,7 +603,7 @@ and 30s more ends not ready, exit 4.
 			return exitErr(cmd.Run(c.Context(), o))
 		},
 	}, "Start it (default: say what would start)")
-	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built: G-087)")
+	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built)")
 	c.Flags().DurationVar(&o.Wait, "wait", 0, "Queue it for up to this long when there is no room (default: refuse at once)")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
@@ -620,7 +622,7 @@ settled session is closed through its launcher, and its scratch and tmp
 untouched for [disk] scratch_days goes as {prune} takes it. Nothing is typed into it, and
 it is never killed. A session that runs where no launcher of skein's holds it
 (adopted, started by hand, in Superset or with claude --bg) is refused, exit
-75: end it where it was started.
+5: end it where it was started.
 
 Several names stand each one down on its own: one that is refused does not hold
 the others, and the summary says which stopped.
@@ -632,7 +634,7 @@ more, the command ends not ready, exit 4, with the line that asks again.
 --all asks every running agent at once, except the one that ran the command, and --team every running agent of one
 team, then closes each as stop NAME does, the agents that report to a lead
 before the lead. It ends on one summary: who stood down clean, who was refused
-and what each left unsaved, who was not running. Exit 75 when any was refused.
+and what each left unsaved, who was not running. Exit 5 when any was refused.
 
 Before it asks, --apply holds each agent it names down (a row of the
 fleet's database): the plan leaves a held agent, so a running up --apply
@@ -680,7 +682,7 @@ as it is, and its conversation is kept. Its seat and its memory are free.
 A parked agent stays down: {up} --apply leaves it. {start} NAME --apply resumes
 its conversation, and so does a note sent to it ({send}). A session that is
 working, mid tool call, waiting on a person, or whose state could not be read
-is refused, exit 75, and left running. {stop} is still the way to put away an
+is refused, exit 5, and left running. {stop} is still the way to put away an
 agent whose ticket is done.
 
   skein {park} builder-2
@@ -997,7 +999,7 @@ func statusCmd() *cobra.Command {
 		Long: names.Expand(`Each agent in the roster with its state, one of the eleven skein knows, read from
 the runtime's own reports for the agent. A session whose reports cannot be read
 is unknown, with why, and never idle. While claude's session list can't be
-read it exits 69, and an agent no live record speaks for is unknown. Sessions
+read it ends failed (exit 1), and an agent no live record speaks for is unknown. Sessions
 skein did not start are counted and left alone. It only reads.
 
   skein {status}
@@ -1065,9 +1067,8 @@ func forgeCmd() *cobra.Command {
 func exportCmd() *cobra.Command {
 	var o cmd.ExportOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Export + " <fleet>",
-		Short:  "Export a fleet's database to Parquet",
-		Hidden: true,
+		Use:   names.Export + " <fleet>",
+		Short: "Export a fleet's database to Parquet",
 		Long: names.Expand(`The Engine writes every table of the fleet's database to a Parquet file of its
 own, in a new folder beside the database, with a manifest of the rows and a sum
 of the files, and checks the folder before it answers. --name names the folder;
@@ -1090,9 +1091,8 @@ the time in UTC when unset, which the --apply line repeats.
 func backupCmd() *cobra.Command {
 	var o cmd.BackupOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Backup,
-		Short:  "Back up the Engine's databases into a folder",
-		Hidden: true,
+		Use:   names.Backup,
+		Short: "Back up the Engine's databases into a folder",
 		Long: names.Expand(`The Engine writes its machine's database and each owned fleet's, one file
 each, while agents run. The folder is --to, or [backup] to in machine.toml, and
 the newest --keep of each database stay there ([backup] keep, 7 unless set).
@@ -1109,12 +1109,20 @@ the newest --keep of each database stay there ([backup] keep, 7 unless set).
 	return c
 }
 
+// runWithDirs is the run of a command that takes the roster's file from its flags,
+// then runs against skein's folders: restore and verify share it.
+func runWithDirs(set func(*cobra.Command), do func(*cobra.Command, paths.Dirs) int) func(*cobra.Command, []string) error {
+	return func(c *cobra.Command, _ []string) error {
+		set(c)
+		return withDirs(func(d paths.Dirs) int { return do(c, d) })
+	}
+}
+
 func restoreCmd() *cobra.Command {
 	var o cmd.RestoreOptions
 	c := withApply(&cobra.Command{
-		Use:    names.Restore,
-		Short:  "Restore a database from its newest backup",
-		Hidden: true,
+		Use:   names.Restore,
+		Short: "Restore a database from its newest backup",
 		Long: names.Expand(`The Engine puts the newest backup of the fleet's database in its place, and
 keeps the one it replaced beside it. The folder is --from, or [backup] to in
 machine.toml. The plan names the backup, its age and how many ledger lines were
@@ -1124,12 +1132,9 @@ no ledger.
 
   skein {restore} --from ~/backups
   skein {restore} --from ~/backups --apply`),
-		Args: cobra.NoArgs,
-		RunE: func(run *cobra.Command, _ []string) error {
-			o.File = file(run)
-			return withDirs(func(d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) })
-		},
+		RunE: runWithDirs(func(run *cobra.Command) { o.File = file(run) }, func(run *cobra.Command, d paths.Dirs) int { return cmd.Restore(run.Context(), d, o) }),
 	}, "Restore it (default: say what would be restored)")
+	c.Args = cobra.NoArgs
 	c.Flags().StringVar(&o.From, "from", "", "The folder the backups are in")
 	c.Flags().StringVar(&o.Backup, "backup", "", "The backup the plan named: refused once it is no longer the newest")
 	c.Flags().BoolVar(&o.Machine, "machine", false, "Restore the machine's own database, not the fleet's")
@@ -1161,14 +1166,13 @@ func personsOnly(not string) func(*cobra.Command, []string) error {
 	}
 }
 
-// engineCmd is the Engine, one per user on the machine: hidden from help,
-// since a person needs it only where the Engine is down.
+// engineCmd is the Engine, one per user on the machine; a person needs it
+// where the Engine is down, to start or restart it, and to read its log.
 func engineCmd(version, commit string) *cobra.Command {
 	c := &cobra.Command{
-		Use:    names.Engine,
-		Short:  "The Engine: one per user, a worker for each fleet handed to it",
-		Hidden: true,
-		Args:   cobra.NoArgs,
+		Use:   names.Engine,
+		Short: "The Engine: one per user, a worker for each fleet handed to it",
+		Args:  cobra.NoArgs,
 	}
 	c.AddCommand(engineVerb(names.Start, "Start the Engine through the service manager, and list the fleets it resumes", "Start the Engine", cmd.EngineStart))
 	var parkFirst bool
@@ -1218,6 +1222,18 @@ func engineCmd(version, commit string) *cobra.Command {
 	page.Flags().StringVar(&web.Addr, "addr", "", "Serve on this loopback address: machine.toml's view_addr, else "+view.DefaultAddr)
 	page.Flags().BoolVar(&web.All, "all", false, "Open on every project, wherever this runs, as the Engine runs it")
 	c.AddCommand(page)
+	c.Long = names.Expand(`The Engine runs every fleet handed to it, a worker each, and serves Skein Web. It
+runs at login, and again if it dies; these commands start, stop and restart it
+by hand and read its log.
+
+  skein {engine} start
+  skein {engine} log`)
+	for _, sub := range c.Commands() {
+		if sub.Long == "" {
+			sub.Long = sub.Short + "."
+		}
+		sub.Long += "\n\n  " + names.Tool + " " + names.Engine + " " + sub.Name()
+	}
 	return c
 }
 
@@ -1230,7 +1246,7 @@ func provenCmd() *cobra.Command {
 the tree ("tree <hash>") and says make verify ran on it, with no later failed verdict
 for the same tree. It matches the tree, not a commit, so a merge that rewraps a proven
 tree counts. The pre-push hook asks it before make check and skips the check on a yes.
-Exits 0 for a proof, 1 for none, 69 when the run logs could not be read. It only reads.
+Exits 0 for a proof, and 1 for none or when the run logs could not be read. It only reads.
 
   skein {proven} $(git rev-parse HEAD^{tree})`),
 		Args: cobra.ExactArgs(1),
@@ -1259,10 +1275,7 @@ Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine could not b
   skein {verify}
   skein {verify} --machine box`),
 		Args: cobra.NoArgs,
-		RunE: func(c *cobra.Command, _ []string) error {
-			o.File = file(c)
-			return withDirs(func(d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) })
-		},
+		RunE: runWithDirs(func(c *cobra.Command) { o.File = file(c) }, func(c *cobra.Command, d paths.Dirs) int { return cmd.Verify(c.Context(), d, o) }),
 	}
 	c.Flags().StringVar(&o.Machine, "machine", "", "check only this machine's chain")
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
@@ -1304,7 +1317,7 @@ and CPU over the samples skein's sampler keeps (not built); skein {plan}
 		},
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
-	c.Flags().BoolVar(&resources, "resources", false, "Memory and CPU per agent, role and project, from the sampler's history (not built: G-130)")
+	c.Flags().BoolVar(&resources, "resources", false, "Memory and CPU per agent, role and project, from the sampler's history (not built)")
 	return c
 }
 

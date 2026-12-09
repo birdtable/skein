@@ -41,7 +41,7 @@ func (p *project) gone(t *testing.T) {
 	}
 }
 
-// #3601: skein stop --all holds an agent whose
+// skein stop --all holds an agent whose
 // stand-down has not closed it yet, and its lead parks it to get it down.
 // The park closes it and keeps the stop's hold, so neither a note sent to it
 // nor a watch round starts it again; status says the stop holds it and lists
@@ -95,7 +95,7 @@ func TestAParkOfAStoppedAgentKeepsItDownWhateverIsSent(t *testing.T) {
 	}
 }
 
-// #3601, the inventory lead on 1 Dec: a notice skein files itself, a watch
+// A notice skein files itself, a watch
 // finding, waits in a parked agent's inbox for its next start and wakes
 // nothing; a note an agent sent still wakes it.
 //
@@ -129,7 +129,7 @@ func TestAWatchFindingWakesNoParkedAgent(t *testing.T) {
 	}
 }
 
-// #3601, asked 3: stop --all says how many notes it leaves held, and for
+// stop --all says how many notes it leaves held, and for
 // whom, since nothing wakes an agent it holds.
 //
 // What it costs when this fails: the operator stops the fleet and does not

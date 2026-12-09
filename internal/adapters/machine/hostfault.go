@@ -19,7 +19,7 @@ func lookupUser(uid string) error {
 // UserLookup is "" when the OS answers a lookup of the user with id uid,
 // and otherwise its error: on macOS, opendirectoryd answering error 141, as
 // it did on 30 Nov and 2 Dec, when every program that asks for the user by
-// name failed with it and only a reboot cleared it (#3606). This is the one
+// name failed with it and only a reboot cleared it. This is the one
 // place skein asks for the user: its commands take the user from $HOME and
 // the uid, so a host in that state still stops what runs. A lookup that does
 // not answer in UserLookupTimeout fails too.

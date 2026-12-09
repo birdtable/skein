@@ -19,7 +19,7 @@ func plant(locked bool, idle time.Duration, measure bool) GUIInput {
 	}
 }
 
-// #3592's gate: a plant GUI call is held while the screen is locked, and
+// The GUI guard's gate: a plant GUI call is held while the screen is locked, and
 // held while the idle reading says a person typed under the rule's minute
 // ago; the same call passes when idle and unlocked; measure mode lets the
 // held call through and marks it, so its count per agent reads from the

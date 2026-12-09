@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// #3546: a slot held by another process is held here too, a holder killed
+// A slot held by another process is held here too, a holder killed
 // with -9 frees it at once, and a waiter killed while it waits holds no
 // place in the queue: the go-files lock is the process's, never a
 // child's, and the ticket's lock dies with its waiter.

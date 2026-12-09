@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// A-03 (#3490): a FIFO at a hook's path made a plain open wait for a writer
+// A FIFO at a hook's path made a plain open wait for a writer
 // that never came, and the watch hung with it. The hook is said unreadable,
 // and the call returns.
 //

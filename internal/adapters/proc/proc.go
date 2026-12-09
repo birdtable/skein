@@ -15,7 +15,7 @@ import (
 var ErrGone = errors.New("no such process")
 
 // Start is when pid started, as a session record writes it (FormatStart):
-// lstart in UTC on macOS, the clock ticks on Linux, read by go-proc (#3544).
+// lstart in UTC on macOS, the clock ticks on Linux, read by go-proc.
 func Start(pid int) (string, error) {
 	if pid <= 0 {
 		return "", ErrGone

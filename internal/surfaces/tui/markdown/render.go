@@ -1,5 +1,5 @@
 // Package markdown draws the Markdown the terminal app shows, a brief, a role card and a
-// run log's text, through glamour at a width, in go-console's theme (#2298). That text
+// run log's text, through glamour at a width, in go-console's theme. That text
 // comes from files skein did not write and from what agents typed, so every control and
 // escape sequence is taken out before glamour reads it: a transcript cannot move the
 // cursor, clear the screen or set the window's title. Every colour is a role of the

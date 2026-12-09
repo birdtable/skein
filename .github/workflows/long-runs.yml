@@ -1,5 +1,5 @@
-# The long runs (#3574): what a pull request and a drain leave out, every night on main and by hand
-# at any branch. go test on Windows and on macOS, arm
+# The long runs: what a pull request and a drain leave out, every night on main and by hand
+# at any branch. go test on macOS, arm
 # and Intel; every package under the race detector; the store's writer for five minutes; the
 # suite three times, shuffled; every fuzz
 # target for a minute; the browser journeys in WebKit and Chromium; the known vulnerabilities for
@@ -55,13 +55,13 @@ env:
   GO_TEST_COUNT: ${{ inputs.count }}
 
 jobs:
-  # go test on Windows and macOS, arm and Intel, without the race detector.
+  # go test on macOS, arm and Intel, without the race detector.
   os:
     if: ${{ (github.event_name == 'schedule' && vars.NIGHTLY == 'on') || (github.event_name == 'workflow_dispatch' && !github.event.repository.private) }}
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, macos-26-intel]
+        os: [macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     defaults:
@@ -71,6 +71,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -104,6 +105,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod
@@ -167,6 +169,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
         with:
           go-version-file: go.mod

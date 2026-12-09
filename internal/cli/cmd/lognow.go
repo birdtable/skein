@@ -4,7 +4,7 @@ package cmd
 // runs no git and calls no forge: a dry run says the line and the file, and
 // the apply hands it to the fleet's worker under the Engine, which writes
 // it as the caller, in the door's order, through the forge's one write to
-// the run log (#4694). A seat on a stale base, or with no push right of its
+// the run log. A seat on a stale base, or with no push right of its
 // own, still lands its line.
 
 import (

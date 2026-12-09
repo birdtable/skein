@@ -2,7 +2,7 @@
 
 go-console draws skein's terminal output: the session, questions, menus, the banner and
 the frame that runs the command tree (`ui.Execute`), and paints help in skein's theme. What it draws in is skein's, and
-lives here (#3460):
+lives here:
 
 - `look.go`: the theme every command and the terminal app paint in, the words go-console
   says in skein's voice, the ground the colours are drawn for, and the error page a

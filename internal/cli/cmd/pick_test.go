@@ -11,7 +11,7 @@ import (
 
 // With several projects registered, none named and no skein.toml here, a
 // command that reaches for the roster asks which on a terminal, and one that
-// does not ask keeps the missing file the load then explains (#184).
+// does not ask keeps the missing file the load then explains.
 //
 // What it costs when this fails: a picker nobody can answer hangs a script,
 // or a person is sent to retype a project name the machine already knows.
@@ -41,7 +41,7 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 	}
 	// Backing out of the pick returns what nobody to ask returns, ("", false),
 	// to the same branch of the caller; a pick asked as lines can't be backed
-	// out of (#3460), so the session with nobody at it stands in for it.
+	// out of, so the session with nobody at it stands in for it.
 	useConsole(t, NewConsole())
 	if f, _ := ResolveRoster(envDirs(t), ask); f != "skein.toml" {
 		t.Errorf("backing out gave %q, want the missing file", f)
@@ -50,7 +50,7 @@ func TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked(t *testing.T) {
 
 // An agent's session has a terminal and no person at it: asking there waits
 // for nobody, so it gets the missing file, and the load ends not ready with the
-// runnable lines (#184).
+// runnable lines.
 //
 // What it costs when this fails: an agent that ran a skein command from the
 // wrong folder hangs on "Which project?" until it is killed.

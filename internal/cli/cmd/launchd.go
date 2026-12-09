@@ -29,7 +29,7 @@ import (
 // UseService reads it from the Service.
 var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
-// Service is the Engine's host, launchd here, as cmd/skein wires it (#781).
+// Service is the Engine's host, launchd here, as cmd/skein wires it.
 var Service spec.Service
 
 // UseService wires s as the host of the Engine's unit, and whether it drives a login
@@ -40,9 +40,9 @@ func UseService(s spec.Service) {
 	launchdHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
 }
 
-// WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
-var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
-var launchd = func() spec.Service { return Service }
+// WatchLog takes the streams into a day log until restore: adapters/daylog.
+var WatchLog func(path string) (restore func())      //nolint:gochecknoglobals // the binary's wiring, as Service
+var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host
 
 // loadWatch is up --apply --watch from a person or an agent (watchReady
 // refuses it first): the Engine's one unit installed and running, and only
@@ -69,15 +69,15 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: launchdEnv(fl.Dirs)}, func() error { return engine.Answers(ctx, EngineDoor, fl.Dirs.State, con.DryRun()) }); code != 0 {
 		return code
 	}
-	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)
+	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (the line only takes the run's Dirs)
 	return ui.End(ui.Done(fmt.Sprintf("%s's watch runs in the Engine's worker under %s, logging to %s; %s stops it", project, hostName(), log,
 		names.Expand(names.Tool+" {down} --apply"))))
 }
 
 // watchBinary is 0 when this binary may be the watch's: it is the
-// installed skein (B-652's rule), or this says to run it all the same,
+// installed skein, or this says to run it all the same,
 // which is said as an attention line. Otherwise the watch is refused,
-// naming the installed skein and the flag (B-668): launchd runs a watch's
+// naming the installed skein and the flag: launchd runs a watch's
 // binary at every login and after every crash, so a candidate's watch
 // outlives the candidate.
 func watchBinary(d paths.Dirs, this bool) int {

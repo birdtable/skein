@@ -1,5 +1,5 @@
 // Package forgecalls is an agent's calls of the forge's program, through
-// skein's shim on its PATH (#3586): each is a forge.call event of the
+// skein's shim on its PATH: each is a forge.call event of the
 // project's, and an hour of them, read through a Source and counted here,
 // lets status name the agents that spend the forge's shared quota. Before it runs, a call
 // that watches is refused, and so is an agent's call past its share of the

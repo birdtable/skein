@@ -14,8 +14,8 @@ type Gap struct {
 }
 
 // messagingGap is why messaging is partial: a message sent mid-turn
-// arrives, but what the runtime does with it is not documented (G-019).
-const messagingGap = "a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented (G-019)"
+// arrives, but what the runtime does with it is not documented.
+const messagingGap = "a message between sessions arrives, but whether one sent mid-turn fires UserPromptSubmit, and whether its prompt holds the sender's wrapper, is not documented"
 
 // Gaps are what Claude declares partial or off beside its capabilities: the
 // mid-turn message, partial and the same entry Declared holds for
@@ -24,7 +24,7 @@ const messagingGap = "a message between sessions arrives, but whether one sent m
 func Gaps() []Gap {
 	return []Gap{
 		{What: "messaging", State: spec.CapPartial, Reason: messagingGap},
-		{What: "a shared MCP server", State: spec.CapOff, Reason: "every stdio MCP server runs once per session, so agents with the same server run one copy each; sharing needs the server to speak HTTP and be safe for several sessions (G-032)"},
+		{What: "a shared MCP server", State: spec.CapOff, Reason: "every stdio MCP server runs once per session, so agents with the same server run one copy each; sharing needs the server to speak HTTP and be safe for several sessions"},
 	}
 }
 

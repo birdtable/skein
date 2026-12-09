@@ -1,6 +1,6 @@
 package prune
 
-// The build caches every fleet on the machine shares (#3481): skein measures
+// The build caches every fleet on the machine shares: skein measures
 // them and never cleans them (the operator, 30 Nov).
 
 import (

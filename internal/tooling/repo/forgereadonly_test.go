@@ -18,7 +18,7 @@ const forgeRoot = "internal/adapters/forge/"
 
 // forgeShim is the one package below forgeRoot that is not the forge: gh as an agent runs it,
 // which hands the agent's own calls to the real gh and so names every write flag and verb to
-// tell them apart (#3586). It reads nothing for skein; gate/runs.txt names it and R8 lets it
+// tell them apart. It reads nothing for skein; gate/runs.txt names it and R8 lets it
 // run a program.
 const forgeShim = forgeRoot + "github/shim/"
 
@@ -36,7 +36,7 @@ func ghReads() [][]string {
 	return [][]string{{"api"}, {"issue", "view"}, {"pr", "view"}, {"pr", "checks"}}
 }
 
-// The forge's one write (#4694): a run log's day file through the contents API, gh api -X PUT,
+// The forge's one write: a run log's day file through the contents API, gh api -X PUT,
 // written only in writeFile's funcs, putContents, which runs it, and contentsPut, its guard.
 const writeFile = "runlog.go"
 
@@ -240,8 +240,8 @@ func writeWord(s string) bool {
 	return slices.Contains(ghWriteFlags(), flag) || slices.Contains(ghWriteMethods(), strings.ToUpper(s))
 }
 
-// The forge only reads (#1984, R8, D25), but for its one write, a run log's day file, written
-// only in runlog.go's putContents (#4694): no other gh write is reachable from
+// The forge only reads (R8), but for its one write, a run log's day file, written
+// only in runlog.go's putContents: no other gh write is reachable from
 // internal/adapters/forge, read from outside the adapter, so a change to the adapter and its own
 // test together cannot let one through.
 //

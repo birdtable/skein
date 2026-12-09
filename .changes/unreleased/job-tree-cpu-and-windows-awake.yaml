@@ -1,4 +1,0 @@
-body: |-
-  - `skein job` reads a held run's CPU time from its command's own process tree, the one a stop ends, rather than by walking the processes below it. A run with a process whose CPU time the system refuses, such as a sudo step on macOS, or none of whose processes it lists, reads unread and is never called stalled.
-  - On Windows a session's start event now says the machine was not held awake, and why: there the hold ends with the hook that asks it. Before, it said held.
-time: 2026-12-09T03:29:35.000000+00:00

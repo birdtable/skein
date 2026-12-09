@@ -1,6 +1,6 @@
 package main
 
-// The disk doctor's worktree walk reads (11.5, #1831): a folder's entries
+// The disk doctor's worktree walk reads (11.5): a folder's entries
 // and a link's text, read only.
 
 import (

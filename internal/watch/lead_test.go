@@ -137,7 +137,7 @@ func TestTheFindingIsToldOncePerSpell(t *testing.T) {
 	}
 }
 
-// #3510: a team whose standing is dated is told of once for its wait. The
+// A team whose standing is dated is told of once for its wait. The
 // notice's own turn, and any other the lead takes, ends the lead's idle but
 // not the team's wait, so its next idle over the same wait tells no one. A
 // member that stands down again is a new wait, told again.
@@ -198,8 +198,8 @@ func TestAnEngineerIdleWithNothingWaitingIsToldToItsLead(t *testing.T) {
 
 // The controls: nothing is said when the roster has not opted in, when the
 // engineer works or has not idled long enough, when a note waits or is held
-// for it, while it holds or waits for a job slot or its slots are unread
-// (#3354), for the top agent, and for an agent with no parent named.
+// for it, while it holds or waits for a job slot or its slots are unread,
+// for the top agent, and for an agent with no parent named.
 //
 // What it costs when this fails: a lead is told about an engineer that is
 // busy, or about one whose next job is already in its inbox or its slot.
@@ -211,7 +211,7 @@ func TestAnEngineerIsNotToldOfWhenSomethingIsToldOrWaiting(t *testing.T) {
 	held.Held = 2
 	working.State = contract.Working
 	top.Parent = "operator"
-	job.Jobs = 1                 // #3354: a heavy run held or queued under skein job
+	job.Jobs = 1                 // A heavy run held or queued under skein job
 	jobsUnread.JobsUnread = true // said once by the caller, never read as none
 	for name, c := range map[string]struct {
 		a     Agent

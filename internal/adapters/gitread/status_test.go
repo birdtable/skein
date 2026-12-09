@@ -44,7 +44,7 @@ func noGit(t *testing.T) bool {
 	return false
 }
 
-// A-01 (#3517): git status runs the clean filter of the driver an attribute
+// git status runs the clean filter of the driver an attribute
 // names, and the worktree's own configuration chooses both, so no -c pins it
 // away. Read refuses a filter.<driver>.clean or .process defined in the
 // local configuration, in config.worktree, or in a file include.path names,

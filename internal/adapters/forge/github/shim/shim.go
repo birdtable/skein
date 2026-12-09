@@ -1,5 +1,5 @@
 // Package shim is gh as an agent runs it, through skein's shim on the
-// agent's PATH (#3586): a link named gh to the skein binary, which counts the
+// agent's PATH: a link named gh to the skein binary, which counts the
 // call and then runs the real gh, the first one past the link on the PATH,
 // with the agent's arguments, streams, folder and environment. It is the
 // one place that reads gh's arguments for what a call asks (spec.ForgeCall),

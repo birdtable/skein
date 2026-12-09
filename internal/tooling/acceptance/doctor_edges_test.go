@@ -5,9 +5,10 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
-// #2509, through the binary: after a start under --apply,
+// Through the binary: after a start under --apply,
 // doctor --edges lists every adapter the binary links. tmux, the roster's
 // launcher, is linked and named with the calls the start made; Superset,
 // linked and never called, is a row with no calls, not named by the
@@ -29,7 +30,8 @@ func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	r := run("doctor", "--edges", "--json")
+	// the start's calls reach the record as the Engine takes them in, a moment
+	// after the start returns: read until tmux shows them
 	var report struct {
 		Edges []struct {
 			Adapter       string
@@ -38,12 +40,26 @@ func TestDoctorEdgesListsEveryLinkedAdapterWithItsCalls(t *testing.T) {
 		}
 		Unread []string
 	}
-	if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || r.Code != 0 {
-		t.Fatalf("doctor --edges --json: exit %d, %v:\n%s", r.Code, err, r.Out())
-	}
 	rows := map[string]int{}
-	for i, e := range report.Edges {
-		rows[e.Adapter] = i
+	deadline := time.After(30 * time.Second)
+	for read := true; read; {
+		r := run("doctor", "--edges", "--json")
+		report.Edges, report.Unread = nil, nil
+		if err := json.Unmarshal([]byte(r.Stdout), &report); err != nil || r.Code != 0 {
+			t.Fatalf("doctor --edges --json: exit %d, %v:\n%s", r.Code, err, r.Out())
+		}
+		rows = map[string]int{}
+		for i, e := range report.Edges {
+			rows[e.Adapter] = i
+		}
+		if i, ok := rows["launcher/tmux"]; ok && report.Edges[i].Calls > 0 {
+			break
+		}
+		select {
+		case <-deadline:
+			read = false
+		case <-time.After(200 * time.Millisecond):
+		}
 	}
 	tmux, ok := rows["launcher/tmux"]
 	if !ok || !report.Edges[tmux].Linked || !report.Edges[tmux].Named || report.Edges[tmux].Calls == 0 {

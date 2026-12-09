@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// TestActionDigest is #2001's gate: the same push with other flags, git's
+// TestActionDigest is the action digest's gate: the same push with other flags, git's
 // own options, an environment variable, or a temp folder's name digests
 // alike, and a push to another branch or remote, another rule, or another
 // command digests apart. A line no shell reads digests as unread under its

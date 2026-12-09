@@ -3,10 +3,12 @@ package engineclient
 import (
 	"context"
 	"errors"
+	"net"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -138,4 +140,56 @@ func TestAnotherContractIsRefused(t *testing.T) {
 	if !errors.Is(err, spec.ErrDoorMismatch) || err.Error() != want {
 		t.Errorf("another contract: %v, want %q", err, want)
 	}
+}
+
+// Await follows the record as it changes: with the record a stopped engine
+// left naming a socket nothing listens on, in a folder built from another
+// TMPDIR, an engine that opens its door in a folder of its own and records
+// it within the wait is found and answers.
+//
+// What it costs when this fails: up --apply --watch hands the fleet to the
+// Engine's login unit, whose environment's TMPDIR is not the shell's, and
+// waits out its whole start on the socket the shell's own Engine left, so
+// the hand-over fails while the new Engine answers.
+func TestAwaitFollowsARecordThatMovesToAnotherFolder(t *testing.T) {
+	t.Parallel()
+	state := testkit.ShortDir(t)
+	if err := door.Record(state, filepath.Join(door.Dir(testkit.ShortDir(t)), door.Name)); err != nil {
+		t.Fatal(err)
+	}
+	dialled := make(chan struct{})
+	c := AtSocket(state)
+	c.dial = firstDial{LocalDialer: Dial{}, once: &sync.Once{}, dialled: dialled}
+	waited := make(chan error, 1)
+	go func() { waited <- c.Await(t.Context(), time.Now().Add(10*time.Second)) }()
+	<-dialled // the wait has read the old record and dialled it
+	d, err := door.Open(t.Context(), door.Dir(testkit.ShortDir(t)), process.NewFleets(time.Now))
+	if errors.Is(err, door.ErrNotHere) {
+		t.Skip("this system has no Unix socket, and the door says so") //nolint:forbidigo // Windows has no Unix socket; the refusal is what it gives
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { done <- d.Serve(ctx) }()
+	t.Cleanup(func() { cancel(); <-done })
+	if err := door.Record(state, d.Addr()); err != nil {
+		t.Fatal(err)
+	}
+	if err := <-waited; err != nil {
+		t.Errorf("Await with the record moved to %s: %v, want the new engine found", d.Addr(), err)
+	}
+}
+
+// firstDial is a LocalDialer that closes dialled as its first Until starts.
+type firstDial struct {
+	LocalDialer
+	once    *sync.Once
+	dialled chan struct{}
+}
+
+func (f firstDial) Until(ctx context.Context, addr string, by time.Time) (net.Conn, error) {
+	f.once.Do(func() { close(f.dialled) })
+	return f.LocalDialer.Until(ctx, addr, by)
 }

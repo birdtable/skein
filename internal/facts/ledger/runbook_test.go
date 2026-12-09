@@ -15,7 +15,7 @@ import (
 )
 
 // runbook is the page that says what a runs.jsonl can hold and what
-// Verify says of it (#1468).
+// Verify says of it.
 const runbook = "../../../docs/ledger-chain.md"
 
 // statesDir holds one fixture per state the runbook names.

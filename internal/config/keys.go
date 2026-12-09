@@ -222,7 +222,7 @@ var keys = []key{
 	// allow-list, the narrowest level that sets it winning, never a deny
 	// list. Each named one is written on and every other one the runtime
 	// knows off; [] turns every known one off, and unset leaves the home's
-	// own (G-528).
+	// own.
 	{name: keyPluginsEnabled, typ: tList, levels: pka, check: pluginIDs},
 	// The skills of the config home a session lists, an allow-list as
 	// plugins_enabled is: each named one on, every other one the home holds
@@ -230,7 +230,7 @@ var keys = []key{
 	{name: keySkillsEnabled, typ: tList, levels: pka, check: skillNames},
 	// The skills the account syncs to every session: false turns them off,
 	// through the runtime's own switch, and unset leaves the runtime's own.
-	// The runtime honours false only, so true writes nothing either (G-528).
+	// The runtime honours false only, so true writes nothing either.
 	{name: keyClaudeAISkills, typ: tBool, levels: pka},
 	{name: keyAccount, typ: tString, levels: pka, check: account},
 	// A conversation crosses accounts only where this is on: off, a
@@ -328,7 +328,7 @@ func oneOf(vals []string) func(any) string {
 }
 
 // launcherOf is why v is not a launcher a kind or an agent may name: ssh
-// is the machine's to choose, in machine.toml (#4422), and any other is one
+// is the machine's to choose, in machine.toml, and any other is one
 // of the roster's.
 func launcherOf(v any) string {
 	if s, ok := v.(string); ok && s == formation.SSH {

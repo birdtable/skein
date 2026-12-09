@@ -1,7 +1,7 @@
 package cmd
 
-// What doctor says of the guards an agent's runtime cannot hold (#2325;
-// roster.CannotHold, #2323): app/doctor words each finding with its fix, and
+// What doctor says of the guards an agent's runtime cannot hold
+// (roster.CannotHold): app/doctor words each finding with its fix, and
 // this reads the roster's agents and the runtime's declaration and prints
 // them as warnings. Nothing is refused here, so doctor exits as it did.
 

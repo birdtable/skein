@@ -10,7 +10,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// Test (26i, 6 Dec, #3566): a commit or a push from the clone keeps its results in a folder of
+// Test (26i, 6 Dec): a commit or a push from the clone keeps its results in a folder of
 // its own. The push tier's reset emptied .tools/gate, which a parity run in the same clone was
 // writing: e2e's push took parity's start note mid-run, `gate started parity` came back empty,
 // the budget step printed hatch's usage, and the member read red on a clean run of 0

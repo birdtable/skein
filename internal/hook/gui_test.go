@@ -49,7 +49,7 @@ func screenOf(locked bool, idle time.Duration) spec.Screen {
 	return spec.Screen{Locked: &locked, Idle: &idle}
 }
 
-// #3592's gate through the hook: the plant GUI call, a click by cliclick, is
+// The GUI guard's gate through the hook: the plant GUI call, a click by cliclick, is
 // held while the screen is locked and while a person typed under the
 // rule's idle ago, passes when idle and unlocked, and in measure mode passes
 // and is recorded as measured, the spool's count per agent. A call the rule

@@ -1,3 +1,0 @@
-body: |-
-  - skein no longer moves or removes what an older skein left: `setup` and `up --watch` leave a watch unit from before the Engine and the old view agent alone, `down` takes the fleet off the Engine and nothing else, and `prune` leaves the old notice files. A v0.4.0 install starts fresh.
-time: 2026-12-09T00:40:09.000000+01:00

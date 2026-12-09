@@ -7,8 +7,8 @@ import (
 	"github.com/birdtable/go-console/shell"
 )
 
-// oneLine is a prompt as one line every launcher's shell line can carry
-// (#3522): a tab, a newline and a carriage return become a space, a run of
+// oneLine is a prompt as one line every launcher's shell line can carry:
+// a tab, a newline and a carriage return become a space, a run of
 // spaces is one, and a rune go-console's shell.Quote refuses as hidden (a
 // control, a zero-width or format rune, a mark that would draw over a space)
 // is dropped. The wake's held notes are text an agent wrote, and one odd rune

@@ -2,7 +2,7 @@ package lifecycle
 
 // A repo's hooks, armed in its main clone from origin's default branch, so
 // a push from any of its worktrees runs the hooks the repo holds and no
-// branch checked out changes them (#3482; operator, 30 Nov: not
+// branch checked out changes them (operator, 30 Nov: not
 // every repo runs node). The roster names the folder or the tool for a repo
 // in [repos."owner/name"] hooks; without it skein looks for hooks/ or
 // .githooks/ on origin's default branch. hatch arms and reads, through the

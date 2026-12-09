@@ -1,5 +1,5 @@
 // Package plugin reads the manifest of a skein plugin a host has installed, .claude-plugin/plugin.json,
-// for the hook contract it was built for (#215, G-513): a host's plugin and skein binary run the
+// for the hook contract it was built for (#215): a host's plugin and skein binary run the
 // hooks while skein runs its own build elsewhere, and a plugin of another contract reads a brief
 // and events it was not built for. It reads bytes it is handed and touches no file.
 package plugin

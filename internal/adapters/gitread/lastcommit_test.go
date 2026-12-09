@@ -37,7 +37,7 @@ func rosterRepo(t *testing.T, sub string) (repo, roster, commit string) {
 //
 // What it costs when this fails: a configuration version names a commit
 // that does not hold what the start read, and the reviewed-change check
-// (#1983) passes a roster edit no one approved, or blames a run log line.
+// passes a roster edit no one approved, or blames a run log line.
 func TestLastCommitNamesTheRostersCommitAndSaysWhenItIsNotWhatIsOnDisk(t *testing.T) {
 	t.Parallel()
 	if noGit(t) {

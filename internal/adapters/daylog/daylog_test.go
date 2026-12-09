@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #3527: the fleet worker's log writer is a timberjack logger that starts a new
+// The fleet worker's log writer is a timberjack logger that starts a new
 // file at local midnight and keeps seven files: it "rotates
 // per day and keeps 7". Nine old days lie beside the log; one more rotation
 // leaves the log and six old files, the newest, and the oldest go. Keeping
@@ -73,7 +73,7 @@ func TestTheWatchLogStartsAFileADayAndKeepsSeven(t *testing.T) {
 	}
 }
 
-// #3527: what the process prints on os.Stdout and os.Stderr, as the watch's
+// What the process prints on os.Stdout and os.Stderr, as the watch's
 // session does, goes to the day log until the streams are put back, and
 // then the streams are the process's own again; "" leaves them as they
 // are. It is not parallel: it takes the process's streams.
@@ -104,7 +104,7 @@ type refusing struct{}
 
 func (refusing) Write([]byte) (int, error) { return 0, os.ErrPermission }
 
-// #3527: a chunk the day log refuses goes to the fallback, and the pipe is
+// A chunk the day log refuses goes to the fallback, and the pipe is
 // read to its end all the same, so no writer waits on a full pipe.
 //
 // What it costs when this fails: a full disk stops the watch mid-line.
@@ -117,7 +117,7 @@ func TestDrainSendsWhatTheLogRefusesToTheFallback(t *testing.T) {
 	}
 }
 
-// #4699: a day log that keeps keep files, as the Engine's does with
+// A day log that keeps keep files, as the Engine's does with
 // [engine] log_keep, holds one file a day across the midnights it is
 // written through, and past the count the oldest day goes. A Logger that
 // ignored keep, as one at seven, keeps every day here.

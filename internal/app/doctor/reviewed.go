@@ -1,6 +1,6 @@
 package doctor
 
-// Reviewed change (#1983): a configuration version whose pull
+// Reviewed change: a configuration version whose pull
 // request no one but its author approved is a finding, one line an agent;
 // a version whose reviews could not be read is said as unread, never as
 // clean; and with no forge configured the check is off and says so. The

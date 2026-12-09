@@ -74,7 +74,7 @@ script it names must exist, and every asset it lists must be one the release bui
      naming both.
    - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys, which the
      full parity, the longest step, starts first and alone as soon as the tree exists, at `RELEASE_PARITY_WORKERS` (4 unless set), and the release
-     says its time; release-mac then leaves it out (#3842). On the release drain that carries
+     says its time; release-mac then leaves it out. On the release drain that carries
      the entry, `task release` runs it there, beside the Linux proof. A pass is noted for that
      tree under git's common dir (`skein-parity/<tree>`), and `task release` on main in the same
      clone does not run it again. The note is a convenience of that clone, not a proof line:
@@ -99,7 +99,7 @@ script it names must exist, and every asset it lists must be one the release bui
    - **guard:** refuses a tag that is not `vX.Y.Z` or `vX.Y.Z-rc.N`, a lightweight tag or a commit not on main
      (`hatch tag --tagged`), and a version with no `.changes/<version>.md` or that is not
      changie's latest;
-   - **verdict:** runs no test again: the tag's tree was proved once, by its drain. It asks for
+   - **verdict:** runs no test: the tag's tree was proved once, by its drain. It asks for
      the `proved-tree-<tree>` artifact a green drain run of
      `test.yml` uploaded, and refuses without one. A proof line from the Mac does not stand for
      it, and nothing weakens it;
@@ -109,7 +109,7 @@ script it names must exist, and every asset it lists must be one the release bui
      build and once for rebuild, on hosted runners of their own;
    - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
      joins the engine job's four `skein-engine`s, and makes the archives,
-     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
+     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (
      v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to
@@ -122,14 +122,16 @@ script it names must exist, and every asset it lists must be one the release bui
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
-   - **publish:** only when the two builds' `checksums.txt` are the same, `gh release create`
+   - **os:** go test of every package on macOS, arm and Intel, on the tag's tree, the
+     systems a drain's Linux proof leaves out; two legs of up to 60 minutes, and a red one holds publish;
+   - **publish:** only when `os` passed and the two builds' `checksums.txt` are the same, `gh release create`
      with build's archives and packages, its notes `.changes/<version>.md` without its heading.
      A real tag's release is public; a test tag's is a draft. Publish then asks GitHub for the
      release it made: named for the tag, a draft only for a test tag, and nine assets (the four
      archives, the four packages and `checksums.txt`).
 
-   The workflow's seven jobs, each with a time limit, do this step: the tree must have its
-   drain's proof, the two builds must be the same, the Linux archive's `skein version` must
+   The workflow's eight jobs, each with a time limit, do this step: the tree must have its
+   drain's proof, go test must pass on macOS, the two builds must be the same, the Linux archive's `skein version` must
    print the tag, and each system's archive must run in a home of its own, before `gh release
    create` publishes.
 6. **Two more workflows are started by hand, each naming the published tag**, once the
@@ -142,7 +144,7 @@ script it names must exist, and every asset it lists must be one the release bui
      empty home, `go install` fetches the tag through the proxy and the binary it builds
      reports that tag.
 
-A **test tag**, `vX.Y.Z-ci-test`, goes through all six jobs and is published only as a
+A **test tag**, `vX.Y.Z-ci-test`, goes through all eight jobs and is published only as a
 draft. A person deletes the draft. This is the control for a change to the workflow.
 `task release-snapshot` builds every release binary into `dist/` without a tag, and
 publishes nothing.

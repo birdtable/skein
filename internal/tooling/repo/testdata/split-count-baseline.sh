@@ -1,8 +1,8 @@
 #!/bin/sh
 # split-count-baseline.sh <baseline.txt|folder> <folder>
 #
-# The split of #3064, kept so a rebase can run it again: it writes each "path count"
-# line of the baseline (a single file, or a folder of per-package shards from #838) into
+# The split, kept so a rebase can run it again: it writes each "path count"
+# line of the baseline (a single file, or a folder of per-package shards) into
 # <folder>/<package directory>/<file>.txt, the directory below internal/ with its slashes hyphens,
 # one file per source file. It raises nothing and drops nothing: it prints the lines and the sum of
 # the counts, and refuses to write over a folder that is there.

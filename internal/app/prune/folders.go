@@ -1,6 +1,6 @@
 package prune
 
-// Which roster owns each folder skein made (G-526, #2504): every project's
+// Which roster owns each folder skein made: every project's
 // folder in skein's state and its home, and each agent's folder in both,
 // with the project and roster that own it. A folder no registered roster
 // claims is an orphan, said with why: the cleanup list, read from the
@@ -35,7 +35,7 @@ type Folder struct {
 	Orphan bool   `json:"orphan,omitempty"`
 	Why    string `json:"why,omitempty"`
 	// Real is Path with its links followed: two rosters whose folders are
-	// one folder under two spellings claim one path (#2505).
+	// one folder under two spellings claim one path.
 	Real string `json:"-"`
 	// Claim is a roster's claim on a folder, as Claims says it: no folder
 	// of the listing, and what doctor warns of.
@@ -106,8 +106,8 @@ func Folders(reg Registry, d paths.Dirs) ([]Folder, []string) {
 }
 
 // Claims are the claims on project's folder in skein's state when file,
-// a roster run under project's name, is not the roster registered under it
-// (#2505): the registered roster's and file's, which work in one folder.
+// a roster run under project's name, is not the roster registered under it:
+// the registered roster's and file's, which work in one folder.
 // They are none while file is the registered roster, none is, or the
 // registry could not be read, which Folders' unread says.
 func Claims(reg Registry, d paths.Dirs, file, project string) []Folder {

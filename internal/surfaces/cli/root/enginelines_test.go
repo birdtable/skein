@@ -16,13 +16,17 @@ import (
 // Engine down, sends a person to a command that does not exist, and skein
 // stays down.
 func TestTheNotUpLinesNameARealCommand(t *testing.T) { //nolint:paralleltest // newRoot sets the package's rerun, which other tests read
-	words := strings.Fields(reasons.StartEngine())
+	start := strings.TrimSuffix(reasons.StartEngine(), " --apply") // the flag a person adds to start it, which the command's path leaves out
+	if start == reasons.StartEngine() {
+		t.Fatalf("%q does not carry --apply, and a dry run of the command starts nothing", reasons.StartEngine())
+	}
+	words := strings.Fields(start)
 	if len(words) < 2 || words[0] != names.Tool {
 		t.Fatalf("%q is not a %s command", reasons.StartEngine(), names.Tool)
 	}
 	tree := newRoot("", "")
 	c, rest, err := tree.Find(words[1:])
-	if err != nil || len(rest) != 0 || c.CommandPath() != reasons.StartEngine() || c.RunE == nil && c.Run == nil {
+	if err != nil || len(rest) != 0 || c.CommandPath() != start || c.RunE == nil && c.Run == nil {
 		t.Fatalf("%q finds %q (args %v, %v), not a command that runs", reasons.StartEngine(), c.CommandPath(), rest, err)
 	}
 	for _, line := range []string{reasons.NotUp(), reasons.StartIt()} {

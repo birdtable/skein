@@ -1,9 +1,9 @@
 package hook
 
-// The stop's wait (#3496). A note's wake was FileChanged on the inbox, and
+// The stop's wait. A note's wake was FileChanged on the inbox, and
 // FileChanged rides the OS's file events: on 29 Nov the Mac's fseventsd
 // dropped most of them, and a session idle at its prompt reaches no Stop to
-// be handed its notes at (#3486). So the Stop's second entry, asyncRewake,
+// be handed its notes at. So the Stop's second entry, asyncRewake,
 // waits in the background while the session sits there, reads each watched
 // file's size and time every waitPoll, which no lost event can hide, and
 // when one moves asks the watchers what they have, as FileChanged does: an

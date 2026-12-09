@@ -5,8 +5,7 @@ import (
 	"testing"
 )
 
-// R8's judge is `hatch runs --rules gate/runs.txt` at the repo's pinned hatch
-// (A-49, #3562), run through goCommand, so make check's test gate holds it.
+// R8's judge is `hatch runs --rules gate/runs.txt` at the repo's pinned hatch, run through goCommand, so make check's test gate holds it.
 // Its control, a planted go-proc start, is runs_machine_test.go's.
 //
 // What it costs when this fails: a package starts a program gate/runs.txt

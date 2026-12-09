@@ -20,6 +20,19 @@ The tests never start a real session, and never run `claude`, `tmux` or `superse
 They run fakes that print fixtures. Keep it that way: a test that needs one of those hands
 the code a fake.
 
+## What runs on a push
+
+A push runs the push tier through the pre-push hook (`task pre-push`, the full one on main), and
+`task verify` runs before a merge. A push to `main` is refused while a `docs/register` row still
+holds the `PR_LINK` placeholder (`hooks/pre-push`, the push tier's `task register-placeholder`); a
+branch may carry it until its pull request has a number.
+
+The workflows in `.github/workflows` are `release.yml` (builds and publishes a release, started
+by a person naming its tag), `test.yml` (a pull request's tests and a drain's proof),
+`long-runs.yml` (the long checks, every night and by hand), `public-text.yml` (the text a pull
+request would publish), and `module.yml` and `go-live.yml` (a published version fetched through
+the Go proxy, and installed on a clean CI runner, each started by a person).
+
 ## A change
 
 - One change per pull request, with its test. A bug fix comes with the test that failed

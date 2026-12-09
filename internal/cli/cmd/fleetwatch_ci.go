@@ -1,7 +1,7 @@
 package cmd
 
 // The watch's read of the CI runs on the roster's open pull requests, whose
-// ends it tells the agent that pushed each and its lead (#4209), and (#3591) of waits.
+// ends it tells the agent that pushed each and its lead, and of waits.
 
 import (
 	"context"

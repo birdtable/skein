@@ -10,7 +10,7 @@ import (
 )
 
 // folderCase is one environment and the folders skein uses under it, as
-// skein found them before Dirs (#3455): written from the code of
+// skein found them before Dirs: written from the code of
 // ede02839, so a change that moves a folder on Linux or macOS fails here.
 type folderCase struct {
 	name string
@@ -77,7 +77,7 @@ func folderCases() []folderCase {
 }
 
 // Read gives every folder of folderCases where skein had it, on Linux and on
-// macOS, byte for byte: the move onto go-files appdirs moves nothing (#3455).
+// macOS, byte for byte: the move onto go-files appdirs moves nothing.
 //
 // What it costs when this fails: a user's state, roster homes or
 // machine.toml are looked for in a new place once the callers take Dirs.
@@ -113,7 +113,7 @@ func TestReadPutsTheFoldersWhereTheyWere(t *testing.T) {
 }
 
 // The two places Read differs from the code before it, each by the XDG spec
-// and agreed on #3455: a relative XDG variable reads as unset, where it was
+// and agreed: a relative XDG variable reads as unset, where it was
 // used as given, and a home that is not an absolute path is refused, where
 // a set XDG_STATE_HOME went on without one.
 func TestReadTakesNoRelativeFolder(t *testing.T) {
@@ -130,7 +130,7 @@ func TestReadTakesNoRelativeFolder(t *testing.T) {
 
 // Read builds Dirs from the environment it is handed and reads nothing of
 // the process: the process names one state folder, the value another, and
-// the value's is the one (#3455).
+// the value's is the one.
 //
 // What it costs when this fails: a test that hands skein its folders writes
 // in the person's real state, and two tests side by side share one.

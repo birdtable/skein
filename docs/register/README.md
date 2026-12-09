@@ -9,29 +9,29 @@ skein does not do at all.
 
 ## One file per row
 
-Each row is a file in this folder named by its id, `B-014.md` or `G-090.md`, so branches
+Each row is a file in this folder named by its id (`<id>.md`), so branches
 built side by side add and change different files and never meet in one table:
 
-    # B-014 · fixed
+    # <id> · fixed
 
     What it did: one paragraph, with the evidence that it was real.
 
-    **Fixed by:** what fixed it, its test, and a link to the pull request ([#6](…))
+    **Fixed by:** what fixed it, its test, and a link to the pull request or commit
 
 A gap's last line is `**Where:**`, the code or design it lives in. A fixed row links the
 pull request that fixed it, or the commit, for the ones that landed before pull requests
 did. A branch pushed before its pull request has a number writes `(PR_LINK)` and puts the
 link in its place once it has one; a push to main refuses a row that still holds it, naming it
-(`scripts/register-placeholder`, called by the pre-push hook, G-620). `make register` prints the whole register as one table,
-bugs then gaps, and the test in `internal/tooling/register`, which `make check` runs, refuses a
+(the `register-placeholder` member of `task pre-push`). `task register` prints the whole register as one table,
+bugs then gaps, and the test in `internal/tooling/register`, which the gate runs, refuses a
 row that is not whole: an id that is not its file's name, a state below that is not one of
 these, a missing paragraph, or a fixed row with neither a link nor `PR_LINK`, or with
 both. The old rows `unlinked.txt` in `internal/tooling/register` names are the exception: fixed
-rows that had no link, and rows the table held as one cell (`# G-459`, then a paragraph, no
+rows that had no link, and rows the table held as one cell (a heading, then a paragraph, no
 state), kept as they were. That list only shrinks.
 
-A branch cut before this folder existed, or a merge that brings back `docs/register.md`,
-runs `make register-split`: it writes every row of the table as a file, this README, and
+A branch cut before this folder existed, or a merge that brings back a single table,
+runs `task register-split`: it writes every row of the table as a file, this README, and
 removes the table, so no row is merged by hand. It writes a file only for an id this folder has
 none for, checks that each row prints back as the line it read, and stops, naming it, on a row
 that is not whole. A branch that changed a row already here changes its file.
@@ -51,7 +51,7 @@ A state may say more after its word: `fixed for Superset`.
 Ids come in ranges, one range to the work that opened it (B and G alike), and the numbers jump
 where parts were built side by side. Every fixed row links the pull request that fixed it, and
 that, not a list here, says what an id came with. The head says no more than this so that two
-branches never edit it, and a union merge cannot copy it (#213).
+branches never edit it, and a union merge cannot copy it.
 
 That list closed when the register became a folder. A range given out since is written
 nowhere but in the ids it uses, so no two branches edit one line to claim theirs. Two

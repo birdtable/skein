@@ -7,7 +7,7 @@ import (
 
 // Identify keys a file by the dev and ino its caller read and by its head,
 // so two files with equal bytes digest alike and are told apart only by
-// what the system calls them (#3458, #3550).
+// what the system calls them.
 //
 // What it costs when this fails: the index reads one transcript twice under
 // two keys, or reads on in one file from the offset another left.

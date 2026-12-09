@@ -85,7 +85,7 @@ func TestARealWorktreeIsReadAndLeftAlone(t *testing.T) {
 // skein/<agent>` makes it, is unpushed by the commits no remote branch
 // holds: none at first, one after a commit, none after a push without -u.
 // It read as "not known" before, and R3 refused every stand-down of a hub
-// that never pushed (B-113).
+// that never pushed.
 func TestABranchWithNoUpstreamCountsWhatNoRemoteHolds(t *testing.T) {
 	if _, err := exec.LookPath("git"); err != nil {
 		t.Skip("no git")
@@ -153,7 +153,7 @@ echo "## main...origin/main"
 	return bin
 }
 
-// B-474: a git status that runs past its limit is tried once more before
+// A git status that runs past its limit is tried once more before
 // the worktree is unread, and when it is, the reason says it was slow, not
 // an empty "git status: "; a deadline the caller set is not tried again.
 // gitrun ends a run past its deadline (ErrDeadline); a stub stands in for
@@ -224,7 +224,7 @@ func TestAWorktreeMovesWithItsBranch(t *testing.T) {
 		t.Skip("no git")
 	}
 	t.Setenv("GIT_DIR", filepath.Join(t.TempDir(), "decoy.git"))
-	root, err := filepath.EvalSymlinks(t.TempDir()) // git lists a worktree by its real path: /var is /private/var on a Mac (B-671)
+	root, err := filepath.EvalSymlinks(t.TempDir()) // git lists a worktree by its real path: /var is /private/var on a Mac
 	if err != nil {
 		t.Fatal(err)
 	}

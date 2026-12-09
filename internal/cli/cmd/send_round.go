@@ -1,7 +1,7 @@
 package cmd
 
 // What send waits on after it posts: the hook's delivery, for a bounded
-// time (#3487, #239).
+// time.
 
 import (
 	"os"

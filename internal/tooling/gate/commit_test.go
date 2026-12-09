@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// Test 28 (#3450 B1, fix 3): the commit tier, as hooks/pre-commit runs it, is
+// Test 28: the commit tier, as hooks/pre-commit runs it, is
 // green for a clean commit and red for a staged conflict marker, a Go file
 // gofmt would change and a secret, each by the member that holds it.
 //

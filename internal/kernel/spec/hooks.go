@@ -75,11 +75,11 @@ func WiredHooks() (HookReader, error) {
 
 // ErrNoArmer is a machine with no program to arm a clone's hooks: the arm
 // is not made and the clone runs none of them, which is said, never a
-// refused start (R9, #3482).
+// refused start (R9).
 var ErrNoArmer = errors.New("hatch, which arms a clone's hooks, is not on PATH")
 
 // A HookArmer arms a clone's hooks from a ref, so no branch checked out in it
-// changes what runs (#3482): folder is the hooks folder from the top
+// changes what runs: folder is the hooks folder from the top
 // of the tree, from the ref it is read from, dir the top of a clone or a
 // worktree's work tree.
 type HookArmer interface {
@@ -91,7 +91,7 @@ type HookArmer interface {
 	Arm(ctx context.Context, dir, folder, from string) error
 }
 
-// HookReads is what deciding a clone's hooks reads of git (#3482).
+// HookReads is what deciding a clone's hooks reads of git.
 type HookReads interface {
 	// Cloned is whether main is there.
 	Cloned(main string) bool

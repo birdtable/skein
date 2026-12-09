@@ -106,7 +106,7 @@ func TestConfigRefusesWhatDisagrees(t *testing.T) {
 //
 // What it costs when this fails: a version whose roster commit was not read
 // reads as one with no commit to ask about, and the reviewed-change check
-// (#1983) passes a roster no one approved.
+// passes a roster no one approved.
 func TestAKeptVersionSaysItsRosterCommit(t *testing.T) {
 	t.Parallel()
 	raw := fixture(t, "v2-record.json")

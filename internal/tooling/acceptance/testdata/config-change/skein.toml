@@ -1,5 +1,5 @@
 # Two builders on one model that never stand down idle, so a plan over
-# both running has nothing to do until a key changes (#1766).
+# both running has nothing to do until a key changes.
 project  = "tidy"
 skein    = "0.1"
 launcher = "tmux"

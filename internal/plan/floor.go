@@ -11,11 +11,10 @@ import (
 
 // FloorValues are the policy floor's values for a roster that does, or does
 // not, keep the runtime's bypass allowed: allowed only where an agent of it
-// runs in bypassPermissions, as Class reads its mode (#1859).
+// runs in bypassPermissions, as Class reads its mode.
 func FloorValues(allowBypass bool) floor.Values { return contract.FloorOf(allowBypass).Values }
 
-// A PolicyFloor is a roster's policy floor on one system (D7,
-// #1859), as doctor shows it and setup writes it: the admin location of its
+// A PolicyFloor is a roster's policy floor on one system (D7), as doctor shows it and setup writes it: the admin location of its
 // runtime's managed file, "" where the runtime names none there; the agents
 // in bypassPermissions, which keep bypass allowed; the file; whether
 // machine.toml's [floor] write lets setup write it (operator, 6 Dec: off

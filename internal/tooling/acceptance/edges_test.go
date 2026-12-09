@@ -149,7 +149,7 @@ func edgeFaults(before, after fakeCalls, sums []spec.EventSum) []string {
 		edges[s.Adapter+" "+s.Op] += s.Count
 	}
 	faults := tmuxFaults(before.tmux, after.tmux, edges)
-	// A start's version probe (#4413) calls claude --version, each matched
+	// A start's version probe calls claude --version, each matched
 	// by a runtime claude.detect edge; every other call is a session list.
 	ending := func(calls []string, suffix string) int {
 		n := 0

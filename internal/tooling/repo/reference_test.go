@@ -25,7 +25,7 @@ var referenceFix = regexp.MustCompile(`^(site/test/reference/\S+\.html) ([0-9a-f
 // green.
 func TestTheReferenceIsOnlyChangedByAFix(t *testing.T) {
 	t.Parallel()
-	// The sha256 of each reference file as ruling 82 froze it (#2170), its
+	// The sha256 of each reference file as ruling 82 froze it, its
 	// line ends taken as "\n". Parity holds the page to these files, so they
 	// move only for a fix that site/frozen.txt names.
 	referenceFrozen := map[string]string{

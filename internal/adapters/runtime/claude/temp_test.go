@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3481: a temp folder TempEnv refuses stops the start, and no folder means
+// A temp folder TempEnv refuses stops the start, and no folder means
 // no variable.
 //
 // What it costs when this fails: an agent starts with its temp files in the

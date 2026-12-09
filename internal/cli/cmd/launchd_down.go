@@ -13,7 +13,7 @@ import (
 // the host probe's, which cmd/skein registers and a test makes fail.
 var UserLookup func(uid int) string //nolint:gochecknoglobals // registry: cmd/skein registers it and a test makes it fail
 
-// hostFaults are the machine's own faults now, for doctor (#3606).
+// hostFaults are the machine's own faults now, for doctor.
 func hostFaults(ctx context.Context) []string {
 	var svc spec.Service
 	if launchdHere && !systemdHere { // the probe is launchd's

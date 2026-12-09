@@ -1,4 +1,0 @@
-body: |-
-  - A start whose session another account wrote in the same Claude home, after cswap switched the home's login, now starts fresh with its brief instead of resuming into Claude's "This session belongs to another account" dialog. The plan names both accounts. `account_dialog = "report"` resumes into the dialog instead. `skein check` refuses any other value.
-  - When an agent sits at a dialog, the note to its lead now names the agent's kind, or says the kind is unread.
-time: 2026-12-09T00:14:49.000000+01:00

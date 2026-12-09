@@ -1,17 +1,17 @@
-# The t.Setenv calls internal/cli/cmd's tests may make (#825, G-635), one line a call:
+# The t.Setenv calls internal/cli/cmd's tests may make, one line a call:
 # "<file> <test> <variable>: <reason>". A test that sets the same variable twice has two lines.
 # TestCliCmdSetsNoEnvOutsideItsExceptions holds the tests to it both ways, so it only shrinks.
-# "held by #N" is a file an open PR changes: the call is listed, not converted.
-account_reserve_test.go TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine SKEIN_CSWAP_DIR: held by #3923, #3939, #3949
-account_reserve_test.go TestTheReserveInMachineTomlReachesStartAndDoctor SKEIN_CSWAP_DIR: held by #3923, #3939, #3949
-accountflag_test.go TestStartAccountPutsTheStartOnThatHome SKEIN_AGENT: held by #3822, #3939, #3949
-accountflag_test.go TestStartAccountPutsTheStartOnThatHome SKEIN_AGENT: held by #3822, #3939, #3949
+# "held by an open PR" is a file an open PR changes: the call is listed, not converted.
+account_reserve_test.go TestAStartHeldByALimitNamesTheDateAndHasNoRoomLine SKEIN_CSWAP_DIR: held by an open PR
+account_reserve_test.go TestTheReserveInMachineTomlReachesStartAndDoctor SKEIN_CSWAP_DIR: held by an open PR
+accountflag_test.go TestStartAccountPutsTheStartOnThatHome SKEIN_AGENT: held by an open PR
+accountflag_test.go TestStartAccountPutsTheStartOnThatHome SKEIN_AGENT: held by an open PR
 accountresume_test.go TestAStartOnTheSwitchersOtherAccountStartsFresh SKEIN_CSWAP_DIR: a later group; cswap.Dir reads the switcher's folder only from the environment, as account_reserve_test.go's
 accountresume_test.go TestAStartOnTheSwitchersOtherAccountResumesPastTheDialogOrTellsItsLead SKEIN_CSWAP_DIR: the same switcher folder, read only from the environment until the accounts folder seam lands
-adopt_test.go TestAdoptRefusesWhatItCannotTell FAKE_CLAUDE_MODE: held by #3935, #3939, #3949
-adopt_test.go TestAdoptWritesADirUnderHomeAsTilde HOME: held by #3935, #3939, #3949
-adopt_test.go TestTheMachinesLifecycleReadsAndRefusesToAct XDG_STATE_HOME: held by #3935, #3939, #3949
-adopt_test.go TestTheMachinesLifecycleReadsAndRefusesToAct XDG_DATA_HOME: held by #3935, #3939, #3949
+adopt_test.go TestAdoptRefusesWhatItCannotTell FAKE_CLAUDE_MODE: held by an open PR
+adopt_test.go TestAdoptWritesADirUnderHomeAsTilde HOME: held by an open PR
+adopt_test.go TestTheMachinesLifecycleReadsAndRefusesToAct XDG_STATE_HOME: held by an open PR
+adopt_test.go TestTheMachinesLifecycleReadsAndRefusesToAct XDG_DATA_HOME: held by an open PR
 brief_test.go registerAcme XDG_STATE_HOME: a later group
 brief_test.go TestSessionStartPrintsTheBrief SKEIN_PROJECT: a later group
 brief_test.go TestSessionStartPrintsTheBrief SKEIN_AGENT: a later group
@@ -22,42 +22,42 @@ brief_test.go TestSessionStartPrintsTheBrief XDG_STATE_HOME: a later group
 check_jobs_test.go TestCheckSaysWhatEachJobCatches XDG_CONFIG_HOME: a later group
 check_jobs_test.go TestCheckReadsNoRepoWithoutJobCommands XDG_CONFIG_HOME: a later group
 check_park_test.go TestCheckWarnsNeverIdleTimeoutIsStillParked XDG_CONFIG_HOME: a later group
-cmd_test.go TestStatusReadsClaudesOwnRecords FAKE_CLAUDE_MODE: held by #3822, #3935, #3939, #3949
-cmd_test.go TestStatusReadsClaudesOwnRecords CLAUDE_CONFIG_DIR: held by #3822, #3935, #3939, #3949
-cmd_test.go TestStatusReadsClaudesOwnRecords XDG_DATA_HOME: held by #3822, #3935, #3939, #3949
-cmd_test.go TestStatusReadsClaudesOwnRecords XDG_STATE_HOME: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent XDG_STATE_HOME: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_PROJECT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_AGENT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_PROJECT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_AGENT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent CLAUDE_PID: held by #3822, #3935, #3939, #3949
-cmd_test.go TestSessionStartBindsTheSessionToItsAgent CLAUDE_PID: held by #3822, #3935, #3939, #3949
-cmd_test.go TestTheHookUnderRoot SKEIN_PROJECT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestTheHookUnderRoot SKEIN_AGENT: held by #3822, #3935, #3939, #3949
-cmd_test.go TestTheHookUnderRoot SKEIN_AGENT: held by #3822, #3935, #3939, #3949
-config_test.go acmeTree XDG_CONFIG_HOME: held by #3935, #3939, #3949
-config_test.go acmeTree XDG_STATE_HOME: held by #3935, #3939, #3949
-config_test.go TestConfigDiffReadsTheStartsHash XDG_CONFIG_HOME: held by #3935, #3939, #3949
-config_test.go TestConfigDiffReadsTheStartsHash XDG_STATE_HOME: held by #3935, #3939, #3949
-config_test.go TestGoldenInit XDG_CONFIG_HOME: held by #3935, #3939, #3949
-config_test.go TestGoldenAddGrowsASoloProjectWithoutChangingIt XDG_CONFIG_HOME: held by #3935, #3939, #3949
-config_test.go TestAddLeavesAnOldRostersRolesAlone XDG_CONFIG_HOME: held by #3935, #3939, #3949
-doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing CLAUDE_CONFIG_DIR: held by #3832, #3939, #3949
-doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing XDG_CONFIG_HOME: held by #3832, #3939, #3949
-doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing SKEIN_CSWAP_DIR: held by #3832, #3939, #3949
-doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
-doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 CLAUDE_CONFIG_DIR: held by #3832, #3939, #3949
-doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 XDG_CONFIG_HOME: held by #3832, #3939, #3949
-doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 SKEIN_CSWAP_DIR: held by #3832, #3939, #3949
-doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 FAKE_CLAUDE_VERSION: held by #3832, #3939, #3949
+cmd_test.go TestStatusReadsClaudesOwnRecords FAKE_CLAUDE_MODE: held by an open PR
+cmd_test.go TestStatusReadsClaudesOwnRecords CLAUDE_CONFIG_DIR: held by an open PR
+cmd_test.go TestStatusReadsClaudesOwnRecords XDG_DATA_HOME: held by an open PR
+cmd_test.go TestStatusReadsClaudesOwnRecords XDG_STATE_HOME: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent XDG_STATE_HOME: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_PROJECT: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_AGENT: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_PROJECT: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent SKEIN_AGENT: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent CLAUDE_PID: held by an open PR
+cmd_test.go TestSessionStartBindsTheSessionToItsAgent CLAUDE_PID: held by an open PR
+cmd_test.go TestTheHookUnderRoot SKEIN_PROJECT: held by an open PR
+cmd_test.go TestTheHookUnderRoot SKEIN_AGENT: held by an open PR
+cmd_test.go TestTheHookUnderRoot SKEIN_AGENT: held by an open PR
+config_test.go acmeTree XDG_CONFIG_HOME: held by an open PR
+config_test.go acmeTree XDG_STATE_HOME: held by an open PR
+config_test.go TestConfigDiffReadsTheStartsHash XDG_CONFIG_HOME: held by an open PR
+config_test.go TestConfigDiffReadsTheStartsHash XDG_STATE_HOME: held by an open PR
+config_test.go TestGoldenInit XDG_CONFIG_HOME: held by an open PR
+config_test.go TestGoldenAddGrowsASoloProjectWithoutChangingIt XDG_CONFIG_HOME: held by an open PR
+config_test.go TestAddLeavesAnOldRostersRolesAlone XDG_CONFIG_HOME: held by an open PR
+doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing CLAUDE_CONFIG_DIR: held by an open PR
+doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing XDG_CONFIG_HOME: held by an open PR
+doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing SKEIN_CSWAP_DIR: held by an open PR
+doctor_test.go TestDoctorReportsWhatItReadsAndChangesNothing FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestPlanNamesAStartThatWouldSitAtTheAcceptanceDialog FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestUpApplyRecordsTheAcceptanceOnceAndASecondPlanNamesNone FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestDoctorNamesAnAgentWhoseHomeHasNotAcceptedBypassMode FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestADryUpOverAHomeHoldingNullSaysTheApplyRefuses FAKE_CLAUDE_VERSION: held by an open PR
+doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 CLAUDE_CONFIG_DIR: held by an open PR
+doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 XDG_CONFIG_HOME: held by an open PR
+doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 SKEIN_CSWAP_DIR: held by an open PR
+doctor_test.go TestDoctorGivesNoVersionNoteOnARead2_1_312 FAKE_CLAUDE_VERSION: held by an open PR
 engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment SKEIN_TMUX: a hand-over copies the caller's launcher settings from its own environment, and the test is that the Command carries one set in the caller's shell
 engineoncall_test.go TestTheCommandCarriesItsCallersEnvironment PATH: a hand-over copies the caller's PATH from its own environment, and the test is that the Command carries it
 engineround_test.go TestReleaseGoesThroughTheEngineAsItsCaller SKEIN_AGENT: Release takes its caller from SKEIN_AGENT, as an agent's session sets it, and the test is that the worker is asked under that name
@@ -65,38 +65,38 @@ enginewake_test.go TestAPersonsBackupExportAndVerifyStartTheEngine SKEIN_AGENT: 
 enginewake_test.go TestTheHookNeverStartsTheEngine XDG_STATE_HOME: Hook takes no folders and reads its state folder from the environment, as Claude runs it
 enginewake_test.go TestTheHookNeverStartsTheEngine SKEIN_PROJECT: Hook reads its project from the environment, as skein's launch sets it for a session
 enginewake_test.go TestTheHookNeverStartsTheEngine SKEIN_AGENT: Hook reads its agent from the environment, and the test runs it with none and as an agent
-env_test.go TestAFleetsEnvReachesTheSettingsFileAndConfigShowNamesItsFile AWS_PROFILE: held by #3939
-fleet_helpers_test.go newProject CLAUDE_CODE_SESSION_ID: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject k: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject CLAUDE_CONFIG_DIR: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_LAUNCHCTL: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_FAKE_LAUNCHCTL_DIR: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_SYSTEMCTL: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject SKEIN_FAKE_SYSTEMCTL_DIR: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_helpers_test.go newProject XPC_SERVICE_NAME: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestRunQueuesAThrowawayAndExpires SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestTheStopHookBlocksOnce SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestTheStopHookBlocksOnce SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestTheFleetCommandsRefuseWhatTheyCannotDo XDG_DATA_HOME: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestTheFleetCommandsRefuseWhatTheyCannotDo HOME: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestAnAddDirReachesTheLaunchResolved HOME: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by #3822, #3855, #3857, #3883, #3891, #3893, #3897, #3913, #3939, #3949
-grow_test.go grow XDG_CONFIG_HOME: held by #3822, #3935, #3939, #3949
-grow_test.go grow XDG_STATE_HOME: held by #3822, #3935, #3939, #3949
-grow_test.go grow XDG_DATA_HOME: held by #3822, #3935, #3939, #3949
-grow_test.go grow CLAUDE_CONFIG_DIR: held by #3822, #3935, #3939, #3949
+env_test.go TestAFleetsEnvReachesTheSettingsFileAndConfigShowNamesItsFile AWS_PROFILE: held by an open PR
+fleet_helpers_test.go newProject CLAUDE_CODE_SESSION_ID: held by an open PR
+fleet_helpers_test.go newProject k: held by an open PR
+fleet_helpers_test.go newProject CLAUDE_CONFIG_DIR: held by an open PR
+fleet_helpers_test.go newProject SKEIN_AGENT: held by an open PR
+fleet_helpers_test.go newProject SKEIN_PROJECT: held by an open PR
+fleet_helpers_test.go newProject SKEIN_LAUNCHCTL: held by an open PR
+fleet_helpers_test.go newProject SKEIN_FAKE_LAUNCHCTL_DIR: held by an open PR
+fleet_helpers_test.go newProject SKEIN_SYSTEMCTL: held by an open PR
+fleet_helpers_test.go newProject SKEIN_FAKE_SYSTEMCTL_DIR: held by an open PR
+fleet_helpers_test.go newProject XPC_SERVICE_NAME: held by an open PR
+fleet_test.go TestRunQueuesAThrowawayAndExpires SKEIN_AGENT: held by an open PR
+fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_PROJECT: held by an open PR
+fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_AGENT: held by an open PR
+fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_AGENT: held by an open PR
+fleet_test.go TestAStopIsRefusedOverUnsavedWork SKEIN_PROJECT: held by an open PR
+fleet_test.go TestTheStopHookBlocksOnce SKEIN_PROJECT: held by an open PR
+fleet_test.go TestTheStopHookBlocksOnce SKEIN_AGENT: held by an open PR
+fleet_test.go TestTheFleetCommandsRefuseWhatTheyCannotDo XDG_DATA_HOME: held by an open PR
+fleet_test.go TestTheFleetCommandsRefuseWhatTheyCannotDo HOME: held by an open PR
+fleet_test.go TestAnAddDirReachesTheLaunchResolved HOME: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_AGENT: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_PROJECT: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_AGENT: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller SKEIN_PROJECT: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by an open PR
+fleet_test.go TestStopAllLeavesOutTheCaller CLAUDE_CODE_SESSION_ID: held by an open PR
+grow_test.go grow XDG_CONFIG_HOME: held by an open PR
+grow_test.go grow XDG_STATE_HOME: held by an open PR
+grow_test.go grow XDG_DATA_HOME: held by an open PR
+grow_test.go grow CLAUDE_CONFIG_DIR: held by an open PR
 job_test.go TestJobStopRefusesASessionID XDG_STATE_HOME: a later group
 job_test.go TestJobStopRefusesASessionID XDG_CONFIG_HOME: a later group
 job_test.go TestJobStopRefusesASessionID SKEIN_PROJECT: a later group
@@ -108,50 +108,50 @@ jobtake_test.go TestAJobRunWritesOneTakeLine XDG_STATE_HOME: a later group
 jobtake_test.go TestAJobRunWritesOneTakeLine XDG_CONFIG_HOME: a later group
 jobtake_test.go TestAJobRunWritesOneTakeLine SKEIN_PROJECT: a later group
 jobtake_test.go TestAJobRunWritesOneTakeLine SKEIN_AGENT: a later group
-json_test.go TestGoldenDoctorJSON XDG_CONFIG_HOME: held by #3875, #3935, #3939, #3949
-json_test.go TestGoldenDoctorJSON CLAUDE_CONFIG_DIR: held by #3875, #3935, #3939, #3949
-launchd_down_test.go TestDoctorNamesAHostFault SKEIN_FAKE_LAUNCHCTL_FAULT: held by #3939
-launchd_test.go onlyTheFake HOME: held by #3875, #3939, #3949
-launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #3949
-launchd_test.go TestUpWatchLoadsItsLaunchdAgent AWS_PROFILE: held by #3875, #3939, #3949
-launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by #3875, #3939, #3949
-launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by #3875, #3939, #3949
-launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by #3875, #3939, #3949
-launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by #3875, #3939, #3949
-launchd_test.go TestARunningWatchWithAnOldRefusalIsLeftAlone PATH: held by #3875, #3939, #3949
-menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
-menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by #3939
-park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_PROJECT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939, #3949
-park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939, #3949
-park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939, #3949
-pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked XDG_STATE_HOME: held by #3935, #3939, #3949
-pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_FILE: held by #3935, #3939, #3949
-pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_PROJECT: held by #3935, #3939, #3949
-pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_AGENT: held by #3935, #3939, #3949
-pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject XDG_STATE_HOME: held by #3935, #3939, #3949
-pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_FILE: held by #3935, #3939, #3949
-pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_PROJECT: held by #3935, #3939, #3949
-pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_AGENT: held by #3935, #3939, #3949
-plugin_test.go newPluginMachine XDG_DATA_HOME: held by #3939
-plugin_test.go newPluginMachine XDG_CONFIG_HOME: held by #3939
-plugin_test.go newPluginMachine PATH: held by #3939
-plugin_test.go onPath PATH: held by #3939
-report_test.go fleetAt FAKE_CLAUDE_MODE: held by #3822, #3832, #3935, #3949
-report_test.go fleetAt CLAUDE_CONFIG_DIR: held by #3822, #3832, #3935, #3949
-report_test.go fleetAt XDG_DATA_HOME: held by #3822, #3832, #3935, #3949
-report_test.go fleetAt XDG_STATE_HOME: held by #3822, #3832, #3935, #3949
-report_test.go idleLeadFleet FAKE_CLAUDE_MODE: held by #3822, #3832, #3935, #3949
-report_test.go idleLeadFleet CLAUDE_CONFIG_DIR: held by #3822, #3832, #3935, #3949
-report_test.go idleLeadFleet XDG_DATA_HOME: held by #3822, #3832, #3935, #3949
-report_test.go idleLeadFleet XDG_STATE_HOME: held by #3822, #3832, #3935, #3949
-report_test.go idleLeadFleet XDG_CONFIG_HOME: held by #3822, #3832, #3935, #3949
+json_test.go TestGoldenDoctorJSON XDG_CONFIG_HOME: held by an open PR
+json_test.go TestGoldenDoctorJSON CLAUDE_CONFIG_DIR: held by an open PR
+launchd_down_test.go TestDoctorNamesAHostFault SKEIN_FAKE_LAUNCHCTL_FAULT: held by an open PR
+launchd_test.go onlyTheFake HOME: held by an open PR
+launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by an open PR
+launchd_test.go TestUpWatchLoadsItsLaunchdAgent AWS_PROFILE: held by an open PR
+launchd_test.go TestUpWatchLoadsItsLaunchdAgent PATH: held by an open PR
+launchd_test.go TestACandidateRefusesToLoadTheWatch PATH: held by an open PR
+launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore PATH: held by an open PR
+launchd_test.go TestAWatchRefusedByCodeSigningIsKickstartedOnceMore SKEIN_FAKE_LAUNCHCTL_CODESIGN: held by an open PR
+launchd_test.go TestARunningWatchWithAnOldRefusalIsLeftAlone PATH: held by an open PR
+menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by an open PR
+menu_test.go TestTheMenuRunsThePickWithItsAgent SKEIN_AGENT: held by an open PR
+park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_PROJECT: held by an open PR
+park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by an open PR
+park_test.go TestALeadActsOnlyOnTheAgentsUnderIt SKEIN_AGENT: held by an open PR
+pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked XDG_STATE_HOME: held by an open PR
+pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_FILE: held by an open PR
+pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_PROJECT: held by an open PR
+pick_test.go TestTheRosterIsPickedFromSeveralProjectsOnlyWhenAsked SKEIN_AGENT: held by an open PR
+pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject XDG_STATE_HOME: held by an open PR
+pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_FILE: held by an open PR
+pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_PROJECT: held by an open PR
+pick_test.go TestAnAgentsSessionIsNeverAskedWhichProject SKEIN_AGENT: held by an open PR
+plugin_test.go newPluginMachine XDG_DATA_HOME: held by an open PR
+plugin_test.go newPluginMachine XDG_CONFIG_HOME: held by an open PR
+plugin_test.go newPluginMachine PATH: held by an open PR
+plugin_test.go onPath PATH: held by an open PR
+report_test.go fleetAt FAKE_CLAUDE_MODE: held by an open PR
+report_test.go fleetAt CLAUDE_CONFIG_DIR: held by an open PR
+report_test.go fleetAt XDG_DATA_HOME: held by an open PR
+report_test.go fleetAt XDG_STATE_HOME: held by an open PR
+report_test.go idleLeadFleet FAKE_CLAUDE_MODE: held by an open PR
+report_test.go idleLeadFleet CLAUDE_CONFIG_DIR: held by an open PR
+report_test.go idleLeadFleet XDG_DATA_HOME: held by an open PR
+report_test.go idleLeadFleet XDG_STATE_HOME: held by an open PR
+report_test.go idleLeadFleet XDG_CONFIG_HOME: held by an open PR
 restore_test.go TestRestorePlansThenAsksTheEngine SKEIN_AGENT: restore tells an agent from a person by SKEIN_AGENT, and the test is that an agent's --apply is refused
-rosterlag_test.go TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn XDG_STATE_HOME: held by #3875, #3913
-runs_test.go TestCheckAndConfigShowSayWhereTheRunLogsAre XDG_CONFIG_HOME: held by #3875, #3920
-screens_test.go acme FAKE_CLAUDE_MODE: held by #3939
-screens_test.go acme CLAUDE_CONFIG_DIR: held by #3939
-screens_test.go acme XDG_DATA_HOME: held by #3939
-screens_test.go acme XDG_STATE_HOME: held by #3939
+rosterlag_test.go TestTheWatchFastForwardsACleanRosterAndLeavesOneWithWorkOfItsOwn XDG_STATE_HOME: held by an open PR
+runs_test.go TestCheckAndConfigShowSayWhereTheRunLogsAre XDG_CONFIG_HOME: held by an open PR
+screens_test.go acme FAKE_CLAUDE_MODE: held by an open PR
+screens_test.go acme CLAUDE_CONFIG_DIR: held by an open PR
+screens_test.go acme XDG_DATA_HOME: held by an open PR
+screens_test.go acme XDG_STATE_HOME: held by an open PR
 send_test.go TestASendToAnotherProjectsAgentNamesItsLead SKEIN_AGENT: a later group
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes FAKE_CLAUDE_MODE: a later group
 status_held_test.go TestStatusNamesARunningAgentsHeldNotes CLAUDE_CONFIG_DIR: a later group
@@ -167,18 +167,18 @@ status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_DATA_HOME: a later 
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_STATE_HOME: a later group
 status_homes_test.go TestOpenPrintsTheLineAndRunsNothing XDG_CONFIG_HOME: a later group
 stillheld_test.go TestSendSaysAHeldNoteIsStillHeldAndADeliveredOneIsNot k: a later group
-stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by #3822, #3939
-stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by #3822, #3939
-stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by #3822, #3939
-stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by #3822, #3939
+stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by an open PR
+stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by an open PR
+stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_AGENT: held by an open PR
+stophang_test.go TestAStopAsksTheSessionThatRunsNotTheOneRecorded SKEIN_PROJECT: held by an open PR
 throwaway_test.go TestAThrowawayStartsInAFolderOfItsOwn SKEIN_AGENT: a later group
 view_test.go TestTheViewTakesMachineTomlsAddress XDG_CONFIG_HOME: viewAddr reads machine.toml through machine.ConfigPath, which reads the environment
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux HOME: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux XDG_CONFIG_HOME: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux USER: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux PATH: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux SKEIN_FAKE_SYSTEMCTL_FAULT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux SKEIN_FAKE_SYSTEMCTL_FAULT: held by #3822, #3855, #3857, #3883, #3893, #3897, #3939
-withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by #3939
-withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by #3939
-withyou_test.go TestStatusSaysWhoIsWithYou XDG_STATE_HOME: held by #3825, #3832
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux HOME: held by an open PR
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux XDG_CONFIG_HOME: held by an open PR
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux USER: held by an open PR
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux PATH: held by an open PR
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux SKEIN_FAKE_SYSTEMCTL_FAULT: held by an open PR
+watchhost_test.go TestUpWatchInstallsItsSystemdUnitOnLinux SKEIN_FAKE_SYSTEMCTL_FAULT: held by an open PR
+withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by an open PR
+withdraw_test.go TestANoteSkeinFiledInALeadsNameIsTheLeadsToWithdraw SKEIN_AGENT: held by an open PR
+withyou_test.go TestStatusSaysWhoIsWithYou XDG_STATE_HOME: held by an open PR

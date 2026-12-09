@@ -26,7 +26,7 @@ const osfilesFormat = `{{.Dir}}|{{range .GoFiles}}{{.}} {{end}}{{range .TestGoFi
 // differ from the rest.
 //
 // The os-code test over every tracked file stays the drain's scan; this is what a branch push
-// can afford (#4681).
+// can afford.
 func osfiles(root string, list func(goos string) ([]byte, error), exemptions string, systems []string, o, e *lines) int {
 	rows, err := exemptedPaths(exemptions)
 	if err != nil {

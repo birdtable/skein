@@ -1,6 +1,6 @@
 package prune
 
-// The Engine's prune (#4697): the prune skein prune --apply makes, run by a
+// The Engine's prune: the prune skein prune --apply makes, run by a
 // fleet's rounds on a schedule, so a long run does not end at the disk floor
 // with nothing freeing space.
 

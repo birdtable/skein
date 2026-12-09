@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// No damage, part one (d001, #2778), through the binary against the fake
+// No damage, part one, through the binary against the fake
 // tmux and the fake claude: the two edges a person meets first. A start
 // past the cap is refused and says why, with "cap" as start --json's guard
 // and "cap N reached" leading the reason, the code the run log reads, and

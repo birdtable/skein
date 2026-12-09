@@ -67,7 +67,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"start"}, ending.Code(ending.Usage), "accepts 1 arg"},
 		{[]string{"status", "--nope"}, ending.Code(ending.Usage), "unknown flag: --nope"},
 		{[]string{"view", "--addr", "0.0.0.0:7420", "--file", acme(t)}, ending.Code(ending.Usage), "loopback only"},
-		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release (B-586)
+		{[]string{"version"}, 0, "skein  v"}, // v0.0.0-<commit> untagged, the tag on a release
 	}
 	check := func(env map[string]string, args []string, code int, says string) {
 		r := clitest.Run(t, env, args...)
@@ -80,7 +80,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 	}
 	env := map[string]string{}
 	enginetest.Start(t, isolate.TempDir(t), env)
-	// superset holds nothing it never started (B-225)
+	// superset holds nothing it never started
 	check(env, []string{"plan", "--file", acme(t)}, ending.Code(ending.Failed), "plan acme: 0 to start, 3 queued")
 }
 

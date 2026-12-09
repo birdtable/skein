@@ -1,4 +1,4 @@
-# The organisation's shared public-text check on each pull request (#3574): it reads the text the pull request would publish (its added lines and
+# The organisation's shared public-text check on each pull request: it reads the text the pull request would publish (its added lines and
 # paths, title, body and commit messages) for a home folder path, a private email address, an
 # internal reference or a secret. With squash merges the commit on main is the pull request's
 # title and body, so this covers main's history too. Its patterns are read at the commit pinned

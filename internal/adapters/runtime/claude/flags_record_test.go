@@ -10,8 +10,8 @@ import (
 
 // A start's command carries the names of the flags it passed, in order and
 // each once, for the started file, and never a value: no session id, path,
-// model, name, prompt or note, and nothing the environment holds (R6,
-// G-052). A value that looks like a flag is still a value.
+// model, name, prompt or note, and nothing the environment holds (R6).
+// A value that looks like a flag is still a value.
 //
 // What it costs when this fails: a value from the environment, or a path
 // with a person's name in it, is written to skein's state; or a change in

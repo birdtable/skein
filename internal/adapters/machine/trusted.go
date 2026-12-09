@@ -2,7 +2,7 @@ package machine
 
 // A config file skein runs on, the roster's layers, machine.toml and the
 // instruction files beside them, is read only when no other account can
-// write it or a folder on its way (#3548, A-36): such a file names the
+// write it or a folder on its way: such a file names the
 // commands skein starts with the operator's rights. go-files' trust judges
 // the path; confine reads the answered path with no link followed, so a
 // link swapped in after the judgement is refused, never read.
@@ -64,7 +64,7 @@ const ownGroupWait = 2 * time.Second
 // containers run, root's folders read as the kernel's overflow account:
 // that account is trusted as root on / and the folders strictly between /
 // and this account's home, which root owns on the host by their path, and
-// on no other name (#3548). It stands for every host account the
+// on no other name. It stands for every host account the
 // namespace leaves out, so the file, its folder, the home itself and any
 // folder off the home's way stay refused when it owns them.
 func trusting() trust.Who {

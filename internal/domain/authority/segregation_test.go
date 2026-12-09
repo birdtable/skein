@@ -56,7 +56,7 @@ func referenceSegregated(segregate []string, build, approve party) segregation {
 	return segregation{Allowed: true}
 }
 
-// #1881 (ruling 46): a level with segregate = [steward,
+// Ruling 46: a level with segregate = [steward,
 // builder] refuses the same agent, or the same role, holding both the build
 // and the approval of one item, and a steward taking a builder's item; a
 // different agent approving as steward an item a builder built passes. A

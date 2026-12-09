@@ -1,6 +1,6 @@
 // Package dir says which directory each simple command of a Bash line runs in, relative to the
-// hook's cwd: git's -C and the cd before a command move it (G-105). The gate checks the repo of
-// the hook's cwd, so `git -C ../other push` was held against the wrong repo (#1816).
+// hook's cwd: git's -C and the cd before a command move it. The gate checks the repo of
+// the hook's cwd, so `git -C../other push` was held against the wrong repo.
 //
 // The line is read by go-shell's shell/bash, as the gate reads it, and not through
 // gate.Commands, which takes git's -C out with its other globals. bash.Commands gives the simple

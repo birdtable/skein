@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// #2763: OTLP is set containment on the names: each old name missing from
+// OTLP is set containment on the names: each old name missing from
 // the new list breaks, with its own change, and each new one adds. Order
 // says nothing, and a rename is a removal and an addition.
 //

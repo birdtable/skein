@@ -7,26 +7,22 @@ import (
 	"testing"
 )
 
-// sample is the manifest the templates page holds, as it stands on the page.
+// sample is a template's manifest, the sample the user docs once held,
+// kept beside the test.
 func sample(t *testing.T) string {
 	t.Helper()
-	b, err := os.ReadFile(filepath.Join("..", "..", "..", "..", "docs", "templates.md"))
+	b, err := os.ReadFile(filepath.Join("testdata", "manifest.toml"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, rest, ok := strings.Cut(string(b), "```toml\n")
-	body, _, closed := strings.Cut(rest, "```")
-	if !ok || !closed {
-		t.Fatal("the templates page holds no ```toml sample")
-	}
-	return body
+	return string(b)
 }
 
-// #2512. The sample manifest on the templates page parses with the Go type
-// as it stands, and a key the format does not have is refused, named, with
-// the key it may have meant; so is each value the page says is refused.
+// #2512. The sample manifest parses with the Go type as it stands, and a
+// key the format does not have is refused, named, with the key it may have
+// meant; so is each value the format refuses.
 //
-// What it costs when this fails: the page and the type that reads
+// What it costs when this fails: the format and the type that reads
 // templates drift apart, or a typo in a template's manifest is read as the
 // key left out, and a template is fetched unchecked.
 func TestManifestSample(t *testing.T) {
@@ -34,7 +30,7 @@ func TestManifestSample(t *testing.T) {
 	text := sample(t)
 	m, err := TemplateManifest([]byte(text))
 	if err != nil {
-		t.Fatalf("the templates page's sample does not parse: %v", err)
+		t.Fatalf("the sample manifest does not parse: %v", err)
 	}
 	if m.Name != "small-team" || m.Version != "1.0.0" || m.RequiresSkein != ">=0.3.0" || len(m.Files) != 5 || m.Files[0].Path != "skein.toml" {
 		t.Errorf("the sample read as %+v", m)

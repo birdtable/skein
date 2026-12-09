@@ -496,10 +496,10 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 		return nil, false
 	}
 	if part := wrapsOwn(in.ToolInput.Command); part != "" {
-		return deny(fmt.Sprintf("skein: %s takes the machine's slot itself. Run it bare, without skein job: wrapped, it holds a slot while its gates wait behind it for another (B-681)", part))
+		return deny(fmt.Sprintf("skein: %s takes the machine's slot itself. Run it bare, without skein job: wrapped, it holds a slot while its gates wait behind it for another", part))
 	}
 	if name, n, ok := carried(jobs, in.ToolInput.Command); ok {
-		return deny(fmt.Sprintf("skein: %s needs %s, and skein job %s holds %s. Run it under its own wrapper: %s (#3342)",
+		return deny(fmt.Sprintf("skein: %s needs %s, and skein job %s holds %s. Run it under its own wrapper: %s",
 			n.Part, slotOf(jobs, n.Job), name, slotOf(jobs, name), Wrapper(jobs, skein, n.Part, []Need{n})))
 	}
 	needs := Needs(jobs, in.ToolInput.Command)
@@ -508,7 +508,7 @@ func Decide(jobs map[string]machine.Job, in ToolUse, skein string, held func(nam
 		for i, n := range needs {
 			each[i] = fmt.Sprintf("%s needs %s", n.Part, slotOf(jobs, n.Job))
 		}
-		return deny("skein: " + strings.Join(each, "; ") + ". One wrapper holds one job's slot: run each part under its own skein job. Run it as: " + Wrapper(jobs, skein, in.ToolInput.Command, needs) + " (#3342)")
+		return deny("skein: " + strings.Join(each, "; ") + ". One wrapper holds one job's slot: run each part under its own skein job. Run it as: " + Wrapper(jobs, skein, in.ToolInput.Command, needs) + "")
 	}
 	name, part, ok := Matched(jobs, in.ToolInput.Command)
 	if !ok {

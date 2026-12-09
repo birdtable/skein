@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// DoctorFloor is the roster's policy floor (D7, #1859).
+// DoctorFloor is the roster's policy floor (D7).
 type DoctorFloor = plan.PolicyFloor
 
 // rosterFloor is the floor of the roster at file under d on this system,

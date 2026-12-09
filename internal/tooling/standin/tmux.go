@@ -21,7 +21,7 @@ import (
 //	SKEIN_FAKE_TMUX_PROBE  the status a skein-probe-* pane respawned into a
 //	                       command reports once dead:
 //	                       7 unless set, as tmux reports it; 0 plays psmux
-//	                       v3.4.0 (#3462)
+//	                       v3.4.0
 func tmux(s sys, args []string) (int, bool) {
 	d := s.env("SKEIN_FAKE_TMUX_DIR")
 	if d == "" {
@@ -31,7 +31,7 @@ func tmux(s sys, args []string) (int, bool) {
 		return failed(s, err)
 	}
 	line := join(args)
-	log := "calls.log" // the launcher's probe (#3462) is its own log, so calls.log is the agents'
+	log := "calls.log" // the launcher's probe is its own log, so calls.log is the agents'
 	if strings.Contains(line, "skein-probe-") {
 		log = "probe.log"
 	}
@@ -96,7 +96,7 @@ func target(a string) string { return strings.TrimSuffix(strings.TrimPrefix(a, "
 
 // pane is a pane target's session, as set-option, send-keys and list-panes
 // take one. Like tmux 3.8, a bare =name is read as a pane and found nowhere:
-// only =name:, the session's current window, reaches the session (B-100).
+// only =name:, the session's current window, reaches the session.
 func (t tmuxCall) pane(a string) (string, bool) {
 	switch {
 	case strings.HasPrefix(a, "=") && strings.HasSuffix(a, ":"):

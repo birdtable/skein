@@ -61,11 +61,11 @@ func lineFrom(out, repo string) string {
 	return strings.TrimSpace(line)
 }
 
-// #571 (G-603), through the binary: a roster repo the machine's git login
+// #571, through the binary: a roster repo the machine's git login
 // does not reach is one finding, whatever the count of agents in it. doctor
 // prints it once, naming the repo and where the login is set, and whom it
 // holds back, and ends not ready; up --apply ends with the same code,
-// printing that same line once and pointing each start to it (#2489), and
+// printing that same line once and pointing each start to it, and
 // clones nothing. The control: with the repo there, doctor reads it reached and the
 // plan would clone it, blocking nothing.
 //
@@ -130,7 +130,7 @@ func TestAGitRemoteThatCannotBeAskedIsALoginNotRead(t *testing.T) {
 	}
 }
 
-// #2489 (G-603), through the binary: with no git login for the one repo of
+// Through the binary: with no git login for the one repo of
 // ten agents, plan prints the finding once, in doctor's words, and each of
 // the ten blocked starts points to it by its id; a start of one of them
 // refuses with that same line. The drive: a plan that prints the finding on

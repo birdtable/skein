@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// Test (#3450, carried from main's TestLintRunsThePresetForEachShippedOSFromAPinnedRev): lint
+// Test (carried from main's TestLintRunsThePresetForEachShippedOSFromAPinnedRev): lint
 // runs gragas's preset, whose new-from-rev is a full commit sha and which sets no
 // new-from-merge-base, for each system the release ships, from the branch's fork point from
 // main on a branch push, and is red on a finding.

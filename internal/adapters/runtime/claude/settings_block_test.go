@@ -12,7 +12,7 @@ import (
 // A roster that sets cross_session_inbound in [runtime.claude], at the
 // project's level and again in a kind's file, gives the committed --settings
 // document: the kind's value wins, and allow and deny from each level reach
-// the permissions (G-063, G-450). SKEIN_GOLDEN=write rewrites the file.
+// the permissions. SKEIN_GOLDEN=write rewrites the file.
 //
 // What it costs when this fails: a roster moved to the block starts its
 // agents with other settings than it says.

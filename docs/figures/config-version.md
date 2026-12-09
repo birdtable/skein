@@ -42,7 +42,7 @@ and a roster that adds an agent has another id. The order the agents come in doe
 
 A start keeps its version in `config/<config_version>.json`, and with it `rosterCommit`. This
 is the roster clone's last commit to `skein.toml`, `skein.md`, `kinds/` and `agents/`, read at
-the clone's HEAD (#1983). The commit is not in any id, so the same files on another commit are
+the clone's HEAD. The commit is not in any id, so the same files on another commit are
 the same version. The field holds `uncommitted` when one of those files is changed, staged or
 new since that commit, since the commit then does not hold what the start read. It holds
 `unread` when git could not be read. It is never empty, and a reviewed-change check treats both

@@ -1,1 +1,0 @@
-The view's reader, the plan and the watch take the machine's figures, the process table, git and machine.toml as values and readers handed in, and import none of the Host's readers; a test holds the Orchestrator's packages to that. A person running skein sees nothing new.

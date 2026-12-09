@@ -11,7 +11,7 @@ import (
 )
 
 // JSONSchema is every difference between two JSON Schema documents, each
-// classed for whoever holds the old one (#2761):
+// classed for whoever holds the old one:
 //
 //   - breaking: a property removed or retyped, a property made required
 //     (a new one or an old one), an enum value removed from a closed list or

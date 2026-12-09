@@ -1,6 +1,6 @@
 package repo
 
-// Rule 12.1, principle 9 (#1492): the ledger's chain has no
+// Rule 12.1, principle 9: the ledger's chain has no
 // key to set. No key skein.toml, machine.toml, a kind's or an agent's file
 // accepts, and no flag of any command, names the chain, the ledger or a hash
 // with a boolean value, and the ledger package reads no environment and no
@@ -253,7 +253,7 @@ func exprText(e ast.Expr) string {
 }
 
 // ledgerReads are the ledger's reads of a switch: a call that reads the
-// environment and an import of the config. paths reads none since #3455:
+// environment and an import of the config. paths reads none:
 // the ledger is handed its folders as a Dirs.
 func ledgerReads(t *testing.T, r string) []string {
 	t.Helper()

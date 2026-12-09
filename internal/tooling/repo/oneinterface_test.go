@@ -3,8 +3,7 @@ package repo
 // R8: launchers and runtimes each go through one interface. Nothing else
 // runs a program: gate/runs.txt names, program by program, the packages that
 // start each, and `hatch runs` (runs_test.go) judges the tree against it, the
-// starts it reads and the sites where it cannot see the program (A-49,
-// #3562). os/exec is imported only by a package on one of its
+// starts it reads and the sites where it cannot see the program. os/exec is imported only by a package on one of its
 // rows, or one execUnread names. A test file may run what it likes: it never
 // ships.
 
@@ -65,15 +64,15 @@ func execOutside(module string, imports map[string][]string, allowed []string) [
 // file format (the kernel layer's rule).
 var kernelModules = map[string]string{
 	// the edit distance under "Did you mean": optimal string alignment, MIT, no
-	// dependencies; nearest keeps the pick and the threshold (A-42, #3555)
+	// dependencies; nearest keeps the pick and the threshold
 	"github.com/hbollon/go-edlib": "internal/kernel/nearest",
 	// the secrets' shapes: go-run's rules over Go's regexp, gitleaks' ids and
 	// patterns, no dependencies; redact keeps skein's own rules beside them
-	// and hands the binary's one set to every caller (A-28, #3540)
+	// and hands the binary's one set to every caller
 	"github.com/birdtable/go-run/redact/shape": "internal/kernel/redact",
 	// a checked table of endings, each a word with its exit code, and the
 	// ending built from it, on fmt and strings alone; ending keeps skein's
-	// nine kinds and is the one table every layer names a code by (#3453)
+	// nine kinds and is the one table every layer names a code by
 	"github.com/birdtable/go-run/exit": "internal/kernel/ending",
 }
 
@@ -164,11 +163,11 @@ func TestTheExecGuardFindsAPlantedCaller(t *testing.T) {
 
 // gitWrites are the git subcommands that change a repository, its refs or a
 // worktree, which internal/adapters/git must not name: its writes are
-// `clone` and `worktree add` (G-604, G-605), `merge`
-// only as `merge --ff-only`, the roster clone's fast-forward (B-665; the
+// `clone` and `worktree add`, `merge`
+// only as `merge --ff-only`, the roster clone's fast-forward (the
 // operator's ruling of 29 Oct, option A, on #657:
 // https://github.com/birdtable/skein/issues/657#issuecomment-6499019217),
-// and `remove` only as `worktree remove --`, never forced (G-612, R3).
+// and `remove` only as `worktree remove --`, never forced (R3).
 var gitWrites = []string{"remove", "push", "checkout", "switch", "reset", "clean", "prune", "move", "rm", "commit", "merge", "rebase",
 	"fetch", "pull", "branch", "tag", "update-ref", "config", "gc", "stash", "restore", "init", "lock", "unlock", "repair", "--force", "-f"}
 

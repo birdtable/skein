@@ -1,1 +1,0 @@
-A fleet's database can now hold what the view's transcript feeders read, as the record's rows with a checkpoint per file; nothing reads or writes it through the Engine yet, so nothing a person runs changes.

@@ -1,6 +1,6 @@
 package repo
 
-// #3460: the session every command prints through (internal/cli/cmd's
+// The session every command prints through (internal/cli/cmd's
 // console.go) is set once, before any command runs, by the root's Execute and
 // by each test package's TestMain, and a command never assigns it. A test
 // that answers questions swaps it for its own through useConsole (or

@@ -52,7 +52,7 @@ func kept(t *testing.T, rec *Recorder) (string, configrecord.Config) {
 // run, at the roster file's folder, over the roster's files.
 //
 // What it costs when this fails: a version names no commit, or one that is
-// not what the start read, and the reviewed-change check (#1983) has
+// not what the start read, and the reviewed-change check has
 // nothing to ask the forge, or passes a roster edit no one approved.
 func TestAStartsVersionNamesItsRostersCommit(t *testing.T) {
 	t.Parallel()

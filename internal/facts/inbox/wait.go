@@ -1,6 +1,6 @@
 package inbox
 
-// The stop's wait (#3496) is read and written here, the store of the
+// The stop's wait is read and written here, the store of the
 // agent's notes: the files it compares, and the one file that says which
 // wait is the agent's now. The hook decides; this only reads and writes.
 

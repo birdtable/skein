@@ -17,7 +17,7 @@ import (
 // definitions and system prompt unread, never 0; the total says the start
 // context is more than it counts, and the keys that cut what is on are
 // named. It writes nothing, and an agent the roster lacks is a usage error
-// (#2649, #136).
+// (#136).
 //
 // What it costs when this fails: a part skein can't read is shown as
 // nothing, so the start context looks smaller than it is, or the floor

@@ -10,7 +10,7 @@ import (
 
 // RoomWarnings is check's warning for each idle_timeout = never that
 // make-room reads past: it parks by park_after alone, which the agent leaves
-// unset, so the agent is parked at its prompt all the same (#2503). A top
+// unset, so the agent is parked at its prompt all the same. A top
 // agent is never parked for room, so it is not named. One warning per
 // idle_timeout line, naming the agents it reaches.
 func RoomWarnings(t *config.Tree) []config.Warning {

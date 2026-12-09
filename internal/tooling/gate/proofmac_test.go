@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Test (#3838, carried from scripts/proof-mac): the Mac's half of a drain proof is one
+// Test (carried from scripts/proof-mac): the Mac's half of a drain proof is one
 // fan-out under one heavy-test hold, which the members inside are told they hold
 // (SKEIN_HEAVY_HELD, so no browser member waits behind its own run), and its last line gives
 // each stage, the gates, the journeys, go test over every package and the race on three, its
@@ -29,7 +29,7 @@ func TestTheMacProofRunsEveryStepUnderOneHoldAndNamesTheRedStage(t *testing.T) {
 	if i := strings.Index(run, "  proof-mac-run:\n"); i < 0 || strings.Contains(run[i:i+strings.Index(run[i:], "    cmds:")], "armed") {
 		t.Errorf("proof-mac-run names armed, which checks the machine's clone, not the tree the proof proves")
 	}
-	// linked-tmp is the Linux box's, in proof-go (#3844).
+	// linked-tmp is the Linux box's, in proof-go.
 	if slices.Contains(depsOf(run, "proof-mac-run"), "linked-tmp") {
 		t.Errorf("proof-mac-run runs linked-tmp, which the Linux proof runs")
 	}

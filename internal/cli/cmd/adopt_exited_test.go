@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/ending"
 )
 
-// G-119: adopt finds an interactive session that has exited, which
+// adopt finds an interactive session that has exited, which
 // claude agents --json no longer lists, in its home's session records:
 // the dry run says it has exited and binds nothing, the apply binds the
 // agent to its session and folder with no pid, since its process is gone,
