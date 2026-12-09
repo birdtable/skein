@@ -20,29 +20,31 @@ func init() {
 	// as action_cost_v leaves an action's share. in_tokens sums the shares
 	// that were read and in_unread counts those that were not. The kind is
 	// tool_kinds' class of the tool; a tool the seed does not class is
-	// unclassed, named in tool, which is NULL for every classed kind.
+	// unclassed, named in tool, which is NULL for every classed kind. Each
+	// row is one model and effort, the call's own, NULL where the call did
+	// not record it; a read that wants a kind whole sums over the two.
 	RegisterView(View{
 		Name: "kind_tokens_v",
-		Note: "an agent's tokens by the kind of action that spent them: tool_kinds' class, reply for a call with no tool call, unclassed with the tool's name",
+		Note: "an agent's tokens by the kind of action that spent them, and the model and effort of the calls: tool_kinds' class, reply for a call with no tool call, unclassed with the tool's name",
 		SQL: `WITH acts AS (SELECT c.session_id, CASE WHEN k.tool IS NULL THEN 'unclassed' ELSE k.kind END AS kind,
-                     CASE WHEN k.tool IS NULL THEN c.tool END AS tool, c.out_share, c.in_share
-                FROM action_cost_v c LEFT JOIN tool_kinds k ON k.tool = c.tool),
-     nxt  AS (SELECT id, session_id, tokens_out,
+                     CASE WHEN k.tool IS NULL THEN c.tool END AS tool, m.model, m.effort, c.out_share, c.in_share
+                FROM action_cost_v c JOIN api_calls m ON m.id = c.call_id LEFT JOIN tool_kinds k ON k.tool = c.tool),
+     nxt  AS (SELECT id, session_id, model, effort, tokens_out,
                      lead(id) OVER (PARTITION BY session_id ORDER BY seq) AS next_id,
                      lead(tokens_in + cache_write) OVER (PARTITION BY session_id ORDER BY seq) AS next_in
                 FROM api_calls),
-     replies AS (SELECT n.session_id, 'reply' AS kind, CAST(NULL AS TEXT) AS tool, 1.0 * n.tokens_out AS out_share,
+     replies AS (SELECT n.session_id, 'reply' AS kind, CAST(NULL AS TEXT) AS tool, n.model, n.effort, 1.0 * n.tokens_out AS out_share,
                         CASE WHEN n.next_id IS NULL THEN 0.0 ELSE 1.0 * n.next_in END AS in_share
                    FROM nxt n
                   WHERE NOT EXISTS (SELECT 1 FROM tool_calls a WHERE a.api_call_id = n.id)),
      shares AS (SELECT * FROM acts UNION ALL SELECT * FROM replies)
-SELECT s.project, s.agent, sh.kind, sh.tool, count(*) AS actions,
+SELECT s.project, s.agent, sh.kind, sh.tool, sh.model, sh.effort, count(*) AS actions,
        sum(sh.out_share) AS out_tokens, sum(sh.in_share) AS in_tokens,
        sum(CASE WHEN sh.in_share IS NULL THEN 1 ELSE 0 END) AS in_unread
   FROM shares sh JOIN sessions s ON s.id = sh.session_id
- GROUP BY s.project, s.agent, sh.kind, sh.tool`,
+ GROUP BY s.project, s.agent, sh.kind, sh.tool, sh.model, sh.effort`,
 		Reads:   []string{"action_cost_v", "tool_kinds", "api_calls", "tool_calls", "sessions"},
-		Returns: []string{"project", "agent", "kind", "tool", "actions", "out_tokens", "in_tokens", "in_unread"},
+		Returns: []string{"project", "agent", "kind", "tool", "model", "effort", "actions", "out_tokens", "in_tokens", "in_unread"},
 	})
 	// Efficiency is cache_read over cache_read plus tokens_in, over the calls
 	// whose two counts were both read. model_differs is 1 where a call asked
