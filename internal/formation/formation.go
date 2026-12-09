@@ -121,6 +121,8 @@ type Formation struct {
 	Phase           *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Send is how send and release meet the fleet's turn.
+	Send *Send `toml:"send"`
 	// Sweep is [sweep]: the worker's round when nothing changes, and the
 	// restart of an on-demand agent that went down with live work.
 	Sweep *Sweep `toml:"sweep"`
@@ -748,6 +750,7 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
 	}
+	f.checkSend(bad)
 	f.checkSweep(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)

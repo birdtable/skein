@@ -66,3 +66,54 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 	c.Stand.Log(a.Name, Parked, "parked: "+act.Reason, nil)
 	return "parked to make room", nil
 }
+
+// ParkAtPrompt holds a parked and closes it at its prompt, in the fleet's
+// turn, which the caller holds. reread reads what runs again just before
+// the close, since a note may have given it a turn since the first read,
+// bounded by within. It returns why it was refused, said, or why it failed;
+// neither once it is closed. A hold that could not be written is NotHeld,
+// and nothing was closed.
+func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, reread func(context.Context), within time.Duration) (string, error) {
+	path, err := c.Stand.Holds()
+	if err == nil {
+		err = plan.HoldParked(path, a.Name, c.By, "", c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+	}
+	if err != nil {
+		return "", NotHeld{fmt.Errorf("could not hold %s parked, so nothing was closed: %w", a.Name, err)}
+	}
+	reread(ctx)
+	if why := c.Unparkable(a); why != "" || ctx.Err() != nil {
+		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the holds file takes its own lock; it runs on, and a hold left keeps it down only once it ends
+		if why == "" {
+			why = a.Name + " is not parked, and is left as it was: reading what runs took past " + within.String()
+		}
+		return why, nil
+	}
+	if err := c.Launcher.Close(context.WithoutCancel(ctx), c.World.Observed[a.Name].Handle, time.Second); err != nil {
+		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the holds file takes its own lock; the close's failure is what is said
+		return "", fmt.Errorf("could not close %s: %w", a.Name, err)
+	}
+	c.Stand.Gone(a.Name)
+	return "", nil
+}
+
+// ParkForNotes parks name, idle at its prompt with notes its hook did not
+// take, so the fleet's next round resumes it with them (#4694): what was
+// done, and whether it was. Never one a person is with, nor one mid turn.
+func (c *Crew) ParkForNotes(ctx context.Context, name string, reread func(context.Context), within time.Duration) (string, bool) {
+	a := plan.Named(c.Agents, name)
+	if a.WithYou != "" || c.Unparkable(a) != "" {
+		return "", false
+	}
+	if refused, err := c.ParkAtPrompt(ctx, a, reread, within); err != nil || refused != "" {
+		return "", false
+	}
+	why := "parked at its prompt by " + c.By + " for the notes its hook did not take: its conversation and its worktree are kept, and the fleet's next round resumes it with them"
+	c.Stand.Log(name, Parked, why, nil)
+	return why, true
+}
+
+// NotHeld is a park whose hold could not be written, so nothing was closed.
+type NotHeld struct{ error }
+
+func (e NotHeld) Unwrap() error { return e.error }
