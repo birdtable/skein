@@ -5,7 +5,8 @@ package main
 // runs, which has no dry run. A dry run's reads write nothing (R1). The
 // records go to skein-engine's database of the machine, several to a request
 // (machineRecord). What reads events reads skein-engine's rows, through
-// spec.EventSource (D1).
+// spec.EventSource (D1). The name a fleet worker's rows go under, and status
+// reads held starts by, is spool's: this machine's, as its ledger chain has it.
 
 import (
 	"context"
@@ -13,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/facts/spool"
@@ -34,6 +36,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	machineRecord.To = machineEvents(d.State)
 	recorder.Append = onApply(func(e spool.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own
 	spool.Register()
+	agentrows.LocalMachine = spool.LocalMachine
 	spec.RegisterEvents(events) // reads of the Engine's rows
 }
 

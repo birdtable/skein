@@ -91,7 +91,7 @@ func Send(o SendOptions) int {
 	}
 	fl, code := openFleet(d, o.File)
 	if fl != nil {
-		fl, code = woken(fl) // a wake plans, and the plan reads the ledger, which the Engine keeps
+		fl, code = woken(context.Background(), fl) //nolint:forbidigo // the command has no context of its own; a wake plans, and the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code
@@ -337,7 +337,7 @@ func wake(fl *crew, name string, more int) int {
 	case !a.Starts():
 		con.Info("%s", a.Reason)
 		con.Info("%s", lifecycle.HeldLine(name, "queued", false))
-		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is queued %s: %s waits in its inbox, and %s wakes it when room frees", name, ordinal(a.Position), notes,
+		return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s waits in its inbox, and %s wakes it when room frees", name, a.QueuedAt(), notes,
 			names.Expand(names.Tool+" {up} --apply --watch")))))
 	}
 	keep := stepsFor(p, name)

@@ -119,23 +119,26 @@ async function engine(tmp, env, lines) {
         new Promise((resolve, reject) => {
             const socketPath = fs.readFileSync(record, 'utf8').trim()
             const req = http.request({ socketPath, method, path: route }, (res) => {
-                res.resume()
-                res.on('end', () => (res.statusCode === 200 ? resolve() : reject(new Error(`${route}: ${res.statusCode}`))))
+                let text = ''
+                res.on('data', (d) => (text += d))
+                res.on('end', () => (res.statusCode === 200 ? resolve(text) : reject(new Error(`${route}: ${res.statusCode}`))))
             })
             req.on('error', reject)
             req.end(body)
         })
+    // every message carries the door's number, which /up answers with
+    let contract
     try {
         for (let i = 0; ; i++) {
             try {
-                await call('GET', '/up')
+                contract = JSON.parse(await call('GET', '/up')).contract
                 break
             } catch (e) {
                 if (i === 150 || p.exitCode !== null) throw e
                 await new Promise((r) => setTimeout(r, 200))
             }
         }
-        for (const line of lines) await call('POST', '/ledger', JSON.stringify({ contract: 2, project: line.project, line }))
+        for (const line of lines) await call('POST', '/ledger', JSON.stringify({ contract, project: line.project, line }))
     } catch (e) {
         stop()
         throw e

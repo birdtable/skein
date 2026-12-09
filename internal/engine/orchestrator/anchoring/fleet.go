@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"time"
 
-	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,11 +24,19 @@ var Anchors = map[string]func(to, name string) (spec.Anchor, error){} //nolint:g
 // nil where none is wired.
 var Keep func(folder string) func(context.Context, spec.Receipt) (string, error) //nolint:gochecknoglobals // the binary's wiring
 
+// A Setting is the roster's [record] anchor as a round runs it, converted
+// from formation's AnchorSetting by its caller: the kind of thing To names,
+// "" where the roster names no anchor or none skein knows, and how long
+// between sends.
+type Setting struct {
+	Kind, To string
+	Every    time.Duration
+}
+
 // A Fleet is one fleet's chain on this machine, as its roster says to
-// anchor it: nil Record is a roster that names no anchor. State is skein's
-// state folder.
+// anchor it. State is skein's state folder.
 type Fleet struct {
-	Record                  *formation.Anchoring
+	Setting                 Setting
 	Project, Machine, State string
 	Now                     func() time.Time
 }
@@ -37,17 +44,17 @@ type Fleet struct {
 // Run is one round over the wiring: nothing where the roster names no anchor
 // or none of its kind is wired.
 func (f Fleet) Run(ctx context.Context) error {
-	a := f.Record
-	if a == nil || Door == nil || Keep == nil || Anchors[a.Kind()] == nil {
+	a := f.Setting
+	if a.Kind == "" || Door == nil || Keep == nil || Anchors[a.Kind] == nil {
 		return nil
 	}
-	anchor, err := Anchors[a.Kind()](a.To, f.Machine+"-"+f.Project)
+	anchor, err := Anchors[a.Kind](a.To, f.Machine+"-"+f.Project)
 	if err != nil {
 		return err
 	}
 	ctx, cancel := context.WithTimeout(ctx, fleetLimit)
 	defer cancel()
-	return Round{Machine: f.Machine, Anchor: anchor, Kind: a.Kind(), Every: a.Interval(), Keep: Keep(filepath.Join(f.State, "anchors", f.Project)),
+	return Round{Machine: f.Machine, Anchor: anchor, Kind: a.Kind, Every: a.Every, Keep: Keep(filepath.Join(f.State, "anchors", f.Project)),
 		Record: socketRecord{Door(f.State), f.Project}, Now: f.Now}.Run(ctx)
 }
 
