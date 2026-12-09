@@ -258,7 +258,7 @@ hub = { kind = "lead", repo = "me/acme" }
 	if len(s) != 1 || !instanceName.MatchString(s[0]) {
 		t.Errorf("%v", s)
 	}
-	if in, ok := readInstance(envDirs(t), "acme", s[0]); !ok || in.Parent != "hub" || in.Task != "list callers" {
+	if in, ok := readInstance(t.Context(), envDirs(t), "acme", s[0]); !ok || in.Parent != "hub" || in.Task != "list callers" {
 		t.Errorf("%+v", in)
 	}
 	for _, c := range []RunOptions{{File: p.file, Kind: "hub"}, {File: p.file, Kind: "nope"}} {
