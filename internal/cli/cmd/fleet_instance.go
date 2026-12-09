@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"io/fs"
 	"path/filepath"
@@ -24,25 +23,6 @@ var EngineLaunches func(state string) spec.LaunchRows //nolint:gochecknoglobals 
 // launchWait bounds one call of the launches: the socket answers at once or
 // is down.
 const launchWait = 10 * time.Second
-
-// errNoLaunches is a binary that wired no launches.
-var errNoLaunches = errors.New("this skein has no client of the Engine's launches")
-
-// launchRows calls do with the launches of d's Engine, bounded by
-// launchWait, for a caller that is handed no context.
-func launchRows(d paths.Dirs, do func(ctx context.Context, rows spec.LaunchRows) error) error {
-	return launchRowsOf(context.Background(), d, do) //nolint:forbidigo // go.concurrency.1: bounded by launchWait; the callers hand in no context
-}
-
-// launchRowsOf is launchRows within ctx.
-func launchRowsOf(ctx context.Context, d paths.Dirs, do func(ctx context.Context, rows spec.LaunchRows) error) error {
-	if EngineLaunches == nil {
-		return errNoLaunches
-	}
-	ctx, cancel := context.WithTimeout(ctx, launchWait)
-	defer cancel()
-	return do(ctx, EngineLaunches(d.State))
-}
 
 // readInstance is what run kept of the throwaway name, for the share it
 // counts against: its parent's team.
