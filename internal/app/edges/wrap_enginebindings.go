@@ -26,7 +26,8 @@ type bindingRowsEdge struct {
 
 // PutBinding is spec.BindingRows' PutBinding, recorded.
 func (w bindingRowsEdge) PutBinding(ctx context.Context, b spec.Binding) error {
-	_, err := recorded(ctx, w.r, w.adapter, "binding-put", b.Project, func() (struct{}, error) { return struct{}{}, w.rows.PutBinding(ctx, b) })
+	put := func() (struct{}, error) { return struct{}{}, w.rows.PutBinding(ctx, b) }
+	_, err := recorded(ctx, w.r, w.adapter, "binding-put", b.Project, put)
 	return err
 }
 
