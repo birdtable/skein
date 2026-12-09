@@ -41,7 +41,7 @@ type list struct {
 	fleets []spec.Fleet
 }
 
-func (l list) Read() ([]spec.Fleet, error) { return l.fleets, nil }
+func (l list) Read(context.Context) ([]spec.Fleet, error) { return l.fleets, nil }
 
 // The Engine's unit runs skein-engine, with no argument, in the Engine's
 // folder, logging there; the program is beside skein, with its extension; with nothing of a
@@ -115,11 +115,11 @@ func TestAWorkerRunsItsFleetsWatchWithItsOwnSettings(t *testing.T) {
 func TestDownAndDoctorReadWhatTheHostAndTheListHold(t *testing.T) {
 	t.Parallel()
 	l := list{fleets: []spec.Fleet{{Name: "acme", File: "/srv/acme/skein.toml"}}}
-	found, err := Find(l, "acme")
+	found, err := Find(t.Context(), l, "acme")
 	if err != nil || !found.Handed {
 		t.Errorf("Find = %+v, %v", found, err)
 	}
-	if found, err := Find(nil, "acme"); found.Handed || err != nil {
+	if found, err := Find(t.Context(), nil, "acme"); found.Handed || err != nil {
 		t.Errorf("Find with no list = %+v, %v", found, err)
 	}
 

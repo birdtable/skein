@@ -93,7 +93,7 @@ func TestAnAnswerTooLateForItsHookIsNeverRecordedAsAllow(t *testing.T) {
 		if err := os.WriteFile(file, []byte("[project]\n"), 0o600); err != nil {
 			t.Fatal(err)
 		}
-		if _, err := fl.Own("acme", file); err != nil {
+		if _, err := fl.Own(spec.Fleet{Name: "acme", File: file}); err != nil {
 			t.Fatal(err)
 		}
 		_, err := fl.Decide(ctx, spec.HookAsk{ID: "q1", Event: "PreToolUse", Guard: "gate", Caller: spec.HookCaller{Project: "acme"}, By: by})

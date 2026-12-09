@@ -3,14 +3,16 @@ package record
 // What is so now, for one fleet or one machine: who orchestrates the
 // fleet, what it still has to do and when, each agent's state, the messages
 // it sent of late and the runs it waits on, who holds the machine's
-// shared room, and when its Engine ran. The sends, the room and the
-// Engine's runs are the machine's, the rest a fleet's. A row is written
+// shared room, the fleets handed to its Engine and when its Engine ran.
+// The sends, the room, the Engine's fleets and its runs are the machine's,
+// the rest a fleet's. A row is written
 // over as it changes;
 // no source line stands behind it. project is the fleet's name, as the
-// roster gives it; no table of fleets is kept.
+// roster gives it; engine_fleets names those handed to the Engine and is
+// no key of the rest.
 
 // init registers fleet_orchestrator, queue, timers, agent_state, sends,
-// ci_waits, host_timers, host_queue, machine_room, engine_runs and job_runs, as registry.go asks of each table's file. Their column
+// ci_waits, host_timers, host_queue, machine_room, engine_fleets, engine_runs and job_runs, as registry.go asks of each table's file. Their column
 // names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
@@ -156,6 +158,16 @@ func init() {
 			{Name: "project", Type: Text, Nullable: true, Note: "the holder's fleet"},
 			{Name: "amount", Type: Integer, Check: "amount >= 0", Note: "how much it holds: bytes of memory, or 1"},
 			{Name: "since", Type: Time},
+		},
+	})
+	Register(Table{
+		Name: "engine_fleets", Kind: Live, Machine: true, PrimaryKey: []string{"name"},
+		Note: "one fleet handed to the machine's Engine, which a new Engine owns again; down takes it off",
+		Columns: []Column{
+			{Name: "name", Type: Text, Note: "the fleet, as its roster names its project"},
+			{Name: "roster", Type: Text, Check: "roster LIKE '/%' OR roster LIKE '_:%'", Note: "the roster file, a full path"},
+			{Name: "env", Type: JSON, Note: "the environment its worker runs in over the Engine's own, an object of strings"},
+			{Name: "handed_at", Type: Time, Note: "when it was handed over, or its environment last changed"},
 		},
 	})
 	Register(Table{

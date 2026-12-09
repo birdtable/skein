@@ -417,8 +417,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            client reads it, answers "are you up" with the
                            door's number, owns and lets go the fleets it is told to, each
                            with its database open through its one writer and a worker of
-                           its own (the skein beside it, engine worker), kept in its
-                           fleets.json so a restart owns them again, and says which,
+                           its own (the skein beside it, engine worker), kept in the
+                           machine's database so a restart owns them again, and says which,
                            serves Skein Web, the page, through the same skein (engine
                            web, on view_addr), stops on a signal, every worker ended and
                            every database closed

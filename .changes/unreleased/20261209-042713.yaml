@@ -1,0 +1,3 @@
+body: |-
+  - **Breaking: the fleets handed to the Engine live in the machine's database, not in a file.** `skein up --watch` starts the Engine and waits for it to answer before it hands the fleet over, and the Engine keeps the fleet in its machine database. The old `engine/fleets.json` in skein's state folder is no longer read: after upgrading, run `skein up --watch` once in each fleet that was handed over. `skein down` takes a fleet off only through the Engine: with the Engine down it refuses, ends 1 and says "the Engine is down: nothing taken off; start it and run down again". With the Engine down, `skein status` says the Engine's list was not read, instead of guessing.
+time: 2026-12-09T04:27:13.000000+01:00

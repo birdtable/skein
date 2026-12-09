@@ -51,7 +51,8 @@ func (k *keeper) OnCall(name, file string, env map[string]string) error {
 	return nil
 }
 
-func (k *keeper) Own(name, file string) ([]spec.EngineFleet, error) {
+func (k *keeper) Own(f spec.Fleet) ([]spec.EngineFleet, error) {
+	name, file := f.Name, f.File
 	k.calls++
 	if k.fail != nil {
 		return nil, k.fail

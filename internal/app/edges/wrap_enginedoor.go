@@ -71,11 +71,11 @@ func (w engineDoorEdge) Await(ctx context.Context, by time.Time) error {
 // Own is spec.EngineDoor's Own, recorded.
 //
 //nolint:dupl // one recorded call a method, as every edge here
-func (w engineDoorEdge) Own(ctx context.Context, name, file string) (spec.EngineFleets, error) {
+func (w engineDoorEdge) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
 	var out spec.EngineFleets
-	err := w.r.CallContext(ctx, w.adapter, "own", name, func() (Sent, error) {
+	err := w.r.CallContext(ctx, w.adapter, "own", f.Name, func() (Sent, error) {
 		var err error
-		out, err = w.d.Own(ctx, name, file)
+		out, err = w.d.Own(ctx, f)
 		return Sent{}, err
 	})
 	return out, err
@@ -360,8 +360,6 @@ type engineAnchorsEdge struct {
 }
 
 // AnchorState is spec.EngineAnchors' AnchorState, recorded.
-//
-//nolint:dupl // one recorded call a method, as every edge here
 func (w engineAnchorsEdge) AnchorState(ctx context.Context, project, machine string) (spec.AnchorState, error) {
 	var out spec.AnchorState
 	err := w.r.CallContext(ctx, w.adapter, "anchor-state", project, func() (Sent, error) {

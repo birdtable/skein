@@ -74,7 +74,8 @@ func (f *fakeDoor) Up(context.Context) error {
 // Await is one Up: the fake answers from the call its unit's start set.
 func (f *fakeDoor) Await(ctx context.Context, _ time.Time) error { return f.Up(ctx) }
 
-func (f *fakeDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
+func (f *fakeDoor) Own(_ context.Context, fl spec.Fleet) (spec.EngineFleets, error) {
+	name, file := fl.Name, fl.File
 	f.own = append(f.own, name+" "+file)
 	return spec.EngineFleets{Contract: spec.DoorVersion}, f.ownErr
 }

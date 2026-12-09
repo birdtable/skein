@@ -9,6 +9,7 @@ import (
 	goruntime "runtime"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -66,6 +67,12 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 			}
 		}
 	}
+	was := cmd.EngineDoor
+	defer func() { cmd.EngineDoor = was }()
+	if slices.ContainsFunc(r.before, func(line []string) bool { return slices.Contains(line, "--watch") }) {
+		kept := &keptEngine{} // the fleet is handed to it, and down takes it off
+		cmd.EngineDoor = func(string) spec.EngineDoor { return kept }
+	}
 	for _, line := range r.before {
 		tree := newRoot("", "")
 		tree.SetArgs(line)
@@ -75,8 +82,6 @@ func askedAfter(t *testing.T, yes bool, roster string, r reachLine, argv ...stri
 		}
 	}
 	if r.door != nil {
-		was := cmd.EngineDoor
-		defer func() { cmd.EngineDoor = was }()
 		cmd.EngineDoor = func(string) spec.EngineDoor { return r.door }
 	}
 	p := &ask.Person{Yes: func(string) bool { return yes }}
@@ -187,6 +192,56 @@ func (f fakeEngine) Up(context.Context) error {
 
 func (f fakeEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
 	return spec.EngineFleets{}, f.Up(ctx)
+}
+
+// keptEngine is an Engine that keeps the fleets handed to it, as up
+// --apply --watch hands one over and down takes it off. It answers from
+// the first wait for it on, as launchd's starts once its unit is loaded.
+type keptEngine struct {
+	spec.EngineDoor
+	mu        sync.Mutex
+	answering bool
+	owned     []spec.EngineFleet
+}
+
+func (k *keptEngine) Up(context.Context) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	if !k.answering {
+		return spec.ErrEngineDown
+	}
+	return nil
+}
+
+func (k *keptEngine) Await(context.Context, time.Time) error {
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	k.answering = true
+	return nil
+}
+
+func (k *keptEngine) Fleets(ctx context.Context) (spec.EngineFleets, error) {
+	if err := k.Up(ctx); err != nil {
+		return spec.EngineFleets{}, err
+	}
+	k.mu.Lock()
+	defer k.mu.Unlock()
+	return spec.EngineFleets{Fleets: slices.Clone(k.owned)}, nil
+}
+
+func (k *keptEngine) Own(ctx context.Context, f spec.Fleet) (spec.EngineFleets, error) {
+	k.mu.Lock()
+	k.owned = slices.DeleteFunc(k.owned, func(o spec.EngineFleet) bool { return o.Name == f.Name })
+	k.owned = append(k.owned, spec.EngineFleet{Name: f.Name, File: f.File, Env: f.Env})
+	k.mu.Unlock()
+	return k.Fleets(ctx)
+}
+
+func (k *keptEngine) LetGo(ctx context.Context, name string) (spec.EngineFleets, error) {
+	k.mu.Lock()
+	k.owned = slices.DeleteFunc(k.owned, func(o spec.EngineFleet) bool { return o.Name == name })
+	k.mu.Unlock()
+	return k.Fleets(ctx)
 }
 
 // besideEngine puts a stand-in for skein-engine in dir and makes it the
