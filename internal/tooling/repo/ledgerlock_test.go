@@ -1,6 +1,6 @@
 package repo
 
-// #3442: the ledger's Append chains each line under go-files'
+// The ledger's Append chains each line under go-files'
 // write.AppendAfter, whose hold is the only lock it takes. So
 // internal/facts/ledger has no lock code of its own: no file of the package
 // imports golang.org/x/sys or syscall, and none carries a build constraint,

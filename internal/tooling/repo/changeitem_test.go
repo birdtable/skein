@@ -1,6 +1,6 @@
 package repo
 
-// A change file's body as the release's batch reads it (#3457): changie writes each body under
+// A change file's body as the release's batch reads it: changie writes each body under
 // .changes/unreleased into .changes/<version>.md as it is (.changie.yaml's changeFormat is
 // {{.Body}}), so each one is a Markdown list item that begins "- ". The body is read here the
 // way YAML gives it to changie, in each shape a change file takes: a block (body: |- and the
@@ -20,7 +20,7 @@ import (
 //
 // What it costs when this fails: a change file without its "- " passes the push and breaks the
 // release's batch, whose version file then holds a paragraph inside its list, mended by hand at
-// the re-batch (#4259 and #4260 in 26g).
+// the re-batch.
 func TestEveryChangeFileIsAListItem(t *testing.T) {
 	t.Parallel()
 	files, err := filepath.Glob(filepath.Join("..", "..", "..", ".changes", "unreleased", "*.yaml"))

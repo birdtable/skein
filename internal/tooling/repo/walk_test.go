@@ -27,8 +27,8 @@ var (
 // readTree reads the repository once, in this process: every file below
 // its root that git would list (git ls-files --cached --others
 // --exclude-standard), its .git and each .gitignore's paths left out, with
-// its content. No child runs (B-622, X-179). Every test of the package that
-// looks at the tree reads this one result (G-635).
+// its content. No child runs . Every test of the package that
+// looks at the tree reads this one result.
 func readTree() (map[string]treeFile, error) {
 	treeWalks.Add(1)
 	root := filepath.Join("..", "..", "..")
@@ -159,8 +159,7 @@ func filesIn(t *testing.T, want func(rel string) bool) []string {
 // package was changed to avoid.
 //
 // What it costs when this fails: every such test reads the repository's
-// 1,600 files again, and tooling/repo grows with each, as it did to 53 s
-// (G-635).
+// 1,600 files again, and tooling/repo grows with each, as it did to 53 s.
 func TestTheTreeIsReadOnceAndNoTestWalksItAgain(t *testing.T) {
 	t.Parallel()
 	files := repoTree(t)

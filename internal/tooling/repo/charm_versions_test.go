@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// #3466: skein takes the Charm family at go-console's versions and bumps none
+// Skein takes the Charm family at go-console's versions and bumps none
 // by hand: for every charm.land or github.com/charmbracelet module go-console's
 // go.mod requires directly, the version this build selects is the one it
 // requires. The floor is read from go-console's go.mod in the module cache,
@@ -81,7 +81,7 @@ func charmDrift(selected, floor map[string]string) []string {
 	var out []string
 	for path, want := range floor {
 		if got, ok := selected[path]; ok && got != want {
-			out = append(out, path+" is at "+got+", and go-console requires "+want+": skein takes the Charm family at go-console's versions and bumps none by hand (#3466)")
+			out = append(out, path+" is at "+got+", and go-console requires "+want+": skein takes the Charm family at go-console's versions and bumps none by hand")
 		}
 	}
 	slices.Sort(out)

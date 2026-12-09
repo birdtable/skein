@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// #3460: skein's look is decided in one place, its style layer
+// Skein's look is decided in one place, its style layer
 // internal/surfaces/cli/ui. A colour written as a literal ("#22d3ee") or a
 // terminal escape typed as a string stands nowhere else in the Go skein
 // ships: a command paints through the session's theme, and the terminal app

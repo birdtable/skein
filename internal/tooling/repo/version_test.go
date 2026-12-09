@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// The Taskfile's version leaves the index alone (B-486). Every task run the
+// The Taskfile's version leaves the index alone. Every task run the
 // gates start reads it, side by side, and git describe --dirty refreshes
 // the index under index.lock whatever GIT_OPTIONAL_LOCKS says: one stopped
 // holding it leaves the lock, and the next git add in that worktree
@@ -108,14 +108,14 @@ func TestTheVersionLeavesTheIndexAlone(t *testing.T) {
 	}
 }
 
-// The scripts a push runs read git with optional locks off (#179). git status
+// The scripts a push runs read git with optional locks off. git status
 // and diff refresh the index under index.lock, and a script stopped there, a
 // gate killed with its push, leaves the lock.
 //
 // What it costs when this fails: the same refused git add as above, from the
 // pre-push hook and the scripts it starts.
 func TestThePushScriptsTakeNoOptionalLocks(t *testing.T) {
-	// The Taskfile's members and the hooks' task (hatch hook sets it there too, #3450); the
+	// The Taskfile's members and the hooks' task (hatch hook sets it there too); the
 	// scripts that set it on their own are its tasks now.
 	tf, err := os.ReadFile(filepath.Join("..", "..", "..", "Taskfile.yml"))
 	if err != nil {
@@ -128,7 +128,7 @@ func TestThePushScriptsTakeNoOptionalLocks(t *testing.T) {
 
 // untagged is env without what a release run hands the run under it: a
 // VERSION given to it beats the Taskfile's own, so a test of that version
-// would read the release's (B-586).
+// would read the release's.
 func untagged(env []string) []string {
 	var out []string
 	for _, kv := range env {

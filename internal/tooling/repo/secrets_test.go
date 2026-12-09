@@ -12,7 +12,7 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// secretsLines are the secrets-history member's hatch secrets lines (A-24, #3538), each as the
+// secretsLines are the secrets-history member's hatch secrets lines, each as the
 // arguments it passes, with the pinned gitleaks named by its path in root and .gitleaks.toml by
 // config: the Taskfile's lines, read from it, so the test runs what the member runs.
 func secretsLines(t *testing.T, root, config string) [][]string {
@@ -117,7 +117,7 @@ func commitLeak(t *testing.T, git func(args ...string), dir string) {
 	git("commit", "-q", "-m", "leak")
 }
 
-// What it cost (B-578): one agent's unpushed commit on its own branch failed another agent's
+// What it cost: one agent's unpushed commit on its own branch failed another agent's
 // push of an unrelated PR, because the scan read every ref in the shared clone.
 func TestASecretOnAnotherRefDoesNotFailThePush(t *testing.T) {
 	if noGitleaks(t) {
@@ -148,7 +148,7 @@ func TestASecretInThePushedHistoryFailsIt(t *testing.T) {
 }
 
 // hatch secrets --tree reads the tracked files as they are on disk, unstaged edits included; an
-// untracked file is not read (A-24).
+// untracked file is not read.
 func TestASecretInTheWorkingTreeFailsIt(t *testing.T) {
 	if noGitleaks(t) {
 		return
@@ -173,7 +173,7 @@ func TestTheSecretsScanFailsClosedWithNoHead(t *testing.T) {
 	}
 }
 
-// A-24: a line whose config came out empty (an unset variable, a path lost in a rewrite) is red,
+// A line whose config came out empty (an unset variable, a path lost in a rewrite) is red,
 // never a scan with gitleaks' defaults that leaves out skein's own rules.
 func TestASecretsScanWithAnEmptyConfigIsRed(t *testing.T) {
 	t.Parallel()
@@ -189,7 +189,7 @@ func TestASecretsScanWithAnEmptyConfigIsRed(t *testing.T) {
 	}
 }
 
-// A-24: scripts/secrets is gone, and secrets-history runs hatch secrets over HEAD's history and
+// Scripts/secrets is gone, and secrets-history runs hatch secrets over HEAD's history and
 // the tracked files, never a gitleaks line of its own.
 func TestSecretsHistoryRunsHatchSecretsAlone(t *testing.T) {
 	t.Parallel()
@@ -198,7 +198,7 @@ func TestSecretsHistoryRunsHatchSecretsAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "scripts", "secrets")); err == nil {
-		t.Error("scripts/secrets is back; secrets-history runs hatch secrets (A-24)")
+		t.Error("scripts/secrets is back; secrets-history runs hatch secrets")
 	}
 	var modes []string
 	for _, args := range secretsLines(t, root, ".gitleaks.toml") {

@@ -8,11 +8,11 @@ import (
 	"testing"
 )
 
-// B-702, A-23 (#3537): golangci-lint is the version tools/golangci-lint.mod pins, run through go
+// golangci-lint is the version tools/golangci-lint.mod pins, run through go
 // tool with that modfile, so the lint member runs one copy and a fresh clone never stops at
 // "golangci-lint: command not found", and nothing runs a golangci-lint from the PATH. It runs for
-// linux and darwin, the systems skein ships (A-27), with --allow-parallel-runners, and with a cache
-// and a temp folder of the clone's own, where its lock is (B-334): by default it locks a file in
+// linux and darwin, the systems skein ships, with --allow-parallel-runners, and with a cache
+// and a temp folder of the clone's own, where its lock is: by default it locks a file in
 // the system's temp folder, and a second checkout's run beside it exits "parallel golangci-lint is
 // running".
 //
@@ -32,7 +32,7 @@ func TestLintRunsTheClonesOwnPinnedGolangciLint(t *testing.T) {
 	if v := toolPin(t, root, "golangci-lint", "github.com/golangci/golangci-lint/v2"); v == "" {
 		t.Fatal("tools/golangci-lint.mod pins no golangci-lint")
 	}
-	// the members run tools-bin's copy of what go tool builds from the modfile (#3816)
+	// the members run tools-bin's copy of what go tool builds from the modfile
 	if !strings.Contains(tf, "GOLANGCI: '{{.TOOLS}}/golangci-lint{{exeExt}}'") ||
 		!strings.Contains(tf, `"$(go tool -n -modfile=tools/golangci-lint.mod golangci-lint)"`) {
 		t.Error("the Taskfile does not run the golangci-lint go tool builds from tools/golangci-lint.mod")
@@ -50,7 +50,7 @@ func TestLintRunsTheClonesOwnPinnedGolangciLint(t *testing.T) {
 	}
 	for _, gone := range []string{"golangci-path", "lint-changed", "lint"} {
 		if _, err := os.Stat(filepath.Join(root, "scripts", gone)); err == nil {
-			t.Errorf("scripts/%s is back; go tool -modfile names the one copy (A-23), and the Taskfile's lint is the one runner (#3450)", gone)
+			t.Errorf("scripts/%s is back; go tool -modfile names the one copy, and the Taskfile's lint is the one runner", gone)
 		}
 	}
 }

@@ -12,7 +12,7 @@ var execWrite = regexp.MustCompile(`os\.(WriteFile|OpenFile)\(.*[^0-9a-z]0o?[135
 
 // programWritesToMove are the files that still write a program by os.WriteFile,
 // with how many; each moves to isolate.WriteProgram and leaves this list, which
-// only shrinks (#3609).
+// only shrinks.
 func programWritesToMove() map[string]int {
 	return map[string]int{
 		"acceptance/gitconfigenv_test.go":  1,
@@ -21,7 +21,7 @@ func programWritesToMove() map[string]int {
 	}
 }
 
-// #3609: a test that writes a program and runs it while a parallel test
+// A test that writes a program and runs it while a parallel test
 // forks fails on Linux with "text file busy", since the forked child holds
 // the write descriptor until its own exec (golang/go#22315). isolate.WriteProgram
 // holds syscall.ForkLock over the write, so the tests write every program

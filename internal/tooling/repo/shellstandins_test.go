@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// #3561: tmux, Superset, launchctl, claude, gh and ssh are stood in for by one Go
+// Tmux, Superset, launchctl, claude, gh and ssh are stood in for by one Go
 // program (internal/tooling/standin), so no script for them is left under a
 // testdata/fake.
 //
@@ -25,7 +25,7 @@ func TestNoShellStandInIsLeftForWhatGoStandsInFor(t *testing.T) {
 		}
 		for _, p := range append(found, deeper...) {
 			if _, err := os.Stat(p); err == nil {
-				t.Errorf("%s is a shell stand-in for %s: skein's is internal/tooling/standin (#3561)", p, name)
+				t.Errorf("%s is a shell stand-in for %s: skein's is internal/tooling/standin", p, name)
 			}
 		}
 	}

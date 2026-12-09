@@ -74,6 +74,6 @@ func TestOnlyTheServiceAdapterNamesTheServiceTool(t *testing.T) {
 	}
 	slices.Sort(found)
 	for _, f := range found {
-		t.Errorf("%s: only %s names the service tool, and skein never asks for root (#3452)", f, serviceToolAt)
+		t.Errorf("%s: only %s names the service tool, and skein never asks for root", f, serviceToolAt)
 	}
 }

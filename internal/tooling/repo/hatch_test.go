@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// hatchModule is hatch names at its pin (#3535). A-23 moves the pin to
+// hatchModule is hatch names at its pin. The pin moves to
 // tools/hatch.mod; until then it is held here.
 const hatchModule = "github.com/birdtable/hatch/cmd/hatch@v0.10.0"
 
@@ -36,7 +36,7 @@ func hatchNames(t *testing.T, dir string, list []string, stdin string, args ...s
 	return isolate.Exec(t, dir, hostFreeEnv(), stdin, bin, append([]string{"names", "--list", path}, args...)...)
 }
 
-// git runs git in dir with git's repository variables left out (B-656),
+// git runs git in dir with git's repository variables left out,
 // failing the test on a non-zero exit, and is its output.
 func git(t *testing.T, dir string, args ...string) string {
 	t.Helper()

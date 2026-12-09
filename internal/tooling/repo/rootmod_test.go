@@ -1,9 +1,9 @@
 package repo
 
-// #1573: the differential test's PostgreSQL 18 (embedded-postgres) and its
+// The differential test's PostgreSQL 18 (embedded-postgres) and its
 // driver (pgx) are required by internal/tooling/differential/differential.mod,
 // a modfile beside the package, and never by the root go.mod: skein is one
-// module (A-22), so the binary and a go install of skein gain neither. Every
+// module, so the binary and a go install of skein gain neither. Every
 // file of the package but doc.go, which imports nothing, is built under
 // the differential tag, and the root go.mod ignores its folder, so neither
 // the root's ./... nor its tidy reads an import its go.mod does not hold

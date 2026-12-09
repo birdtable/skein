@@ -10,7 +10,7 @@ import (
 
 // Every waitForTimeout under e2e/ is a line of e2e/fixed-waits.txt with the reason it cannot
 // wait for the DOM, and every line there is still in the tree. A fixed wait before a read of
-// what the page draws is the flake G-479 names: a loaded box outruns it. The ones left assert
+// what the page draws is the flake it names: a loaded box outruns it. The ones left assert
 // an absence or a state before an answer, and the list says so.
 //
 // What it costs when this fails: a fixed wait creeps back in before a read and the journeys

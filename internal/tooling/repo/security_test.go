@@ -1,7 +1,7 @@
 package repo
 
-// #4425: the opt-in ssh launcher's trust, as the operator ruled it on
-// 6 Dec (#188), is stated where a person reads it before trusting skein:
+// The opt-in ssh launcher's trust, as the operator ruled it on
+// 6 Dec, is stated where a person reads it before trusting skein:
 // SECURITY.md says what skein does with ssh and what it never does, the
 // README names it and points there.
 

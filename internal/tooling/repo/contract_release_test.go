@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// contractPin is the hook contract the last release shipped (#215, G-513): a release whose
+// contractPin is the hook contract the last release shipped: a release whose
 // contract differs from it says so in its notes, and the release moves the pin.
 const contractPin = ".changes/hook-contract"
 

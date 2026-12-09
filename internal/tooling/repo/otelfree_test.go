@@ -20,7 +20,7 @@ func otelFaults(deps string) []string {
 	return out
 }
 
-// #2597: skein encodes the OTLP/HTTP JSON it exports itself, so no OpenTelemetry SDK or
+// Skein encodes the OTLP/HTTP JSON it exports itself, so no OpenTelemetry SDK or
 // exporter, and none of gRPC or protobuf they bring, is linked into the binary: the SDKs and
 // both exporters cost 4.7 MB (17%), and the trace exporter alone brings 66 gRPC packages. The
 // OTLP proto module stays in go.mod for tests, which this does not read. The plant is a list that
@@ -35,7 +35,7 @@ func TestTheBinaryLinksNoOpenTelemetryNorGrpcNorProtobuf(t *testing.T) {
 		t.Fatal(err)
 	}
 	if got := otelFaults(string(out)); len(got) > 0 {
-		t.Errorf("cmd/skein links %s: skein encodes OTLP/HTTP JSON itself (#2597)", strings.Join(got, ", "))
+		t.Errorf("cmd/skein links %s: skein encodes OTLP/HTTP JSON itself", strings.Join(got, ", "))
 	}
 	plant := "fmt\ngo.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp\ngoogle.golang.org/grpc/codes\nstrings\n"
 	if got := otelFaults(plant); len(got) != 2 {
