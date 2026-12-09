@@ -4,19 +4,14 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
-	"os"
-	"path/filepath"
 	"slices"
 	"time"
-
-	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
-	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/watch"
@@ -69,7 +64,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	}
 	name := runName(o.Kind)
 	parent := caller()
-	in := instance{Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
+	in := spec.Instance{Project: fl.Roster.Project, Name: name, Kind: o.Kind, Parent: parent, Task: o.Task, At: time.Now().UTC()}
 	if a, ok := fl.Roster.Agent(parent); ok {
 		in.Team = a.Team
 	} else {
@@ -109,7 +104,7 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 		if err := registerFor(fl.Dirs, fl.Roster); err != nil {
 			return false, "", err
 		}
-		if err := writeInstance(fl.Dirs, fl.Roster.Project, name, in); err != nil {
+		if err := writeInstance(fl.Dirs, in); err != nil { //nolint:contextcheck // the Engine's call is bounded by launchWait, as every launches call here
 			return false, "", err
 		}
 		res := plan.Apply(ctx, plan.Plan{Project: p.Project, Actions: []plan.Action{a}}, fl.Agents, fl.World.Observed, fl.deps(map[string]string{name: o.Task})) //nolint:contextcheck // a start's wake line is written by ledger.Append, which takes no context
@@ -154,18 +149,6 @@ func parentOr(p string) string {
 		return "the operator"
 	}
 	return p
-}
-
-func writeInstance(d paths.Dirs, project, name string, in instance) error {
-	p, err := instancePath(d, project, name)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
-		return err
-	}
-	b, _ := json.Marshal(in)
-	return write.File(p, append(b, '\n'), write.Mode(0o600))
 }
 
 // outsideHolds are the agents p holds and tells of once, as findings: a start

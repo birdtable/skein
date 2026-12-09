@@ -217,6 +217,11 @@ type Observed struct {
 	// Session is the conversation a resume picks up: the binding's, or
 	// the id skein minted at the last start.
 	Session string
+	// SessionUnread is why the id skein minted at the last start could
+	// not be read, where no binding names a session: "" where it was read
+	// or none was minted. A start is then refused, never fresh, so the
+	// conversation it would resume is not dropped.
+	SessionUnread string
 	// Transcript is the file a resume names instead of Session's id, for
 	// a session adopt --closed bound: "" resumes by id.
 	Transcript string
@@ -619,6 +624,10 @@ func (p *Plan) sorted(w World, now time.Time) []Action {
 		case w.NoLedger != "" && act.Starts():
 			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
 			act.Reason = "the ledger is unread: " + w.NoLedger
+			p.Actions = append(p.Actions, act)
+		case act.Starts() && act.Do != Resume && w.Observed[a.Name].SessionUnread != "" && !a.Fresh:
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "its last session is unread, so it is not started fresh: " + w.Observed[a.Name].SessionUnread
 			p.Actions = append(p.Actions, act)
 		case act.Starts():
 			cands = append(cands, act)

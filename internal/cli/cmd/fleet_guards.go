@@ -17,7 +17,7 @@ import (
 
 // guards are R4's, in the order R4 lists them.
 func (fl *crew) guards() *guard.Registry {
-	f, m := fl.Roster, fl.Tree.Machine
+	f, m := fl.Roster, machineOf(fl.Tree.Machine)
 	shares := map[string]float64{}
 	for n, tm := range f.Teams {
 		shares[n] = tm.Share

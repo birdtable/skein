@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
@@ -58,10 +58,13 @@ type Paths struct {
 // checked: the roster, the machine's, each kind's and each agent's.
 type Tree struct {
 	Formation *formation.Formation
-	Machine   machine.Config
+	// Machine is machine.toml as the tree read it, nil when there is none;
+	// machine.Of gives the machine file's own type.
+	Machine spec.MachineFile
 
 	dir     string
 	machine *source // nil when there is no machine.toml
+	reader  spec.ConfigFiles
 	project *source
 	files   []*source
 
@@ -129,8 +132,11 @@ var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 // Load reads and checks every file of the tree. Every problem is returned,
 // each with its file and line, never the defaults in its place.
 func Load(p Paths) (*Tree, error) {
+	reader, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil, err
+	}
 	var f *formation.Formation
-	var err error
 	if p.Source != nil {
 		f, err = formation.Parse(p.Roster, p.Source)
 	} else {
@@ -140,7 +146,7 @@ func Load(p Paths) (*Tree, error) {
 		return nil, err
 	}
 	t := &Tree{
-		Formation: f, dir: filepath.Dir(p.Roster), source: p.Source, dirs: p.Dirs,
+		Formation: f, dir: filepath.Dir(p.Roster), source: p.Source, dirs: p.Dirs, reader: reader,
 		kinds: map[string]*kindDef{}, agents: map[string]layer{},
 		agentMD: map[string]string{}, cards: map[string]string{}, rosterStart: map[string]bool{},
 	}
@@ -196,15 +202,15 @@ func (t *Tree) bytes(path, show string, level Level) ([]byte, error) {
 	if st.Size() > MaxFile {
 		return nil, fmt.Errorf("%s: %d bytes, more than the %d a config file may hold", show, st.Size(), MaxFile)
 	}
-	return machine.ReadTrusted(path, MaxFile)
+	return t.reader.Read(path, MaxFile)
 }
 
 func (t *Tree) readMachine(path string) []error {
 	if path == "" {
 		return nil
 	}
-	c, err := machine.ReadConfig(path)
-	if errors.Is(err, machine.ErrNoConfig) {
+	c, err := t.reader.Machine(path)
+	if errors.Is(err, spec.ErrNoMachineFile) {
 		return nil
 	}
 	if err == nil {
@@ -214,7 +220,7 @@ func (t *Tree) readMachine(path string) []error {
 		return []error{err}
 	}
 	t.Machine = c
-	t.Formation.Clones = c.Clones
+	t.Formation.Clones = c.MachineClones()
 	s, m, err := t.read(path, "machine.toml", Machine, "")
 	if err != nil {
 		return []error{err}

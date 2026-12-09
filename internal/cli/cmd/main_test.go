@@ -43,6 +43,7 @@ var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.Dis
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
+	machine.Wire()                    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
 	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
@@ -81,6 +82,8 @@ func TestMain(m *testing.M) {
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in
 	Engine = spec.Engine{List: memoryList}
+	// what a start launched and a run made, as wire_engineclient.go hands in the door's
+	EngineLaunches = memoryLaunches
 	statusread.Rounds = worker.LastRound // and the last round's reader (wire_worker.go)
 	// the operator channel registry, as cmd/skein's wire() fills it
 	notify.Register(&spec.Channel)

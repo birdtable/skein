@@ -464,7 +464,9 @@ func (d Deps) start(ctx context.Context, project string, a Agent, act Action, o 
 	}
 	if d.Launched != nil {
 		if err := d.Launched(a, session); err != nil {
-			d.log(project, a.Name, spec.LedgerFailed, "keeping its session id: "+err.Error())
+			// The session runs and is not minted again: the line names it,
+			// so a person can resume it by hand.
+			d.log(project, a.Name, spec.LedgerFailed, "keeping its session id "+session+": "+err.Error())
 		}
 	}
 	if err := d.tellHooks(ctx, project, a, sp.Dir); err != nil {

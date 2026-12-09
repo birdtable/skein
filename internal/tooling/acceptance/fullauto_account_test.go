@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -79,11 +78,7 @@ func boundOnWork(t *testing.T, env map[string]string, folder string) {
 	if hook["SKEIN_ACCOUNT"] != "work" {
 		t.Fatalf("builder started on account %q, want work, the switcher's active one", hook["SKEIN_ACCOUNT"])
 	}
-	b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "launch.json"))
-	var launched struct{ Session string }
-	if err != nil || json.Unmarshal(b, &launched) != nil || launched.Session == "" {
-		t.Fatalf("builder's launch: %v %s", err, b)
-	}
+	launched := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
 	if r := clitest.RunStdin(t, folder, hook, `{"session_id":"`+launched.Session+`","source":"startup"}`, "hook", "claude", "SessionStart"); r.Code != 0 {
 		t.Fatalf("hook claude SessionStart: exit %d:\n%s", r.Code, r.Out())
 	}

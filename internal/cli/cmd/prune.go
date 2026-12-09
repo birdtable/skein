@@ -38,7 +38,7 @@ func Prune(o PruneOptions) int {
 		return code
 	}
 	f := t.Formation
-	items, err := prune.ForRoster(context.Background(), pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, t.Machine.ScratchAfter(), sessionAlive(f), declaredIn(t))) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	items, err := prune.ForRoster(context.Background(), pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), sessionAlive(f), declaredIn(t))) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the agents' folders: %v", err))
 	}
@@ -88,7 +88,7 @@ func pruneStopped(ctx context.Context, fl *crew, agent string, stood bool) {
 		return
 	}
 	f, closed := fl.Roster, func(context.Context, string, string) (bool, string) { return false, "" }
-	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, fl.Tree.Machine.ScratchAfter(), closed, declaredIn(fl.Tree)))
+	items, err := prune.ForStopped(ctx, agent, pruneDeps(fl.Dirs, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(fl.Tree.Machine).ScratchAfter(), closed, declaredIn(fl.Tree)))
 	if err != nil {
 		return // the stop stands; skein prune says what could not be read
 	}

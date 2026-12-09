@@ -25,11 +25,11 @@ import { relatedSet } from './focus'
 import { ZONES, layout } from './layout'
 import { renderHome } from './home'
 import { rebuild } from './live'
-import { first, onRedraw } from './load'
+import { first, onRedraw, rebuilt } from './load'
 import { change, listen, tick } from './reread'
 import { got } from './state'
 import { paintSkeleton, painted } from './paint'
-import { anchor, failedFirst, go, regions, wire } from './progress'
+import { anchor, anchored, failedFirst, go, regions, wire } from './progress'
 import { renderHomeReal } from './home-real'
 import { applyFocus, fly, toast } from './focus'
 import { labels } from './labels'
@@ -121,7 +121,12 @@ export async function start(): Promise<void> {
     if (!V.demo && got[anchor()] !== 'ok') {
         painted()
         failedFirst()
-        return
+        // its retry brings it in on its own (again.ts): then the start goes on from that answer
+        await anchored()
+        rebuilt()
+        // the error stood in #home: a project's views take its place again, and the home and a
+        // project with no agents show #home themselves below
+        $('home').hidden = true
     }
     painted()
     $('allp').setAttribute('href', homeHref())

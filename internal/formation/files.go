@@ -4,7 +4,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/birdtable/skein/internal/machine"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The folders beside skein.toml that hold a kind's and an agent's files.
@@ -18,7 +18,11 @@ const (
 // declares a kind too. A file config refuses is read for what it holds and
 // no more: config says what is wrong with it.
 func (f *Formation) fileKinds() []Kind {
-	files, err := machine.ConfigFiles(filepath.Join(filepath.Dir(f.path), KindsDir))
+	reader, err := spec.WiredConfigFiles()
+	if err != nil {
+		return nil // no reader wired reads nothing, as an unreadable folder; config.Load refuses it
+	}
+	files, err := reader.List(filepath.Join(filepath.Dir(f.path), KindsDir))
 	if err != nil {
 		return nil
 	}

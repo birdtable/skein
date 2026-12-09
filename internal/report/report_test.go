@@ -88,6 +88,9 @@ func night(t *testing.T) Inputs {
 			e(at(4, 0), "e2e", spec.SpoolQueueHeld, map[string]any{"why": "the heavy-test slot is held by builder-2"}),
 			e(at(4, 0), "e2e", spec.SpoolSample, map[string]any{"footprint": float64(400 << 20)}),
 			e(at(5, 0), "e2e", spec.SpoolSample, map[string]any{"footprint": float64(600 << 20)}),
+			{TS: at(1, 40), Agent: "hub", Kind: spec.SpoolGuardDecision, ConfigVer: "9c1d044e7f21", Data: map[string]any{"guard": "ask", "decision": "allow", "phase": "night", "use_id": "toolu_7"}},
+			e(at(1, 46), "hub", spec.SpoolToolAfter, map[string]any{"tool": "AskUserQuestion", "use_id": "toolu_7"}),
+			{TS: at(6, 0), Agent: "hub", Kind: spec.SpoolGuardDecision, ConfigVer: "9c1d044e7f21", Data: map[string]any{"guard": "ask", "decision": "allow", "phase": "night", "use_id": "toolu_8"}},
 		}, Torn: 1},
 		Findings: []watch.Finding{{Agent: "builder-2", Kind: watch.WaitingPermission, Since: at(6, 48), Lead: "shop-lead", Operator: true, Detail: "permission prompt"}},
 		Fields: func(agent, _, _ string) []string {
