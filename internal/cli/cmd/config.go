@@ -90,7 +90,7 @@ func commandAccount(d paths.Dirs, project, agent string) string {
 	if project == "" || agent == "" {
 		return ""
 	}
-	if b, err := bound.Read(d, project, agent); err == nil && b.AccountBy == bound.AccountByCommand {
+	if b, err := bound.Read(rootCtx(), d, project, agent); err == nil && b.AccountBy == bound.AccountByCommand {
 		return b.Home
 	}
 	return ""

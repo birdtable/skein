@@ -25,7 +25,7 @@ func (fl *crew) read(ctx context.Context) { fl.Read(ctx, reading{fl}) }
 type reading struct{ fl *crew }
 
 func (r reading) Bound(agent string) (loop.Bound, error) {
-	b, err := bound.Read(r.fl.Dirs, r.fl.Roster.Project, agent)
+	b, err := bound.Read(rootCtx(), r.fl.Dirs, r.fl.Roster.Project, agent)
 	out := loop.Bound{Session: b.SessionID, Transcript: b.Transcript, Home: b.Home, Account: b.Account, PID: b.PID,
 		Adopted: b.Source == SourceAdopt, Closed: b.Source == bound.SourceAdoptClosed}
 	if b.AccountBy == bound.AccountByCommand {

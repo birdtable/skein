@@ -155,7 +155,6 @@ internal/engine/orchestrator/anchoring	ORCH-7
 internal/engine/orchestrator/loop	ORCH-2
 internal/engine/store	HOST-10
 internal/facts/agentdir	HOST-2
-internal/facts/binding	HOST-2
 internal/facts/clirun	HOST-9
 internal/facts/configrecord	ORCH-1
 internal/facts/event	HOST-9
@@ -188,6 +187,7 @@ internal/kernel/redact/fixtures	HOST-9
 internal/kernel/retain	ORCH-7
 internal/kernel/seam	HOST-11
 internal/kernel/spec	HOST-11
+internal/kernel/spec/bindingfake	HOST-11
 internal/kernel/spec/contract	contract
 internal/kernel/spec/factfake	HOST-11
 internal/kernel/spec/fake	HOST-11

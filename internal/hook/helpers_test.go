@@ -4,12 +4,14 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/config"
@@ -90,10 +92,37 @@ func newFixture(t *testing.T, agent, ph string) *fixture {
 		Remote:    func(context.Context, string) (string, error) { return "", errors.New("no origin") },
 		Branch:    func(_ context.Context, dir string) string { return "skein/" + filepath.Base(dir) },
 		Watchers:  []Watcher{&Inbox{Dirs: dirs}},
-		Record:    func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, e); return nil },
+		Record:    func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, x.takeIn(e)); return nil },
 		Bind:      func(_ paths.Dirs, b state.Binding) error { x.bindings = append(x.bindings, b); return nil },
 	}}
 	return x
+}
+
+// takeIn is e as the Engine takes it in: a session's start keeps its
+// agent's binding through the fixture's Bind, over the one its Bound reads,
+// as the Engine's writer does (hooks.BindAtStart), its data saying what was
+// kept.
+func (x *fixture) takeIn(e spec.SpoolEvent) spec.SpoolEvent {
+	if e.Kind != spec.SpoolSessionStart {
+		return e
+	}
+	old, err := state.Binding{}, state.ErrNoBinding
+	if x.d.Bound != nil {
+		old, err = x.d.Bound(x.d.Dirs, e.Project, e.Agent)
+	}
+	alive := x.d.Alive
+	if alive == nil {
+		alive = proc.Alive
+	}
+	b, put, note := hooks.BindAtStart(e, old, err, alive)
+	if put && x.d.Bind != nil {
+		_ = x.d.Bind(x.d.Dirs, b) // the Engine's write, which the hook never waits on
+	}
+	if note != "" {
+		e.Data = maps.Clone(e.Data)
+		e.Data["binding"] = note
+	}
+	return e
 }
 
 // run runs one event with payload, and returns the exit code.

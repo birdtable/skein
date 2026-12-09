@@ -55,10 +55,10 @@ func Readings(ctx context.Context, reads func(state string) spec.EngineReads, st
 // LastTextOf is the last text of agent's transcript at a path, as
 // skein-engine reads it: "" where it is not read, which a close takes as
 // no links.
-func LastTextOf(reads func(state string) spec.EngineReads, state, project, agent string) func(path string) string {
+func LastTextOf(ctx context.Context, reads func(state string) spec.EngineReads, state, project, agent string) func(path string) string {
 	return func(path string) string {
 		q := spec.ContextsAsk{Project: project, At: time.Now(), Agents: []spec.ContextAsk{{Agent: agent, Binding: &spec.Binding{Transcript: path}, LastText: true}}}
-		got, _ := Contexts(context.Background(), reads, state, q) //nolint:forbidigo // a close's ledger line takes no context; EngineDeadline bounds the read
+		got, _ := Contexts(ctx, reads, state, q)
 		return got[agent].LastText
 	}
 }

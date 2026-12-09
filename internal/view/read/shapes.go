@@ -567,7 +567,7 @@ const maxSteps = 200
 // Agent is /api/v1/p/<project>/agents/<agent> over a window.
 func (r *Reader) Agent(ctx context.Context, name, agentName string, win Window) (api.AgentDetail, error) {
 	w := r.world(ctx)
-	win, err := w.window(win, r.agentHome(name, agentName)...)
+	win, err := w.window(win, r.agentHome(ctx, name, agentName)...)
 	if err != nil {
 		return api.AgentDetail{}, err
 	}
@@ -729,7 +729,7 @@ func (p *project) tokens(ag *agent, win Window) api.Tokens {
 // window.
 func (r *Reader) Relations(ctx context.Context, name, agentName string, win Window) (api.Relations, error) {
 	w := r.world(ctx)
-	win, err := w.window(win, r.agentHome(name, agentName)...)
+	win, err := w.window(win, r.agentHome(ctx, name, agentName)...)
 	if err != nil {
 		return api.Relations{}, err
 	}

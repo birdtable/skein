@@ -16,9 +16,10 @@ import (
 )
 
 // Decide answers one hook's question as the hook would, reading what the
-// fleet's session reads with fleet's environment, and giving put each event
-// it records in doing so.
-type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent) (spec.HookAnswer, error)
+// fleet's session reads with fleet's environment, giving put each event
+// it records in doing so, and reading and writing its agents' bindings in
+// binds, the fleet's own rows, nil where its database keeps none.
+type Decide func(ctx context.Context, ask spec.HookAsk, fleet spec.Fleet, put PutEvent, binds spec.BindingRows) (spec.HookAnswer, error)
 
 // PutEvent writes one event and its payload into the asked fleet's database.
 type PutEvent = func(ctx context.Context, e spec.SpoolEvent, payload []byte) error
@@ -70,7 +71,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent)
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ctx, ask.Caller.Project, rows))
 	if err != nil || ask.Guard == "" {
 		return a, err
 	}
@@ -133,4 +134,18 @@ func (f *Fleets) fleet(name string) spec.Fleet {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return spec.Fleet{Name: name, File: f.owned[name].File, Env: f.env[name]}
+}
+
+// bindingsFor is the bindings of project's rows, nil for a database that
+// keeps none, which reads every binding as unread. What the fleet's hooks
+// kept unsent, its sessions' starts among them, is taken in first, so the
+// answer reads the binding a start made; one that can't be taken in is
+// said by the take-in's own loop.
+func (f *Fleets) bindingsFor(ctx context.Context, project string, rows door.Rows) spec.BindingRows {
+	f.TakeIn(ctx, project)
+	b, ok := rows.(spec.BindingRows)
+	if !ok {
+		return nil
+	}
+	return b
 }

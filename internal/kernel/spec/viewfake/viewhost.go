@@ -39,7 +39,7 @@ func ViewAccounts(dir string, found []spec.ConfigHome, rows ...spec.SwitcherRow)
 // Bindings reads the bindings it holds, by project and agent, and fails
 // with spec.ErrNotRegistered for one it does not.
 func Bindings(held ...spec.Binding) spec.BindingRead {
-	return func(_ paths.Dirs, project, agent string) (spec.Binding, error) {
+	return func(_ context.Context, _ paths.Dirs, project, agent string) (spec.Binding, error) {
 		for _, b := range held {
 			if b.Project == project && b.Agent == agent {
 				return b, nil

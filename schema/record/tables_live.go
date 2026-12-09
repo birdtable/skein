@@ -194,6 +194,28 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "bindings", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "which session an agent is: written by the Engine as it takes in a session's start, and by the commands that bind one; the one way to find an agent for every launcher",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "session_id", Type: Text, Note: "the runtime's id of the session"},
+			{Name: "transcript", Type: Text, Nullable: true, Note: "the session's transcript, as its start named it"},
+			{Name: "cwd", Type: Text, Nullable: true},
+			{Name: "pid", Type: Integer, Nullable: true, Note: "the runtime's process, null where its start did not say: unread, never 0"},
+			{Name: "pid_start", Type: Text, Nullable: true, Note: "when that process started, so a pid taken later is not read as it"},
+			{Name: "source", Type: Text, Nullable: true, Note: "the start's: startup, resume, clear, compact or fork, or adopt and adopt-closed"},
+			{Name: "config", Type: Text, Nullable: true, Note: "the hash of the effective config the session was started with"},
+			{Name: "home", Type: Text, Nullable: true, Note: "the label of the config home it runs in"},
+			{Name: "account", Type: Text, Nullable: true, Note: "the account the home ran on at the start"},
+			{Name: "account_by", Type: Text, Nullable: true, Check: "account_by IN ('command', 'roster')", Note: "who chose the home"},
+			{Name: "run_id", Type: Text, Nullable: true, Note: "the run the session belongs to"},
+			{Name: "at", Type: Time, Note: "when it was bound"},
+			{Name: "step", Type: Integer, Default: new("0"), Check: "step >= 0", Note: "the session's count of turns so far"},
+			{Name: "in_turn", Type: Bool, Default: new("0"), Note: "whether its last turn is still open"},
+		},
+	})
+	Register(Table{
 		Name: "holds", Kind: Live, PrimaryKey: []string{"project", "agent"},
 		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Engine writes it",
 		Columns: []Column{

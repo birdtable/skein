@@ -4,6 +4,7 @@ package spec
 // them, so the reader imports neither.
 
 import (
+	"context"
 	"errors"
 	"time"
 
@@ -65,7 +66,7 @@ type ViewAccounts struct {
 }
 
 // A BindingRead is the binding of project's agent under d.
-type BindingRead func(d paths.Dirs, project, agent string) (Binding, error)
+type BindingRead func(ctx context.Context, d paths.Dirs, project, agent string) (Binding, error)
 
 var accountsSeat, bindingSeat seat //nolint:gochecknoglobals // the build's wiring seams, as WiredEvents's; cmd/skein's init fills them
 

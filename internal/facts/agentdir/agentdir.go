@@ -136,6 +136,21 @@ func Remove(path string) error {
 	return nil
 }
 
+// Move renames the agent's folder from to to: nothing to do where from is
+// not there, and refused where to is.
+func Move(from, to string) error {
+	if _, err := os.Stat(from); errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if _, err := os.Stat(to); err == nil {
+		return fmt.Errorf("%s is there already", to)
+	}
+	if err := os.Rename(from, to); err != nil { //nolint:forbidigo // a move, not a write: go-files has none (ruled kept, #3472)
+		return fmt.Errorf("move %s: %w", from, err)
+	}
+	return nil
+}
+
 // pruned is the file in skein's state folder that holds when the Engine's
 // prune last ran (#4697).
 const pruned = "pruned"

@@ -13,6 +13,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/engine/host/process"
 	"github.com/birdtable/skein/internal/engine/store"
 	"github.com/birdtable/skein/internal/facts/event"
@@ -32,8 +34,18 @@ func (b databases) Machine(ctx context.Context) (process.MachineDatabase, error)
 	return store.OpenMachineWriter(ctx, b.dirs)
 }
 
+// Fleet opens name's database through its one writer, which keeps each
+// session's start as its agent's binding as it takes the start's event in,
+// by the hook's rules and the process table's reading of liveness.
 func (b databases) Fleet(ctx context.Context, name string) (process.FleetDatabase, error) {
-	return store.OpenFleetWriter(ctx, b.dirs, name)
+	w, err := store.OpenFleetWriter(ctx, b.dirs, name)
+	if err != nil {
+		return nil, err
+	}
+	w.BindStarts(func(e spec.SpoolEvent, old spec.Binding, err error) (spec.Binding, bool, string) {
+		return hooks.BindAtStart(e, old, err, proc.Alive)
+	})
+	return w, nil
 }
 
 // Has is whether name's database was made.

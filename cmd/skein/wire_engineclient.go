@@ -141,6 +141,12 @@ func linked[P any](w P, err error) P {
 	return w
 }
 
+// bindingRows is the fleets' bindings, through skein-engine's socket for
+// the state folder state, each call recorded.
+func bindingRows(state string) (spec.BindingRows, error) {
+	return edges.WrapBindingRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink())
+}
+
 // inboxRows is the fleets' inbox tables, through skein-engine's socket for
 // the state folder state, each note held, handed or dropped recorded, and
 // each read that fails.
