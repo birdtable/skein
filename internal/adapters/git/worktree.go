@@ -7,7 +7,7 @@ import (
 )
 
 // added says whether dir is already a worktree of main on branch: the second
-// add of the same agent's folder changes nothing (G-315, #2395). It reads two
+// add of the same agent's folder changes nothing. It reads two
 // small files git itself wrote, never runs git: dir/.git, a file naming the
 // worktree's own folder under main's .git/worktrees, and that folder's HEAD,
 // which names the branch checked out. A folder that is there and is anything

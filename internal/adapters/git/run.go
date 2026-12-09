@@ -1,6 +1,6 @@
 package git
 
-// Every git this package runs goes through a gitrun.Git (#3541): git at the
+// Every git this package runs goes through a gitrun.Git: git at the
 // path gitrun.Find found, none of this process's GIT_ variables, no system
 // configuration, the account's home for its global configuration and its
 // login, and every hook off. A write that needs no login reads none of the
@@ -125,7 +125,7 @@ func path(p string) (gitrun.Value, error) {
 // clone runs git clone of url into dir, logged in as the account. On git
 // 2.54 and later gitrun refuses a clone whose configuration names a config
 // hook, which no pin turns off; where the account's global config names
-// one, the clone runs once more with NoAccount (#3541): the account's
+// one, the clone runs once more with NoAccount: the account's
 // credential helpers alone of its config, in its own home, so the login is
 // made and the account's hook neither refuses it nor runs. Every other
 // account clones as before, its url rewrites and ssh command read.
@@ -167,7 +167,7 @@ func worktreeAdd(ctx context.Context, main, dir, branch, base string, create boo
 	}
 	// NoAccount: an add needs nothing of the account's config, and a hook
 	// it names, on any event, is refused by gitrun on git 2.54 and later
-	// (#3541's regression on v0.2.3); unread, git runs none of it either
+	// (a regression on v0.2.3); unread, git runs none of it either
 	v := gitrun.Verb{Name: "worktree-add", Args: words("worktree", "add"), NoAccount: true}
 	vals := []gitrun.Value{}
 	if create {
