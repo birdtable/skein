@@ -36,8 +36,9 @@ func HasFleet(d paths.Dirs, fleet string) (bool, error) {
 // its folder where it is missing. Each fleet's record is its own file, and
 // every table of a fleet sits in it, whichever role writes the table: a
 // store opened for one fleet holds no row of another's. It holds the
-// record's live tables of a fleet and the fact tables the Writer writes
-// (liveTables), made where they are missing.
+// store's tables (schema), the record's live tables of a fleet and the fact
+// tables the Writer writes (liveTables), stepped to the record's version
+// (steps). A database a newer skein wrote is refused with ErrNewer.
 func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) {
 	p, err := d.FleetDatabase(fleet)
 	if err != nil {
@@ -46,14 +47,14 @@ func OpenFleet(ctx context.Context, d paths.Dirs, fleet string) (*Store, error) 
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
 		return nil, fmt.Errorf("make the folder of %s's database: %w", fleet, err)
 	}
-	s, err := Open(ctx, p)
+	db, err := connect(ctx, p)
 	if err != nil {
 		return nil, err
 	}
-	if err := makeLive(ctx, s.db, fleetScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("make %s's live tables: %w", fleet, err), s.Close())
+	if err := makeLive(ctx, db, fleetScope); err != nil {
+		return nil, errors.Join(fmt.Errorf("open %s's database at %s: %w", fleet, p, err), db.Close())
 	}
-	return s, nil
+	return &Store{db: db}, nil
 }
 
 // A scope is whose a live table is: a fleet's, or the machine's.
@@ -118,20 +119,14 @@ func liveTables(sc scope) ([]string, error) {
 	return out, nil
 }
 
-// makeLive makes sc's live tables in db where they are missing, and a fleet's
-// tool_kinds' seed (seedToolKinds), in one
-// transaction: all of them, or none.
+// makeLive steps db to the record's version of sc (stepUp), then seeds a
+// fleet's tool_kinds (seedToolKinds) in one transaction of its own.
 func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
-	stmts, err := liveTables(sc)
-	if err != nil {
+	if err := stepUp(ctx, db, sc); err != nil {
 		return err
 	}
-	if sc == fleetScope {
-		sources, serr := sourcesTable()
-		if serr != nil {
-			return serr
-		}
-		stmts = append(stmts, sources)
+	if sc != fleetScope {
+		return nil
 	}
 	tx, err := db.BeginTx(ctx, nil)
 	if err != nil {
@@ -142,15 +137,8 @@ func makeLive(ctx context.Context, db *sql.DB, sc scope) (err error) {
 			err = errors.Join(err, rerr)
 		}
 	}()
-	for _, q := range stmts {
-		if _, err := tx.ExecContext(ctx, q); err != nil {
-			return err
-		}
-	}
-	if sc == fleetScope {
-		if err := seedToolKinds(ctx, tx); err != nil {
-			return err
-		}
+	if err := seedToolKinds(ctx, tx); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
@@ -176,7 +164,8 @@ type Machine struct {
 }
 
 // OpenMachine opens the machine's database, making it, its folder and its
-// live tables where they are missing.
+// live tables where they are missing, stepped to the record's version
+// (steps). A database a newer skein wrote is refused with ErrNewer.
 func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 	p, err := d.MachineDatabase()
 	if err != nil {
@@ -190,7 +179,7 @@ func OpenMachine(ctx context.Context, d paths.Dirs) (*Machine, error) {
 		return nil, err
 	}
 	if err := makeLive(ctx, db, machineScope); err != nil {
-		return nil, errors.Join(fmt.Errorf("make the machine's live tables in %s: %w", p, err), db.Close())
+		return nil, errors.Join(fmt.Errorf("open the machine's database at %s: %w", p, err), db.Close())
 	}
 	return &Machine{path: p, db: db}, nil
 }
