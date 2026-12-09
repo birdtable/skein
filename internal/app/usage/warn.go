@@ -14,15 +14,19 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// Of is Usage over the roster file under d, the engine's read and the time
+// Of is Usage over the roster file under d, engine's reader (nil reads none) and the time
 // now: an error where the roster's config could not be loaded. The budgets
 // are skein.toml's and the kind files', so machine.toml is not read.
-func Of(ctx context.Context, file string, d paths.Dirs, engine spec.EngineUsage, now time.Time) (Report, error) {
+func Of(ctx context.Context, file string, d paths.Dirs, engine func(state string) spec.EngineUsage, now time.Time) (Report, error) {
 	t, err := config.Load(config.Paths{Roster: file, Dirs: d})
 	if err != nil {
 		return Report{}, err
 	}
-	return Usage(ctx, Ask{Tree: t, Engine: engine, Now: now}), nil
+	var e spec.EngineUsage
+	if engine != nil {
+		e = engine(d.State)
+	}
+	return Usage(ctx, Ask{Tree: t, Engine: e, Now: now}), nil
 }
 
 // Warnings are r's lines for status and the morning report: each agent whose

@@ -7,14 +7,13 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/app/usage"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/watch"
 )
 
 // statusBudgets is what status reads of the budgets: Budgets, a line for
 // each agent or open item at warn_at of its budget or past it, which
 // status and the morning report print and which stop nothing, and the
-// usage report the watch tells the item budgets from.
+// usage report each round of up --watch tells the item budgets from.
 type statusBudgets struct {
 	Budgets []string `json:"budgets,omitempty"`
 	usage   usage.Report
@@ -27,11 +26,7 @@ func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport
 	if handed, err := statusread.OnList(Engine.List, d.State, r.Project); err != nil || !handed {
 		return // a fleet not on the Engine's list reads nothing; the list's error is markEngine's to say
 	}
-	var engine spec.EngineUsage
-	if EngineUsage != nil {
-		engine = EngineUsage(d.State)
-	}
-	u, err := usage.Of(ctx, file, d, engine, fleetNow())
+	u, err := usage.Of(ctx, file, d, EngineUsage, fleetNow())
 	switch {
 	case err != nil:
 		r.Unread = append(r.Unread, "budgets: the roster's config: "+err.Error())
@@ -52,7 +47,7 @@ func printWarnings(r StatusReport) {
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 
-// budgetFindings are the watch's findings for st's open items at warn_at of
+// budgetFindings are a round's findings for st's open items at warn_at of
 // their per_item, each told to its agent's lead: a roster agent's parent,
 // an instance's the agent that ran it.
 func budgetFindings(st StatusReport) []watch.Finding {

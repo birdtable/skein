@@ -569,7 +569,7 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   the share of input the cache served, by model. `--json` prints the same. Without
   skein-engine, the tokens are unread. `status` and the morning report name each agent whose
   day is at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its
-  `per_item` or past it. The watch tells the agent's lead once per item and budget, through
+  `per_item` or past it. Each round of `skein up --watch` tells the agent's lead once per item and budget, through
   its inbox and never the operator's channel, and the ledger keeps a `budget.warned` line.
   None of this stops an agent.
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
