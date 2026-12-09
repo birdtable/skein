@@ -10,6 +10,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
@@ -24,7 +25,7 @@ const (
 // and the last body it was sent in body. put is its answer to a PUT of file.
 func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
 	t.Helper()
-	dir := t.TempDir()
+	dir := isolate.TempDir(t)
 	calls, body = filepath.Join(dir, "calls"), filepath.Join(dir, "body")
 	content := base64.StdEncoding.EncodeToString([]byte("NOW (hub): first\n"))
 	at := "?ref=" + headSHA
