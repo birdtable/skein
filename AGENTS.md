@@ -350,7 +350,10 @@ main clone, `git worktree add` of an agent's folder under the project's agents f
 the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
-logged with the commits it applied,
+logged with the commits it applied, and `git worktree remove`, never forced, of
+an agent's folder skein added under the agents folder, on `skein remove --apply` once the
+agent stood down and the folder reads clean and pushed; git's own check refuses a tree with
+a changed or untracked file, and no other folder is removed (R3),
 `internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
 a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
 it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is
@@ -490,7 +493,8 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            to read; runtime/claude/read/, Claude's session records,
                            read only; git/, the one git
                            write: a main clone, an agent's worktree, its ignored files,
-                           held to clone and worktree add; machine/, the
+                           held to clone, worktree add and an unforced worktree remove;
+                           machine/, the
                            OS reader: memory, swap, pressure, cores and boot; proc/,
                            the process table, spec.Processes: is a pid the process that
                            wrote a record, its tree

@@ -102,7 +102,8 @@ type Provided struct {
 }
 
 // GitWrite is skein's one effector that writes with git. Its verbs add,
-// or move a clean checkout forward, and never remove (R3, R8).
+// move a clean checkout forward, and take away a clean worktree skein
+// added, never forced (R3, R8).
 type GitWrite interface {
 	// Clone makes dir a clone of url, with the login the machine already
 	// has: never a prompt, never a credential of skein's (R6).
@@ -118,6 +119,11 @@ type GitWrite interface {
 	// the clone's index.lock, which it never removes: the roster's clone
 	// only, read clean and behind, as the operator ruled.
 	FastForward(ctx context.Context, clone, branch, lock string) error
+	// WorktreeRemove takes away dir, a worktree of main, as git worktree
+	// remove does, never forced: git refuses a tree with a changed or
+	// untracked file, a locked one and the main clone, and leaves it as it
+	// is. Whether dir is skein's to remove is lifecycle's (RetireWorktree).
+	WorktreeRemove(ctx context.Context, main, dir string) error
 }
 
 // ErrLocked is a write that did not run because another git holds the

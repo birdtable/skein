@@ -42,12 +42,18 @@ func (s stubGitWrite) FastForward(_ context.Context, clone, branch, lock string)
 	return s.err
 }
 
+func (s stubGitWrite) WorktreeRemove(_ context.Context, main, dir string) error {
+	*s.asked = append(*s.asked, "remove "+main+" "+dir)
+	return s.err
+}
+
 // The wrapped git write returns what git underneath returns, its error the
 // very one, git sees the same arguments, and each call appends one edge
 // event, a failed one with its reason code (7.7 rule 10).
 //
-// What it costs when this fails: a clone or a worktree a start made is in
-// no record, or the wrapper changes what a start did.
+// What it costs when this fails: a clone or a worktree a start made, or a
+// worktree a remove took away, is in no record, or the wrapper changes what
+// it did.
 func TestWrapGitWrite(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	for _, tc := range []struct { //nolint:paralleltest // serial: each WrapGitWrite registers into the package's links
@@ -89,10 +95,14 @@ func TestWrapGitWrite(t *testing.T) { //nolint:paralleltest // serial: freshLink
 				w.FastForward(ctx, "/box/fleet", "main", "/box/fleet/.git/index.lock"); !errors.Is(werr, err) {
 				t.Errorf("fast-forward: %v, want %v", werr, err)
 			}
+			if err, werr := bare.WorktreeRemove(ctx, "/box/acme", "/box/agents/builder-2"),
+				w.WorktreeRemove(ctx, "/box/acme", "/box/agents/builder-2"); !errors.Is(werr, err) {
+				t.Errorf("worktree remove: %v, want %v", werr, err)
+			}
 			if !reflect.DeepEqual(asked, wrappedAsked) {
 				t.Errorf("git saw %q, want %q", wrappedAsked, asked)
 			}
-			ops := []string{"clone", "worktree add", "include", "fast-forward"}
+			ops := []string{"clone", "worktree add", "include", "fast-forward", "worktree remove"}
 			if len(got) != len(ops) {
 				t.Fatalf("%d events, want %d", len(got), len(ops))
 			}

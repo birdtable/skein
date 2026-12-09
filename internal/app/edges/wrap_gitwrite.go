@@ -13,8 +13,8 @@ func GitWriteLink() Link {
 	return Link{
 		Adapter:   "git/write",
 		Direction: localExecAndFiles,
-		Protocol:  "process: git clone, git worktree add, git merge --ff-only; a copy of the ignored files .worktreeinclude names",
-		R9:        "closed for a start: a clone or a worktree not made refuses it; a locked fast-forward waits for the next round",
+		Protocol:  "process: git clone, git worktree add, git merge --ff-only, git worktree remove; a copy of the ignored files .worktreeinclude names",
+		R9:        "closed for a start: a clone or a worktree not made refuses it; a locked fast-forward waits for the next round; a worktree not removed is kept, named",
 	}
 }
 
@@ -66,5 +66,12 @@ func (w *gitWriteEdge) Include(ctx context.Context, main, dir string, files []st
 func (w *gitWriteEdge) FastForward(ctx context.Context, clone, branch, lock string) error {
 	return w.r.CallContext(ctx, w.adapter, "fast-forward", clone, func() (Sent, error) {
 		return Sent{}, w.g.FastForward(ctx, clone, branch, lock)
+	})
+}
+
+// WorktreeRemove is workspace.GitWrite's WorktreeRemove, recorded.
+func (w *gitWriteEdge) WorktreeRemove(ctx context.Context, main, dir string) error {
+	return w.r.CallContext(ctx, w.adapter, "worktree remove", dir, func() (Sent, error) {
+		return Sent{}, w.g.WorktreeRemove(ctx, main, dir)
 	})
 }
