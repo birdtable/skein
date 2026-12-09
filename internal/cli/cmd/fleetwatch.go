@@ -22,7 +22,7 @@ import (
 // each trigger, until ctx ends. The Engine runs one worker for a fleet, and
 // ends them all when skein is replaced, to run them again from the new one.
 func watchFleet(ctx context.Context, fl *crew) int {
-	fl.Watching, fl.By = true, plan.BySkein
+	fl.AsRound()
 	book := plan.LedgerOf(fl.Dirs, fl.Roster.Project)
 	holds, err := stoppedFile(fl.Dirs, fl.Roster.Project)
 	if err != nil {
