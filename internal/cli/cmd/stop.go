@@ -248,7 +248,7 @@ func dryStop(ctx context.Context, s stopping, midTurn bool) {
 
 // askStop writes s's request (D7, 1) and logs it.
 func askStop(fl *crew, s *stopping) int {
-	r, err := fl.Stand.Ask(s.Name, s.Session)
+	r, err := fl.Stand.Ask(s.Name, s.Session, caller())
 	if err != nil {
 		return ui.Die("could not write the stand-down request: %v", err)
 	}
@@ -350,8 +350,8 @@ func deliveredWord(fl *crew, name string, r loop.Request) string {
 // standing is a stop's and a park's side of the machine (loop.Stand).
 type standing struct{ fl *crew }
 
-func (m standing) Ask(agent, session string) (loop.Request, error) {
-	r, err := standdown.Ask(m.fl.Dirs, m.fl.Roster.Project, agent, session, caller(), fleetNow())
+func (m standing) Ask(agent, session, by string) (loop.Request, error) {
+	r, err := standdown.Ask(m.fl.Dirs, m.fl.Roster.Project, agent, session, by, fleetNow())
 	return asLoop(r), err
 }
 
