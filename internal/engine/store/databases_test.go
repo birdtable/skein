@@ -233,3 +233,44 @@ func columnsOf(t *testing.T, db *sql.DB, table string) []string {
 	}
 	return out
 }
+
+// A fleet's database is made with tool_kinds' seed: kind_tokens_v's join
+// classes Bash as run and leaves a tool the seed does not name unclassed,
+// and a second open writes no tool twice.
+//
+// What it costs when this fails: skein usage and the view put every tool's
+// tokens under unclassed, or count a tool's kind twice after a restart.
+func TestAFleetDatabaseIsMadeWithToolKindsSeed(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	for range 2 {
+		s, err := OpenFleet(ctx, d, "acme")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Close(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	s, err := OpenFleet(ctx, d, "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = s.Close() })
+	for tool, want := range map[string]string{"Bash": "run", "Frobnicate": "unclassed"} {
+		var got string
+		err := s.db.QueryRowContext(ctx, `SELECT CASE WHEN k.tool IS NULL THEN 'unclassed' ELSE k.kind END
+			FROM (SELECT ? AS tool) c LEFT JOIN tool_kinds k ON k.tool = c.tool`, tool).Scan(&got)
+		if err != nil || got != want {
+			t.Errorf("%s is %q (%v), want %q", tool, got, err, want)
+		}
+	}
+	var rows, tools int
+	if err := s.db.QueryRowContext(ctx, `SELECT count(*), count(DISTINCT tool) FROM tool_kinds`).Scan(&rows, &tools); err != nil {
+		t.Fatal(err)
+	}
+	if want := len(record.ToolKinds()); rows != want || tools != want {
+		t.Errorf("tool_kinds after three opens holds %d rows of %d tools, want %d of each", rows, tools, want)
+	}
+}
