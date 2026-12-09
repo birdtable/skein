@@ -42,7 +42,7 @@ const (
 
 // A recorded question's guard.decision line: the ask guard's,
 // decision GuardRecord, the question's text under KeyQuestion and its tool
-// call under KeyUseID. The watch tells its lead and the record from it, and
+// call under KeyUseID. The notice round tells its lead and the record from it, and
 // the morning report pairs a question let through with its tool.after by
 // the call.
 const (

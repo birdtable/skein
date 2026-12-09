@@ -108,8 +108,8 @@ func TestAsk(t *testing.T) {
 // In an unattended state, the hub's question (the ask list names it, and
 // it reports to no one) is recorded, not asked: refused with the recorded
 // words, so it goes on, and written as one guard.decision line, decision
-// record, carrying the question's text and its tool call, which the watch
-// tells from. A builder the list leaves out is refused as before. A
+// record, carrying the question's text and its tool call, which the notice
+// round tells from. A builder the list leaves out is refused as before. A
 // question that cannot be written, a record that fails or none wired, is let
 // through, so it waits for a person; and a state whose ask_mode is block
 // lets the hub's question wait.
