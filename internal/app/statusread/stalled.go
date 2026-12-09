@@ -5,8 +5,6 @@ package statusread
 
 import (
 	"fmt"
-	"strings"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/clock"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -19,7 +17,7 @@ func StalledLines(slots []spec.StalledSlot) []string {
 	out := make([]string, 0, len(slots))
 	for _, s := range slots {
 		out = append(out, fmt.Sprintf("%s slot %d, held by %s (%s): stalled %s, no CPU time since %s; %d waiting behind it; nothing was ended: it or its lead decides",
-			s.Queue, s.Holder.Slot, s.Holder.Who(), s.Holder.Command, quietFor(s.Quiet), clock.HM(s.Holder.Progress), s.Waiting))
+			s.Queue, s.Holder.Slot, s.Holder.Who(), s.Holder.Command, s.QuietFor(), clock.HM(s.Holder.Progress), s.Waiting))
 	}
 	return out
 }
@@ -35,9 +33,4 @@ func UnreadSlotLines(slots []spec.UnreadSlot, why string) []string {
 		out = append(out, fmt.Sprintf("%s slot %d: %s, so whether its run stalls is unread", s.Queue, s.Slot, s.Why))
 	}
 	return out
-}
-
-// quietFor is a quiet run's length as skein job says it: 42m, 1h5m.
-func quietFor(d time.Duration) string {
-	return strings.TrimSuffix(d.Round(time.Minute).String(), "0s")
 }

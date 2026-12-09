@@ -110,6 +110,11 @@ type Config struct {
 	// Notices reads none.
 	Notices func(ctx context.Context, project string) (*spec.NoticesFailing, error)
 	Sweep   func(seen []transcriptfact.FileID, under []string)
+	// Stalled is the machine's heavy-job slots at now, every holder's: the
+	// runs that read stalled (jobs.Stalled, never judged again here), the
+	// holders that could not be read, and why the slots were not read, ""
+	// when they were. A nil Stalled reads none.
+	Stalled func(now time.Time) ([]spec.StalledSlot, []spec.UnreadSlot, string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
 	// left to finish in the cache and its agent's part of the answer is
@@ -512,6 +517,10 @@ type world struct {
 	projects   []spec.OpenedProject[*formation.Formation]
 	projErr    error
 	foot       map[int]*int64
+
+	// slots is Config.Stalled's answer, asked once per request.
+	slotsOnce sync.Once
+	slots     slotsRead
 
 	// titles is Config.Terminals' answer, asked once per request.
 	titlesOnce sync.Once
