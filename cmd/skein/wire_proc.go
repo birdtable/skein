@@ -10,6 +10,7 @@ import (
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/view/read"
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
@@ -24,6 +25,8 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	}
 	cmd.RunEngine = run
 	cmd.Root = proc.Elevated
+	// the view's reads of the table, as it has always made them, unrecorded
+	read.Wired.Procs, read.Wired.Alive, read.Wired.Footprint, read.Wired.ProcStart = proc.ReadTable, proc.Alive, proc.Footprint, proc.When
 }
 
 // engineRunLink is the Engine's start's row: skein-engine run detached by a

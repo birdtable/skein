@@ -15,8 +15,6 @@ import (
 	"sync"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/adapters/proc"
 	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
@@ -89,7 +87,7 @@ type agent struct {
 	filesErr error
 	current  *spec.TranscriptFile // the matched session's, or the newest
 
-	git    *gitread.State
+	git    *spec.Worktree
 	gitErr error
 }
 
@@ -544,7 +542,7 @@ func (p *project) noEnd() string {
 }
 
 // tree is the agent's process tree now, nil when it has no live process.
-func (p *project) tree(ag *agent) []proc.Proc {
+func (p *project) tree(ag *agent) []spec.Proc {
 	if ag.rec == nil || ag.alive != spec.Yes || p.w.tableErr != nil {
 		return nil
 	}

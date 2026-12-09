@@ -20,17 +20,9 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// State is one worktree's. A count that could not be read is nil (R5).
-type State struct {
-	Branch   string
-	Dirty    *int
-	Unpushed *int
-	// Paths are the dirty paths as git status names them, the first
-	// MaxPaths of them, so a refusal can say what is unsaved (R3).
-	Paths []string
-	// Why says what was not read, "" when all of it was.
-	Why string
-}
+// State is one worktree's: spec.Worktree, under the name this package has
+// always given it.
+type State = spec.Worktree
 
 // MaxPaths is the most dirty paths kept: a refusal names a few, and counts
 // the rest.
@@ -114,11 +106,7 @@ var statusOnce = func(ctx context.Context, dir string, limit time.Duration) (Sta
 // Status is spec.Git's reading of the worktree at dir: Read's state as the
 // slot names it. A tree Read could not read is the error and no count.
 func (DefaultBranch) Status(ctx context.Context, dir string) (spec.Worktree, error) {
-	st, err := Read(ctx, dir)
-	if err != nil {
-		return spec.Worktree{}, err
-	}
-	return spec.Worktree{Branch: st.Branch, Dirty: st.Dirty, Unpushed: st.Unpushed, Paths: st.Paths, Why: st.Why}, nil
+	return Read(ctx, dir)
 }
 
 // NoRemote is spec.Git's Outgoing.

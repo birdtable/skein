@@ -1464,10 +1464,6 @@ linters:
       - path: (^|/)internal/phase/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # plan -> machine
-      - path: (^|/)internal/plan/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
       # registry -> formation
       - path: (^|/)internal/registry/[^/]+\.go$
         linters: [depguard]
@@ -1478,18 +1474,6 @@ linters:
         text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
       # view -> machine
       - path: (^|/)internal/view/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/machine' is not allowed
-      # view/read -> adapters/gitread
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/gitread' is not allowed
-      # view/read -> adapters/proc
-      - path: (^|/)internal/view/read/[^/]+\.go$
-        linters: [depguard]
-        text: github\.com/birdtable/skein/internal/adapters/proc' is not allowed
-      # view/read -> machine
-      - path: (^|/)internal/view/read/[^/]+\.go$
         linters: [depguard]
         text: github\.com/birdtable/skein/internal/machine' is not allowed
       # layer baseline end
