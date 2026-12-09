@@ -96,6 +96,29 @@ type entry struct {
 // report, what it left unread: a file it could not read, a backlog the bound
 // cut, a put that failed. A pass that says nothing read everything there is.
 func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
+	files, out := f.list(agents)
+	bound := f.o.Bound()
+	failed, later := f.feedAll(files, bound)
+	// the put is held to the bound too: a record that does not answer does not hold the round
+	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
+	defer cancel()
+	if err := f.feeder.Flush(putCtx); err != nil {
+		out = append(out, "the transcripts' calls were not put in the record: "+err.Error())
+	}
+	if n := len(failed); n > 0 {
+		named := failed[:min(n, MostNamed)]
+		out = append(out, fmt.Sprintf("%d transcript(s) could not be read: %s", n, strings.Join(named, "; ")))
+	}
+	if later > 0 {
+		out = append(out, fmt.Sprintf("%d transcript(s) wait for the next round: the pass reads for %s at most", later, bound))
+	}
+	return out
+}
+
+// list is every agent's transcripts, changed first and newest first, who owns each session,
+// and one sweep over every agent's files and folders: agents may share a folder, and a sweep
+// per agent would drop the rows of a file another agent's folder holds.
+func (f *Feed) list(agents []Agent) ([]entry, []string) {
 	var files []entry
 	var out []string
 	var seen []transcriptfact.FileID
@@ -118,8 +141,6 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 			files = append(files, entry{TranscriptEntry: e, agent: a.Name})
 		}
 	}
-	// one sweep over every agent's files and folders: agents may share a folder, and a sweep
-	// per agent would drop the rows of a file another agent's folder holds
 	if whole && len(under) > 0 {
 		slices.Sort(under)
 		f.feeder.Sweep(seen, slices.Compact(under))
@@ -139,10 +160,14 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 		}
 		return b.Mod.Compare(a.Mod)
 	})
-	bound := f.o.Bound()
+	return files, out
+}
+
+// feedAll gives the cache each file until the bound, and says the files it could not read and how
+// many changed ones the bound left. The cache decides what is new in a file and learns from the
+// feeder which notes the record refused, so a file that did not change is still given to it.
+func (f *Feed) feedAll(files []entry, bound time.Duration) (failed []string, later int) {
 	end := f.o.Now().Add(bound)
-	var failed []string
-	later := 0
 	for _, e := range files {
 		if !f.o.Now().Before(end) {
 			if e.changed {
@@ -150,8 +175,6 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 			}
 			continue
 		}
-		// the cache decides what is new in a file, and learns from the feeder which
-		// notes the record refused, so a file that did not change is still given to it
 		if _, err := f.cache.Read(e.Path); err != nil {
 			failed = append(failed, fmt.Sprintf("%s (%v)", e.Path, err))
 			continue
@@ -160,20 +183,7 @@ func (f *Feed) Round(ctx context.Context, agents []Agent) []string {
 		f.read[e.Path] = stamp{e.Mod, e.Size}
 		f.mu.Unlock()
 	}
-	// the put is held to the bound too: a record that does not answer does not hold the round
-	putCtx, cancel := context.WithTimeout(ctx, max(bound, time.Second))
-	defer cancel()
-	if err := f.feeder.Flush(putCtx); err != nil {
-		out = append(out, "the transcripts' calls were not put in the record: "+err.Error())
-	}
-	if n := len(failed); n > 0 {
-		named := failed[:min(n, MostNamed)]
-		out = append(out, fmt.Sprintf("%d transcript(s) could not be read: %s", n, strings.Join(named, "; ")))
-	}
-	if later > 0 {
-		out = append(out, fmt.Sprintf("%d transcript(s) wait for the next round: the pass reads for %s at most", later, bound))
-	}
-	return out
+	return failed, later
 }
 
 // ids are the files' keys, whole where every one has one.
