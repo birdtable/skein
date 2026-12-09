@@ -40,21 +40,21 @@ func Messages(in spec.Event, d Deps) string {
 	}
 	reason, digest, err := rateGuard(s.To, d)
 	if err != nil {
-		record(event.GuardUnread, map[string]any{keyGuard: "messages", "what": err.Error()})
+		record(event.GuardUnread, map[string]any{keyGuard: "messages", keyWhat: err.Error()})
 	}
 	name, held := "messages", ""
 	if digest {
 		// past the limit the message goes to the inbox, and only where it
 		// can't is it refused as it was
 		if held, err = digestFor(in, s, d); err != nil {
-			record(event.GuardUnread, map[string]any{keyGuard: "digest", "what": err.Error()})
+			record(event.GuardUnread, map[string]any{keyGuard: "digest", keyWhat: err.Error()})
 		}
 		if held != "" {
 			name, reason = "digest", held
 		}
 	} else if reason == "" {
 		if held, err = heldFor(in, s, d); err != nil {
-			record(event.GuardUnread, map[string]any{keyGuard: "held", "what": err.Error()})
+			record(event.GuardUnread, map[string]any{keyGuard: "held", keyWhat: err.Error()})
 		}
 		if held != "" {
 			name, reason = "held", held
