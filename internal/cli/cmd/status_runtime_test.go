@@ -20,5 +20,5 @@ func TestStatusSaysWhenClaudeIsNotAVersionItWasProvenOn(t *testing.T) {
 	}
 	t.Setenv("FAKE_CLAUDE_VERSION", "2.1.400")
 	out, _ = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file}) })
-	says(t, "status", out, "claude 2.1.400 is not a version this skein was proven on (2.1.340); skein doctor says more")
+	says(t, "status", out, "the runtime 2.1.400 is not a version this skein was proven on (2.1.340); skein doctor says more")
 }
