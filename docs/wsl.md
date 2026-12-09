@@ -37,8 +37,8 @@ Nothing is refused: doctor warns, and a start goes ahead.
 
 ## Turn systemd on
 
-The watch installs a user unit, which needs systemd, and WSL has it off until you ask.
-`skein doctor` says `systemd is off: the watch's user unit cannot be installed` until you
+The Engine runs as a user unit, which needs systemd, and WSL has it off until you ask.
+`skein doctor` says `systemd is off: the Engine's user unit cannot be installed` until you
 add this to `/etc/wsl.conf`, a file only root may edit:
 
 ```ini
