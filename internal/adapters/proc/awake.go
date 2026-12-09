@@ -17,15 +17,25 @@ import (
 // with no deadline, since the end of its context would end the hold, and the
 // hook's own deadline bounds the wait. It fails open (R9): a machine with no
 // way to hold, or one that refuses the hold, as polkit refuses an ssh or
-// headless session, goes on, and the start's event says it may sleep.
+// headless session, goes on, and the start's event says it may sleep. Where
+// a hold ends with the process that asked it (awake.OutlivesCaller false, a
+// Windows power request), the hook, which exits at once, holds nothing past
+// itself: the hold is let go and the event says unheld, and why.
 func HoldAwake(pid int) string {
-	return said(awake.Hold(context.Background(), pid)) //nolint:forbidigo // the hold outlives the hook, until pid ends: no caller's context may end it
+	release, err := awake.Hold(context.Background(), pid) //nolint:forbidigo // the hold outlives the hook, until pid ends: no caller's context may end it
+	return said(release, err, awake.OutlivesCaller)
 }
 
-// said is what a hold's start says.
-func said(_ func() error, err error) string {
+// said is what a hold's start says, where a hold outlives (or not) the
+// process that asked it.
+func said(release func() error, err error, outlives bool) string {
 	const sleeps = ", so the machine may sleep while the session works"
 	switch {
+	case err == nil && !outlives:
+		if rerr := release(); rerr != nil {
+			return "unheld: a hold here ends with the hook that asked it, and its release failed" + sleeps + ": " + rerr.Error()
+		}
+		return "unheld: a hold here ends with the hook that asked it, not with the session" + sleeps
 	case err == nil:
 		return spec.AwakeHeld
 	case errors.Is(err, errors.ErrUnsupported):
