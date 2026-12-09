@@ -707,7 +707,8 @@ func jobCmd() *cobra.Command {
 every project, and the commands that need a slot. skein {job} <name> -- <command>
 waits for a slot, in turn, runs the command holding it, and exits with its
 status. While the disk is below [disk] available it waits first, saying
-"disk below floor", and a watch tells the agent's lead once. The turn is the machine's, the same from every project: the job's
+"disk below floor", the Engine's next round prunes the agents' folders for it,
+and a watch tells the agent's lead once. The turn is the machine's, the same from every project: the job's
 first (first = ["e2e"] unless it names its own) from any project, then
 whoever asked first across every project; skein {job} prints each job's
 rule and why each waiter is where it is. A crash frees the slot. With no

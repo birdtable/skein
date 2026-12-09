@@ -153,7 +153,9 @@ func LastPruned(state string) (time.Time, error) {
 	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }
 
-// MarkPruned writes at as when the Engine's prune last ran, whole.
+// MarkPruned writes at as when the Engine's prune last ran, whole, to the
+// nanosecond: a wait on the disk floor that began in the same second, before
+// it, is not read as one after it.
 func MarkPruned(state string, at time.Time) error {
-	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339)+"\n"), write.Mode(0o600))
+	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339Nano)+"\n"), write.Mode(0o600))
 }

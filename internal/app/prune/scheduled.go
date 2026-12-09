@@ -26,6 +26,15 @@ type Scheduled struct {
 	Every, OnFloor time.Duration
 	Below          bool
 	Now            time.Time
+	// Queued is the fleet's starts its round's plan queues on the disk
+	// floor, and Waits when each began to wait there, kept across the
+	// fleet's rounds: Run keeps it. JobWait is when the latest run waiting
+	// on the floor began to wait, any project's (jobs.DiskWaitBegan). A wait
+	// that began after the last prune makes one due now, whatever
+	// prune_floor_every says.
+	Queued  []string
+	Waits   *map[string]time.Time
+	JobWait func(paths.Dirs) (time.Time, error)
 	// Plan is the plan over roster's agents' folders (ForRoster), with the
 	// roster's own config: its scratch_days and the agents and kinds it names.
 	Plan func(ctx context.Context, roster string) ([]Item, error)
@@ -39,7 +48,7 @@ type Scheduled struct {
 // one whose mark could not be written, which would prune every round.
 func (s Scheduled) Run(ctx context.Context) (gone []Item, failed []string) {
 	last, _ := agentdir.LastPruned(s.Dirs.State) //nolint:errcheck // a mark that does not read is zero, no prune yet, and the mark below writes it again
-	if !Due(last, s.Below, s.Now, s.Every, s.OnFloor) || agentdir.MarkPruned(s.Dirs.State, s.Now) != nil {
+	if !Due(last, s.Below, s.Now, s.Every, s.OnFloor, s.asked()) || agentdir.MarkPruned(s.Dirs.State, s.Now) != nil {
 		return nil, nil
 	}
 	rosters := []string{s.Roster}
