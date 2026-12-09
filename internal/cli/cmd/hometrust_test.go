@@ -72,7 +72,7 @@ maker = { kind = "builder", repo = "me/acme" }
 	a, _ := tr.Formation.Agent("maker")
 	dryRun(t, false)
 	out, _ := capture(t, func() int {
-		if err := (machineLife{}).Start(context.Background(), target(envDirs(t), tr.Formation, a), false); err != nil {
+		if err := (machineLife{}).Start(context.Background(), target(t.Context(), envDirs(t), tr.Formation, a), false); err != nil {
 			t.Logf("restart: %v", err)
 		}
 		return 0

@@ -49,7 +49,7 @@ func TestDefaultReadsTheHostThroughTheWiredPorts(t *testing.T) { //nolint:parall
 	if h := cfg.FindHomes(); len(h) != 1 || h[0].Label != "work" {
 		t.Errorf("homes %+v", h)
 	}
-	if b, err := cfg.Binding(cfg.Dirs, "acme", "hub"); err != nil || b.Home != "work" {
+	if b, err := cfg.Binding(t.Context(), cfg.Dirs, "acme", "hub"); err != nil || b.Home != "work" {
 		t.Errorf("binding %+v, %v", b, err)
 	}
 	if cfg.MachineFile != home+"/machine.toml" {

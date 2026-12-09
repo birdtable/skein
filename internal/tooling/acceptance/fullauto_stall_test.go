@@ -80,4 +80,16 @@ func fullAutoStall(t *testing.T) {
 		t.Fatalf("builder sat idle on work no commit has past quiet_after, and its lead was never told; open notices: %+v\nlead's inbox: %v\nstatus:\n%s",
 			rows, enginetest.Inbox(t, env, "tidy", "lead"), run("status").Out())
 	}
+	// the builder stays idle through three more rounds: it is one episode, so the lead is told
+	// once, in its inbox and in the open notices, and never again while it lasts
+	pauseFor(t, 35*time.Second)
+	told := func(n spec.Notice) bool {
+		return n.Agent == "builder" && n.To == "lead" && strings.Contains(n.Ask, "quiet on live work")
+	}
+	if got := noticesWhere(t, engine, time.Second, told); got != 1 {
+		t.Errorf("builder's one idle episode holds %d open notices to its lead after three more rounds, want 1", got)
+	}
+	if notes := strings.Count(enginetest.Inbox(t, env, "tidy", "lead"), "quiet on live work"); notes != 1 {
+		t.Errorf("the lead's inbox holds %d notes about builder's one idle episode, want 1:\n%s", notes, enginetest.Inbox(t, env, "tidy", "lead"))
+	}
 }

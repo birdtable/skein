@@ -15,7 +15,7 @@ import (
 // adopted parent runs in is read off its own transcript by skein-engine,
 // since nothing of skein's set it; with no answer each is unread.
 func (fl *crew) inbound(ctx context.Context) []string {
-	cands, _ := candidates(fl.Dirs, fl.Roster)
+	cands, _ := candidates(ctx, fl.Dirs, fl.Roster)
 	q := spec.ContextsAsk{Project: fl.Roster.Project, At: time.Now(), Homes: statusread.HomeDirs(fl.Homes)}
 	for _, a := range fl.Agents {
 		o := fl.World.Observed[a.Name]

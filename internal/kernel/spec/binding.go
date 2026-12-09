@@ -10,7 +10,7 @@ import (
 // facts that keep the file, the domain's rules and the surfaces (#1103). It
 // is the one way to find an agent that works for every launcher.
 
-// A Binding is agents/<agent>/session.json.
+// A Binding is which session an agent is: a row of its fleet's bindings.
 type Binding struct {
 	Schema     int    `json:"schema"`
 	Project    string `json:"project"`

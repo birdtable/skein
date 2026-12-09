@@ -34,11 +34,11 @@ var hashOK = regexp.MustCompile(`^[0-9a-f]{12}$`)
 // Dir is where project's agent's configs are kept:
 // <state>/<project>/agents/<agent>/config, in d's state folder.
 func Dir(d paths.Dirs, project, agent string) (string, error) {
-	p, err := d.Binding(project, agent)
+	p, err := d.Agent(project, agent)
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(p), "config"), nil
+	return filepath.Join(p, "config"), nil
 }
 
 // Record keeps e as config/<hash>.json and marks it the one the agent was

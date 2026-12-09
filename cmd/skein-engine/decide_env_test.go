@@ -36,7 +36,7 @@ func TestAQuestionIsReadWithTheFleetsEnvironment(t *testing.T) {
 	getenv := func(k string) string { return map[string]string{"HOME": own}[k] }
 
 	a, err := decide(getenv, "/opt/acme/skein")(t.Context(), ask, spec.Fleet{Name: "acme", Env: map[string]string{"XDG_STATE_HOME": state}},
-		func(context.Context, spec.SpoolEvent, []byte) error { return nil })
+		func(context.Context, spec.SpoolEvent, []byte) error { return nil }, nil)
 	if err != nil || !strings.Contains(a.Reason, state) {
 		t.Errorf("the answer is %+v (%v), want a refusal naming the registry under %s", a, err, state)
 	}
@@ -65,12 +65,12 @@ func TestAToolCallsJobRefusalNamesSkein(t *testing.T) {
 	decided := decide(func(k string) string { return env[k] }, "/opt/acme/skein")
 	put := func(context.Context, spec.SpoolEvent, []byte) error { return nil }
 
-	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put)
+	a, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil)
 	if out := string(a.Stdout); err != nil || !strings.Contains(out, "/opt/acme/skein job heavy-test") {
 		t.Errorf("the answer is %q (%v), want a refusal naming /opt/acme/skein job heavy-test", out, err)
 	}
 	ask.Event = "FileChanged"
-	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put); !errors.Is(err, door.ErrHooksOwn) {
+	if _, err := decided(t.Context(), ask, spec.Fleet{Name: "acme"}, put, nil); !errors.Is(err, door.ErrHooksOwn) {
 		t.Errorf("a watched file's change: %v, want it left to the hook", err)
 	}
 }

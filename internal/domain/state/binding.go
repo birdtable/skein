@@ -1,14 +1,14 @@
 package state
 
-// The binding: which session an agent is, written by the SessionStart hook
-// into skein's own state folder, never into the worktree. It is the one way to find
-// an agent that works for every launcher. Its file is facts/binding's, read
-// and written through app/bound; the rules on its value are here.
+// The binding: which session an agent is, a row of its fleet's bindings,
+// which the Engine keeps as it takes in a session's start. It is the one way
+// to find an agent that works for every launcher. It is read and written
+// through app/bound; the rules on its value are here.
 
 import "github.com/birdtable/skein/internal/kernel/spec"
 
-// A Binding is agents/<agent>/session.json, the value spec holds for
-// every layer.
+// A Binding is which session an agent is, the value spec holds for every
+// layer.
 type Binding = spec.Binding
 
 // ErrNoBinding is an agent whose binding is not there: read, and empty.

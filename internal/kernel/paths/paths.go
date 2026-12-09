@@ -22,17 +22,17 @@ var safeName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
 // allows it.
 func IsName(s string) bool { return safeName.MatchString(s) }
 
-// BindingIn is the binding under the state folder state, as Dirs.Binding
+// AgentIn is the agent's folder under the state folder state, as Dirs.Agent
 // has it. A state folder not read ("") is refused: a path under the working
-// folder is no one's binding.
-func BindingIn(state, project, agent string) (string, error) {
+// folder is no one's.
+func AgentIn(state, project, agent string) (string, error) {
 	if !safeName.MatchString(project) || !safeName.MatchString(agent) {
 		return "", fmt.Errorf("%q and %q are not a project and an agent skein.toml allows", project, agent)
 	}
 	if state == "" {
 		return "", ErrNoState
 	}
-	return filepath.Join(state, project, "agents", agent, "session.json"), nil
+	return filepath.Join(state, project, "agents", agent), nil
 }
 
 // MachineScope is the folder under the state folder that is the machine's

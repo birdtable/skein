@@ -93,7 +93,7 @@ func hashOf(t *testing.T, roster, agent string) string {
 
 func bindTo(t *testing.T, project, agent, session string) {
 	t.Helper()
-	if err := bound.Write(envDirs(t), state.Binding{Project: project, Agent: agent, SessionID: session, At: time.Unix(1, 0)}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: project, Agent: agent, SessionID: session, At: time.Unix(1, 0)}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -136,7 +136,7 @@ func TestGoldenTeamPromotesTheSoloAgentAndKeepsItsConfig(t *testing.T) {
 	if len(fake.calls) != 0 {
 		t.Errorf("a promote that changes no config moved a session: %v", fake.calls)
 	}
-	if bd, err := bound.Read(envDirs(t), "tidy", "builder"); err != nil || bd.SessionID != session1 {
+	if bd, err := bound.Read(t.Context(), envDirs(t), "tidy", "builder"); err != nil || bd.SessionID != session1 {
 		t.Errorf("builder's binding: %+v %v", bd, err)
 	}
 }

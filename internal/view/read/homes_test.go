@@ -109,7 +109,7 @@ func TestTheWindowIsCappedByTheAgentsOwnHome(t *testing.T) {
 		t.Fatal(err)
 	}
 	cfg.Homes = []accounts.Home{{Label: "default", Dir: cfg.ClaudeDir}, {Label: "work", Dir: work}}
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "55555555-5555-4555-8555-555555555555", Home: "work"}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "55555555-5555-4555-8555-555555555555", Home: "work"}); err != nil {
 		t.Fatal(err)
 	}
 	r := read.New(cfg)
@@ -147,7 +147,7 @@ func TestHomesAppear(t *testing.T) {
 		return hs
 	}}
 	cfg.FindHomes = f.Homes
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "55555555-5555-4555-8555-555555555555", Home: "work"}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "55555555-5555-4555-8555-555555555555", Home: "work"}); err != nil {
 		t.Fatal(err)
 	}
 	r := read.New(cfg)

@@ -6,6 +6,7 @@ package statusread
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"slices"
 	"time"
@@ -115,7 +116,7 @@ type Report struct {
 // the folder only for an agent nothing stronger matched.
 // Never the folder's name, which two clones can share. A record no agent matches is listed under
 // others and left alone (R2).
-func (r Reader) Report(in Input) Report {
+func (r Reader) Report(ctx context.Context, in Input) Report {
 	var out Report
 	lines, _, ledgerErr := ledger.Read(r.Dirs, r.Project)
 	p := observe.Match(in.Reads, in.Candidates).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, r.Alive) })
@@ -148,7 +149,7 @@ func (r Reader) Report(in Input) Report {
 		if ans.AdoptedDown {
 			d.Note = in.Words.AdoptedDown
 		}
-		if len(mine) == 1 && a.BindingErr == nil {
+		if len(mine) == 1 {
 			rd := mine[0]
 			s.PID, s.Session, s.Home, s.ID = rd.Record.PID, rd.Record.SessionID, rd.Home, rd.Record.ShortID
 			if d.State == contract.Idle && rd.Err == nil {
@@ -157,7 +158,7 @@ func (r Reader) Report(in Input) Report {
 			s.Adopted = adoptedOutside(in.Candidates, m.Name, rd, d)
 		}
 		s.State, s.Why, s.Note, s.Source = string(d.State), d.Why, d.Note, d.Source
-		s.markResumed(r.resumedNote(in.Reads, m.Name, dir))
+		s.markResumed(r.resumedNote(ctx, in.Reads, m.Name, dir))
 		s.Note = r.withHolders(s.Note, in.Reads, s.Session, bound, s.PID)
 		s.Note = lifecycle.WithHeld(lifecycle.WithRunningHeld(r.Dirs, r.withOutside(s.Note, m.Name, in.Reads, s.Session, bound), r.Project, m.Name, d.State.Running(), r.Now()), lifecycle.HeldFor(r.Dirs, r.Project, m.Name, r.Now()))
 		s.markAdopted(in.Words)

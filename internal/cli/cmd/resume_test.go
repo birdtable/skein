@@ -106,7 +106,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		_ = ledger.Append(envDirs(t), l)
 	}
 	if cleared {
-		if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id, Source: "clear", At: time.Now()}); err != nil {
+		if err := bound.Write(t.Context(), envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id, Source: "clear", At: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}

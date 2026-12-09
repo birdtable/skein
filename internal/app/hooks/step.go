@@ -2,9 +2,9 @@ package hooks
 
 import (
 	"errors"
-	"strconv"
 
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Turn is where an event stands in a step: a prompt in, a
@@ -42,9 +42,7 @@ func TurnOf(event string) Turn {
 
 // StepID is the id of a session's nth step: the session id and the count,
 // so two sessions never share one and a resumed session goes on counting.
-func StepID(session string, n int) string {
-	return session + ":" + strconv.Itoa(n)
-}
+func StepID(session string, n int) string { return spec.StepID(session, n) }
 
 // Stamp is the step an event of session at t carries, from the binding b,
 // and the binding to write back for it, nil when nothing changed. A
