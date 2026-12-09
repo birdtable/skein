@@ -207,6 +207,33 @@ func Hold(t *testing.T, env map[string]string, project, agent string, notes ...s
 	}
 }
 
+// Bind keeps b as its agent's binding in the Engine of env's state folder:
+// the case's own, put there before the command it runs.
+func Bind(t *testing.T, env map[string]string, b spec.Binding) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	if err := client(env).PutBinding(ctx, b); err != nil {
+		t.Fatalf("bind %s in %s: %v", b.Agent, b.Project, err)
+	}
+}
+
+// Bound is project's agent's binding as the Engine of env's state folder
+// keeps it, and whether it has one.
+func Bound(t *testing.T, env map[string]string, project, agent string) (spec.Binding, bool) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	b, err := client(env).Binding(ctx, project, agent)
+	if errors.Is(err, spec.ErrNoBinding) {
+		return spec.Binding{}, false
+	}
+	if err != nil {
+		t.Fatalf("%s's binding in %s: %v", agent, project, err)
+	}
+	return b, true
+}
+
 // client is the Engine's client for env's state folder.
 func client(env map[string]string) engineclient.Client {
 	return engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))

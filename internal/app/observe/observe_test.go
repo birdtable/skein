@@ -138,7 +138,7 @@ func TestStatusAndTheViewAgree(t *testing.T) { //nolint:paralleltest // serial: 
 			cfg.Procs = func() (proc.Table, error) { return table, nil }
 			if s.pid != 0 {
 				pid := s.pid
-				if err := bound.Write(d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
+				if err := bound.Write(t.Context(), d, bound.Binding{Schema: 1, Project: "acme", Agent: subject, SessionID: session, Cwd: folder, PID: &pid, PIDStart: started, Source: s.source}); err != nil {
 					t.Fatal(err)
 				}
 			}
@@ -177,7 +177,7 @@ func statusSays(t *testing.T, d paths.Dirs, sessions string, alive spec.Liveness
 	if err != nil {
 		t.Fatal(err)
 	}
-	cands, unbound := observe.Candidates(bound.Read, d, "acme", []observed.Member{{Name: subject, Dir: folder}})
+	cands, unbound := observe.Candidates(t.Context(), bound.Read, d, "acme", []observed.Member{{Name: subject, Dir: folder}})
 	lines, _, ledgerErr := ledger.Read(d, "acme")
 	p := observe.Match(reads, cands).Living(func(rd spec.SessionRead) spec.Tri { return observe.Alive(rd, alive) })
 	mine := p.Found[subject]

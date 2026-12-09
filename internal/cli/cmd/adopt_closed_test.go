@@ -75,7 +75,7 @@ func TestAdoptClosedFindsATranscriptAndRefusesALiveOne(t *testing.T) {
 	if out, code := adopt(closed); code != 0 {
 		t.Fatalf("apply: exit %d:\n%s", code, out)
 	}
-	b, err := bound.Read(envDirs(t), "tidy", "poc")
+	b, err := bound.Read(t.Context(), envDirs(t), "tidy", "poc")
 	if err != nil || b.SessionID != closed || b.Transcript != file || b.Source != bound.SourceAdoptClosed || b.PID != nil {
 		t.Errorf("the binding: %+v %v", b, err)
 	}

@@ -25,15 +25,20 @@ func (w inboxAt) Path(project, agent string) (string, error) {
 }
 func (inboxAt) Wake(Env, spec.Event) (string, error) { return "", nil }
 
-// a start is the stores one SessionStart writes to, and what it wrote.
+// a start is the stores one SessionStart writes to, what it wrote, and
+// what the Engine then keeps of the agent's binding, old, as it takes the
+// start's event in (BindAtStart).
 type start struct {
 	d        Deps
+	old      bound.Binding
+	oldErr   error
 	bindings []bound.Binding
+	notes    []string
 	events   []event.Event
 }
 
 func newStart(agent string) *start {
-	s := &start{}
+	s := &start{oldErr: bound.ErrNone}
 	s.d = Deps{
 		Env:      Env{Project: "acme", Agent: agent, Config: "3f2a9c1d0e4b"},
 		Now:      func() time.Time { return time.Date(2026, 10, 21, 9, 0, 0, 0, time.UTC) },
@@ -41,19 +46,28 @@ func newStart(agent string) *start {
 		Brief:    func(_ context.Context, _ *Project, agent string) string { return "you are          " + agent },
 		Watchers: []Watcher{inboxAt{path: "/state/agents/" + agent + "/wake"}},
 		Record:   func(_ paths.Dirs, e event.Event) error { s.events = append(s.events, e); return nil },
-		Bind:     func(_ paths.Dirs, b bound.Binding) error { s.bindings = append(s.bindings, b); return nil },
 	}
 	return s
 }
 
 func (s *start) run(ev spec.Event) spec.Reply {
-	s.bindings, s.events = nil, nil
-	return SessionStart(context.Background(), ev, s.d)
+	s.bindings, s.events, s.notes = nil, nil, nil
+	r := SessionStart(context.Background(), ev, s.d)
+	for _, e := range s.events {
+		b, put, note := BindAtStart(e, s.old, s.oldErr, s.d.Alive)
+		if put {
+			s.bindings = append(s.bindings, b)
+		}
+		if note != "" {
+			s.notes = append(s.notes, note)
+		}
+	}
+	return r
 }
 
-// SessionStart writes the binding with the start's config hash, records
-// session.start with it, and hands back the brief and the inbox to watch as
-// one Reply (D29, D7, D25). The cases are brief_test.go's in internal/hook,
+// SessionStart records session.start with what it binds, which the Engine
+// keeps as the binding with the start's config hash as it takes it in, and
+// hands back the brief and the inbox to watch as one Reply (D29, D7, D25). The cases are brief_test.go's in internal/hook,
 // held here without the runtime's encoding: B-461's adopted session, B-494's
 // closed adoption and G-624's account, each asserting what it does there.
 //
@@ -104,15 +118,15 @@ func startKeepsAnAdoptedBinding(t *testing.T) {
 	}
 	pid := 4242
 	adopted := bound.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56", PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026", Source: bound.SourceAdopt}
-	s.d.Bound = func(paths.Dirs, string, string) (bound.Binding, error) { return adopted, nil }
+	s.old, s.oldErr = adopted, nil
 	s.d.Env.PID = 5151
 	resume := spec.Event{Session: "8e849c56", Transcript: "/h/t.jsonl", Cwd: "/w", Source: "resume"}
 	s.run(resume)
 	if len(s.bindings) != 0 {
 		t.Errorf("a resume in another process took the adopted hub's binding: %+v", s.bindings)
 	}
-	if len(s.events) != 1 || s.events[0].Str("binding") != "kept: adopted session 8e849c56 still runs" {
-		t.Errorf("the start does not say the binding was kept: %+v", s.events)
+	if len(s.notes) != 1 || s.notes[0] != "kept: adopted session 8e849c56 still runs" {
+		t.Errorf("the start does not say the binding was kept: %+v", s.notes)
 	}
 	s.d.Env.PID = 4242
 	if s.run(resume); len(s.bindings) != 1 {
@@ -123,6 +137,7 @@ func startKeepsAnAdoptedBinding(t *testing.T) {
 		t.Errorf("an adoption whose process ended held the agent: %+v", s.bindings)
 	}
 	adopted.Source, ends = "startup", "Tue Oct 21 09:00:00 2026"
+	s.old = adopted
 	if s.run(resume); len(s.bindings) != 1 {
 		t.Errorf("a binding adopt did not write held the agent: %+v", s.bindings)
 	}
@@ -134,13 +149,13 @@ func startKeepsAClosedAdoptionsPath(t *testing.T) {
 	t.Parallel()
 	s := newStart("hub")
 	was := bound.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56", Transcript: "/old/home/projects/-gone/8e849c56.jsonl", Source: bound.SourceAdoptClosed}
-	s.d.Bound = func(paths.Dirs, string, string) (bound.Binding, error) { return was, nil }
+	s.old, s.oldErr = was, nil
 	for i := range 2 {
 		s.run(spec.Event{Session: "8e849c56", Transcript: "/new/home/projects/-here/8e849c56.jsonl", Cwd: "/w", Source: "resume"})
 		if len(s.bindings) != 1 || s.bindings[0].Source != bound.SourceAdoptClosed || s.bindings[0].Transcript != was.Transcript {
 			t.Fatalf("start %d lost the path: %+v", i+1, s.bindings)
 		}
-		was = s.bindings[0]
+		s.old = s.bindings[0]
 	}
 	s.run(spec.Event{Session: "11111111", Transcript: "/new/home/projects/-here/11111111.jsonl", Cwd: "/w", Source: "clear"})
 	if len(s.bindings) != 1 || s.bindings[0].Source != "clear" || s.bindings[0].Transcript != "/new/home/projects/-here/11111111.jsonl" {
@@ -213,5 +228,43 @@ func TestASessionStartPutsTheShimsFolderFirst(t *testing.T) {
 	s.d.Shim = nil
 	if r := s.run(spec.Event{Session: "s1", Source: "startup"}); len(r.Path) != 0 {
 		t.Errorf("no shim wired: Path %q, want none", r.Path)
+	}
+}
+
+// A start taken in late, as one sent after the Engine was down, leaves a
+// binding a later start of another session made, and says so; a start of
+// the same session binds whenever it comes, keeping its steps; a resume
+// keeps the run its binding holds; and a binding that could not be read is
+// no reason to keep one.
+//
+// What it costs when this fails: a start replayed from the unsent file binds
+// the agent back to a session that ended, and status, a stop and a resume
+// act on the wrong conversation.
+func TestALateStartLeavesANewerBinding(t *testing.T) {
+	t.Parallel()
+	at := time.Date(2026, 12, 9, 6, 0, 0, 0, time.UTC)
+	newer := bound.Binding{Project: "acme", Agent: "hub", SessionID: "s-b", RunID: "run-b", At: at, Step: 4}
+	late := event.Event{ID: "e1", TS: at.Add(-time.Minute), Project: "acme", Agent: "hub", Session: "s-a", Kind: event.SessionStart, Src: "hook",
+		Data: map[string]any{"source": "startup"}, RunID: "run-a"}
+	if b, put, note := BindAtStart(late, newer, nil, nil); put || note != "kept: session s-b was bound after this start" {
+		t.Errorf("a late start of another session: %+v %v %q, want s-b kept and said", b, put, note)
+	}
+	again := late
+	again.Session = "s-b"
+	if b, put, _ := BindAtStart(again, newer, nil, nil); !put || b.Step != 4 || b.SessionID != "s-b" {
+		t.Errorf("a late start of the bound session: %+v %v, want it bound with its 4 steps", b, put)
+	}
+	resume := late
+	resume.TS, resume.Data = at.Add(time.Minute), map[string]any{"source": "resume"}
+	if b, put, _ := BindAtStart(resume, newer, nil, nil); !put || b.RunID != "run-b" || b.SessionID != "s-a" {
+		t.Errorf("a resume: %+v %v, want s-a bound in run-b", b, put)
+	}
+	if b, put, _ := BindAtStart(late, bound.Binding{}, errors.New("unread"), nil); !put || b.SessionID != "s-a" || b.RunID != "run-a" {
+		t.Errorf("a start over an unread binding: %+v %v, want s-a bound", b, put)
+	}
+	instance := late
+	instance.InstanceOf = "reviewer"
+	if _, put, _ := BindAtStart(instance, bound.Binding{}, bound.ErrNone, nil); put {
+		t.Error("an instance of a kind bound a roster agent")
 	}
 }

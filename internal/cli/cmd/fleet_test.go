@@ -692,7 +692,7 @@ builder = { kind = "builder", repo = "me/acme" }
 			t.Fatal(err)
 		}
 		a, _ := tr.Formation.Agent("builder")
-		tg := target(envDirs(t), tr.Formation, a)
+		tg := target(t.Context(), envDirs(t), tr.Formation, a)
 		tg.Session = id
 		if err := writeLaunched(envDirs(t), "acme", "builder", id); err != nil {
 			t.Fatal(err)
@@ -742,7 +742,7 @@ builder = { kind = "builder", repo = "me/acme" }
 		t.Fatal(err)
 	}
 	a, _ := tr.Formation.Agent("builder")
-	tg := target(envDirs(t), tr.Formation, a)
+	tg := target(t.Context(), envDirs(t), tr.Formation, a)
 	if _, code := capture(t, func() int {
 		if err := (machineLife{}).Start(context.Background(), tg, true); err != nil {
 			t.Error(err)
@@ -1106,7 +1106,7 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	dryRun(t, true)
 	pid := 4242
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
 		PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026", Source: SourceAdopt, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1156,7 +1156,7 @@ func TestUpNeverResumesAnAdoptedHub(t *testing.T) {
 func TestStatusReadsAnEndedAdoptedHubAsItsPersons(t *testing.T) {
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	pid := 4242
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "hub", SessionID: "8e849c56-0000-4000-8000-000000000000",
 		PID: &pid, PIDStart: "Tue Oct 21 09:00:00 2026", Source: SourceAdopt, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -1508,7 +1508,7 @@ func TestRosterFolderIsTheFolderAStartOfThatAgentRunsIn(t *testing.T) {
 // leaves it (G-624).
 func commandBinding(t *testing.T, session string) {
 	t.Helper()
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: session, Home: "work", AccountBy: bound.AccountByCommand}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: session, Home: "work", AccountBy: bound.AccountByCommand}); err != nil {
 		t.Fatal(err)
 	}
 }
@@ -1517,7 +1517,7 @@ func commandBinding(t *testing.T, session string) {
 // nothing else of it having changed.
 func wantAccountBy(t *testing.T, want string) {
 	t.Helper()
-	if b, _ := bound.Read(envDirs(t), "acme", "builder"); b.AccountBy != want || b.Home != "work" || b.SessionID == "" {
+	if b, _ := bound.Read(t.Context(), envDirs(t), "acme", "builder"); b.AccountBy != want || b.Home != "work" || b.SessionID == "" {
 		t.Errorf("account_by %q, want %q: %+v", b.AccountBy, want, b)
 	}
 }

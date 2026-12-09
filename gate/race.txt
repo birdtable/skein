@@ -34,6 +34,7 @@ internal/facts/runlog
 internal/hook
 internal/jobs
 internal/kernel/spec
+internal/kernel/spec/bindingfake
 internal/kernel/spec/factfake
 internal/kernel/spec/holdfake
 internal/kernel/spec/hookrunner

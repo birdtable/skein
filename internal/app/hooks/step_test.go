@@ -165,32 +165,31 @@ func TestStepStampFailsOpen(t *testing.T) {
 }
 
 // A session resumed under the same id, as after a park, goes on from the
-// count its binding held, with no turn open; a new session counts from none.
+// count its binding held, with no turn open, as the Engine binds its start;
+// a new session counts from none.
 //
 // What it costs when this fails: a resumed session mints s1:1 again, and
 // two turns share one step id.
 func TestAResumedSessionGoesOnCounting(t *testing.T) {
+	held := state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1", Step: 4, InTurn: true}
 	for _, c := range []struct {
 		session string
 		want    int
 	}{{"s1", 4}, {"s2", 0}} {
-		var wrote []state.Binding
+		var starts []event.Event
 		d := hook.Deps{Read: claude.ReadEvent, Encode: claude.Encode, Out: &strings.Builder{}, Err: &strings.Builder{},
 			In: strings.NewReader(`{"hook_event_name":"SessionStart","session_id":"` + c.session + `","source":"resume","cwd":"/w"}`),
 			Deps: hooks.Deps{
 				Env:    hooks.Env{Project: "acme", Agent: "builder-2"},
 				Load:   func(string) (*hooks.Project, error) { return nil, errors.New("no roster in this test") },
-				Record: func(paths.Dirs, event.Event) error { return nil },
-				Bound: func(paths.Dirs, string, string) (state.Binding, error) {
-					return state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1", Step: 4, InTurn: true}, nil
-				},
-				Bind: func(_ paths.Dirs, b state.Binding) error { wrote = append(wrote, b); return nil },
+				Record: func(_ paths.Dirs, e event.Event) error { starts = append(starts, e); return nil },
 			}}
-		if code := hook.Run(hook.Runtime, hook.EvSessionStart, "", d); code != 0 || len(wrote) != 1 {
-			t.Fatalf("%s: exit %d, %d bindings written", c.session, code, len(wrote))
+		if code := hook.Run(hook.Runtime, hook.EvSessionStart, "", d); code != 0 || len(starts) != 1 {
+			t.Fatalf("%s: exit %d, %d starts recorded", c.session, code, len(starts))
 		}
-		if wrote[0].Step != c.want || wrote[0].InTurn {
-			t.Errorf("%s: the new binding holds step %d, in a turn %v; want %d and none open", c.session, wrote[0].Step, wrote[0].InTurn, c.want)
+		b, put, _ := hooks.BindAtStart(starts[0], held, nil, nil)
+		if !put || b.Step != c.want || b.InTurn {
+			t.Errorf("%s: the new binding (kept %v) holds step %d, in a turn %v; want %d and none open", c.session, put, b.Step, b.InTurn, c.want)
 		}
 	}
 }

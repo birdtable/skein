@@ -1,0 +1,21 @@
+spec.EngineBinding
+contract int
+found bool omitempty
+binding spec.Binding
+binding.schema int
+binding.project string
+binding.agent string
+binding.sessionId string
+binding.transcript string omitempty
+binding.cwd string omitempty
+binding.pid *int
+binding.pidStart string omitempty
+binding.source string omitempty
+binding.config string omitempty
+binding.home string omitempty
+binding.account string omitempty
+binding.account_by string omitempty
+binding.runId string omitempty
+binding.at time.Time
+binding.step int omitempty
+binding.inTurn bool omitempty

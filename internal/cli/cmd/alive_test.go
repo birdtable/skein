@@ -30,7 +30,7 @@ func TestSessionAliveIsStatussOwnReading(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := f.Agent("builder")
-	dir := target(d, f, a).Dir
+	dir := target(t.Context(), d, f, a).Dir
 	builder := spec.SessionRead{Record: spec.Session{SessionID: "s1", PID: 42, Cwd: dir, ProcStart: "then"}}
 	old := spec.SessionRead{Record: spec.Session{SessionID: "s2", PID: 43, Cwd: "/w/old", ProcStart: "then"}}
 	swap(t, &proc.StartOf, func(pid int) (string, error) {

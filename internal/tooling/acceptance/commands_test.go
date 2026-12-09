@@ -139,8 +139,9 @@ func TestInitWritesOnlyWithApply(t *testing.T) {
 }
 
 // SessionStart's stdout is the brief, through the real binary: who the agent
-// is and the summary its roster gives it, for a session skein started. The
-// binding lands in the state folder, and nothing else is printed. Its
+// is and the summary its roster gives it, for a session skein started. Its
+// binding rides the start's event to the Engine, no file in the state
+// folder, and nothing else is printed. Its
 // watchPaths are the inbox and the stand-down request (D7).
 //
 // What it costs when this fails: Claude adds a banner or a log line to the
@@ -174,8 +175,8 @@ func TestSessionStartBriefsTheAgent(t *testing.T) {
 	if strings.Count(r.Stdout, "\n") != 1 {
 		t.Errorf("SessionStart printed more than its one JSON line: %q", r.Stdout)
 	}
-	if _, err := os.Stat(filepath.Join(state, "skein", "acme", "agents", "hub", "session.json")); err != nil {
-		t.Errorf("no binding: %v", err)
+	if _, err := os.Stat(filepath.Join(state, "skein", "acme", "agents", "hub", "session.json")); err == nil {
+		t.Error("the start wrote a binding file, which nothing reads")
 	}
 }
 

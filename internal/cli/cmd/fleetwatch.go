@@ -85,7 +85,7 @@ func watchFleet(ctx context.Context, fl *crew) int {
 			// It reads the status the plan was read from, not the fleet again.
 			st := fl.report
 			st.Agents = slices.Clone(st.Agents)
-			markDrift(fl.Roster, &st)
+			markDrift(ctx, fl.Roster, &st)
 			_, err := watchRound(ctx, fl.Roster, st, true, spec.Channel.Notifier(machineOf(fl.Tree.Machine).NotifyURL()), fl.Now(), slices.Concat(outsideHolds(p, fl.Agents), hostFindings(ctx), ci.round(ctx, fl)))
 			untold.Say(err, ui.Warn, con.Info)
 			return p, nil

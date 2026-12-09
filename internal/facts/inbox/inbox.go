@@ -108,11 +108,7 @@ func folder(d paths.Dirs, project, agent string) (string, error) {
 	if d.State == "" {
 		return "", errNoState
 	}
-	b, err := paths.BindingIn(d.State, project, agent)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Dir(b), nil
+	return paths.AgentIn(d.State, project, agent)
 }
 
 // errNoState is a Path asked under no state folder: the zero Dirs of a run

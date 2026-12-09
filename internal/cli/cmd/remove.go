@@ -65,7 +65,7 @@ func Remove(o RemoveOptions) int {
 		return ending.As(ending.Usage, ui.Die("%s", why))
 	}
 	ctx := context.Background()
-	tg := target(d, f, a)
+	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if code := settledOrRefuse(a.Name, s); code != 0 {
 		return code
@@ -122,7 +122,7 @@ func Remove(o RemoveOptions) int {
 	if err := write.File(o.File, next, write.KeepMode()); err != nil {
 		return ui.Die("could not write %s: %v", ui.Name(o.File), err)
 	}
-	clearAccountBy(d, f.Project, a.Name)
+	clearAccountBy(ctx, d, f.Project, a.Name)
 	// A stand-down's close has retired its workspace already; an agent that
 	// was not running still has one.
 	if l, err := projectLaunchers(d, t); err == nil {
