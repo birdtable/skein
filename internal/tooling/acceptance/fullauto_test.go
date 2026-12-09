@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 7
+const fullAutoMostWaiting = 6
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -84,7 +84,8 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 }
 
 // fullAutoQuestions: in a state marked unattended whose ask list is empty, a question from a
-// builder, its lead and the hub at the top is refused, each told to send it up the chain.
+// builder or its lead is refused, each told to send it up the chain; the hub at the top has no
+// lead to send it to, so its question is recorded and the hub goes on with its own default.
 func fullAutoQuestions(t *testing.T) {
 	t.Parallel()
 	engine := map[string]string{}
@@ -112,19 +113,38 @@ func fullAutoQuestions(t *testing.T) {
 	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}
-	ask := `{"tool_name":"AskUserQuestion","tool_input":{"questions":[]}}`
+	ask := `{"tool_name":"AskUserQuestion","tool_use_id":"toolu_1","tool_input":{"questions":[{"question":"Ship the night's build?"}]}}`
+	asked := time.Now()
 	for _, agent := range []string{"builder-2", "lead-1", "hub"} {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
-		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, brief.Unattended) {
-			t.Errorf("%s's question: exit %d, want it refused and sent up the chain:\nstdout %q\nstderr %q", agent, r.Code, r.Stdout, r.Stderr)
+		words, want := brief.Unattended, "refused and sent up the chain"
+		if agent == "hub" {
+			words, want = brief.Recorded, "recorded, the hub going on"
+		}
+		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, words) {
+			t.Errorf("%s's question: exit %d, want it %s:\nstdout %q\nstderr %q", agent, r.Code, want, r.Stdout, r.Stderr)
 		}
 		if strings.Contains(r.Stdout, "could not be read") {
 			t.Errorf("%s's question was refused on an unread phase, not on the unattended state: %q", agent, r.Stdout)
 		}
 	}
-	waitingOn(t, "questions", "the top rung deciding its own question, as the hub has no lead to send it to")
+	// the hub's question is kept, its text with it, for its record and the morning report; the
+	// others' are not, as they went up the chain
+	lines, err := engineclient.AtSocket(filepath.Join(state, "skein")).EventsOfKind(ctx, "acme", spec.SpoolGuardDecision, asked.Add(-time.Minute), time.Now().Add(time.Minute))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var kept []string
+	for _, e := range lines {
+		if e.Str("guard") == spec.GuardAskName && e.Str("decision") == spec.GuardRecord {
+			kept = append(kept, e.Agent+": "+e.Str(spec.KeyQuestion))
+		}
+	}
+	if want := []string{"hub: Ship the night's build?"}; !slices.Equal(kept, want) {
+		t.Errorf("the recorded questions are %q, want %q", kept, want)
+	}
 }
 
 // fullAutoDialogs: a start marks the folder it made trusted in Claude's own file before the
