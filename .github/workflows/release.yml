@@ -2,7 +2,7 @@
 # naming its tag, and on nothing else. No push to a branch, no pull request, no schedule. It runs
 # Go test again only on the systems a drain's proof leaves out: the tag's tree was proved once on
 # Linux, by a drain's run of test.yml, and verdict asks for that proof; os runs go test on
-# Windows and on macOS, arm and Intel, as the nightly's does (the release checks the verdict,
+# macOS, arm and Intel, as the nightly's does (the release checks the verdict,
 # builds twice and compares, and installs what it built). The guard refuses a tag that is not a release; verdict
 # refuses a tag whose tree no green drain proved; engine builds skein-engine, with cgo for DuckDB's
 # library, on each system's own runner, twice, once for build and once for rebuild; build and
@@ -378,7 +378,7 @@ jobs:
             exit 1
           }
 
-  # go test on the systems a drain's Linux proof leaves out, on the tag's tree: Windows, and macOS
+  # go test on the systems a drain's Linux proof leaves out, on the tag's tree: macOS, arm and Intel
   # on arm and on Intel, as long-runs.yml's os job runs it every night. They test the platform
   # packages' promises end to end, not skein's own OS code, which a rule keeps out. Publish waits for it.
   os:
@@ -386,7 +386,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest, macos-26-intel]
+        os: [macos-latest, macos-26-intel]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     permissions:

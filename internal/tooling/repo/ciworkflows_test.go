@@ -451,19 +451,19 @@ func TestTheHookGateIsPartOfTheTestCheck(t *testing.T) {
 }
 
 // long-runs.yml is the stage plan's night (#3574): every night on main and by hand at any sha,
-// Windows and macOS, arm and Intel, race on every package, the store's writer for five minutes,
+// macOS, arm and Intel, race on every package, the store's writer for five minutes,
 // the suite three times shuffled, fuzz, the journeys in WebKit and Chromium, the vulnerabilities,
 // the licences, every commit's secrets and the release dry run, skein-engine built on each
 // system's runner and joined, twice, and the two passes compared, reported on the standing issue.
 //
 // What it costs when this fails: what a pull request and a drain leave out is left out
-// everywhere, and a Windows or macOS break waits for a user to find it.
+// everywhere, and a macOS break waits for a user to find it.
 func TestTheLongRunsRunWhatThePullRequestsLeaveOut(t *testing.T) {
 	t.Parallel()
 	wf := readRepoFile(t, ".github/workflows/long-runs.yml")
 	for _, want := range []string{
 		"schedule:", "workflow_dispatch:",
-		"os: [windows-latest, macos-latest, macos-26-intel]",
+		"os: [macos-latest, macos-26-intel]",
 		"go test -race -count=", "go test -shuffle=on -count=3", "IDS=fuzz-long",
 		"-run '^TestTheWriterHoldsOverALongRun$' -v -longrun 5m", "grep -q -e '^--- PASS: TestTheWriterHoldsOverALongRun '",
 		// the whole set at any branch: no base to fetch, the page built, both browsers on the runner

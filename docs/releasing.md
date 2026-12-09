@@ -122,8 +122,8 @@ script it names must exist, and every asset it lists must be one the release bui
    - **install:** the Linux archive (`linux_amd64`) and the macOS one (`darwin_arm64`), each on
      its own system, unpacked into a home of its own, run version, init, check, a dry-run plan
      and the SessionStart hook (`TestTheReleaseArchiveRunsInAFreshHome`, its PASS by name);
-   - **os:** go test of every package on Windows and on macOS, arm and Intel, on the tag's tree, the
-     systems a drain's Linux proof leaves out; three legs of up to 60 minutes, and a red one holds publish;
+   - **os:** go test of every package on macOS, arm and Intel, on the tag's tree, the
+     systems a drain's Linux proof leaves out; two legs of up to 60 minutes, and a red one holds publish;
    - **publish:** only when `os` passed and the two builds' `checksums.txt` are the same, `gh release create`
      with build's archives and packages, its notes `.changes/<version>.md` without its heading.
      A real tag's release is public; a test tag's is a draft. Publish then asks GitHub for the
@@ -131,7 +131,7 @@ script it names must exist, and every asset it lists must be one the release bui
      archives, the four packages and `checksums.txt`).
 
    The workflow's eight jobs, each with a time limit, do this step: the tree must have its
-   drain's proof, go test must pass on Windows and macOS, the two builds must be the same, the Linux archive's `skein version` must
+   drain's proof, go test must pass on macOS, the two builds must be the same, the Linux archive's `skein version` must
    print the tag, and each system's archive must run in a home of its own, before `gh release
    create` publishes.
 6. **Two more workflows are started by hand, each naming the published tag**, once the

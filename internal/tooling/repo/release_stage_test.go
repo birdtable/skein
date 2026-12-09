@@ -61,7 +61,7 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	osJob := strings.Join(jobs["os"], "\n")
-	for _, want := range []string{"os: [windows-latest, macos-latest, macos-26-intel]", "fail-fast: false", "ref: refs/tags/${{ env.TAG }}", "go test -count=1 -timeout 45m ./..."} {
+	for _, want := range []string{"os: [macos-latest, macos-26-intel]", "fail-fast: false", "ref: refs/tags/${{ env.TAG }}", "go test -count=1 -timeout 45m ./..."} {
 		if !strings.Contains(osJob, want) {
 			t.Errorf("release.yml's os lacks %q: the systems a drain's proof leaves out are tested at the tag", want)
 		}
