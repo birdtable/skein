@@ -185,6 +185,13 @@ func (k *rowsKeeper) LastHooks(_ context.Context, q spec.LastHooksAsk) ([]spec.L
 	return []spec.LastHook{{Session: q.Sessions[0], Agent: "hub", Kind: q.Kinds[0], Why: q.After[0], At: q.To, After: true}}, nil
 }
 
+// Report answers one agent whose session names a transcript, which the
+// door reads for its sent messages and never sends.
+func (k *rowsKeeper) Report(_ context.Context, q spec.ReportAsk) ([]spec.ReportAgent, error) {
+	return []spec.ReportAgent{{Agent: "hub", Sessions: []spec.ReportSession{{ID: "s1", Started: q.From, Transcript: "/nowhere/s1.jsonl", Woke: true}},
+		Input: 1, Output: 2, CacheRead: 3, CacheWrite: 4, Unread: 5, Notes: 6}}, nil
+}
+
 func (k *rowsKeeper) AgentStates(_ context.Context, project string) ([]spec.AgentState, error) {
 	k.mu.Lock()
 	defer k.mu.Unlock()

@@ -51,9 +51,21 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 | role | agents | input | output | cache read | cache write | RAM peak |
 |---|---|---|---|---|---|---|
-| lead | hub, shop-lead (transcript unread: hub, shop-lead) | 0 | 0 | 0 | 0 | unread |
-| builder | builder-2, builder-3 (transcript unread: builder-2, builder-3) | 0 | 0 | 0 | 0 | unread |
+| lead | hub, shop-lead | 0 | 0 | 0 | 0 | unread |
+| builder | builder-2, builder-3 | 0 | 0 | 0 | 0 | unread |
 | e2e | e2e | 150 | 60 | 50,000 | 500 | 600 MiB |
+
+## Sessions and wakes per agent
+
+| agent | sessions | notes | wakes | notes per wake |
+|---|---|---|---|---|
+| hub | 0 | 0 | 0 | - |
+| shop-lead | 0 | 0 | 0 | - |
+| builder-2 | 0 | 0 | 0 | - |
+| builder-3 | 0 | 0 | 0 | - |
+| e2e | 1 | 0 | 0 | - |
+
+0 notes woke 0 times: 0 wakes saved against one wake per note.
 
 ## Queue waits
 

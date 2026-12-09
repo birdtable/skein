@@ -236,7 +236,7 @@ terminal and it offers them.
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein prune` | the agents' folders in skein's state that may go |
-| `skein report` | the morning report: what needs you, failures, stalls, tokens |
+| `skein report` | the morning report: what needs you, failures, stalls, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
 | `skein open NAME` | print the line that attaches you to an agent's session |
