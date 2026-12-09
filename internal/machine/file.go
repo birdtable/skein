@@ -24,14 +24,13 @@ import (
 	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
-
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // Config is machine.toml: a person writes it, and skein never does (R1).
@@ -97,6 +96,11 @@ type Config struct {
 	Engine Engine `toml:"engine"`
 	// Backup is [backup]: where the databases are backed up to.
 	Backup Backup `toml:"backup"`
+	// Store is [store]: how long the databases keep a session's detail, and
+	// how often the Engine sweeps them (store.go).
+	Store Store `toml:"store"`
+	// Inbox is [inbox]: how long a long note's file is kept once delivered.
+	Inbox Inbox `toml:"inbox"`
 }
 
 // Forge is [forge] (#3586). Share is how many calls of the forge's program
@@ -230,6 +234,9 @@ type Notify struct {
 	// holds live work, an open ticket or unsaved work in its folder, before
 	// its lead is told. Default 30m.
 	QuietAfter string `toml:"quiet_after"`
+	// LimitResumeAfter is how long after the reset of the account's limit
+	// that ended an agent's turn before skein continues it. Default 5m.
+	LimitResumeAfter string `toml:"limit_resume_after"`
 }
 
 // The defaults of [notify]'s turn_retry_gap and turn_retries.
@@ -240,6 +247,20 @@ const (
 
 // DefaultQuietAfter is [notify] quiet_after unset.
 const DefaultQuietAfter = 30 * time.Minute
+
+// DefaultLimitResumeAfter is [notify] limit_resume_after unset.
+const DefaultLimitResumeAfter = 5 * time.Minute
+
+// ResumeAfterDuration is [notify] limit_resume_after,
+// DefaultLimitResumeAfter when unset.
+func (n *Notify) ResumeAfterDuration() time.Duration {
+	if n != nil {
+		if d, err := time.ParseDuration(n.LimitResumeAfter); err == nil && d > 0 {
+			return d
+		}
+	}
+	return DefaultLimitResumeAfter
+}
 
 // QuietDuration is [notify] quiet_after, DefaultQuietAfter when unset.
 func (n *Notify) QuietDuration() time.Duration {
@@ -316,12 +337,16 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// StoreGrowth is the growth a day past which doctor warns of a
+	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
+	StoreGrowth string `toml:"store_growth"`
 	// PruneEvery is how often the Engine prunes every project's agents'
 	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
 	// PruneFloorEvery is how often it prunes again while the disk is below
 	// available, where a start or a job waits; unset is
-	// DefaultPruneFloorEvery.
+	// DefaultPruneFloorEvery. A start or a job that begins to wait there has
+	// it prune in that round, whatever this says.
 	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
@@ -372,6 +397,9 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
+		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
 	}
 	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
 		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
@@ -600,8 +628,9 @@ func ConfigPath(d paths.Dirs) (string, error) {
 // XDG_CONFIG_HOME were not read.
 var errNoConfigDir = errors.New("skein's config folder is not known")
 
-// ErrNoConfig is a machine with no machine.toml: read, and none written.
-var ErrNoConfig = errors.New("no machine.toml")
+// ErrNoConfig is a machine with no machine.toml: read, and none written
+// (spec.ErrNoMachineFile, the one error).
+var ErrNoConfig = spec.ErrNoMachineFile
 
 // ReadConfig reads machine.toml from path. A key it does not know is an
 // error, as skein.toml's are: a typo read as the default is the failure
@@ -772,6 +801,7 @@ func (c Config) check() error {
 	errs = append(errs, c.Forge.check()...)
 	errs = append(errs, c.Engine.check()...)
 	errs = append(errs, c.Backup.check()...)
+	errs = append(errs, c.checkStore()...)
 	if n := c.Notify; n != nil {
 		errs = append(errs, n.check()...)
 	}
@@ -951,7 +981,7 @@ func (n Notify) check() []error {
 	if n.TurnRetries != nil && *n.TurnRetries < 0 {
 		errs = append(errs, fmt.Errorf("notify.turn_retries %d is below 0: 0 continues no failed turn", *n.TurnRetries))
 	}
-	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap, "quiet_after": n.QuietAfter} {
+	for k, v := range map[string]string{"stall_after": n.StallAfter, "wait_after": n.WaitAfter, "held_after": n.HeldAfter, "turn_retry_gap": n.TurnRetryGap, "quiet_after": n.QuietAfter, "limit_resume_after": n.LimitResumeAfter} {
 		if v == "" {
 			continue
 		}
@@ -1061,4 +1091,28 @@ func (c Config) NotifyURL() string {
 		return ""
 	}
 	return c.Notify.Ntfy
+}
+
+// [disk] store_growth: how fast a database of skein's may grow before
+// doctor warns of it (#747).
+
+// DefaultStoreGrowth is [disk] store_growth unset: a database that grows
+// more than this a day is one whose old rows are not swept, or a fleet
+// writing far more than it should.
+const DefaultStoreGrowth = "1G"
+
+// StoreGrowth is the bytes a day past which doctor warns of a database's
+// growth: [disk] store_growth, or DefaultStoreGrowth, and 0 where it is
+// "0", which turns the warning off. A value check refuses reads as the
+// default here.
+func (c Config) StoreGrowth() int64 {
+	text := DefaultStoreGrowth
+	if c.Disk != nil && c.Disk.StoreGrowth != "" {
+		text = c.Disk.StoreGrowth
+	}
+	n, err := ParseSize(text)
+	if err != nil { // check refuses it; a file read past that keeps the default
+		n, _ = ParseSize(DefaultStoreGrowth) //nolint:errcheck // the default is a size
+	}
+	return n
 }

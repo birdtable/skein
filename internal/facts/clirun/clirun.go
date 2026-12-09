@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -50,7 +50,7 @@ type records struct{ to spec.MachineEvents }
 // Begin implements spec.RunRecords. It never fails: a start that was not
 // taken is sent again at the end.
 func (r records) Begin(argv []string) (spec.RunRecord, error) {
-	one := &run{to: r.to, id: spool.NewID(time.Now()), set: map[string]any{}}
+	one := &run{to: r.to, id: event.NewID(time.Now()), set: map[string]any{}}
 	one.now(Started, map[string]any{"argv": argv})
 	return one, nil
 }
@@ -91,7 +91,7 @@ func (r *run) hold(kind string, data map[string]any) {
 	at := time.Now().UTC()
 	data["run"] = r.id
 	r.held = append(r.held, spec.SpoolEvent{
-		V: spool.Version, ID: spool.NewID(at), TS: at, Machine: spool.LocalMachine(),
+		V: event.Version, ID: event.NewID(at), TS: at, Machine: event.LocalMachine(),
 		Kind: kind, Src: Src, Data: fit(data),
 	})
 }

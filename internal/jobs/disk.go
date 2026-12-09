@@ -91,3 +91,25 @@ func awaitDisk(ctx context.Context, below func() string, wait func(string)) erro
 	}
 	return nil
 }
+
+// DiskWaitBegan is when the latest run still waiting on the disk floor
+// began to wait, any project's, from its place in DiskQueue: zero where
+// none waits. The Engine's prune runs for a wait that began after its last
+// (#4697).
+func DiskWaitBegan(d paths.Dirs) (time.Time, error) {
+	dir, err := Dir(d, DiskQueue)
+	if err != nil {
+		return time.Time{}, err
+	}
+	st, err := Read(dir, DiskPlaces)
+	if err != nil {
+		return time.Time{}, err
+	}
+	var latest time.Time
+	for _, h := range st.Holders {
+		if h.Since.After(latest) {
+			latest = h.Since
+		}
+	}
+	return latest, nil
+}

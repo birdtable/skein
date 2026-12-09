@@ -21,6 +21,9 @@ type Questions struct {
 	Decided []Item
 	Open    []Item
 	Unread  []string
+	// Notices are the open notice rows read, which the report also counts
+	// by recipient (Told); nil where they were not read.
+	Notices []spec.Notice
 }
 
 // answeredPrefix begins the reason of the ledger's line for an answer.
@@ -50,7 +53,7 @@ func ReadQuestions(ctx context.Context, ledger func(string) spec.EngineLedger, n
 		q.Unread = append(q.Unread, "the questions open: "+err.Error())
 		return q
 	}
-	q.Open = openQuestions(rows, answered)
+	q.Open, q.Notices = openQuestions(rows, answered), rows
 	return q
 }
 

@@ -19,14 +19,15 @@ import (
 )
 
 // Brief is agent's brief, from its effective config and what the
-// phase and the run logs say now. A part that can't be read is said to be
-// unread; an agent the roster lacks gets nothing.
+// phase and the run logs say now, at the roster's [brief] max_chars. A part
+// that can't be read is said to be unread; an agent the roster lacks gets
+// nothing.
 func Brief(ctx context.Context, p *Project, agent string, d Deps) string {
 	in, ok := Gather(ctx, p, agent, d)
 	if !ok {
 		return ""
 	}
-	return brief.Render(in)
+	return brief.Capped(in, p.Tree.Formation.BriefMaxChars()).Text
 }
 
 // briefFetch is the most the brief's phase fetch may take of the SessionStart
@@ -48,7 +49,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 		return brief.Input{}, false
 	}
 	in := brief.Input{Agent: a.Name, Kind: a.Role, Team: a.Team, Summary: e.Summary, Card: a.Card,
-		Chain: chain(f, a), Inbound: e.Inbound, MessageMax: e.MessageLimit(), AddDirs: e.AddDirs, MayAsk: true,
+		Chain: chain(f, a), Inbound: e.Inbound, MessageMax: e.MessageLimit(), MessageWindow: e.MessageSpan(), MessageCeiling: e.MessageStop(), AddDirs: e.AddDirs, MayAsk: true,
 		NoPerson: f.Notify.TellsNoPerson()}
 	// The folders as the launch passed them to --add-dir; as written when
 	// home can't be read, which the launch then refused.

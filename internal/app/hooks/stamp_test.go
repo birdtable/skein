@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/domain/state"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -36,11 +36,11 @@ func TestStampRunAndConfig(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			var dirs []paths.Dirs
-			var got []spool.Event
+			var got []event.Event
 			env := c.env
 			env.Project, env.Agent = "acme", "builder-2"
 			d := Deps{Env: env, Dirs: paths.Dirs{State: "/state/of/the/run"},
-				Record: func(_ paths.Dirs, e spool.Event) error { got = append(got, e); return nil },
+				Record: func(_ paths.Dirs, e event.Event) error { got = append(got, e); return nil },
 				Bound: func(dd paths.Dirs, _, _ string) (state.Binding, error) {
 					dirs = append(dirs, dd)
 					return c.binding, c.readErr

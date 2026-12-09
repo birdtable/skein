@@ -33,6 +33,9 @@ type Deps struct {
 	// Notify is the roster's [notify]: its routes are the only way a
 	// finding reaches a person, and nil routes none.
 	Notify *formation.Notify
+	// Ledger takes the line a told item budget writes, budget.warned; nil
+	// writes none.
+	Ledger spec.LedgerAppender
 	// Unattended is a phase nobody watches, and Tell the notice kinds its
 	// state still sends a person: any other is held from the operator, and
 	// its lead is told as ever (notice.Round).
@@ -54,6 +57,9 @@ func Delivering(ctx context.Context, events spec.EngineEvents, d Deps) Deps {
 		return in.Post(dirs.State, project, agent, n)
 	}
 	d.Record = func(dirs paths.Dirs, e spec.SpoolEvent) error { return spec.SpoolAppend(ctx, dirs.State, events, e) }
+	if l, err := spec.WiredLedger(d.Dirs.State); err == nil {
+		d.Ledger = l
+	}
 	return d
 }
 
@@ -116,10 +122,11 @@ func Round(ctx context.Context, project string, findings []Finding, d Deps) ([]S
 	for _, f := range findings {
 		out = append(out, endWait(ctx, project, f, res.Rows, d)...)
 	}
+	warned(ctx, project, out, now, d)
 	for _, s := range out {
 		if d.Record != nil {
 			_ = d.Record(d.Dirs, spec.SpoolEvent{TS: now, Project: project, Agent: s.Finding.Agent, Kind: spec.SpoolNotified, Src: "reconcile", //nolint:errcheck // a record of a notice; the notices are the truth
-				Data: map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}})
+				Data: notifiedData(s)})
 		}
 	}
 	// A send that failed is said in its Sent, and tried again: only what
@@ -141,15 +148,20 @@ func ask(f Finding, now time.Time) notice.Ask {
 	if f.Operator {
 		kind = formation.NoticeAsk
 	}
-	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now)}
-	if f.Kind == TurnContinue {
+	a := notice.Ask{Key: f.Key(), Agent: f.Agent, Lead: f.Lead, Kind: kind, Text: f.Line(now), NoPerson: f.Kind == ItemBudget}
+	if f.Kind == TurnContinue || f.Kind == TurnResumed {
 		// the agent's own continue: its text is the prompt, and no person
 		// is routed it
 		a.Text, a.Own = f.Detail, true
 	}
-	if f.Kind == NoteHeld {
+	switch f.Kind {
+	case NoteHeld:
 		a.Record = f.Lead != "" || len(f.Senders) > 0
-	} else {
+	case TurnLimited:
+		// a limit's reset, kept for the round that continues it, told to
+		// no one
+		a.Record, a.Own = true, true
+	default:
 		a.Agents = f.told()
 	}
 	return a
@@ -161,7 +173,7 @@ func ask(f Finding, now time.Time) notice.Ask {
 // told of may still stand, so its rows stay until the lead idles again. A
 // CI run's is another, for CIWindow: a round that reads no forge finds none.
 func kept(key string, findings []Finding, now time.Time) bool {
-	if ciKept(key, now) {
+	if ciKept(key, now) || budgetKept(key) {
 		return true
 	}
 	agent, rest, ok := strings.Cut(key, "|")
@@ -187,7 +199,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 	case formation.ChannelInbox:
 		from := n.Agent
 		switch {
-		case f.Kind == TurnContinue:
+		case f.Kind == TurnContinue || f.Kind == TurnResumed:
 			from = "skein"
 		case n.Step == 0:
 			text += then(f)
@@ -195,7 +207,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
-			return errors.New("no push channel: machine.toml's [notify] names none")
+			return errors.New(spec.NoticeNoChannel)
 		}
 		priority := 4
 		if n.Kind == formation.NoticeInfo {
@@ -259,4 +271,14 @@ func endWait(ctx context.Context, project string, f Finding, rows []spec.Notice,
 		return []Sent{{Finding: f, To: "the record of waits", Err: err.Error()}}
 	}
 	return nil
+}
+
+// notifiedData is the record of s: its finding's kind, start and words, who
+// it went to and why it failed, and the reset a limit's record keeps.
+func notifiedData(s Sent) map[string]any {
+	d := map[string]any{"finding": s.Finding.Kind, "since": s.Finding.Since, "detail": s.Finding.Detail, "to": s.To, "err": s.Err}
+	if !s.Finding.Until.IsZero() {
+		d["until"] = s.Finding.Until
+	}
+	return d
 }

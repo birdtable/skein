@@ -1,0 +1,190 @@
+package github
+
+import (
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/tooling/standin"
+)
+
+const (
+	headSHA = "1111111111111111111111111111111111111111"
+	blobSHA = "2222222222222222222222222222222222222222"
+	madeSHA = "3333333333333333333333333333333333333333"
+)
+
+// forgeAt is a gh that answers as GitHub does for acme/hq, whose default
+// branch is trunk, and keeps each call's arguments, one a line, in calls,
+// and the last body it was sent in body. put is its answer to a PUT of file.
+func forgeAt(t *testing.T, file string, put ghAnswer) (calls, body string) {
+	t.Helper()
+	dir := isolate.TempDir(t)
+	calls, body = filepath.Join(dir, "calls"), filepath.Join(dir, "body")
+	content := base64.StdEncoding.EncodeToString([]byte("NOW (hub): first\n"))
+	at := "?ref=" + headSHA
+	put.Body = body
+	routes := map[string]ghAnswer{
+		"api repos/acme/hq":                                            {Out: `{"default_branch":"trunk"}`},
+		"api repos/acme/hq/git/ref/heads/trunk":                        {Out: `{"object":{"sha":"` + headSHA + `"}}`},
+		"api repos/acme/hq/contents/docs/runs/link/2026-12-09.md" + at: {Out: `{"type":"symlink","target":"../../skein.toml","sha":"` + blobSHA + `","size":17}`},
+		"api repos/acme/hq/contents/docs/runs/big/2026-12-09.md" + at:  {Out: `{"type":"file","encoding":"none","content":"","sha":"` + blobSHA + `","size":2000000}`},
+		"api repos/acme/hq/contents/docs/runs/new/2026-12-09.md" + at:  {Err: "gh: Not Found (HTTP 404)", Code: 1},
+		"api repos/acme/hq/contents/" + file + at:                      {Out: `{"type":"file","encoding":"base64","content":"` + content + `","sha":"` + blobSHA + `","size":17}`},
+		"api -X PUT repos/acme/hq/contents/" + file + " --input -":     put,
+	}
+	b, err := json.Marshal(routes)
+	if err != nil {
+		t.Fatal(err)
+	}
+	table := filepath.Join(dir, "routes.json")
+	if err := os.WriteFile(table, b, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("SKEIN_GH", standin.Place(t, dir, "gh"))
+	t.Setenv("SKEIN_FAKE_GH_ROUTES", table)
+	t.Setenv("SKEIN_FAKE_GH_CALLS", calls)
+	return calls, body
+}
+
+// ghAnswer is the stand-in gh's answer to one call (standin's ghRoute).
+type ghAnswer struct {
+	Out  string `json:"out,omitempty"`
+	Err  string `json:"err,omitempty"`
+	Code int    `json:"code,omitempty"`
+	Body string `json:"body,omitempty"`
+}
+
+// A day's log is read at the default branch's head commit, never at the
+// branch's name, and written whole to that branch over the version read.
+//
+// What it costs when this fails: a read served from before the last write
+// sends its old text back and a line another seat wrote is lost, or the
+// write lands on a branch nobody reads.
+func TestARunLogIsReadAtTheHeadCommitAndWrittenOverItsVersion(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+	file := "docs/runs/2026-12-09.md"
+	_, body := forgeAt(t, file, ghAnswer{Out: `{"commit":{"sha":"` + madeSHA + `"}}`})
+	got, err := Reader{}.RunLog(t.Context(), "acme/hq", file, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got != (spec.RunLogFile{Text: "NOW (hub): first\n", Version: blobSHA, Commit: headSHA}) {
+		t.Errorf("read %+v", got)
+	}
+	commit, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file,
+		Text: got.Text + "NOW (builder-2): second\n", Over: got.Version, Message: "runs: builder-2"})
+	if err != nil || commit != madeSHA {
+		t.Fatalf("wrote %q, %v; want %s", commit, err, madeSHA)
+	}
+	var sent struct{ Message, Content, Branch, SHA string }
+	b, err := os.ReadFile(body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal(b, &sent); err != nil {
+		t.Fatal(err)
+	}
+	text, _ := base64.StdEncoding.DecodeString(sent.Content) // a bad body reads as the wrong text below
+	if sent.Branch != "trunk" || sent.SHA != blobSHA || sent.Message != "runs: builder-2" || string(text) != "NOW (hub): first\nNOW (builder-2): second\n" {
+		t.Errorf("sent branch %q over %q, message %q, text %q", sent.Branch, sent.SHA, sent.Message, text)
+	}
+}
+
+// A 409 or 422 on a moved file is ErrRunLogMoved, for the writer to read
+// again; any other refusal, a branch's rule among them, is named with
+// GitHub's words and is not ErrRunLogMoved.
+//
+// What it costs when this fails: a line meets a busy log and is dropped,
+// or a branch rule's refusal is retried as a race and its words are lost.
+func TestARunLogWriteOverAMovedFileIsToldFromARefusal(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+	file := "docs/runs/2026-12-09.md"
+	for _, c := range []struct {
+		say   string
+		moved bool
+	}{
+		{"gh: docs/runs/2026-12-09.md does not match " + blobSHA + " (HTTP 409)", true},
+		{`gh: Invalid request. "sha" wasn't supplied. (HTTP 422)`, true},
+		{"gh: Repository rule violations found: Changes must be made through a pull request. (HTTP 409)", false},
+		{"gh: Resource not accessible by integration (HTTP 403)", false},
+	} {
+		forgeAt(t, file, ghAnswer{Err: c.say, Code: 1})
+		_, err := Reader{}.PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: file, Text: "x\n", Over: blobSHA, Message: "runs: hub"})
+		switch {
+		case err == nil:
+			t.Errorf("%s: the write passed", c.say)
+		case errors.Is(err, spec.ErrRunLogMoved) != c.moved:
+			t.Errorf("%s: moved is %v, want %v: %v", c.say, !c.moved, c.moved, err)
+		case !c.moved && !strings.Contains(err.Error(), strings.TrimPrefix(c.say, "gh: ")):
+			t.Errorf("%s: the refusal lost GitHub's words: %v", c.say, err)
+		}
+	}
+}
+
+// A path outside the runs folder, in any spelling, is refused before gh
+// runs at all; a link, a folder and a file past what the forge reads whole
+// are refused by name.
+//
+// What it costs when this fails: the run log's write passes no hook of the
+// run repo's, so this fence is the only one; a path past it rewrites the
+// roster, a script or a workflow with no gate seeing it.
+func TestARunLogPathOutsideTheRunsFolderNeverLeavesTheMachine(t *testing.T) { //nolint:paralleltest // serial: forgeAt sets SKEIN_GH
+	calls, _ := forgeAt(t, "docs/runs/2026-12-09.md", ghAnswer{Out: `{"commit":{"sha":"` + madeSHA + `"}}`})
+	for _, c := range []struct{ runs, file string }{
+		{"docs/runs", "skein.toml"},
+		{"docs/runs", "../2026-12-09.md"},
+		{"docs/runs", "docs/runs/../../skein.toml"},
+		{"docs/runs", "docs/runs/../2026-12-09.md"},
+		{"docs/runs", "docs/runs/./2026-12-09.md"},
+		{"docs/runs", "/docs/runs/2026-12-09.md"},
+		{"docs/runs", "docs/runs//2026-12-09.md"},
+		{"docs/runs", "docs/runs/%2e%2e/2026-12-09.md"},
+		{"docs/runs", "docs/runs%2F2026-12-09.md"},
+		{"docs/runs", "docs/runs/a%2Fb/2026-12-09.md"},
+		{"docs/runs", `docs/runs/a\..\2026-12-09.md`},
+		{"docs/runs", "docs/runs/.github/2026-12-09.md"},
+		{"docs/runs", "docs/runs/a/b/2026-12-09.md"},
+		{"docs/runs", "docs/runs/link -> ../../skein.toml"},
+		{"docs/runs", "docs/runs/2026-12-09.md/x"},
+		{"docs/runs", "docs/runs/notes.md"},
+		{"docs/runs", "docs/runs/2026-12-09.sh"},
+		{"docs/runs", "docs/runs/2026-12-09.md?ref=other"},
+		{"docs/runs", "docs/runsx/2026-12-09.md"},
+		{"docs/runs", "docs/runs"},
+		{"", "2026-12-09.md"},
+		{"..", "../2026-12-09.md"},
+		{"/docs/runs", "/docs/runs/2026-12-09.md"},
+		{"docs/../.github", "docs/../.github/2026-12-09.md"},
+	} {
+		if _, err := (Reader{}).PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: c.runs, File: c.file, Text: "x\n", Message: "runs: hub"}); err == nil {
+			t.Errorf("runs %q, file %q was written", c.runs, c.file)
+		}
+	}
+	if b, err := os.ReadFile(calls); !errors.Is(err, os.ErrNotExist) {
+		t.Fatalf("gh ran for a path outside the runs folder:\n%s", b)
+	}
+	for _, c := range []struct{ file, says string }{
+		{"docs/runs/link/2026-12-09.md", "symlink, not a file"},
+		{"docs/runs/big/2026-12-09.md", "past the"},
+	} {
+		if _, err := (Reader{}).RunLog(t.Context(), "acme/hq", c.file, ""); err == nil || !strings.Contains(err.Error(), c.says) {
+			t.Errorf("%s: %v, want it refused as %q", c.file, err, c.says)
+		}
+	}
+	if got, err := (Reader{}).RunLog(t.Context(), "acme/hq", "docs/runs/new/2026-12-09.md", ""); err != nil || got != (spec.RunLogFile{Commit: headSHA}) {
+		t.Errorf("a day the branch lacks read %+v, %v; want none at %s", got, err, headSHA)
+	}
+	for _, ref := range []string{"main", "refs/heads/main", "HEAD", "1111111"} {
+		if _, err := (Reader{}).RunLog(t.Context(), "acme/hq", "docs/runs/2026-12-09.md", ref); err == nil {
+			t.Errorf("a read at %q passed: a run log is read at a commit alone", ref)
+		}
+	}
+	if _, err := (Reader{}).PutRunLog(t.Context(), spec.RunLogPut{Repo: "acme/hq", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: strings.Repeat("x", spec.RunLogMost+1), Message: "runs: hub"}); err == nil || !strings.Contains(err.Error(), "past the") {
+		t.Errorf("a log past the limit: %v, want it refused by name", err)
+	}
+}

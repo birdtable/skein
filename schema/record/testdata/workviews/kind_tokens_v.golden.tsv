@@ -1,6 +1,10 @@
-project	agent	kind	tool	actions	out_tokens	in_tokens	in_unread
-NULL	NULL	reply	NULL	2	19.000000000	0.000000000	0
-acme	builder-2	reply	NULL	6	107.000000000	556.000000000	0
-acme	builder-2	spawn	NULL	2	67.000000000	120.000000000	0
-acme	builder-2	unclassed	Read	1	30.000000000	130.000000000	0
-acme	hub	reply	NULL	3	22.000000000	0.000000000	1
+project	agent	kind	tool	model	effort	actions	out_tokens	in_tokens	in_unread
+NULL	NULL	reply	NULL	m-a	NULL	2	19.000000000	0.000000000	0
+acme	builder-2	reply	NULL	m-a	NULL	3	15.000000000	10.000000000	0
+acme	builder-2	reply	NULL	m-a	high	1	50.000000000	520.000000000	0
+acme	builder-2	reply	NULL	m-b	NULL	1	40.000000000	26.000000000	0
+acme	builder-2	reply	NULL	m-z	NULL	1	2.000000000	0.000000000	0
+acme	builder-2	spawn	NULL	m-a	NULL	1	7.000000000	0.000000000	0
+acme	builder-2	spawn	NULL	m-a	high	1	60.000000000	120.000000000	0
+acme	builder-2	unclassed	Read	m-a	NULL	1	30.000000000	130.000000000	0
+acme	hub	reply	NULL	m-a	NULL	3	22.000000000	0.000000000	1

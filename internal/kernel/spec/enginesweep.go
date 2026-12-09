@@ -1,0 +1,51 @@
+package spec
+
+import (
+	"context"
+	"time"
+)
+
+// A SweepRule is how long one fleet's database keeps a session's detail:
+// KeepDays, the setting that set it (From: skein.toml's [record] keep_days,
+// machine.toml's [store] keep_days, or the default) and the hash of that
+// file's version (Config, "" for the default), which its sweep's ledger
+// lines name.
+// Every is how often the Engine sweeps, and NoteKeepDays how long a long
+// note's file is kept after its delivery.
+type SweepRule struct {
+	KeepDays     int
+	From         string
+	Config       string
+	Every        time.Duration
+	NoteKeepDays int
+}
+
+// A Swept is what one sweep did to one detail table: the rows written
+// before Cutoff it deleted, and those it kept because their session has no
+// total yet (Waiting).
+type Swept struct {
+	Table   string
+	Cutoff  time.Time
+	Deleted int64
+	Waiting int64
+}
+
+// A Sweeper is a database whose detail ages out: Sweep deletes each detail
+// table's rows written before cutoff, of a session whose total is written
+// or of none, keeping any row a kept row names, and then checkpoints.
+type Sweeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+	Sweep(ctx context.Context, cutoff time.Time) ([]Swept, error)
+}
+
+// A NoteKeeper is a database that says whether a long note's file is still
+// needed: named by a note not yet taken, or by one taken at or after since.
+type NoteKeeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
+	NoteNeeded(ctx context.Context, path string, since time.Time) (bool, error)
+}
+
+// NoteBodies are the long notes' files of a fleet's agents: Old lists those
+// written before before, and Remove takes one away.
+type NoteBodies interface { //nolint:iface // a port: facts/inbox fills it and the Engine's process calls it, outside spec
+	Old(fleet string, before time.Time) ([]string, error)
+	Remove(path string) error
+}

@@ -104,9 +104,6 @@ type Effective struct {
 	// the defaults (WarnShare, RiseWindow).
 	ContextWarn   int    `json:"contextWarn,omitempty"`
 	ContextWindow string `json:"contextWindow,omitempty"`
-	// WakeWindow is how long a note to an idle agent waits for the next, "20s";
-	// "0" wakes per note, "" is the default.
-	WakeWindow    string `json:"wakeAfter,omitempty"`
 	RemoteControl bool   `json:"remoteControl"` // --remote-control=
 	StartPrompt   string `json:"startPrompt,omitempty"`
 	// Chrome is Claude in Chrome: true --chrome, false --no-chrome, nil
@@ -128,6 +125,12 @@ type Effective struct {
 	// MessageMax is how many messages to one receiver in MessageWindow, 0
 	// for DefaultMessageMax (F6).
 	MessageMax int `json:"messageMax,omitempty"`
+	// MessageWindow is message_window, "10m", what MessageMax and
+	// MessageCeiling count over; "" for DefaultMessageWindow.
+	MessageWindow string `json:"messageWindow,omitempty"`
+	// MessageCeiling is how many messages to one receiver in the window
+	// before one is refused, 0 for DefaultMessageCeiling.
+	MessageCeiling int `json:"messageCeiling,omitempty"`
 
 	// Instructions are the Markdown files, general first: the brief
 	// carries them.
@@ -159,10 +162,9 @@ type Instruction struct {
 // Limits are the project's ceilings over this agent, the strictest level's
 // each.
 type Limits struct {
-	Cap      int    `json:"cap"`               // agents at once: the project's and the machine's, the lower
-	KindMax  int    `json:"kindMax,omitempty"` // agents of this kind at once
-	TTL      string `json:"ttl,omitempty"`     // a throwaway's hard stop
-	Worktree bool   `json:"worktree,omitempty"`
+	Cap      int  `json:"cap"`               // agents at once: the project's and the machine's, the lower
+	KindMax  int  `json:"kindMax,omitempty"` // agents of this kind at once
+	Worktree bool `json:"worktree,omitempty"`
 }
 
 // A Source is where one value was set.
@@ -270,7 +272,8 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Account, e.IdleTimeout, e.StartPrompt = str(keyAccount), str("idle_timeout"), str("start_prompt")
 	e.Launcher, e.ParkAfter, e.IdleNoticeAfter = str(keyLauncher), str(keyParkAfter), str(keyIdleNotice)
 	e.Inbound, e.MessageMax = str(keyInbound), num(keyMessageMax)
-	e.WakeWindow, e.ContextWarn, e.ContextWindow = str(keyWakeWindow), num(keyContextWarn), str(keyContextWindow)
+	e.MessageWindow, e.MessageCeiling = str(keyMessageWindow), num(keyMessageCeiling)
+	e.ContextWarn, e.ContextWindow = num(keyContextWarn), str(keyContextWindow)
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
 	e.AccountResume, _ = got[keyAccountResume].(bool)
@@ -305,7 +308,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		e.Sources[keySummary] = []Source{{Level: Agent.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "agents."+agent)}}
 	}
 	e.Summary = summary
-	e.Limits = Limits{KindMax: num(keyMax), TTL: str(keyTTL)}
+	e.Limits = Limits{KindMax: num(keyMax)}
 	e.Limits.Worktree, _ = got[keyWorktree].(bool)
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"] = []Source{{Level: Project.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "cap")}}
@@ -501,6 +504,26 @@ func (e Effective) MessageLimit() int {
 		return e.MessageMax
 	}
 	return DefaultMessageMax
+}
+
+// MessageSpan is MessageWindow, or DefaultMessageWindow when unset or not a
+// time (check refuses that).
+func (e Effective) MessageSpan() time.Duration {
+	if d, err := time.ParseDuration(e.MessageWindow); err == nil && d > 0 {
+		return d
+	}
+	return DefaultMessageWindow
+}
+
+// MessageStop is MessageCeiling, or DefaultMessageCeiling when unset, and
+// never below MessageLimit: the digest holds what is past the limit, up to
+// the ceiling.
+func (e Effective) MessageStop() int {
+	c := e.MessageCeiling
+	if c <= 0 {
+		c = DefaultMessageCeiling
+	}
+	return max(c, e.MessageLimit())
 }
 
 // Thousands is n with commas, as a person reads a token count.

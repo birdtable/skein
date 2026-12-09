@@ -1,0 +1,28 @@
+spec.EngineReportRows
+contract int
+agents []spec.ReportAgent
+agents[].agent string
+agents[].sessions []spec.ReportSession
+agents[].sessions[].id string
+agents[].sessions[].started time.Time
+agents[].sessions[].sent []spec.ReportSent
+agents[].sessions[].sent[].to string
+agents[].sessions[].sent[].at time.Time
+agents[].sessions[].sent[].text string
+agents[].sessions[].sent_unread string omitempty
+agents[].sessions[].woke bool omitempty
+agents[].input int64
+agents[].output int64
+agents[].cache_read int64
+agents[].cache_write int64
+agents[].unread int64
+agents[].kinds []spec.ReportKind
+agents[].kinds[].kind string
+agents[].kinds[].tool string omitempty
+agents[].kinds[].model string
+agents[].kinds[].effort string
+agents[].kinds[].actions int64
+agents[].kinds[].out_tokens float64
+agents[].kinds[].in_tokens float64
+agents[].kinds[].in_unread int64
+agents[].notes int64

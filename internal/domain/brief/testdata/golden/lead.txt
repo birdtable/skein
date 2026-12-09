@@ -11,10 +11,10 @@ folder           You work in /w/shop-lead (branch skein/shop-lead).
                  Work only here. Don't create, enter or switch worktrees, and don't work in the main clone.
 scratch          /s/shop-lead: notes, drafts and throwaway files go here, never in the worktree, where unsaved work stops a stand-down.
 log              NOW (builder-2): ticket #41 at review
- (docs/runs/shop/2026-10-21.md). Write your NOW (shop-lead): line there as you work, citing a ticket, a sha or a decision, never HEAD.
+ (docs/runs/shop/2026-10-21.md). Write your NOW line there as you work, with `skein log now "<text>" --apply` and no git: it is written as shop-lead. Cite a ticket, a sha or a decision, never HEAD.
 left off         no NOW (shop-lead): line on the default branch yet. A line pushed only to a branch is not read.
 pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.
-messages         batch them: one message per checkpoint, and no reply that only acknowledges. The 7th to one agent in 10 minutes is refused. Questions and findings go to hub.
+messages         batch them: one message per checkpoint, and no reply that only acknowledges. Past 6 to one agent in 10 minutes, the rest wait in its inbox; the 31st is refused. Questions and findings go to hub.
                  To reach a teammate, run `skein send <name> <text> --apply`: it goes by the teammate's inbox, so a second session of the same name never makes it ambiguous, and it wakes a teammate who is asleep. SendMessage reaches one that runs, and skein holds it for one that is down; when it answers that two agents are named <name>, send to `<name> [ref]` with the ref ListAgents shows.
 
 --- kind instructions: kinds/lead.md

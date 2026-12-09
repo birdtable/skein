@@ -14,7 +14,6 @@ import (
 
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // RoundWatchdog bounds a fleet's rounds by [engine] round_limit, as the binary
@@ -257,7 +256,7 @@ func send(ctx context.Context, ch chan<- string, why string) {
 
 // Freed is a trigger that fires when what is available climbs back over
 // floor: the memory sample crossing back, read every poll.
-func Freed(poll time.Duration, read func(state string) machine.Info, state string, floor int64) Trigger {
+func Freed(poll time.Duration, read func(state string) spec.MachineInfo, state string, floor int64) Trigger {
 	return func(ctx context.Context, ch chan<- string) {
 		below := false
 		for {

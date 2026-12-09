@@ -89,7 +89,7 @@ func TestWorkRunsOnlyWithALiveShellBehindIt(t *testing.T) {
 		{"a zsh at no launch", tree(lstart(now.Add(-50 * time.Minute))), contract.Idle, [2]int{0, 0}, 0},
 		{"two zsh whose starts are ticks", tree("1234", "5678"), contract.Idle, [2]int{2, 0}, 0},
 	} {
-		p := &project{w: &world{now: now, table: c.table}}
+		p := &project{w: &world{now: now, table: c.table, r: &Reader{cfg: Config{ProcStart: proc.When}}}}
 		ag := &agent{alive: spec.Yes, rec: &spec.SessionRead{Record: spec.Session{PID: 7, StartedAt: began.UnixMilli()}},
 			current: &transcript.File{Background: bg}}
 		n, _ := p.work(ag, string(c.state))

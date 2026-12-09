@@ -1,5 +1,4 @@
 model    = "opus"
 context  = 200_000
 max      = 2
-ttl      = "45m"
 worktree = true
