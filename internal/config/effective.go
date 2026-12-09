@@ -79,7 +79,11 @@ type Effective struct {
 	// to another account on its own; a move a person pins carries it anyway
 	// Off is the default and is not written, so the config hash of
 	// an agent that never set it does not move.
-	AccountResume bool   `json:"accountResume,omitempty"`
+	AccountResume bool `json:"accountResume,omitempty"`
+	// AccountDialog is account_dialog, "" where no level sets it, which
+	// AccountDialogOr reads as DefaultAccountDialog. Unset is not written,
+	// so the config hash of an agent that never set it does not move.
+	AccountDialog string `json:"accountDialog,omitempty"`
 	Priority      int    `json:"priority"`              // higher starts first
 	IdleTimeout   string `json:"idleTimeout,omitempty"` // stand down once idle this long; never. The reconcile reads it
 	// ParkAfter is how long it idles before it is parked to make room for a
@@ -258,6 +262,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 	e.Context, e.ContextMax, e.ResumeMax, e.Priority = num(keyContext), num(keyContextMax), num(keyResumeMax), num("priority")
 	e.RemoteControl, _ = got[keyRemote].(bool)
 	e.AccountResume, _ = got[keyAccountResume].(bool)
+	e.AccountDialog = str(keyAccountDialog)
 	if b, ok := got[keyChrome].(bool); ok {
 		e.Chrome = &b
 	}
@@ -509,4 +514,13 @@ func (t *Tree) Declared() []string {
 func (t *Tree) HasKindFile(kind string) bool {
 	k := t.kinds[kind]
 	return k != nil && !k.builtin && (k.legacy || k.layer != nil)
+}
+
+// AccountDialogOr is e's account_dialog, DefaultAccountDialog where no level
+// sets it.
+func (e Effective) AccountDialogOr() string {
+	if e.AccountDialog == "" {
+		return DefaultAccountDialog
+	}
+	return e.AccountDialog
 }

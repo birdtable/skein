@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/observe"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -152,7 +153,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices}, func(s string) bool { return s == "" }))
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus above: the command has no context of its own
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }
