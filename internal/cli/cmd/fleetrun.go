@@ -46,7 +46,7 @@ func Run(ctx context.Context, o RunOptions) int {
 
 func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the context is the caller's now; the body is as complex as it was, and a split would grow the surface past its budget
 	if o.Branch != "" {
-		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
+		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil {

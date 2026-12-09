@@ -342,7 +342,7 @@ func deliveredWord(fl *crew, name string, r loop.Request) string {
 	if fl.Stand.Delivered(name, r) {
 		return "delivered"
 	}
-	return "not delivered: no hook of that session has read it (it loads no skein hook, its wake did not fire, or another session runs: C-1, B-661)"
+	return "not delivered: no hook of that session has read it (it loads no skein hook, its wake did not fire, or another session runs)"
 }
 
 // standing is a stop's and a park's side of the machine (loop.Stand).

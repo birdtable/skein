@@ -35,7 +35,7 @@ func (sr statusRead) guardsOff(ctx context.Context, file string) []string {
 	var warn []string
 	for _, a := range sr.report(ctx, t.Formation, sessions(ctx, homes).Reads).Agents {
 		if a.Adopted {
-			warn = append(warn, a.Name+": "+plan.GuardsOff+": no ask guard and no push gate, since skein's hooks come in on a session's command line and can't be added to one that runs; "+plan.GuardsOn+" (G-115)")
+			warn = append(warn, a.Name+": "+plan.GuardsOff+": no ask guard and no push gate, since skein's hooks come in on a session's command line and can't be added to one that runs; "+plan.GuardsOn+"")
 		}
 	}
 	return warn

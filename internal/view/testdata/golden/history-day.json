@@ -143,7 +143,7 @@
     {
       "what": "the states at each bucket's end",
       "source": "hook",
-      "why": "they rebuild from the hook events by bucket, which history does not read (G-638)"
+      "why": "they rebuild from the hook events by bucket, which history does not read"
     },
     {
       "what": "history before 2026-10-19T09:00:00Z",

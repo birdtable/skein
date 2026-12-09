@@ -330,7 +330,7 @@ func TestUpsHelpSaysWhatAnIdleStandDownDoes(t *testing.T) {
 			}
 		}
 	}
-	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3", "G-090"} {
+	for _, want := range []string{"idle_timeout", "asleep", "adopted", "R3"} {
 		if !strings.Contains(up.Long, want) {
 			t.Errorf("skein up --help does not say %q of the idle stand-down:\n%s", want, up.Long)
 		}

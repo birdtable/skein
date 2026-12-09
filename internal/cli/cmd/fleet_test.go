@@ -157,7 +157,7 @@ b = { kind = "builder", repo = "me/acme" }
 	}{
 		{StartOptions{File: p.file, Name: "nobody"}, ending.Code(ending.Usage), "declares no agent called nobody"},
 		{StartOptions{File: p.file, Name: "builder"}, ending.Code(ending.Usage), "builder is a kind: skein run builder"},
-		{StartOptions{File: p.file, Name: "a", Branch: "x"}, ending.Code(ending.Failed), "G-087"},
+		{StartOptions{File: p.file, Name: "a", Branch: "x"}, ending.Code(ending.Failed), "waits for skein to make worktrees"},
 	} {
 		if out, code := capture(t, func() int { return Start(c.o) }); code != c.code || !strings.Contains(out, c.says) {
 			t.Errorf("%+v: exit %d\n%s", c.o, code, out)
@@ -961,7 +961,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	_ = os.MkdirAll(filepath.Join(dir, "kinds"), 0o700)
 	_ = os.WriteFile(filepath.Join(dir, "kinds", "scout.toml"), []byte("worktree = true\n"), 0o600)
 	dryRun(t, false)
-	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "G-086") {
+	if out, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout"}) }); code != ending.Code(ending.Failed) || !strings.Contains(out, "does not make an instance's worktree") {
 		t.Errorf("worktree kind: exit %d\n%s", code, out)
 	}
 	if _, code := capture(t, func() int { return Run(t.Context(), RunOptions{File: p.file, Kind: "scout", Branch: "x"}) }); code != ending.Code(ending.Failed) {
