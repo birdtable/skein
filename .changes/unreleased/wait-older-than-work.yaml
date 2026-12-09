@@ -1,0 +1,3 @@
+body: |-
+  - `skein status`, the view and the watch no longer say an agent waits on you while it works: a wait Claude's session list still holds, set before the session's last tool call, reads working. Before, a prompt a subagent answered could read as waiting for as long as the list kept it.
+time: 2026-12-09T03:14:21.000000+00:00

@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"testing"
 	"time"
@@ -90,6 +91,68 @@ func TestStatusReadsAListsWaitOlderThanTheLastToolEventAsWorking(t *testing.T) {
 			if a := got[name]; a.State != c.state || a.Source != c.source {
 				t.Errorf("%s: %s %+v, want %s from %s", c.name, name, a, c.state, c.source)
 			}
+		}
+	}
+}
+
+// status reads an agent whose turn ended, and which sits in Claude's async
+// Stop wait, as idle from its hook events, though the list counts the session
+// as busy while that wait runs: the hook events are R5's first word, the list
+// the next. With no row of the session in the Engine, the list says. A stop
+// settles on the same reading (Crew.StoodDown: idle, the request delivered).
+//
+// What it costs when this fails: a clean, pushed agent idle at its prompt
+// reads working, so its stop never settles and park refuses it (seen: three
+// stops of 10 minutes each).
+func TestStatusReadsAnAgentInItsStopWaitAsIdleFromItsHookEvents(t *testing.T) {
+	def, data := isolate.TempDir(t), isolate.TempDir(t)
+	t.Setenv("CLAUDE_CONFIG_DIR", def)
+	t.Setenv("XDG_DATA_HOME", data)
+	t.Setenv("XDG_STATE_HOME", isolate.TempDir(t))
+	t.Setenv("XDG_CONFIG_HOME", isolate.TempDir(t))
+	hub := filepath.Join(data, "skein", "acme", "agents", "hub")
+	if err := os.MkdirAll(filepath.Join(def, "sessions"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(hub, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	for p, body := range map[string]string{
+		filepath.Join(def, "fake-agents.json"):     `[{"sessionId":"s-hub","pid":101,"cwd":"` + hub + `","kind":"interactive","status":"busy","startedAt":1}]`,
+		filepath.Join(def, "sessions", "101.json"): `{"pid":101,"cwd":"` + hub + `","sessionId":"s-hub","status":"busy","procStart":"x"}`,
+	} {
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	swap(t, &proc.StartOf, func(int) (string, error) { return "x", nil })
+	ended := time.Now().Add(-40 * time.Minute)
+	for _, c := range []struct {
+		name   string
+		hooks  []spec.LastHook
+		state  string
+		source string
+	}{
+		{"its turn ended, the Stop wait running", []spec.LastHook{{Session: "s-hub", Agent: "hub", Kind: "turn.end", At: ended, Tool: ended.Add(-time.Second)}}, "idle", "hook"},
+		{"no row of the session", nil, "working", spec.SourceList},
+	} {
+		swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{hooks: c.hooks} })
+		out, code := capture(t, func() int {
+			return Status(envDirs(t), StatusOptions{File: "../../formation/testdata/acme.toml", JSON: true})
+		})
+		if code != 0 {
+			t.Fatalf("%s: exit %d:\n%s", c.name, code, out)
+		}
+		var r StatusReport
+		if err := json.Unmarshal([]byte(out), &r); err != nil {
+			t.Fatal(err)
+		}
+		i := slices.IndexFunc(r.Agents, func(a AgentStatus) bool { return a.Name == "hub" })
+		if i < 0 {
+			t.Fatalf("%s: no hub in %s", c.name, out)
+		}
+		if a := r.Agents[i]; a.State != c.state || a.Source != c.source {
+			t.Errorf("%s: hub %+v, want %s from %s", c.name, a, c.state, c.source)
 		}
 	}
 }
