@@ -14,7 +14,7 @@ import (
 const (
 	callsBegin  = "        # slot shared-calls begin\n"
 	callsEnd    = "        # slot shared-calls end\n"
-	sparedBegin = "      # shared-calls spared begin: rendered from .gragas/uses.yaml's calls (#3861), never written here\n"
+	sparedBegin = "      # shared-calls spared begin: rendered from .gragas/uses.yaml's calls, never written here\n"
 	sparedEnd   = "      # shared-calls spared end\n"
 )
 
@@ -28,7 +28,7 @@ func yamlRegex(s string) string { return strings.ReplaceAll(regexp.QuoteMeta(s),
 // its owner spared by path, and the files still on the call spared by name until their ticket.
 func renderCalls(rows []usesRow) (forbid, spared string, faults []string) {
 	var f, s strings.Builder
-	f.WriteString("        # rendered from .gragas/uses.yaml's calls (#3861), never written here:\n")
+	f.WriteString("        # rendered from .gragas/uses.yaml's calls, never written here:\n")
 	f.WriteString("        # TestTheSharedCallsAreRenderedFromTheRegister holds the two equal.\n")
 	for _, r := range rows {
 		if r.section != "calls" {

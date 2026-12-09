@@ -1,4 +1,4 @@
-# The register of libraries, as it holds for skein (#3472), from the libraries
+# The register of libraries, as it holds for skein, from the libraries
 # audit's matrix for skein of 14 Nov 2026.
 #
 # picks: what skein uses for each job, and what each one bans. denied is every banned
@@ -7,7 +7,7 @@
 # rows and review, each landing with its own switch ticket.
 # calls: the forbidigo rows .golangci.yml carries for a pick, rendered from these rows into its
 # shared-calls slot, with the exclusions that spare the owner and the files still on the call
-# (#3861). forbid is the pattern; owner the paths the pick leaves the call to, owner_why why;
+# Forbid is the pattern; owner the paths the pick leaves the call to, owner_why why;
 # spared the files that still call it, each moved by the ticket ticket names, or by its own as
 # path=#N, a list that only falls. TestTheSharedCallsAreRenderedFromTheRegister holds
 # .golangci.yml to the render and each spared file to a call it still makes.

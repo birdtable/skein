@@ -4,7 +4,7 @@
 # by the skein ticket its reason names, and its exit is the file itself, whose change retires it.
 # TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds this list to the tree and to
 # .golangci.yml's arch.ports.24 exclusion. Read by gragas check (gates.exemptions.4).
-# os-code (#3861): the scan widened to gragas's kinds, a system's file name on a test too, a
+# os-code: the scan widened to gragas's kinds, a system's file name on a test too, a
 # //go:build line naming a system, runtime.GOOS or GOARCH, a /proc/ path and sysctl
 # (internal/tooling/repo/oscode_test.go); the files it found on main at 7934091f, and at
 # 6c1d909e those drain 25a2 brought, have rows. From here TestTheOSCodeRowsOnlyFall refuses

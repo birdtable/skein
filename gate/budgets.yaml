@@ -1,8 +1,8 @@
-# The seconds each unit of skein's gate may take (#3450; #2721, #3086): one line a unit, its limit
+# The seconds each unit of skein's gate may take: one line a unit, its limit
 # and why. hatch budget judges a member's wall time against its row; with the 1-minute load above
 # the CPUs the time is "not measured: load", never judged by a higher limit. A limit only falls:
-# one that rises needs a line "budget <id>: <reason>" in the PR's change file (#3088), which
-# gate budget-rise checks. The operator's budgets (3 Dec): commit 3 s, push 60 s, release 6 min.
+# one that rises needs a line "budget <id>: <reason>" in the PR's change file, which
+# gate budget-rise checks. The budgets: commit 3 s, push 60 s, release 6 min.
 format: 1
 budgets:
   - {id: tier-pre-commit, limit: 3, reason: "the operator's commit budget, 3 Dec"}
