@@ -119,11 +119,19 @@ func git(parent context.Context, limit time.Duration, dir string, v gitrun.Verb,
 }
 
 // read runs git with args, fixed words a read-only subcommand takes, in dir
-// under limit (git).
+// under limit (git). A read its own limit ended is tried once more before it
+// is unread, as a fetch and a status are: on a loaded machine one start of
+// git can stall past the limit, and a read changes nothing, so a second try
+// costs only its time. A deadline the caller set is its own, and not tried
+// again.
 func read(parent context.Context, limit time.Duration, dir string, args ...string) ([]byte, error) {
 	v := verb(args[0], words(args...)...)
 	v.Objects = args[0] == "rev-list"
-	return git(parent, limit, dir, v)
+	out, err := git(parent, limit, dir, v)
+	if errors.Is(err, context.DeadlineExceeded) && parent.Err() == nil {
+		out, err = git(parent, limit, dir, v)
+	}
+	return out, err
 }
 
 // writeVerb runs v, a Writes verb, in dir under limit, in a hooks folder of its
