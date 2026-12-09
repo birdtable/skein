@@ -136,11 +136,16 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := spool.LocalMachine()
 	useInbox(machine)
 	c := process.Config{
-		Lock:      filepath.Join(d.State, process.LockName),
-		Folder:    door.Dir(sockets),
-		Beat:      door.Dir(d.State),
-		Record:    func(addr string) error { return door.Record(d.State, addr) },
-		Listening: func(addr string) { say("listening at %s", addr) },
+		Lock:   filepath.Join(d.State, process.LockName),
+		Folder: door.Dir(sockets),
+		Beat:   door.Dir(d.State),
+		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Listening: func(addr string) {
+			say("listening at %s", addr)
+			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again (#4695)
+			limit, every := doorBounds(d)
+			go worker.Door(ctx, limit, every, engineclient.New(addr, engineclient.Dial{}).Up, errw)
+		},
 		Databases: databases{dirs: d},
 		List:      worker.At(d.State),
 		Traces:    engineclient.TracesAt(d.State),

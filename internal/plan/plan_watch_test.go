@@ -215,3 +215,37 @@ func pass(d time.Duration) {
 func ledgerOf(state string) Ledger {
 	return LedgerOf(paths.Dirs{State: state}, "acme")
 }
+
+// The watchdog is told each round as it starts and let go only once the
+// round and its telling are done, so a hang in either is bounded.
+//
+// What it costs when this fails: a round hung in its telling runs past
+// [engine] round_limit unseen, and the fleet's worker never ends to be
+// run again.
+func TestTheWatchdogHoldsEachRoundAndItsTelling(t *testing.T) {
+	t.Parallel()
+	synctest.Test(t, func(t *testing.T) {
+		var mu sync.Mutex
+		var seen []string
+		say := func(s string) { mu.Lock(); seen = append(seen, s); mu.Unlock() }
+		w := &Watcher{Floor: time.Minute,
+			Watchdog: func(why string) func() { say("armed: " + why); return func() { say("done") } },
+			Round:    func(context.Context, string) (Plan, error) { say("round"); return Plan{}, nil },
+			Rounds:   func(string, Plan, error) { say("told") }}
+		ctx, cancel := context.WithCancel(context.Background())
+		ended := make(chan error)
+		go func() { ended <- w.Run(ctx) }()
+		synctest.Wait()
+		pass(time.Minute)
+		cancel()
+		if err := <-ended; err != nil {
+			t.Fatal(err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		want := []string{"armed: the watch started", "round", "told", "done", "armed: the floor timer", "round", "told", "done"}
+		if strings.Join(seen, "|") != strings.Join(want, "|") {
+			t.Errorf("seen %q, want %q", seen, want)
+		}
+	})
+}
