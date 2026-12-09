@@ -93,6 +93,16 @@
 :root {
     --seg-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
     --sheet-shadow: 0 -8px 28px rgba(15, 20, 30, 0.16);
-    --logo-ground: #c7d0d8;
+    --logo-ground: #161a1f;
+    --logo-ink: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+        --logo-ground: #e7eaee;
+        --logo-ink: #161a1f;
+    }
+}
+:root[data-theme='dark'] {
+    --logo-ground: #e7eaee;
     --logo-ink: #161a1f;
 }
