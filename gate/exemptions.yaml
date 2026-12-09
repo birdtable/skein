@@ -207,11 +207,6 @@ exemptions:
     exit: internal/adapters/runtime/claude/read/nowait_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-cli-cmd-fleetrun
-    rule: arch.ports.24
-    path: internal/cli/cmd/fleetrun.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/fleetrun.go
     owner: skein
     expires: "2027-06-30"
   - id: os-cli-cmd-fleetup
