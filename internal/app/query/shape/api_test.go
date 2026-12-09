@@ -93,7 +93,7 @@ func samples(t *testing.T) map[string]any {
 
 	home := Home{Schema: Schema, At: at,
 		Machine: Machine{Running: 4, Cap: ptr(12), Config: "read", ConfigFile: "~/.config/skein/machine.toml", Pressure: "normal", RAMBytes: 64 << 30, Cores: 10, UsedBytes: ptr(int64(21 << 30)),
-			SwapBytes: ptr(int64(0)), CPUPct: ptr(12.5), Rest: &Usage{MemP95: ptr(int64(12 << 30)), Samples: 360, Source: FromMachine},
+			SwapBytes: new(int64(0)), CPUPct: new(12.5), Rest: &Usage{MemP95: new(int64(12 << 30)), Samples: 360, Source: FromMachine},
 			UnreadSlots: []UnreadSlot{{Queue: "heavy-test", Slot: 1, Why: "its holder's note could not be read"}}, Source: FromMachine},
 		SwitchPct: ptr(90.0),
 		Accounts: []Account{{Name: "claude:work", SessionPct: new(71.0), WeekPct: new(48.0), SessionReset: new(at.Add(2 * time.Hour)), ReadAt: new(at.Add(-time.Minute)), Active: true, Source: FromAccounts,
