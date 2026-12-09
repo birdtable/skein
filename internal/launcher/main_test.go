@@ -9,6 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/launcher/superset"
 	"github.com/birdtable/skein/internal/adapters/launcher/tmux"
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -17,7 +18,7 @@ import (
 // variable of the agent or lander that started them, and a HOME of their
 // own.
 func TestMain(m *testing.M) {
-	machine.Wire()                                                                                // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	machine.Wire(rosterread.StarterKinds{})                                                       // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	if err := errors.Join(tmux.Register(spec.Wired), superset.Register(spec.Wired)); err != nil { // as cmd/skein's wire does
 		panic(err)
 	}

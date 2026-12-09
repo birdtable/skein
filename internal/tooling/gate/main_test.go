@@ -11,12 +11,13 @@ import (
 
 	"github.com/birdtable/go-testkit"
 
+	rosterread "github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 func TestMain(m *testing.M) {
-	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	machine.Wire(rosterread.StarterKinds{}) // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	code, err := testkit.Main(tests(func() int {
 		var err error
 		if pinned.dir, err = os.MkdirTemp("", "gate-task-"); err != nil {
