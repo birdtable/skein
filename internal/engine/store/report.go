@@ -28,7 +28,7 @@ func reportOf(ctx context.Context, db *sql.DB, q spec.ReportAsk) ([]spec.ReportA
 		if a, ok := by[name]; ok {
 			return a
 		}
-		by[name] = &spec.ReportAgent{Agent: name, Sessions: []spec.ReportSession{}}
+		by[name] = &spec.ReportAgent{Agent: name, Sessions: []spec.ReportSession{}, Kinds: []spec.ReportKind{}}
 		order = append(order, name)
 		return by[name]
 	}
@@ -37,6 +37,9 @@ func reportOf(ctx context.Context, db *sql.DB, q spec.ReportAsk) ([]spec.ReportA
 	}
 	if err := reportTokens(ctx, db, q, agent); err != nil {
 		return nil, fmt.Errorf("read %s's tokens: %w", q.Project, err)
+	}
+	if err := reportKinds(ctx, db, q, agent); err != nil {
+		return nil, fmt.Errorf("read %s's tokens by kind: %w", q.Project, err)
 	}
 	if err := reportNotes(ctx, db, q, agent); err != nil {
 		return nil, fmt.Errorf("read %s's notes: %w", q.Project, err)
@@ -104,6 +107,37 @@ func reportTokens(ctx context.Context, db *sql.DB, q spec.ReportAsk, agent func(
 		}
 		a := agent(name)
 		a.Input, a.Output, a.CacheRead, a.CacheWrite, a.Unread = n[0], n[1], n[2], n[3], n[4]
+	}
+	return rows.Err()
+}
+
+// reportKinds are each agent's tokens in the span by the kind of action
+// that spent them and the calls' model and effort: kind_tokens_v over the
+// span's calls, as skein usage reads it over the week's.
+func reportKinds(ctx context.Context, db *sql.DB, q spec.ReportAsk, agent func(string) *spec.ReportAgent) (err error) {
+	src, err := overWeek("kind_tokens_v")
+	if err != nil {
+		return err
+	}
+	rows, err := db.QueryContext(ctx, src+` SELECT agent, kind, tool, model, effort, actions, out_tokens, in_tokens, in_unread
+		FROM kind_tokens_v WHERE project = ? AND agent IS NOT NULL
+		ORDER BY agent, kind, coalesce(tool, ''), coalesce(model, ''), coalesce(effort, '')`,
+		q.From.UTC(), q.To.UTC(), q.Project)
+	if err != nil {
+		return err
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		var name string
+		var k spec.ReportKind
+		var tool, model, effort sql.NullString
+		var outT, inT sql.NullFloat64
+		if err := rows.Scan(&name, &k.Kind, &tool, &model, &effort, &k.Actions, &outT, &inT, &k.InUnread); err != nil {
+			return err
+		}
+		k.Tool, k.Model, k.Effort, k.Out, k.In = tool.String, model.String, effort.String, outT.Float64, inT.Float64
+		a := agent(name)
+		a.Kinds = append(a.Kinds, k)
 	}
 	return rows.Err()
 }

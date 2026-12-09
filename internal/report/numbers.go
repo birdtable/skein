@@ -1,9 +1,9 @@
 package report
 
 // The night in numbers: what the span's events, which skein-engine keeps,
-// count for each roster agent and for the fleet. Tokens, growth and budgets
-// are counted by their own parts of the report; this file counts restarts,
-// limits hit, failed turns and runtime.
+// count for each roster agent and for the fleet. This file counts restarts,
+// limits hit, failed turns and runtime; numbers_more.go the tokens by kind,
+// the databases' sizes and the runtime's version.
 
 import (
 	"fmt"
@@ -23,6 +23,12 @@ const RateLimit = "rate_limit"
 type Numbers struct {
 	Agents []AgentNumbers `json:"agents"`
 	Fleet  Counts         `json:"fleet"`
+	// Sizes are the machine's databases' sizes at the night's start and
+	// end, nil when they were not read.
+	Sizes []SizeAt `json:"sizes"`
+	// Runtime is the runtime's version, as its adapter reports it, nil
+	// when it could not be read.
+	Runtime *string `json:"runtime"`
 }
 
 // AgentNumbers is one agent's counts, and the counts that reached the
@@ -45,6 +51,9 @@ type Counts struct {
 	FailedTurns *int `json:"failedTurns"`
 	// RuntimeMinutes are the minutes its sessions ran inside the span.
 	RuntimeMinutes *int `json:"runtimeMinutes"`
+	// Kinds are its tokens by the kind of action that spent them, from the
+	// Engine's rows: nil when they were not read.
+	Kinds []KindTokens `json:"kinds"`
 }
 
 // numbers counts the night from in's events and the restarts r found.
@@ -73,8 +82,12 @@ func (r *Report) numbers(in Inputs) {
 	if read {
 		fleet = Counts{Restarts: new(0), LimitsHit: new(0), FailedTurns: new(0), RuntimeMinutes: new(0)}
 	}
+	if in.SpansErr == "" && in.Spans != nil {
+		fleet.Kinds = []KindTokens{}
+	}
 	for _, a := range in.Agents {
 		n := AgentNumbers{Agent: a.Name, Flagged: []string{}}
+		n.Kinds = kindsOf(in, a.Name)
 		if read {
 			n.Restarts, n.LimitsHit, n.FailedTurns = new(restarts[a.Name]), new(limits[a.Name]), new(failed[a.Name])
 			n.RuntimeMinutes = runtime(in, a)
@@ -84,6 +97,10 @@ func (r *Report) numbers(in Inputs) {
 		r.Numbers.Agents = append(r.Numbers.Agents, n)
 	}
 	r.Numbers.Fleet = fleet
+	r.Numbers.Sizes = sizesAt(in)
+	if in.RuntimeErr == "" && in.Runtime != "" {
+		r.Numbers.Runtime = new(in.Runtime)
+	}
 }
 
 // flags are the counts of c that reached their flag, 0 being no flag.
@@ -107,7 +124,8 @@ func (c Counts) plus(o Counts) Counts {
 		return new(*a + *b)
 	}
 	return Counts{Restarts: add(c.Restarts, o.Restarts), LimitsHit: add(c.LimitsHit, o.LimitsHit),
-		FailedTurns: add(c.FailedTurns, o.FailedTurns), RuntimeMinutes: add(c.RuntimeMinutes, o.RuntimeMinutes)}
+		FailedTurns: add(c.FailedTurns, o.FailedTurns), RuntimeMinutes: add(c.RuntimeMinutes, o.RuntimeMinutes),
+		Kinds: plusKinds(c.Kinds, o.Kinds)}
 }
 
 // runtime is the minutes a's sessions ran inside the span, nil when one of
@@ -203,6 +221,7 @@ func numberSection(b *strings.Builder, n Numbers) {
 			p("- %s: %s\n", a.Agent, f)
 		}
 	}
+	moreLines(b, n)
 }
 
 // unreadWord stands in a table's cell for a count not read.
