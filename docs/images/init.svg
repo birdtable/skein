@@ -1,91 +1,69 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="667" height="319" viewBox="0 0 667 319" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein init">
-<rect x="0.5" y="0.5" width="666" height="318" rx="10" fill="#ffffff" stroke="#edebe7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="667" height="277" viewBox="0 0 667 277" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein init">
+<rect x="0.5" y="0.5" width="666" height="276" rx="10" fill="#ffffff" stroke="#edebe7"/>
 <path d="M0 10a10 10 0 0 1 10-10h647a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
 <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
 <text x="333" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein init</text>
 <text x="22.00" y="64" fill="#6b7078">$</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
 <text x="89.44 97.87 106.30 114.73" y="64" fill="#1e1e1e">init</text>
-<circle cx="24.11" cy="98.38" r="1.77" fill="#6b7078"/>
-<circle cx="28.32" cy="103.62" r="1.77" fill="#6b7078"/>
-<circle cx="32.54" cy="108.88" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="108.88" r="1.77" fill="#0e7490"/>
-<circle cx="24.11" cy="119.38" r="1.77" fill="#6b7078"/>
-<circle cx="28.32" cy="114.12" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="114.12" r="1.77" fill="#0e7490"/>
-<circle cx="53.61" cy="124.62" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="129.88" r="1.77" fill="#0e7490"/>
-<circle cx="57.83" cy="119.38" r="1.77" fill="#0e7490"/>
-<circle cx="74.69" cy="124.62" r="1.77" fill="#0e7490"/>
-<circle cx="78.90" cy="129.88" r="1.77" fill="#0e7490"/>
+<rect x="22.00" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="30.43" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="38.86" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="55.72" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="64.15" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="72.58" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="89.44" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="97.87" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="106.30" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="123.16" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="131.59" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="140.02" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="156.88" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="165.31" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="182.17" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<text x="215.89 224.32 232.75 241.18 249.61 258.04" y="106" fill="#6b7078">agents</text>
+<text x="274.90 283.33 291.76 300.19" y="106" fill="#6b7078">that</text>
+<text x="317.05 325.48 333.91" y="106" fill="#6b7078">fly</text>
+<text x="350.77 359.20" y="106" fill="#6b7078">in</text>
+<text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="106" fill="#6b7078">formation</text>
+<rect x="22.00" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="30.43" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="38.86" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="55.72" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="72.58" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="89.44" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="97.87" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
 <rect x="106.30" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="114.73" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="140.02" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="148.45" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="156.88" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="173.74" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="182.17" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="190.60" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="207.46" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="215.89" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="224.32" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="241.18" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="249.61" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="266.47" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<text x="300.19 308.62 317.05 325.48 333.91 342.34" y="127" fill="#6b7078">agents</text>
-<text x="359.20 367.63 376.06 384.49" y="127" fill="#6b7078">that</text>
-<text x="401.35 409.78 418.21" y="127" fill="#6b7078">fly</text>
-<text x="435.07 443.50" y="127" fill="#6b7078">in</text>
-<text x="460.36 468.79 477.22 485.65 494.08 502.51 510.94 519.37 527.80" y="127" fill="#6b7078">formation</text>
-<circle cx="24.11" cy="150.88" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="140.38" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="145.62" r="1.77" fill="#6b7078"/>
-<circle cx="57.83" cy="150.88" r="1.77" fill="#0e7490"/>
-<circle cx="74.69" cy="145.62" r="1.77" fill="#0e7490"/>
-<circle cx="78.90" cy="140.38" r="1.77" fill="#0e7490"/>
-<circle cx="83.12" cy="135.12" r="1.77" fill="#0e7490"/>
-<rect x="106.30" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="114.73" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="132.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="140.02" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="156.88" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="173.74" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="182.17" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="190.60" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="207.46" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="215.89" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="224.32" y="143.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="241.18" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="258.04" y="132.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="266.47" y="132.50" width="8.73" height="21.30" fill="#0e7490"/>
-<text x="300.19 308.62 317.05" y="148" fill="#6b7078">dev</text>
-<circle cx="28.32" cy="156.12" r="1.77" fill="#0e7490"/>
-<circle cx="28.32" cy="166.62" r="1.77" fill="#0e7490"/>
-<circle cx="24.11" cy="171.88" r="1.77" fill="#0e7490"/>
-<circle cx="32.54" cy="161.38" r="1.77" fill="#0e7490"/>
-<circle cx="49.40" cy="161.38" r="1.77" fill="#6b7078"/>
-<circle cx="53.61" cy="156.12" r="1.77" fill="#6b7078"/>
-<text x="38.86 47.29 55.72 64.15 72.58" y="211" fill="#6b7078">would</text>
-<text x="89.44 97.87 106.30 114.73 123.16" y="211" fill="#6b7078">write</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="211" fill="#1e1e1e">skein.toml</text>
-<text x="283.33" y="211" fill="#1e1e1e">1</text>
-<text x="300.19 308.62 317.05 325.48 333.91" y="211" fill="#1e1e1e">agent</text>
-<text x="350.77 359.20 367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64" y="211" fill="#1e1e1e">(builder),</text>
-<text x="443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="211" fill="#1e1e1e">launcher</text>
-<text x="519.37 527.80 536.23 544.66 553.09" y="211" fill="#1e1e1e">tmux,</text>
-<text x="569.95 578.38 586.81" y="211" fill="#1e1e1e">cap</text>
-<text x="603.67" y="211" fill="#1e1e1e">1</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="232" fill="#6b7078">would</text>
-<text x="89.44 97.87 106.30 114.73 123.16" y="232" fill="#6b7078">write</text>
-<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20 367.63" y="232" fill="#1e1e1e">docs/runs/2026-10-21.md</text>
-<text x="38.86 47.29 55.72 64.15 72.58" y="274" fill="#a16207">needs</text>
-<text x="89.44 97.87 106.30" y="274" fill="#a16207">you</text>
-<text x="131.59 140.02 148.45" y="274" fill="#1e1e1e">dry</text>
-<text x="165.31 173.74 182.17 190.60" y="274" fill="#1e1e1e">run,</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="274" fill="#1e1e1e">nothing</text>
-<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="274" fill="#1e1e1e">written</text>
-<text x="55.72 64.15 72.58 81.01 89.44" y="295" fill="#0e7490">skein</text>
-<text x="106.30 114.73 123.16 131.59" y="295" fill="#0e7490">init</text>
-<text x="148.45 156.88 165.31 173.74 182.17 190.60 199.03" y="295" fill="#0e7490">--apply</text>
+<rect x="123.16" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="131.59" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="140.02" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="156.88" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="173.74" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
+<rect x="182.17" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<circle cx="218.00" cy="114.12" r="1.77" fill="#6b7078"/>
+<circle cx="218.00" cy="124.62" r="1.77" fill="#6b7078"/>
+<circle cx="222.21" cy="119.38" r="1.77" fill="#6b7078"/>
+<text x="232.75 241.18 249.61" y="127" fill="#6b7078">dev</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="169" fill="#6b7078">would</text>
+<text x="89.44 97.87 106.30 114.73 123.16" y="169" fill="#6b7078">write</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="169" fill="#1e1e1e">skein.toml</text>
+<text x="283.33" y="169" fill="#1e1e1e">1</text>
+<text x="300.19 308.62 317.05 325.48 333.91" y="169" fill="#1e1e1e">agent</text>
+<text x="350.77 359.20 367.63 376.06 384.49 392.92 401.35 409.78 418.21 426.64" y="169" fill="#1e1e1e">(builder),</text>
+<text x="443.50 451.93 460.36 468.79 477.22 485.65 494.08 502.51" y="169" fill="#1e1e1e">launcher</text>
+<text x="519.37 527.80 536.23 544.66 553.09" y="169" fill="#1e1e1e">tmux,</text>
+<text x="569.95 578.38 586.81" y="169" fill="#1e1e1e">cap</text>
+<text x="603.67" y="169" fill="#1e1e1e">1</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="190" fill="#6b7078">would</text>
+<text x="89.44 97.87 106.30 114.73 123.16" y="190" fill="#6b7078">write</text>
+<text x="182.17 190.60 199.03 207.46 215.89 224.32 232.75 241.18 249.61 258.04 266.47 274.90 283.33 291.76 300.19 308.62 317.05 325.48 333.91 342.34 350.77 359.20 367.63" y="190" fill="#1e1e1e">docs/runs/2026-10-21.md</text>
+<text x="38.86 47.29 55.72 64.15 72.58" y="232" fill="#a16207">needs</text>
+<text x="89.44 97.87 106.30" y="232" fill="#a16207">you</text>
+<text x="131.59 140.02 148.45" y="232" fill="#1e1e1e">dry</text>
+<text x="165.31 173.74 182.17 190.60" y="232" fill="#1e1e1e">run,</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="232" fill="#1e1e1e">nothing</text>
+<text x="274.90 283.33 291.76 300.19 308.62 317.05 325.48" y="232" fill="#1e1e1e">written</text>
+<text x="55.72 64.15 72.58 81.01 89.44" y="253" fill="#0e7490">skein</text>
+<text x="106.30 114.73 123.16 131.59" y="253" fill="#0e7490">init</text>
+<text x="148.45 156.88 165.31 173.74 182.17 190.60 199.03" y="253" fill="#0e7490">--apply</text>
 </svg>

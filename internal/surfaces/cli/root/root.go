@@ -160,26 +160,21 @@ func Execute(stamped, commit string) int {
 // then, and naming SIGTERM would take syscall, which no folder imports.
 func keepInterrupt() { signal.Reset() }
 
-// wantsBanner is false where the output is for a program: --json, the hook,
-// version (which draws its own) and shell completion.
+// wantsBanner is the hello: a run with no command, help, init and setup draw
+// the banner (version draws its own). Every other command's answer comes
+// first: one that keeps running (view, up --watch, run --wait, tui, wait)
+// opens with its own line (runningLine, in internal/cli/cmd), an everyday
+// one with nothing, and what a program reads (--json, the hook, job,
+// completion) and an error page with nothing either.
 func wantsBanner(tree *cobra.Command, args []string) bool {
 	if len(args) > 0 && slices.Contains([]string{"completion", cobra.ShellCompRequestCmd, cobra.ShellCompNoDescRequestCmd}, args[0]) {
 		return false
 	}
-	if wantsHelp(tree, args) {
+	if len(args) == 0 || wantsHelp(tree, args) {
 		return true
 	}
 	c, rest, err := tree.Find(args)
-	if err != nil {
-		return true
-	}
-	// version draws its own, and hook is what a runtime runs: its stdout is
-	// the runtime's to read. hook list is a person's. job wraps an agent's
-	// command, or is its hook, and its output is the command's.
-	if c.Hidden || (c.Parent() == tree && (c.Name() == names.Version || c.Name() == names.Hook || c.Name() == names.Job)) {
-		return false
-	}
-	if c.Parent() != nil && c.Parent().Parent() == tree && c.Parent().Name() == names.Hook && c.Name() != names.List {
+	if err != nil || c.Parent() != tree || (c.Name() != names.Init && c.Name() != names.Setup) {
 		return false
 	}
 	for _, a := range rest {

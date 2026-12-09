@@ -58,6 +58,9 @@ func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the conte
 	if !slices.Contains(fl.Tree.Kinds(), o.Kind) || slices.Contains(fl.Tree.Agents(), o.Kind) {
 		return ending.As(ending.Usage, ui.Die("%s declares no kind called %s", fl.Roster.Project, o.Kind))
 	}
+	if o.Wait > 0 {
+		runningLine(fl.Roster.Project)
+	}
 	e, err := fl.Tree.Resolve(o.Kind)
 	if err != nil {
 		return ending.As(ending.Usage, ui.Die("%s", err.Error()))
