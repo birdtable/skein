@@ -1,7 +1,7 @@
 package spec
 
 // What a command reads of a skein-engine that is down, without asking or
-// starting it: when it was last up, how the service manager says it
+// starting it: how the service manager says it
 // stopped, and the end of its log.
 
 import (
@@ -9,17 +9,15 @@ import (
 	"time"
 )
 
-// The files in EngineSocketFolder that outlast the engine: when it last said
-// it was up, as it says again every EngineBeatEvery and at its end; its
+// The files in EngineSocketFolder that outlast the engine: its
 // log, today's file, beside which the day log keeps the days before it; and
 // the file its unit or the skein that started it sends its streams to,
 // which holds only what the process printed before its log took them, or
 // after, as a panic's trace.
 const (
-	EngineBeatFile  = "last-up"
 	EngineLogFile   = "engine.log"
 	EnginePanicFile = "engine-panic.log"
-	EngineBeatEvery = time.Minute
+	EngineBeatEvery = time.Minute // how often the engine says in its run that it is up
 )
 
 // EngineDayLogEnv is set, to "1", by whoever starts the Engine detached,
@@ -30,9 +28,6 @@ const EngineDayLogEnv = "SKEIN_ENGINE_DAY_LOG"
 
 // EngineTraces reads what a skein-engine left in skein's state folder.
 type EngineTraces interface { //nolint:iface // port: the engine's client implements it and the command calls it, outside this package
-	// LastUp is when the engine last said it was up, the zero time where it
-	// never did.
-	LastUp() (time.Time, error)
 	// LogTail is the last lines of its log, n at most, read back across its
 	// day files, none where it has no log.
 	LogTail(n int) ([]string, error)

@@ -15,7 +15,6 @@ type engineLeft struct {
 	panics string
 }
 
-func (l engineLeft) LastUp() (time.Time, error)  { return l.at, nil }
 func (engineLeft) LogTail(int) ([]string, error) { return []string{"skein-engine: stopped"}, nil }
 func (l engineLeft) Panics() (string, error)     { return l.panics, nil }
 
@@ -35,7 +34,7 @@ func TestStatusSaysTheEngineIsDown(t *testing.T) { //nolint:paralleltest // seri
 	swap(t, &EngineTraces, func(string) spec.EngineTraces { return engineLeft{at: at} })
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	said, _ := capture(t, func() int { return endStatus(t.Context(), d, "", "") })
-	want := []string{"the Engine is down: every agent's tool call is refused", "last up 2026-12-07 01:05Z", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}
+	want := []string{"the Engine is down: every agent's tool call is refused", "last up: not read, the Engine is down", "how it stopped: out of memory", "log: skein-engine: stopped", "Start it: skein engine start"}
 	rest := said
 	for _, w := range want {
 		_, after, found := strings.Cut(rest, w)

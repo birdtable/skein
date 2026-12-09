@@ -6,6 +6,7 @@ package read
 // from, and stat is all it costs: no file is opened.
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"time"
 
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -125,11 +127,11 @@ type servedRead struct {
 }
 
 // servedStamp is the stat of what a read of the served projects reads:
-// the registry, the state folder's projects and their spools, and each
+// the registry (its rows, as the Engine answers them), the state folder's projects and their spools, and each
 // project's roster.
 func (r *Reader) servedStamp(projects []spec.OpenedProject[*formation.Formation]) string {
 	h := sha256.New()
-	stamp(h, filepath.Join(r.cfg.Dirs.State, spec.ProjectsFileName))
+	r.stampRegistry(h)
 	entries, err := os.ReadDir(r.cfg.Dirs.State)
 	if err != nil {
 		_, _ = fmt.Fprintf(h, "state:%v;", err)
@@ -146,3 +148,28 @@ func (r *Reader) servedStamp(projects []spec.OpenedProject[*formation.Formation]
 	}
 	return hex.EncodeToString(h.Sum(nil))
 }
+
+// stampRegistry puts the machine's registry of projects into h: each
+// project's name, roster and when it was registered, or why they were not
+// read, so a registry written since is a change.
+func (r *Reader) stampRegistry(h hash.Hash) {
+	rows, err := spec.WiredProjectRows(r.cfg.Dirs.State)
+	var got []spec.ProjectEntry
+	if err == nil {
+		ctx, cancel := context.WithTimeout(context.Background(), registryWithin) //nolint:forbidigo // a signature is asked for with no context; bounded by registryWithin
+		defer cancel()
+		got, err = rows.Projects(ctx)
+	}
+	if err != nil {
+		msg := fmt.Sprintf("registry:%v;", err)
+		h.Write([]byte(msg))
+		return
+	}
+	for _, e := range got {
+		msg := fmt.Sprintf("registry:%s=%s@%d;", e.Name, e.File, e.Registered.UnixNano())
+		h.Write([]byte(msg))
+	}
+}
+
+// registryWithin is how long a signature waits for the registry.
+const registryWithin = 2 * time.Second

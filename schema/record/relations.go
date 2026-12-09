@@ -202,6 +202,7 @@ var PrimaryKeys = map[string][]string{
 	"links":              {"entity_kind", "entity_id", "system", "external_id"},
 	"machine_room":       {"machine", "resource", "holder"},
 	"engine_fleets":      {"name"},
+	"projects":           {"name"},
 	"engine_runs":        {"machine", "started_at"},
 	"database_sizes":     {"machine", "database", "day"},
 	"job_runs":           {"machine", "job", "slot", "started_at"},

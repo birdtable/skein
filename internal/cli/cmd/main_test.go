@@ -32,6 +32,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/kernel/spec/configfake"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
@@ -58,9 +59,12 @@ var configs configfake.ByState
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
 func TestMain(m *testing.M) {
-	machine.Wire()                    // the config files' reader, as cmd/skein wires it (wire_dirs.go)
-	SetConsole(NewConsole())          // the tests' session, set once before any test (console.go)
-	hook.ReadEvent = claude.ReadEvent // the binary wires it (cmd/skein/wire_claude.go)
+	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
+	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
+	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	SetConsole(NewConsole())                 // the tests' session, set once before any test (console.go)
+	hook.ReadEvent = claude.ReadEvent        // the binary wires it (cmd/skein/wire_claude.go)
 	hook.Encode, hook.EncodeDeny = claude.Encode, claude.EncodeDeny
 	spec.RegisterTranscripts(transcript.Reader{}) // and these (wire_transcript.go, wire_claude.go)
 	spec.RegisterSessionFiles(claude.SessionFiles{})

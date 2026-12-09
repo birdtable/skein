@@ -44,9 +44,6 @@ func engineless(t *testing.T, beside bool) (map[string]string, func(args ...stri
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	pushed(t, filepath.Join(env["XDG_DATA_HOME"], "skein", "tidy", "agents", "builder"))
-	if r := run("setup", "--apply"); r.Code != 0 {
-		t.Fatalf("setup: exit %d:\n%s", r.Code, r.Out())
-	}
 	if beside {
 		engineBesideSkein(t, env)
 	}

@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
@@ -42,6 +43,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	// question whose answer the engine records.
 	hook.Engine = func(d paths.Dirs) spec.EngineHook { return engineclient.HookAt(d.State) }
 	cmd.EngineEvents = func(state string) spec.EngineEvents { return engineclient.HookAt(state) }
+	registry.Up = func(ctx context.Context, d paths.Dirs) error { // a registry write starts the Engine its rows live in
+		return cmd.BringUp(ctx, d, cmd.EngineDoor(d.State))
+	}
 	cmd.EngineDoor = func(state string) spec.EngineDoor {
 		return linked(edges.WrapEngineDoor(engineclient.At(state), recorder, edges.EngineDoorLink()))
 	}
@@ -96,6 +100,9 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineLaunches = func(state string) spec.LaunchRows {
 		return linked(edges.WrapLaunchRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
+	spec.RegisterProjectRows(func(state string) spec.ProjectRows {
+		return linked(edges.WrapProjectRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
+	})
 	spec.RegisterHolds(func(state string) spec.HoldRows {
 		return linked(edges.WrapHoldRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	})

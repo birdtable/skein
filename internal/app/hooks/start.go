@@ -32,6 +32,11 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	if perr == nil && d.Brief != nil {
 		r.Brief = d.Brief(ctx, p, d.Env.Agent)
 	}
+	if perr != nil && d.Env.Project != "" {
+		// a skein session whose roster can't be read says so, with why, and
+		// not a silence that looks like no brief to give (R5)
+		r.Brief = "roster          " + perr.Error() + "\n"
+	}
 	// a project skein can't read is briefed on nothing, but its inbox is
 	// still watched: the path needs no config, and a session that does not
 	// watch it never wakes for a note (#290)

@@ -2,7 +2,6 @@ package acceptance
 
 import (
 	"encoding/json"
-	"fmt"
 	"net"
 	"net/http"
 	"os"
@@ -12,6 +11,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -24,31 +24,25 @@ func fixtures(t *testing.T) map[string]string {
 	if err != nil {
 		t.Fatal(err)
 	}
-	state, config, claude := t.TempDir(), t.TempDir(), filepath.Join(t.TempDir(), "claude")
+	config, claude := t.TempDir(), filepath.Join(t.TempDir(), "claude")
 	// Claude's folder is copied, so no two cases run side by side on one folder
 	if err := os.CopyFS(claude, os.DirFS(filepath.Join(root, "claude"))); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Join(state, "skein"), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	reg := ""
-	for _, p := range []string{"acme", "tidy"} {
-		reg += fmt.Sprintf("[project.%s]\nfile = %q\nregistered = 2026-10-21T08:00:00Z\n\n", p, filepath.Join(root, p, "skein.toml"))
-	}
-	if err := os.WriteFile(filepath.Join(state, "skein", "projects.toml"), []byte(reg), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(filepath.Join(root, "machine.toml"))
 	_ = os.MkdirAll(filepath.Join(config, "skein"), 0o700)
 	_ = os.WriteFile(filepath.Join(config, "skein", "machine.toml"), b, 0o600)
-	return map[string]string{
+	env := map[string]string{
 		"CLAUDE_CONFIG_DIR": claude,
 		"SKEIN_CSWAP_DIR":   filepath.Join(root, "..", "..", "..", "adapters", "account", "cswap", "testdata", "cswap"),
-		"XDG_STATE_HOME":    state,
 		"XDG_CONFIG_HOME":   config,
 		"SKEIN_PROJECT":     "",
 	}
+	enginetest.Start(t, t.TempDir(), env) // the registry is rows of its database
+	for _, p := range []string{"acme", "tidy"} {
+		enginetest.Register(t, env, p, filepath.Join(root, p, "skein.toml"))
+	}
+	return env
 }
 
 func freeAddr(t *testing.T) string {

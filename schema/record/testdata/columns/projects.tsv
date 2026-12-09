@@ -1,0 +1,4 @@
+# name	type	nullable	key
+name	text	no	1
+roster	text	no	0
+registered_at	time	no	0

@@ -4,15 +4,9 @@ package process
 // again: nothing done in that time was recorded.
 
 import (
-	"cmp"
 	"context"
-	"errors"
-	"io/fs"
 	"maps"
-	"os"
-	"path/filepath"
 	"slices"
-	"strings"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -23,26 +17,31 @@ import (
 type DownLine func(head spec.Head, machine, project string, from, to time.Time) ([]byte, error)
 
 // saysDown adds to the ledger of each fleet owned, on this machine's chain,
-// one line for the time since the engine was last known up, as folder's beat
-// says. No beat is a first start, and says nothing. A beat that can't be
-// read, or a line that can't be added, is said and the engine goes on (R9).
+// one line for the time since the engine was last known up: the last time
+// the run before this one said so in the machine's database (the run this
+// start recorded is the last of the machine's runs). No run before this one
+// is a first start, and says nothing. A run that can't be read, or a line
+// that can't be added, is said and the engine goes on (R9).
 func (f *Fleets) saysDown(ctx context.Context, c Config, now time.Time, say func(string, ...any)) {
 	if c.Down == nil {
 		return
 	}
-	folder, machine := cmp.Or(c.Beat, c.Folder), c.Machine
-	b, err := os.ReadFile(filepath.Join(folder, spec.EngineBeatFile)) //nolint:gosec // the engine's own file in its own folder
-	if errors.Is(err, fs.ErrNotExist) {
+	machine := c.Machine
+	f.mu.Lock()
+	runs, ok := f.machine.(spec.EngineRuns)
+	f.mu.Unlock()
+	if !ok || machine == "" {
 		return
 	}
-	var from time.Time
-	if err == nil {
-		from, err = time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
-	}
+	all, err := runs.RunsOfEngine(ctx, machine)
 	if err != nil {
 		say("no fleet's ledger says how long the engine was down: when it was last up can't be read: %v", err)
 		return
 	}
+	if len(all) < 2 {
+		return
+	}
+	from := all[len(all)-2].LastSeenAt
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	for _, name := range slices.Sorted(maps.Keys(f.dbs)) {

@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -35,7 +35,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("projects", "add", "tidy", roster); !strings.Contains(r.Out(), "would register") {
 		t.Errorf("dry add: exit %d:\n%s", r.Code, r.Out())
 	}
-	if es, _ := registry.ReadFile(filepath.Join(stateOf(env), registry.FileName)); len(es) != 0 {
+	if es := enginetest.Registered(t, env); len(es) != 0 {
 		t.Fatalf("a dry add wrote %+v", es)
 	}
 	if r := from("projects", "add", "other", roster, "--apply"); r.Code == 0 {
@@ -69,7 +69,7 @@ func TestProjectsListsAddsForgetsAndNamesTheDeadOnes(t *testing.T) {
 	if r := from("projects", "forget", "tidy"); !strings.Contains(r.Out(), "forget tidy") {
 		t.Errorf("dry forget: exit %d:\n%s", r.Code, r.Out())
 	}
-	if es, _ := registry.ReadFile(filepath.Join(stateOf(env), registry.FileName)); len(es) != 1 {
+	if es := enginetest.Registered(t, env); len(es) != 1 {
 		t.Fatalf("a dry forget wrote %+v", es)
 	}
 	if r := from("projects", "forget", "tidy", "--apply"); r.Code != 0 {

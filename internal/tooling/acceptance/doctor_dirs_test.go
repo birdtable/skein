@@ -6,9 +6,8 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -26,9 +25,7 @@ func TestDoctorListsEachFolderWithItsOwnerAndMarksAnOrphan(t *testing.T) {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())
 	}
 	roster := filepath.Join(dir, "skein.toml")
-	if _, err := registry.RegisterIn(stateOf(env), "tidy", roster, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "tidy", roster)
 	if r, err := filepath.EvalSymlinks(roster); err == nil {
 		roster = r // as the registry holds it, its links followed (registry.Register): a Mac's /tmp reads as /private/tmp
 	}
@@ -83,9 +80,7 @@ func TestATwiceClaimedFolderIsWarnedOfAndRemoveKeepsIt(t *testing.T) {
 		t.Fatalf("add: exit %d:\n%s", r.Code, r.Out())
 	}
 	theirs := filepath.Join(dir, "skein.toml")
-	if _, err := registry.RegisterIn(stateOf(env), "tidy", theirs, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "tidy", theirs)
 	if r, err := filepath.EvalSymlinks(theirs); err == nil {
 		theirs = r // as the registry holds it, its links followed (registry.Register)
 	}

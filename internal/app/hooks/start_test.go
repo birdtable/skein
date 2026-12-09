@@ -179,8 +179,9 @@ func startBindsTheAccount(t *testing.T) {
 	}
 }
 
-// A project skein cannot read is briefed on nothing, but its inbox is still
-// watched: the path needs no config (#290, B-561).
+// A project skein cannot read is briefed that its roster is unread and why,
+// never on its contents, and its inbox is still watched: the path needs no
+// config (#290, B-561).
 //
 // What it costs when this fails: a session whose roster is broken never
 // wakes for a note, the one channel left to tell it so.
@@ -191,7 +192,7 @@ func TestAnUnreadableProjectStillWatchesTheInbox(t *testing.T) {
 	briefed := false
 	s.d.Brief = func(context.Context, *Project, string) string { briefed = true; return "a brief" }
 	r := s.run(spec.Event{})
-	if briefed || r.Brief != "" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/wake" {
+	if briefed || r.Brief != "roster          skein.toml: refused\n" || len(r.Watch) != 1 || r.Watch[0] != "/state/agents/builder-2/wake" {
 		t.Errorf("briefed %v: %+v", briefed, r)
 	}
 	if len(s.events) != 1 || s.events[0].Kind != event.SessionStart {

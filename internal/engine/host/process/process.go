@@ -9,7 +9,6 @@
 package process
 
 import (
-	"cmp"
 	"context"
 	"errors"
 	"fmt"
@@ -29,9 +28,6 @@ type Config struct {
 	// Folder is the socket's folder, absolute: door.Dir of skein's sockets
 	// folder.
 	Folder string
-	// Beat is the folder the engine writes when it was last up in, absolute,
-	// where a command reads it once the engine is down; Folder when "".
-	Beat string
 	// Record, when not nil, writes the socket's path where clients read it
 	// (door.Record); one that fails closes the door, and the engine does
 	// not start, since no client could find it.
@@ -166,7 +162,7 @@ func Run(ctx context.Context, c Config) (err error) {
 			return errors.Join(err, d.Close())
 		}
 	}
-	defer beating(cmp.Or(c.Beat, c.Folder), now, c.Say, seen)() // beat.go
+	defer beating(seen)() // beat.go
 	if c.Listening != nil {
 		c.Listening(d.Addr())
 	}

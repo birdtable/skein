@@ -29,7 +29,7 @@ type UsageOptions struct {
 // ceiling, then the week's tokens by kind and the cache's share of input.
 // Tokens the engine's rows could not give are unread, never 0, and said.
 func Usage(ctx context.Context, d paths.Dirs, o UsageOptions) int {
-	t, code := loadTree(d, o.File)
+	t, code := loadTree(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if t == nil || budgetsRefused(usage.BudgetFindings(t), &code) {
 		return code
 	}

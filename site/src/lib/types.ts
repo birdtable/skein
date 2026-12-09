@@ -19,6 +19,8 @@ export interface Registry {
     schema: number
     projects: Registered[]
     machine: Layout
+    /** The registry itself, when the Engine that keeps it does not answer. */
+    unread?: Unread[]
 }
 /** The home's strip before its figures are read: the cards it draws. */
 export interface Layout {

@@ -21,7 +21,7 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	s, ctx := factory(t), t.Context()
 	at := time.Date(2026, 12, 7, 3, 0, 0, 0, time.UTC)
 	row := func(ask string, step int, channel string) spec.Notice {
-		return spec.Notice{Project: "acme", Ask: ask, Step: step, Channel: channel, Kind: "ask", To: "operator",
+		return spec.Notice{Project: fleet, Ask: ask, Step: step, Channel: channel, Kind: "ask", To: "operator",
 			Agent: "web-builder", Text: "web-builder is waiting on a person", State: spec.NoticeHeld, Due: at, Created: at}
 	}
 	open := func(project string, want ...spec.Notice) {
@@ -31,12 +31,12 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 			t.Errorf("%s's open notices are %+v (%v), want %+v", project, got, err, want)
 		}
 	}
-	open("acme")
+	open(fleet)
 	b2, a1push, a1inbox := row("b", 1, "push"), row("a", 1, "push"), row("a", 1, "inbox")
 	a2 := row("a", 2, "push")
 	a2.Kind, a2.To = "approval", shopLead
 	other := row("a", 1, "push")
-	other.Project = "tidy"
+	other.Project = tidyName
 	lead := row("a", 1, "push")
 	lead.To = shopLead
 	msg := row("a", 0, "inbox") // a message to an agent, at step 0
@@ -51,8 +51,8 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 	if err := s.AddNotice(ctx, again); !errors.Is(err, spec.ErrNoticeExists) {
 		t.Errorf("a second row on one key: %v, want ErrNoticeExists", err)
 	}
-	open("acme", msg, a1inbox, a1push, lead, a2, b2)
-	open("tidy", other)
+	open(fleet, msg, a1inbox, a1push, lead, a2, b2)
+	open(tidyName, other)
 
 	a1push.State, a1push.Sent, a1push.Attempts, a1push.Tried = spec.NoticeSent, at.Add(90*time.Second+250*time.Millisecond), 1, at.Add(90*time.Second+250*time.Millisecond)
 	a1inbox.State, a1inbox.Due, a1inbox.Attempts, a1inbox.Err = spec.NoticeFailed, at.Add(2*time.Minute), 1, "the channel is down"
@@ -64,16 +64,16 @@ func Notices(t *testing.T, factory func(*testing.T) spec.Notices) {
 			t.Fatalf("put %+v: %v", n, err)
 		}
 	}
-	open("acme", msg, a1inbox, a1push, lead, a2)
+	open(fleet, msg, a1inbox, a1push, lead, a2)
 	if err := s.PutNotice(ctx, row("c", 1, "push")); err == nil {
 		t.Error("Put of a row that was never added was taken")
 	}
-	open("acme", msg, a1inbox, a1push, lead, a2)
+	open(fleet, msg, a1inbox, a1push, lead, a2)
 	b2.State, b2.Closed, b2.Due = spec.NoticeHeld, time.Time{}, at.Add(2*time.Hour) // its ask came back
 	if err := s.PutNotice(ctx, b2); err != nil {
 		t.Fatalf("put %+v: %v", b2, err)
 	}
-	open("acme", msg, a1inbox, a1push, lead, a2, b2)
+	open(fleet, msg, a1inbox, a1push, lead, a2, b2)
 }
 
 func sameNotice(a, b spec.Notice) bool {

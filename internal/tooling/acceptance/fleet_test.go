@@ -549,3 +549,22 @@ func shown(t *testing.T, env map[string]string, when string) {
 	}
 	t.Errorf("%s: no terminal runs", when)
 }
+
+// rosterOf is the roster file the registry holds for project, read through
+// the Engine's socket: what a session skein starts carries as SKEIN_ROSTER.
+func rosterOf(t *testing.T, env map[string]string, project string) string {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	es, err := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein")).Projects(ctx)
+	if err != nil {
+		t.Fatalf("the registry through the Engine: %v", err)
+	}
+	for _, e := range es {
+		if e.Name == project {
+			return e.File
+		}
+	}
+	t.Fatalf("%s is not in the registry", project)
+	return ""
+}

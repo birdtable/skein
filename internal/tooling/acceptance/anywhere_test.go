@@ -4,10 +4,9 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/registry"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
@@ -46,9 +45,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 	if r := from(nil, "status"); r.Code != ending.Code(ending.NotReady) || !strings.Contains(r.Out(), "skein init makes one") {
 		t.Errorf("none registered: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := registry.RegisterIn(stateOf(env), "tidy", roster, time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "tidy", roster)
 
 	// The one registered project is used, and said.
 	if r := from(nil, "status"); r.Code != 0 || !strings.Contains(r.Out(), "project tidy, the only one registered") {
@@ -60,9 +57,7 @@ func TestSkeinRunsFromAnyFolderOnANamedProject(t *testing.T) {
 	if r := clitest.RunIn(t, other, env, "init", "--project", "other", "--repo", "me/other", "--apply"); r.Code != 0 {
 		t.Fatalf("init other: exit %d:\n%s", r.Code, r.Out())
 	}
-	if _, err := registry.RegisterIn(stateOf(env), "other", filepath.Join(other, "skein.toml"), time.Now()); err != nil {
-		t.Fatal(err)
-	}
+	enginetest.Register(t, env, "other", filepath.Join(other, "skein.toml"))
 	for _, args := range [][]string{{"status"}, {"stop", "builder"}, {"send", "builder", "hello"}} {
 		r := from(nil, args...)
 		typed := strings.Join(args, " ")

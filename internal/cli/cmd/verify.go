@@ -36,7 +36,7 @@ type VerifyOptions struct {
 // holds, 1 when one breaks or has lost a line it was anchored at, and 4 when
 // the Engine could not be read.
 func Verify(ctx context.Context, d paths.Dirs, o VerifyOptions) int {
-	f, code := load(d, o.File)
+	f, code := load(d, o.File) //nolint:contextcheck // the registry bounds its own wait on the Engine
 	if f == nil {
 		return code
 	}

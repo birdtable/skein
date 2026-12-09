@@ -31,10 +31,10 @@ import (
 // where no service runs it.
 var RunEngine func(program, log string, env []string) (int, error) //nolint:gochecknoglobals // wired by cmd/skein
 
-// bringUp starts the Engine, which does not answer on door, and waits
+// BringUp starts the Engine, which does not answer on door, and waits
 // spec.EngineStartWait for it. Its error wraps spec.ErrEngineDown and says
 // what failed and how to start it by hand.
-func bringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor) error {
+func BringUp(ctx context.Context, d paths.Dirs, door spec.EngineDoor) error {
 	err := startIt(ctx, d)
 	if err == nil {
 		err = door.Await(ctx, time.Now().Add(spec.EngineStartWait))
@@ -100,7 +100,7 @@ func handUp(ctx context.Context, fl *crew, door spec.EngineDoor, c spec.EngineCo
 	if handed != enginecmd.NoWorker {
 		return done, handed, err
 	}
-	if err := bringUp(ctx, fl.Dirs, door); err != nil {
+	if err := BringUp(ctx, fl.Dirs, door); err != nil {
 		return done, handed, err
 	}
 	return hand(ctx, door, fl, c, actions)

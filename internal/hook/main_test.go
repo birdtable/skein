@@ -9,8 +9,10 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/facts/inbox"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
 	"github.com/birdtable/skein/internal/kernel/spec/configfake"
+	"github.com/birdtable/skein/internal/kernel/spec/projectfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/tooling/eventbook"
 )
@@ -35,7 +37,8 @@ var configs configfake.ByState
 // variable of the agent or lander that started them, and a HOME of their
 // own.
 func TestMain(m *testing.M) {
-	machine.Wire() // the config files' reader, as cmd/skein wires it (wire_dirs.go)
+	spec.RegisterProjectRows(projectfake.At) // the registry of projects is rows of the Engine's database, one fake a state folder
+	machine.Wire()                           // the config files' reader, as cmd/skein wires it (wire_dirs.go)
 	book.Register()
 	inbox.Use(inbox.NewMemory()) // the notes held in this process, as the binary holds them in the Engine's table (wire_inbox.go)
 	bound.Use(bindings.Rows)     // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)

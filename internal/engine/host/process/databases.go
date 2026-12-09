@@ -26,6 +26,7 @@ type MachineDatabase interface {
 	spec.MachineEvents
 	spec.EngineRuns
 	spec.JobHistory
+	spec.ProjectRows
 	io.Closer
 }
 

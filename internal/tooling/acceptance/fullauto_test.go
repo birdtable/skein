@@ -87,8 +87,7 @@ func fullAutoQuestions(t *testing.T) {
 		"lead-1 = { kind = \"lead\", repo = \"acme/hq\", reports_to = \"hub\" }\n" +
 		"builder-2 = { kind = \"builder\", repo = \"acme/shop\", reports_to = \"lead-1\" }\n"
 	writeFile(t, filepath.Join(fleet, "skein.toml"), roster)
-	writeFile(t, filepath.Join(state, "skein", "projects.toml"),
-		"[project.acme]\nfile = \""+filepath.Join(fleet, "skein.toml")+"\"\nregistered = 2026-10-21T08:00:00Z\n")
+	enginetest.Register(t, engine, "acme", filepath.Join(fleet, "skein.toml"))
 	// the phase as a fetch an instant ago left it, so the guard reads it and fetches nothing
 	body := `{"phase":"night","decision":"the operator, for the night"}`
 	cache, err := json.Marshal(map[string]any{"at": time.Now().UTC(), "body": json.RawMessage(body)})

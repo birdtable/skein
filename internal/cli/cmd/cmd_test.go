@@ -299,7 +299,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 	t.Setenv("SKEIN_AGENT", "hub")
 	t.Setenv("CLAUDE_PID", strconv.Itoa(os.Getpid()))
 	hookIn = strings.NewReader(payload)
-	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || strings.Contains(out, "additionalContext") {
+	if out, code := capture(t, func() int { return Hook("claude", "SessionStart", "") }); code != 0 || !strings.Contains(out, "SKEIN_ROSTER") { // no roster was handed to it, which it says
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	takeIn(t)

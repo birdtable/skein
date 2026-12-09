@@ -6,9 +6,11 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -103,16 +105,20 @@ func TestAHookEventsStateShowsFirstAndFallsBackToTheListThenTheRecords(t *testin
 	if st, src := builder("no Engine"); st != "idle" || src != "list" {
 		t.Errorf("with the Engine stopped: %s from %q, want idle from the list", st, src)
 	}
-	if st, src := snapshotState(t, dir, env); st != "idle" || src != "list" {
-		t.Errorf("the view, with the spool removed: %s from %q, want idle from the list", st, src)
+	// the registry is a row of the Engine's database: with it stopped the
+	// view cannot say which projects there are, and says so (R5), never an
+	// empty list
+	if said := snapshotRefused(t, dir, env); !strings.Contains(said, "does not answer") {
+		t.Errorf("the view, with the Engine stopped: %q, want the registry unread, naming the Engine", said)
+	}
+
+	if said := homeAnswer(t, dir, env); !strings.Contains(said, "the project registry") || !strings.Contains(said, "does not answer") {
+		t.Errorf("the view's home, with the Engine stopped: %q, want a 200 whose unread names the registry and the Engine", said)
 	}
 
 	listFailsRecordStays(t, home, sid, ops)
 	if st, src := builder("no list"); st != "idle" || src != "record" {
 		t.Errorf("with the list unread: %s from %q, want idle from the records", st, src)
-	}
-	if st, src := snapshotState(t, dir, env); st != "idle" || src != "record" {
-		t.Errorf("the view, with the list unread: %s from %q, want idle from the records", st, src)
 	}
 }
 
@@ -130,6 +136,52 @@ func listFailsRecordStays(t *testing.T, home, sid, cwd string) {
 	if err := os.WriteFile(filepath.Join(home, "sessions", fmt.Sprintf("%d.json", os.Getpid())), []byte(record), 0o600); err != nil {
 		t.Fatal(err)
 	}
+}
+
+// snapshotRefused is what the view's snapshot of tidy answers with when it
+// cannot read the registry: its error, once it answers at all.
+func snapshotRefused(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	addr := freeAddr(t)
+	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr)
+	defer p.Stop()
+	for range 200 {
+		resp, err := http.Get("http://" + addr + "/api/v1/p/tidy/snapshot") //nolint:noctx // the binary under test, on loopback
+		if err == nil {
+			raw, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				return string(raw)
+			}
+			t.Fatalf("the view answered a snapshot with no Engine to read the registry from:\n%s", raw)
+		}
+		<-time.After(50 * time.Millisecond)
+	}
+	t.Fatalf("the view never answered:\n%s", p.Out())
+	return ""
+}
+
+// homeAnswer is the view's home with the registry unread: its body, once it
+// answers 200, so the page still answers with the projects unread.
+func homeAnswer(t *testing.T, dir string, env map[string]string) string {
+	t.Helper()
+	addr := freeAddr(t)
+	p := clitest.Start(t, dir, env, "engine", "web", "--addr", addr)
+	defer p.Stop()
+	for range 200 {
+		resp, err := http.Get("http://" + addr + "/api/v1/projects") //nolint:noctx // the binary under test, on loopback
+		if err == nil {
+			raw, _ := io.ReadAll(resp.Body)
+			_ = resp.Body.Close()
+			if resp.StatusCode != http.StatusOK {
+				t.Fatalf("the view's home answered %d, want 200 with the registry unread:\n%s", resp.StatusCode, raw)
+			}
+			return string(raw)
+		}
+		<-time.After(50 * time.Millisecond)
+	}
+	t.Fatalf("the view never answered:\n%s", p.Out())
+	return ""
 }
 
 // snapshotState is builder's state in the view's snapshot of tidy, and the

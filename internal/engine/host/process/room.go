@@ -31,6 +31,18 @@ func (f *Fleets) JobHistory() (spec.JobHistory, error) {
 	return keptFor{JobHistory: h, keep: f.jobKeep, now: f.now}, nil
 }
 
+// ProjectRows is the machine's registry of projects, in the machine's
+// database, refused where the engine opened none.
+func (f *Fleets) ProjectRows() (spec.ProjectRows, error) {
+	f.mu.Lock()
+	p, ok := f.machine.(spec.ProjectRows)
+	f.mu.Unlock()
+	if !ok {
+		return nil, errors.New("this engine has no machine's database open, so no project is kept")
+	}
+	return p, nil
+}
+
 // keptFor is a job history whose writes drop the runs started longer ago
 // than keep says, where it is set.
 type keptFor struct {
