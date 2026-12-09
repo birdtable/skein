@@ -1,6 +1,6 @@
 package root
 
-// The watch's host, launchd's gui domain, as cmd/skein's wire_service.go hands
+// The Engine's host, launchd's gui domain, as cmd/skein's wire_service.go hands
 // it in.
 
 import (

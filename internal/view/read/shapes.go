@@ -83,6 +83,7 @@ func (p *project) snapshot(at time.Time) api.Snapshot {
 	s.NeedsYou = needsYou(p.f.Project, s.Agents)
 	if live {
 		s.NeedsYou, s.Unread = p.notices(s.NeedsYou, s.Unread)
+		s.NeedsYou, s.Unread = p.stalled(s.NeedsYou, s.Unread)
 	}
 	s.Events = p.events(at.Add(-feedWindow), at, maxFeed)
 	s.MCP = top(p.mcp(nil, at.Add(-feedWindow), at), 10)

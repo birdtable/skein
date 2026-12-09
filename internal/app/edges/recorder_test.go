@@ -11,7 +11,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/logx"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -23,7 +23,7 @@ func (authErr) Error() string  { return "401 from the forge" }
 func (authErr) Reason() string { return "auth" }
 
 // edgeOf is the spec.Edge an appended event carries in its data.
-func edgeOf(t *testing.T, ev spool.Event) spec.Edge {
+func edgeOf(t *testing.T, ev event.Event) spec.Edge {
 	t.Helper()
 	b, err := json.Marshal(ev.Data)
 	if err != nil {
@@ -65,8 +65,8 @@ func TestRecorderCall(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			now := time.Date(2026, 11, 2, 22, 10, 0, 0, time.UTC)
-			var got []spool.Event
-			r := &Recorder{Project: "acme", Now: func() time.Time { return now }, Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			r := &Recorder{Project: "acme", Now: func() time.Time { return now }, Append: func(e event.Event) error { got = append(got, e); return nil }}
 			result := ""
 			err := r.Call("forge", "issue", c.target, func() (Sent, error) {
 				now = now.Add(250 * time.Millisecond)
@@ -91,7 +91,7 @@ func TestRecorderCall(t *testing.T) {
 // project, the outcome and reason, the fixed start and 250 ms, the
 // target as want begins (a digest, or none when want is ""), and the
 // bytes the callee counted.
-func checkEdge(t *testing.T, ev spool.Event, sent Sent, outcome spec.Outcome, reason, want string) {
+func checkEdge(t *testing.T, ev event.Event, sent Sent, outcome spec.Outcome, reason, want string) {
 	t.Helper()
 	if ev.Kind != "skein.edge.forge.issue" || ev.Project != "acme" || ev.Src != Src {
 		t.Errorf("event is kind %q, project %q, src %q", ev.Kind, ev.Project, ev.Src)
@@ -126,7 +126,7 @@ func TestRecorderFailsOpen(t *testing.T) {
 	failing := true
 	var log bytes.Buffer
 	r := &Recorder{Log: logx.New(&log), Now: func() time.Time { return time.Date(2026, 11, 2, 22, 10, 0, 0, time.UTC) },
-		Append: func(spool.Event) error {
+		Append: func(event.Event) error {
 			if failing {
 				return full
 			}

@@ -345,7 +345,7 @@ says, program by program, which package starts each, and `hatch runs` (`TestHatc
 check's tests) holds the tree to it, with the sites where it cannot see the program named
 (A-49, #3562); a repo test holds `os/exec` to the packages it names. Today they are
 `internal/launcher`,
-`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table, through `ps`), `internal/adapters/gitread` (a worktree's
+`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
@@ -454,9 +454,9 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            whether held notes wait for it (G-601, B-651)
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
-                           its reason; spool/, an event's shape, redacted and capped, and
-                           its sending to skein-engine; it writes no day file, and reads
-                           the ones on disk for the readers still on them; unsent/,
+                           its reason; event/, an event's shape, redacted and capped, and
+                           its sending to skein-engine, which keeps it; no file holds one;
+                           unsent/,
                            a file per event whose send failed or was skipped, which
                            skein-engine takes in, its large data as content, and which
                            keeps its session's rows from being read until then;

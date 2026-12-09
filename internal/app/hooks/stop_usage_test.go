@@ -7,18 +7,18 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // stopLine is the spool line Record writes for a Stop event whose payload
 // names the transcript at path, and Record's error.
-func stopLine(t *testing.T, path string) (spool.Event, error) {
+func stopLine(t *testing.T, path string) (event.Event, error) {
 	t.Helper()
-	var got []spool.Event
+	var got []event.Event
 	d := Deps{Runtime: "rt", Env: Env{Project: "acme", Agent: "builder-2"},
-		Record: func(_ paths.Dirs, e spool.Event) error { got = append(got, e); return nil }}
+		Record: func(_ paths.Dirs, e event.Event) error { got = append(got, e); return nil }}
 	err := Record(context.Background(), spec.Event{Kind: EvStop, Session: "s1", Transcript: path, Background: 0}, d)
 	if len(got) != 1 {
 		t.Fatalf("Record wrote %d lines for one Stop, err %v", len(got), err)

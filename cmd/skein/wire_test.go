@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -66,6 +66,13 @@ var unwrapped = map[string]string{
 	"wire_receipts.go: receipts.Folder":             "keeps an anchor's receipt as a file of skein's state; it calls nothing outside skein",
 	"wire_daylog.go: daylog.Streams":                "the watch's own streams into its day log, a file of skein's state (#3527); it calls nothing outside skein",
 	"wire_proc.go: proc.Elevated":                   "R6's read of this process's own rights, root or an elevated token, through go-proc; it calls nothing outside skein",
+	"wire_machine.go: machine.Read":                 "the view's figures of this machine, memory, cores, boot and the disk, read raw as the view always has; app/edges has no Wrap for them",
+	"wire_proc.go: proc.ReadTable":                  "the view's process table, one sample every request shares, read raw as the view always has: spec.Processes's wrap would write an edge event per sample",
+	"wire_proc.go: proc.Alive":                      "the view's liveness reads, one per session it lists, read raw as the view always has: spec.Processes's wrap would write an edge event for each",
+	"wire_proc.go: proc.Footprint":                  "the view's memory figure of one process, read raw as the view always has; app/edges has no Wrap for it",
+	"wire_proc.go: proc.When":                       "parses a process's start text from the table; it calls nothing outside skein",
+	"wire_gitread.go: gitread.Read":                 "the view's worktree status, kept per worktree behind its own time, read raw as the view always has: an edge event per read would follow every page's poll",
+	"wire_gitread.go: gitread.DefaultBranch":        "the view's trust check of a worktree's repository, read raw as the view always has: an edge event per read would follow every page's poll",
 }
 
 // every adapter value cmd/skein builds is built through
@@ -127,9 +134,9 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 		t.Parallel()
 		wantWrapped(t, "git's write", cmd.GitWrite)
 	})
-	t.Run("the watch's host", func(t *testing.T) {
+	t.Run("the Engine's host", func(t *testing.T) {
 		t.Parallel()
-		wantWrapped(t, "the watch's host", cmd.Service)
+		wantWrapped(t, "the Engine's host", cmd.Service)
 	})
 	t.Run("superset's terminal titles", func(t *testing.T) {
 		t.Parallel()
@@ -299,7 +306,7 @@ func TestOnlyAnAppliedRunOrTheHookRecords(t *testing.T) {
 		os.Args = append([]string{"skein"}, row.args...)
 		cmd.Console().SetDryRun(row.dry)
 		wrote := 0
-		if err := onApply(func(spool.Event) error { wrote++; return nil })(spool.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
+		if err := onApply(func(event.Event) error { wrote++; return nil })(event.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := wrote == 1; got != row.writes {

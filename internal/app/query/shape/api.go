@@ -50,7 +50,7 @@ type Source string
 
 // The sources, one per kind of reader a value can come from.
 const (
-	FromHook       Source = "hook"       // the runtime's hook events, through the spool
+	FromHook       Source = "hook"       // the runtime's hook events, as skein-engine keeps them
 	FromTranscript Source = "transcript" // the runtime's transcripts
 	FromList       Source = "list"       // Claude's own session list, claude agents --json
 	FromRecord     Source = "record"     // the runtime's live session records
@@ -193,7 +193,18 @@ type Machine struct {
 	// CPUSeries is the CPU the served projects' trees used, a percent of one
 	// core summed, at evenly spaced samples over the last hour, oldest first.
 	CPUSeries []float64 `json:"cpuSeries"`
-	Source    Source    `json:"source"`
+	// UnreadSlots are the held heavy-job slots whose holder could not be
+	// read: whose run it is and whether it stalls are unread, so none is a
+	// Needs you item. [] for none, never null (#396).
+	UnreadSlots []UnreadSlot `json:"unreadSlots"`
+	Source      Source       `json:"source"`
+}
+
+// UnreadSlot is a held slot whose holder could not be read, and why.
+type UnreadSlot struct {
+	Queue string `json:"queue"`
+	Slot  int    `json:"slot"`
+	Why   string `json:"why"`
 }
 
 // Account is one account the sessions run on, as the account switcher's own
@@ -238,7 +249,9 @@ type NeedsYou struct {
 	// Kind is what a person can do: permission prompt, question, trust or
 	// login, refused stand-down (state.NeedOf), or notices, the project's
 	// notices to the operator not getting through (spec.FailingOf), which
-	// names no agent. Nothing else is a need.
+	// names no agent, or stalled, a heavy-job slot held by a run that uses
+	// no CPU time (spec.StalledSlot), named by its holder, which is "this
+	// machine"'s and no project's where it is a pid. Nothing else is a need.
 	Kind string `json:"kind"`
 	// Since is when the need began, null when nothing said: never
 	// the zero time.

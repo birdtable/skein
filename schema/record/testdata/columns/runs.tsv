@@ -18,4 +18,3 @@ region	text	yes	0
 scope	json	yes	0
 start_reason	text	yes	0
 disputed	bool	no	0
-legacy	bool	no	0

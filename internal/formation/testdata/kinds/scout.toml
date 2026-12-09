@@ -2,5 +2,4 @@ summary  = "Reads ahead for a builder and reports what it found."
 model    = "sonnet"
 context  = 100_000
 max      = 4
-ttl      = "20m"
 worktree = false

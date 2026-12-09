@@ -126,7 +126,7 @@ func newest(commits []string) string {
 }
 
 // rosterUnread is how a failed reading of the roster's lag is said, in
-// status's and doctor's unread lists and the watch's log; a fetch that
+// status's and doctor's unread lists and the fleet worker's log; a fetch that
 // failed says so itself.
 func rosterUnread(why string) string {
 	if strings.HasPrefix(why, "roster not fetched since ") {
@@ -179,7 +179,7 @@ func rosterCurrent(ctx context.Context, d paths.Dirs, f *formation.Formation) (a
 		return "", behindLine(clone, l, why), ""
 	}
 	applied = fmt.Sprintf("fast-forwarded the roster's clone %s to origin/%s: %s applied (%s)", clone, l.Default, plural(l.Behind, "commit", "commits"), newest(l.Commits))
-	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: applied, By: caller()}) //nolint:errcheck,contextcheck // a lost line is lost; the watch's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
+	_ = ledger.Append(d, ledger.Line{Project: f.Project, Action: ledger.FastForwarded, Reason: applied, By: caller()}) //nolint:errcheck,contextcheck // a lost line is lost; the fleet worker's log has it; ledger.Append is the surface's baselined call; the line takes ctx when it goes through the application (7.7 rule 7)
 	return applied, "", ""
 }
 

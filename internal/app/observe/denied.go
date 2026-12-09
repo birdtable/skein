@@ -5,7 +5,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -44,7 +44,7 @@ func MarkDenied[A any](d paths.Dirs, project string, now time.Time, agents []A, 
 func denials(events []spec.SpoolEvent) []Denial {
 	n := map[string]int{}
 	for _, e := range events {
-		if e.Kind == spool.GuardDecision && e.Str("rule") != "" {
+		if e.Kind == event.GuardDecision && e.Str("rule") != "" {
 			n[e.Str("rule")]++
 		}
 	}
@@ -63,5 +63,5 @@ func guardEvents(d paths.Dirs, project string, from, to time.Time) (spec.SpoolRe
 	if err != nil {
 		return spec.SpoolRead{}, err
 	}
-	return spec.ReadKind(src, project, spool.GuardDecision, from, to)
+	return spec.ReadKind(src, project, event.GuardDecision, from, to)
 }

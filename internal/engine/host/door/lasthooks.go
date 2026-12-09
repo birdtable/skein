@@ -38,4 +38,6 @@ type eventReads interface {
 	// to, inclusive, oldest first, as they have committed.
 	EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error)
 	spec.LastHookRows
+	spec.UsageRows  // a fleet's tokens, for skein usage (usage.go)
+	spec.ReportRows // a fleet's span, for the morning report (report.go)
 }

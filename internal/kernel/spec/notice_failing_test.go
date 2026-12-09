@@ -49,3 +49,29 @@ func TestTheNoticesToTheOperatorFailFromTheFirstFailureUntilOneGoes(t *testing.T
 		t.Error("a notice to an agent, or one held, fails the operator's")
 	}
 }
+
+// A notice to the operator that failed for want of a push channel counts
+// from since on; one that failed for another reason, one to an agent and
+// one tried before since do not.
+//
+// What it costs when this fails: doctor's count of the day's notices lost
+// to a missing channel is wrong, or counts a failure that was the
+// channel's own.
+func TestNoChannelSinceCountsOnlyTheOperatorsNoChannelFailures(t *testing.T) {
+	t.Parallel()
+	since := time.Date(2026, 10, 21, 0, 0, 0, 0, time.UTC)
+	row := func(to, err string, tried time.Time) Notice {
+		return Notice{To: to, State: NoticeFailed, Err: err, Tried: tried}
+	}
+	open := []Notice{
+		row(NoticeToOperator, NoticeNoChannel, since.Add(time.Hour)),
+		row(NoticeToOperator, NoticeNoChannel, since),
+		row(NoticeToOperator, NoticeNoChannel, since.Add(-time.Minute)),
+		row(NoticeToOperator, "the ntfy channel answered 502 Bad Gateway", since.Add(time.Hour)),
+		row("hub", NoticeNoChannel, since.Add(time.Hour)),
+		{To: NoticeToOperator, State: NoticeSent, Err: NoticeNoChannel, Tried: since.Add(time.Hour)},
+	}
+	if got := NoChannelSince(open, since); got != 2 {
+		t.Errorf("NoChannelSince = %d, want 2", got)
+	}
+}

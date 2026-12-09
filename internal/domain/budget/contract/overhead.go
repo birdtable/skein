@@ -10,7 +10,7 @@ type Overhead struct {
 	HookMsP99   int     `json:"hook_ms_p99"`
 }
 
-// Defaults are the budget until `[budgets] skein_overhead` sets one:
+// Defaults are the budget, which no roster key sets:
 // 3 percent of tokens and 300 ms at the hook's p99.
 //
 // Both numbers are placeholders (tokens_share

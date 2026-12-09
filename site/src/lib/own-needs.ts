@@ -15,7 +15,7 @@ export interface OwnNeed {
 }
 
 interface Snap {
-    needsYou?: { agent?: string; headline?: string; what?: string }[]
+    needsYou?: { agent?: string; kind?: string; headline?: string; what?: string }[]
     unread?: { what?: string; why?: string }[]
 }
 
@@ -42,4 +42,20 @@ export function ownNeeds(snap: Snap | null): OwnNeed[] {
                 unread: u.why || 'nothing read this',
             })
     return out
+}
+
+/** One of the snapshot's stalled slots, held by an agent: the row opens the holder. */
+export interface StalledNeed {
+    agent: string
+    b: string
+    t: string
+}
+
+/** The snapshot's stalled slots, each held by one of the project's agents, with the agent's name
+ *  before the server's headline, as "<agent> is waiting on you" is drawn (#396). A holder is
+ *  usually working or idle, so the waiting agents never include it. */
+export function stalledNeeds(snap: Snap | null): StalledNeed[] {
+    return (snap?.needsYou ?? [])
+        .filter((n) => n.kind === 'stalled' && n.agent)
+        .map((n) => ({ agent: n.agent ?? '', b: `${n.agent}'s ${n.headline ?? ''}`, t: n.what ?? '' }))
 }

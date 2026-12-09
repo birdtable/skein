@@ -9,6 +9,7 @@
       "worktree": "hub",
       "state": "not started",
       "contextLimit": 300000,
+      "effort": "high",
       "context": null
     },
     {
@@ -18,6 +19,7 @@
       "worktree": "builder",
       "state": "not started",
       "contextLimit": 300000,
+      "effort": "medium",
       "context": null
     }
   ],

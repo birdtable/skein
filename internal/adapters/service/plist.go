@@ -47,7 +47,7 @@ const launchdDefaultPath = "/usr/bin:/bin:/usr/sbin:/sbin"
 
 // UnitPath is the PATH for the launchd agent: skein's folder, then the
 // folders where path finds tmux and each of programs, then path's own
-// absolute folders, then launchd's default, each once. The watch's tmux
+// absolute folders, then launchd's default, each once. The Engine's tmux
 // sessions inherit it, so an agent runs with the PATH setup was run with.
 func (Host) UnitPath(skein, path string, programs ...string) string {
 	var dirs []string
@@ -57,7 +57,7 @@ func (Host) UnitPath(skein, path string, programs ...string) string {
 		}
 	}
 	add(filepath.Dir(skein))
-	for _, p := range append([]string{"tmux"}, programs...) { // the watch's own launcher
+	for _, p := range append([]string{"tmux"}, programs...) { // the Engine's own launcher
 		for _, d := range filepath.SplitList(path) {
 			if fi, err := os.Stat(filepath.Join(d, p)); err == nil && fi.Mode().IsRegular() && fi.Mode()&0o111 != 0 {
 				add(d)

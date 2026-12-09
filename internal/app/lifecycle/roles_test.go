@@ -10,7 +10,7 @@ import (
 	fakelauncher "github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/app/lifecycle"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	ws "github.com/birdtable/skein/internal/kernel/workspace"
 )
@@ -171,7 +171,7 @@ func roleCases() []roleCase {
 func TestAWrappedLauncherKeepsItsRoles(t *testing.T) {
 	ctx := context.Background()
 	rec := &edges.Recorder{Now: func() time.Time { return time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC) },
-		Append: func(spool.Event) error { return nil }}
+		Append: func(event.Event) error { return nil }}
 	inner := fakelauncher.New()
 	inner.Label, inner.Caps.Workspace = "roled", true
 	with := &roled{Launcher: inner}
@@ -230,7 +230,7 @@ func TestAWrappedLauncherKeepsItsRoles(t *testing.T) {
 func TestAWrappedLauncherWithoutARoleAnswersAsTheRawOne(t *testing.T) {
 	ctx := context.Background()
 	rec := &edges.Recorder{Now: func() time.Time { return time.Date(2026, 11, 4, 0, 0, 0, 0, time.UTC) },
-		Append: func(spool.Event) error { return nil }}
+		Append: func(event.Event) error { return nil }}
 	plain := fakelauncher.New()
 	plain.Label = "plain"
 	raw := spec.Launcher(bare{plain})
