@@ -23,7 +23,7 @@ import (
 func TestTheViewSaysTheNoticesToYouAreNotGettingThrough(t *testing.T) { //nolint:paralleltest // readtest.Config sets the environment
 	since := readtest.Now.Add(-30 * time.Minute)
 	failing := &spec.NoticesFailing{Count: 3, Since: since, Tried: readtest.Now.Add(-5 * time.Minute),
-		Next: readtest.Now.Add(4 * time.Minute), Err: "ntfy answered 502 Bad Gateway"}
+		Next: readtest.Now.Add(4 * time.Minute), Err: "the ntfy channel answered 502 Bad Gateway"}
 	snap := func(f *spec.NoticesFailing, err error) api.Snapshot {
 		t.Helper()
 		cfg := readtest.Config(t)
@@ -54,8 +54,8 @@ func TestTheViewSaysTheNoticesToYouAreNotGettingThrough(t *testing.T) { //nolint
 	s := snap(failing, nil)
 	got := kinds(s)
 	want := "3 since " + since.In(time.Local).Format("15:04") + ". The last try, at " +
-		failing.Tried.In(time.Local).Format("15:04") + ": ntfy answered 502 Bad Gateway."
-	if len(got) != 1 || got[0].Headline != "Notices to you are not getting through" || got[0].What != want ||
+		failing.Tried.In(time.Local).Format("15:04") + ": the ntfy channel answered 502 Bad Gateway."
+	if len(got) != 1 || got[0].Headline != "Notices to you are not getting through" || got[0].Title != "Your notices" || got[0].What != want ||
 		got[0].Agent != "" || got[0].Since == nil || !got[0].Since.Equal(since) {
 		t.Fatalf("failing: the notices items are %+v; want one, %q", got, want)
 	}

@@ -247,8 +247,8 @@ type NeedsYou struct {
 	// Headline is the need in a few words, as a list leads with it: "hub is
 	// waiting on you", "claude:work at 93% of its 5 hours".
 	Headline string `json:"headline"`
-	// Title is who it is about as a person reads it: the agent's title, or
-	// the account's name.
+	// Title is who it is about as a person reads it: the agent's title, the
+	// account's name, or "Your notices" for the notices to the operator.
 	Title string `json:"title"`
 	// Dirty and Unpushed are a stopped agent's unsaved work, null
 	// when its worktree could not be read.

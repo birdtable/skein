@@ -356,9 +356,9 @@
       "project": "acme",
       "kind": "notices",
       "since": "2026-10-21T12:36:00Z",
-      "what": "3 since 12:36. The last try, at 12:55: ntfy at https://box.example.com/skein answered 502 Bad Gateway.",
+      "what": "3 since 12:36. The last try, at 12:55: the ntfy channel answered 502 Bad Gateway.",
       "headline": "Notices to you are not getting through",
-      "title": ""
+      "title": "Your notices"
     },
     {
       "project": "acme",

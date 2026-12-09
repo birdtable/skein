@@ -261,7 +261,7 @@ func (p *project) notices(needs []api.NeedsYou, why []api.Unread) ([]api.NeedsYo
 	}
 	since := f.Since
 	needs = append(needs, api.NeedsYou{Project: p.f.Project, Kind: string(contract.NeedNotices), Since: &since,
-		Headline: spec.NoticesHeadline, What: f.What(time.Local)})
+		Headline: spec.NoticesHeadline, Title: spec.NoticesTitle, What: f.What(time.Local)})
 	sortNeeds(needs)
 	return needs, why
 }

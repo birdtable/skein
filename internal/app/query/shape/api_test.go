@@ -81,7 +81,7 @@ func samples(t *testing.T) map[string]any {
 	snap.Outside = []Outside{{Label: "tidy · reviewer", Project: "tidy", Agent: "reviewer", State: "idle"}}
 	snap.NeedsYou = []NeedsYou{
 		{Project: "acme", Agent: "shop-lead", Kind: "waiting", Since: ptr(at.Add(-6 * time.Minute)), What: "a permission for Bash(gh pr merge)", Headline: "shop-lead is waiting on you"},
-		{Project: "acme", Kind: "notices", Since: new(at.Add(-24 * time.Minute)), What: "3 since 12:36. The last try, at 12:55: ntfy at https://box.example.com/skein answered 502 Bad Gateway.", Headline: "Notices to you are not getting through"},
+		{Project: "acme", Kind: "notices", Since: new(at.Add(-24 * time.Minute)), What: "3 since 12:36. The last try, at 12:55: the ntfy channel answered 502 Bad Gateway.", Headline: "Notices to you are not getting through", Title: "Your notices"},
 		{Project: "acme", Agent: "builder-2", Kind: "stopped", Since: ptr(at.Add(-40 * time.Minute)), What: "stopped unexpectedly", Dirty: ptr(3), Unpushed: ptr(1)},
 	}
 	snap.Events = []Event{{At: at.Add(-4 * time.Minute), Agent: "scout-3f2a", Kind: "start", What: "started by builder-2", Source: FromHook}}

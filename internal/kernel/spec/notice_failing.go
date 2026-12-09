@@ -79,8 +79,14 @@ func (f NoticesFailing) NextAt(loc *time.Location) string { return f.Next.In(loc
 // when failing starts or ends, never per try.
 const NoticesHeadline = "Notices to you are not getting through"
 
+// NoticesTitle is who the item is about, as a list's Who column reads it:
+// the operator's own notices, which name no agent.
+const NoticesTitle = "Your notices"
+
 // What is the view's item under NoticesHeadline, its times in loc: the
-// count, the first failure and the last try.
+// count, the first failure and the last try. The view hands it the
+// server's zone, so a page read from another zone reads the machine's
+// times: a known limit while the view is one person's machine.
 func (f NoticesFailing) What(loc *time.Location) string {
 	return fmt.Sprintf("%d since %s. The last try, at %s: %s.",
 		f.Count, f.Since.In(loc).Format("15:04"), f.Tried.In(loc).Format("15:04"), f.Err)

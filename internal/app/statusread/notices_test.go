@@ -31,7 +31,7 @@ func (unlisted) Read() ([]spec.Fleet, error) { return nil, errors.New("refused")
 func TestTheViewReadsTheFailingNoticesOfAFleetOnTheList(t *testing.T) {
 	t.Parallel()
 	at := time.Date(2026, 10, 21, 22, 41, 0, 0, time.UTC)
-	failed := spec.Notice{To: spec.NoticeToOperator, State: "failed", Tried: at, Err: "ntfy answered 502 Bad Gateway", Due: at.Add(time.Minute)}
+	failed := spec.Notice{To: spec.NoticeToOperator, State: "failed", Tried: at, Err: "the ntfy channel answered 502 Bad Gateway", Due: at.Add(time.Minute)}
 	reads := func(o openRows) func(string) spec.EngineReads { return func(string) spec.EngineReads { return o } }
 	ctx := context.Background()
 
