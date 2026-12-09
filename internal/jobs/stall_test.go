@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"os"
+	"slices"
 	"testing"
 	"time"
 
@@ -193,5 +194,33 @@ func TestAStalledSlotIsListedAndFound(t *testing.T) {
 	}
 	if got := qs[0].StallNote(runs[0].Holder, now.Add(-20*time.Minute)); got != "" {
 		t.Errorf("a holder within the limit: %q", got)
+	}
+}
+
+// StalledRead gives the stalled holders of the project's agents, as
+// StalledRuns does, and a line for a holder that could not be read, which is
+// never said stalled however long ago its last sample was; a holder within
+// its limit and another project's are left out.
+//
+// What it costs when this fails: status says a run whose holder it could
+// not read is fine, or calls it stalled.
+func TestStalledReadNamesAnUnreadHolder(t *testing.T) { //nolint:paralleltest // serial: it swaps the slots seam
+	now := time.Date(2026, 12, 9, 3, 0, 0, 0, time.UTC)
+	st := Status{Holders: []Holder{
+		{Slot: 0, Project: "acme", Agent: "builder-2", Command: "go test ./...", Progress: now.Add(-42 * time.Minute)},
+		{Slot: 1, Command: unreadCommand, Progress: now.Add(-3 * time.Hour)},
+		{Slot: 2, Project: "acme", Agent: "e2e", Command: "task verify", Progress: now.Add(-time.Minute)},
+		{Slot: 3, Project: "tidy", Agent: "builder", Command: "npm test", Progress: now.Add(-time.Hour)},
+	}, Waiting: []Holder{{Slot: -1, Project: "acme", Agent: "hub"}}}
+	was := slots
+	t.Cleanup(func() { slots = was })
+	slots = &readsInTurn{says: []Status{st}}
+	got, unread := StalledRead(paths.Dirs{State: isolate.TempDir(t)}, "acme", map[string]machine.Job{"heavy-test": {Slots: 4, StallAfter: "30m"}}, now)
+	if len(got) != 1 || got[0].Holder.Agent != "builder-2" || got[0].Quiet != 42*time.Minute || got[0].Waiting != 1 {
+		t.Errorf("stalled %+v, want builder-2's alone, quiet 42m, one waiting", got)
+	}
+	want := []string{"heavy-test slot 1: its holder could not be read, so whether its run stalls is unread"}
+	if !slices.Equal(unread, want) {
+		t.Errorf("unread %q, want %q", unread, want)
 	}
 }

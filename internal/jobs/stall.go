@@ -7,6 +7,7 @@ package jobs
 // holder's own agent decides.
 
 import (
+	"fmt"
 	"strings"
 	"time"
 
@@ -162,13 +163,26 @@ func (q Queue) StallNote(h Holder, now time.Time) string {
 // folder. Slots that can't be read give none: AgentsHolding names them
 // unread.
 func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) []kspec.StalledSlot {
+	out, _ := StalledRead(d, project, all, now)
+	return out
+}
+
+// StalledRead is StalledRuns, with a line for what could not be read: the
+// slots themselves, or a holder that could not be read, which may be
+// project's, is not known to stall and is never said stalled (#396).
+func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now time.Time) ([]kspec.StalledSlot, []string) {
 	qs, err := Queues(d, all)
 	if err != nil {
-		return nil
+		return nil, []string{"the job slots: " + err.Error() + ", so whether a run stalls is unread"}
 	}
 	var out []kspec.StalledSlot
+	var unread []string
 	for _, q := range qs {
 		for _, h := range q.Status.Holders {
+			if h.Command == unreadCommand { // whose it is is unread too, so it may be project's
+				unread = append(unread, fmt.Sprintf("%s slot %d: its holder could not be read, so whether its run stalls is unread", q.Name, h.Slot))
+				continue
+			}
 			if h.Project != project || h.Agent == "" {
 				continue
 			}
@@ -177,5 +191,5 @@ func StalledRuns(d paths.Dirs, project string, all map[string]machine.Job, now t
 			}
 		}
 	}
-	return out
+	return out, unread
 }
