@@ -57,5 +57,9 @@ export interface StalledNeed {
 export function stalledNeeds(snap: Snap | null): StalledNeed[] {
     return (snap?.needsYou ?? [])
         .filter((n) => n.kind === 'stalled' && n.agent)
-        .map((n) => ({ agent: n.agent ?? '', b: `${n.agent}'s ${n.headline ?? ''}`, t: n.what ?? '' }))
+        .map((n) => ({
+            agent: n.agent ?? '',
+            b: `${n.agent}'s ${n.headline ?? ''}`,
+            t: n.what ?? '',
+        }))
 }

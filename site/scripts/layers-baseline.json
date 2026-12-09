@@ -66,7 +66,7 @@
     "L-24": 23
   },
   "src/lib/needs.ts": {
-    "L-24": 22
+    "L-24": 23
   },
   "src/lib/overview.ts": {
     "L-24": 27
@@ -121,7 +121,7 @@
     "L-24": 10
   },
   "src/lib/types.ts": {
-    "L-13": 503
+    "L-13": 512
   },
   "src/lib/win.ts": {
     "L-24": 9
@@ -148,7 +148,7 @@
     "L-25": 49
   },
   "src/styles/home.css": {
-    "L-13": 510,
+    "L-13": 514,
     "L-25": 56
   },
   "src/styles/inline.css": {
