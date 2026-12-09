@@ -322,6 +322,10 @@ func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHo
 	return nil, nil
 }
 
+func (r *fleetRows) Usage(context.Context, spec.UsageAsk) (spec.FleetUsage, error) {
+	return spec.FleetUsage{}, nil
+}
+
 func (r *fleetRows) Report(context.Context, spec.ReportAsk) ([]spec.ReportAgent, error) {
 	return nil, nil
 }

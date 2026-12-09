@@ -104,6 +104,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	eventRoute(mux, k)
 	eventsOfKindRoute(mux, k)
 	lastHooksRoute(mux, k)
+	usageRoute(mux, k)
 	contextsRoute(mux)
 	reportRoute(mux, k)
 }

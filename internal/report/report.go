@@ -79,6 +79,9 @@ type Inputs struct {
 	Fields func(agent, from, to string) []string
 	// Disk is the free space and what scratch and tmp take, a line each.
 	Disk []string
+	// Budgets are the agents and open items at warn_at of a budget or past
+	// it, a line each: warned, never stopped.
+	Budgets []string
 	// Spans are what the Engine's rows say each agent did over the span,
 	// by agent: every session's, not only the one it is bound to now. An
 	// agent with no rows is absent and did nothing; SpansErr is why the
@@ -189,6 +192,7 @@ type Report struct {
 	Wakes         *Wakes         `json:"wakes"`
 	Unread        []string       `json:"unread"`
 	Disk          []string       `json:"-"`
+	Budgets       []string       `json:"budgets,omitempty"`
 }
 
 // Build is the report over in.
@@ -215,7 +219,7 @@ func Build(in Inputs) Report {
 	r.spans(in)
 	r.needs(in)
 	r.inZone(in.Now.Location())
-	r.Disk = in.Disk
+	r.Disk, r.Budgets = in.Disk, in.Budgets
 	return r
 }
 

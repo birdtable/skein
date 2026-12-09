@@ -556,6 +556,22 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   nothing and holds no credential. Today the key is read and checked, and no start runs
   over ssh. [SECURITY.md](SECURITY.md) says what you
   trust with it.
+- **Budgets.** `[budgets]` in skein.toml sets a run's tokens (`per_run = { tokens = 2_000_000 }`)
+  and a work item's (`per_item`), and `warn_at`, the percent of a budget at which skein warns
+  (80 when unset). A kind's file may set its own: `budget = { per_run = { tokens = 300_000 } }`.
+  A budget warns and never stops an agent: stopping is yours, so `check` refuses a `mode`. A
+  budget nothing sets is none; one that can't be read is unread, never 0. A budget's tokens
+  are input, output and cache writes; cache reads are left out. `skein usage` shows each
+  agent's tokens over `day_window` and `week_window` (the last `"24h"` and `"7d"` when unset,
+  a length above 0 that `check` holds), its account, its ceiling (`per_run`, or none), and
+  whether its tokens over `day_window` are past `warn_at` of it. An instance takes its kind's
+  budget; a session skein did not start shows its tokens with the verdict `none`; then the week's tokens by the kind of action and
+  the share of input the cache served, by model. `--json` prints the same. Without
+  skein-engine, the tokens are unread. `status` and the morning report name each agent whose
+  day is at `warn_at` of its ceiling or past it, and each open work item at `warn_at` of its
+  `per_item` or past it. Each round of `skein up --watch` tells the agent's lead once per item and budget, through
+  its inbox and never the operator's channel, and the ledger keeps a `budget.warned` line.
+  None of this stops an agent.
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
   origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
