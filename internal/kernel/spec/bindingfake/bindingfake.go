@@ -5,6 +5,7 @@ import (
 	"context"
 	"fmt"
 	"sync"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -16,6 +17,9 @@ type Bindings struct {
 	mu   sync.Mutex
 	rows map[[2]string]spec.Binding
 	err  error
+	// within is the least time a write was given, where one had a
+	// deadline (Within).
+	within *time.Duration
 }
 
 var _ spec.BindingRows = (*Bindings)(nil)
@@ -29,7 +33,10 @@ func (f *Bindings) Break(err error) {
 }
 
 // PutBinding keeps b in place of its agent's row.
-func (f *Bindings) PutBinding(_ context.Context, b spec.Binding) error {
+func (f *Bindings) PutBinding(ctx context.Context, b spec.Binding) error {
+	f.mu.Lock()
+	f.given(ctx)
+	f.mu.Unlock()
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.err != nil {
@@ -104,4 +111,26 @@ func (s *ByState) Of(state string) *Bindings {
 		s.held[state] = &Bindings{}
 	}
 	return s.held[state]
+}
+
+// given notes the time ctx gives a write; f.mu is held.
+func (f *Bindings) given(ctx context.Context) {
+	dl, ok := ctx.Deadline()
+	if !ok {
+		return
+	}
+	if d := time.Until(dl); f.within == nil || d < *f.within {
+		f.within = &d
+	}
+}
+
+// Within is the least time any write was given before its deadline, false
+// where no write had one.
+func (f *Bindings) Within() (time.Duration, bool) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.within == nil {
+		return 0, false
+	}
+	return *f.within, true
 }

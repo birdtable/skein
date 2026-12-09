@@ -27,8 +27,9 @@ import (
 const probeWait = 5 * time.Second
 
 // recordWait bounds a start's keeping of its config and its version: two
-// rows through the Engine's socket.
-const recordWait = 5 * time.Second
+// rows through the Engine's socket, each a write, so each may take
+// spec.EngineWriteWait.
+const recordWait = 2 * spec.EngineWriteWait
 
 // WrapProbe is what the version probe calls its runtime through:
 // cmd/skein's wiring records the probe's detect as an edge, so every

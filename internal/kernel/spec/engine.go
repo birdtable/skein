@@ -44,6 +44,13 @@ func OnCallQueue(fleet string) string { return fleet + "@on-call" }
 // service manager start the Engine, for its socket to answer "up".
 const EngineStartWait = 30 * time.Second
 
+// EngineWriteWait is the longest a write through skein-engine's socket may
+// take, and what a command gives one: the Engine commits it through the
+// fleet's one writer, behind the lock its list's follow holds, and the first
+// write to a fleet with no database yet makes it, which a loaded machine
+// takes seconds over. A hook's write keeps its own budget (R9).
+const EngineWriteWait = 30 * time.Second
+
 // The messages skein-engine's socket takes and gives, as JSON. Each carries
 // Contract, DoorVersion, the one number they carry: the engine refuses
 // a request of another door number.
