@@ -42,7 +42,7 @@ func TestAdoptBindsAnExitedSessionFromItsRecord(t *testing.T) { //nolint:paralle
 	if code != 0 || !strings.Contains(out, "poc to session "+id) || !strings.Contains(out, "the session has exited") {
 		t.Fatalf("a dry run of an exited session: exit %d:\n%s", code, out)
 	}
-	if _, err := bound.Read(envDirs(t), "tidy", "poc"); err == nil {
+	if _, err := bound.Read(t.Context(), envDirs(t), "tidy", "poc"); err == nil {
 		t.Error("a dry run bound")
 	}
 
@@ -50,7 +50,7 @@ func TestAdoptBindsAnExitedSessionFromItsRecord(t *testing.T) { //nolint:paralle
 	if out, code := capture(t, func() int { return Adopt(AdoptOptions{File: roster, Session: id, As: "poc", Now: at}) }); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
-	b, err := bound.Read(envDirs(t), "tidy", "poc")
+	b, err := bound.Read(t.Context(), envDirs(t), "tidy", "poc")
 	if err != nil || b.SessionID != id || b.Cwd != dir || b.PID != nil || b.PIDStart != "" || b.Source != SourceAdopt {
 		t.Errorf("poc's binding to its exited session: %+v %v; want its id and folder, no pid", b, err)
 	}

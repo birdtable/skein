@@ -19,7 +19,7 @@ func answered(t *testing.T, answer string, bind bool) LinkDeps {
 	t.Helper()
 	d := paths.Dirs{State: isolate.TempDir(t)}
 	if bind {
-		if err := bound.Write(d, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1", Transcript: "/sessions/s1.jsonl", At: time.Now()}); err != nil {
+		if err := bound.Write(t.Context(), d, state.Binding{Project: "acme", Agent: "builder-2", SessionID: "s1", Transcript: "/sessions/s1.jsonl", At: time.Now()}); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -73,7 +73,7 @@ func TestLastLinks(t *testing.T) {
 		t.Run(c.name, func(t *testing.T) {
 			t.Parallel()
 			d := answered(t, c.answer, c.bind)
-			if err := LastLinks(d, closeOf()); err != nil {
+			if err := LastLinks(t.Context(), d, closeOf()); err != nil {
 				t.Fatal(err)
 			}
 			ls := logged(t, d)
@@ -105,14 +105,14 @@ func TestLastLinks(t *testing.T) {
 func TestAnAnswerWithNoLinkWritesNothing(t *testing.T) {
 	t.Parallel()
 	d := answered(t, "Nothing to link; the staging password is hunter2.", true)
-	if err := LastLinks(d, closeOf()); err != nil {
+	if err := LastLinks(t.Context(), d, closeOf()); err != nil {
 		t.Fatal(err)
 	}
 	if ls := logged(t, d); len(ls) != 1 || ls[0].Action != ledger.Parked {
 		t.Errorf("an answer with no link: %+v, want the close alone", ls)
 	}
 	d = answered(t, "Done, see #123; the staging password is hunter2.", true)
-	if err := LastLinks(d, closeOf()); err != nil {
+	if err := LastLinks(t.Context(), d, closeOf()); err != nil {
 		t.Fatal(err)
 	}
 	for _, l := range logged(t, d) {

@@ -9,14 +9,16 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// SessionStart writes the binding, records the start with its config hash,
-// and hands back the brief and the files the session is to watch. An empty
-// Reply says nothing; the edge writes the rest through the runtime's
-// Encode. Each store fails open (R9): a binding or a line that can't be
-// written is dropped, and the brief is still given.
+// SessionStart records the start with what it binds the agent to, which
+// the Engine keeps as the agent's binding as it takes the start in
+// (BindAtStart), and hands back the brief and the files the session is to
+// watch. It reads no binding: the brief shows none, and a start costs no
+// call to the Engine beyond its event's. An empty Reply says nothing; the
+// edge writes the rest through the runtime's Encode. Each store fails open
+// (R9): a line that can't be written is dropped, and the brief is still
+// given.
 func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	data := d.startData(ev)
-	d.bind(ev, data)
 	var p *Project
 	perr := errNoLoad
 	if d.Load != nil {
@@ -25,7 +27,7 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	if perr == nil && holdsAwake(p.Tree.Machine) && d.Awake != nil && d.Env.PID > 0 {
 		data["awake"] = d.holdAwake(ev.Source)
 	}
-	_ = RecordKind(ctx, ev, event.SessionStart, data, d) //nolint:errcheck // fails open
+	_ = d.recordStart(ev, data) //nolint:errcheck // fails open
 	var r spec.Reply
 	if perr == nil && d.Brief != nil {
 		r.Brief = d.Brief(ctx, p, d.Env.Agent)
@@ -64,10 +66,42 @@ func (d Deps) startData(ev spec.Event) map[string]any {
 	if ev.Model != "" {
 		data["model"] = ev.Model
 	}
-	if d.Env.Config != "" {
-		data["config"] = d.Env.Config
+	for k, v := range map[string]string{startConfig: d.Env.Config, startHome: d.Env.Home, startAccount: d.Env.Account, startAccountBy: d.Env.AccountBy} {
+		if v != "" {
+			data[k] = v
+		}
 	}
 	return data
+}
+
+// The keys of a start's data the binding is made from, beside its source
+// and transcript.
+const (
+	startConfig    = "config"
+	startHome      = "home"
+	startAccount   = "account"
+	startAccountBy = "account_by"
+)
+
+// recordStart records the start's line: it carries the run its launch
+// passed and its config's hash, and its process's start time, which the
+// binding keeps; a session started as an instance of a kind binds nothing,
+// and stamps nothing.
+func (d Deps) recordStart(ev spec.Event, data map[string]any) error {
+	if d.Record == nil || !d.Env.Skein() {
+		return nil
+	}
+	var s stamps
+	if d.Env.InstanceOf == "" {
+		s = stamps{run: d.Env.Run, config: d.Env.Config}
+	}
+	e := line(ev, event.SessionStart, data, s, d)
+	if e.Proc != nil && d.PIDStart != nil {
+		if start, err := d.PIDStart(e.Proc.PID); err == nil {
+			e.Proc.Start = start
+		}
+	}
+	return d.Record(d.Dirs, e)
 }
 
 // shimPath is the folder the forge program's shim is in for the session's
@@ -97,69 +131,51 @@ func (d Deps) watched() []string {
 	return watch
 }
 
-// bind writes the binding of the session ev starts, unless an adopted
-// session still holds the agent, and says in data what it kept.
-func (d Deps) bind(ev spec.Event, data map[string]any) {
-	b := bound.Binding{Project: d.Env.Project, Agent: d.Env.Agent, SessionID: ev.Session, Transcript: ev.Transcript,
-		Cwd: ev.Cwd, Source: ev.Source, Config: d.Env.Config, Home: d.Env.Home, Account: d.Env.Account, AccountBy: d.Env.AccountBy, RunID: d.Env.Run, At: now(d).UTC()}
-	b.RunID = d.runID(ev, b.RunID)
-	if d.Env.PID > 0 {
-		pid := d.Env.PID
-		b.PID = &pid
-		if d.PIDStart != nil {
-			if start, err := d.PIDStart(pid); err == nil {
-				b.PIDStart = start
-			}
-		}
+// BindAtStart is the binding the Engine keeps for the start e, as it takes
+// e in, over old, the agent's binding then, read with err; put is false
+// where old is kept, and note says why, or what the new binding kept of old,
+// "" for nothing. A start that is no agent's (an instance of a kind, or one
+// that names no agent or session) binds nothing. Kept are: a binding a later
+// start of another session made, as a start sent late after the Engine was
+// down (R5: the binding there is newer, so it stays), and one adopt made
+// while its process may still run in another process than e's (B-461). A
+// resume keeps old's run, as after a park; a session that starts again keeps
+// counting its steps, none of them open; and a session adopt --closed bound
+// goes on resuming by its transcript's path (B-494). A binding that can't be
+// read is no reason to keep one: the start binds.
+func BindAtStart(e spec.SpoolEvent, old spec.Binding, err error, alive spec.Liveness) (b spec.Binding, put bool, note string) {
+	if e.Kind != event.SessionStart || e.InstanceOf != "" || e.Project == "" || e.Agent == "" || e.Session == "" {
+		return spec.Binding{}, false, ""
 	}
-	if d.Bound != nil {
-		// A session adopt --closed bound resumes by its transcript's path,
-		// and keeps doing so: a resume by id looks in the active home only,
-		// so the second start would not find it (B-494).
-		if old, err := d.Bound(d.Dirs, d.Env.Project, d.Env.Agent); err == nil && old.SessionID == ev.Session {
-			// a resumed session goes on counting its steps, none of them open
-			b.Step = old.Step
-			if old.Source == bound.SourceAdoptClosed && old.Transcript != "" {
-				b.Source, b.Transcript = old.Source, old.Transcript
-				data["binding"] = "resumes by the transcript adopt --closed named"
-			}
-		}
+	b = spec.Binding{Schema: bound.Schema, Project: e.Project, Agent: e.Agent, SessionID: e.Session, Transcript: e.Str("transcript"),
+		Cwd: e.Cwd, Source: e.Str("source"), Config: e.ConfigVer, Home: e.Str(startHome), Account: e.Str(startAccount),
+		AccountBy: e.Str(startAccountBy), RunID: e.RunID, At: e.TS.UTC()}
+	if b.Config == "" {
+		b.Config = e.Str(startConfig)
 	}
-	if d.Bind != nil && d.Env.InstanceOf == "" {
-		if old, ok := d.adopted(); ok {
-			// The adopted session still runs: this one, a second process
-			// as the same agent, does not take it from whoever adopted it
-			// (B-461).
-			data["binding"] = "kept: adopted session " + old.SessionID + " still runs"
-		} else {
-			_ = d.Bind(d.Dirs, b) //nolint:errcheck // fails open
-		}
+	pid := 0
+	if e.Proc != nil && e.Proc.PID > 0 {
+		pid = e.Proc.PID
+		b.PID, b.PIDStart = &pid, e.Proc.Start
 	}
-}
-
-// runID is the run a session belongs to: the one its binding already holds
-// when it resumes, as after a park, else what the launch passed, "" for
-// none (unread, never a made-up id).
-func (d Deps) runID(ev spec.Event, passed string) string {
-	if ev.Source != "resume" || d.Bound == nil {
-		return passed
-	}
-	if old, err := d.Bound(d.Dirs, d.Env.Project, d.Env.Agent); err == nil && old.RunID != "" {
-		return old.RunID
-	}
-	return passed
-}
-
-// adopted is the agent's binding when adopt wrote it and its process may
-// still run in another process than this session's (state.Kept).
-// With no reader of liveness it is never kept: the start binds.
-func (d Deps) adopted() (bound.Binding, bool) {
-	if d.Bound == nil || d.Alive == nil {
-		return bound.Binding{}, false
-	}
-	old, err := d.Bound(d.Dirs, d.Env.Project, d.Env.Agent)
 	if err != nil {
-		return bound.Binding{}, false
+		return b, true, ""
 	}
-	return old, state.Kept(old, d.Env.PID, d.Alive)
+	switch {
+	case old.SessionID != e.Session && e.TS.Before(old.At):
+		return spec.Binding{}, false, "kept: session " + old.SessionID + " was bound after this start"
+	case alive != nil && state.Kept(old, pid, alive):
+		return spec.Binding{}, false, "kept: adopted session " + old.SessionID + " still runs"
+	}
+	if b.Source == "resume" && old.RunID != "" {
+		b.RunID = old.RunID
+	}
+	if old.SessionID == e.Session {
+		b.Step = old.Step
+		if old.Source == bound.SourceAdoptClosed && old.Transcript != "" {
+			b.Source, b.Transcript = old.Source, old.Transcript
+			note = "resumes by the transcript adopt --closed named"
+		}
+	}
+	return b, true, note
 }

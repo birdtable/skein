@@ -4,9 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/formation"
-	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/phase"
 )
@@ -21,7 +19,7 @@ import (
 func TestAPanicFailsAsR9Says(t *testing.T) {
 	t.Run("a recording handler", func(t *testing.T) {
 		x := newFixture(t, "builder-2", "building")
-		x.d.Bind = func(paths.Dirs, state.Binding) error { panic("binding exploded") }
+		x.d.Load = func(string) (*Project, error) { panic("roster exploded") }
 		if code := x.run("SessionStart", "", `{"session_id":"s1","source":"startup"}`); code != 0 {
 			t.Fatalf("exit %d, want 0", code)
 		}
@@ -31,7 +29,7 @@ func TestAPanicFailsAsR9Says(t *testing.T) {
 				unread = append(unread, e)
 			}
 		}
-		if len(unread) != 1 || !strings.Contains(unread[0].Str("reason"), "binding exploded") {
+		if len(unread) != 1 || !strings.Contains(unread[0].Str("reason"), "roster exploded") {
 			t.Errorf("want one guard.unread naming the panic, got %v", x.kinds())
 		}
 		if x.err.Len() != 0 {
@@ -42,7 +40,7 @@ func TestAPanicFailsAsR9Says(t *testing.T) {
 		// recorded, so a GitHub Action's ghs_ token is masked under gitleaks' id.
 		token := "gh" + "s_" + strings.Repeat("A", 36) // built here, so no scanner finds a token in the source
 		y := newFixture(t, "builder-2", "building")
-		y.d.Bind = func(paths.Dirs, state.Binding) error { panic("binding exploded with " + token) }
+		y.d.Load = func(string) (*Project, error) { panic("roster exploded with " + token) }
 		y.run("SessionStart", "", `{"session_id":"s1","source":"startup"}`)
 		masked := false
 		for _, e := range y.events {

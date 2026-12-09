@@ -56,6 +56,10 @@ func (w *Writer) PutEvent(ctx context.Context, e spec.SpoolEvent, payload []byte
 				return fmt.Errorf("put the content %s of the event %s: %w", e.DataBlob, e.ID, err)
 			}
 		}
+		e, fields, err := w.takeIn(ctx, tx, e, fields)
+		if err != nil {
+			return err
+		}
 		return insertEvent(ctx, tx, e, fields)
 	})
 }

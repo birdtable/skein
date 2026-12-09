@@ -7,6 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // SessionStart writes the run id the launch passed in
@@ -48,53 +49,34 @@ func TestBindingRunIDFromTheLaunch(t *testing.T) {
 	}
 }
 
-// SessionStart reads and writes the agent's binding under the folders its
-// run read at its start, handed to the binding's store, never under none
-// (#3455).
+// The hook's own process reads and writes no binding: SessionStart asks
+// the Engine nothing beyond its event's send, and its event carries what
+// the Engine binds the agent to as it takes the start in: the run the launch
+// passed, the config's hash, the home and the account, and the process.
 //
-// What it costs when this fails: a session's binding is written under
-// another state folder than the one status and stop read, and the agent
-// reads as down while it runs.
-func TestSessionStartBindsUnderTheRunsFolders(t *testing.T) { //nolint:paralleltest // serial: its fixture sets XDG_STATE_HOME and XDG_DATA_HOME
+// What it costs when this fails: a session's start makes a second call to
+// the Engine, which the hook's p99 pays on every start, or binds the agent
+// to less than its launch said.
+func TestTheHooksOwnProcessReadsNoBinding(t *testing.T) { //nolint:paralleltest // serial: its fixture sets XDG_STATE_HOME and XDG_DATA_HOME
+	if m := Machine(fixtureDirs()); m.Bind != nil || m.Bound != nil {
+		t.Error("the hook's own process is wired to read or write the binding")
+	}
 	x := newFixture(t, "hub", "building")
-	var asked []paths.Dirs
-	x.d.Bound = func(d paths.Dirs, _, _ string) (state.Binding, error) {
-		asked = append(asked, d)
-		return state.Binding{SessionID: "8e849c56"}, nil
+	x.d.Bound = func(paths.Dirs, string, string) (state.Binding, error) {
+		t.Error("SessionStart read the binding")
+		return state.Binding{}, errors.New("unread")
 	}
-	x.d.Bind = func(d paths.Dirs, b state.Binding) error {
-		asked = append(asked, d)
-		x.bindings = append(x.bindings, b)
-		return nil
-	}
-	x.run("SessionStart", "", `{"session_id":"8e849c56","transcript_path":"/h/t.jsonl","cwd":"/w","source":"resume"}`)
-	if len(x.bindings) != 1 || len(asked) < 2 {
-		t.Fatalf("SessionStart read and wrote the binding %d times in all, wrote %d", len(asked), len(x.bindings))
-	}
-	for _, d := range asked {
-		if d != x.d.Dirs {
-			t.Errorf("the binding was reached under %+v, want the run's folders %+v", d, x.d.Dirs)
-		}
-	}
-}
-
-// The machine's binding store writes a SessionStart's binding under the
-// folders its run read at its start, never under the environment's (#3455).
-//
-// What it costs when this fails: a session's binding is written under
-// another state folder than the one status and stop read, and the agent
-// reads as down while it runs.
-func TestTheMachinesBindWritesUnderTheRunsFolders(t *testing.T) { //nolint:paralleltest // serial: its fixture sets XDG_STATE_HOME and XDG_DATA_HOME
-	x := newFixture(t, "hub", "building")
-	env := x.d.Dirs
-	x.d.Dirs.State = t.TempDir()
-	m := Machine(x.d.Dirs)
-	x.d.Bind, x.d.Bound = m.Bind, m.Bound
+	x.d.Bind = func(paths.Dirs, state.Binding) error { t.Error("SessionStart wrote the binding"); return nil }
+	x.d.Record = func(_ paths.Dirs, e spec.SpoolEvent) error { x.events = append(x.events, e); return nil }
+	x.d.Env.Run, x.d.Env.Home, x.d.Env.Account, x.d.Env.AccountBy, x.d.Env.PID = "01JDQ8Z4XKV3MW0000000000AA", "work", "work", bound.AccountByCommand, 4242
+	x.d.PIDStart = func(int) (string, error) { return "Wed Dec  9 06:00:00 2026", nil }
 	x.run("SessionStart", "", `{"session_id":"8e849c56","transcript_path":"/h/t.jsonl","cwd":"/w","source":"startup"}`)
-	if b, err := bound.Read(x.d.Dirs, "acme", "hub"); err != nil || b.SessionID != "8e849c56" {
-		t.Errorf("no binding under the run's folders %s: %+v %v", x.d.Dirs.State, b, err)
+	if len(x.events) != 1 {
+		t.Fatalf("recorded %v, want the start alone", x.kinds())
 	}
-	if _, err := bound.Read(env, "acme", "hub"); !errors.Is(err, state.ErrNoBinding) {
-		t.Errorf("a binding was written under the environment's state folder: %v", err)
+	e := x.events[0]
+	if e.RunID != "01JDQ8Z4XKV3MW0000000000AA" || e.ConfigVer != "3f2a9c1d0e4b" || e.Str("home") != "work" || e.Str("account") != "work" ||
+		e.Str("account_by") != bound.AccountByCommand || e.Proc == nil || e.Proc.PID != 4242 || e.Proc.Start != "Wed Dec  9 06:00:00 2026" {
+		t.Errorf("the start's event does not carry what it binds: %+v", e)
 	}
 }

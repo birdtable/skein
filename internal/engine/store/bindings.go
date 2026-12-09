@@ -1,0 +1,165 @@
+//go:build cgo
+
+package store
+
+// bindings, which session each agent of the fleet is: written by the
+// fleet's one writer, a row in place of the one of its agent, and moved
+// with an agent's rename.
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"fmt"
+	"maps"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+var _ spec.BindingRows = (*Writer)(nil)
+
+// bindingColumns are the columns PutBinding writes and Binding reads, in
+// one order.
+const bindingColumns = `session_id, transcript, cwd, pid, pid_start, source, config, home, account, account_by, run_id, "at", step, in_turn`
+
+// PutBinding is spec.BindingRows': b's row in place of its agent's. A
+// binding with no fleet, agent, session or time is refused before the
+// transaction.
+func (w *Writer) PutBinding(ctx context.Context, b spec.Binding) error {
+	if b.Project == "" || b.Agent == "" || b.SessionID == "" || b.At.IsZero() {
+		return fmt.Errorf("%w: a binding names its fleet, agent, session and when it was bound: %+v", spec.ErrRefusedRow, b)
+	}
+	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error { return keepBinding(ctx, tx, b) })
+}
+
+// keepBinding puts b's row in tx in place of its agent's.
+func keepBinding(ctx context.Context, tx *sql.Tx, b spec.Binding) error {
+	var pid sql.NullInt64
+	if b.PID != nil {
+		pid = sql.NullInt64{Int64: int64(*b.PID), Valid: true}
+	}
+	_, err := tx.ExecContext(ctx, `INSERT INTO bindings (project, agent, `+bindingColumns+`)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		ON CONFLICT (project, agent) DO UPDATE SET session_id = excluded.session_id, transcript = excluded.transcript,
+		cwd = excluded.cwd, pid = excluded.pid, pid_start = excluded.pid_start, source = excluded.source,
+		config = excluded.config, home = excluded.home, account = excluded.account, account_by = excluded.account_by,
+		run_id = excluded.run_id, "at" = excluded."at", step = excluded.step, in_turn = excluded.in_turn`,
+		b.Project, b.Agent, b.SessionID, null(b.Transcript), null(b.Cwd), pid, null(b.PIDStart), null(b.Source),
+		null(b.Config), null(b.Home), null(b.Account), null(b.AccountBy), null(b.RunID), b.At.UTC(), b.Step, b.InTurn)
+	if err != nil {
+		return fmt.Errorf("keep %s's binding: %w", b.Agent, refusedRow(err))
+	}
+	return nil
+}
+
+// A StartBinder is what a session's start e makes of its agent's binding,
+// old as it was read with err: the binding to keep, whether to keep it, and
+// a note on what was kept, "" for none. The program hands it in
+// (BindStarts), since its rules are the hook's (hooks.BindAtStart).
+type StartBinder func(e spec.SpoolEvent, old spec.Binding, err error) (b spec.Binding, put bool, note string)
+
+// BindStarts has each session's start this writer takes in keep its agent's
+// binding as b says, in the transaction that writes its event.
+func (w *Writer) BindStarts(b StartBinder) { w.starts.Store(&b) }
+
+// takeIn is a hook's event e as it is taken in, with its data's row fields:
+// a session's start keeps its agent's binding as the StartBinder says, its
+// run the binding's (a resume keeps its run) and its data saying what was
+// kept; and an event its hook stamped with no run, config or step, as the
+// hook's own process sends them, is stamped from the agent's binding where
+// that is e's session, in the same transaction, so the hook made no second
+// call to read it. An event already kept is taken in again unchanged, and so
+// is one that is no agent's.
+func (w *Writer) takeIn(ctx context.Context, tx *sql.Tx, e spec.SpoolEvent, fields sql.NullString) (spec.SpoolEvent, sql.NullString, error) {
+	starts := w.starts.Load()
+	start := e.Kind == spec.SpoolSessionStart && starts != nil
+	unstamped := e.Step == "" && e.RunID == "" && e.ConfigVer == ""
+	if e.Src != "hook" || e.Agent == "" || e.Session == "" || e.InstanceOf != "" || (!start && !unstamped) {
+		return e, fields, nil
+	}
+	var kept int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM events WHERE id = ?`, e.ID).Scan(&kept); err != nil || kept > 0 {
+		return e, fields, err
+	}
+	old, err := bindingOf(ctx, tx, e.Project, e.Agent)
+	if !start {
+		if err == nil && old.SessionID == e.Session {
+			e.RunID, e.ConfigVer = old.RunID, old.Config
+			if old.InTurn {
+				e.Step = spec.StepID(e.Session, old.Step)
+			}
+		}
+		return e, fields, nil
+	}
+	b, put, note := (*starts)(e, old, err)
+	if put {
+		if err := keepBinding(ctx, tx, b); err != nil {
+			return e, fields, err
+		}
+		e.RunID = b.RunID
+	}
+	if note == "" {
+		return e, fields, nil
+	}
+	noted := e
+	noted.Data = maps.Clone(e.Data)
+	if noted.Data == nil {
+		noted.Data = map[string]any{}
+	}
+	noted.Data["binding"] = note
+	if f, err := eventFields(noted); err == nil {
+		return noted, f, nil
+	}
+	return e, fields, nil
+}
+
+// Binding is spec.BindingRows', read from the database directly:
+// spec.ErrNoBinding where the agent has none.
+func (w *Writer) Binding(ctx context.Context, project, agent string) (spec.Binding, error) {
+	return bindingOf(ctx, w.s.db, project, agent)
+}
+
+// bindingOf is project's agent's binding in q.
+func bindingOf(ctx context.Context, q interface {
+	QueryRowContext(ctx context.Context, query string, args ...any) *sql.Row
+}, project, agent string,
+) (spec.Binding, error) {
+	b := spec.Binding{Schema: 2, Project: project, Agent: agent}
+	var transcript, cwd, pidStart, source, config, home, account, accountBy, run sql.NullString
+	var pid sql.NullInt64
+	err := q.QueryRowContext(ctx, `SELECT `+bindingColumns+` FROM bindings WHERE project = ? AND agent = ?`, project, agent).
+		Scan(&b.SessionID, &transcript, &cwd, &pid, &pidStart, &source, &config, &home, &account, &accountBy, &run, &b.At, &b.Step, &b.InTurn)
+	switch {
+	case errors.Is(err, sql.ErrNoRows):
+		return spec.Binding{}, spec.ErrNoBinding
+	case err != nil:
+		return spec.Binding{}, fmt.Errorf("read %s's binding: %w", agent, err)
+	}
+	b.Transcript, b.Cwd, b.PIDStart, b.Source, b.Config = transcript.String, cwd.String, pidStart.String, source.String, config.String
+	b.Home, b.Account, b.AccountBy, b.RunID, b.At = home.String, account.String, accountBy.String, run.String, b.At.UTC()
+	if pid.Valid {
+		n := int(pid.Int64)
+		b.PID = &n
+	}
+	return b, nil
+}
+
+// MoveBinding is spec.BindingRows': from's row becomes to's, in one
+// transaction. A from with no row is nothing to do; a to with one is
+// refused, and nothing moves.
+func (w *Writer) MoveBinding(ctx context.Context, project, from, to string) error {
+	if project == "" || from == "" || to == "" {
+		return fmt.Errorf("%w: a binding's move names its fleet and both agents", spec.ErrRefusedRow)
+	}
+	return w.queueTo(ctx, "bindings", func(ctx context.Context, tx *sql.Tx) error {
+		if _, err := bindingOf(ctx, tx, project, to); err == nil {
+			return fmt.Errorf("%w: %s has a binding already", spec.ErrRefusedRow, to)
+		} else if !errors.Is(err, spec.ErrNoBinding) {
+			return err
+		}
+		if _, err := tx.ExecContext(ctx, `UPDATE bindings SET agent = ? WHERE project = ? AND agent = ?`, to, project, from); err != nil {
+			return fmt.Errorf("move %s's binding to %s: %w", from, to, refusedRow(err))
+		}
+		return nil
+	})
+}

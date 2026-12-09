@@ -4,7 +4,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -221,16 +220,7 @@ func TestStatusReadsTheBindingsUnderItsFolders(t *testing.T) { //nolint:parallel
 	was := ReadDirs
 	t.Cleanup(func() { ReadDirs = was })
 	ReadDirs = func() (paths.Dirs, error) { return own, nil }
-	path, err := paths.BindingIn(own.State, "acme", "hub")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.WriteFile(path, []byte(`{"schema":`), 0o600); err != nil {
-		t.Fatal(err)
-	}
+	bindings.Of(own.State).Break(errors.New("the binding's row could not be read"))
 	r, code := ReadStatus(t.Context(), own, p.file)
 	for _, a := range r.Agents {
 		if a.Name == "hub" && !strings.Contains(a.Why+a.Note, "binding") {

@@ -54,12 +54,12 @@ func Machine(ctx context.Context, s Sources) (Observation, []string) {
 // Candidates are project's members as state.Assign matches records to
 // them: each one's folder and binding, and the binding of each that could
 // not be read, by agent.
-func Candidates(read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error) {
+func Candidates(ctx context.Context, read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error) {
 	cands := make([]contract.Candidate, 0, len(members))
 	unbound := map[string]error{}
 	for _, m := range members {
 		c := contract.Candidate{Agent: m.Name, Dir: m.Dir}
-		switch b, err := read(d, project, m.Name); {
+		switch b, err := read(ctx, d, project, m.Name); {
 		case err == nil:
 			c.Binding = &b
 		case !errors.Is(err, spec.ErrNoBinding):

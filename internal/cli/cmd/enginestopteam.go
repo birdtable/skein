@@ -49,7 +49,7 @@ func lastAction(a spec.EngineApplied) spec.EngineAction {
 func (fl *crew) closeOwn(ctx context.Context, s stopping) stopOutcome {
 	out := fl.CloseStopped(ctx, s)
 	if out.Closed {
-		clearAccountBy(fl.Dirs, fl.Roster.Project, s.Name)
+		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, s.Name)
 	}
 	return out
 }

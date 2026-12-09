@@ -135,7 +135,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			}
 		}
 		session := s.Session
-		if b, berr := bound.Read(st.dirs, f.Project, a.Name); berr == nil && session == "" {
+		if b, berr := bound.Read(ctx, st.dirs, f.Project, a.Name); berr == nil && session == "" {
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)

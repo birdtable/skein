@@ -659,8 +659,8 @@ func cleanupDays(dir string) int {
 // agentHome is the folder of the home agent's session runs in, by the label
 // its binding holds, nil where the binding names none or the view does not
 // know the home: its caller then reads ClaudeDir.
-func (r *Reader) agentHome(project, agent string) []string {
-	b, err := r.cfg.Binding(r.dirs(), project, agent)
+func (r *Reader) agentHome(ctx context.Context, project, agent string) []string {
+	b, err := r.cfg.Binding(ctx, r.dirs(), project, agent)
 	if err != nil || b.Home == "" {
 		return nil
 	}

@@ -192,7 +192,7 @@ func acmeBuilder(t *testing.T, p *project) Target {
 	if !ok {
 		t.Fatal("no builder")
 	}
-	return target(envDirs(t), fl.Roster, a)
+	return target(t.Context(), envDirs(t), fl.Roster, a)
 }
 
 // team's restart starts through the Engine's worker.

@@ -155,11 +155,11 @@ type cached struct {
 
 // CachePath is <state>/<project>/cache/phase.json, in d's state folder.
 func CachePath(d paths.Dirs, project string) (string, error) {
-	b, err := d.Binding(project, "x")
+	b, err := d.Agent(project, "x")
 	if err != nil {
 		return "", err
 	}
-	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(b))), "cache", "phase.json"), nil
+	return filepath.Join(filepath.Dir(filepath.Dir(b)), "cache", "phase.json"), nil
 }
 
 // Options are how one caller reads: whether it may fetch, and whether it

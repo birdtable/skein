@@ -108,24 +108,33 @@ func TakeIn(state string, put func(spec.SpoolEvent, []byte) error) error {
 	}
 	var errs []error
 	for _, p := range projects {
-		if !p.IsDir() || !paths.IsName(p.Name()) {
+		if p.IsDir() && paths.IsName(p.Name()) {
+			errs = append(errs, TakeInProject(state, p.Name(), put))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// TakeInProject is TakeIn of project's unsent events alone: nothing to do,
+// in one read of its folder, where it has none.
+func TakeInProject(state, project string, put func(spec.SpoolEvent, []byte) error) error {
+	if !paths.IsName(project) {
+		return nil
+	}
+	dir := filepath.Join(state, project, folder)
+	names, err := held(dir)
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, n := range names {
+		if !strings.HasSuffix(n, ending) {
 			continue
 		}
-		dir := filepath.Join(state, p.Name(), folder)
-		names, err := held(dir)
-		if err != nil {
+		if err := take(filepath.Join(dir, n), project, put); err != nil {
 			errs = append(errs, err)
-			continue
-		}
-		for _, n := range names {
-			if !strings.HasSuffix(n, ending) {
-				continue
-			}
-			if err := take(filepath.Join(dir, n), p.Name(), put); err != nil {
-				errs = append(errs, err)
-				if !errors.Is(err, spec.ErrRefusedRow) {
-					break // this project's database takes none just now
-				}
+			if !errors.Is(err, spec.ErrRefusedRow) {
+				break // this project's database takes none just now
 			}
 		}
 	}

@@ -41,6 +41,18 @@ func (f *Fleets) takeIn(ctx context.Context, c Config) {
 	}
 }
 
+// TakeIn is door.Keeper's: what fleet's hooks kept unsent taken in now, by
+// the one writer that takes in every event, so taking one in twice keeps it
+// once; one that can't be taken in is said by takeIn's loop.
+func (f *Fleets) TakeIn(ctx context.Context, fleet string) {
+	if f.takeFleet == nil {
+		return
+	}
+	_ = f.takeFleet(fleet, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop, every unsentEvery
+		return f.putUnsent(ctx, e, payload)
+	})
+}
+
 // putUnsent writes e's row, and the content it names, in its fleet's
 // database.
 func (f *Fleets) putUnsent(ctx context.Context, e spec.SpoolEvent, payload []byte) error {
