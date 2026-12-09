@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/view/read"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // StatusReport is the --json form, schema 1.
@@ -76,7 +76,7 @@ type AgentStatus struct {
 	// Context is the context used at the session's last reply, from its transcript as the
 	// view reads it, so the two say one figure: null when none is read, unread, never 0.
 	Context     *int              `json:"context"`
-	ContextRise *read.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
+	ContextRise *spec.ContextRise `json:"contextRise,omitempty"` // its rise over context_window, and past context_warn
 	// Config is a running agent's config at its start against the roster
 	// now, with the fields that changed; absent for an
 	// agent not running.
