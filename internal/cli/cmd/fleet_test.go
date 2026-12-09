@@ -441,6 +441,7 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 	}
 	dryRun(t, false)
 	wait := 300 * time.Millisecond
+	began := time.Now()
 	out, code := capture(t, func() int { return Stop(StopOptions{File: p.file, All: true, Wait: wait}) })
 	if code != ending.Code(ending.Refused) || !strings.Contains(out, "1 stood down clean, 1 refused, 0 not running") || !strings.Contains(out, "builder has not settled in 300ms") {
 		t.Fatalf("exit %d\n%s", code, out)
@@ -454,11 +455,12 @@ func TestStopAllClosesALeadAfterItsReports(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var asked, closed time.Time
+	// builder's wait starts inside stop, after the first request is written
+	// and delivered: time hub's close from before stop ran, a start the wait
+	// cannot precede, never from a ledger line the wait may have begun after.
+	asked, closed := began, time.Time{}
 	for _, l := range ls {
 		switch {
-		case l.Action == ledger.Requested && asked.IsZero():
-			asked = l.At
 		case l.Action == ledger.Closed && l.Agent == "hub":
 			closed = l.At
 		}
