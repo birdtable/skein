@@ -189,7 +189,7 @@ func TestACloneIsMadeOnlyIntoAFolderThatIsNotThere(t *testing.T) {
 
 func exists(p string) bool { _, err := os.Stat(p); return err == nil }
 
-// T-75, the write half (D26, G-604): an ignored file is copied from the
+// T-75, the write half (D26): an ignored file is copied from the
 // main clone into a new worktree with its mode, and the worktree's git
 // status stays clean; a file the folder has is left as it is, and a second
 // copy copies nothing; a path out of the clone, or a link, is refused.
