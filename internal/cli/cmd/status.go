@@ -66,10 +66,10 @@ type AgentStatus struct {
 	Home    string `json:"home,omitempty"`
 	Account string `json:"account,omitempty"`
 	// ID is a background session's short id, which claude attach takes.
-	ID           string `json:"id,omitempty"`
-	PID          int    `json:"pid,omitempty"`
-	Session      string `json:"session,omitempty"`
-	ContextLimit int    `json:"contextLimit,omitempty"` // the roster's context
+	ID       string `json:"id,omitempty"`
+	PID      int    `json:"pid,omitempty"`
+	Session  string `json:"session,omitempty"`
+	agentRun        // the roster's context, model and effort (status_columns.go)
 	// Context is the context used at the session's last reply, from its
 	// transcript as the view reads it, so the two say one figure: null when none is read,
 	// unread, never 0.

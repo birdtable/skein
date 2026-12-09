@@ -22,7 +22,7 @@ type statusRead struct{ dirs paths.Dirs }
 func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) StatusReport {
 	cands, unbound := candidates(sr.dirs, f)
 	in := statusread.Input{Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
-		Held: stopHolds(sr.dirs, f.Project), Limits: contextLimits(sr.dirs, f), Drift: statusDrift,
+		Held: stopHolds(sr.dirs, f.Project), Settings: runSettings(sr.dirs, f), Drift: statusDrift,
 		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
 		Hooks:     readHooks,
 		Untrusted: func(dir string) string { return untrusted(sr.dirs, dir) }}
@@ -34,7 +34,7 @@ func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) St
 	for _, a := range got.Agents {
 		r.Agents = append(r.Agents, AgentStatus{Name: a.Name, Role: a.Role, Team: a.Team, ReportsTo: a.ReportsTo, Worktree: a.Worktree,
 			State: a.State, Why: a.Why, Note: a.Note, Source: a.Source, Home: a.Home, ID: a.ID, PID: a.PID, Session: a.Session,
-			ContextLimit: a.ContextLimit, Adopted: a.Adopted, several: a.Several, boundRuns: a.BoundRuns, adoptedDown: a.AdoptedDown,
+			agentRun: agentRun{ContextLimit: a.ContextLimit, Model: a.Model, Effort: a.Effort}, Adopted: a.Adopted, several: a.Several, boundRuns: a.BoundRuns, adoptedDown: a.AdoptedDown,
 			idleSince: a.IdleSince, resumed: a.Resumed, started: a.Started})
 	}
 	for _, o := range got.Others {

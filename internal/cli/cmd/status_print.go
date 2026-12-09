@@ -28,7 +28,7 @@ func printAgent(prefix string, a AgentStatus) {
 	if a.ContextLimit > 0 {
 		ctx += " of " + commas(a.ContextLimit)
 	}
-	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(ctx)
+	line := con.Column(prefix+a.Name, 22) + con.Column(a.Role, 14) + con.Column(paint(a.State), 22) + con.Note(ctx+a.columns())
 	if a.Note != "" {
 		line += con.Note(", " + a.Note)
 	}
