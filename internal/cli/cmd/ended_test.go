@@ -13,7 +13,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // An agent no live session record speaks for is read from the ledger:
@@ -85,11 +84,8 @@ func TestStatusSaysAStoppedAgentIsHeldByYou(t *testing.T) {
 	}
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Started, Reason: "declared, not running"})
 	_ = ledger.Append(envDirs(t), ledger.Line{Project: "acme", Agent: "builder", Action: ledger.Closed, Reason: "closed: stood down clean"})
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := plan.HoldStopped(path, []string{"builder"}, "stop", time.Now()); err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	for _, a := range (statusRead{dirs: envDirs(t)}).report(tr.Formation, nil).Agents {
@@ -293,11 +289,8 @@ func TestAPlanCountsTheHeldDownAgentsThatUpApplyStarts(t *testing.T) {
 	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 4), ", reports_to = \"hub\"", "", 1))
 	p.worktree(t, "hub")
 	p.worktree(t, "builder")
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := plan.HoldStopped(path, []string{"hub", "builder"}, "stop", time.Now()); err != nil {
+	path := holdsOf(envDirs(t), "acme")
+	if err := path.HoldStopped([]string{"hub", "builder"}, "stop", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, _ := capture(t, func() int { return Plan(envDirs(t), PlanOptions{File: p.file}) })

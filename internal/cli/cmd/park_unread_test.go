@@ -6,7 +6,6 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // A stand-down an idle agent's hook has not read for the roster's
@@ -25,13 +24,10 @@ func TestAStandDownTheIdleAgentNeverReadNoLongerBlocksAPark(t *testing.T) {
 	}
 	p.session(t, map[string]string{"builder": "idle"})
 	noGates(t)
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	path := holdsOf(envDirs(t), "acme")
 	asked := func(ago time.Duration) {
 		t.Helper()
-		if err := plan.HoldAsleep(path, "builder", time.Now().Add(-ago)); err != nil {
+		if err := path.HoldAsleep("builder", time.Now().Add(-ago)); err != nil {
 			t.Fatal(err)
 		}
 	}

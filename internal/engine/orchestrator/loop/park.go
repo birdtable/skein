@@ -51,15 +51,12 @@ func (c *Crew) UnreadFor(a plan.Agent) (time.Duration, bool) {
 // then the close, in the round that planned it. A failed close lets the hold
 // go, and it runs on.
 func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.Observed) (string, error) {
-	path, err := c.Stand.Holds()
-	if err == nil {
-		err = plan.HoldParked(path, a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
-	}
-	if err != nil {
+	holds := c.Stand.Holds()
+	if err := holds.HoldParked(a.Name, plan.BySkein, "made room: "+strings.TrimSuffix(act.Reason, ": parks it to make room"), c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 		return "", fmt.Errorf("holding it parked: %w", err)
 	}
 	if err := c.Launcher.Close(ctx, o.Handle, time.Second); err != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the close's failure is what is said; the holds file takes its own lock, bounded by plan.holdsWithin
+		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the close's failure is what is said; the holds' calls bound their own wait
 		return "", fmt.Errorf("closing it: %w", err)
 	}
 	c.Stand.Gone(a.Name)
@@ -74,23 +71,20 @@ func (c *Crew) Park(ctx context.Context, a plan.Agent, act plan.Action, o plan.O
 // neither once it is closed. A hold that could not be written is NotHeld,
 // and nothing was closed.
 func (c *Crew) ParkAtPrompt(ctx context.Context, a plan.Agent, by string, reread func(context.Context), within time.Duration) (string, error) {
-	path, err := c.Stand.Holds()
-	if err == nil {
-		err = plan.HoldParked(path, a.Name, by, "", c.Now()) //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
-	}
-	if err != nil {
+	holds := c.Stand.Holds()
+	if err := holds.HoldParked(a.Name, by, "", c.Now()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 		return "", NotHeld{fmt.Errorf("could not hold %s parked, so nothing was closed: %w", a.Name, err)}
 	}
 	reread(ctx)
 	if why := c.Unparkable(a); why != "" || ctx.Err() != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the holds file takes its own lock; it runs on, and a hold left keeps it down only once it ends
+		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the holds' calls bound their own wait; it runs on, and a hold left keeps it down only once it ends
 		if why == "" {
 			why = a.Name + " is not parked, and is left as it was: reading what runs took past " + within.String()
 		}
 		return why, nil
 	}
 	if err := c.Launcher.Close(context.WithoutCancel(ctx), c.World.Observed[a.Name].Handle, time.Second); err != nil {
-		_ = plan.LetGo(path, a.Name) //nolint:errcheck,contextcheck // the holds file takes its own lock; the close's failure is what is said
+		_ = holds.LetGo(a.Name) //nolint:errcheck,contextcheck // the holds' calls bound their own wait; the close's failure is what is said
 		return "", fmt.Errorf("could not close %s: %w", a.Name, err)
 	}
 	c.Stand.Gone(a.Name)

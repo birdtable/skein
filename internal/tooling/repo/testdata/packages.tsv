@@ -193,6 +193,7 @@ internal/kernel/spec/factfake	HOST-11
 internal/kernel/spec/fake	HOST-11
 internal/kernel/spec/floor	HOST-6
 internal/kernel/spec/heldfake	HOST-2
+internal/kernel/spec/holdfake	HOST-11
 internal/kernel/spec/hookrunner	HOST-11
 internal/kernel/spec/launchfake	HOST-11
 internal/kernel/spec/permission	HOST-11

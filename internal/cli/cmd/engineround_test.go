@@ -10,7 +10,6 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/plan"
 )
 
 // engined is acme with one builder to start and an Engine whose worker is
@@ -44,11 +43,8 @@ func engined(t *testing.T, before func()) (*project, *fakeDoor) {
 // owns the fleet, or the worker and the command both start one.
 func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
 	p, door := engined(t, nil)
-	held, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+	held := holdsOf(envDirs(t), "acme")
+	if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
@@ -71,17 +67,14 @@ func TestUpAppliesThroughTheEnginesWorker(t *testing.T) { //nolint:paralleltest 
 // worker that owns them, with no lock between the two.
 func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
 	p, door := engined(t, nil)
-	held, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	held := holdsOf(envDirs(t), "acme")
 	hold := func() {
-		if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+		if err := held.HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	}
 	still := func() bool {
-		holds, err := plan.ReadStopped(held)
+		holds, err := held.ReadStopped()
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -114,18 +107,14 @@ func TestTheStopHoldIsReleasedByTheEnginesWorker(t *testing.T) { //nolint:parall
 // What it costs when this fails: an agent a person just stopped is started
 // again by an up that was typed before the stop.
 func TestTheWorkersUpLiftsNoLaterStop(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineDoor and con.DryRun()
-	var held string
 	p, _ := engined(t, func() {
-		if err := plan.HoldStopped(held, []string{"builder"}, "operator", time.Now()); err != nil {
+		if err := holdsOf(envDirs(t), "acme").HoldStopped([]string{"builder"}, "operator", time.Now()); err != nil {
 			t.Fatal(err)
 		}
 	})
-	held, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	held := holdsOf(envDirs(t), "acme")
 	out, code := capture(t, func() int { return Up(envDirs(t), PlanOptions{File: p.file}) })
-	holds, err := plan.ReadStopped(held)
+	holds, err := held.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,17 +218,15 @@ func TestLifesStandDownCarriesTheWorkersRefusal(t *testing.T) { //nolint:paralle
 	p, door := engined(t, nil)
 	tg := acmeBuilder(t, p)
 	tg.Hold = true
-	held, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
+	held := holdsOf(envDirs(t), "acme")
 	var heldFirst bool
 	door.applied = func(spec.EngineCommand) (spec.EngineApplied, bool) {
-		holds, err := plan.ReadStopped(held)
+		holds, err := held.ReadStopped()
 		_, heldFirst = holds["builder"]
 		heldFirst = heldFirst && err == nil
 		return spec.EngineApplied{Code: 3, Actions: []spec.EngineAction{{Action: "refused", Outcome: spec.EngineActionRefused, Reason: "two commits are not pushed"}}}, true
 	}
+	var err error
 	out, _ := capture(t, func() int { err = machineLife{}.StandDown(context.Background(), tg); return 0 })
 	if err == nil || heldFirst || len(door.sent) != 1 || door.sent[0].Command != lifeStandDown {
 		t.Fatalf("stand-down: err %v, held first %v, sent %+v\n%s", err, heldFirst, door.sent, out)
@@ -260,11 +247,8 @@ func TestTheWorkerStandsDown(t *testing.T) { //nolint:paralleltest // serial: it
 	if err != nil || len(door.sent) != 1 {
 		t.Fatalf("stand-down: %v, %d sent\n%s", err, len(door.sent), out)
 	}
-	path, err := stoppedFile(envDirs(t), "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	holds, err := plan.ReadStopped(path)
+	path := holdsOf(envDirs(t), "acme")
+	holds, err := path.ReadStopped()
 	if _, held := holds["builder"]; err != nil || !held {
 		t.Errorf("the worker held nothing: %v %v", holds, err)
 	}

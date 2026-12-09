@@ -3,7 +3,6 @@ package plan
 import (
 	"context"
 	"errors"
-	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -11,6 +10,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 )
 
 // A held agent idle at least its idle_timeout, as Claude's own record
@@ -94,20 +94,20 @@ func TestAnIdleAgentIsStoodDownAtItsIdleTimeout(t *testing.T) {
 // What it costs when this fails: the next up --apply wakes every agent the
 // night's watch put to sleep.
 func TestUpLeavesAnAgentAsleep(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "acme", "stopped.json")
-	if err := HoldStopped(path, []string{"hub"}, "stop", t0); err != nil {
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	if err := holds.HoldStopped([]string{"hub"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldAsleep(path, "builder-1", t0); err != nil {
+	if err := holds.HoldAsleep("builder-1", t0); err != nil {
 		t.Fatal(err)
 	}
-	if h, err := ReadStopped(path); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {
+	if h, err := holds.ReadStopped(); err != nil || h["builder-1"].Reason != Asleep || h["hub"].Reason != "" {
 		t.Fatalf("%+v %v", h, err)
 	}
-	if out, err := ReleaseStopped(path, nil); err != nil || !slices.Equal(out, []string{"hub"}) {
+	if out, err := holds.ReleaseStopped(nil); err != nil || !slices.Equal(out, []string{"hub"}) {
 		t.Errorf("up --apply: %v %v", out, err)
 	}
-	if out, err := ReleaseStopped(path, []string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
+	if out, err := holds.ReleaseStopped([]string{"builder-1"}); err != nil || !slices.Equal(out, []string{"builder-1"}) {
 		t.Errorf("start builder-1: %v %v", out, err)
 	}
 }

@@ -3,7 +3,6 @@ package read_test
 import (
 	"context"
 	"encoding/json"
-	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -143,7 +142,7 @@ func TestAStartALimitHoldsSaysUntilWhenAndIsNoNeed(t *testing.T) {
 func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
-	if err := plan.HoldStopped(filepath.Join(cfg.Dirs.State, "acme", "stopped.json"), []string{"builder-2"}, "stop", readtest.Now); err != nil {
+	if err := plan.HoldsAt(cfg.Dirs.State, "acme").HoldStopped([]string{"builder-2"}, "stop", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})
@@ -168,11 +167,11 @@ func TestAnAgentAStopHoldsIsHeldByYouNeverPaused(t *testing.T) {
 func TestAParkedOrAsleepAgentIsNotHeldByYou(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Sessions = func(context.Context) claude.Listing { return claude.Listing{} }
-	path := filepath.Join(cfg.Dirs.State, "acme", "stopped.json")
-	if err := plan.HoldParked(path, "builder-2", "operator", "", readtest.Now); err != nil {
+	holds := plan.HoldsAt(cfg.Dirs.State, "acme")
+	if err := holds.HoldParked("builder-2", "operator", "", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
-	if err := plan.HoldAsleep(path, "shop-lead", readtest.Now); err != nil {
+	if err := holds.HoldAsleep("shop-lead", readtest.Now); err != nil {
 		t.Fatal(err)
 	}
 	s, err := read.New(cfg).Snapshot(context.Background(), "acme", time.Time{})

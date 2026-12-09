@@ -1,0 +1,3 @@
+body: |-
+  - The stops that hold agents down (a person's stop, an idle stand-down and a park) are rows of the fleet's database, kept by the Engine, and no `stopped.json` is read or written. Nothing is carried over: an agent held down under the old file is not held after this, so stop it again if it should stay down. A plan, a status and the view read the holds through the Engine, and where no Engine has ever run on a machine there are none.
+time: 2026-12-09T05:00:00.000000+01:00

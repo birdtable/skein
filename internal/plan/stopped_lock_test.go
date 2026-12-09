@@ -2,34 +2,33 @@ package plan
 
 import (
 	"fmt"
-	"path/filepath"
 	"sync"
 	"testing"
 
-	"github.com/birdtable/skein/internal/tooling/isolate"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 )
 
 // Stops at once each keep their hold: every one reads the holds the others
-// wrote, under the file's own lock, and none writes over another's agent,
+// wrote, through the fleet's one writer, and none writes over another's agent,
 // a park's and a release's among them.
 //
 // What it costs when this fails: two people stop two agents at once, one
 // hold is lost, and a round starts again an agent a person just stopped.
 func TestStopsAtOnceKeepEveryHold(t *testing.T) {
 	t.Parallel()
-	path := filepath.Join(isolate.TempDir(t), "acme", "stopped.json")
-	if err := HoldStopped(path, []string{"gone"}, "stop", t0); err != nil {
+	holds := HoldsIn(&holdfake.Holds{}, "acme")
+	if err := holds.HoldStopped([]string{"gone"}, "stop", t0); err != nil {
 		t.Fatal(err)
 	}
 	const n = 24
 	var wg sync.WaitGroup
 	errs := make(chan error, n+2)
 	for i := range n {
-		wg.Go(func() { errs <- HoldStopped(path, []string{fmt.Sprintf("builder-%d", i)}, "stop", t0) })
+		wg.Go(func() { errs <- holds.HoldStopped([]string{fmt.Sprintf("builder-%d", i)}, "stop", t0) })
 	}
-	wg.Go(func() { errs <- HoldParked(path, "parked", "park", "", t0) })
+	wg.Go(func() { errs <- holds.HoldParked("parked", "park", "", t0) })
 	wg.Go(func() {
-		_, err := ReleaseStopped(path, []string{"gone"})
+		_, err := holds.ReleaseStopped([]string{"gone"})
 		errs <- err
 	})
 	wg.Wait()
@@ -39,7 +38,7 @@ func TestStopsAtOnceKeepEveryHold(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	h, err := ReadStopped(path)
+	h, err := holds.ReadStopped()
 	if err != nil {
 		t.Fatal(err)
 	}

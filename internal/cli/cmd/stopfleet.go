@@ -281,8 +281,8 @@ func fleetStopLine(o StopOptions) string {
 	return applyLine(names.Expand(names.Tool + " {stop} --all --apply"))
 }
 
-// stoppedFile is the project's stop holds.
-func stoppedFile(d paths.Dirs, p string) (string, error) { return projectFile(d, p, "stopped.json") }
+// holdsOf is the project's stop holds, in its fleet database.
+func holdsOf(d paths.Dirs, p string) plan.Holds { return plan.HoldsAt(d.State, p) }
 
 // holdStopped holds agents down from the plan, by the command by, so a
 // running up --apply --watch leaves them stopped until up --apply or
@@ -298,13 +298,9 @@ func holdStopped(_ context.Context, fl *crew, agents []string, by string) int {
 	}
 	// The hold is written before the close, which the Engine's worker makes
 	// between two of its rounds: a round under way reads the agent running,
-	// and the next reads it held. The holds file's own lock keeps two stops
+	// and the next reads it held. The fleet's one writer keeps two stops
 	// at once from writing over each other.
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err == nil {
-		err = plan.HoldStopped(path, agents, by, fleetNow())
-	}
-	if err != nil {
+	if err := holdsOf(fl.Dirs, fl.Roster.Project).HoldStopped(agents, by, fleetNow()); err != nil { //nolint:contextcheck // the holds' calls bound their own wait
 		return ending.As(ending.Failed, ui.Die("could not hold %s down from the watch, so nothing was asked: %v", strings.Join(agents, ", "), err))
 	}
 	return 0
@@ -342,14 +338,11 @@ func releaseLine() string { return names.Expand(names.Tool + " {up} --apply") }
 // releaseStopped lets agents go from the stop holds, every one when nil:
 // up --apply and start --apply are a person asking for them back.
 func releaseStopped(fl *crew, agents []string) int {
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	var holds map[string]plan.Stop
+	h := holdsOf(fl.Dirs, fl.Roster.Project)
 	var out []string
+	holds, err := h.ReadStopped()
 	if err == nil {
-		holds, err = plan.ReadStopped(path)
-	}
-	if err == nil {
-		out, err = plan.ReleaseStopped(path, agents)
+		out, err = h.ReleaseStopped(agents)
 	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not release the stops that hold agents down: %v", err))
@@ -374,11 +367,7 @@ func releaseStopped(fl *crew, agents []string) int {
 // parkedHold is whether a park holds name: start reads it before it
 // releases the hold, so the start it makes is the resume the park promised.
 func parkedHold(fl *crew, name string) bool {
-	path, err := stoppedFile(fl.Dirs, fl.Roster.Project)
-	if err != nil {
-		return false
-	}
-	holds, err := plan.ReadStopped(path)
+	holds, err := holdsOf(fl.Dirs, fl.Roster.Project).ReadStopped()
 	return err == nil && holds[name].Reason == plan.Parked
 }
 
