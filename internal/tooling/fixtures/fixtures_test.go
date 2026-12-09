@@ -50,7 +50,7 @@ func TestEveryFixtureLoads(t *testing.T) {
 			t.Errorf("%s: %v", name, err)
 		}
 	}
-	if w := tr.Warnings(); len(w) != 0 {
+	if w := slices.DeleteFunc(tr.Warnings(), func(w config.Warning) bool { return w.Inert }); len(w) != 0 { // an inert key is named until its release
 		t.Errorf("acme warns: %+v", w)
 	}
 	tidy, err := formation.Load(paths.Dirs{}, Roster("tidy"))

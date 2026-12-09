@@ -11,7 +11,7 @@ import (
 	"maps"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 )
 
 // The data keys a measured event carries: the bytes the hook printed and
@@ -68,7 +68,7 @@ func Measured(now func() time.Time, payload []byte, out io.Writer, h func(payloa
 // On is e with m on its data: bytes_out always, duration_ns where it was
 // timed. A measure not taken leaves e as it is. e's own data map is copied,
 // never written.
-func (m Measure) On(e spool.Event) spool.Event {
+func (m Measure) On(e event.Event) event.Event {
 	if !m.taken {
 		return e
 	}

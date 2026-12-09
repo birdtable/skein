@@ -5,7 +5,6 @@ package root
 import (
 	"context"
 	"errors"
-	"fmt"
 	"os"
 	"strings"
 	"time"
@@ -1236,44 +1235,41 @@ Exits 0 when every chain holds, 1 when one breaks, 4 when the Engine could not b
 	return c
 }
 
-// usageCmd asks app/usage, and --resources too. Neither is built:
-// its answer is a NotBuiltError, refused as a stub is.
+// usageCmd asks app/usage through cmd.Usage; --resources is not built,
+// its answer a NotBuiltError, refused as a stub is.
 func usageCmd() *cobra.Command {
+	var o cmd.UsageOptions
 	var resources bool
-	c := notBuilt(&cobra.Command{
+	c := &cobra.Command{
 		Use:   names.Usage,
-		Short: "Tokens per agent and per role, against budget",
-		Long: names.Expand(`Read from each session's own transcript. A budget that could not be read is
+		Short: "Tokens per agent over the day and the week, against its ceiling",
+		Long: names.Expand(`Reads skein-engine's rows: each agent's tokens (input, output and cache
+writes; cache reads left out) over [budgets]' day_window and week_window, the
+last 24 hours and 7 days where unset, its account, and its ceiling, per_run,
+none where no file sets it. A day past warn_at of the ceiling (80% where
+unset) is warn, and past it is past: a budget warns and never stops an agent.
+Then the week's tokens by the kind of action that spent them, and the share of
+input the cache served, by model. Tokens skein-engine could not give are
 unread, never 0. With --resources, each agent's, role's and project's memory
-and CPU over the samples skein's sampler keeps;
-skein {plan} --capacity shows one sample of each live agent.
+and CPU over the samples skein's sampler keeps (not built); skein {plan}
+--capacity shows one sample of each live agent.
 
   skein {usage}
   skein {usage} --json
   skein {usage} --resources`),
 		Args: cobra.NoArgs,
 		RunE: func(c *cobra.Command, _ []string) error {
-			ask := usage.Usage
 			if resources {
-				ask = usage.Resources
-			}
-			rep, err := ask(c.Context())
-			var nb *usage.NotBuiltError
-			if errors.As(err, &nb) {
-				return exitErr(cmd.NotBuilt(nb.Command))
-			}
-			if err != nil {
-				return err
-			}
-			for _, r := range rep.Rows {
-				if _, err := fmt.Fprintf(c.OutOrStdout(), "%s  %s  %d of %s\n", r.Agent, r.Role, r.Tokens, r.Budget); err != nil {
-					return err
+				var nb *usage.NotBuiltError
+				if err := usage.Resources(c.Context()); errors.As(err, &nb) {
+					return exitErr(cmd.NotBuilt(nb.Command))
 				}
 			}
-			return nil
+			o.File = file(c)
+			return withDirs(func(d paths.Dirs) int { return cmd.Usage(c.Context(), d, o) })
 		},
-	})
-	c.Flags().Bool("json", false, "Emit the machine-readable form")
+	}
+	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
 	c.Flags().BoolVar(&resources, "resources", false, "Memory and CPU per agent, role and project, from the sampler's history (not built: G-130)")
 	return c
 }

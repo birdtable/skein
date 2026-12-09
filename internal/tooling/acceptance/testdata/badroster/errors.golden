@@ -71,7 +71,7 @@ run logs  acme/hq:docs/runs  [runs]
   warning: jobs: acme/shop's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
   warning: jobs: acme/web's scripts can't be read at its default branch (package.json: git show: there is no clone to read yet), so they are not listed; the jobs still hold by their globs
 --- stderr
-warning: skein.toml:49: widgets is not a key skein knows
+warning: skein.toml:49: widgets is not a key skein knows. Did you mean budgets?
 warning: kinds/lead.toml:2: idle_timeout = never does not keep shop-lead from being parked for room: park_after is unset, so a start that waits parks it once idle 30s, whatever it was told, or past 3m0s at the latest. Set park_after = "never" to keep it up
 === 9. a repeated agent (skein.toml)
 exit 1

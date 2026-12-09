@@ -8,8 +8,7 @@ package record
 // Unix milliseconds. A column that may be unread is nullable: NULL is
 // unread, never 0 (R5), and a run with no item is NULL, unattributed,
 // never guessed. disputed is 1 when a second source gave another value;
-// runs' scope, start_reason and legacy, and disputed on both, are the
-// record's.
+// runs' scope and start_reason, and disputed on both, are the record's.
 
 // init registers work_items and runs, as registry.go asks of each table's
 // file (#1502). Their column names repeat because tables share them.
@@ -56,8 +55,6 @@ func init() {
 			{Name: "tenant", Type: Text, Nullable: true},
 			{Name: "region", Type: Text, Nullable: true},
 			{Name: "disputed", Type: Bool, Default: new("0")},
-			{Name: "legacy", Type: Bool, Default: new("0"),
-				Note: "1 for a run read from a ledger line written before the run id existed"},
 		},
 	})
 }

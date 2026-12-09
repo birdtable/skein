@@ -1,8 +1,8 @@
 package spec
 
-// The spool's line kinds, so the Orchestrator's watch and report read and
-// record the spool through spec and import no facts/spool (D1): its write
-// is events_wired.go's SpoolAppend, which gives an event its id. facts/spool
+// The events' kinds, so the Orchestrator's watch and report read and record
+// events through spec and import no facts/event (D1): its write is
+// events_wired.go's SpoolAppend, which gives an event its id. facts/event
 // keeps its own names for each, which stay its callers' words.
 
 // The kinds the spool's lines carry, among them a message received (the

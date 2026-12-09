@@ -10,8 +10,8 @@ package main
 
 import (
 	"github.com/birdtable/skein/internal/domain/words"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -20,7 +20,7 @@ func init() { //nolint:gochecknoinits // wires the ledger's kind check and book,
 	ledger.Use(&ledger.Engine{
 		Records: ledgerRecords,
 		Reads:   ledgerReads,
-		Machine: spool.LocalMachine,
+		Machine: event.LocalMachine,
 		Lost:    func(line string) { ui.Warn("%s", line) },
 	})
 	ledger.Register()

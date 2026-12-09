@@ -37,6 +37,9 @@ type Warning struct {
 	File string `json:"file"`
 	Line int    `json:"line,omitempty"`
 	Msg  string `json:"message"`
+	// Inert is a key set that this version reads and nothing acts on
+	// (keyclass.Inert): check names it, and a release has none.
+	Inert bool `json:"-"`
 }
 
 func (w Warning) String() string {
@@ -74,12 +77,12 @@ func (t *Tree) unknownKeys() []Warning {
 	out := slices.Clone(t.unknown)
 	if t.project != nil {
 		for _, u := range t.Formation.Unknown() {
-			out = append(out, Warning{File: t.project.show, Line: u.Line, Msg: u.Msg})
+			out = append(out, Warning{File: t.project.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
 	if t.machine != nil {
 		for _, u := range t.Machine.Unknown {
-			out = append(out, Warning{File: t.machine.show, Line: u.Line, Msg: u.Msg})
+			out = append(out, Warning{File: t.machine.show, Line: u.Line, Msg: u.Msg, Inert: u.Inert})
 		}
 	}
 	return out
@@ -194,8 +197,8 @@ func (t *Tree) unusedKinds() []Warning {
 			continue // a starter costs nothing until an agent is of it
 		}
 		if len(of) == 0 {
-			if _, ttl := k.layer[keyTTL]; !ttl && len(k.layer) > 0 {
-				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no ttl for skein run, so nothing reads it", name)})
+			if _, hasMax := k.layer[keyMax]; !hasMax && len(k.layer) > 0 {
+				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein run, so nothing reads it", name)})
 			}
 			continue
 		}

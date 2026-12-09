@@ -67,7 +67,7 @@ type Recorder struct {
 	Log *slog.Logger
 
 	// failing is whether the last append failed: a failure is logged once,
-	// when the spool stops being written, and again only after it was.
+	// when its events stop being sent, and again only after they were.
 	failing atomic.Bool
 }
 
@@ -152,7 +152,7 @@ func (r *Recorder) record(e spec.Edge) {
 			if log == nil {
 				log = logx.Discard()
 			}
-			log.Warn("an outside call was not recorded: the spool could not be written",
+			log.Warn("an outside call was not recorded: its event could not be sent",
 				"kind", e.Kind(), "project", r.Project, "err", err)
 		}
 		return
@@ -172,7 +172,7 @@ func (r *Recorder) appendEdge(e spec.Edge) error {
 	return r.Append(ev)
 }
 
-// event is e as the spool event r appends, its fields the event's data.
+// event is e as the event r sends, its fields the event's data.
 func (r *Recorder) event(e spec.Edge) (spec.SpoolEvent, error) {
 	b, err := json.Marshal(e)
 	if err != nil {

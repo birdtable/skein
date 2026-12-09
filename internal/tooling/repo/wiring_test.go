@@ -121,7 +121,7 @@ func TestTheWiringRuleFindsWhatIsWiredWhere(t *testing.T) {
 		{"wire_git.go", src(m + "/internal/adapters/gitread"), true},
 		{"wire_claude.go", src(m+"/internal/adapters/runtime/claude", m+"/internal/cli/cmd"), false},
 		{"wire_inbox.go", src(m + "/internal/facts/inbox"), false},
-		{"wire_inbox.go", src(m + "/internal/facts/spool"), true},
+		{"wire_inbox.go", src(m + "/internal/facts/event"), true},
 		{"main.go", src("os", m+"/internal/facts/inbox"), true},
 		{"wire_launcher.go", src(m+"/internal/launcher", m+"/internal/cli/cmd"), false},
 		{"wire_remote.go", src(m+"/internal/adapters/remote", m+"/internal/launcher", m+"/internal/machine"), false},

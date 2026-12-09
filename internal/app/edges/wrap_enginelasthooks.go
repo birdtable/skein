@@ -8,13 +8,7 @@ import (
 
 // LastHooks is spec.EngineReads' LastHooks, recorded.
 func (w engineReadsEdge) LastHooks(ctx context.Context, q spec.LastHooksAsk) ([]spec.LastHook, error) {
-	var out []spec.LastHook
-	err := w.r.CallContext(ctx, w.adapter, "last-hooks", q.Project, func() (Sent, error) {
-		var err error
-		out, err = w.reads.LastHooks(ctx, q)
-		return Sent{}, err
-	})
-	return out, err
+	return recordedRead(ctx, w, "last-hooks", q.Project, func() ([]spec.LastHook, error) { return w.reads.LastHooks(ctx, q) })
 }
 
 // OpenNotices is spec.EngineReads' OpenNotices, recorded.

@@ -1,0 +1,66 @@
+package cmd
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
+)
+
+// usageRows is a skein-engine's read of tokens of the test's own.
+type usageRows struct{ got spec.FleetUsage }
+
+func (u usageRows) Usage(context.Context, spec.UsageAsk) (spec.FleetUsage, error) { return u.got, nil }
+
+// An agent whose tokens over the day window are past its ceiling, and an
+// open item past warn_at of its per_item, are each a line in status, its
+// --json too, and in the morning report; an agent under its ceiling is no
+// line, and nothing is stopped: the exit is 0. A fleet not on the Engine's
+// list reads no budget and says nothing of one.
+//
+// What it costs when this fails: a builder spends twice its ceiling in a
+// night and neither status nor the report says so.
+func TestUsagePastCeilingWarnsInStatusAndReport(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineUsage
+	p := newProject(t, strings.Replace(fmt.Sprintf(twoAgents, 2), "[agents]", "[budgets]\nper_run = { tokens = 1_000 }\nper_item = { tokens = 500 }\n\n[agents]", 1))
+	out, code := capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file}) })
+	if code != 0 || strings.Contains(out, "budget") {
+		t.Errorf("a fleet not on the Engine's list: exit %d\n%s", code, out)
+	}
+	u := usageRows{got: spec.FleetUsage{
+		Agents: []spec.AgentTokens{{Agent: "builder", Day: 1_200, Week: 3_000}, {Agent: "hub", Day: 100, Week: 100}},
+		Items:  []spec.ItemTokens{{Agent: "builder", Item: "me/acme#4", Tokens: 450}},
+	}}
+	swap(t, &EngineUsage, func(string) spec.EngineUsage { return u })
+	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
+		t.Fatal(err)
+	}
+	past := "builder's tokens over the last 24h are past the budget: 1200 of 1000, 120%"
+	item := "builder on me/acme#4 is past the warning at 80%: 450 of 500, 90% of its item budget"
+
+	out, code = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file}) })
+	if code != 0 {
+		t.Fatalf("status: exit %d\n%s", code, out)
+	}
+	says(t, "status", out, past)
+	says(t, "status", out, item)
+	if strings.Contains(out, "hub's tokens") {
+		t.Errorf("status warns of hub, under its ceiling:\n%s", out)
+	}
+
+	out, code = capture(t, func() int { return Status(envDirs(t), StatusOptions{File: p.file, JSON: true}) })
+	var r struct{ Budgets []string }
+	if code != 0 || json.Unmarshal([]byte(out[strings.Index(out, "{"):]), &r) != nil || len(r.Budgets) != 2 {
+		t.Errorf("status --json: exit %d, budgets %q\n%s", code, r.Budgets, out)
+	}
+
+	out, code = capture(t, func() int { return MorningReport(envDirs(t), ReportOptions{File: p.file, Since: "12h"}) })
+	if code != 0 {
+		t.Fatalf("report: exit %d\n%s", code, out)
+	}
+	says(t, "the report", out, "## Budgets")
+	says(t, "the report", out, past)
+	says(t, "the report", out, item)
+}

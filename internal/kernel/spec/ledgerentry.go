@@ -44,6 +44,10 @@ const (
 	// LedgerOutOfChain is a note delivered between agents of no chain or
 	// lane, counted and warned on, never refused: facts/ledger's OutOfChain.
 	LedgerOutOfChain = "out-of-chain"
+	// LedgerBudgetWarned is a lead told once that an agent's work item came
+	// to warn_at of its per_item budget: the item its ticket, the spend and
+	// the budget its reason. It stops nothing.
+	LedgerBudgetWarned = "budget.warned"
 	// LedgerDecision is a guard's answer to a hook's question, its outcome
 	// and the question's id, once for each question.
 	LedgerDecision = "decision"

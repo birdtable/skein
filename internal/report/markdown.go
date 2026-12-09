@@ -68,7 +68,15 @@ func sections(b *strings.Builder, r Report, z zone) {
 	stallNoticeSection(b, r.StallNotices)
 	refusalSection(b, r.Refusals, z)
 	restartSection(b, r.Restarts, z)
+	numberSection(b, r.Numbers)
 	roleSection(b, r.Roles)
+	if len(r.Budgets) > 0 {
+		p("\n## Budgets\n\n")
+		for _, l := range r.Budgets {
+			p("- %s\n", l)
+		}
+	}
+	spanSection(b, r)
 	queueSection(b, r.QueueWaits, z)
 	if len(r.Disk) > 0 {
 		p("\n## Disk\n\n")
@@ -158,7 +166,10 @@ func roleSection(b *strings.Builder, roles []Role) {
 		tok := func(n int64) string { return config.Thousands(int(n)) }
 		agents := strings.Join(x.Agents, ", ")
 		if len(x.TokensUnread) > 0 {
-			agents += " (transcript unread: " + strings.Join(x.TokensUnread, ", ") + ")"
+			agents += " (tokens unread: " + strings.Join(x.TokensUnread, ", ") + ")"
+		}
+		if x.CallsUnread > 0 {
+			agents += " (" + english.Plural(int(x.CallsUnread), "call", "") + " unread)"
 		}
 		p("| %s | %s | %s | %s | %s | %s | %s |\n", x.Role, agents, tok(x.Tokens.Input), tok(x.Tokens.Output), tok(x.Tokens.CacheRead), tok(x.Tokens.CacheWrite), ram)
 	}

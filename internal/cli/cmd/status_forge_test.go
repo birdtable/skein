@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -60,7 +60,7 @@ func (r *forgeRecord) OfKind(project, _ string, _, _ time.Time) (spec.SpoolRead,
 func (r *forgeRecord) decisions(project string) int {
 	n := 0
 	for _, e := range r.events {
-		if e.Project == project && e.Kind == spool.GuardDecision && e.Agent == "builder-2" {
+		if e.Project == project && e.Kind == event.GuardDecision && e.Agent == "builder-2" {
 			n++
 		}
 	}
