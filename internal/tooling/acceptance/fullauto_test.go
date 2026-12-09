@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 14
+const fullAutoMostWaiting = 8
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -51,23 +51,11 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 	t.Parallel()
 	t.Run("questions", fullAutoQuestions)
 	t.Run("dialogs", fullAutoDialogs)
-	t.Run("stall", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "stall", "the Orchestrator's sweep, which restarts a stalled agent or names it to its lead")
-	})
-	t.Run("send", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "send", "send delivering a queued note with no second command")
-	})
-	t.Run("notices", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "notices", "the notice exceptions, so only a configured exception reaches a person")
-	})
+	t.Run("stall", fullAutoStall)
+	t.Run("send", fullAutoSend)
+	t.Run("notices", fullAutoNotices)
 	// the long run: weeks unattended, each part a change that lets the fleet run that long alone
-	t.Run("heavy slot", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "heavy slot", "a heavy-slot holder gone quiet shown as stalled and named to its lead")
-	})
+	t.Run("heavy slot", fullAutoSlot)
 	t.Run("budget", func(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "budget", "the lead told once, through its inbox, at 80% of an item's budget")
@@ -85,17 +73,12 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 		t.Parallel()
 		waitingOn(t, "engine hang", "a hung round or door ending the Engine, so its unit starts it again")
 	})
-	t.Run("restart bound", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "restart bound", "restarts bound by a growing gap, then the agent held and its lead told once")
-	})
-	t.Run("limit", func(t *testing.T) {
-		t.Parallel()
-		waitingOn(t, "limit", "an account's limit shown as limit until its reset, and a failed turn continued a bounded number of times, then sent to the lead")
-	})
+	t.Run("restart bound", fullAutoRestart)
+	t.Run("limit", fullAutoLimit)
 	t.Run("prune", func(t *testing.T) {
 		t.Parallel()
-		waitingOn(t, "prune", "the Engine pruning every day, and when a start or a job waits on the disk floor")
+		fullAutoPrune(t)
+		waitingOn(t, "prune", "the Engine pruning in the round where a start or a job waits on the disk floor")
 	})
 	t.Run("store", func(t *testing.T) {
 		t.Parallel()

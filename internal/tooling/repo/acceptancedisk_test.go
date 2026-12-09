@@ -22,6 +22,10 @@ var diskFloorLeft = map[string]string{ //nolint:gochecknoglobals // the table th
 	"internal/tooling/acceptance/badroster_test.go":        "a broken machine.toml that check refuses: nothing starts",
 	"internal/tooling/acceptance/edges_test.go":            "appends [notify] to the file fleetMachine's Engine wrote, which holds DiskOff",
 	"internal/tooling/acceptance/enginerestore_test.go":    "appends [backup] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_limit_test.go":   "appends [accounts], [guards] and [notify] to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_prune_test.go":   "appends disk.prune_every to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_slot_test.go":    "appends its heavy slot to the file its Engine wrote, which holds DiskOff",
+	"internal/tooling/acceptance/fullauto_stall_test.go":   "appends [notify] to the file its Engine wrote, which holds DiskOff",
 	"internal/tooling/acceptance/unknown_launcher_test.go": "check names machine.toml's lines by number; its plans differ only by launcher, on one disk",
 	"internal/tooling/acceptance/view_test.go":             "the view's made-up machine: the view starts nothing",
 }
