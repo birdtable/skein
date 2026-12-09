@@ -111,22 +111,26 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 	}
 	defer h.Release()
 	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
-	clock := t0
-	tables := []kspec.ProcTable{
-		{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}},
-		{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}},
-		nil,
+	table := kspec.ProcTable{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}}
+	// each sample takes its table and its time from steps, on the watch's
+	// own goroutine, so the test shares no variable with it; a nil table, or
+	// steps closed, is a table that can't be read
+	type step struct {
+		table kspec.ProcTable
+		at    time.Time
 	}
-	i := 0
+	steps := make(chan step)
+	var at time.Time
 	read := func() (kspec.ProcTable, error) {
-		tb := tables[i]
-		if tb == nil {
+		s, ok := <-steps
+		if !ok || s.table == nil {
 			return nil, errors.New("the table is not there")
 		}
-		return tb, nil
+		at = s.at
+		return s.table, nil
 	}
 	tick := make(chan time.Time)
-	stop := h.watch(10, read, func() time.Time { return clock }, tick)
+	stop := h.watch(10, read, func() time.Time { return at }, tick)
 	progressIs := func(want time.Time) {
 		t.Helper()
 		st, err := Read(dir, 1)
@@ -137,15 +141,14 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 			t.Errorf("the slot says progress %s, want %s", got, want)
 		}
 	}
-	// each send is taken only once the sample before it is recorded
-	advance := func(next int) { i, clock = next, t0.Add(time.Duration(next)*time.Minute); tick <- clock }
-	tick <- t0
+	// the tick is taken only once the sample of the step is recorded
+	take := func(s step) { steps <- s; tick <- s.at }
+	take(step{table, t0})
 	progressIs(t0)
-	advance(1)
-	tick <- clock
+	take(step{table, t0.Add(time.Minute)})
 	progressIs(t0)
-	advance(2)
-	tick <- clock
+	take(step{nil, t0.Add(2 * time.Minute)})
+	close(steps)
 	stop()
 	progressIs(time.Time{})
 }
