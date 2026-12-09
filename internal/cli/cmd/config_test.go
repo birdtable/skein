@@ -91,7 +91,7 @@ func TestConfigDiffReadsTheStartsHash(t *testing.T) {
 		t.Fatal(err)
 	}
 	e, _ := tr.Resolve("builder")
-	if err := config.Record(envDirs(t), e); err != nil {
+	if err := config.Record(t.Context(), envDirs(t), e); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := capture(t, func() int { return ConfigDiff(envDirs(t), o) }); code != 0 || !strings.Contains(out, "as it started") {

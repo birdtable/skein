@@ -37,9 +37,15 @@ func launchRoutes(mux *http.ServeMux, k Keeper) {
 
 // readRoute answers POST path with what get reads of the row an ask names.
 func readRoute[A any](mux *http.ServeMux, k Keeper, path string, get func(context.Context, Keeper, spec.EngineLaunchAsk) (A, error)) {
+	askRoute(mux, k, path, func(m *spec.EngineLaunchAsk) *int { return &m.Contract }, get)
+}
+
+// askRoute answers POST path with what get reads of the rows an ask of
+// type Q names, its contract where contract says.
+func askRoute[Q, A any](mux *http.ServeMux, k Keeper, path string, contract func(*Q) *int, get func(context.Context, Keeper, Q) (A, error)) {
 	mux.HandleFunc("POST "+path, func(w http.ResponseWriter, r *http.Request) {
-		var m spec.EngineLaunchAsk
-		if !read(w, r, &m, &m.Contract) {
+		var m Q
+		if !read(w, r, &m, contract(&m)) {
 			return
 		}
 		got, err := get(r.Context(), k, m)

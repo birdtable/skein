@@ -1,0 +1,6 @@
+# name	type	nullable	key
+project	text	no	1
+agent	text	no	2
+key	text	no	0
+flags	text	yes	0
+at	time	no	0

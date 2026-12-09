@@ -13,7 +13,7 @@ import (
 func started(t *testing.T, d paths.Dirs, name, model, hash string) config.Effective {
 	t.Helper()
 	e := config.Effective{Schema: config.Schema, Project: "acme", Agent: name, Model: model, Hash: hash}
-	if err := config.Record(d, e); err != nil {
+	if err := config.Record(t.Context(), d, e); err != nil {
 		t.Fatal(err)
 	}
 	return e
@@ -45,7 +45,7 @@ func TestPlanShowsARunningAgentsChangedKey(t *testing.T) {
 			{Name: "builder-5", Effective: config.Effective{Model: "vendor-b"}},
 		},
 		Observed: map[string]Observed{"builder-2": running, "builder-3": running, "builder-5": running}}
-	changes, unread := ConfigChanges(w, d)
+	changes, unread := ConfigChanges(t.Context(), w, d)
 	if len(unread) != 0 {
 		t.Fatalf("unread: %q", unread)
 	}
@@ -65,7 +65,7 @@ func TestPlanShowsARunningAgentsChangedKey(t *testing.T) {
 
 	// A config the start recorded that no longer reads is said, not taken as the roster's.
 	w.Observed = map[string]Observed{"builder-2": running}
-	if _, unread := ConfigChanges(w, paths.Dirs{}); len(unread) != 1 || !strings.Contains(unread[0], "builder-2: the config its start recorded is unread") {
+	if _, unread := ConfigChanges(t.Context(), w, paths.Dirs{}); len(unread) != 1 || !strings.Contains(unread[0], "builder-2: the config its start recorded is unread") {
 		t.Errorf("an unread record: %q", unread)
 	}
 }

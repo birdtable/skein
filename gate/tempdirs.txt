@@ -168,12 +168,10 @@
 1 internal/config/config_test.go
 1 internal/config/drift_test.go
 2 internal/config/fuzz_test.go
-2 internal/config/store_test.go
 1 internal/domain/guard/guard_test.go
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link
 1 internal/facts/agentdir/agentdir_test.go
-4 internal/facts/configrecord/record_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go
 1 internal/facts/ledger/append_test.go

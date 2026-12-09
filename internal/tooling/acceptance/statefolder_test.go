@@ -115,9 +115,8 @@ func agentsOwn(rel string) bool {
 //
 //nolint:gochecknoglobals // the test's data, read only
 var notYetRows = map[*regexp.Regexp]string{
-	regexp.MustCompile(`^projects\.toml$`):                            "the registry of the machine's projects",
-	regexp.MustCompile(`^engine/last-up$`):                            "when a person's up last ran",
-	regexp.MustCompile(`^[a-z0-9-]+/agents/[a-z0-9-]+/config/[^/]+$`): "the configs an agent was started with, and which it started with last",
+	regexp.MustCompile(`^projects\.toml$`): "the registry of the machine's projects",
+	regexp.MustCompile(`^engine/last-up$`): "when a person's up last ran",
 }
 
 // stateFile is whether rel is a file the state folder holds: a database or

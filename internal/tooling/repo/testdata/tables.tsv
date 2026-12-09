@@ -54,6 +54,8 @@ schema/record	inbox	Host	HOST-8
 schema/record	launches	Host	HOST-9
 schema/record	instances	Host	HOST-9
 schema/record	bindings	Host	HOST-9
+schema/record	agent_configs	Host	HOST-9
+schema/record	config_starts	Host	HOST-9
 schema/record	holds	Host	HOST-9
 schema/record	given_config	Host	HOST-9
 schema/record	given_leases	Host	HOST-9

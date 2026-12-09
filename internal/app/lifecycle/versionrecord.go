@@ -1,8 +1,8 @@
 package lifecycle
 
-// A start keeps its configuration version (#4413): config/<id>.json, schema
-// 2, the 16-hex id over the version's parts, beside the 12-hex record
-// config.Record writes. The 12-hex record, `started` and SKEIN_CONFIG stay
+// A start keeps its configuration version (#4413): schema 2, the 16-hex id
+// over the version's parts, a row beside the 12-hex config config.Record
+// keeps. The 12-hex record, `started` and SKEIN_CONFIG stay
 // as they were (R1: what is applied is what was shown), so nothing reads as
 // drifted; moving SKEIN_CONFIG to the id is #1783's. A runtime whose
 // Caps hold no hooks keeps the hooks part none (ruling 10, #2334), so the
@@ -25,6 +25,10 @@ import (
 // probeWait bounds the runtime's version probe: a start waits no longer
 // than this for `--version`, and a probe past it reads as Unread (R5).
 const probeWait = 5 * time.Second
+
+// recordWait bounds a start's keeping of its config and its version: two
+// rows through the Engine's socket.
+const recordWait = 5 * time.Second
 
 // WrapProbe is what the version probe calls its runtime through:
 // cmd/skein's wiring records the probe's detect as an edge, so every
@@ -69,14 +73,12 @@ func NewRecorder(rs Runtimes) *Recorder {
 }
 
 // Record keeps e by config.Record, unchanged, and then its configuration
-// version, config/<id>.json in the same folder. A version that cannot be
-// kept refuses the start as a record that cannot be written does.
+// version beside it. A version that cannot be kept refuses the start as a
+// config that cannot be kept does.
 func (r *Recorder) Record(d paths.Dirs, e config.Effective, flags ...string) error {
-	if err := config.Record(d, e, flags...); err != nil {
-		return err
-	}
-	dir, err := config.Dir(d, e.Project, e.Agent)
-	if err != nil {
+	ctx, cancel := context.WithTimeout(context.Background(), recordWait) //nolint:forbidigo // go.concurrency.1: bounded by recordWait; Apply's Record seam hands in no context
+	defer cancel()
+	if err := config.Record(ctx, d, e, flags...); err != nil {
 		return err
 	}
 	p := r.runtime(e.Runtime)
@@ -84,7 +86,7 @@ func (r *Recorder) Record(d paths.Dirs, e config.Effective, flags ...string) err
 	if err != nil {
 		return fmt.Errorf("keeping its configuration version: %w", err)
 	}
-	if err := keep(dir, e, roster.ForCaps(in, p.caps), r.rosterCommit()); err != nil {
+	if err := keep(ctx, d, e, roster.ForCaps(in, p.caps), r.rosterCommit()); err != nil {
 		return fmt.Errorf("keeping its configuration version: %w", err)
 	}
 	return nil
@@ -107,21 +109,21 @@ func (r *Recorder) runtime(name string) probe {
 	return p
 }
 
-// KeepVersion writes e's configuration version to dir as <id>.json, with
+// KeepVersion keeps e's configuration version for its agent under d, with
 // rt as its runtime part and commit as its roster's commit, and answers
 // nothing else: the id is the version package's, over VersionInputs(e, rt),
 // and the commit is beside it, never in it.
-func KeepVersion(dir string, e config.Effective, rt roster.Runtime, commit string) error {
+func KeepVersion(ctx context.Context, d paths.Dirs, e config.Effective, rt roster.Runtime, commit string) error {
 	in, err := VersionInputs(e, rt)
 	if err != nil {
 		return err
 	}
-	return keep(dir, e, in, commit)
+	return keep(ctx, d, e, in, commit)
 }
 
-// keep writes the version of in, with e as its effective config and commit
-// as its roster's commit, to dir as <id>.json.
-func keep(dir string, e config.Effective, in roster.Inputs, commit string) error {
+// keep keeps the version of in, with e as its effective config and commit
+// as its roster's commit, for e's agent under d.
+func keep(ctx context.Context, d paths.Dirs, e config.Effective, in roster.Inputs, commit string) error {
 	eff, err := json.Marshal(e)
 	if err != nil {
 		return err
@@ -131,7 +133,12 @@ func keep(dir string, e config.Effective, in roster.Inputs, commit string) error
 	for i, p := range vparts {
 		parts[i] = configrecord.Part{Kind: string(p.Kind), Name: p.Name, Digest: p.Digest, Level: p.Level, Mode: p.Mode, ValueDigest: p.ValueDigest}
 	}
-	return configrecord.Keep(dir, configrecord.Config{ID: roster.VersionID(in), RosterCommit: commit, Parts: parts, Effective: eff})
+	c := configrecord.Config{ID: roster.VersionID(in), RosterCommit: commit, Parts: parts, Effective: eff}
+	b, err := configrecord.Encode(c)
+	if err != nil {
+		return err
+	}
+	return config.KeepVersion(ctx, d, e.Project, e.Agent, c.ID, b)
 }
 
 // notConfig are the Effective's keys that are not its config part: the
