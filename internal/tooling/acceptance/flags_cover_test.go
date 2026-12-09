@@ -17,8 +17,8 @@ import (
 
 // firstHalfCommands are the commands whose every flag a row names: the ones that
 // change what runs, and the root's own flags beside them, and prune, which deletes, and tui
-// and verify, which came after the pending list closed and so are owed their rows.
-var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "tui", "verify"} //nolint:gochecknoglobals // a fixed list the tests read
+// and verify and log, which came after the pending list closed and so are owed their rows.
+var firstHalfCommands = []string{"init", "setup", "up", "down", "plan", "start", "run", "stop", "park", "send", "release", "wait", "assign", "open", "prune", "tui", "verify", "log"} //nolint:gochecknoglobals // a fixed list the tests read
 
 // pendingFlagCommands are the second-half commands, whose flags no row is owed: a command
 // leaves this list once its rows are held, and the list only shrinks (pendingAtV06 is where it began).
