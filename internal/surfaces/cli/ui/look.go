@@ -24,6 +24,17 @@ func Theme() look.Theme {
 	return t
 }
 
+// Wordmark is the banner's block letters' two stops, teal to indigo, left to
+// right, on each ground: the one place they are written. go-console blends
+// them where the terminal has 256 colours or more, and draws the action
+// colour, teal, with sixteen.
+func Wordmark() *look.Gradient {
+	return &look.Gradient{
+		Dark:  [2]string{"#22d3ee", "#818cf8"},
+		Light: [2]string{"#0e7490", "#4f46e5"},
+	}
+}
+
 // DarkGround is whether the terminal's ground is dark. It is asked of the
 // terminal only where a person is at it, since asking writes to it; with
 // nobody to ask it is dark, lipgloss's default and the likelier terminal.
