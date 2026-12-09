@@ -7,7 +7,7 @@ import (
 	"testing"
 )
 
-// A-15 (#3529): Runnable is whether this user may run a file, as access(2)
+// Runnable is whether this user may run a file, as access(2)
 // says, not whether any execute bit is set; a folder and a missing file
 // never run.
 //
@@ -31,7 +31,7 @@ func TestRunnableIsWhetherThisUserMayRunIt(t *testing.T) {
 	}
 }
 
-// A-15 (#3529): OnPATH is exec.LookPath's answer. The program in a later
+// OnPATH is exec.LookPath's answer. The program in a later
 // entry is found; an empty entry first, with the program in the current
 // folder, ends the search as not on PATH (exec.ErrDot), never naming a later
 // one.

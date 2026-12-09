@@ -1,7 +1,7 @@
 package machine
 
 // The machine as the operating system says it is the OS reader's, in
-// internal/adapters/machine (#868). These names
+// internal/adapters/machine. These names
 // forward to it, so a package that reads the machine keeps the import its
 // layer baseline holds (as runtime/claude forwards its records reader).
 
@@ -20,10 +20,10 @@ func Read(state string) Info { return osmachine.Read(state) }
 func PressureLevel(s string) int { return osmachine.PressureLevel(s) }
 
 // Untrusted is a config file another account can write, or that sits in a
-// folder another account can write (#3548): the OS reader's.
+// folder another account can write: the OS reader's.
 type Untrusted = osmachine.Untrusted
 
-// TooBig is a config file past its cap, with its size (#3548).
+// TooBig is a config file past its cap, with its size.
 type TooBig = osmachine.TooBig
 
 // ConfigFiles is the names of the files in a folder of config files, its
@@ -32,7 +32,7 @@ func ConfigFiles(dir string) ([]string, error) { return osmachine.ConfigFiles(di
 
 // ReadTrusted reads a config file skein runs on, the roster's layers,
 // machine.toml and their instruction files, no more than limit bytes, only
-// when no other account can write it or a folder on its way (#3548): the one
+// when no other account can write it or a folder on its way: the one
 // check every config read calls.
 func ReadTrusted(path string, limit int64) ([]byte, error) {
 	return osmachine.ReadTrusted(path, limit)

@@ -7,7 +7,7 @@ import (
 	"time"
 )
 
-// #3592: [guards.gui] reads, and its absence holds nothing. Unset tools,
+// [guards.gui] reads, and its absence holds nothing. Unset tools,
 // commands and idle are the defaults; a mode, tool, pattern or time that
 // does not read is refused by name, and a misspelt key gets the nearest.
 //

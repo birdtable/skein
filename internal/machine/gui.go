@@ -1,6 +1,6 @@
 package machine
 
-// [guards.gui], the GUI guard's rule (#3592): which calls drive this
+// [guards.gui], the GUI guard's rule: which calls drive this
 // machine's screen, how long a person must have left the keyboard and
 // pointer before one runs, and whether the guard holds or only measures.
 // The table's presence turns the guard on; a machine without it holds
