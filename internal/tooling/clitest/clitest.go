@@ -121,7 +121,7 @@ func RunIn(t *testing.T, dir string, env map[string]string, args ...string) Resu
 // RunStdin is RunIn with stdin, as a runtime hands a hook its payload. It
 // runs through go-proc's proc.Run: the binary's tree is ended whole at the
 // test's deadline or past maxOutput on either stream, and whatever it left
-// running when it exited is ended with it, and named (A-14). The test's own
+// running when it exited is ended with it, and named. The test's own
 // end does not cut a run short, so one from a cleanup runs whole.
 func RunStdin(t *testing.T, dir string, env map[string]string, stdin string, args ...string) Result {
 	t.Helper()
@@ -153,7 +153,7 @@ func RunAtStdin(t *testing.T, bin, dir string, env map[string]string, stdin stri
 }
 
 // RunBinary is RunStdin for bin, a skein built elsewhere, as a release
-// archive holds it (#3464), with no variable of the caller's: the same confinement, bin's folder first on
+// archive holds it, with no variable of the caller's: the same confinement, bin's folder first on
 // PATH, and the same proc.Run, ended whole past timeout (the test's
 // deadline when timeout is 0). A run that could not start or ran past its
 // time is err, for the caller to name, never a fatal of its own.
@@ -213,7 +213,7 @@ const FakeTmuxDir = "fake-tmux"
 // confined is what a run reads unless the test says otherwise: Claude's
 // session records from an empty folder of the test's own, never the
 // machine's ~/.claude; claude, Superset and launchctl skein's Go stand-ins,
-// and tmux the same, placed for the case (#3561), never the machine's; no account switcher and no machine.toml; skein's
+// and tmux the same, placed for the case, never the machine's; no account switcher and no machine.toml; skein's
 // state folder, and the index in it, of the test's own; git's config only
 // what the test gives it; and no colour.
 func confined(t testing.TB) map[string]string {
@@ -221,11 +221,11 @@ func confined(t testing.TB) map[string]string {
 	home := caseHome(t)
 	stand := standinsFor(t)
 	return map[string]string{
-		// git reads no host config (B-643): not the host's ~/.gitconfig, not
+		// git reads no host config: not the host's ~/.gitconfig, not
 		// $XDG_CONFIG_HOME/git/config, not the system's, whose insteadOf
 		// would send a test to github.com on the host's login. The global
 		// file is the case home's .gitconfig, which skein's git reads through
-		// gitrun's home (#3541), with no GIT_CONFIG_ variable; it holds one
+		// gitrun's home, with no GIT_CONFIG_ variable; it holds one
 		// rewrite (noRemote).
 		// HOME is the case's own, the same for each of its runs and never
 		// another case's (#823): Main's is the whole package's, and a
@@ -241,13 +241,13 @@ func confined(t testing.TB) map[string]string {
 		"XDG_CONFIG_HOME": t.TempDir(),
 		"XDG_STATE_HOME":  t.TempDir(),
 		// skein's plugin and agents land under XDG_DATA_HOME: the harness's
-		// own would be shared by every parallel case (B-690)
+		// own would be shared by every parallel case
 		"XDG_DATA_HOME": t.TempDir(),
 		"NO_COLOR":      "1",
 		// tmux only ever the fake, holding its sessions in the case's home,
 		// the same folder for each of the case's runs: the child is no test
 		// binary, so tmuxexec's own guard (testing.Testing) does not reach
-		// it, and without this a plan listed the machine's sessions (B-718)
+		// it, and without this a plan listed the machine's sessions
 		"SKEIN_TMUX":          stand["tmux"],
 		"SKEIN_FAKE_TMUX_DIR": filepath.Join(home, FakeTmuxDir),
 		// the fake tmux may be slow on a machine the other gates
@@ -276,12 +276,12 @@ var gitconfigs sync.Map //nolint:gochecknoglobals // one lock per home, shared b
 // noRemote writes home's .gitconfig once for the case, by gittest's
 // Rewrite: git never reaches github.com, since a clone or a reading of a
 // roster repo's access asks home's no-remote folder instead, empty unless
-// the test puts a repo there (G-603). gitrun drops every GIT_ variable, so
-// the rewrite is the home's file and not GIT_CONFIG_COUNT (#3541, #3542).
+// the test puts a repo there. gitrun drops every GIT_ variable, so
+// the rewrite is the home's file and not GIT_CONFIG_COUNT.
 // A home a test gives that is not a folder of its own, or already holds a
 // .gitconfig, is the test's as it is. Cases side by side on one home
 // write it one at a time, under the home's own lock: the second finds the
-// file, and git's config lock never refuses it (#3609).
+// file, and git's config lock never refuses it.
 func noRemote(t testing.TB, home string) {
 	t.Helper()
 	if fi, err := os.Stat(home); err != nil || !fi.IsDir() || !filepath.IsAbs(home) || filepath.Clean(home) != home {
@@ -300,7 +300,7 @@ func noRemote(t testing.TB, home string) {
 
 // SignedIn is home, a config home, with a .claude.json that names a made-up
 // account, as one Claude is signed in to: a start there is not blocked for
-// want of a login (G-603, A-2).
+// want of a login.
 func SignedIn(t testing.TB, home string) string {
 	t.Helper()
 	if err := os.WriteFile(filepath.Join(home, ".claude.json"), []byte(`{"oauthAccount": {"emailAddress": "ops@example.com"}}`), 0o600); err != nil {
@@ -371,7 +371,7 @@ type Process struct {
 // runEnv is a run's environment: what this package's Main lets through
 // (testkit.Clean) less every GIT_ variable, the confinement, then env; and
 // the binary under test first on PATH, the installed skein, as a release's
-// install leaves it (B-652), before a test's own PATH. Its home folders are t's until t ends (hold).
+// install leaves it, before a test's own PATH. Its home folders are t's until t ends (hold).
 func runEnv(t testing.TB, env map[string]string) []string {
 	t.Helper()
 	return runEnvFor(t, filepath.Dir(Binary(t)), env)
@@ -382,7 +382,7 @@ func runEnv(t testing.TB, env map[string]string) []string {
 func runEnvFor(t testing.TB, binDir string, env map[string]string) []string {
 	t.Helper()
 	// Main points git's global file into its own folder; a run's git reads
-	// the case's HOME/.gitconfig instead, and no GIT_ variable (B-643, B-656).
+	// the case's HOME/.gitconfig instead, and no GIT_ variable.
 	// And no variable naming a build cache, which `go test` hands down: doctor
 	// weighs each one, so every run of it walked the machine's own (#975).
 	out := slices.DeleteFunc(testkit.Clean(os.Environ()), func(kv string) bool {
@@ -478,7 +478,7 @@ func Start(t *testing.T, dir string, env map[string]string, args ...string) *Pro
 }
 
 // StartBinary is Start for bin, a skein built elsewhere, as a release archive
-// holds it (#3464, B-719), confined as RunBinary's runs are: no variable of
+// holds it, confined as RunBinary's runs are: no variable of
 // the caller's, and bin's folder first on PATH.
 func StartBinary(t *testing.T, bin, dir string, args ...string) *Process {
 	t.Helper()
@@ -569,7 +569,7 @@ func (p *Process) Out() string {
 
 // Pushed makes clone a git clone of a new bare remote, its branch pushed,
 // as git would make it: gittest's Pair, a copy of the test process's one
-// pair, which runs no git after the first (#178, #3542), its clone moved to
+// pair, which runs no git after the first (#178), its clone moved to
 // clone, a folder the caller names (a fleet's agents folder), whose parent
 // is made. The remote stays in Pair's own temp folder, which the clone's
 // origin names.

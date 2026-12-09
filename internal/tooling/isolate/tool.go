@@ -18,7 +18,7 @@ func toolsDir() string {
 }
 
 // Tool is the binary go install builds for module, a pinned tool a test
-// runs (hatch names for R7, #3535), installed once per run into a folder
+// runs (hatch names for R7), installed once per run into a folder
 // of the run's own outside the clone, which CleanTools removes. Two tests
 // that ask at once may both install it: go install writes the binary under
 // another name and renames it, so each finds a whole one. A module that

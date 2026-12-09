@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
 
-// configSetBuilt is whether skein config set exists. Once #1771 builds it on #1770's apply path, this turns true and the
+// configSetBuilt is whether skein config set exists. Once it is built on the apply path, this turns true and the
 // cases that run the command hold it. Until then they skip, and what holds
 // today runs: the fixture is a file check takes, and check's words for each
 // refusal are the ones a set must give.
@@ -39,11 +39,11 @@ func setRefusals() []setRefusal {
 	}
 }
 
-// needsSet skips a case that runs config set until #1771 builds it.
+// needsSet skips a case that runs config set until it is built.
 func needsSet(t *testing.T) {
 	t.Helper()
 	if !configSetBuilt {
-		t.Skip("#1771: skein config set is not built; configSetBuilt turns true with it") //nolint:forbidigo // tests.admission.5: the contract waits on #1771's command, and the skip names it
+		t.Skip("skein config set is not built; configSetBuilt turns true with it") //nolint:forbidigo // tests.admission.5: the contract waits on the command, and the skip names it
 	}
 }
 
@@ -96,7 +96,7 @@ func setLine(text, key, line string) string {
 // the line it would change and writes nothing, --apply writes that line
 // alone and keeps the file's comments, a value the key table refuses is
 // refused in check's words, and a key the file does not take is refused
-// naming where it goes (#1768, #289).
+// naming where it goes (#289).
 //
 // What it costs when this fails: reshaping a fleet is hand edits of kind and
 // agent files again, or a set that writes on a dry run, drops the comments

@@ -13,7 +13,7 @@ import (
 // Two sends to one builder at once through the Engine's worker, one while
 // the other holds the fleet's turn through a list that takes two seconds
 // to read: it waits for the turn, within [send] wait, and delivers.
-// Both end 0, and neither names a second command (#4694).
+// Both end 0, and neither names a second command.
 //
 // What it costs when this fails: a note sent while a round or another send
 // holds the turn is left queued, and someone runs skein release by hand,

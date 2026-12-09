@@ -1,8 +1,8 @@
 package clitest
 
 // RunScript is internal/tooling/isolate's, which imports nothing of the
-// module (#3070), so a test package that only runs a script of the repo's own
-// does not import the binary's helper (#3072).
+// module, so a test package that only runs a script of the repo's own
+// does not import the binary's helper.
 
 import (
 	"testing"

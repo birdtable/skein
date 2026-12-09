@@ -6,7 +6,7 @@ import (
 )
 
 // A folder nothing removes, as a test killed before its cleanup leaves it,
-// does not keep its hold running (#3844).
+// does not keep its hold running.
 func TestAHoldOnAFolderNeverRemovedEndsAtItsBound(t *testing.T) { //nolint:paralleltest // serial: it sets holdBound
 	was := holdBound
 	holdBound = time.Second

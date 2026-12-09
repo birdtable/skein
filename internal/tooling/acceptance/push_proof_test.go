@@ -19,7 +19,7 @@ import (
 // proofBench is a throwaway project repo with the real Taskfile in it,
 // and a run-log repo on the machine where the real skein proven reads it. Nothing in it is the
 // machine's own. The push tier is read as hatch hook hands it a push, through task --dry: the
-// pushed refs in HATCH_HOOK_REFS and whether main is among them in HATCH_HOOK_FULL (#3450 B1).
+// pushed refs in HATCH_HOOK_REFS and whether main is among them in HATCH_HOOK_FULL.
 type proofBench struct {
 	t           *testing.T
 	repo, fleet string // the project's repo; the run logs' main clone
@@ -89,7 +89,7 @@ func newProofBench(t *testing.T) *proofBench {
 		t.Fatalf("go tool -n task: %v", err)
 	}
 	// the bench runs its own copy: the one go tool -n names is in the shared build cache, which
-	// other checkouts' builds write, and an exec of it then fails "text file busy" (#3816)
+	// other checkouts' builds write, and an exec of it then fails "text file busy"
 	cached := strings.TrimSpace(string(out))
 	body, err := os.ReadFile(cached)
 	if err != nil {
@@ -178,7 +178,7 @@ func (b *proofBench) push(ref string) string {
 	return ""
 }
 
-// R9, G-633. A full push skips the full members for a tree a Go-tier proof names, through the real
+// R9. A full push skips the full members for a tree a Go-tier proof names, through the real
 // skein proven reading a real run log, and a tree with no proof line, or a proof a later failed
 // line takes back, or a run log it cannot read, gets the full check. The release's own gate, the
 // release task's Linux proof of this very tree, is the gate's TestReleaseTakesTheLinuxProofOfTheGoTiers.

@@ -37,7 +37,7 @@ func outOfChainSend(t *testing.T, sender, agent string) (clitest.Result, int) {
 	return r, n
 }
 
-// G-522 (#1904), through the binary: a note between agents that no chain of
+// Through the binary: a note between agents that no chain of
 // command and no lane joins is delivered, the sender sees a warning naming
 // the chain, and one count is written; a note inside the chain or a lane
 // has neither.

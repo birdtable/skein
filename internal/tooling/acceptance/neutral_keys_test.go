@@ -80,7 +80,7 @@ var neutralKeys = []keyClass{
 // over what config show --json prints for an acme builder (web-builder, kind
 // builder): every top-level key is in one class, and a key only Claude has is
 // never in the neutral list. A Claude key still at the top level says so,
-// owed to [runtime.claude] (11.4; deprecate.Moved, #1743), until the move
+// owed to [runtime.claude] (11.4; deprecate.Moved), until the move
 // takes it out.
 //
 // What it costs when this fails: a key only Claude has is added to the core's
