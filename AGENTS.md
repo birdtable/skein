@@ -345,7 +345,7 @@ says, program by program, which package starts each, and `hatch runs` (`TestHatc
 check's tests) holds the tree to it, with the sites where it cannot see the program named
 (A-49, #3562); a repo test holds `os/exec` to the packages it names. Today they are
 `internal/launcher`,
-`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table, through `ps`), `internal/adapters/gitread` (a worktree's
+`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's

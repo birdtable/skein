@@ -120,8 +120,8 @@ func kernelEscapes(module string, imports map[string][]string) []string {
 func TestOnlyThePackagesRunsNamesImportOSExec(t *testing.T) {
 	t.Parallel()
 	module, imports := goImports(t)
-	if !slices.Contains(imports[module+"/internal/adapters/proc"], "os/exec") {
-		t.Fatal("internal/adapters/proc does not import os/exec, so the list was not read as this test thinks")
+	if !slices.Contains(imports[module+"/internal/adapters/launcher/tmux"], "os/exec") {
+		t.Fatal("internal/adapters/launcher/tmux does not import os/exec, so the list was not read as this test thinks")
 	}
 	for _, pkg := range execOutside(module, imports, execPackages(t)) {
 		t.Errorf("%s imports os/exec and is on no row of gate/runs.txt: R8 lets a package run a program only by naming it there, with the program it runs", pkg)
