@@ -142,10 +142,6 @@
         "cacheRead": 0,
         "cacheWrite": 0
       },
-      "tokensUnread": [
-        "hub",
-        "shop-lead"
-      ],
       "ramPeak": null
     },
     {
@@ -160,10 +156,6 @@
         "cacheRead": 0,
         "cacheWrite": 0
       },
-      "tokensUnread": [
-        "builder-2",
-        "builder-3"
-      ],
       "ramPeak": null
     },
     {
@@ -194,6 +186,43 @@
       "why": "the heavy-test slot is held by builder-2"
     }
   ],
+  "spans": [
+    {
+      "agent": "hub",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "shop-lead",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "builder-2",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "builder-3",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "e2e",
+      "sessions": 1,
+      "notes": 0,
+      "wakes": 0
+    }
+  ],
+  "wakes": {
+    "notes": 0,
+    "wakes": 0,
+    "saved": 0
+  },
   "unread": [
     "1 spool line torn, skipped"
   ]

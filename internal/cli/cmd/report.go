@@ -57,6 +57,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
 		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
+	in.Spans, in.SpansErr = reportSpans(context.Background(), d, f.Project, since, now) //nolint:forbidigo // the command has no context of its own, as ReadStatus above
 	r := morning.Build(in)
 	r.Unread = append(g.unread, r.Unread...)
 	if o.JSON {
@@ -134,18 +135,9 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 				ra.ConfigFields = []string{"fields unread"}
 			}
 		}
-		b, berr := bound.Read(st.dirs, f.Project, a.Name)
 		session := s.Session
-		switch {
-		case berr != nil:
-			ra.TranscriptErr = "no binding: " + berr.Error()
-		case b.Transcript == "":
-			ra.TranscriptErr = "the binding names no transcript"
-		default:
-			if session == "" {
-				session = b.SessionID
-			}
-			ra.Transcript, ra.TranscriptErr = readTranscript(b.Transcript)
+		if b, berr := bound.Read(st.dirs, f.Project, a.Name); berr == nil && session == "" {
+			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
 		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started}
@@ -235,9 +227,9 @@ func fieldsOf(d paths.Dirs, project string) func(agent, from, to string) []strin
 	}
 }
 
-// readTranscript is the transcript the binding names, through the
-// process's one cache: a watch reads each round only what was appended
-// since the last, not the whole file again.
+// readTranscript is the transcript at path, through the process's one
+// cache: stop's read of a session's last words, which the report no longer
+// makes (#407).
 func readTranscript(path string) (*spec.TranscriptFile, string) {
 	f, err := read.Transcripts.Read(path)
 	if err != nil {
