@@ -35,6 +35,9 @@ func unreadable(t *testing.T) read.Config {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = os.Chmod(projects, 0o700) }) // so the test's folder can go
+	if _, err := os.ReadDir(projects); err == nil {
+		t.Skip("this account lists a folder of mode 0, so no transcript listing is refused here") //nolint:forbidigo // tests.admission.5: root and Windows list it; there is nothing to refuse
+	}
 	cfg.Sessions = func(context.Context) claude.Listing {
 		why := "claude agents --json: exit status 1"
 		return claude.Listing{Unread: []string{why}, NoList: []string{why}}
