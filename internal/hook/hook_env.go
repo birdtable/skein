@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
@@ -179,11 +178,11 @@ func Machine(d paths.Dirs) Deps {
 		Bound:    bound.Read,
 		Jobs:     MachineJobs(d),
 		Awake:    proc.HoldAwake,
-		Holds: func(project string) (map[string]plan.Stop, error) {
+		Holds: func(ctx context.Context, project string) (map[string]plan.Stop, error) {
 			if d.State == "" {
 				return nil, errNoState
 			}
-			return plan.ReadStopped(filepath.Join(d.State, project, "stopped.json"))
+			return plan.HoldsAt(d.State, project).ReadStoppedIn(ctx)
 		},
 	}
 }

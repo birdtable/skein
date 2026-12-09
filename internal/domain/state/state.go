@@ -31,7 +31,7 @@ type Facts struct {
 	EndedClean spec.Tri
 	// Queued is the plan holding the agent back for a guardrail.
 	Queued bool
-	// Held is a person's stop holding the agent down (stopped.json).
+	// Held is a person's stop holding the agent down (the holds table).
 	Held bool
 	// DoneLogged is a throwaway's stand-down in the reconcile's log.
 	Instance, DoneLogged bool

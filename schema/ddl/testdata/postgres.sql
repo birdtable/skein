@@ -352,6 +352,15 @@ CREATE TABLE IF NOT EXISTS given_scopes (
   given_at BIGINT NOT NULL,
   PRIMARY KEY (project, pattern, external_id)
 );
+CREATE TABLE IF NOT EXISTS holds (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  held_by TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  reason TEXT CHECK (reason IN ('asleep', 'parked')),
+  made_for TEXT,
+  PRIMARY KEY (project, agent)
+);
 CREATE TABLE IF NOT EXISTS host_queue (
   project TEXT NOT NULL,
   machine TEXT NOT NULL,

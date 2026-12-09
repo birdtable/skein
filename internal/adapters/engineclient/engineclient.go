@@ -105,7 +105,7 @@ func recorded(record string) (string, error) {
 	}
 	b, err := trust.ReadOwned(record, me, true, maxRecord)
 	if errors.Is(err, fs.ErrNotExist) {
-		return "", fmt.Errorf("%w: no socket is recorded at %s", spec.ErrEngineDown, record)
+		return "", fmt.Errorf("%w: no socket is recorded at %s", spec.ErrEngineNeverRan, record)
 	}
 	if err != nil {
 		return "", fmt.Errorf("skein-engine's socket record %s: %w", record, err)

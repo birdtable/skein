@@ -396,7 +396,7 @@ func (m standing) Prune(ctx context.Context, agent string, stood bool) {
 
 func (m standing) Gone(agent string) { waitGone(m.fl.report, agent) }
 
-func (m standing) Holds() (string, error) { return stoppedFile(m.fl.Dirs, m.fl.Roster.Project) }
+func (m standing) Holds() plan.Holds { return holdsOf(m.fl.Dirs, m.fl.Roster.Project) }
 
 func (m standing) Log(agent string, e loop.Event, reason string, exit *int) {
 	logStopExit(m.fl, agent, [...]string{ledger.Requested, ledger.Closed, ledger.RefusedStop, parkedAction, ledger.FailedAction}[e], reason, exit)

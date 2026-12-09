@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/holdfake"
 	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
@@ -325,6 +326,7 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	launches, rows := cmd.EngineLaunches, &launchfake.Launches{} // send and park read the launched session from the fleet's database
 	t.Cleanup(func() { cmd.EngineLaunches = launches })
 	cmd.EngineLaunches = func(string) spec.LaunchRows { return rows }
+	spec.RegisterHolds(holdfake.At) // stop and park hold agents as rows of the fleet's database
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {

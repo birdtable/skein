@@ -206,11 +206,10 @@
 4 internal/machine/install_test.go
 4 internal/machine/machine_test.go
 1 internal/phase/phase_test.go
-1 internal/plan/asleep_test.go
 1 internal/plan/mark_test.go
 1 internal/plan/plan_test.go
 2 internal/plan/plan_watch_test.go
-2 internal/plan/stopped_test.go
+1 internal/plan/stopped_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
 2 internal/standdown/askin_test.go
