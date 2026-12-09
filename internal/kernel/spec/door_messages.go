@@ -48,6 +48,8 @@ func DoorMessages() []DoorMessage {
 		{Method: post, Path: EngineMachineEventsPath, Ask: EngineMachineEvents{}, Answer: done},
 		{Method: post, Path: EngineEventsOfKindPath, Ask: EngineEventsAsk{}, Answer: EngineEventRows{}},
 		{Method: post, Path: EngineLastHooksPath, Ask: LastHooksAsk{}, Answer: EngineLastHookRows{}},
+		{Method: post, Path: EngineContextsPath, Ask: ContextsAsk{}, Answer: EngineContextRows{}},
+		{Method: post, Path: EngineUsagePath, Ask: UsageAsk{}, Answer: EngineUsageRows{}},
 		{Method: get, Path: EngineAnchorStatePath, Answer: EngineAnchorState{}},
 		{Method: get, Path: EngineAnchorsPath, Answer: EngineAnchorList{}},
 		{Method: post, Path: EngineAnchorPath, Ask: EngineAnchor{}, Answer: done},
