@@ -223,23 +223,9 @@ func TestAddLeavesAnOldRostersRolesAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 	out, code := capture(t, func() int { return Add(envDirs(t), AddOptions{File: roster, Name: "builder-3", Kind: "builder"}) })
-	if code != ending.Code(ending.Usage) || !strings.Contains(out, "skein check --suggest first") {
+	if code != ending.Code(ending.Usage) || !strings.Contains(out, "write it as an [agents] line first") {
 		t.Errorf("exit %d:\n%s", code, out)
 	}
-}
-
-// check --suggest on the single-file example, held by a golden file.
-//
-// What it costs when this fails: check --suggest prints a suggestion the single-file example does not hold.
-func TestGoldenCheckSuggest(t *testing.T) {
-	t.Setenv("XDG_CONFIG_HOME", t.TempDir())
-	out, code := capture(t, func() int {
-		return CheckWith(t.Context(), envDirs(t), CheckOptions{File: "../../formation/testdata/acme.toml", Suggest: true})
-	})
-	if code != 0 {
-		t.Fatalf("exit %d:\n%s", code, out)
-	}
-	golden(t, "check-suggest.txt", out)
 }
 
 // resume_max is acted on: config show carries no note that nothing

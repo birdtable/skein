@@ -4,7 +4,7 @@ package record
 // refused, each ledger head published outside, and each erasure or
 // redaction. Times are integer Unix milliseconds; a hash or a digest is
 // its bytes. A column that may be unread is nullable: NULL is unread,
-// never 0. ledger is runs.jsonl's line read into the record, with the
+// never 0. ledger is a line of the ledger in the record, with the
 // file and byte it came from (source_id, at_offset), so trace_v reaches
 // it; a line written before schema 2 has no chain, so its hashes are NULL.
 // A row the Engine writes into a fleet's database was read from no file,
@@ -22,7 +22,7 @@ var chainClassFull = "'full'"
 func init() {
 	Register(Table{
 		Name: "ledger", Kind: Fact, PrimaryKey: []string{"machine", "seq"},
-		Note: "one action skein took or refused, one message, one answer, one brief, one memory write; today's runs.jsonl Line",
+		Note: "one action skein took or refused, one message, one answer, one brief, one memory write; the ledger's Line",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "seq", Type: Integer, Note: "the line's place in its machine's ledger"},

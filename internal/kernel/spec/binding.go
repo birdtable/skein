@@ -37,8 +37,10 @@ type Binding struct {
 	// nothing), never the default home.
 	Home string `json:"home,omitempty"`
 	// Account is the label of the account the home ran on at the start,
-	// SKEIN_ACCOUNT. It is only shown: on a home the switcher rewrites it is
-	// whichever account was active, so it is not compared.
+	// SKEIN_ACCOUNT: on a home the switcher rewrites, whichever account was
+	// active. A start in the same home on another account takes
+	// account_dialog's rule, since the runtime asks before it resumes a session
+	// another account wrote.
 	Account string `json:"account,omitempty"`
 	// AccountBy is who chose the home: AccountByCommand for a command's
 	// override, AccountByRoster for the roster's own value, "" unread.

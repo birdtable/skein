@@ -36,6 +36,7 @@ frame       notes            -                        no
 frame       unread           -                        no
 unplaced    addDirs          add_dirs                 yes
 unplaced    accountResume    account_resume           no
+unplaced    accountDialog    account_dialog           no
 unplaced    priority         priority                 yes
 unplaced    idleNoticeAfter  idle_notice_after        no
 unplaced    wakeAfter        wake_window              no

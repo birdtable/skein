@@ -59,6 +59,11 @@ func TestScopedWeek(t *testing.T) {
 		!strings.Contains(v.Reason, "one-a is at 97% of its plan-a 7-day limit") {
 		t.Errorf("model-a, every plan-a week at 97%%, the shared week at 10%%: %+v, want held until %v", v, resets)
 	}
+	past := start("model-a")
+	past.PastLimit = true
+	if v := spent.Check(ctx, past); v.Refused || !v.PastLimit || !strings.Contains(v.Reason, "of its plan-a 7-day limit; past it by --past-limit") {
+		t.Errorf("model-a, every plan-a week at 97%%, with --past-limit: %+v, want it started past the limit", v)
+	}
 	if v := spent.Check(ctx, start("model-b")); v.Refused || !strings.Contains(v.Reason, "one-a has room") {
 		t.Errorf("model-b beside the same reading: %+v, want it started", v)
 	}
@@ -72,6 +77,9 @@ func TestScopedWeek(t *testing.T) {
 	unread := at(weekly("one-a", nil, resets), weekly("one-b", f64(97), resets))
 	if v := unread.Check(ctx, start("model-a")); !v.Refused || !v.Unread || !strings.Contains(v.Reason, "one-a's plan-a week was not read") {
 		t.Errorf("model-a, its plan-a week not read: %+v, want unread", v)
+	}
+	if v := unread.Check(ctx, past); !v.Refused || !v.Unread {
+		t.Errorf("model-a, its plan-a week not read, with --past-limit: %+v, want unread: the flag lifts a limit, never a reading", v)
 	}
 	if v := unread.Check(ctx, start("model-b")); v.Refused {
 		t.Errorf("model-b, one-a's plan-a week not read: %+v, want it started", v)

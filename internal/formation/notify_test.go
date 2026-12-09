@@ -81,6 +81,9 @@ func TestNotifyMistakesAreRefusedByLine(t *testing.T) {
 		"agent push":    {route("kinds = [\"ask\"]\nto = \"lead\"\nchannels = [\"push\"]\n"), `[[notify.route]] 1: push is the operator's channel, and lead is an agent`},
 		"escalate":      {route("kinds = [\"ask\"]\nto = \"operator\"\nchannels = [\"push\"]\nescalate = \"later\"\n"), `skein.toml:16: [[notify.route]] 1: escalate "later" is not a time`},
 		"channel name":  {base + builder + "\n[notify.channel.slack]\ncontent = \"full\"\n", `[notify.channel.slack]: "slack" is not a channel skein knows: one of inbox, push`},
+		"operator":      {base + builder + "\n[notify]\noperator = \"nobody\"\n", `skein.toml:13: [notify] operator: "nobody" is not a value of operator skein knows: one of none`},
+		"operator near": {base + builder + "\n[notify]\noperator = \"nnoe\"\n", `Did you mean none?`},
+		"none route":    {base + builder + "\n[notify]\noperator = \"none\"\n\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"operator\"\nchannels = [\"push\"]\n", `skein.toml:17: [[notify.route]] 1: operator = "none" tells no person, so a route to the operator has no one to tell`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
@@ -89,6 +92,25 @@ func TestNotifyMistakesAreRefusedByLine(t *testing.T) {
 				t.Errorf("got %v, want %q", err, c.want)
 			}
 		})
+	}
+}
+
+// operator = "none" is a project that tells no person: it reads, and a
+// route to an agent stands beside it.
+//
+// What it costs when this fails: a fleet run with no person to tell is
+// warned of a missing channel at every plan.
+func TestNotifyOperatorNoneTellsNoPerson(t *testing.T) {
+	t.Parallel()
+	f, err := Parse("skein.toml", []byte(base+builder+"\n[notify]\noperator = \"none\"\n\n[[notify.route]]\nkinds = [\"ask\"]\nto = \"lead\"\nchannels = [\"inbox\"]\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !f.Notify.TellsNoPerson() {
+		t.Errorf("operator = \"none\" read as %+v", f.Notify)
+	}
+	if g, err := Parse("skein.toml", []byte(base+builder)); err != nil || g.Notify.TellsNoPerson() {
+		t.Errorf("no [notify] tells no person: %v", err)
 	}
 }
 

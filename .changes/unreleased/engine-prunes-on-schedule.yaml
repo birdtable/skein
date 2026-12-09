@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - The Engine prunes the agents' folders on its own, as `skein prune --apply` does: once a day, and once an hour while the disk is below `[disk] available`, where a start or a heavy run waits. Every project registered on the machine is pruned, including a fleet that is stopped. The same rules apply: scratch untouched for `scratch_days` goes, nothing holding unsaved work or belonging to a live agent goes, and each deletion is said with its reason. `[disk] prune_every` (default `24h`) and `[disk] prune_floor_every` (default `1h`) set the two times, and `skein check` refuses anything that is not a time.
+time: 2026-12-09T00:40:00Z

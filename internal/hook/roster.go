@@ -26,7 +26,10 @@ var errUncommitted = errors.New("the line commits and pushes with a roster file 
 
 // pushedRoster is whether dir is a clone of the repo that holds project's
 // roster, and, when it is, why the roster at src there does not load.
-// Anything that can't say the repo is the roster's is not fleet.
+// Anything that can't say the repo is the roster's is not fleet. Only a push
+// that changes a roster file is judged: one that leaves the roster as its
+// base holds it, a run log on a stale base among them, is not refused for a
+// roster it did not write. A push whose changes can't be read is judged.
 func pushedRoster(ctx context.Context, d paths.Dirs, project, dir, src string, commits bool) (fleet bool, err error) {
 	sub, ok := rosterIn(ctx, d, project, dir)
 	if !ok {
@@ -37,7 +40,25 @@ func pushedRoster(ctx context.Context, d paths.Dirs, project, dir, src string, c
 			return true, err
 		}
 	}
+	if !changesRoster(ctx, dir, sub, src) {
+		return true, nil
+	}
 	return true, loadsAt(ctx, d, project, dir, sub, src)
+}
+
+// changesRoster is whether src carries a roster file in sub past origin's
+// default branch, read without a fetch. A list that can't be read says yes.
+func changesRoster(ctx context.Context, dir, sub, src string) bool {
+	changed, err := gitread.Changed(ctx, dir, src)
+	if err != nil {
+		return true
+	}
+	for _, p := range changed {
+		if f, ok := under(sub, p); ok && treeFile(f) {
+			return true
+		}
+	}
+	return false
 }
 
 // rosterIn is the folder, from the repo's root, that holds project's roster,

@@ -33,6 +33,14 @@ script it names must exist, and every asset it lists must be one the release bui
    change file: on the drain the release merges any it finds, and on main it refuses to tag
    while one waits, naming each, as the tag's notes would leave it out.
 
+   **The notes name the Claude Code version the release was proven on.** Before the batch,
+   the version the release drain's proof runs (`claude --version` on the machine that proves
+   it) is the newest in the runtime's tested list (`Tested`, in
+   `internal/adapters/runtime/claude/compat.go`), with its `claude agents --json` keys and
+   types read into `testdata/compat`. The batch's opening then says it, as "Proven with
+   Claude Code 2.1.340." A machine that runs another version is told so by `skein status`
+   in one line, and by `skein doctor`.
+
    **A release candidate**, `vX.Y.Z-rc.N`, is made the same way, with one difference: its
    batch keeps the change files (changie's `--keep`), so a candidate's entry with files
    waiting is its entry, and the tag goes ahead. The release's own batch, `task release

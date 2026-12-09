@@ -5,6 +5,7 @@ package formation
 
 import (
 	"path"
+	"slices"
 	"strings"
 
 	"github.com/birdtable/skein/internal/domain/roster/tags"
@@ -22,6 +23,9 @@ type StateRules struct {
 	Repos      []string `toml:"repos"`
 	Unattended bool     `toml:"unattended"`
 	Ask        []string `toml:"ask"`
+	// Tell is the notice kinds a person is still sent in an unattended
+	// state; empty sends none, and every finding goes to its lead alone.
+	Tell []string `toml:"tell"`
 }
 
 // foldStates puts each [states.<name>] into Phases, the map the phase
@@ -34,7 +38,7 @@ func (f *Formation) foldStates() {
 			f.Phases = map[string]PhaseRules{}
 		}
 		r := f.Phases[name]
-		r.Roles, r.Repos, r.Unattended, r.Ask = s.Roles, s.Repos, s.Unattended, s.Ask
+		r.Roles, r.Repos, r.Unattended, r.Ask, r.Tell = s.Roles, s.Repos, s.Unattended, s.Ask, s.Tell
 		f.Phases[name] = r
 	}
 }
@@ -103,6 +107,14 @@ func (f *Formation) checkPhaseTables() []error {
 		}
 		if len(r.Ask) > 0 && !r.Unattended {
 			bad(at, "states.%s ask lists who may ask a person in an unattended state, and the state is not unattended", name)
+		}
+		for _, k := range r.Tell {
+			if !slices.Contains(NoticeKinds(), k) {
+				bad(at, "states.%s tell holds %q, which is no notice kind: one of %s", name, k, strings.Join(NoticeKinds(), ", "))
+			}
+		}
+		if len(r.Tell) > 0 && !r.Unattended {
+			bad(at, "states.%s tell lists what a person is still sent in an unattended state, and the state is not unattended", name)
 		}
 		for _, repo := range r.Repos {
 			if repo != "*" && strings.Count(repo, "/") != 1 {
@@ -197,14 +209,15 @@ func (f *Formation) checkGateAndRuns() []error {
 	return errs
 }
 
-// hasRole is whether some agent has role, or a kind is called it.
+// hasRole is whether some agent has role, or a kind, a block or a file in
+// kinds/, is called it.
 func (f *Formation) hasRole(role string) bool {
 	for _, a := range f.Agents {
 		if a.Role == role {
 			return true
 		}
 	}
-	for _, k := range f.Kinds {
+	for _, k := range slices.Concat(f.Kinds, f.filed) {
 		if k.Name == role {
 			return true
 		}

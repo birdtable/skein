@@ -7,7 +7,13 @@ import (
 	"context"
 	"errors"
 	"sync/atomic"
+	"time"
 )
+
+// KeptFor is how old a state a reader may answer with: what it read before,
+// kept to spare the forge's budget. A state is the ticket's as of up to
+// KeptFor ago, so it can predate something sent since.
+const KeptFor = 5 * time.Minute
 
 // A Tickets reads a ticket on the forge, and only reads (R8): the layers above the adapters take it from here, and the binary
 // fills it in once (Set).

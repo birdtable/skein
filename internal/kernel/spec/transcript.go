@@ -187,6 +187,12 @@ type TranscriptTail struct {
 	Read int64
 }
 
+// A TranscriptReading is the context one main-thread reply held, and when.
+type TranscriptReading struct {
+	At      time.Time
+	Context int64
+}
+
 // A TranscriptUsage is one reply's token counts, as its usage gives them:
 // the input, the output, the cache read and the cache written.
 type TranscriptUsage struct {
@@ -227,6 +233,10 @@ type TranscriptReader interface {
 	// line's time and the last reply's context, and with mode the newest
 	// permission mode too.
 	ReadTail(path string, mode bool) (TranscriptTail, error)
+	// ReadReplies reads the transcript at path from its end back, for the
+	// context each main-thread reply held, newest first, until stop says
+	// enough of a reply, that one included, or the reader's bound.
+	ReadReplies(path string, stop func(TranscriptReading) bool) ([]TranscriptReading, error)
 	// SentText and ReceivedText are a message's text, read from its line in
 	// the transcript again where f does not hold it: false when the line no
 	// longer gives it, unread, never "" (R5).
