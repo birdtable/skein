@@ -5,9 +5,6 @@ package read
 
 import (
 	"context"
-	"path/filepath"
-	"slices"
-	"strings"
 	"sync"
 	"time"
 
@@ -46,59 +43,6 @@ func contextAt(files []*spec.TranscriptFile, at time.Time) (*int, *spec.Transcri
 		}
 	}
 	return used, best
-}
-
-// ContextNow is the context the agent working in dir used at its last
-// reply, read from its transcripts under homes as the view reads it: the
-// one written last, and session's own. nil when none holds a reply, which
-// is unread, never 0. Each is read from its end back to its last
-// reply, never whole. others are the session ids other agents of the
-// roster hold: agents that share a dir share its transcripts folder, and the
-// newest one there is another's, never this agent's.
-func ContextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) *int {
-	used, _ := contextNow(homes, dir, b, session, others, now)
-	return used
-}
-
-// contextNow is ContextNow, and how many bytes of transcript it read.
-func contextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
-	var used *int
-	var read int64
-	bestAt := int64(-1)
-	for _, f := range agentMains(homes, dir, b, session, others) {
-		t, n, err := tailOf(f.Path, false)
-		read += n
-		if err != nil || !t.HasContext {
-			continue
-		}
-		if last := earlier(t.Last, now).Unix(); last > bestAt {
-			used, bestAt = new(int(t.Context)), last
-		}
-	}
-	return used, read
-}
-
-// agentMains are the agent's transcripts a context is read from: the one
-// written last in its folders, and session's own, never one of others'.
-func agentMains(homes []string, dir string, b *spec.Binding, session string, others map[string]bool) []spec.TranscriptEntry {
-	mains, _, _ := transcripts(transcriptDirs(homes, dir, b)) //nolint:errcheck // a folder that will not list holds no reply read
-	mains = slices.DeleteFunc(mains, func(f spec.TranscriptEntry) bool {
-		id := strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")
-		return id != session && others[id]
-	})
-	newest := -1
-	for i, f := range mains {
-		if newest < 0 || f.Mod.After(mains[newest].Mod) {
-			newest = i
-		}
-	}
-	var out []spec.TranscriptEntry
-	for i, f := range mains {
-		if i == newest || session != "" && filepath.Base(f.Path) == session+".jsonl" {
-			out = append(out, f)
-		}
-	}
-	return out
 }
 
 // tailOf is the transcript at path read from its end back, and how many
