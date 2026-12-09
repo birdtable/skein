@@ -68,6 +68,7 @@ func sections(b *strings.Builder, r Report, z zone) {
 	stallNoticeSection(b, r.StallNotices)
 	refusalSection(b, r.Refusals, z)
 	restartSection(b, r.Restarts, z)
+	numberSection(b, r.Numbers)
 	roleSection(b, r.Roles)
 	if len(r.Budgets) > 0 {
 		p("\n## Budgets\n\n")

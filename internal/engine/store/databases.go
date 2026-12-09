@@ -81,13 +81,16 @@ func scopeOf(t record.Table) scope {
 // written with the event that names it, and the machine's events name none;
 // checkpoints and the tables after it, with the facts of a fleet's files
 // (PutFacts); database_sizes, the machine's measure of each database.
+// tool_kinds has no write yet: it is made empty so the usage read's
+// kind_tokens_v, which joins it, finds it, and a tool it does not class
+// reads as unclassed.
 func written(sc scope) []string {
 	if sc == machineScope {
 		return []string{"events", "database_sizes"}
 	}
 	return []string{"decisions", "events", "content", "messages", "checkpoints", "sessions", "steps", "api_calls", "tool_calls",
 		"received", "backgrounds", "starts", "compactions", "failures", "session_totals", "work", "outcomes", "artifacts",
-		"job_takes", "now_lines", "now_work"}
+		"job_takes", "now_lines", "now_work", "tool_kinds"}
 }
 
 // liveTables are the CREATE TABLE statements of the record's live tables

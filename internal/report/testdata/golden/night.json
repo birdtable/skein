@@ -143,6 +143,56 @@
       ]
     }
   ],
+  "numbers": {
+    "agents": [
+      {
+        "agent": "hub",
+        "restarts": null,
+        "limitsHit": null,
+        "failedTurns": null,
+        "runtimeMinutes": null,
+        "flagged": []
+      },
+      {
+        "agent": "shop-lead",
+        "restarts": null,
+        "limitsHit": null,
+        "failedTurns": null,
+        "runtimeMinutes": null,
+        "flagged": []
+      },
+      {
+        "agent": "builder-2",
+        "restarts": null,
+        "limitsHit": null,
+        "failedTurns": null,
+        "runtimeMinutes": null,
+        "flagged": []
+      },
+      {
+        "agent": "builder-3",
+        "restarts": null,
+        "limitsHit": null,
+        "failedTurns": null,
+        "runtimeMinutes": null,
+        "flagged": []
+      },
+      {
+        "agent": "e2e",
+        "restarts": null,
+        "limitsHit": null,
+        "failedTurns": null,
+        "runtimeMinutes": null,
+        "flagged": []
+      }
+    ],
+    "fleet": {
+      "restarts": null,
+      "limitsHit": null,
+      "failedTurns": null,
+      "runtimeMinutes": null
+    }
+  },
   "roles": [
     {
       "role": "lead",

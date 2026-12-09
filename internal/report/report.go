@@ -91,6 +91,10 @@ type Inputs struct {
 	SpansErr string
 	// Questions are those routed up the chain: decided and still open.
 	Questions Questions
+	// Flags are the roster's [report] flags: an agent's restarts or failed
+	// turns at or over one are flagged in the night in numbers, and 0, or
+	// no Flags, flags nothing.
+	Flags func() (restarts, failedTurns int)
 }
 
 // A Need is one item for the operator.
@@ -187,6 +191,7 @@ type Report struct {
 	StallNotices  []StallNotices `json:"stallNotices"`
 	Refusals      []Refusal      `json:"refusals"`
 	Restarts      []Restart      `json:"restarts"`
+	Numbers       Numbers        `json:"numbers"`
 	Roles         []Role         `json:"roles"`
 	QueueWaits    []Wait         `json:"queueWaits"`
 	Spans         []Span         `json:"spans"`
@@ -215,6 +220,7 @@ func Build(in Inputs) Report {
 	r.stalls(in)
 	r.refusals(in)
 	r.restarts(in)
+	r.numbers(in)
 	r.roles(in)
 	r.queue(in)
 	r.spans(in)

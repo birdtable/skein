@@ -47,6 +47,17 @@ proven 3, waiting for E2E 1 (1 min), failed E2E 1
 
 - 02:10 builder-2, resume: config 3f2a9c1 → 9c1d044 (context (restart, resume))
 
+## The night in numbers
+
+| agent | restarts | limits hit | failed turns | runtime |
+|---|---|---|---|---|
+| hub | unread | unread | unread | unread |
+| shop-lead | unread | unread | unread | unread |
+| builder-2 | unread | unread | unread | unread |
+| builder-3 | unread | unread | unread | unread |
+| e2e | unread | unread | unread | unread |
+| fleet | unread | unread | unread | unread |
+
 ## Tokens and RAM per role
 
 | role | agents | input | output | cache read | cache write | RAM peak |
