@@ -360,3 +360,44 @@ func TestTheNoticeRowsOperatorIsTheRoutesOperator(t *testing.T) {
 		t.Fatalf("spec.NoticeToOperator %q, formation.ToOperator %q", spec.NoticeToOperator, formation.ToOperator)
 	}
 }
+
+// A notice to the operator that failed stays failing after its ask closes,
+// tried no more, until another notice to the operator is delivered.
+//
+// What it costs when this fails: the channel is down, the ask that found
+// it is answered elsewhere, and status and the view say all is well.
+func TestAClosedAskKeepsItsFailedNoticeToTheOperatorUntilOneGoesThrough(t *testing.T) {
+	t.Parallel()
+	f := newFleet()
+	n := &formation.Notify{Routes: []formation.NotifyRoute{toOperator("", formation.NoticeAsk)}}
+	f.fail = true
+	f.round(t, n, noon(), waiting())
+	f.round(t, n, noon().Add(time.Minute))
+	open, err := f.store.OpenNotices(context.Background(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, failing := spec.FailingOf(open)
+	if !failing || got.Count != 1 || !got.Since.Equal(noon()) || !got.Next.IsZero() {
+		t.Fatalf("after the ask closed: %+v %v %+v", got, failing, open)
+	}
+	f.fail = false
+	f.round(t, n, noon().Add(2*time.Minute))
+	if len(f.sends) != 0 {
+		t.Fatalf("a closed ask's notice was sent again: %+v", f.sends)
+	}
+	other := Ask{Key: "builder-3|waiting|12:03", Agent: "builder-3", Kind: formation.NoticeAsk, Text: "builder-3 is waiting on a person"}
+	f.round(t, n, noon().Add(3*time.Minute), other)
+	open, err = f.store.OpenNotices(context.Background(), "acme")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, failing := spec.FailingOf(open); failing || len(f.sends) != 1 {
+		t.Errorf("after one went through: %v %+v %+v", failing, f.sends, open)
+	}
+	for _, r := range f.store.All() {
+		if r.Ask == waiting().Key && r.State != spec.NoticeClosed {
+			t.Errorf("the parked row stays open after a delivery: %+v", r)
+		}
+	}
+}

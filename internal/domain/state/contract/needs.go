@@ -26,6 +26,9 @@ const (
 	// NeedStandDown is a stand-down refused for unsaved work: the
 	// person saves it or says to drop it.
 	NeedStandDown Need = "refused stand-down"
+	// NeedNotices is the project's notices to the operator not getting
+	// through: no agent's, and the person fixes the channel.
+	NeedNotices Need = "notices"
 )
 
 // PermissionWaits are waitingFor's values that ask for an approval

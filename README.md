@@ -390,8 +390,9 @@ show` and each agent's brief say `notices to a person: none, by skein.toml`.
 
 A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
 the first failure until one is delivered again: how many, since when, the last try and what it
-said, and when skein tries again. Where the Engine does not answer, they say whether notices
-reach you is unread.
+said, and when skein tries again. A notice whose ask has closed is not tried again, but it still
+counts until one is delivered. The view shows it in Needs you as `Notices to you are not getting
+through`. Where the Engine does not answer, they say whether notices reach you is unread.
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's
