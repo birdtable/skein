@@ -29,7 +29,7 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 
 // fullAutoMostWaiting is the most lines fullAutoWaiting may hold: it only falls, as each part's
 // change lands and its waiting call goes.
-const fullAutoMostWaiting = 7
+const fullAutoMostWaiting = 4
 
 // waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
 // fullAutoWaiting, word for word, so a part is never skipped silently.
@@ -39,7 +39,7 @@ func waitingOn(t *testing.T, part, row string) {
 }
 
 // A fleet in a full-auto state, through the real binary and the fakes alone: nothing reaches a
-// person. A question from every rung of the chain is refused and sent up it; the folder a start
+// person. A question from every rung of the chain is refused, sent up it or, at the top, recorded; the folder a start
 // makes is trusted before the session opens, so no dialog stands in front of the brief; a
 // stalled agent, a queued note and a notice end without a person; and over weeks, a stalled
 // heavy job, a spent budget, a filling context and the store's growth each end without one too,
@@ -84,7 +84,8 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 }
 
 // fullAutoQuestions: in a state marked unattended whose ask list is empty, a question from a
-// builder, its lead and the hub at the top is refused, each told to send it up the chain.
+// builder and its lead is refused, each told to send it up the chain, and the hub's, at the
+// top with no lead to send it to, is recorded: refused, told it was recorded, and it goes on.
 func fullAutoQuestions(t *testing.T) {
 	t.Parallel()
 	engine := map[string]string{}
@@ -117,14 +118,17 @@ func fullAutoQuestions(t *testing.T) {
 		env := map[string]string{"XDG_STATE_HOME": state, "XDG_DATA_HOME": isolate.TempDir(t), "XDG_CONFIG_HOME": engine["XDG_CONFIG_HOME"],
 			"XDG_RUNTIME_DIR": engine["XDG_RUNTIME_DIR"], "SKEIN_PROJECT": "acme", "SKEIN_AGENT": agent}
 		r := clitest.RunStdin(t, isolate.TempDir(t), env, ask, "hook", "claude", "PreToolUse", "ask")
-		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, brief.Unattended) {
-			t.Errorf("%s's question: exit %d, want it refused and sent up the chain:\nstdout %q\nstderr %q", agent, r.Code, r.Stdout, r.Stderr)
+		says, want := brief.Unattended, "refused and sent up the chain"
+		if agent == "hub" {
+			says, want = brief.Recorded, "refused and recorded, so it goes on"
+		}
+		if r.Code != 0 || !strings.Contains(r.Stdout, `"permissionDecision":"deny"`) || !strings.Contains(r.Stdout, says) {
+			t.Errorf("%s's question: exit %d, want it %s:\nstdout %q\nstderr %q", agent, r.Code, want, r.Stdout, r.Stderr)
 		}
 		if strings.Contains(r.Stdout, "could not be read") {
 			t.Errorf("%s's question was refused on an unread phase, not on the unattended state: %q", agent, r.Stdout)
 		}
 	}
-	waitingOn(t, "questions", "the top rung deciding its own question, as the hub has no lead to send it to")
 }
 
 // fullAutoDialogs: a start marks the folder it made trusted in Claude's own file before the
