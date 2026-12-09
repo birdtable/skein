@@ -145,13 +145,18 @@ func TestAPanicIsA500InTheViewsLog(t *testing.T) {
 }
 
 // At the limit, one more request is a 503 at once with Retry-After, not a
-// queue: chi's Throttle with no backlog, whose body is its own text; an answer
+// queue: chi's Throttle with no backlog, whose body is its own text, while the
+// page and its files still load; an answer
 // past its time limit is a 503 in the contract's shape, and the handler's
 // context has ended; the event stream has its own limit and no time limit.
 func TestTheViewHoldsItsLimits(t *testing.T) {
 	release := make(chan struct{})
 	var started sync.WaitGroup
 	slow := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !strings.HasPrefix(r.URL.Path, "/api/") {
+			_, _ = w.Write([]byte("page"))
+			return
+		}
 		started.Done()
 		select {
 		case <-release:
@@ -177,6 +182,21 @@ func TestTheViewHoldsItsLimits(t *testing.T) {
 	}
 	if rec.Header().Get("Retry-After") != "1" {
 		t.Error("no Retry-After")
+	}
+	// The page and its files are not held back by it: they read nothing, and a refused
+	// document is a page with nothing in it (#4706). An unknown route under /api/ is
+	// still an answer.
+	for _, path := range []string{"/", "/p/acme/", "/_astro/page.js"} {
+		rec = httptest.NewRecorder()
+		h.ServeHTTP(rec, local(httptest.NewRequestWithContext(t.Context(), http.MethodGet, path, nil)))
+		if rec.Code != http.StatusOK || rec.Body.String() != "page" {
+			t.Errorf("%s at the answers' limit answered %d %q", path, rec.Code, rec.Body.String())
+		}
+	}
+	rec = httptest.NewRecorder()
+	h.ServeHTTP(rec, local(httptest.NewRequestWithContext(t.Context(), http.MethodGet, api.Prefix+"/nothing", nil)))
+	if rec.Code != http.StatusServiceUnavailable {
+		t.Errorf("an unknown answer at the limit answered %d", rec.Code)
 	}
 	// A stream is not held back by the answers' limit.
 	ctx, cancel := context.WithCancel(context.Background())
