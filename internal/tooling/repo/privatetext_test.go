@@ -10,26 +10,6 @@ import (
 	"testing"
 )
 
-// privateText are the shapes of text the shipped tree must not carry: a
-// tracker id, a link to a pull request below the public history, a design-log
-// id, and an attribution or quote from the people who ran the project. A hit
-// is reported as its file and line, never its text.
-var privateText = []struct {
-	what string
-	re   *regexp.Regexp
-}{
-	{"a private id of four digits or more", regexp.MustCompile(`#\d{4,}`)},
-	{"a design-log id", regexp.MustCompile(`\bD(12|13|15|19|20|22|28|30)\b|[Dd]ecision \d+`)},
-	{"a seat or role as the actor of a dated decision", regexp.MustCompile(`(?i)\b(operator|hub|e2e|steward|designer|gragas)\b[^\n]{0,12}\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b`)},
-	{"a quote from the operator", regexp.MustCompile(`(?i)\boperator\b[^\n]{0,30}[:,]\s*["“']`)},
-}
-
-// A link to skein's own pull request or issue resolves publicly only for the
-// pull requests made after the history went public.
-var privateLink = regexp.MustCompile(`birdtable/skein/(?:pull|issues)/(\d+)`)
-
-const firstPublicPull = 403
-
 // shippedText is whether the file is one the tree ships as text: a markdown
 // file, a workflow or a yaml file, outside any testdata folder.
 func shippedText(p string) bool {
@@ -44,6 +24,27 @@ func shippedText(p string) bool {
 }
 
 func TestNoPrivateTextInTheShippedTree(t *testing.T) {
+	t.Parallel()
+	// privateText are the shapes of text the shipped tree must not carry: a
+	// tracker id, a link to a pull request below the public history, a design-log
+	// id, and an attribution or quote from the people who ran the project. A hit
+	// is reported as its file and line, never its text.
+	privateText := []struct {
+		what string
+		re   *regexp.Regexp
+	}{
+		{"a private id of four digits or more", regexp.MustCompile(`#\d{4,}`)},
+		{"a design-log id", regexp.MustCompile(`\bD(12|13|15|19|20|22|28|30)\b|[Dd]ecision \d+`)},
+		{"a seat or role as the actor of a dated decision", regexp.MustCompile(`(?i)\b(operator|hub|e2e|steward|designer|gragas)\b[^\n]{0,12}\b\d{1,2} (Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)\b`)},
+		{"a quote from the operator", regexp.MustCompile(`(?i)\boperator\b[^\n]{0,30}[:,]\s*["“']`)},
+	}
+
+	// A link to skein's own pull request or issue resolves publicly only for the
+	// pull requests made after the history went public.
+	privateLink := regexp.MustCompile(`birdtable/skein/(?:pull|issues)/(\d+)`)
+
+	const firstPublicPull = 403
+
 	tree := repoTree(t)
 	var hits []string
 	for _, p := range filesIn(t, shippedText) {
