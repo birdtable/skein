@@ -12,6 +12,7 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 var t0 = time.Date(2026, 10, 21, 2, 0, 0, 0, time.UTC)
@@ -427,5 +428,44 @@ func TestAHostFaultIsToldToTheOperatorOnce(t *testing.T) {
 	_, _ = Round(context.Background(), "acme", nil, d) // it clears
 	if _, err := Round(context.Background(), "acme", f, d); err != nil || len(fake.Sent) != 2 {
 		t.Errorf("a fault that came back: %v, %d pushed", err, len(fake.Sent))
+	}
+}
+
+// An agent the restart bound holds is told to its lead once over any number
+// of rounds, and no person is pushed; a hold after another start is a new
+// one, told again.
+//
+// What it costs when this fails: a lead never learns its agent is held, or
+// is woken by the same hold every round.
+func TestARestartHoldIsToldToTheLeadOnce(t *testing.T) {
+	t.Parallel()
+	fake := &nfake.Fake{}
+	var posted []spec.InboxNote
+	d := Deps{Notices: rows(), Notify: pushAsks(), Dirs: paths.Dirs{State: isolate.TempDir(t)}, Now: func() time.Time { return t0 }, Notifier: fake,
+		Post: func(_ paths.Dirs, _, to string, n spec.InboxNote) error {
+			if to != "shop-lead" {
+				t.Errorf("posted to %s", to)
+			}
+			posted = append(posted, n)
+			return nil
+		}}
+	why := "held: it went down by itself after each of its last 5 starts in 2h0m0s, the last at 01:07Z; skein start starts it"
+	for i := range 4 {
+		last := t0.Add(-time.Hour)
+		if i == 3 {
+			last = t0.Add(-time.Minute)
+		}
+		if _, err := Round(context.Background(), "acme", []Finding{HoldFinding("builder-2", "shop-lead", why, &last)}, d); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if len(posted) != 2 || !strings.Contains(posted[0].Text, "skein start starts it") || len(fake.Sent) != 0 {
+		t.Errorf("%d posted, %d pushed: %+v %+v", len(posted), len(fake.Sent), posted, fake.Sent)
+	}
+	if got := RestartFinding("hub", "operator", "x", t0); got.Lead != "" || !got.Operator {
+		t.Errorf("the operator is told as a lead, or not told: %+v", got)
+	}
+	if got := HoldFinding("builder-2", "shop-lead", "x", nil); got.Kind != Outside {
+		t.Errorf("a hold with no last start is the outside hold, and: %+v", got)
 	}
 }

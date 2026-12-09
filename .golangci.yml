@@ -1502,9 +1502,6 @@ linters:
       - path: ^internal/adapters/proc/args\.go$
         linters: [forbidigo]
         text: "use of `runtime\\.GOOS`"
-      - path: ^internal/adapters/launcher/tmux/probe\.go$
-        linters: [forbidigo]
-        text: "use of `runtime\\.GOOS`"
       - path: ^internal/adapters/machine/hostfault_test\.go$
         linters: [forbidigo]
         text: "use of `os\\.Getuid`"
