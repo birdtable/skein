@@ -48,7 +48,8 @@ func (r Rows) call(d paths.Dirs, project string, fn func(ctx context.Context, in
 
 // Post is Store's: n held in the table, then the wake file written.
 func (r Rows) Post(d paths.Dirs, project, agent string, n Note) error {
-	held := spec.HeldNote{Project: project, Machine: r.Machine(), Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold}
+	held := spec.HeldNote{Project: project, Machine: r.Machine(), Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold,
+		Decides: n.Decides, Opinion: n.Opinion}
 	if err := r.call(d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
 		return err
 	}

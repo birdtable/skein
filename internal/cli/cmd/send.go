@@ -44,8 +44,8 @@ type ReleaseOptions struct {
 // (default: the first one its text names), Withdraw the id of a held note
 // to take back and List asks which notes of the sender's are held.
 type SendOptions struct {
-	File, Name, Text, BodyFile, Ticket, Withdraw string
-	List                                         bool
+	File, Name, Text, BodyFile, Ticket, Withdraw, Decides, Opinion string
+	List                                                           bool
 }
 
 // Release delivers the notes held for one agent: through its hook when it
@@ -101,7 +101,7 @@ func Send(o SendOptions) int {
 	}
 	from := caller()
 	ticket, bad := noteTicket(o.Ticket, text)
-	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket}
+	n := inbox.Note{ID: "send-" + hex4() + hex4(), At: fleetNow().UTC(), From: from, Text: text, Ticket: ticket, Decides: o.Decides, Opinion: o.Opinion}
 	if bad {
 		return ending.As(ending.Usage, ui.Die("%q is not a ticket: give its url, https://github.com/<owner>/<repo>/issues/<number>, or owner/repo#<number>", o.Ticket))
 	}

@@ -1,6 +1,7 @@
 package notice
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -54,18 +55,22 @@ func TestUnattendedADialogAndAStallReachTheLeadAndNoPerson(t *testing.T) {
 	if len(f.sends) != 3 { // the dialog and the stall as messages, and the dialog's first step
 		t.Errorf("sends: %+v", f.sends)
 	}
-	held := 0
+	decide := dialog().Text + " " + DecideLine("builder-2", dialog().Key)
+	if !slices.ContainsFunc(f.sends, func(s sent) bool { return s.text == decide }) {
+		t.Errorf("the lead's message of the dialog does not say how to decide it, %q: %+v", decide, f.sends)
+	}
+	cut := 0
 	for _, r := range f.store.All() {
 		if r.To != formation.ToOperator {
 			continue
 		}
-		held++
-		if r.State != spec.NoticeHeld || r.Err != spec.NoticeUnattended {
-			t.Errorf("the operator's row is not held as unattended: %+v", r)
+		cut++
+		if r.State != spec.NoticeCut {
+			t.Errorf("the operator's row is not cut: %+v", r)
 		}
 	}
-	if held != 2 {
-		t.Errorf("the operator's rows: %d, want the dialog's step 2 and the stall's step 1", held)
+	if cut != 2 {
+		t.Errorf("the operator's rows: %d, want the dialog's step 2 and the stall's step 1", cut)
 	}
 	res := f.round(t, n, noon().Add(2*time.Hour)) // both answered
 	if res.Closed != len(f.store.All()) {

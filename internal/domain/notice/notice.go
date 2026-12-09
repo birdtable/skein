@@ -23,6 +23,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/governance/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -57,7 +58,7 @@ type Sender func(ctx context.Context, rows []spec.Notice, text string) error
 //
 // Unattended is a phase nobody watches, and Tell the notice kinds its
 // [states.<name>] tell still sends a person then: a row to the operator of
-// any other kind is held with spec.NoticeUnattended as its reason. A
+// any other kind is cut (spec.NoticeCut), and held again once attended. A
 // message to an agent, a lead among them, is never held so.
 type Round struct {
 	Project    string
@@ -122,7 +123,8 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 
 // messages adds a's rows at step 0 that rows lacks: one per agent it is
 // posted to, through its inbox, and its record. Quiet and digest are a
-// person's, so they are due at once.
+// person's, so they are due at once. An ask while unattended tells them
+// how to decide it (DecideLine).
 func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	have := map[noticeKey]bool{}
 	for _, n := range rows {
@@ -138,9 +140,13 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 	}
 	var added []spec.Notice
 	var errs []error
+	text := a.Text
+	if r.Unattended && a.Kind == formation.NoticeAsk {
+		text += " " + DecideLine(a.Agent, a.Key)
+	}
 	for _, t := range tos {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: 0, Channel: t.channel, Kind: a.Kind, To: t.who,
-			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
+			Agent: a.Agent, Text: text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
 		if have[keyOf(n)] {
 			continue
 		}
@@ -151,6 +157,14 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 		added = append(added, n)
 	}
 	return added, errs
+}
+
+// DecideLine is what an agent told of agent's ask, key, while nobody
+// watches is to answer it with: the answer goes to agent as a note and is
+// kept as the ask's decision.
+func DecideLine(agent, key string) string {
+	return fmt.Sprintf("No person is asked: decide it with %s %s %s \"<answer>\" --decides %q --apply (add --opinion <agent> if one gave it).",
+		names.Tool, names.Send, agent, key)
 }
 
 // routes are the routes that carry kind, in the roster's order: its steps.
@@ -317,10 +331,17 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 		at[keyOf(n)] = i
 	}
 	for i, n := range rows {
-		if !r.cut(n) || n.Err == spec.NoticeUnattended {
+		state := n.State
+		switch {
+		case r.cut(n):
+			state = spec.NoticeCut
+		case n.State == spec.NoticeCut:
+			state = spec.NoticeHeld
+		}
+		if state == n.State {
 			continue
 		}
-		n.Err = spec.NoticeUnattended
+		n.State = state
 		if err := r.Store.PutNotice(ctx, n); err != nil {
 			errs = append(errs, err)
 			continue
@@ -363,7 +384,7 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	var out [][]spec.Notice
 	for _, n := range rows {
 		switch {
-		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now) || r.cut(n):
+		case n.State != spec.NoticeHeld && n.State != spec.NoticeFailed || n.Due.After(r.Now):
 		case n.Kind == formation.NoticeInfo && n.Step > 0:
 			g := group{n.To, n.Channel}
 			digests[g] = append(digests[g], n)
@@ -379,12 +400,12 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 	return out
 }
 
-// cut is whether n, held or failed, waits while the phase is unattended: a
-// step to the operator, the one person a route names, of a kind the
-// state's tell does not list. A step to a lead or an agent, and a message
-// at step 0, always go.
+// cut is whether n, held, failed or cut, waits while the phase is
+// unattended: a step to the operator, the one person a route names, of a
+// kind the state's tell does not list. A step to a lead or an agent, and a
+// message at step 0, always go.
 func (r Round) cut(n spec.Notice) bool {
-	held := n.State == spec.NoticeHeld || n.State == spec.NoticeFailed
+	held := n.State == spec.NoticeHeld || n.State == spec.NoticeFailed || n.State == spec.NoticeCut
 	return held && r.Unattended && n.Step > 0 && n.To == formation.ToOperator && !slices.Contains(r.Tell, n.Kind)
 }
 

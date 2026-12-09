@@ -5,7 +5,9 @@ package store
 import (
 	"cmp"
 	"context"
+	"crypto/sha256"
 	"database/sql"
+	"encoding/hex"
 	"errors"
 	"fmt"
 	"strings"
@@ -72,6 +74,47 @@ func (w *Writer) PutDecision(ctx context.Context, d spec.Decision) error {
 		return chainWrite(ctx, tx, d.Project, spec.LedgerEntry{Machine: d.Machine, At: cmp.Or(d.Decided, d.Asked),
 			Action: spec.LedgerDecision, Reason: d.Outcome + " " + d.ID, Agent: d.Agent})
 	})
+}
+
+// AnswerID is the id of the decisions row that answers ask: one per ask,
+// so the first answer decides it and a second changes nothing.
+func AnswerID(ask string) string { return "answer:" + ask }
+
+// putAnswer keeps n, a note that answers the ask n.Decides, as that
+// question's decision, in the transaction that holds the note: kind answer,
+// by its sender, asked when the ask's first notice was made (else as the
+// note was sent), decided as it was sent, the text by its digest and the
+// agent whose opinion it took. Its line on the chain is about the asker,
+// the agent the note goes to.
+func putAnswer(ctx context.Context, tx *sql.Tx, n spec.HeldNote) error {
+	id := AnswerID(n.Decides)
+	var put int
+	if err := tx.QueryRowContext(ctx, `SELECT count(*) FROM decisions WHERE id = ?`, id).Scan(&put); err != nil || put > 0 {
+		return err
+	}
+	var asked sql.NullTime
+	if err := tx.QueryRowContext(ctx, `SELECT min(created_at) FROM notices WHERE project = ? AND ask = ?`,
+		n.Project, n.Decides).Scan(&asked); err != nil {
+		return fmt.Errorf("when %s was asked: %w", n.Decides, err)
+	}
+	at := n.At.UTC()
+	if asked.Valid {
+		at = asked.Time.UTC()
+	}
+	source, err := hookSource(ctx, tx, spec.Decision{Machine: n.Machine, Asked: at})
+	if err != nil {
+		return fmt.Errorf("the source of the answer to %s: %w", n.Decides, err)
+	}
+	sum := sha256.Sum256([]byte(n.Text))
+	if _, err := tx.ExecContext(ctx, `INSERT INTO decisions
+		(id, kind, "by", outcome, asked_at, decided_at, source_id, digest, opinion)
+		VALUES (?, 'answer', ?, 'answered', ?, ?, ?, ?, ?)
+		ON CONFLICT (id) DO NOTHING`,
+		id, n.From, at, n.At.UTC(), source, hex.EncodeToString(sum[:]), null(n.Opinion)); err != nil {
+		return fmt.Errorf("put the answer to %s: %w", n.Decides, refusedRow(err))
+	}
+	return chainWrite(ctx, tx, n.Project, spec.LedgerEntry{Machine: n.Machine, At: n.At,
+		Action: spec.LedgerDecision, Reason: spec.DecisionAnswered + " " + n.Decides, Agent: n.Agent, By: n.From})
 }
 
 // DenyDecision turns the allow in d's row into a deny: the answer was ready

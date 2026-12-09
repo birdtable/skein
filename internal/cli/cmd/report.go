@@ -57,7 +57,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
-		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project)}
+		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(d, f.Project), Disk: diskLines(d, f.Project), Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
 	r := morning.Build(in)
 	r.Unread = append(g.unread, r.Unread...)
 	if o.JSON {

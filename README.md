@@ -383,10 +383,17 @@ database. The two files an older skein kept them in, `notified.json` and `notify
 the project's state folder, are read no more, and `skein prune` removes them.
 
 In a state nobody watches (`unattended = true` in its `[states.<name>]`), a notice goes to its
-lead as ever, and a step to the operator is held instead of sent: its row stays, counted as its
-step, with the reason `unattended`, and goes if its ask is still open once the state is attended
-again. `tell` names the kinds a person is still sent then; it is empty by default, and `check`
-refuses a kind that is not info, ask or approval and a `tell` on a state that is not unattended.
+lead as ever, and a step to the operator is cut instead of sent: its row stays, in the state
+`cut`, counted as its step, and goes if its ask is still open once the state is attended again.
+`tell` names the kinds a person is still sent then; it is empty by default, and `check` refuses a
+kind that is not info, ask or approval and a `tell` on a state that is not unattended.
+
+A question that reaches the lead then says how to decide it: `skein send <asker> "<answer>"
+--decides <ask> --apply`, with `--opinion <agent>` when another agent's view decided it. The
+answer goes to the asker as any note does, and the fleet's database keeps it as the question's
+decision, with who answered, when it was asked and decided, the answer's digest and whose opinion
+it took, and a line in the ledger. `skein report` puts what was decided first, then the questions
+still cut with no answer, each with the `--decides` key that answers it.
 
 ```
 # skein.toml

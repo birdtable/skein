@@ -51,6 +51,11 @@ type Note struct {
 	// notes behind it, so they keep their order. The value
 	// reads a focus typed with no length of its own; any value holds.
 	Hold string `json:"hold,omitempty"`
+	// Decides is the ask an answer decides, its notice's key, and Opinion
+	// the agent whose opinion it took: skein-engine keeps the answer as the
+	// question's decision as it holds the note (skein send --decides).
+	Decides string `json:"decides,omitempty"`
+	Opinion string `json:"opinion,omitempty"`
 	// Redelivered is set by Held, never written: a note an earlier delivery
 	// handed out (Handed) and never confirmed (TakeTo), so the agent may
 	// have read it already.
