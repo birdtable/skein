@@ -74,7 +74,7 @@ script it names must exist, and every asset it lists must be one the release bui
      naming both.
    - **Browser tiers:** the Mac runs the parity stamp, the smoke set and the journeys, which the
      full parity, the longest step, starts first and alone as soon as the tree exists, at `RELEASE_PARITY_WORKERS` (4 unless set), and the release
-     says its time; release-mac then leaves it out (#3842). On the release drain that carries
+     says its time; release-mac then leaves it out. On the release drain that carries
      the entry, `task release` runs it there, beside the Linux proof. A pass is noted for that
      tree under git's common dir (`skein-parity/<tree>`), and `task release` on main in the same
      clone does not run it again. The note is a convenience of that clone, not a proof line:
@@ -109,7 +109,7 @@ script it names must exist, and every asset it lists must be one the release bui
      build and once for rebuild, on hosted runners of their own;
    - **build:** first `task release-page` builds the view's page with Node 24. GoReleaser then builds `skein`,
      joins the engine job's four `skein-engine`s, and makes the archives,
-     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (B-719;
+     the Linux packages and `checksums.txt`, handing the page to every build through go build's `-overlay` (
      v0.2.3's archives carried no page), and publishes nothing. Its before hook, `task run
      IDS=licences`, stops on a module whose licence is off the list. `hatch release check`
      holds each archive and package to `checksums.txt`, and `task release-carries` holds each to

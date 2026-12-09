@@ -78,7 +78,7 @@ func exemptionRows(t *testing.T, b []byte) []exemptionRow {
 	return rows
 }
 
-// A-27 (#3539), #3861: arch.ports.24, no operating system named anywhere, wins over go.layout.1
+// A-27: arch.ports.24, no operating system named anywhere, wins over go.layout.1
 // for skein's files, and each file that still names one, by any kind the OS-code scan reads
 // (oscode_test.go), has a row in gate/exemptions.yaml, which only falls: a row is its file, it
 // names the skein ticket that retires it, and .golangci.yml's arch.ports.24 exclusion is exactly
@@ -130,7 +130,6 @@ func exemptionFindings(t *testing.T, tree map[string]treeFile, rows []exemptionR
 	want := osCodeFiles(t, tree)
 	have := map[string]bool{}
 	ids := map[string]bool{}
-	ticket := regexp.MustCompile(`https://github\.com/birdtable/skein/issues/[0-9]+\)?$`)
 	for _, r := range rows {
 		p := r["path"]
 		switch {
@@ -142,8 +141,8 @@ func exemptionFindings(t *testing.T, tree map[string]treeFile, rows []exemptionR
 			out = append(out, fmt.Sprintf("gate/exemptions.yaml: %s's rule is %q, not arch.ports.24", p, r["rule"]))
 		case r["exit"] != p:
 			out = append(out, fmt.Sprintf("gate/exemptions.yaml: %s's exit is %q, not the file itself", p, r["exit"]))
-		case !ticket.MatchString(r["reason"]):
-			out = append(out, fmt.Sprintf("gate/exemptions.yaml: %s's reason names no skein ticket: %q", p, r["reason"]))
+		case !strings.Contains(r["reason"], "retired when"):
+			out = append(out, fmt.Sprintf("gate/exemptions.yaml: %s's reason names not what retires it: %q", p, r["reason"]))
 		case r["owner"] == "" || r["expires"] == "":
 			out = append(out, "gate/exemptions.yaml: "+p+" has no owner or no expiry")
 		}

@@ -8,16 +8,16 @@ pushed. Claude Code is the only runtime today.
 **The CLI starts and stops a roster through tmux or Superset.** `plan`, `up` (and `--watch`),
 `start`, `run`, `stop`, `park`, `send`, `release`, `setup`, `job` and `prune` are built, inside R4's guards; how
 to add to them is [docs/extending.md](./docs/extending.md). tmux and Superset run, one
-project can mix them (`launcher` in a kind's or an agent's file, G-240), `claude --bg` is a stub that runs nothing (it says what it would
+project can mix them (`launcher` in a kind's or an agent's file), `claude --bg` is a stub that runs nothing (it says what it would
 run).
 
 ## Setup, build and test
 
 - Go 1.27 (`go.mod` pins the toolchain). No other install: `go build ./...`.
 - The owner's shared Go plumbing is public modules, one repo each: skein takes go-files' `write`,
-  go-run's `version` and go-proc, so a public `go install` fetches nothing private (#3448).
+  go-run's `version` and go-proc, so a public `go install` fetches nothing private.
 - Every `task <name>` here is `go tool -modfile=tools/task.mod task <name>`: go-task, pinned in
-  `tools/task.mod` and run from the clone, never installed (#3450). `task build` stamps the version.
+  `tools/task.mod` and run from the clone, never installed. `task build` stamps the version.
   A tier runs its members side by side, at most `SKEIN_GATES` at once (6 when unset, go-task's
   `--concurrency`), past the first red, and `gate summary` then lists the red
   ones, cheapest first, and what skipped and why. A member's own task ends 0, so its tier runs on;
@@ -30,17 +30,17 @@ run).
     the secrets scan, R7's words in the messages no origin ref holds yet and the merges' subjects alone (`tier-drain`), since the drain's proof is its own check, and with main
     in the same push it is full. Any other branch push runs static checks that take seconds and
     never a test: whether the clone is armed (`hatch hook armed`), R7's
-    words in each pushed commit's message (`hatch names`, #3571), no merge no origin ref holds
+    words in each pushed commit's message (`hatch names`), no merge no origin ref holds
     whose subject names an agent's `skein/` branch (`merge-subjects`: make it again with
     `git merge --no-ff -m "merge main"`), no `docs/register` row still
-    holding the `PR_LINK` placeholder (G-620), the change file a moved parity golden or a raised
+    holding the `PR_LINK` placeholder, the change file a moved parity golden or a raised
     limit owes, no test file making more bare temp folders than its row in `gate/tempdirs.txt`
     (`gate tempdirs`: a new test takes `isolate.TempDir(t)`, the folder with its links followed,
     docs/testing.md), no Go file built on some systems and not on others without its row in
     `gate/exemptions.yaml` (`gate osfiles`: `go list` for darwin, linux, freebsd and windows, cgo off, no
     compile and no test), secrets, gofmt and golangci-lint's new lines on the changed packages
-    (gragas's preset, for linux and darwin, a finding is red; `task lint-counts`
-    counts every line, A-27), with no `skein job` slot, and
+    (the shared lint preset, for linux and darwin, a finding is red; `task lint-counts`
+    counts every line), with no `skein job` slot, and
     actionlint over the workflows (`task actionlint`). Such a push reads its change against the
     nearest of origin/main and the origin drain branches, so a branch stacked on a drain checks its
     own commits and not the drain's, and golangci-lint keeps the account's one cache, so a fresh
@@ -51,17 +51,17 @@ run).
     and adds the members marked full (`go mod verify` among them), each of
     them in `task verify` too: `go test` of the packages the push reaches under a 60 s timeout, no
     race, the acceptance suite, arch.ports.24's OS-code scan (`os-code`), the help screen's test
-    three times in one process (`task repeat`, B-621), each `tools/*.mod` tidy (`task tool-mods`, A-23), the build
+    three times in one process (`task repeat`), each `tools/*.mod` tidy (`task tool-mods`), the build
     and vet for every system skein ships or keeps building (`task vet-cross`), the tests over every
     tracked file (R7, the layers, the register's rows), the golden files, govulncheck, the page's
     unit tests, type check, layers and format, the build, and the page's DOM tests (`task
     page-tests`: the page in one headless Chromium, reading a made-up machine and held to the
     design's checker as DOM assertions, no photographs). The packages are `task select`'s: what gta
     says the change reaches, read from the branch's fork point from main, so a merge of main adds
-    none of main's, and the tests that name a changed file that is not Go (#3824). A Go build input
+    none of main's, and the tests that name a changed file that is not Go. A Go build input
     (`go.mod`, `tools/`) reaches every package, and so do the gate's own files (`Taskfile.yml`,
     `gate/`, `hooks/`) and the release's and the secrets scan's config. That push takes the
-    machine's `check` slot, unless E2E proved its tree (`skein proven <tree>`), when every
+    machine's `check` slot, unless a proof has covered its tree (`skein proven <tree>`), when every
     member skips. `task check` is the full push by hand, in the slot.
   - `task verify`, required before a merge: check's members, the race detector, the
     linked-TMPDIR run and the parity stamp, and, where the change reaches the page, the smoke set
@@ -70,8 +70,8 @@ run).
     glyph edges, and a repo test fails when either set moves without the other) and the Chromium journeys. It also holds the hook's p99 under 300 ms
     (`task hook-p99`, not measured where the load is above the CPUs), and `task hook-gate`: no C code in `cmd/skein`, its size and its best start. It runs every
     member whatever goes red, and takes the check and heavy-test slots once, for the whole run, so
-    no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`; #3603). A change
-    reaches the page (#174) when it touches `site/**`, `e2e/**`, `internal/view/**`,
+    no member inside takes one again (`SKEIN_CHECK_HELD`, `SKEIN_HEAVY_HELD`). A change
+    reaches the page when it touches `site/**`, `e2e/**`, `internal/view/**`,
     `docs/images/**`, the command tree that builds the view's server (`internal/cli/cmd/view*`,
     `internal/surfaces/cli/root/**`, `cmd/skein/**`), a package the view imports (`go list -deps
     ./internal/view/...`) or a path this list does not name; docs, skills and Go the view does not
@@ -81,33 +81,31 @@ run).
     fuzz target for 10 seconds, gitleaks over the whole history, the release archive built as a
     snapshot and run in a home of its own, the full parity and the licences (Releases, below).
   - `task parity`, the full parity in Chromium and WebKit: when the design's reference, its
-    checker, `palette.css` or the parity's sizes and themes (`e2e/parity/matrix.json`, #3566)
+    checker, `palette.css` or the parity's sizes and themes (`e2e/parity/matrix.json`)
     change, and before a release (`task release-mac` runs it). A pass writes
     `site/test/reference/parity.stamp`, to commit; `task verify` fails while the reference, the
     checker, the palette or the matrix differs from it. **Parity has 0 differences
     before merge** of any design change. `task parity-quick` (two sizes, light) is for
     iterating, never enough to merge.
-  - Every browser run takes 4 workers, a fixed width (`e2e/lib/workers.mjs`, #3450), `SKEIN_WORKERS` to set it, and prints the count with the load and memory it read
-    (B-562). Where skein is installed and machine.toml declares the jobs, `task check`, the full
+  - Every browser run takes 4 workers, a fixed width (`e2e/lib/workers.mjs`), `SKEIN_WORKERS` to set it, and prints the count with the load and memory it read. Where skein is installed and machine.toml declares the jobs, `task check`, the full
     push, `task verify` and `task release-mac` take the `check` slot (`slots = 2`), and verify,
     release-mac, parity, smoke and the journeys take `heavy-test`, each through `skein job` and
-    once; elsewhere they simply run (B-487). The Go tools,
+    once; elsewhere they simply run. The Go tools,
     go-task, golangci-lint, govulncheck, gitleaks, actionlint and hatch, are pinned each in its own `tools/<tool>.mod` and
-    `.sum` and run as `go tool -modfile=tools/<tool>.mod <tool>` (A-23, #3537); the tiers build
-    the pinned gitleaks, stamped, into the clone's `.tools/bin` and touch nothing outside it
-    (B-644), copy hatch, gotestsum and golangci-lint there from the build cache, which other
-    checkouts' builds write, and run those copies (#3816), and `task secrets-history` runs it by `hatch secrets` over HEAD's history and the
-    tracked files (A-24), and GoReleaser is fetched there by hatch and checked by the sha256
+    `.sum` and run as `go tool -modfile=tools/<tool>.mod <tool>`; the tiers build
+    the pinned gitleaks, stamped, into the clone's `.tools/bin` and touch nothing outside it, copy hatch, gotestsum and golangci-lint there from the build cache, which other
+    checkouts' builds write, and run those copies, and `task secrets-history` runs it by `hatch secrets` over HEAD's history and the
+    tracked files, and GoReleaser is fetched there by hatch and checked by the sha256
     `tools.yaml` holds (`task goreleaser-bin`).
 - `go test` runs under 4m (test, race) and 5m (accept). A loaded machine sets `SKEIN_TEST_TIMEOUT` and
-  `SKEIN_ACCEPT_TIMEOUT` in its environment, never in a commit; the test members and the pre-push hook take them (G-460).
+  `SKEIN_ACCEPT_TIMEOUT` in its environment, never in a commit; the test members and the pre-push hook take them.
 - The long runs by hand: the WebKit journeys (`task e2e`), a
   shuffled suite (`task shuffle`) and a flake hunt (`task flake-hunt`), each with when to run
   it and who does, are in docs/releasing.md, "Long-run checks, by hand".
 - `task fuzz` runs every fuzz target for 10 seconds, `task fuzz-long` for a minute each.
   Every parser of something skein did not write has one: Claude's list, its records, its
   transcripts and its settings, cswap's files, `skein.toml` and `machine.toml`.
-- `task vet-cross` builds and vets for Linux, and for freebsd on amd64 and arm64 though no archive ships for it (#3441), and for windows on both (#3458), and `task check` runs it. No tier runs Docker (#3457).
+- `task vet-cross` builds and vets for Linux, and for freebsd on amd64 and arm64 though no archive ships for it, and for windows on both, and `task check` runs it. No tier runs Docker.
 - `task accept` runs the commands through the real binary (`internal/tooling/acceptance`,
   `internal/tooling/clitest`), with Claude's records in a temp folder: exit codes, what goes to
   which stream, and that a dry run writes nothing.
@@ -122,7 +120,7 @@ run).
   (`postgres.sql`, `duckdb.sql`, and `references.sql`, the query per relation that
   checks it where DuckDB holds no key), and `task goldens` runs it too. `goldens-check` compares them
   (`TestGolden`) and runs the generator's `-check`, which renders in memory, writes nothing and
-  fails naming a stale file and its first differing line (#1572).
+  fails naming a stale file and its first differing line.
   `postgres-expected.sql` and `schema/record`'s column files stay the separate check of the
   columns.
 - `task screens` draws the README's pictures again from what the commands print, and the
@@ -143,19 +141,19 @@ run).
   origin/main's hooks where git runs them. A start arms the repo's main clone, whose hooks its
   worktrees share, where it is not armed (`lifecycle.ArmStep`).
   `task armed` (`hatch hook armed`), a member of every push, fails in a clone that is not armed.
-  Each hook is one committed line that hands its tier to go-task under `hatch hook` (#3450): the task
+  Each hook is one committed line that hands its tier to go-task under `hatch hook`: the task
   gets an allowlisted environment and the names the line keeps, pre-push runs each pushed tree once,
-  in a throwaway worktree where it is not the clean HEAD (B-552), and a push that only deletes runs
+  in a throwaway worktree where it is not the clean HEAD, and a push that only deletes runs
   nothing. What it runs depends on the ref: the
   full members on a push to `main` or of a `v*` tag, the branch members on any other ref (the
   tiers, above). A branch push runs no test. arch.ports.24's OS-code scan over every Go
   file (`os-code`: a system's file name, a `//go:build` naming one, `runtime.GOOS`, a `/proc/`
-  path or sysctl needs its row in `gate/exemptions.yaml`, and the rows only fall, #3861) runs on
+  path or sysctl needs its row in `gate/exemptions.yaml`, and those rows only fall) run on
   the full push and in `task verify`.
-- The tests inherit nothing of the run that started them (B-481, B-656, #3449): every test package exits its `TestMain`
+- The tests inherit nothing of the run that started them: every test package exits its `TestMain`
   with go-testkit's `testkit.Main`, keeping make's switches by name (an environment of only what it lets through: no
   `SKEIN_` or `GIT_` variable of the agent or lander, and a HOME of its own), which `testkit.RequireMain` holds for every
-  package on every system, and a child is given `testkit.Clean(os.Environ())`, never `os.Environ()`, which a repo test refuses. Each case's runs of the binary have a HOME of the case's own, and two cases running side by side given one home folder (HOME, the XDG config and state folders, Claude's config home) fail, naming it, through `testkit.Claim` (#823).
+  package on every system, and a child is given `testkit.Clean(os.Environ())`, never `os.Environ()`, which a repo test refuses. Each case's runs of the binary have a HOME of the case's own, and two cases running side by side given one home folder (HOME, the XDG config and state folders, Claude's config home) fail, naming it, through `testkit.Claim`.
 - The tests never start, stop or type into a session, and never run `claude`, `tmux` or
   `superset`. A launcher test hands the launcher a Runner that records, or runs
   the fakes `SKEIN_TMUX` and `SKEIN_SUPERSET` name (skein's Go stand-ins, `internal/tooling/standin`). The
@@ -183,7 +181,7 @@ the change files, so vX.Y.Z's own batch takes them all and drops the candidates'
 published as a GitHub pre-release (docs/releasing.md). Every change to the program skein ships carries a
 change file in plain words under `.changes/unreleased` (`changie new`), or a line of reason in
 `.changes/none/<ticket>.md` where a person running skein would notice nothing; a test in
-`internal/tooling/repo` holds a branch to it (#3457). Without the version's CHANGELOG entry,
+`internal/tooling/repo` holds a branch to it. Without the version's CHANGELOG entry,
 the release batches the change files into `.changes/<version>.md`, merges `CHANGELOG.md` from
 `.changes` (a test holds the two equal) and stops: read it, commit, run it again. The batch rides
 the release's last drain as its final commit: on a `drain-*` branch the release batches and
@@ -200,7 +198,7 @@ proved the tree's Go tiers (go, race, accept, lint, fuzz), as
 `SKEIN_GO_PROVEN=<tree>` or a verdict `skein proven <tree>` reads,
 the Mac runs `task release-mac GOPROVEN=1`: the members the proof doesn't name, the parity
 stamp, the smoke set, the journeys and the full parity. A proof of another tree, or of this one with changes
-beside it, refuses, naming both trees (#888), and so does a proof line with no `fuzz-long=<s>` (#3846). It builds and publishes nothing and never pushes. changie is pinned in
+beside it, refuses, naming both trees, and so does a proof line with no `fuzz-long=<s>`. It builds and publishes nothing and never pushes. changie is pinned in
 `tools/changie.mod` and run from the clone, never installed. The release task holds the steps.
 
 **How a release is made.** A drain's pull request is proven by its hosted `test.yml` run, and
@@ -283,7 +281,7 @@ the drain's hosted proof is the tag's tree, which the release's `verdict` job fi
 ## Where things are decided
 
 - `docs/register/` holds every bug and gap with an id that never changes, one file per row
-  (`B-014.md`; its README says the shape, and `task register` prints the table). Nothing
+  (`<id>.md`; its README says the shape, and `task register` prints the table). Nothing
   found is allowed to live only in a chat log.
 - `internal/README.md` says where the code lives.
 
@@ -292,7 +290,7 @@ the drain's hosted proof is the tag's tree, which the release's `verdict` job fi
 **R1. Nothing changes without --apply**, and the plan shows first. A reconcile that runs on
 its own applies only what its last plan said, and logs each action with its reason. At a
 terminal a dry run asks "Apply?" after its plan, and a yes is the --apply line it printed;
-with no terminal, or `SKEIN_AGENT` set, nothing is asked (#137).
+with no terminal, or `SKEIN_AGENT` set, nothing is asked.
 
 **R2. Every agent comes from the roster**, as a named agent or as an instance of a declared
 kind, and skein never starts anything else. A session skein did not start is listed and
@@ -302,14 +300,14 @@ left alone.
 never killed. A refused stop says what is unsaved.
 Closing a settled, clean, pushed session through its launcher is a stop; a kill is ending a
 session before a verified clean stand-down.
-A park is neither (B-518): `skein park` closes a session idle at its
+A park is neither: `skein park` closes a session idle at its
 prompt, never mid turn, with no stand-down, and keeps its worktree as it is and its
 conversation, which the agent's next start resumes. Nothing it holds is touched, so nothing
 is lost, and R3's clean and pushed is a stand-down's, not a park's.
 
 **R4. Every start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory, the disk and the account, then no live holder of the session it resumes**, in that order, with `review_cap` counted under the cap where it is set. A check that can't be read refuses the start and says what it
-couldn't read, and while claude's session list can't be read nothing starts (B-106). A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume (B-576). The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held (#3594, #3595). A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it (#3475). Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted (G-630).
+couldn't read, and while claude's session list can't be read nothing starts. A resume into a session another live process holds is queued, naming the pid, and with no bound pid every holder is another's once the agent is dead or stopped; only the session's own unreadable records, or a holder whose liveness is unread, refuse a resume. The check is made again as the start launches, from the session records and the machine's `claude` command lines: a start that waited behind the fleet's turn in the Engine's worker or its parent launches nothing while the agent's session or its name is live in any process, skein's or not, and is held. A start is queued, until the first reset, only when every account the switcher could move it to is at or above the reserve (`[guards] account_reserve`, 95%), in either window; cswap's own switch line decides when to move to another account and is not where starts stop, so while any account is below the reserve a start goes ahead. Disk: below the floor (`[disk] available` in machine.toml, 20G when unset, 0 turns it off), read as free space on the state volume, a start is queued with `disk below floor`; an unreadable disk refuses it. Migration: `[guards] account_threshold` is gone (v0.1.3) and machine.toml that still sets it is refused with the name of its replacement; delete it and set `account_reserve` if 95 is not what you want. A person may lift the limit's hold for one command with `--past-limit` on `start`, `run` or `up` (`up`'s first round only): a full account passes, the ledger's start line carries `past_limit`, and an unread reading, the other seven checks and an agent (refused, exit 5) are not lifted.
 
 **R5. Status is the runtime's own.** Busy, idle or waiting is what Claude Code reports
 about itself: its hook events first, `claude agents --json` when the hooks are silent, its
@@ -317,19 +315,18 @@ session records when neither can be read, whichever launcher started the session
 the process table. A session whose reports can't be read is unknown, never idle, and what
 could not be read is unread, never 0. Today `status` and the view read the hook events
 first, from skein-engine's rows alone, the fleet owned by the Engine or not; then the list,
-then the records, then the ledger for an agent no live record speaks for (B-115),
+then the records, then the ledger for an agent no live record speaks for,
 and name the source; the view's past snapshot takes each state from the hook events alone,
-the last one by then (G-636). A session with an event that has no row yet has none of its
+the last one by then. A session with an event that has no row yet has none of its
 rows read, and an agent none from before such an event of a session. With an Engine that does not answer,
 `status`, the plan and the view say the hook events were not read.
 
 **R6. Never root.** Logins are a person's job. skein holds no credential and signs nobody in:
-a clone uses the login already on the machine, never prompts, and with none fails by name
-(G-604). The one thing skein writes in a runtime's own file is a folder's trust: before a start,
+a clone uses the login already on the machine, never prompts, and with none fails by name. The one thing skein writes in a runtime's own file is a folder's trust: before a start,
 in the config home it starts in, the folder it starts in (its worktree, an instance's folder, a
 dir the roster names) and the folders it adds (add_dirs, its scratch) are marked trusted, one key
 a folder (Claude's `projects["<folder>"].hasTrustDialogAccepted`), every other byte kept and the
-plan saying so first, so no trust dialog waits on a person (#3489's reversal). Never a credential,
+plan saying so first, so no trust dialog waits on a person. Never a credential,
 a login or an account. `trust_folders = false` in skein.toml turns it off, and the dialog is a
 person's again.
 
@@ -344,30 +341,29 @@ be read.
 and a runtime says what the process is. Nothing else calls tmux, Superset or
 `claude`, and nothing but a runtime names an agent's program or its flags. `gate/runs.txt`
 says, program by program, which package starts each, and `hatch runs` (`TestHatchRunsHoldsTheTreeToGateRuns`, in make
-check's tests) holds the tree to it, with the sites where it cannot see the program named
-(A-49, #3562); a repo test holds `os/exec` to the packages it names. Today they are
+check's tests) holds the tree to it, with the sites where it cannot see the program named; a repo test holds `os/exec` to the packages it names. Today they are
 `internal/launcher`,
-`internal/adapters/runtime/claude` (#791), `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
+`internal/adapters/runtime/claude`, `internal/adapters/proc` (the process table and its command lines, through go-proc), `internal/adapters/gitread` (a worktree's
 `git status` and what no remote holds, read-only, for R3 and the view, and a main clone's
 bounded fetch of its remote-tracking refs and `git show` of the default branch, for the
 phase and the run logs), `internal/adapters/git`, the one write: `git clone` of a repo's
 main clone, `git worktree add` of an agent's folder under the project's agents folder, and
-the copy of the ignored files `.worktreeinclude` names into it (G-604, G-605), and `git merge --ff-only` of the roster's own clone to its origin's default branch,
+the copy of the ignored files `.worktreeinclude` names into it, and `git merge --ff-only` of the roster's own clone to its origin's default branch,
 only when it is clean and behind, never while another git holds its index.lock, which it
 never removes, never when its own config names a program a checkout would run, each one
-logged with the commits it applied (B-665, #657),
+logged with the commits it applied,
 `internal/adapters/forge/github` (`gh`, spec.Forge: a ticket's state and a repo's default branch, read only, and one write:
 a NOW line's day log, a file in the run log's folder alone, sent whole to the default branch over the version
 it read and never forced, for `skein log now` as the Engine's worker runs it; a path outside that folder is
-refused before gh runs, since an API write passes no hook, #4694),
-`internal/adapters/forge/github/shim` (an agent's own `gh`, run as the agent asked once skein counted the call, spec.ForgeCLI, #3586),
+refused before gh runs, since an API write passes no hook),
+`internal/adapters/forge/github/shim` (an agent's own `gh`, run as the agent asked once skein counted the call, spec.ForgeCLI),
 `internal/adapters/hatch` (`hatch hook arm` and `hatch hook armed`, spec.HookArmer: a main clone's hooks armed
-from origin's default branch, never a package install, #3482), and
+from origin's default branch, never a package install), and
 `internal/tooling/clitest`, the test helper
 that builds and runs skein itself and never reaches the binary. The layer test
 (`internal/tooling/repo/layers_test.go`) holds the wider rule this one is part of: each import by its
 layer, the imports against the grain in `.golangci.yml`'s layer baseline, exclusions that only
-shrink, and depguard's rows, rendered from the same table (A-49), warning as the line is typed.
+shrink, and depguard's rows, rendered from the same table, warning as the line is typed.
 
 **R9. Every guard says how it fails.** A session skein started puts its hook events to
 skein-engine. With no answer inside the entry's time limit, a tool call is refused, saying
@@ -386,7 +382,7 @@ records what it could not read.
 the runtime doesn't do, and the view. A built-in that does part of the job is wrapped,
 never rebuilt.
 
-**Messages between sessions (2026-10-21, B-450).** Claude holds a cross-session message
+**Messages between sessions.** Claude holds a cross-session message
 whose sender and receiver are in different permission-mode classes (bypassing:
 `bypassPermissions`; prompting: `default`, `acceptEdits`, `auto`, `dontAsk`) until a person
 approves it, unless the receiver's `crossSessionInbound` says otherwise. A team under a hub
@@ -394,7 +390,7 @@ in another class sets `cross_session_inbound = "accept"`, which skein writes int
 agent's `--settings`; `plan` and `doctor` warn when it is missing. docs/configuration.md, "Sessions in
 different permission modes".
 
-**bypassPermissions is a fleet's mode (2026-10-21, B-500).** `permission_mode = "bypassPermissions"`: `check` takes it, the launch
+**bypassPermissions is a fleet's mode.** `permission_mode = "bypassPermissions"`: `check` takes it, the launch
 passes it, and `plan` and `doctor` say which agents run in it. Allow rules are no-ops there;
 deny rules and skein's `PreToolUse` guards still hold. docs/configuration.md, "Permissions".
 
@@ -425,11 +421,11 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            web, on view_addr), stops on a signal, every worker ended and
                            every database closed
     internal/engine/host/  skein-engine's process (process/) and its socket (door/)
-    internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute (#3460)
+    internal/surfaces/cli/root/  the command tree, on cobra, run by go-console's Execute
     internal/cli/cmd/      one file per command, each returning an exit code; console.go is
-                           the go-console session every command prints through (#3460)
+                           the go-console session every command prints through
     internal/surfaces/cli/ui/  skein's style layer: its theme, words, error page and closing words,
-                           drawn by go-console (#3460)
+                           drawn by go-console
     internal/formation/    skein.toml: parse and check
     internal/config/       machine, project, kind and agent files into one effective config
     internal/domain/state/ the eleven states, derived from what the runtime read, read only
@@ -438,7 +434,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            every Claude config home on the machine, by label
     internal/domain/guard/ R4's checks on a start: the cap, the share, a
                            kind's max, the phase, the machine cap, memory, the disk, the account
-    internal/domain/words/ a missing access as one finding text, for doctor and the plan (G-603)
+    internal/domain/words/ a missing access as one finding text, for doctor and the plan
     internal/plan/         the reconcile: the plan, Apply, the watch and run --wait
     internal/standdown/    request, its delivery once per nonce, and R3's words
     internal/jobs/         the machine's heavy-job slots: flock per slot, waiters in turn
@@ -452,11 +448,11 @@ rule with an id and what holds it. A view PR names the rules it touched.
     internal/hook/         skein hook claude <event>: the record, the binding, the brief, the
                            closed gate and ask guards, the rate guard, and the plugin
     internal/domain/brief/ the SessionStart brief, rendered under Claude's cap
-    internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it (B-061)
+    internal/domain/gate/  the gate's matcher: a Bash line read as a shell reads it
     internal/phase/        the phase file on the remote, its cache, and what [states.X] allows
     internal/talk/         whether the operator has focused on an agent: the latest /skein:focus
                            or /skein:unfocus in the hook events, [talk] window the default length, and
-                           whether held notes wait for it (G-601, B-651)
+                           whether held notes wait for it
     internal/facts/        L2, the stores of what happened, each read and written in
                            one place: ledger/, every action taken or refused, with
                            its reason; event/, an event's shape, redacted and capped, and
@@ -471,7 +467,7 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            branch, NOW lines and E2E verdicts, read through a spec.Git,
                            and a NOW line appended through the forge's one write;
                            agentdir/, the agents' folders in skein's state: listed, weighed,
-                           removed (#3475)
+                           removed
     internal/watch/        waiting and stalled agents, told to the lead, and to the operator where
                            [notify] routes it, and a fleet pull request's ended CI run, told to who
                            pushed it and their lead, once each as the fleet's notice rows remember
@@ -486,34 +482,34 @@ rule with an id and what holds it. A view PR names the rules it touched.
                            key in a config file; reasons, the closed list of reason codes with their words,
                            and the contract-mismatch sentence; names, every command's name, in one
                            place: a rename is one line; workspace, the folder a start asks
-                           a launcher or git for (G-605); access, one reading of an access a
-                           roster needs (G-603); layout, the words for how a Superset
+                           a launcher or git for; access, one reading of an access a
+                           roster needs; layout, the words for how a Superset
                            workspace is laid out, shared by skein.toml's check and the
-                           launcher (G-618)
+                           launcher
     internal/adapters/     L1: runtime/claude/,
                            runtime #1 (R8): exec.go is the one place claude runs, and only
-                           to read (#791); runtime/claude/read/, Claude's session records,
+                           to read; runtime/claude/read/, Claude's session records,
                            read only; git/, the one git
                            write: a main clone, an agent's worktree, its ignored files,
-                           held to clone and worktree add (G-604, G-605); machine/, the
-                           OS reader: memory, swap, pressure, cores and boot (#868); proc/,
+                           held to clone and worktree add; machine/, the
+                           OS reader: memory, swap, pressure, cores and boot; proc/,
                            the process table, spec.Processes: is a pid the process that
-                           wrote a record, its tree (#869)
+                           wrote a record, its tree
     internal/app/          L4: observe/, the one
                            gathering of what runs and its one Derive, for status, the plan
                            and the view; its sources are handed in, never imported;
-                           lifecycle/, a start's folder, used, made or refused (G-605);
-                           logins/, a roster's accesses as findings, A-1 and A-2 (G-603);
+                           lifecycle/, a start's folder, used, made or refused;
+                           logins/, a roster's accesses as findings, A-1 and A-2;
                            prune/, which of the agents' folders may go and why: old scratch,
-                           orphans, never unsaved work nor a live agent's (#3475)
+                           orphans, never unsaved work nor a live agent's
     internal/adapters/gitread/  a worktree's git status, read-only (R3, the view)
-    internal/machine/      machine.toml, and the OS reader's names, forwarded (#868)
+    internal/machine/      machine.toml, and the OS reader's names, forwarded
     internal/launcher/     the one interface to tmux and Superset, and a fake (R8);
                            exec.go is the one place tmux runs, job.go hosts a heavy job's command
     kernel/spec's Runtime  the one interface to an agent CLI; its runtime #1 is
-                           adapters/runtime/claude (#791), whose transcript/ reads
-                           Claude's transcripts (#792); the claude --bg
-                           launcher is internal/adapters/launcher/claudebg (#786)
+                           adapters/runtime/claude, whose transcript/ reads
+                           Claude's transcripts; the claude --bg
+                           launcher is internal/adapters/launcher/claudebg
     internal/view/         the read-only view, loopback only
     internal/app/query/shape/     the view's data contract: its shapes, held by golden files
     internal/view/read/    what fills the contract: records, transcripts, proc, git, cswap
@@ -531,12 +527,12 @@ rule with an id and what holds it. A view PR names the rules it touched.
     docs/                  the register, agents/ for standards,
                            images/ for the README's pictures (task screens)
     hooks/                 pre-commit and pre-push, one hatch hook line each, running task's tiers
-    Taskfile.yml           the gate's tiers and members, as go-task runs them (#3450)
+    Taskfile.yml           the gate's tiers and members, as go-task runs them
     gate/                  members.yaml, each tier's members; budgets.yaml, their limits
     internal/tooling/gate/ the gate's helper: a member's verdict, the summary, the selection's
                            policy, and the scripts' jobs in Go (the parity stamp, the notices)
     scripts/               firstcall and live-down, the two programs a person runs by hand;
-                           every step of the gate and the release is a task (#3457)
+                           every step of the gate and the release is a task
 
 ## Workflow
 

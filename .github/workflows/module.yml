@@ -1,4 +1,4 @@
-# The first fetch of a published version (#3575): the module
+# The first fetch of a published version: the module
 # through the public Go module proxy, then its page on pkg.go.dev, which is what makes pkg.go.dev
 # list it. A person runs it by hand, naming the tag, once the repository is public: in a private
 # one the job is skipped before it takes a runner, and the proxy could not read the module.

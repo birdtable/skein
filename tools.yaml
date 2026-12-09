@@ -1,5 +1,5 @@
-# The release programs skein runs that are not Go tools, pinned by version and by sha256 (A-23,
-# #3537). `make goreleaser` runs `hatch tools fetch --platform <goos>/<goarch> goreleaser`: it
+# The release programs skein runs that are not Go tools, pinned by version and by sha256.
+# `make goreleaser` runs `hatch tools fetch --platform <goos>/<goarch> goreleaser`: it
 # fetches the archive over https into .tools/bin, refuses it unless its sha256 is the archive's
 # below, and refuses the program in it unless its sha256 is the program's. The Go tools are pinned
 # in tools/<tool>.mod instead. The rows are gragas's (tools.yaml), for darwin and linux.
@@ -38,7 +38,7 @@ tools:
   # release-checksums).
   # Release age: any release may be pinned or installed on the day it is published.
   # cosign, which the release needs too, is not pinned here: its releases are raw programs
-  # with no archive, and hatch takes a row only as a .tar.gz or a .zip (#2738).
+  # with no archive, and hatch takes a row only as a .tar.gz or a .zip.
   - id: syft
     why: the release's software bill of materials (the release workflow, by the pinned path)
     version: 1.57.2

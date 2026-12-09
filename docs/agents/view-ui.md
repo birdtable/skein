@@ -61,7 +61,7 @@ repo guard.*
 
 **V-17. The board is one canvas.**
 - It responds to no screen width: a bigger screen zooms it, and a phone shows it smaller.
-- Every team sits on one row, so agents at one level sit at one height (#489).
+- Every team sits on one row, so agents at one level sit at one height.
 - Text scales with it, like a picture.
 - Only the side panel, Home, the List and Chat use the extra width.
 
@@ -81,11 +81,11 @@ the meaning changes, never on every poll. *Review.*
 
 **V-22. The harness's floors hold:** contrast, touch targets, the keyboard and the font
 floor. axe runs in the page-tests, with WCAG 2.2 AA written as a list.
-*Tested; axe in the page-tests is ratcheted (G-561).*
+*Tested; axe in the page-tests is ratcheted.*
 
 axe (axe-core, pinned in `e2e/package.json`) is run by Playwright from outside the page, so
 the policy is untouched. `task page-tests` scans the checker's states (the project and the
-home, phone and PC, light and dark, and the project at 2560, light: #3564) for the WCAG 2.0, 2.1 and 2.2 A and AA rules and counts
+home, phone and PC, light and dark, and the project at 2560, light: ) for the WCAG 2.0, 2.1 and 2.2 A and AA rules and counts
 the violations per state and rule against `e2e/page/axe-baseline.json`. A new violation, or
 a rule new to a state, fails and names the node. A count that went down and wasn't written
 down fails too, with the command: `node page/run.mjs --lower-axe`. `--grow-axe` writes the
@@ -153,9 +153,9 @@ count with them.
 
 The view is served under `'self'` and nothing else.
 - Markup is written only by `put()`, and taken as it is only by
-  `raw()` (L-10).
-- No inline handlers and no style attributes. Styles go through the CSSOM: `data-css` (L-20).
-- Nothing loads from another site (L-21), and every path is relative (L-22).
+  `raw()`.
+- No inline handlers and no style attributes. Styles go through the CSSOM: `data-css`.
+- Nothing loads from another site, and every path is relative.
 - A link to another site has no opener and no referrer (L-9).
 - No `client:` directive, no `define:vars` and no framework island: each writes inline
   script or style.
@@ -170,9 +170,9 @@ lines.
 - `types.ts` and `demo-world.ts` stay over by name. One mirrors `api.go` field for field,
   and the other is the reference's generator, held line for line.
 
-*Checked for TypeScript in `lib` and `source` (L-13).*
+*Checked for TypeScript in `lib` and `source`.*
 
-**V-24. No `any`, and the type check is never switched off.** *L-23 is checked.*
+**V-24. No `any`, and the type check is never switched off.** *is checked.*
 
 **V-25. A new rule lands as a ratchet.**
 - The gate keeps a committed count per rule and file.
