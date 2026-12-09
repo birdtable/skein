@@ -165,3 +165,57 @@ func TestAnUnarmedCloneIsRedNamingItsAgents(t *testing.T) {
 		t.Errorf("unread: %q", red)
 	}
 }
+
+// #4694: a clone armed from an older pin of hatch reads not armed to hatch
+// hook armed, which compares the clone's hatch.pin with tools/hatch.mod on
+// origin's default branch, so the start arms it again; a clone whose pin
+// matches reads armed, and nothing runs.
+//
+// What it costs when this fails: after a bump of the pinned hatch every
+// push from the repo's worktrees reads red on armed until a person arms
+// the clone by hand.
+func TestAPinChangeOnTheDefaultBranchArmsTheCloneAgain(t *testing.T) {
+	t.Parallel()
+	ctx := t.Context()
+	r := clonesRead{there: map[string]bool{"/box/acme": true}, onRef: []string{"hooks"}}
+
+	stale := &pinArmer{pin: "mod 1111 2222 v0.15.1", from: map[string]string{"/box/acme": "mod 3333 4444 v0.16.0"}}
+	step, warn := ArmStep(ctx, r, stale, "acme/shop", "/box/acme", "")
+	if warn != "" || step == nil || step.Folder != "hooks" {
+		t.Fatalf("a stale pin: %+v %q", step, warn)
+	}
+	if err := ArmNow(ctx, r, stale, *step); err != nil || len(stale.armed) != 1 || stale.armed[0] != "/box/acme hooks refs/remotes/origin/main" {
+		t.Fatalf("armed again: %v %q", err, stale.armed)
+	}
+	if step, warn := ArmStep(ctx, r, stale, "acme/shop", "/box/acme", ""); step != nil || warn != "" {
+		t.Errorf("armed once is armed: %+v %q", step, warn)
+	}
+
+	same := &pinArmer{pin: "mod 3333 4444 v0.16.0", from: map[string]string{"/box/acme": "mod 3333 4444 v0.16.0"}}
+	if step, warn := ArmStep(ctx, r, same, "acme/shop", "/box/acme", ""); step != nil || warn != "" || len(same.armed) != 0 || same.reads != 1 {
+		t.Errorf("a matching pin: %+v %q armed %q reads %d", step, warn, same.armed, same.reads)
+	}
+}
+
+// pinArmer is a HookArmer that reads armed as hatch does: the pin the clone
+// was armed with against the one origin's default branch holds, by clone.
+type pinArmer struct {
+	pin   string
+	from  map[string]string
+	armed []string
+	reads int
+}
+
+func (a *pinArmer) Armed(_ context.Context, dir, _, from string) (bool, string, error) {
+	a.reads++
+	if a.pin != a.from[dir] {
+		return false, "hatch.pin records " + a.pin + ", and tools/hatch.mod of " + from + " pins " + a.from[dir] + ": run hatch hook arm", nil
+	}
+	return true, "", nil
+}
+
+func (a *pinArmer) Arm(_ context.Context, dir, folder, from string) error {
+	a.armed = append(a.armed, dir+" "+folder+" "+from)
+	a.pin = a.from[dir]
+	return nil
+}

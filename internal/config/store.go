@@ -192,7 +192,7 @@ func applies(field string) string {
 	switch field {
 	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
 		return NextRound
-	case keyResumeMax, keyAccountResume:
+	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
 	case keySummary, "instructions":
 		return NextCompaction
@@ -262,6 +262,7 @@ func Fields(e Effective) []Field {
 		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
 		{keyAccountResume, boolText(e.AccountResume)},
+		{keyAccountDialog, e.AccountDialog},
 		{"priority", num(e.Priority)},
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},

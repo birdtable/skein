@@ -7,8 +7,8 @@ import (
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/app/statusread"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -122,7 +122,7 @@ func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, no
 // othersSessions is the session ids every agent but name holds, by its record
 // or its binding: agents that share a dir share its transcripts, and each
 // reads only its own (#336).
-func othersSessions(r *StatusReport, cands []state.Candidate, name string) map[string]bool {
+func othersSessions(r *StatusReport, cands []contract.Candidate, name string) map[string]bool {
 	out := map[string]bool{}
 	for _, a := range r.Agents {
 		if a.Name != name && a.Session != "" {
@@ -146,7 +146,7 @@ func blind(r *StatusReport, noList []string) {
 		return
 	}
 	r.NoList = "claude's session list is unread: " + strings.Join(noList, "; ")
-	nothing := observe.Derive(observe.Agent{}, observe.Project{}, nil, statusDrift)
+	nothing := observe.Derive(observed.Agent{}, observed.Project{}, nil, statusread.StatusDrift())
 	for i := range r.Agents {
 		a := &r.Agents[i]
 		switch {
