@@ -159,8 +159,8 @@ var Inbounds = []string{"accept", "hold", "refuse"}
 // with a dialog asking whether to resume another account's session.
 // AccountDialogFresh avoids the dialog by starting fresh with the brief;
 // AccountDialogResume resumes the conversation with the runtime's own switch
-// that keeps the dialog shut (Claude's CLAUDE_CODE_DISABLE_ACCOUNT_DIALOG,
-// from 2.1.339); AccountDialogReport resumes into it, and the agent's lead is
+// that keeps the dialog shut, which the runtime's adapter names;
+// AccountDialogReport resumes into it, and the agent's lead is
 // told as the session starts, naming the agent and its kind.
 const (
 	AccountDialogFresh  = "fresh"
