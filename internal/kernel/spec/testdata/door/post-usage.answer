@@ -22,3 +22,8 @@ usage.cache[].calls int64
 usage.cache[].unread_calls int64
 usage.cache[].efficiency *float64
 usage.cache[].model_differs *bool
+usage.items []spec.ItemTokens
+usage.items[].agent string
+usage.items[].item string
+usage.items[].tokens int64
+usage.items[].unread_calls int64
