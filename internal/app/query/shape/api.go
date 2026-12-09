@@ -236,7 +236,9 @@ type NeedsYou struct {
 	Project string `json:"project"`
 	Agent   string `json:"agent,omitempty"`
 	// Kind is what a person can do: permission prompt, question, trust or
-	// login, refused stand-down (state.NeedOf). Nothing else is a need.
+	// login, refused stand-down (state.NeedOf), or notices, the project's
+	// notices to the operator not getting through (spec.FailingOf), which
+	// names no agent. Nothing else is a need.
 	Kind string `json:"kind"`
 	// Since is when the need began, null when nothing said: never
 	// the zero time.

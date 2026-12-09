@@ -74,6 +74,18 @@ func (f NoticesFailing) Line(loc *time.Location) string {
 // NextAt is the time of day skein tries again, in loc.
 func (f NoticesFailing) NextAt(loc *time.Location) string { return f.Next.In(loc).Format("15:04") }
 
+// NoticesHeadline is the view's Needs-you item's headline while the
+// notices to the operator fail, and a condition strip's text: it changes
+// when failing starts or ends, never per try.
+const NoticesHeadline = "Notices to you are not getting through"
+
+// What is the view's item under NoticesHeadline, its times in loc: the
+// count, the first failure and the last try.
+func (f NoticesFailing) What(loc *time.Location) string {
+	return fmt.Sprintf("%d since %s. The last try, at %s: %s.",
+		f.Count, f.Since.In(loc).Format("15:04"), f.Tried.In(loc).Format("15:04"), f.Err)
+}
+
 // NoticesUnread is the line where the notice rows could not be read: never
 // silence, never sent and never 0.
 func NoticesUnread(why string) string { return "whether notices reach you is unread: " + why }

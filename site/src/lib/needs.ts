@@ -1,10 +1,11 @@
 // The overview's needs, teams and heartbeat. The approved design's code
 // (site/test/reference/view.html), as a module.
 
-import { A, LANES, MSG, RAWHOME, RUNNING, ST, byId, tokWin } from './world'
+import { A, LANES, MSG, RAWHOME, RAWSNAP, RUNNING, ST, byId, tokWin } from './world'
 import { H, atT, fleetRR, fmt, turnsNow, visible } from './common'
 import { V } from './state'
 import { ready, unserved } from './regions'
+import { ownNeeds } from './own-needs'
 import { joinM, markup, ur } from './html'
 import { icon } from './marks'
 import { doingLine, laneTitle, ticketOf, turnsWord } from './names'
@@ -27,6 +28,7 @@ export function needs() {
             t: a.ask || ST.waiting.says,
         }),
     )
+    out.push(...ownNeeds(RAWSNAP))
     const past = allPast()
     if (past && !V.past)
         out.push({
@@ -42,7 +44,7 @@ export function needs() {
 export const needsHTML = () => {
     const n = needs()
     return n.length
-        ? markup`<ul class="items">${n.map((x?: any) => markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`}>${icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span><span class="chev">›</span></button></li>`)}</ul>`
+        ? markup`<ul class="items">${n.map((x?: any) => markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : x.id ? markup`data-sel="${x.id}"` : ''}>${icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span>${x.acct || x.id ? markup`<span class="chev">›</span>` : ''}</button></li>`)}</ul>`
         : ''
 }
 export function teamsHTML() {
