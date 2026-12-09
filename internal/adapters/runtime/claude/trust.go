@@ -104,25 +104,36 @@ func ParseTrusted(b []byte, root, upTo string) (spec.Tri, error) {
 	}
 }
 
-// Untrusted is the folder Claude looks up for dir (AddedKey: the root of
-// dir's repository, or dir itself where it is in none, as an instance's own
-// folder is) where every home was read and none trusts it, "" otherwise: an
-// agent started there sits at Claude's trust dialog, which only a person
-// answers. git reads the root; with none, nothing is untrusted, since a
-// guess here pages a person.
+// Untrusted is the root of dir's repository where every home was read and
+// none trusts it, "" otherwise, or where dir is in no repository: an agent
+// started there sits at Claude's trust dialog, which only a person answers.
+// It is what status and the view read. git reads the root; with none,
+// nothing is untrusted, since a guess here pages a person. A start's own
+// write trusts a folder in no repository too (Trust, through
+// UntrustedAdded), so status never sees one waiting.
 func Untrusted(ctx context.Context, git spec.Git, homes []Home, dir string) string {
-	if git == nil {
+	if dir == "" || len(homes) == 0 || git == nil {
 		return ""
 	}
-	return UntrustedAdded(ctx, git, homes, dir)
+	root, err := git.Root(ctx, dir)
+	if err != nil {
+		return ""
+	}
+	for _, h := range homes {
+		if t, err := Trusted(h, root); err != nil || t != spec.No {
+			return ""
+		}
+	}
+	return root
 }
 
-// UntrustedIn is Untrusted for the one home labelled label among homes, ""
-// when no home has that label.
+// UntrustedIn is the folder a start in the home labelled label among homes
+// would trust first (Trust: UntrustedAdded, a folder in no repository too),
+// "" when no home has that label: what the plan and doctor say.
 func UntrustedIn(ctx context.Context, git spec.Git, homes []Home, label, dir string) string {
 	for _, h := range homes {
 		if h.Label == label {
-			return Untrusted(ctx, git, []Home{h}, dir)
+			return UntrustedAdded(ctx, git, []Home{h}, dir)
 		}
 	}
 	return ""

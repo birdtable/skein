@@ -63,8 +63,11 @@ func TestAFolderNoHomeTrustsIsUntrusted(t *testing.T) {
 		t.Errorf("a home that can't be read: %q", got)
 	}
 	plain := isolate.TempDir(t)
-	if got := Untrusted(ctx, gitread.DefaultBranch{}, []Home{home(other)}, plain); got != plain {
-		t.Errorf("a folder in no repository is untrusted by its own key: %q, want %q", got, plain)
+	if got := Untrusted(ctx, gitread.DefaultBranch{}, []Home{home(other)}, plain); got != "" {
+		t.Errorf("status reads a folder in no repository as waiting on nobody: %q", got)
+	}
+	if got := UntrustedAdded(ctx, gitread.DefaultBranch{}, []Home{home(other)}, plain); got != plain {
+		t.Errorf("a start trusts a folder in no repository by its own key: %q, want %q", got, plain)
 	}
 	if v, err := ParseTrusted([]byte(trusts), root, root); v != spec.Yes || err != nil {
 		t.Errorf("trusted: %v %v", v, err)
