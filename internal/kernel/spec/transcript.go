@@ -237,6 +237,9 @@ type TranscriptReader interface {
 	// context each main-thread reply held, newest first, until stop says
 	// enough of a reply, that one included, or the reader's bound.
 	ReadReplies(path string, stop func(TranscriptReading) bool) ([]TranscriptReading, error)
+	// ContextOf is q's agent's context at at, from its transcripts under
+	// homes: the one written last in its folders and its session's own.
+	ContextOf(homes []string, q ContextAsk, at time.Time) ContextReading
 	// SentText and ReceivedText are a message's text, read from its line in
 	// the transcript again where f does not hold it: false when the line no
 	// longer gives it, unread, never "" (R5).
