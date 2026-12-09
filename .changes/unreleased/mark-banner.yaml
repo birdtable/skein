@@ -1,3 +1,0 @@
-body: |-
-  - skein has a new mark: three geese in one tile, which follows the light or dark theme. The banner is the block letters with the tagline and `⠕` before the version beside them, and only help, `version`, `init`, `setup` and a bare `skein` draw it. A command that keeps running (`view`, `run --wait`, `wait`, `tui`) opens with one line, `⠕ skein v0.4.0` and where it is, such as the view's address; every other command prints its answer first.
-time: 2026-12-09T12:05:00.000000+00:00
