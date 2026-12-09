@@ -385,8 +385,10 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 ```
 
 A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the latest
-reset of the account's full windows, as the switcher read it, or `limit, reset unread`. Until then
-skein tells no one of it as stalled and the idle stand-down leaves it be. A turn that ended on any other
+reset of the account's full windows, as the switcher read it, or `limit, reset unread` where it read
+no full window. Until then skein tells no one of it as stalled and the idle stand-down leaves it be.
+Once `limit_resume_after` has passed the reset, skein posts the agent one note telling it to carry on,
+never to a person; a reset never read gets none, and the agent stays limited. A turn that ended on any other
 API error is continued: once `turn_retry_gap` has passed, skein posts the agent a note telling it to
 continue, one for each failed turn and never to a person. After `turn_retries` failed turns in a row,
 skein stops continuing it and tells its lead once:
@@ -396,6 +398,7 @@ skein stops continuing it and tells its lead once:
 [notify]
 turn_retry_gap = "2m"   # the default
 turn_retries   = 3      # the default; 0 continues none
+limit_resume_after = "5m"  # the default: the wait past a limit's reset
 ```
 
 `operator = "none"` is a project that tells no person: `plan` and `doctor` say nothing of a
