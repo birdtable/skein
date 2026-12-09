@@ -22,7 +22,7 @@ import (
 
 // Up is the plan, and with --apply does it; with --watch it hands the fleet
 // to the Engine, whose worker makes its rounds, and starts no watch itself.
-func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs (#3455)
+func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the signature only takes the run's Dirs
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}

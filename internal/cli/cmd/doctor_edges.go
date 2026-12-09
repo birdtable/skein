@@ -1,6 +1,6 @@
 package cmd
 
-// doctor --edges (#2509): every adapter this binary links,
+// doctor --edges: every adapter this binary links,
 // whether the roster names it, and its outside calls from the record,
 // app/edges' links and record composed by app/doctor. An adapter the roster
 // does not name is greyed.

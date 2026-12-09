@@ -6,7 +6,7 @@ package cmd
 // account switcher, machine.toml, R4's account guard, the git locks a
 // stopped git left in the roster's repositories, the layout of each
 // agent's workspace and what it costs, and the workspaces a launcher made
-// for agents the roster no longer declares (G-619). It changes nothing,
+// for agents the roster no longer declares. It changes nothing,
 // and never a setting of Claude's (R10: they are the person's), nor a lock.
 
 import (
@@ -39,13 +39,13 @@ type DoctorReport struct {
 	} `json:"claude"`
 	Homes []DoctorHome `json:"homes"`
 	// Contract is, per agent of the roster doctor ran in, the latest week's
-	// hook that met a brief of another contract version (G-513).
+	// hook that met a brief of another contract version.
 	Contract []DoctorContract `json:"contract"`
 	Cswap    DoctorCswap      `json:"cswap"`
 	Machine  string           `json:"machine"` // read, none, or why it did not read
 	Locks    DoctorLocks      `json:"locks"`
 	// Access is what the roster needs of the machine's logins: how many
-	// repos were read, and a finding for each that is missing (G-603).
+	// repos were read, and a finding for each that is missing.
 	Access struct {
 		Repos    int             `json:"repos"`
 		Findings []DoctorFinding `json:"findings"`
@@ -58,35 +58,35 @@ type DoctorReport struct {
 	// could not be read, which makes doctor end failed.
 	Warnings []string `json:"warnings"`
 	Unread   []string `json:"unread"`
-	Unarmed  []string `json:"unarmed,omitempty"` // #3482: armedIn's red, exit 1
-	Jobs     []string `json:"jobs"`              // #909: what each job's rules catch, as check says it
+	Unarmed  []string `json:"unarmed,omitempty"` // armedIn's red, exit 1
+	Jobs     []string `json:"jobs"`              // what each job's rules catch, as check says it
 	// ActsAs is, for each remote launcher the roster uses, the caller skein
-	// is to it, so that is never hidden (#222).
+	// is to it, so that is never hidden.
 	ActsAs []string `json:"actsAs"`
 	// Plugin is which skein the machine's plugin and each candidate's own
-	// plugin run (B-652).
+	// plugin run.
 	Plugin DoctorPlugin `json:"plugin"`
 	// Layouts are the roster's agents by the layout their launcher gives
-	// their workspaces, with what each layout costs its host (G-619).
+	// their workspaces, with what each layout costs its host.
 	Layouts []DoctorLayout `json:"layouts"`
 	// Orphans are what a launcher made for an agent the roster no longer
-	// declares (G-619): setup --apply archives each that is not kept.
+	// declares: setup --apply archives each that is not kept.
 	Orphans []DoctorOrphan `json:"orphans"`
 	// Unseen are the records of workspaces a launcher's last listing did
-	// not hold (B-662): kept until the agent's next stop or start finds the
+	// not hold: kept until the agent's next stop or start finds the
 	// workspace gone, or, for an agent not in the roster, a person's to clear.
 	Unseen []DoctorUnseen `json:"unseen"`
-	// Runs is what the ledger gained in the last hour, read always (#417).
+	// Runs is what the ledger gained in the last hour, read always.
 	Runs lifecycle.Runs `json:"runs"`
 	// Floor is the roster's policy floor for a person to install, nil
-	// with no roster (#1859).
+	// with no roster.
 	Floor *DoctorFloor `json:"floor,omitempty"`
-	Disk  []string     `json:"disk"` // free, scratch, the shared caches (#3481)
+	Disk  []string     `json:"disk"` // free, scratch, the shared caches
 	// SSH is the ssh launcher's host and what doctor found of it, only where
-	// machine.toml chose the launcher (#4424).
+	// machine.toml chose the launcher.
 	SSH []doctor.SSHHost `json:"ssh,omitempty"`
 	// Dirs are the folders skein made, each with the roster that owns it,
-	// an orphan marked (#2504).
+	// an orphan marked.
 	Dirs []doctor.Folder `json:"dirs"`
 }
 
@@ -146,7 +146,7 @@ type DoctorHome struct {
 type DoctorCswap struct {
 	Present  bool     `json:"present"`
 	Accounts []string `json:"accounts,omitempty"` // labels
-	// Windows is each account's limit windows, named as the plan names them (G-632).
+	// Windows is each account's limit windows, named as the plan names them.
 	Windows   []string `json:"windows,omitempty"`
 	Active    string   `json:"active,omitempty"`
 	Threshold *float64 `json:"threshold,omitempty"`
@@ -162,10 +162,10 @@ type DoctorOptions struct {
 
 // Doctor reads and prints the report: 0 when everything read, failed when
 // something could not be, and not ready when an access is missing, as up
-// ends for the start it blocks (G-603).
+// ends for the start it blocks.
 func Doctor(o DoctorOptions) int {
 	r := ReadDoctor(context.Background(), time.Now, o.File)
-	code := min(len(r.Unread)+len(r.Unarmed), ending.Code(ending.Failed)) // or a clone whose pushes run none of its hooks (#3482)
+	code := min(len(r.Unread)+len(r.Unarmed), ending.Code(ending.Failed)) // or a clone whose pushes run none of its hooks
 	if slices.ContainsFunc(r.Access.Findings, func(f DoctorFinding) bool { return len(f.Blocks) > 0 || f.Unread }) {
 		code = doctor.Blocked()
 	}
@@ -184,7 +184,7 @@ func Doctor(o DoctorOptions) int {
 func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorReport {
 	var r DoctorReport
 	r.Schema, r.Homes, r.Warnings, r.Unread, r.Contract, r.ActsAs, r.Disk, r.Dirs = 1, []DoctorHome{}, []string{}, []string{}, []DoctorContract{}, []string{}, []string{}, []doctor.Folder{}
-	// the run's folders, read once here at doctor's start (#3455)
+	// the run's folders, read once here at doctor's start
 	dirs, unread := FoldersOrUnread()
 	if unread != "" {
 		r.Unread = append(r.Unread, unread)
@@ -355,7 +355,7 @@ func printDoctor(r DoctorReport) {
 }
 
 // deadProjects adds a warning for each registered project whose roster can no
-// longer be run, with the line that drops it (#185).
+// longer be run, with the line that drops it.
 func deadProjects(d paths.Dirs, r *DoctorReport) {
 	ps, err := registry.Projects(d)
 	if err != nil {

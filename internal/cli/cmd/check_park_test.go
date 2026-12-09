@@ -8,7 +8,7 @@ import (
 )
 
 // check warns of idle_timeout = never with no park_after, which make-room
-// does not read, and not once park_after is set (#2503).
+// does not read, and not once park_after is set.
 //
 // What it costs when this fails: an agent a roster says never stops is
 // parked at its prompt while its work runs elsewhere.

@@ -18,7 +18,7 @@ import (
 // doctor prints the roster's policy floor for a person to install: the
 // admin path on this system and the managed file, bypass disabled unless an
 // agent of the roster runs in bypassPermissions, and that skein writes none.
-// With no roster there is no floor to print (#1859).
+// With no roster there is no floor to print.
 //
 // What it costs when this fails: a person installs a floor that turns bypass
 // off under a roster that runs in it, or none at all, since nothing says

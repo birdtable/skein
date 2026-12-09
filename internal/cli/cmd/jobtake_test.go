@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/ledger"
 )
 
-// G-537: a run through the real wait path writes one line saying what held
+// a run through the real wait path writes one line saying what held
 // the slot, who took it and for how long, with a secret in the command
 // masked, and naming no agent, whose last line says whether it runs.
 //

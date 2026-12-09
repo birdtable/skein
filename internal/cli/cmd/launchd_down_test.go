@@ -8,7 +8,7 @@ import (
 	"time"
 )
 
-// #3606: doctor, and the watch on its round, name the host's own faults:
+// doctor, and the watch on its round, name the host's own faults:
 // a user lookup that fails and a launchd that does not answer, each once,
 // with what still works and that a reboot clears it. A healthy host has
 // none.

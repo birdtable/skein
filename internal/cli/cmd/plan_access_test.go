@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/plan"
 )
 
-// #2489 (G-603): a missing login that holds back ten starts is printed once,
+// a missing login that holds back ten starts is printed once,
 // at the plan's top, in the finding's own words, and each of the ten starts
 // points to it by its id; a block that is no access finding still folds into
 // one line. The golden holds the whole plan as a person reads it.

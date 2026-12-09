@@ -12,9 +12,9 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 )
 
-// #3497: a running agent whose hook has not taken its notes is the one
+// a running agent whose hook has not taken its notes is the one
 // status must name as running with notes held, and for how long: on 29 Nov
-// the OS dropped the file events its hook wakes on (#3486), and an agent
+// the OS dropped the file events its hook wakes on, and an agent
 // up and working read to its lead as an agent down with a note waiting.
 // Status says "running, 2 notes held for 25m" before each note's own line.
 //

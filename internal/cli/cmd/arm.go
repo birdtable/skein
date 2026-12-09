@@ -35,7 +35,7 @@ func unarmedOf(ctx context.Context, clones func(func(agent, repo, main, hooks st
 	return lifecycle.Unarmed(ctx, reads, armer, clones)
 }
 
-// pointsOff is status's cheap reading of clones, nothing run (#3482).
+// pointsOff is status's cheap reading of clones, nothing run.
 func pointsOff(ctx context.Context, clones func(func(agent, repo, main, hooks string) bool)) []string {
 	if reads, _ := spec.Wired.Arming(); reads != nil {
 		return lifecycle.PointsOff(ctx, reads, clones)

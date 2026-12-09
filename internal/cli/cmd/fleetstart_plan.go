@@ -10,8 +10,7 @@ import (
 
 // startPlan is start's plan for o.Name, read from what runs now, with the
 // agent marked as a start that names it is, and the plan's action for it.
-// Start makes it once, and once more after the parks made for it land
-// (#3880). code is nonzero, and said, when nothing could be planned.
+// Start makes it once, and once more after the parks made for it land. code is nonzero, and said, when nothing could be planned.
 func startPlan(ctx context.Context, fl *crew, o StartOptions, parked bool) (plan.Plan, plan.Action, int) {
 	fl.read(ctx)
 	only(fl, o.Name)

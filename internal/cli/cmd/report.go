@@ -53,7 +53,7 @@ func MorningReport(d paths.Dirs, o ReportOptions) int {
 	if f == nil {
 		return code
 	}
-	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	st, code := ReadStatus(context.Background(), d, f.Path()) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	g := gatherFleet(context.Background(), f, st, code == 0, since, now)
 	in := morning.Inputs{Project: f.Project, Since: since, Now: now, Agents: g.agents, Events: g.events, EventsErr: g.eventsErr,
 		Logs: g.logs, LogsErr: g.logsErr, Findings: g.findings, Fields: fieldsOf(rootCtx(), d, f.Project), Disk: append(diskLines(d, f.Project), reportSizes(d, now)), Budgets: st.Budgets, Flags: f.ReportFlags, Questions: morning.ReadQuestions(context.Background(), EngineLedger, EngineNotices, d.State, f.Project, since)} //nolint:forbidigo // the command has no context of its own, as gatherFleet's above
@@ -169,8 +169,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 }
 
 // assessLeads adds, for each agent whose idle_notice_after the roster sets, the
-// finding that it idles at its prompt: a lead while its team stands down
-// (#554), any other with nothing waiting in its inbox (#347). It says what it
+// finding that it idles at its prompt: a lead while its team stands down, any other with nothing waiting in its inbox. It says what it
 // could not read: the config, an idle time, an inbox.
 func (g *fleet) assessLeads(d paths.Dirs, f *formation.Formation, byName map[string]AgentStatus, watchAgents map[string]watch.Agent, members map[string]watch.Member, now time.Time) {
 	mf, _ := machine.ConfigPath(d) //nolint:errcheck // no machine.toml is no machine level

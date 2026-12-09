@@ -28,7 +28,7 @@ func (fl *crew) folderThere(dir, agent string) bool {
 }
 
 // startDir is the folder a starts in: its own, and for an instance one of
-// its own too (#3584).
+// its own too.
 func (fl *crew) startDir(a plan.Agent) (string, error) {
 	if a.Instance {
 		return lifecycle.ThrowawayDir(fl.Dirs, fl.Roster.Project, fl.Roster.Home, a.Name, a.Kind, a.Effective.Limits.Worktree)
@@ -120,7 +120,7 @@ func (st starting) Licence(a plan.Agent) (loop.Licence, error) {
 
 func (st starting) Settings(a plan.Agent, s spec.SettingsSpec, path string) error {
 	unread, err := lifecycle.WriteSettings(spec.Wired.Runtime(a.Effective.Runtime).Settings, s, path)
-	if err == nil && unread != nil { // plugins_enabled read past a plugin list it could not read (G-528)
+	if err == nil && unread != nil { // plugins_enabled read past a plugin list it could not read
 		ui.Warn("%s: %v", a.Name, unread)
 	}
 	return err

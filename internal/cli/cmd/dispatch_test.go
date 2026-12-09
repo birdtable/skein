@@ -9,8 +9,8 @@ import (
 )
 
 // A note sent to a worker whose lead is not running starts the worker at
-// once, with the note as its first prompt, and starts no one else (#128); the
-// lead is sent nothing, since the run log's start line says it (#3602).
+// once, with the note as its first prompt, and starts no one else; the
+// lead is sent nothing, since the run log's start line says it.
 //
 // What it costs when this fails: a note to an engineer waits until its lead
 // is up and oriented, which on the night run was 160 holds against 10 for
@@ -39,7 +39,7 @@ builder = { kind = "builder", start = "on-demand", reports_to = "hub", repo = "m
 		t.Errorf("the lead has %d notes that wake it, %v", n, err)
 	}
 	// The start's own line in the run log says it; the lead is sent nothing
-	// that asks for nothing (#3602).
+	// that asks for nothing.
 	if notes, _, err := inbox.Held(envDirs(t), "acme", "hub"); err != nil || len(notes) != 0 {
 		t.Errorf("the lead was sent %+v %v", notes, err)
 	}
@@ -56,7 +56,7 @@ builder = { kind = "builder", reports_to = "hub", repo = "me/acme" }
 `
 
 // An agent a park holds down, whose lead is not at its prompt, starts at
-// once for a note held in its inbox, as an on-demand one does (#128).
+// once for a note held in its inbox, as an on-demand one does.
 //
 // What it costs when this fails: a parked builder, which is most of a
 // fleet once agents are parked, waits for its lead with a note in its inbox.

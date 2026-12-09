@@ -16,7 +16,7 @@ var instanceName = regexp.MustCompile(`^([a-z][a-z0-9-]*)-([0-9a-f]{4})$`)
 
 // EngineLaunches is the client of a fleet's launches and instances on
 // skein-engine's socket, which the binary wires: what a start launched and a
-// run made are rows of the fleet's database, never files (#4488).
+// run made are rows of the fleet's database, never files.
 var EngineLaunches func(state string) spec.LaunchRows //nolint:gochecknoglobals // the binary's wiring, as EngineHostQueue
 
 // launchWait bounds one call of the launches: the socket answers at once or

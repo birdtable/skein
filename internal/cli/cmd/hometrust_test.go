@@ -34,7 +34,7 @@ maker = { kind = "builder", repo = "me/acme" }
 	swap(t, &untrustedIn, func(context.Context, spec.Git, []claude.Home, string, string) string { return "/box/acme" })
 	global := filepath.Join(p.claude, ".claude.json")
 	_ = os.WriteFile(global, []byte("{}"), 0o600)
-	// the scratch is not made yet: the plan names it all the same (#3502)
+	// the scratch is not made yet: the plan names it all the same
 	scratch := string(filepath.Separator) + filepath.Join("maker", "scratch")
 	dryRun(t, true)
 	for _, c := range []struct {

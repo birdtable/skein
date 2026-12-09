@@ -15,7 +15,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// #906: skein job stop refuses a session id as its argument, with a
+// skein job stop refuses a session id as its argument, with a
 // one-line reason, from an agent's session and from a terminal alike, and
 // writes nothing to the state folder, no ledger line among it: a job is a
 // command in its own process tree, not a session, and nothing is looked
@@ -44,7 +44,7 @@ func TestJobStopRefusesASessionID(t *testing.T) {
 // real one; redact's generic-api-key rule takes out a TOKEN= set to it.
 const fakeToken = "x7x7x7x7x7x7x7x7"
 
-// #3395: a job started with a token inline holds its command with the
+// a job started with a token inline holds its command with the
 // token masked, so the slot file every agent can read keeps none, and says
 // how many it masked; a holder an older binary wrote raw lists masked, in
 // skein job's text and its --json alike.
@@ -80,7 +80,7 @@ func TestAJobCommandIsMasked(t *testing.T) {
 	}
 }
 
-// #3607: from any project on the machine, skein job names the holder of a
+// from any project on the machine, skein job names the holder of a
 // slot by project/agent with the lead that roster names and the roster
 // file, in its text and in --json: here shop's builder-a, whose lead is
 // shop/lead-b.

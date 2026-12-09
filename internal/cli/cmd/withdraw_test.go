@@ -7,7 +7,7 @@ import (
 	"github.com/birdtable/skein/internal/facts/inbox"
 )
 
-// #3588: a note skein files in a lead's name, such as its own notice, is held
+// a note skein files in a lead's name, such as its own notice, is held
 // with that lead as its sender, and the lead withdraws it as it does its own;
 // another agent still may not.
 //

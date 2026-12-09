@@ -1,7 +1,6 @@
 package cmd
 
-// prune: what of the project's agents' folders in skein's state may go
-// (#3475). A roster agent's scratch untouched for [disk] scratch_days goes,
+// prune: what of the project's agents' folders in skein's state may go. A roster agent's scratch untouched for [disk] scratch_days goes,
 // and the whole folder of an agent no roster names; nothing that holds
 // work no remote has, nor a live agent's folder (R3). A dry run until
 // --apply (R1), naming what goes, what stays and why.
@@ -38,7 +37,7 @@ func Prune(o PruneOptions) int {
 		return code
 	}
 	f := t.Formation
-	items, err := prune.ForRoster(context.Background(), pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), sessionAlive(f), declaredIn(t))) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	items, err := prune.ForRoster(context.Background(), pruneDeps(d, prune.Deps{Project: f.Project, Home: f.Home, Roster: f.Path()}, machineOf(t.Machine).ScratchAfter(), sessionAlive(f), declaredIn(t))) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the agents' folders: %v", err))
 	}
@@ -52,7 +51,7 @@ func Prune(o PruneOptions) int {
 }
 
 // pruneDeps are what a plan over the roster is handed: skein's folders, of, its project, its
-// home as skein.toml sets it and its file (#2505), [disk] scratch_days, alive, the runtime's
+// home as skein.toml sets it and its file, [disk] scratch_days, alive, the runtime's
 // reading of whether a session runs, and named, whether the roster names an agent.
 func pruneDeps(d paths.Dirs, of prune.Deps, after time.Duration, alive func(context.Context, string, string) (bool, string), named func(string) bool) prune.Deps {
 	of.Registry, of.Dirs, of.After, of.Alive, of.Named, of.Git, of.Now = doctor.Registry{}, d, after, alive, named, GitRead, fleetNow()
@@ -79,7 +78,7 @@ func pruneSaid(agent string, apply bool) func([]prune.Item, error) {
 
 // pruneStopped is a clean stop's prune of agent's scratch untouched for
 // [disk] scratch_days: what goes is said and deleted, and what stays is
-// left unsaid, as the stop's business is the stop (#3475). A stop that
+// left unsaid, as the stop's business is the stop. A stop that
 // did not stand down prunes nothing. Its liveness is the stop's own: R3's
 // reading, stood down clean and pushed, then closed, which a fresh read of
 // the list, still holding the session as its process exits, would not say.

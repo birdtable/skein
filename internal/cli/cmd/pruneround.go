@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/jobs"
 )
 
-// pruneRound is the Engine's prune at a round's end (#4697, prune.Scheduled): due [disk] prune_every
+// pruneRound is the Engine's prune at a round's end (prune.Scheduled): due [disk] prune_every
 // since the last, prune_floor_every on the floor, or at once for a start the round queued there (onDisk)
 // or a job that began to wait there since, it deletes what skein prune --apply would in every project's
 // agents' folders, and says each deletion and what it could not do.

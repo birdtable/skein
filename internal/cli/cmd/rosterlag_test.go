@@ -24,7 +24,7 @@ import (
 
 // quietGit is the argv of a git run in dir with git's background maintenance
 // off: a run it starts after a commit, a push or a clone can drop
-// maintenance.lock into the tree while the pair is copied (#3586).
+// maintenance.lock into the tree while the pair is copied.
 func quietGit(dir string, args ...string) []string {
 	return append([]string{"-c", "maintenance.auto=false", "-c", "gc.auto=0", "-C", dir}, args...)
 }
@@ -43,7 +43,7 @@ func gitAs(t *testing.T, dir string, args ...string) string {
 
 // lagPair is the test process's one roster pair: a bare origin whose main
 // gained a commit to skein.toml after the clone was made. Ten git processes
-// a test made it, and a test makes it eight times (#824).
+// a test made it, and a test makes it eight times.
 var lagPair struct {
 	once          sync.Once
 	origin, clone string
@@ -127,7 +127,7 @@ func staleRoster(t *testing.T) (roster, clone string) {
 //
 // What it costs when this fails: git's maintenance drops maintenance.lock into
 // a repository while the pair is copied, and a race run fails on a fixture
-// that is not the code's (#3586).
+// that is not the code's.
 func TestTheLagPairHoldsNoAutoMaintenance(t *testing.T) {
 	t.Parallel()
 	_, clone := staleRoster(t)
@@ -281,7 +281,7 @@ func TestDoctorAndCheckNameARosterBehindOrUnread(t *testing.T) {
 	}
 }
 
-// The operator's ruling of 29 Oct (option A, #657), the watch's step:
+// The operator's ruling of 29 Oct (option A), the watch's step:
 // a clean roster clone behind its origin is fast-forwarded, its roster file
 // is the one pushed, and the fast-forward is logged to runs.jsonl with the
 // commits it applied, so the round's reread runs on it. Left as they are,

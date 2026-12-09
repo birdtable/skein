@@ -16,7 +16,7 @@ import (
 )
 
 // errNotBuilt is a stand-down that refuses, as one over unsaved work does.
-var errNotBuilt = errors.New("skein stop refused (G-011's old words, kept for the tests)")
+var errNotBuilt = errors.New("skein stop refused (old words, kept for the tests)")
 
 // fakeLife is a Lifecycle that runs nothing: each agent's Settle before
 // and after its stand-down, and every call recorded.
@@ -292,7 +292,7 @@ func TestRemoveRefusesUnsavedWorkAndSaysWhat(t *testing.T) {
 	}{
 		{"dirty", &fakeLife{before: map[string]Settle{"e2e": dirty}}, ending.Code(ending.Refused), []string{"a.go, b.go", "1 commit on skein/e2e not pushed", "has work that is not saved"}, ""},
 		{"unread", &fakeLife{before: map[string]Settle{"e2e": {Unread: "work: the config home could not be read"}}}, ending.Code(ending.Failed), []string{"could not tell whether e2e can stand down clean", "work: the config home"}, ""},
-		{"stand-down refused", &fakeLife{before: map[string]Settle{"e2e": {Running: true}}, standDown: errNotBuilt}, ending.Code(ending.Refused), []string{"could not stand down", "G-011"}, "stand down e2e held"},
+		{"stand-down refused", &fakeLife{before: map[string]Settle{"e2e": {Running: true}}, standDown: errNotBuilt}, ending.Code(ending.Refused), []string{"could not stand down", "old words"}, "stand down e2e held"},
 		{"dirty after it", &fakeLife{before: map[string]Settle{"e2e": {Running: true}}, after: map[string]Settle{"e2e": dirty}}, ending.Code(ending.Refused), []string{"a.go, b.go"}, "stand down e2e held"},
 		{"clean after it", &fakeLife{before: map[string]Settle{"e2e": {Running: true}}, after: map[string]Settle{"e2e": {}}}, 0, []string{"stop", "removed e2e"}, "stand down e2e held"},
 	} {

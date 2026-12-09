@@ -78,7 +78,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	defer stop()
 	project, agent, kind := jobs.Identity(d, os.Getenv, os.Getwd) //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-	// a slot file is read by every agent on the machine, so it holds the command masked (#3395)
+	// a slot file is read by every agent on the machine, so it holds the command masked
 	command, masked := jobs.MaskedCommand(o.Argv)
 	s := jobs.Spec{Dir: dir, Slots: j.Slots, Holder: jobs.Holder{Job: o.Name, Project: project, Agent: agent, Kind: kind,
 		Priority: jobs.Priority(j, agent, kind), PID: os.Getpid(), Command: command}}
@@ -113,7 +113,7 @@ func Job(d paths.Dirs, o JobOptions) int {
 // JobStop stops the caller's runs of name's job, or every job's (jobs.StopRuns).
 func JobStop(d paths.Dirs, name string, apply bool) int {
 	who := jobs.Caller(os.Getenv)                                          //nolint:forbidigo // cli.config.3: nothing hands the surface its environment
-	lines, err := jobs.StopRuns(context.Background(), d, name, who, apply) //nolint:forbidigo // the command has no context of its own, as on main (#3455: the line only takes the run's Dirs)
+	lines, err := jobs.StopRuns(context.Background(), d, name, who, apply) //nolint:forbidigo // the command has no context of its own, as on main (the line only takes the run's Dirs)
 	for _, l := range lines {
 		con.Info("%s", l)
 	}
@@ -137,7 +137,7 @@ func JobStop(d paths.Dirs, name string, apply bool) int {
 func jobList(d paths.Dirs, all map[string]machine.Job, asJSON bool) int {
 	qs, err := jobs.Queues(d, all)
 	masked := jobs.MaskQueues(qs) // a slot file an older skein wrote holds its command raw until released
-	book := owners.New(d)         // each agent's lead and roster: a holder may be another project's (#3607)
+	book := owners.New(d)         // each agent's lead and roster: a holder may be another project's
 	switch {
 	case errors.Is(err, jobs.ErrSlotsUnread):
 		return ending.As(ending.Failed, ui.Die("%v", err))

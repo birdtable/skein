@@ -1,7 +1,7 @@
 package cmd
 
-// What doctor says of the disk and the folders skein made (#3481; G-526,
-// #2504): app/prune measures and reads each with the roster that owns it,
+// What doctor says of the disk and the folders skein made:
+// app/prune measures and reads each with the roster that owns it,
 // app/doctor words them, and this prints.
 
 import (
@@ -18,8 +18,8 @@ import (
 )
 
 // readDisk is what doctor says of the disk under d into r: the free space,
-// project's scratch and the shared caches (#3481), then every folder skein
-// made, with its owner, what file claims (#2505) and what was not read.
+// project's scratch and the shared caches, then every folder skein
+// made, with its owner, what file claims and what was not read.
 func readDisk(d paths.Dirs, file, project string, r *DoctorReport) {
 	r.Disk = slices.Concat(prune.DoctorDisk(diskLines(d, project), project, os.Getenv, d.Home, os.UserCacheDir), readBackups(context.Background(), d, r), doctorSizes(d, r)) //nolint:forbidigo // cli.config.3 and .5: other tools' variables and cache folders, which no skein helper holds
 	got, missed := prune.Folders(doctor.Registry{}, d)

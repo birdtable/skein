@@ -142,7 +142,7 @@ func personSteps(t *config.Tree) ([]string, int) {
 // suggestClones are clones of repo setup can see from the fleet folder dir:
 // dir itself, or a folder of the repo's name beside it, where its origin is
 // repo. They are printed as suggestions only, never written or used until a
-// person puts them in machine.toml's [clones] (#143).
+// person puts them in machine.toml's [clones].
 func suggestClones(dir, repo string) []string {
 	_, name, _ := strings.Cut(repo, "/")
 	var out []string
@@ -216,7 +216,7 @@ func missingAddDirs(t *config.Tree) ([]addDir, error) {
 // service sources no shell, so a PATH that reaches skein, tmux, claude and
 // every folder on this PATH, HOME, every XDG_ variable, and the launcher's
 // and runtime's settings set now, without which a fleet on a private tmux
-// sees none of its agents (#206). A profile's AWS_PROFILE stays the shell's.
+// sees none of its agents. A profile's AWS_PROFILE stays the shell's.
 func launchdEnv(d paths.Dirs) map[string]string {
 	env := engine.Env(d.Home, os.Environ(), slices.Concat(spec.EnvSettings, spec.Wired.Runtime("").Env.EnvSettings())...) //nolint:forbidigo // a fleet's worker takes this shell's settings, as its own unit did
 	env["PATH"] = launchd().UnitPath(skeinPath(), os.Getenv("PATH"), spec.Wired.Runtime("").Env.Program())                //nolint:forbidigo // as above
@@ -239,7 +239,7 @@ type SetupOptions struct {
 
 // Setup writes the plugin and says each step only a person can take.
 func Setup(o SetupOptions) int {
-	d, _ := FoldersOrUnread() // the run's folders, read once here at its start (#3455); unread, the launchers' reads fail by name below
+	d, _ := FoldersOrUnread() // the run's folders, read once here at its start; unread, the launchers' reads fail by name below
 	t, code := loadTree(d, o.File)
 	if t == nil {
 		return code

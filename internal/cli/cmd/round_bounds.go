@@ -1,6 +1,6 @@
 package cmd
 
-// How long park waits for the fleet's turn in the Engine's worker (#3862):
+// How long park waits for the fleet's turn in the Engine's worker:
 // at the machine cap a round holds it past a minute, and a park says what
 // it knows well before that.
 

@@ -94,7 +94,7 @@ func TestAWaitBoundsTheHandOffToTheEngine(t *testing.T) { //nolint:paralleltest 
 			swap(t, &EngineDoor, func(string) spec.EngineDoor { return holdingDoor{tc.door} })
 			var took time.Duration
 			// capture stays outside the bubble, so its goroutine reading
-			// the pipe never holds the bubble's clock (#3609)
+			// the pipe never holds the bubble's clock
 			out, code := capture(t, func() int {
 				var code int
 				synctest.Test(t, func(t *testing.T) {

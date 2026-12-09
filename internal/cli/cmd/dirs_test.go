@@ -11,7 +11,7 @@ import (
 
 // testDirs is skein's folders from the test's environment at the moment a
 // command starts, as cmd/skein's readDirs reads the binary's: a test that
-// sets HOME or an XDG variable moves them (#3455).
+// sets HOME or an XDG variable moves them.
 func testDirs() (paths.Dirs, error) { return dirs.ReadHere(os.Getenv) }
 
 // envDirs is testDirs for a test, which fails where they can't be read.
@@ -26,7 +26,7 @@ func envDirs(t testing.TB) paths.Dirs {
 
 // ownDirs is skein's folders under a home of the test's own, read as the
 // binary reads its own (dirs.ReadHere) from variables handed in, never set
-// on the process (#825): tests that call it run side by side, each with its
+// on the process: tests that call it run side by side, each with its
 // own folders. A command that reaches ReadDirs reads the process's, not these.
 func ownDirs(t testing.TB) paths.Dirs {
 	t.Helper()
