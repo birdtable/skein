@@ -13,7 +13,7 @@ import (
 	"testing"
 )
 
-// changie merge writes CHANGELOG.md from .changes (#3457): the header, then each version's
+// changie merge writes CHANGELOG.md from .changes: the header, then each version's
 // file, newest first, a blank line between. The past versions are files of their own, word for
 // word as CHANGELOG.md held them, so the merge at the next release rewrites nothing of them.
 //
@@ -66,7 +66,7 @@ func TestTheChangelogIsChangiesMergeOfItsFiles(t *testing.T) {
 	}
 }
 
-// An entry is plain words a person writes (#3457): each change file under .changes/unreleased
+// An entry is plain words a person writes: each change file under .changes/unreleased
 // holds a body, and none is a commit subject in the conventional form (fix:, feat(x):), which is
 // what a changelog drafted from the commit log looks like.
 //

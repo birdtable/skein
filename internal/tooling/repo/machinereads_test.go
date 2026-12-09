@@ -1,6 +1,6 @@
 package repo
 
-// #3080: a test reads the machine, its processes,
+// A test reads the machine, its processes,
 // its network, its home folder, /proc, a git or go child or the wall clock,
 // only in a machine place: an adapter, clitest, the acceptance suite, e2e,
 // or a file under the build constraint machine. Go answers a test from its
@@ -113,7 +113,7 @@ func taggedMachine(f *ast.File) bool {
 // machinePlace is whether the package in dir may read the machine in its
 // tests: an adapter, by its folder or its legacy place, clitest, the
 // acceptance suite, e2e, or the stand-ins, whose tests run each stand-in as
-// the program it stands in for is run (#3561).
+// the program it stands in for is run.
 func machinePlace(dir string) bool {
 	for _, d := range []string{"internal/tooling/clitest", "internal/tooling/acceptance", "internal/tooling/standin", "e2e"} {
 		if dir == d || strings.HasPrefix(dir, d+"/") {

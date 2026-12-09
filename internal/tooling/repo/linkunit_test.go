@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// #3466: the hook runs on every tool call of every agent, so its link unit
+// The hook runs on every tool call of every agent, so its link unit
 // stays lean: no Charm module (charm.land, github.com/charmbracelet) and no
 // go-console package but its shell quoting, which imports only the standard
 // library (internal/jobs takes it). The terminal app gets the Charm family
@@ -38,7 +38,7 @@ func TestLinkUnitOfTheHookLinksNoCharm(t *testing.T) {
 			}
 		}
 		for _, bad := range notInTheHook(imports) {
-			t.Errorf("%s: the hook links %s, through %s: the hook's link unit takes no Charm module and no go-console package but shell (#3466)",
+			t.Errorf("%s: the hook links %s, through %s: the hook's link unit takes no Charm module and no go-console package but shell",
 				goos, bad, strings.Join(chainTo(imports, units, bad), " -> "))
 		}
 	}

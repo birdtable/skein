@@ -15,7 +15,7 @@ import (
 // says, which reaches every process on the machine that answers to it.
 var killByName = regexp.MustCompile(`\b(pkill|killall)\b|kill\b[^|;\n]*\$\(\s*pgrep|pgrep[^|;\n]*\|\s*xargs\s+kill`)
 
-// B-681 and #806: a pattern kill from one live check reached other agents' jobs
+// A pattern kill from one live check reached other agents' jobs
 // machine-wide, so no script and no checklist ends processes by a name. A live check saves
 // each pid it starts and ends those, with scripts/live-down.
 //

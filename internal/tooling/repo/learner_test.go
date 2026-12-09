@@ -61,7 +61,7 @@ func learnerFaults(files map[string][]byte, exempt func(string) bool) []string {
 
 func lineAt(text, m string) int { return strings.Count(text[:strings.Index(text, m)], "\n") + 1 }
 
-// The engine ships no learner (ruling 73, #2624): no tracked file outside testdata, the
+// The engine ships no learner: no tracked file outside testdata, the
 // decisions and the register is a steward's or a learner's agent file, a skill by those names,
 // or a prompt telling an agent to propose changes to its own roster. A fixture may hold one.
 //

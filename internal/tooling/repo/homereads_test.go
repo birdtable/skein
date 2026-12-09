@@ -1,6 +1,6 @@
 package repo
 
-// #3455: skein's folders are read once, by internal/adapters/dirs at the
+// Skein's folders are read once, by internal/adapters/dirs at the
 // entry, cmd/skein, and handed down as a paths.Dirs. No other file of the
 // program reads the home or an XDG folder variable for a folder, so two
 // commands never disagree on where the state is, and a relative XDG_*
@@ -31,7 +31,7 @@ func homeVars() []string {
 func homeReaders() []string { return []string{"internal/kernel/paths/", "cmd/skein/"} }
 
 // homeExempt are the reads of the account's home that are not skein's
-// folders, kept by #3455: cswap's own folder, and the HOME git is handed,
+// folders: cswap's own folder, and the HOME git is handed,
 // since gitrun hands git none of this process's environment.
 func homeExempt() []string {
 	return []string{
@@ -132,7 +132,7 @@ func TestNoFileReadsTheHomeForAFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, f := range faults {
-		t.Errorf("%s: skein's folders come from the paths.Dirs cmd/skein reads once and hands down (#3455)", f)
+		t.Errorf("%s: skein's folders come from the paths.Dirs cmd/skein reads once and hands down", f)
 	}
 	for _, p := range homeExempt() {
 		if _, ok := tree[p]; !ok {

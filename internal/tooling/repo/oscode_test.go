@@ -1,6 +1,6 @@
 package repo
 
-// arch.ports.24's OS-code scan (#3861, after gragas's os-code task): a Go file
+// arch.ports.24's OS-code scan: a Go file
 // outside testdata carries operating-system code when it has any of these kinds:
 //
 //   - name: a name go build reads as one system's (_GOOS, _GOOS_GOARCH), or that
@@ -233,7 +233,7 @@ func osCodeFiles(t *testing.T, tree map[string]treeFile) map[string][]string {
 	return out
 }
 
-// #3861: each kind of operating-system code turns the scan red, planted in a file of its own,
+// Each kind of operating-system code turns the scan red, planted in a file of its own,
 // and a file that carries none, the same words in a comment or a field of another name, stays
 // green.
 //
@@ -281,7 +281,7 @@ func TestTheOSCodeCheckSeesEachKindRed(t *testing.T) {
 	}
 }
 
-// #3861: each kind, planted in the tree as a new file with no row, makes the exemptions check
+// Each kind, planted in the tree as a new file with no row, makes the exemptions check
 // name that file: the scan and the rows meet, not only the scan alone.
 //
 // What it costs when this fails: the scan sees a kind and the rows' check never asks it.
@@ -316,11 +316,11 @@ func TestAPlantedOSFileWithNoRowIsRed(t *testing.T) {
 	}
 }
 
-// osRowsMarker is the line the list carries from #3861 on: a base without it was counted by the
+// osRowsMarker is the line the list carries: a base without it was counted by the
 // older scan, so the list is held to it only once main has it.
 const osRowsMarker = "# os-code (#3861)"
 
-// #3861: the rows only fall. A row's path that the list at the merge base of HEAD with origin/main
+// The rows only fall. A row's path that the list at the merge base of HEAD with origin/main
 // does not hold is red, so an addition, a swap and a rename are refused, and a removal always
 // passes. With no merge base (a tarball, a shallow clone, no origin/main), or a base whose list
 // predates the scan, it says so and holds nothing.

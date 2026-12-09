@@ -15,11 +15,11 @@ import (
 
 // A git hook exports GIT_DIR, and a git run under it that is not given the
 // folder's own repository reads or writes the hook's: `git init` in a temp
-// folder re-initialised the shared clone and set its core.bare (#210).
+// folder re-initialised the shared clone and set its core.bare.
 var runsGit = regexp.MustCompile("(?m)^[^`]*exec\\.Command(Context)?\\([^)]*\"git\"")
 
 // scrubs is what a file that runs git must hold: go-testkit's Clean, which
-// leaves out a run's GIT_ variables (B-656), or its own removal of every
+// leaves out a run's GIT_ variables, or its own removal of every
 // GIT_ variable.
 func scrubs(src string) bool {
 	return strings.Contains(src, "testkit.Clean(") || strings.Contains(src, `HasPrefix(kv, "GIT_")`)
@@ -28,7 +28,7 @@ func scrubs(src string) bool {
 // unscrubbed is whether src runs git and does not scrub the environment.
 func unscrubbed(src string) bool { return runsGit.MatchString(src) && !scrubs(src) }
 
-// The shape that did it (#210): a test that ran `git init` and `git remote
+// The shape that did it: a test that ran `git init` and `git remote
 // add` bare, so under the pre-push hook they reinitialised the shared clone.
 // The scan must be red on it, green on the scrubbed form, and silent on a
 // string that only mentions the call.
@@ -69,7 +69,7 @@ func TestEveryFileThatRunsGitScrubsTheHooksRepository(t *testing.T) {
 
 // A git hook exports GIT_DIR, and a test that starts a repository in its own
 // folder with git's environment as it came wrote to the repository the hook
-// named (G-466, #210). The helper tests use for that, testkit.Clean(os.Environ()), is
+// named. The helper tests use for that, testkit.Clean(os.Environ()), is
 // run in a child of this test binary whose environment
 // names a decoy as GIT_DIR, on a repository made in the test's own folder:
 // the decoy's config is the same after, and the folder holds the repository.
@@ -78,7 +78,7 @@ func TestEveryFileThatRunsGitScrubsTheHooksRepository(t *testing.T) {
 //
 // What it costs when this fails: a test that starts a repository in a
 // temp folder rewrites the repository the pushing hook named, and the shared
-// clone goes core.bare=true (#210).
+// clone goes core.bare=true.
 func TestTheGitHelpersLeaveTheHooksRepositoryAlone(t *testing.T) {
 	t.Parallel()
 	if _, err := exec.LookPath("git"); err != nil {
@@ -153,8 +153,8 @@ func TestGitHelpersChild(t *testing.T) {
 }
 
 // startsGit is whether a non-test source file starts git itself: none may,
-// since every git skein runs goes through gitrun (#3541), which pins what a
-// repository's config could run (#231).
+// since every git skein runs goes through gitrun, which pins what a
+// repository's config could run.
 func startsGit(path, src string) bool {
 	return !strings.HasSuffix(path, "_test.go") && runsGit.MatchString(src)
 }

@@ -14,7 +14,7 @@ import (
 	"testing"
 )
 
-// #3454: what skein listens on. The view binds loopback alone, through
+// What skein listens on. The view binds loopback alone, through
 // go-socket's listen with LoopbackOnly, and the approvals socket is a Unix
 // socket in the owner's state folder, a path listen.Local names; nothing of
 // skein binds a TCP address any other way, through net or net/http.
@@ -157,7 +157,7 @@ func hasOption(c *ast.CallExpr, names map[string]string, opt string) bool {
 	})
 }
 
-// #3454: go-socket's listen and peer are imported where each is held and
+// Go-socket's listen and peer are imported where each is held and
 // nowhere else: listen by the view (loopback), the approvals socket,
 // skein-engine's door and the suites' enginetest, which picks a free loopback
 // port, and peer by osuser, which reads who called, by the
@@ -200,10 +200,10 @@ func TestGoSocketIsImportedWhereItIsHeld(t *testing.T) {
 	}
 }
 
-// #3454: the units that run on every hook call, and the plain binaries
+// The units that run on every hook call, and the plain binaries
 // once they are made, link no go-socket package and not the approvals
 // socket, read for linux, darwin and windows. cmd/skein-plain is the whole
-// command tree (#874), whose view listens on loopback through go-socket's
+// command tree, whose view listens on loopback through go-socket's
 // listen, so it is held to the peer reader and the approvals socket alone.
 //
 // What it costs when this fails: every hook call of every agent loads a

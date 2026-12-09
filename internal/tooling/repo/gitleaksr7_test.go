@@ -27,7 +27,7 @@ func gitleaks(t *testing.T) string {
 	return isolate.Tool(t, "gitleaks", "github.com/zricethezav/gitleaks/v8@v"+pin)
 }
 
-// #3535: R7's rules that need no list are .gitleaks.toml's: a home folder by
+// R7's rules that need no list are .gitleaks.toml's: a home folder by
 // its user's name, a tailnet's name and a home or tailnet address. Each is
 // planted in a file of its own and scanned with the repo's own config, so
 // gitleaks' keyword prefilter runs as task secrets-history runs it: the home rule's

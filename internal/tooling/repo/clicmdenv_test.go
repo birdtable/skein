@@ -11,7 +11,7 @@ import (
 	"testing"
 )
 
-// The cli/cmd tests that set the process environment (#825, G-635): a t.Setenv keeps its test
+// The cli/cmd tests that set the process environment: a t.Setenv keeps its test
 // off t.Parallel, and most of them set only a folder that a command could be handed. Every call
 // left is a line of testdata/setenv-exceptions/cli-cmd.txt with its reason, keyed by file, test
 // and variable, not by line, so an edit elsewhere in a file moves none of them. The list only
