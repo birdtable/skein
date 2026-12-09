@@ -303,8 +303,38 @@ func TestTheTestWorkflowRunsEachStageWhereItFindsSomething(t *testing.T) {
 			t.Errorf("test.yml's proved lacks %q: %s", want, ciKey(jobs["proved"], "if"))
 		}
 	}
+	// proved hands its needs to birdtable/ci's verdict, which uploads proved-tree-<tree> when
+	// changes names the whole tree it proved (proof-tree), every need passed and the verdict is green
+	proved := strings.Join(jobs["proved"], "\n")
+	for _, want := range []string{"uses: birdtable/ci/actions/verdict@", "needs: ${{ toJSON(needs) }}", "proof: true"} {
+		if !strings.Contains(proved, want) {
+			t.Errorf("test.yml's proved lacks %q", want)
+		}
+	}
+	if !strings.Contains(strings.Join(jobs["changes"], "\n"), "proof-tree: ${{ steps.tree.outputs.proof-tree }}") {
+		t.Error("test.yml's changes does not name the tree a whole-tree run proves (proof-tree)")
+	}
+	// the shared changes job (scope) runs first, and changes runs whatever it did, honouring its full
+	// and running everything when it did not succeed, so a broken scope never skips a required check
+	scope := strings.Join(jobs["scope"], "\n")
+	for _, want := range []string{"uses: birdtable/ci/actions/changes@", "domains-file: gate/domains.txt", "batch-branch: drain-*"} {
+		if !strings.Contains(scope, want) {
+			t.Errorf("test.yml's scope lacks %q", want)
+		}
+	}
+	changes := strings.Join(jobs["changes"], "\n")
+	if ciKey(jobs["changes"], "needs") != "[scope]" || !strings.Contains(ciKey(jobs["changes"], "if"), "!cancelled()") {
+		t.Errorf("test.yml's changes does not run after scope whatever it did: needs %q, if %s", ciKey(jobs["changes"], "needs"), ciKey(jobs["changes"], "if"))
+	}
+	for _, want := range []string{"SCOPE: ${{ needs.scope.result }}", "SCOPE_FULL: ${{ needs.scope.outputs.full }}"} {
+		if !strings.Contains(changes, want) {
+			t.Errorf("test.yml's changes lacks %q", want)
+		}
+	}
+	// a tag's verdict asks birdtable/ci's tree-proof for a drain's or the merge queue's proof of
+	// this repo's test.yml, at a commit validate-sha holds to main
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"actions: read", "name=proved-tree-$tree", `.head_repository.full_name == $repo`, `.conclusion == "success"`, `startswith("drain-")`} {
+	for _, want := range []string{"actions: read", "uses: birdtable/ci/actions/validate-sha@", "uses: birdtable/ci/actions/tree-proof@", `workflow-paths: '[".github/workflows/test.yml"]'`, "proof-sources: batch,merge_group", "batch-branch: drain-*"} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("test.yml's verdict lacks %q", want)
 		}
