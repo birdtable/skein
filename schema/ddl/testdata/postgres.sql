@@ -165,7 +165,6 @@ CREATE TABLE IF NOT EXISTS config_versions (
   first_seen_at BIGINT NOT NULL,
   last_seen_at BIGINT NOT NULL,
   stored_at TEXT,
-  legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS content (
@@ -189,6 +188,15 @@ CREATE TABLE IF NOT EXISTS cost_lines (
   price_version TEXT,
   cost_usd DOUBLE PRECISION,
   PRIMARY KEY (step_id, cause_kind, cause_ref)
+);
+CREATE TABLE IF NOT EXISTS database_sizes (
+  machine TEXT NOT NULL,
+  database TEXT NOT NULL,
+  day BIGINT NOT NULL,
+  measured_at BIGINT NOT NULL,
+  bytes BIGINT CHECK (bytes >= 0),
+  unread TEXT CHECK ((bytes IS NULL) <> (unread IS NULL)),
+  PRIMARY KEY (machine, database, day)
 );
 CREATE TABLE IF NOT EXISTS decisions (
   id TEXT NOT NULL,
@@ -643,7 +651,6 @@ CREATE TABLE IF NOT EXISTS runs (
   tenant TEXT,
   region TEXT,
   disputed BIGINT NOT NULL DEFAULT 0 CHECK (disputed IN (0, 1)),
-  legacy BIGINT NOT NULL DEFAULT 0 CHECK (legacy IN (0, 1)),
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS sends (

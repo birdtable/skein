@@ -144,6 +144,9 @@ const (
 	keyClaudeAISkills = "claude_ai_skills"
 	keyMCPStrict      = "mcp_strict"
 	keyEnv            = "env"
+	// keyBudget is a kind file's budget = { per_run, per_item }: read past
+	// by the key table, and read whole in the application layer (app/usage).
+	keyBudget = "budget"
 )
 
 // Inbounds are cross_session_inbound's values, Claude's crossSessionInbound

@@ -10,8 +10,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/agentrows"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
@@ -24,6 +25,17 @@ type engineReads struct {
 	events  []spec.SpoolEvent
 	notices []spec.Notice
 	err     error
+}
+
+func (e engineReads) Contexts(_ context.Context, q spec.ContextsAsk) ([]spec.ContextReading, error) {
+	if e.err != nil {
+		return nil, e.err
+	}
+	out := make([]spec.ContextReading, 0, len(q.Agents))
+	for _, a := range q.Agents {
+		out = append(out, transcript.ContextOf(q.Homes, a, q.At))
+	}
+	return out, nil
 }
 
 func (e engineReads) OpenNotices(context.Context, string) ([]spec.Notice, error) {
@@ -121,7 +133,7 @@ func TestStatusCarriesTheEnginesRowBesideTheState(t *testing.T) { //nolint:paral
 func TestStatusCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	reads := engineReads{events: []spec.SpoolEvent{{ID: "q.guard.decision.1", TS: fleetNow(), Project: "acme", Agent: "builder",
-		Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"rule": "no-force", "decision": "deny"}}}}
+		Kind: event.GuardDecision, Src: "hook", Data: map[string]any{"rule": "no-force", "decision": "deny"}}}}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
 	var unread string
 	denied := func() string {
@@ -204,7 +216,7 @@ func TestStatusAndThePlanSayOnceThatHookEventsAreUnread(t *testing.T) { //nolint
 func TestTheReportCountsARefusalOnlyTheEngineHolds(t *testing.T) { //nolint:paralleltest // serial: it swaps EngineReads
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	reads := engineReads{events: []spec.SpoolEvent{{ID: "q.guard.decision.2", TS: time.Now().Add(-time.Minute), Project: "acme", Agent: "builder",
-		Kind: spool.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny"}}}}
+		Kind: event.GuardDecision, Src: "hook", Data: map[string]any{"guard": "gate", "decision": "deny"}}}}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
 	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
 		t.Fatal(err)

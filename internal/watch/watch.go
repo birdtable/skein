@@ -3,13 +3,14 @@
 // person, whether for input or for a permission, and stalled, an
 // instruction followed by no tool step while not waiting. It reads the
 // runtime's own state (`claude agents --json`'s status and waitingFor)
-// and the spool's events, acts on nothing, types nothing, and is
+// and the hook events, acts on nothing, types nothing, and is
 // called by the reconcile's round, never by the hook.
 package watch
 
 import (
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -128,6 +129,11 @@ type Finding struct {
 	// Run is the CI run a CI run's finding is about, owner/name/<id>: one
 	// episode a run, whenever two end.
 	Run string `json:"run,omitempty"`
+	// Item and ItemBudget are the work item an item budget's finding is
+	// about and the budget it came to warn_at of: one episode an item and
+	// budget, told once.
+	Item       string `json:"item,omitempty"`
+	ItemBudget int64  `json:"-"`
 	// Spell, when set, dates the episode in Since's place: a lead's idle is
 	// told once for its team's wait, not once for each of its own idles.
 	Spell time.Time `json:"-"`
@@ -145,6 +151,9 @@ func (f Finding) Key() string {
 	key := f.Agent + "|" + f.Kind + "|" + at.UTC().Format(time.RFC3339)
 	if f.Run != "" {
 		key += "|" + f.Run
+	}
+	if f.Item != "" {
+		key += "|" + f.Item + "|" + strconv.FormatInt(f.ItemBudget, 10)
 	}
 	return key
 }
@@ -286,7 +295,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	}
 	if len(mine) == 0 {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
-			Detail: "alive, and no hook event in the spool: the session may sit at a trust dialog or run without skein's plugin"}}
+			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
 	if f, ok := stalled(a, mine, now, th); ok && !waitingIdle(a) {
 		f.Lead = lead

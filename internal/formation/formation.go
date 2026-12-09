@@ -117,6 +117,9 @@ type Formation struct {
 	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
 	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// Budgets is [budgets], read and checked through facts/roster/read by
+	// app/usage: per_run, per_item, warn_at and the windows.
+	Budgets map[string]any `toml:"budgets"`
 	// TrustFolders is whether a start marks the folders skein hands the
 	// runtime trusted in the start's config home first, so no trust dialog
 	// waits on a person: nil for DefaultTrustFolders, false for none.
@@ -126,6 +129,8 @@ type Formation struct {
 	Talk *Talk `toml:"talk"`
 	// Send is how send and release meet the fleet's turn.
 	Send *Send `toml:"send"`
+	// Report is the morning report's [report] table.
+	Report *Report `toml:"report"`
 	// Sweep is [sweep]: the worker's round when nothing changes, and the
 	// restart of an on-demand agent that went down with live work.
 	Sweep *Sweep `toml:"sweep"`
@@ -798,6 +803,11 @@ func (f *Formation) checkTop() []error {
 		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
 	}
 	f.checkSend(bad)
+	if f.Report != nil && f.Report.WakeWithin != "" {
+		if d, ok := ParseDuration(f.Report.WakeWithin); !ok || d > MaxWakeWithin {
+			bad(f.line("report.wake_within"), "[report] wake_within %q is not a time like 1m or 90s, at most %s", f.Report.WakeWithin, MaxWakeWithin)
+		}
+	}
 	f.checkSweep(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)
@@ -1159,6 +1169,34 @@ func (f *Formation) TalkWindow() (time.Duration, bool) {
 		return DefaultTalkWindow, true
 	}
 	return ParseDuration(f.Talk.Window)
+}
+
+// A Report is the roster's [report] table: how the morning report reads
+// what happened over its window.
+type Report struct {
+	// WakeWithin is how near to a session's start a note's delivery is for
+	// the note to have woken it: "" for DefaultWakeWithin.
+	WakeWithin string `toml:"wake_within"`
+}
+
+// DefaultWakeWithin is [report] wake_within unset, and MaxWakeWithin the
+// most it may be: past it, a note delivered to a session already at work
+// would read as the wake that started it.
+const (
+	DefaultWakeWithin = time.Minute
+	MaxWakeWithin     = 10 * time.Minute
+)
+
+// WakeWithin is how near to a session's start a note's delivery is for the
+// morning report to count the note as the wake that started it.
+func (f *Formation) WakeWithin() time.Duration {
+	if f.Report == nil {
+		return DefaultWakeWithin
+	}
+	if d, ok := ParseDuration(f.Report.WakeWithin); ok {
+		return d
+	}
+	return DefaultWakeWithin
 }
 
 // ParseDuration is s as a duration, and false for never or unset.

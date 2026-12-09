@@ -38,6 +38,10 @@ const (
 	// was down (DownReason), or what was written since the backup it
 	// restored a database from.
 	Gap = "gap"
+	// Swept is the Engine's line for one detail table's sweep: its
+	// cut-off, the rows it deleted, those kept for a session with no total
+	// yet, and the config that set the rule (SweptLine).
+	Swept = "swept"
 )
 
 // KindOK is the check an action must pass before Append writes its line:

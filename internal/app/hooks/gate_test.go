@@ -9,7 +9,7 @@ import (
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/brief"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -24,7 +24,7 @@ const pausedFile = `{"phase":"paused","since":"2026-10-21","decision":"acme-12",
 type guardWorld struct {
 	d      Deps
 	phase  *phase.Fake
-	events []spool.Event
+	events []event.Event
 }
 
 func newGuardWorld(t *testing.T, agent, body string) *guardWorld {
@@ -45,7 +45,7 @@ func newGuardWorld(t *testing.T, agent, body string) *guardWorld {
 		},
 		Remote:   func(context.Context, string) (string, error) { return "", errors.New("no origin") },
 		Outgoing: func(context.Context, string) ([]string, error) { return nil, nil },
-		Record:   func(_ paths.Dirs, e spool.Event) error { w.events = append(w.events, e); return nil },
+		Record:   func(_ paths.Dirs, e event.Event) error { w.events = append(w.events, e); return nil },
 	}
 	return w
 }
@@ -114,9 +114,9 @@ func TestAsk(t *testing.T) {
 // or the spool says nothing of a push the gate held.
 func TestGuardDecisionLines(t *testing.T) {
 	t.Parallel()
-	line := func(w *guardWorld) spool.Event {
+	line := func(w *guardWorld) event.Event {
 		t.Helper()
-		if len(w.events) != 1 || w.events[0].Kind != spool.GuardDecision {
+		if len(w.events) != 1 || w.events[0].Kind != event.GuardDecision {
 			t.Fatalf("spool lines %v", w.events)
 		}
 		return w.events[0]

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/isolate"
@@ -16,7 +16,7 @@ type held struct{ at time.Time }
 
 func (h held) Between(string, time.Time, time.Time) (spec.SpoolRead, error) {
 	return spec.SpoolRead{Events: []spec.SpoolEvent{{
-		Kind: spool.GuardDecision, Agent: "builder", TS: h.at, Data: map[string]any{"rule": "Bash(a)"},
+		Kind: event.GuardDecision, Agent: "builder", TS: h.at, Data: map[string]any{"rule": "Bash(a)"},
 	}}}, nil
 }
 

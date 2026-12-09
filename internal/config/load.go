@@ -120,6 +120,8 @@ type kindDef struct {
 	// took a starter's values, and still doesn't.
 	builtin bool
 	line    int
+	// src is the kind's own file, nil for a starter or an [[kind]] block.
+	src *source
 }
 
 var nameOK = regexp.MustCompile(`^[a-z][a-z0-9-]{0,39}$`)
@@ -286,7 +288,8 @@ func (t *Tree) readKinds() []error {
 			continue
 		}
 		var more []error
-		k.layer, more = t.settings(m, Kind, s, "", name, blockSkip(m)...)
+		k.src = s
+		k.layer, more = t.settings(m, Kind, s, "", name, append(blockSkip(m), keyBudget)...)
 		errs = append(errs, more...)
 		errs = append(errs, t.runtimeBlock(k.layer, m, Kind, s, name)...)
 	}

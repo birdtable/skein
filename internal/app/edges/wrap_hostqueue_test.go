@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/heldfake"
 )
@@ -15,7 +15,7 @@ import (
 func TestTheHeldStartsWrapperCarriesEachCall(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	events := 0
-	rec := &Recorder{Project: "acme", Append: func(spool.Event) error { events++; return nil }}
+	rec := &Recorder{Project: "acme", Append: func(event.Event) error { events++; return nil }}
 	ctx := context.Background()
 	inner := &heldfake.Queue{}
 	q, err := WrapEngineHostQueue(inner, rec, EngineDoorLink())
