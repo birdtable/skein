@@ -1,1 +1,1 @@
-internal/cli/cmd/remove.go 4
+internal/cli/cmd/remove.go 3

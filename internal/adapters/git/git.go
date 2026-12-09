@@ -2,13 +2,16 @@
 // G-605 and G-604, operator, 28 Oct 2026; R8): `git clone` of a repo's main
 // clone where it is missing, `git worktree add` of an agent's folder, for a
 // launcher that makes no folder of its own, the copy of the ignored
-// files a repo's .worktreeinclude names into it (D26), and `git merge
+// files a repo's .worktreeinclude names into it (D26), `git merge
 // --ff-only` of the roster's own clone to its origin's default branch when
-// it is clean and behind (B-665, operator, 29 Oct, option A, #657). It reads nothing
-// and decides nothing: what to add, and whether to, is internal/app/lifecycle's
-// over gitread's reads, and whether to fast-forward the watch's: one
-// source, one effector. A repo test holds it to its verbs: no
-// remove, push, checkout or reset, and a merge only as --ff-only.
+// it is clean and behind (B-665, operator, 29 Oct, option A, #657), and `git
+// worktree remove` of an agent's folder skein added, never forced, on
+// `skein remove --apply` once it stood down clean and pushed (G-612, R3). It
+// reads nothing and decides nothing: what to add or remove, and whether to,
+// is internal/app/lifecycle's over gitread's reads, and whether to
+// fast-forward the watch's: one source, one effector. A repo test holds it
+// to its verbs: no push, checkout or reset, a merge only as --ff-only, and
+// a remove only as worktree remove, never forced.
 //
 // A clone runs with the login already on the machine, its credential
 // helper or its ssh agent, and never prompts: with none, git fails and says
