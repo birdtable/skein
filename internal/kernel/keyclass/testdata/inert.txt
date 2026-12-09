@@ -1,6 +1,3 @@
-budget.per_item
-budgets.per_item
-budgets.per_run
 phases.<name>.rollout
 record.classes
 record.retention

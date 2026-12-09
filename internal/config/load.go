@@ -453,12 +453,6 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			errs = append(errs, fmt.Errorf("%s: %s", at, msg))
 			continue
 		}
-		if k == keyBudget && lv == Kind {
-			if err := t.budget(m[k], s, prefix, line); err != nil {
-				errs = append(errs, fmt.Errorf("%s: %w", at, err))
-			}
-			continue
-		}
 		def, ok := keyNamed(k)
 		if w, warned := t.unknownKey(k, ok, lv, s, prefix, line); warned {
 			t.unknown = append(t.unknown, w)
@@ -513,33 +507,6 @@ func (t *Tree) unknownKey(k string, known bool, lv Level, s *source, prefix stri
 		return Warning{}, false
 	}
 	return Warning{File: s.show, Line: line, Msg: t.misplaced(k, key{}, false, lv, "")}, true
-}
-
-// budget reads a kind's budget, raw, set at line of s: a mode is refused,
-// since a version removed it, and per_item is inert, a warning check names.
-func (t *Tree) budget(raw any, s *source, prefix string, line int) error {
-	m, _ := raw.(map[string]any)
-	for _, k := range sortedKeys(m) {
-		path := keyBudget + "." + k
-		if sub, ok := m[k].(map[string]any); ok && sub["mode"] != nil {
-			if msg, gone := keyclass.Removed(path + ".mode"); gone {
-				return errors.New(msg)
-			}
-		}
-		msg, ok := keyclass.Inert(path)
-		if !ok {
-			msg = path + " is not a key skein knows"
-		}
-		at := formation.LineOf(s.lines, prefix+path)
-		if at == 0 {
-			at = line
-		}
-		t.unknown = append(t.unknown, Warning{File: s.show, Line: at, Msg: msg, Inert: ok})
-	}
-	if m == nil {
-		t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: keyBudget + " is not a table: it is budget = { per_item = { tokens = ... } }"})
-	}
-	return nil
 }
 
 // nearKey is the key k likely meant at level lv, "" for none: a setting,

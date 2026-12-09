@@ -162,10 +162,6 @@ type Formation struct {
 	// Defaults is [defaults], every agent's settings in this project.
 	// internal/config reads and checks it, with each key's line.
 	Defaults map[string]any `toml:"defaults"`
-	// Budgets is [budgets] as written: nothing in this version acts on it,
-	// so its keys are named by check as inert, or refused where a version
-	// removed them (budgets.go).
-	Budgets map[string]any `toml:"budgets"`
 
 	// path and source are kept so an error can name the file and the line,
 	// and lines is where each key is, read by go-toml's parser.
@@ -588,9 +584,6 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
-	if err := f.readBudgets(); err != nil {
-		return nil, err
-	}
 	f.inertKeys()
 	if row, ok := f.removed("verdicts"); ok {
 		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")

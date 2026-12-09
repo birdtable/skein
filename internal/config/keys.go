@@ -153,10 +153,6 @@ var Inbounds = []string{"accept", "hold", "refuse"}
 // told the new one, not "not a key skein knows".
 var renamed = map[string]string{"inbound": keyInbound}
 
-// keyBudget is a kind's budget = { per_item = ... }: read past, and named
-// by check as inert until its token ceiling is built.
-const keyBudget = "budget"
-
 // MessageWindow is the window message_max counts over.
 const MessageWindow = 10 * time.Minute
 

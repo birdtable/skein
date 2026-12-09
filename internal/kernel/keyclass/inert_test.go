@@ -9,7 +9,7 @@ import (
 
 // mostInert is the most keys the inert list may hold. It only falls: a key
 // wired, or removed, lowers it, and a release ships it at 0.
-const mostInert = 8
+const mostInert = 5
 
 // The inert keys are the lines of testdata/inert.txt, word for word, and
 // the list only falls.
@@ -40,8 +40,8 @@ func TestTheInertListOnlyFalls(t *testing.T) {
 // key's refusal names the version that removed it.
 func TestAnInertKeyIsNamedAndARemovedOneRefused(t *testing.T) {
 	t.Parallel()
-	if msg, ok := Inert("budgets.per_run"); !ok || !strings.Contains(msg, "budgets.per_run is read and nothing acts on it in this version") {
-		t.Errorf("Inert(budgets.per_run) = %q, %v", msg, ok)
+	if msg, ok := Inert("record.classes"); !ok || !strings.Contains(msg, "record.classes is read and nothing acts on it in this version") {
+		t.Errorf("Inert(record.classes) = %q, %v", msg, ok)
 	}
 	if msg, ok := Removed("wake_window"); !ok || msg != "wake_window was removed in v0.4.0: nothing acted on it, so delete it" {
 		t.Errorf("Removed(wake_window) = %q, %v", msg, ok)

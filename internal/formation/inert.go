@@ -1,36 +1,6 @@
 package formation
 
-import (
-	"errors"
-
-	"github.com/birdtable/skein/internal/kernel/keyclass"
-)
-
-// readBudgets reads [budgets]: a key a version took away is refused, naming
-// the version, and a key nothing in this version acts on is a warning check
-// names, as is a key skein does not know.
-func (f *Formation) readBudgets() error {
-	var errs []error
-	for _, k := range sortedByLine(f.lines, "budgets", f.Budgets) {
-		path := "budgets." + k
-		if msg, gone := keyclass.Removed(path); gone {
-			errs = append(errs, f.errAt(LineOf(f.lines.keys, path), "%s", msg))
-			continue
-		}
-		if sub, ok := f.Budgets[k].(map[string]any); ok {
-			if msg, gone := keyclass.Removed(path + ".mode"); gone && sub["mode"] != nil {
-				errs = append(errs, f.errAt(LineOf(f.lines.keys, path+".mode"), "%s", msg))
-				continue
-			}
-		}
-		msg, ok := keyclass.Inert(path)
-		if !ok {
-			msg = path + " is not a key skein knows"
-		}
-		f.unknown = append(f.unknown, keyclass.Unknown{Line: LineOf(f.lines.keys, path), Msg: msg, Inert: ok})
-	}
-	return errors.Join(errs...)
-}
+import "github.com/birdtable/skein/internal/kernel/keyclass"
 
 // inertKeys names, as warnings check prints, each key the file sets that
 // this version reads and nothing acts on: the top-level standdown, a

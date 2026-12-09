@@ -13,9 +13,6 @@ import (
 // test its most), and a release ships it empty: each key is wired by then or
 // moves to removed.
 var inert = map[string]string{
-	"budgets.per_run":  "a run's token ceiling, which warns the lead, is not built yet",
-	"budgets.per_item": "a work item's token ceiling, which warns the lead, is not built yet",
-	"budget.per_item":  "a kind's token ceiling for a work item, which warns the lead, is not built yet",
 	// skein.toml's top-level standdown: only check --suggest shows it.
 	"standdown": "no stand-down reads it",
 	// a [phases.<name>] table's rollout: kept as the file is read, read by nothing.
@@ -39,11 +36,7 @@ type Removal struct {
 // that still sets one is refused, naming the version and what to do, so a
 // key that does nothing is never kept by a file that still reads.
 var removed = map[string]Removal{
-	"wake_window":            {"v0.4.0", "nothing acted on it, so delete it"},
-	"budgets.skein_overhead": {"v0.4.0", "nothing acted on it, so delete it"},
-	"budgets.per_run.mode":   {"v0.4.0", "a budget warns and never stops a run, so delete it"},
-	"budgets.per_item.mode":  {"v0.4.0", "a budget warns and never stops a run, so delete it"},
-	"budget.per_item.mode":   {"v0.4.0", "a budget warns and never stops a run, so delete it"},
+	"wake_window": {"v0.4.0", "nothing acted on it, so delete it"},
 }
 
 // Inert is the warning for path, a key set in a file that nothing in this
