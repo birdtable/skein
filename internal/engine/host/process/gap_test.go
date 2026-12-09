@@ -11,7 +11,6 @@ import (
 	"github.com/birdtable/go-testkit"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -61,7 +60,7 @@ func (d chainDB) Append(_ context.Context, b []byte) (spec.Head, error) {
 func TestAStartSaysHowLongTheEngineWasDown(t *testing.T) {
 	t.Parallel()
 	home := testkit.ShortDir(t)
-	list := worker.At(home)
+	list := &heldList{}
 	for _, name := range []string{"acme", "tidy"} {
 		if _, err := list.Hand(t.Context(), spec.Fleet{Name: name, File: roster(t, name+".toml")}); err != nil {
 			t.Fatal(err)

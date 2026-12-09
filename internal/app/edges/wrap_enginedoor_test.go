@@ -21,7 +21,8 @@ func (s stubEngineDoor) Await(context.Context, time.Time) error { return s.err }
 func (s stubEngineDoor) Fleets(context.Context) (spec.EngineFleets, error) {
 	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, s.err
 }
-func (s stubEngineDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
+func (s stubEngineDoor) Own(_ context.Context, f spec.Fleet) (spec.EngineFleets, error) {
+	name, file := f.Name, f.File
 	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: []spec.EngineFleet{{Name: name, File: file}}}, s.err
 }
 func (s stubEngineDoor) LetGo(context.Context, string) (spec.EngineFleets, error) {
@@ -70,8 +71,8 @@ func TestWrapEngineDoor(t *testing.T) { //nolint:paralleltest // serial: freshLi
 			if werr, ierr := w.Await(ctx, time.Time{}), inner.Await(ctx, time.Time{}); !errors.Is(werr, ierr) {
 				t.Errorf("await: %v, want %v", werr, ierr)
 			}
-			wo, werr := w.Own(ctx, "acme", "/box/acme/skein.toml")
-			io, ierr := inner.Own(ctx, "acme", "/box/acme/skein.toml")
+			wo, werr := w.Own(ctx, spec.Fleet{Name: "acme", File: "/box/acme/skein.toml"})
+			io, ierr := inner.Own(ctx, spec.Fleet{Name: "acme", File: "/box/acme/skein.toml"})
 			wl, werr2 := w.LetGo(ctx, "acme")
 			il, ierr2 := inner.LetGo(ctx, "acme")
 			if !reflect.DeepEqual(wo, io) || !errors.Is(werr, ierr) || !reflect.DeepEqual(wl, il) || !errors.Is(werr2, ierr2) {

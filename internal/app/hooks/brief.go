@@ -63,7 +63,7 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 	for _, k := range f.Children(a.Name) {
 		in.Reports = append(in.Reports, k.Name)
 	}
-	readPhase(ctx, f, a, d, &in)
+	readPhase(ctx, f, a, e.AskMode, d, &in)
 	if dir, err := d.Dirs.Scratch(f.Project, a.Name); err == nil {
 		in.Scratch = dir
 	}
@@ -85,8 +85,9 @@ func Gather(ctx context.Context, p *Project, agent string, d Deps) (brief.Input,
 }
 
 // readPhase fills the phase line, what it allows and whether a may ask a
-// person, from d.Phase: none leaves them as they are.
-func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, d Deps, in *brief.Input) {
+// person, or has its question recorded under its own ask mode, mode, from
+// d.Phase: none leaves them as they are.
+func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, mode string, d Deps, in *brief.Input) {
 	if d.Phase == nil {
 		return
 	}
@@ -106,6 +107,28 @@ func readPhase(ctx context.Context, f *formation.Formation, a formation.Agent, d
 	}
 	in.Phase, in.PhaseAllows = r.Line(), r.Allows()
 	in.MayAsk = r.Known() && r.MayAsk(a.Name, a.Role) || !r.Configured
+	in.Records = recordsAsk(r, a, mode)
+}
+
+// recordsAsk is whether r records a's question, under a's own ask mode,
+// mode, rather than letting it wait or refusing it: in an unattended
+// state, a question its ask list lets a ask, unless a's ask mode is block,
+// or one from an agent with no lead (guard.Ask).
+func recordsAsk(r phase.Reading, a formation.Agent, mode string) bool {
+	if !r.Unattended() {
+		return false
+	}
+	if r.MayAsk(a.Name, a.Role) {
+		return formation.AskModeOf(r.Rules.AskMode, mode) == formation.AskRecord
+	}
+	return noLead(a)
+}
+
+// noLead is whether a reports to no agent: the top of its chain, whose
+// question has no lead to go to.
+func noLead(a formation.Agent) bool {
+	p := a.Parent()
+	return p == "" || p == formation.Operator
 }
 
 // roleCard is the file the roster's card names, under the roster's folder:

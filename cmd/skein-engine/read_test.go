@@ -56,7 +56,7 @@ func TestStatusReadsTheRowsTheEngineHolds(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := engineclient.AtSocket(filepath.Join(home, "s", "skein"))
-	if _, err := c.Own(t.Context(), "acme", file); err != nil {
+	if _, err := c.Own(t.Context(), spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
 	at := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)

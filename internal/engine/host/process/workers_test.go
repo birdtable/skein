@@ -16,7 +16,6 @@ import (
 	"github.com/birdtable/go-testkit/fake"
 
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -180,7 +179,7 @@ func TestAFaultInOneFleetsWorkerEndsNoOther(t *testing.T) {
 func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 	t.Parallel()
 	dir := testkit.ShortDir(t)
-	list := worker.List{Path: filepath.Join(dir, "state", "engine", "fleets.json")}
+	list := &heldList{}
 	acme, gone := roster(t, "skein.toml"), filepath.Join(dir, "gone", "skein.toml")
 	if _, err := list.Hand(t.Context(), spec.Fleet{Name: "tidy", File: gone}); err != nil {
 		t.Fatal(err)
@@ -205,7 +204,7 @@ func TestARestartOwnsTheFleetsTheListNames(t *testing.T) {
 	if code := ask(t, addr, door.LetGoPath, fmt.Sprintf(`{"contract":%d,"name":"acme"}`, spec.DoorVersion), &left); code != http.StatusOK {
 		t.Fatalf("let acme go: %d %+v", code, left)
 	}
-	listed, err := list.Read()
+	listed, err := list.Read(t.Context())
 	if err != nil || len(listed) != 1 || listed[0].Name != "tidy" {
 		t.Errorf("the list after acme was let go: %+v %v, want tidy alone", listed, err)
 	}

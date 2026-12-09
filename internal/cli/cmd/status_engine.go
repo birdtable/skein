@@ -34,7 +34,7 @@ type EngineAgent struct {
 // on the notices to the operator not delivered and on a channel (channel).
 // A fleet not on the list reads nothing and has nothing unread.
 func (sr statusRead) markEngine(ctx context.Context, project string, channel func(bool) string, r *StatusReport) []string {
-	handed, err := statusread.OnList(Engine.List, sr.dirs.State, project)
+	handed, err := statusread.OnList(ctx, Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}
 	}

@@ -132,6 +132,15 @@
       "reason": "skein gate: the phase is paused (ruling 12)"
     }
   ],
+  "blocked": [
+    {
+      "phase": "night",
+      "config": "9c1d044e7f21",
+      "questions": 2,
+      "minutes": 6,
+      "unread": 1
+    }
+  ],
   "restarts": [
     {
       "agent": "builder-2",
