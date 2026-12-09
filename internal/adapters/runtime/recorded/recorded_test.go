@@ -33,7 +33,7 @@ func platform() *Recorded {
 	}}
 }
 
-// #2331: a start and a resume of a hosted platform are refusals that name
+// A start and a resume of a hosted platform are refusals that name
 // the platform and the path its runs take, never a command line, and
 // building one runs nothing, since there is nothing to run.
 //
@@ -66,9 +66,9 @@ func TestRecordedRefusesToStart(t *testing.T) {
 	}
 }
 
-// #2331: the declaration validates with status on and every other
+// The declaration validates with status on and every other
 // capability off, each refusal carrying its declared reason, as the
-// contract every runtime adapter runs (#2318) holds it; the older set
+// contract every runtime adapter runs holds it; the older set
 // holds status alone, and plan says redaction at the tool call is off.
 //
 // What it costs when this fails: plan and doctor read a guard as held on a

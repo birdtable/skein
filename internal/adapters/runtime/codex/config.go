@@ -37,7 +37,7 @@ type Config struct {
 	ApprovalPolicy string // "granular" where the table holds codex's granular form
 }
 
-// A Warning is a key skein does not know, read past (#1780), at its line.
+// A Warning is a key skein does not know, read past, at its line.
 type Warning struct {
 	Line int
 	Msg  string
@@ -47,7 +47,7 @@ type Warning struct {
 // refusal is an error naming file and line, joined; an unknown key is a
 // Warning with the key nearest it, except where it is, or nearly is, a
 // security-class key (sandbox_mode, approval_policy): that one is refused
-// (keyclass, #1780), since a guard ignored in silence is the dangerous
+// (keyclass), since a guard ignored in silence is the dangerous
 // failure (R9). A file that writes runtime = "codex" beside a [runtime.codex]
 // table is one finding, naming the line and the `use` form.
 func ParseConfig(file string, src []byte) (Config, []Warning, error) {

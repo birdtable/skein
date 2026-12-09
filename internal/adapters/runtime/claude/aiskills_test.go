@@ -9,8 +9,7 @@ import (
 
 // claude_ai_skills false writes Claude's own switch, syncClaudeAiSkills
 // false, into the session's settings; unset writes nothing and leaves
-// Claude's own, and so does true, since Claude honours false only (G-528,
-// #2656, R10).
+// Claude's own, and so does true, since Claude honours false only (R10).
 //
 // What it costs when this fails: every session loads the account's synced
 // skills and pays their context though the roster turned them off, or a

@@ -3,7 +3,7 @@ package claude
 // The PATH a session start hands Claude for the session's commands: Claude
 // sources the file CLAUDE_ENV_FILE names, which it gives SessionStart
 // hooks, before each Bash command it runs, so a folder exported there comes
-// first on that command's PATH (#3586). skein puts the forge program's shim
+// first on that command's PATH. skein puts the forge program's shim
 // there; the launch line and settings.json are untouched.
 
 import (

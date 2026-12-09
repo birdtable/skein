@@ -198,7 +198,7 @@ func TestAGrowingTranscriptIsReadFromWhereItStopped(t *testing.T) {
 	}
 }
 
-// G-490: a cache holds at most its bound of files, and lets go of the one
+// A cache holds at most its bound of files, and lets go of the one
 // read least recently, so a view open for a month holds what it reads now.
 //
 // What it costs when this fails: the view's memory grows with every
@@ -266,7 +266,7 @@ func TestMCPNamesSplitIntoServerAndTool(t *testing.T) {
 	}
 }
 
-// B-351: a working folder whose name, made dashes, runs past 200
+// A working folder whose name, made dashes, runs past 200
 // characters is kept under its first 200, a dash and the path's hash in
 // base 36, as Claude names it; a short one is the whole name.
 //
@@ -286,7 +286,7 @@ func TestALongFoldersTranscriptsAreWhereClaudeKeepsThem(t *testing.T) {
 
 // The mode a session runs in is the newest prompt line's: a session the
 // person switched to bypassPermissions says so on its next prompt, and a
-// subagent's line or a reply says nothing of the session's own (G-451).
+// subagent's line or a reply says nothing of the session's own.
 //
 // What it costs when this fails: the hub's mode read as the mode it started
 // in, and a held-message warning that is wrong either way.
@@ -315,7 +315,7 @@ func TestTheSessionsModeIsItsNewestPromptLines(t *testing.T) {
 // A call is in flight only while nothing came after it: one whose result
 // was never written, then a reply and a new prompt, is no longer the
 // session's current step, and a reply's lines count as one beat however
-// many there are (B-475).
+// many there are.
 //
 // What it costs when this fails: the view says an agent has run one Bash
 // command for five hours, the call it was interrupted in.
@@ -357,7 +357,7 @@ func TestACallTheThreadMovedOnFromIsNotInFlight(t *testing.T) {
 }
 
 // A command is read past a leading env, whose unsets were often all of its
-// 120 characters, and a cut one ends with "…" (B-538).
+// 120 characters, and a cut one ends with "…".
 //
 // What it costs when this fails: the Background tab lists
 // "env -u XDG_STATE_HOME -u XDG_DATA_HOME … -u SKE" and never the command.
@@ -442,7 +442,7 @@ func TestASendPastTheWindowKeepsItsOwnResult(t *testing.T) {
 }
 
 // A tool call's work, the steps copied and the pending calls walked, is at
-// most a step on average, at the end of a huge transcript as at its start (#774, B-557): the
+// most a step on average, at the end of a huge transcript as at its start (#774): the
 // window of steps slides in a buffer, and a pending call keeps its number
 // when the window moves. The work is counted, never timed.
 //

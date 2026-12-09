@@ -134,7 +134,7 @@ func TestTrustLeavesATrustedFolderAndAnUnreadableFileAlone(t *testing.T) {
 // the race, for Trust and for Accept alike: go-files write.File's IfHolds
 // finds the file no longer holds what skein read, skein reads again, and
 // refuses by name after three, saying what it was doing, with the file as
-// the racer left it (A-37, #3549). The window from go-files' last look to
+// the racer left it. The window from go-files' last look to
 // its rename is go-files' own to test.
 //
 // What it costs when this fails: a live session's keys are overwritten, or a
@@ -201,7 +201,7 @@ func TestClaudeTrustNeedsTheHomeAndAnUntrustedRepository(t *testing.T) {
 }
 
 // A folder in no repository, as an instance's own folder under the agents
-// folder is (#3584), is trusted by its own key, its links followed, once:
+// folder is, is trusted by its own key, its links followed, once:
 // the key Claude looks up for it, as for an added directory. The plan's
 // line reads the same folder through UntrustedIn; status reads none, since
 // a start trusts it first.
@@ -235,7 +235,7 @@ func TestTrustTrustsAFolderInNoRepositoryByItsOwnKey(t *testing.T) {
 // plan says it trusts the repository first, as it does for {}, and the apply
 // writes the file. A file that holds null is the one refusal. Trusted and
 // Accepted read the missing file the same way, and the plan and the apply
-// agree on every body (B-642).
+// agree on every body.
 //
 // What it costs when this fails: a fresh home reads as unread, so its agent
 // starts at Claude's trust dialog, which nobody answers at night, while
@@ -313,7 +313,7 @@ func wantNo(t *testing.T, h Home, root string) {
 // agent's scratch), once, and nothing where a home or a trust covers it.
 //
 // What it costs when this fails: a fresh start sits at Claude's "Adding a new
-// directory" prompt for the roster's clone or the scratch (#3476).
+// directory" prompt for the roster's clone or the scratch.
 func TestTrustAddedTrustsAFolderInNoRepositoryAndARepositoryRootOnce(t *testing.T) {
 	ctx := context.Background()
 	h, _ := homeWith(t, `{"projects":{}}`)
@@ -345,7 +345,7 @@ func TestTrustAddedTrustsAFolderInNoRepositoryAndARepositoryRootOnce(t *testing.
 
 // A file that was absent when skein read it is made only while it still is:
 // a session that makes it first wins, and skein reads that file and adds its
-// key to it, keeping the session's (write.NoReplace, A-37, #3549).
+// key to it, keeping the session's (write.NoReplace).
 //
 // What it costs when this fails: a .claude.json a live session made a moment
 // before is replaced by skein's, and its keys are lost.

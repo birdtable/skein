@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-// TestConfig is #2346's gate: [runtime.codex]'s two guard keys take only
+// TestConfig is the gate: [runtime.codex]'s two guard keys take only
 // codex's values, a near miss of either is refused and any other unknown key
 // is read past with the nearest key named, and the old single-string form
 // beside the table is one finding naming the `use` form.

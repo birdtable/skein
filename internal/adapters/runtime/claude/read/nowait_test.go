@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/go-files/filestest"
 )
 
-// #3547 (A-35): a record that is a pipe is refused at once, never waited on.
+// A record that is a pipe is refused at once, never waited on.
 //
 // What it costs when this fails: one pipe in Claude's sessions folder stops
 // status, the plan and the view, which read every record there.

@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// B-473: a folder is untrusted only where every home was read and none
+// A folder is untrusted only where every home was read and none
 // trusts its repository's root; a home that trusts it, or one that can't be
 // read, makes it no finding, since a guess here pages a person at night.
 //
@@ -56,7 +56,7 @@ func TestAFolderNoHomeTrustsIsUntrusted(t *testing.T) {
 		t.Errorf("one home trusts it: %q", got)
 	}
 	if got := Untrusted(ctx, gitread.DefaultBranch{}, []Home{home(other), home("")}, sub); got != root {
-		t.Errorf("a home with no .claude.json trusts nothing (B-642): %q", got)
+		t.Errorf("a home with no .claude.json trusts nothing: %q", got)
 	}
 	torn := home(`{"projects":`)
 	if got := Untrusted(ctx, gitread.DefaultBranch{}, []Home{home(other), torn}, sub); got != "" {
@@ -77,7 +77,7 @@ func TestAFolderNoHomeTrustsIsUntrusted(t *testing.T) {
 	}
 }
 
-// #130, as Claude 2.1.335 reads it (#3600): a folder in no repository takes
+// #130, as Claude 2.1.335 reads it: a folder in no repository takes
 // the trust of any folder above it, and a repository's folder takes it only
 // up to the repository's root, so a repository's root is trusted by its own
 // key alone, however trusted the folder that holds it.
@@ -107,7 +107,7 @@ func TestATrustedParentFolderTrustsOnlyUpToTheRepositoryRoot(t *testing.T) {
 	}
 }
 
-// #168's e2e and #3600: Claude asks for a repository under a trusted folder,
+// #168's e2e, and Claude 2.1.335: Claude asks for a repository under a trusted folder,
 // whether that folder is a repository's or a plain one, and takes the trust
 // of a plain folder above a folder in no repository.
 //
@@ -142,7 +142,7 @@ func TestARepositoryTakesNoTrustFromAbove(t *testing.T) {
 	}
 }
 
-// #2383: a launcher that checks the exact folder reads the folder's own key,
+// A launcher that checks the exact folder reads the folder's own key,
 // where the runtime itself would take a trusted folder above a plain one.
 //
 // What it costs when this fails: doctor calls a worktree trusted because its

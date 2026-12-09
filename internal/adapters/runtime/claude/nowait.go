@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/go-files/nowait"
 )
 
-// readNoWait is path's bytes, no more than limit (#3547, A-35): links are
+// readNoWait is path's bytes, no more than limit: links are
 // followed as the system follows them, so a dotfile-managed .claude.json or
 // settings.json reads, but a pipe, or anything else that is not a regular
 // file, is refused at once, never waited on, and a file past limit is refused
