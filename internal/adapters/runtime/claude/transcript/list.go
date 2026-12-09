@@ -17,6 +17,19 @@ import (
 // they resolve to one: a config home whose projects folder links to
 // another's lists its transcripts once, not twice.
 func List(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
+	return list(dirs, true)
+}
+
+// Mains are the sessions' own transcripts in dirs, as List lists them, with
+// no subagents folder read: a subagents folder that will not list is no
+// error here.
+func Mains(dirs []string) ([]spec.TranscriptEntry, error) {
+	main, _, err := list(dirs, false)
+	return main, err
+}
+
+// list is List, reading each session's subagents folder where withSubs.
+func list(dirs []string, withSubs bool) (main, subs []spec.TranscriptEntry, err error) {
 	seen := map[string]bool{}
 	for _, d := range dirs {
 		where := d
@@ -27,7 +40,7 @@ func List(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
 			continue
 		}
 		seen[where] = true
-		m, s, e := listFolder(d)
+		m, s, e := listFolder(d, withSubs)
 		main, subs, err = append(main, m...), append(subs, s...), errors.Join(err, e)
 	}
 	byPath := func(s []spec.TranscriptEntry) func(i, j int) bool {
@@ -38,9 +51,9 @@ func List(dirs []string) (main, subs []spec.TranscriptEntry, err error) {
 	return main, subs, err
 }
 
-// listFolder is the transcripts of the one folder d, and of each session's
-// subagents folder in it.
-func listFolder(d string) (main, subs []spec.TranscriptEntry, err error) {
+// listFolder is the transcripts of the one folder d, and, where withSubs,
+// of each session's subagents folder in it.
+func listFolder(d string, withSubs bool) (main, subs []spec.TranscriptEntry, err error) {
 	entries, err := os.ReadDir(d)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil, nil
@@ -54,6 +67,9 @@ func listFolder(d string) (main, subs []spec.TranscriptEntry, err error) {
 			if e, ok := entryOf(d, en); ok {
 				main = append(main, e)
 			}
+			continue
+		}
+		if !withSubs {
 			continue
 		}
 		sub := filepath.Join(d, name, "subagents")

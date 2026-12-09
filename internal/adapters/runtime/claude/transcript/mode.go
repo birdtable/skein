@@ -29,7 +29,7 @@ func Mode(dirs []string, session string) (mode, unread string) {
 	if session == "" {
 		return "", "no session id"
 	}
-	mains, _, err := List(dirs)
+	mains, err := Mains(dirs)
 	for _, f := range mains {
 		if filepath.Base(f.Path) != session+".jsonl" {
 			continue
