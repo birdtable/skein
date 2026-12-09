@@ -121,7 +121,7 @@ type Member struct{ Name, Dir string }
 
 // A BindingReader reads an agent's session binding: spec.ErrNoBinding where it
 // has none, and any other error where it is unread.
-type BindingReader func(d paths.Dirs, project, agent string) (spec.Binding, error)
+type BindingReader func(ctx context.Context, d paths.Dirs, project, agent string) (spec.Binding, error)
 
 // An AtQuery asks for a project's Agents as they were At, reading the
 // hook events from From on.

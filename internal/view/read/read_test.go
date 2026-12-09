@@ -265,7 +265,7 @@ func TestAnUnreadProcessTableIsUnknownNeverIdle(t *testing.T) {
 func TestABindingNamesItsAgent(t *testing.T) {
 	cfg := readtest.Config(t)
 	pid := 4101
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-3", SessionID: "55555555-5555-4555-8555-555555555555", PID: &pid}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "builder-3", SessionID: "55555555-5555-4555-8555-555555555555", PID: &pid}); err != nil {
 		t.Fatal(err)
 	}
 	s, _ := read.New(cfg).Snapshot(bg, "acme", time.Time{})
@@ -682,7 +682,7 @@ func TestABoundAgentIsItsOwnSessionBesideAnotherInItsFolder(t *testing.T) {
 		t.Fatal(err)
 	}
 	pid := 4101
-	if err := bound.Write(cfg.Dirs, state.Binding{Project: "acme", Agent: "hub", SessionID: "11111111-1111-4111-8111-111111111111", PID: &pid}); err != nil {
+	if err := bound.Write(t.Context(), cfg.Dirs, state.Binding{Project: "acme", Agent: "hub", SessionID: "11111111-1111-4111-8111-111111111111", PID: &pid}); err != nil {
 		t.Fatal(err)
 	}
 	r := read.New(cfg)

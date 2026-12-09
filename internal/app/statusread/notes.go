@@ -1,6 +1,7 @@
 package statusread
 
 import (
+	"context"
 	"fmt"
 	"strings"
 
@@ -53,12 +54,12 @@ func (r Reader) withOutside(note, agent string, reads []spec.SessionRead, sessio
 // resumedNote is the note naming the session name runs when it is not the
 // one its binding records, resumed outside skein, and that session:
 // what a stop asks and waits on then is the live one. "" when they agree.
-func (r Reader) resumedNote(reads []spec.SessionRead, name, dir string) (string, Live) {
-	b, err := bound.Read(r.Dirs, r.Project, name)
+func (r Reader) resumedNote(ctx context.Context, reads []spec.SessionRead, name, dir string) (string, Live) {
+	b, err := bound.Read(ctx, r.Dirs, r.Project, name)
 	if err != nil || b.SessionID == "" {
 		return "", Live{}
 	}
-	l, n, _ := r.LiveOf(reads, name, dir, b.SessionID)
+	l, n, _ := r.LiveOf(ctx, reads, name, dir, b.SessionID)
 	if n != 1 || l.Session == b.SessionID {
 		return "", Live{}
 	}

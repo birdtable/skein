@@ -78,7 +78,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 		t.Fatalf("a dry run wrote, or failed (exit %d):\n%s", code, out)
 	}
 	golden(t, "adopt-dry-run.txt", norm(out))
-	if _, err := bound.Read(envDirs(t), "tidy", "poc"); !errors.Is(err, state.ErrNoBinding) {
+	if _, err := bound.Read(t.Context(), envDirs(t), "tidy", "poc"); !errors.Is(err, state.ErrNoBinding) {
 		t.Errorf("a dry run bound: %v", err)
 	}
 
@@ -86,7 +86,7 @@ func TestGoldenAdoptBindsASessionFromAnyHome(t *testing.T) {
 	if out, code := capture(t, func() int { return Adopt(AdoptOptions{File: roster, Session: "poc", As: "poc", Now: at}) }); code != 0 {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
-	b, err := bound.Read(envDirs(t), "tidy", "poc")
+	b, err := bound.Read(t.Context(), envDirs(t), "tidy", "poc")
 	if err != nil || !strings.HasSuffix(b.SessionID, "-1111-4111-8111-111111111111") || b.Source != SourceAdopt || b.At != at || b.PID == nil {
 		t.Errorf("poc's binding: %+v %v", b, err)
 	}
@@ -275,7 +275,7 @@ func TestAdoptBindsAnAgentTheRosterDeclares(t *testing.T) {
 	if got := string(b); got != want {
 		t.Errorf("the roster, only the hub's dir added:\n%s", got)
 	}
-	if bd, err := bound.Read(envDirs(t), "tidy", "hub"); err != nil || bd.SessionID != ids["ops"] || bd.Source != SourceAdopt {
+	if bd, err := bound.Read(t.Context(), envDirs(t), "tidy", "hub"); err != nil || bd.SessionID != ids["ops"] || bd.Source != SourceAdopt {
 		t.Errorf("hub's binding: %+v %v", bd, err)
 	}
 	if _, err := os.Stat(filepath.Join(filepath.Dir(roster), "kinds", "lead.toml")); err == nil {
@@ -375,7 +375,7 @@ func TestTheMachinesLifecycleReadsAndRefusesToAct(t *testing.T) {
 		t.Fatal(err)
 	}
 	a, _ := f.Agent("builder")
-	tg := target(envDirs(t), f, a)
+	tg := target(t.Context(), envDirs(t), f, a)
 	mine := spec.SessionRead{Record: spec.Session{SessionID: "s1", PID: 42, Cwd: tg.Dir, ProcStart: "then"}}
 	n := func(i int) *int { return &i }
 	for _, c := range []struct {

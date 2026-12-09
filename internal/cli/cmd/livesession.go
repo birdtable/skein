@@ -1,6 +1,7 @@
 package cmd
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -8,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
-	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
@@ -16,8 +16,8 @@ import (
 type live = statusread.Live
 
 // liveOf is name's session that runs now (statusread.Reader.LiveOf).
-func liveOf(d paths.Dirs, f *formation.Formation, reads []spec.SessionRead, name, dir, recorded string) (live, int, []live) {
-	return reader(d, f.Project).LiveOf(reads, name, dir, recorded)
+func liveOf(ctx context.Context, fl *crew, name, dir, recorded string) (live, int, []live) {
+	return reader(fl.Dirs, fl.Roster.Project).LiveOf(ctx, fl.Reads, name, dir, recorded)
 }
 
 // notAsked is the line naming a session in name's folder that nothing ties
@@ -30,14 +30,14 @@ func notAsked(name string, l live) string {
 // resumes the conversation that ran, and status and the plan read the
 // session that runs: l's id, its process and when that started.
 // The binding's folder is kept.
-func rebind(d paths.Dirs, f *formation.Formation, name string, l live, now time.Time) error {
-	b, err := bound.Read(d, f.Project, name)
+func rebind(ctx context.Context, d paths.Dirs, f *formation.Formation, name string, l live, now time.Time) error {
+	b, err := bound.Read(ctx, d, f.Project, name)
 	if err != nil {
 		return err
 	}
 	pid := l.PID
 	b.SessionID, b.PID, b.PIDStart, b.Transcript, b.Source, b.At = l.Session, &pid, l.ProcStart, "", SourceObserved, now.UTC()
-	return bound.Write(d, b)
+	return bound.Write(ctx, d, b)
 }
 
 // SourceObserved is a binding skein moved to the session it found running
@@ -55,8 +55,8 @@ func short8(id string) string { return statusread.ShortID(id) }
 // record moves to the live one only once the stop is accepted (closeStopped).
 // A session in the folder tied by nothing is named, never asked; two
 // running tied are said, and the recorded one asked.
-func askedSession(fl *crew, name, dir, recorded string) (string, int) {
-	l, n, folder := liveOf(fl.Dirs, fl.Roster, fl.Reads, name, dir, recorded)
+func askedSession(ctx context.Context, fl *crew, name, dir, recorded string) (string, int) {
+	l, n, folder := liveOf(ctx, fl, name, dir, recorded)
 	for _, o := range folder {
 		con.Info("%s", con.Attn(notAsked(name, o)))
 	}
@@ -77,15 +77,15 @@ func askedSession(fl *crew, name, dir, recorded string) (string, int) {
 // close, accepted, of a session resumed outside skein. Nothing is
 // moved for a refused stop.
 func rebindIfMoved(fl *crew, name, session string) {
-	b, err := bound.Read(fl.Dirs, fl.Roster.Project, name)
+	b, err := bound.Read(rootCtx(), fl.Dirs, fl.Roster.Project, name)
 	if err != nil || session == "" || b.SessionID == session {
 		return
 	}
-	l, n, _ := liveOf(fl.Dirs, fl.Roster, fl.Reads, name, "", session)
+	l, n, _ := liveOf(rootCtx(), fl, name, "", session)
 	if n != 1 || l.Session != session {
 		return
 	}
-	if err := rebind(fl.Dirs, fl.Roster, name, l, fleetNow()); err != nil {
+	if err := rebind(rootCtx(), fl.Dirs, fl.Roster, name, l, fleetNow()); err != nil {
 		ui.Warn("%s's record could not be moved to session %s: %v", name, short8(session), err)
 		return
 	}

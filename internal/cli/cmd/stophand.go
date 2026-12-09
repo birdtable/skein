@@ -225,7 +225,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 	s, step, code := beginStop(ctx, fl, a)
 	switch step {
 	case stopGone, stopPane:
-		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
+		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, a.Name)
 		tell(spec.EngineActionDone, a.Name+" is closed: "+stopOutcome{}.Said(), "")
 		return 0
 	case stopOutside:
@@ -248,7 +248,7 @@ func closeAsked(ctx context.Context, fl *crew, a plan.Agent, words string) int {
 	out := fl.CloseStopped(ctx, s)
 	switch {
 	case out.Closed:
-		clearAccountBy(fl.Dirs, fl.Roster.Project, a.Name)
+		clearAccountBy(ctx, fl.Dirs, fl.Roster.Project, a.Name)
 		said, stood := a.Name+" is closed: "+stopOutcome{}.Said(), ""
 		if out.Stood {
 			said, stood = a.Name+" stood down clean, pushed, and is closed", closeStood

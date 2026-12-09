@@ -102,7 +102,7 @@ var readGit = gitread.Read
 
 // Settled reads the runtime's list in every home, then the worktree.
 func (machineLife) Settled(ctx context.Context, t Target) Settle {
-	cands, unbound := candidates(t.Dirs, t.Formation)
+	cands, unbound := candidates(ctx, t.Dirs, t.Formation)
 	s := readRunning(ctx, t.Dirs, t.Agent.Name, cands, unbound)
 	if s.Unread != "" || s.Running {
 		// A running session's worktree is its stand-down's to settle.
@@ -143,9 +143,9 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 		if len(noList) > 0 {
 			return false, "the runtime's own session list could not be read, so a session its records miss may run: " + strings.Join(noList, "; ")
 		}
-		cands, unbound := candidates(sr.dirs, f)
+		cands, unbound := candidates(ctx, sr.dirs, f)
 		if !slices.ContainsFunc(cands, func(c contract.Candidate) bool { return c.Agent == agent }) {
-			more, bad := observe.Candidates(bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
+			more, bad := observe.Candidates(ctx, bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
 			cands = append(cands, more...)
 			for a, err := range bad {
 				unbound[a] = err.Error()
@@ -215,10 +215,10 @@ func unsaved(ctx context.Context, dir string) ([]string, string) {
 
 // target is a's Target in f, under the folders d: its worktree and its
 // binding's session.
-func target(d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
+func target(ctx context.Context, d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
 	t := Target{Dirs: d, Formation: f, Agent: a}
 	t.Dir, _ = f.AgentDir(d, a) //nolint:errcheck // no folder is the target's empty Dir, as on main (#3455: the line only takes the run's Dirs)
-	if b, err := bound.Read(d, f.Project, a.Name); err == nil {
+	if b, err := bound.Read(ctx, d, f.Project, a.Name); err == nil {
 		t.Session = b.SessionID
 	}
 	return t
@@ -226,7 +226,7 @@ func target(d paths.Dirs, f *formation.Formation, a formation.Agent) Target {
 
 // sessionLine says which session an agent keeps, as a plan prints it.
 func sessionLine(d paths.Dirs, f *formation.Formation, name string) string {
-	b, err := bound.Read(d, f.Project, name)
+	b, err := bound.Read(rootCtx(), d, f.Project, name)
 	switch {
 	case errors.Is(err, bound.ErrNone):
 		return "no session yet, so its first start is fresh"

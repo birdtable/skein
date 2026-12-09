@@ -114,7 +114,7 @@ builder = { kind = "builder", repo = "me/acme" }
 	if linked {
 		writeFile(t, transcript.Path(work, wt, id), "{}\n")
 	}
-	if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
 		Transcript: old, Source: "startup", Home: was, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestAStartOnTheSwitchersOtherAccountStartsFresh(t *testing.T) {
 	}
 	tx := transcript.Path(p.claude, wt, id)
 	writeFile(t, tx, "{}\n")
-	if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
 		Transcript: tx, Source: "startup", Home: "default", Account: "acme-gone", At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
@@ -206,7 +206,7 @@ func TestAStartOnTheSwitchersOtherAccountResumesPastTheDialogOrTellsItsLead(t *t
 			}
 			tx := transcript.Path(p.claude, wt, id)
 			writeFile(t, tx, "{}\n")
-			if err := bound.Write(envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
+			if err := bound.Write(t.Context(), envDirs(t), state.Binding{Schema: bound.Schema, Project: "acme", Agent: "builder", SessionID: id,
 				Transcript: tx, Source: "startup", Home: "default", Account: "acme-gone", At: time.Now()}); err != nil {
 				t.Fatal(err)
 			}

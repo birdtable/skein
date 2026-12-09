@@ -31,7 +31,7 @@ func parkedWithAnswer(t *testing.T, text string) []string {
 	if err := os.WriteFile(tx, []byte(reply), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, Transcript: tx, At: time.Now()}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "builder", SessionID: id, Transcript: tx, At: time.Now()}); err != nil {
 		t.Fatal(err)
 	}
 	p.session(t, map[string]string{"builder": "idle"})

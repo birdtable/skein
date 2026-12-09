@@ -78,12 +78,12 @@ func rows(d paths.Dirs) (spec.BindingRows, error) {
 // none, as in a state folder where no Engine has ever run, so nothing was
 // ever bound; any other failure is unread, the agent unknown, never not
 // started.
-func Read(d paths.Dirs, project, agent string) (Binding, error) {
+func Read(ctx context.Context, d paths.Dirs, project, agent string) (Binding, error) {
 	r, err := rows(d)
 	if err != nil {
 		return Binding{}, err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	b, err := r.Binding(ctx, project, agent)
 	if errors.Is(err, spec.ErrEngineNeverRan) {
@@ -94,7 +94,7 @@ func Read(d paths.Dirs, project, agent string) (Binding, error) {
 
 // Write keeps b in place of its agent's binding. A binding that says no
 // time was bound now.
-func Write(d paths.Dirs, b Binding) error {
+func Write(ctx context.Context, d paths.Dirs, b Binding) error {
 	r, err := rows(d)
 	if err != nil {
 		return err
@@ -103,7 +103,7 @@ func Write(d paths.Dirs, b Binding) error {
 		b.At = time.Now().UTC()
 	}
 	b.Schema = Schema
-	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	return r.PutBinding(ctx, b)
 }
@@ -113,8 +113,8 @@ func Write(d paths.Dirs, b Binding) error {
 // the starts until each agent is stopped. Any other binding, and an agent
 // with none, is left as it is. A park or an idle sleep does not call it, and
 // the binding is never deleted, since a resume reads it.
-func ClearAccountBy(d paths.Dirs, project, agent string) error {
-	b, err := Read(d, project, agent)
+func ClearAccountBy(ctx context.Context, d paths.Dirs, project, agent string) error {
+	b, err := Read(ctx, d, project, agent)
 	if errors.Is(err, ErrNone) || (err == nil && b.AccountBy != AccountByCommand) {
 		return nil
 	}
@@ -122,14 +122,14 @@ func ClearAccountBy(d paths.Dirs, project, agent string) error {
 		return err
 	}
 	b.AccountBy = AccountByRoster
-	return Write(d, b)
+	return Write(ctx, d, b)
 }
 
 // RenameAgent moves an agent's state folder (its scratch and its wake
 // file) to its new name, gives it its binding, and moves the notes held for
 // it. A name with no folder and no binding is nothing to do, and a new name
 // that has either is refused.
-func RenameAgent(d paths.Dirs, project, old, newName string) error {
+func RenameAgent(ctx context.Context, d paths.Dirs, project, old, newName string) error {
 	from, err := d.Agent(project, old)
 	if err != nil {
 		return err
@@ -145,7 +145,7 @@ func RenameAgent(d paths.Dirs, project, old, newName string) error {
 	if err := agentdir.Move(from, to); err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; bound's callers hand in no context
+	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	if err := r.MoveBinding(ctx, project, old, newName); err != nil {
 		return fmt.Errorf("its folder moved, and its binding did not: %w", err)
@@ -158,7 +158,7 @@ func RenameAgent(d paths.Dirs, project, old, newName string) error {
 
 // Cleared is whether agent's last SessionStart was a /clear, which minted a
 // new session; a binding that cannot be read says no.
-func Cleared(d paths.Dirs, project, agent string) bool {
-	b, err := Read(d, project, agent)
+func Cleared(ctx context.Context, d paths.Dirs, project, agent string) bool {
+	b, err := Read(ctx, d, project, agent)
 	return err == nil && b.Source == "clear"
 }

@@ -150,7 +150,7 @@ func lifeRun(ctx context.Context, command, file string, args map[string]string) 
 		told(enginecmd.Refused(args[argAgent], "it is not in the roster"))
 		return ending.Code(ending.Usage)
 	}
-	t := target(d, fl.Roster, a)
+	t := target(ctx, d, fl.Roster, a)
 	t.Hold, _ = strconv.ParseBool(args["hold"]) //nolint:errcheck // absent is false
 	var err error
 	if command == lifeStandDown {

@@ -170,7 +170,7 @@ func ReadStatus(ctx context.Context, d paths.Dirs, file string) (StatusReport, i
 	}
 	r, _, code := statusRead{dirs: d}.readStatus(ctx, f)
 	if code == 0 {
-		markDrift(f, &r)
+		markDrift(ctx, f, &r)
 		markPanes(ctx, f, &r)
 		observe.MarkQueued(d, f.Project, r.Agents, func(a *AgentStatus) (string, *string, *string, *string) { return a.Name, &a.State, &a.Why, &a.Note })
 		markAsked(f, &r)

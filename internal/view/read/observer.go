@@ -16,7 +16,7 @@ import (
 type Observer interface {
 	// Candidates are members as records are matched to them: each one's
 	// folder and binding, and the binding of each that could not be read.
-	Candidates(read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error)
+	Candidates(ctx context.Context, read observed.BindingReader, d paths.Dirs, project string, members []observed.Member) ([]contract.Candidate, map[string]error)
 	// Match is reads assigned to cands.
 	Match(reads []spec.SessionRead, cands []contract.Candidate) observed.Project
 	// Derive is a's state among p's records.

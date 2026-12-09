@@ -175,7 +175,7 @@ func TestStatusReadsClaudesOwnRecords(t *testing.T) {
 	if err := os.MkdirAll(hub, 0o700); err != nil {
 		t.Fatal(err)
 	}
-	if err := bound.Write(envDirs(t), state.Binding{Project: "acme", Agent: "shop-lead", SessionID: "s-lead"}); err != nil {
+	if err := bound.Write(t.Context(), envDirs(t), state.Binding{Project: "acme", Agent: "shop-lead", SessionID: "s-lead"}); err != nil {
 		t.Fatal(err)
 	}
 	write("101.json", `{"pid":101,"cwd":"`+hub+`","sessionId":"s-hub","status":"busy","procStart":"a"}`)
@@ -291,7 +291,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	takeIn(t)
-	if _, err := bound.Read(envDirs(t), "acme", "hub"); !errors.Is(err, state.ErrNoBinding) {
+	if _, err := bound.Read(t.Context(), envDirs(t), "acme", "hub"); !errors.Is(err, state.ErrNoBinding) {
 		t.Fatalf("a session skein did not start was bound: %v", err)
 	}
 
@@ -303,7 +303,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 		t.Fatalf("exit %d:\n%s", code, out)
 	}
 	takeIn(t)
-	b, err := bound.Read(envDirs(t), "acme", "hub")
+	b, err := bound.Read(t.Context(), envDirs(t), "acme", "hub")
 	if err != nil || b.SessionID != "0f1e2d3c-4b5a-4968-8776-655443322110" || b.Source != "clear" || b.Cwd != "/w/acme/hub" ||
 		b.PID == nil || *b.PID != os.Getpid() || b.PIDStart == "" {
 		t.Errorf("%+v %v", b, err)
@@ -315,7 +315,7 @@ func TestSessionStartBindsTheSessionToItsAgent(t *testing.T) {
 		t.Errorf("a broken payload: exit %d:\n%s", code, out)
 	}
 	takeIn(t)
-	if b, _ := bound.Read(envDirs(t), "acme", "hub"); b.Source != "clear" {
+	if b, _ := bound.Read(t.Context(), envDirs(t), "acme", "hub"); b.Source != "clear" {
 		t.Error("a broken payload replaced the binding")
 	}
 }
@@ -327,9 +327,9 @@ func takeIn(t *testing.T) {
 	t.Helper()
 	d := envDirs(t)
 	err := unsent.TakeIn(d.State, func(e spec.SpoolEvent, _ []byte) error {
-		old, err := bound.Read(d, e.Project, e.Agent)
+		old, err := bound.Read(t.Context(), d, e.Project, e.Agent)
 		if b, put, _ := hooks.BindAtStart(e, old, err, proc.Alive); put {
-			return bound.Write(d, b)
+			return bound.Write(t.Context(), d, b)
 		}
 		return nil
 	})

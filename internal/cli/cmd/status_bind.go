@@ -45,7 +45,7 @@ var untrusted = func(d paths.Dirs, dir string) string { //nolint:gochecknoglobal
 
 // candidates are f's agents as state.Match takes them, each with its folder
 // and binding, and the agents whose binding could not be read, with why.
-func candidates(d paths.Dirs, f *formation.Formation) ([]contract.Candidate, map[string]string) {
+func candidates(ctx context.Context, d paths.Dirs, f *formation.Formation) ([]contract.Candidate, map[string]string) {
 	members := make([]observed.Member, 0, len(f.Agents))
 	for _, a := range f.Agents {
 		m := observed.Member{Name: a.Name}
@@ -54,7 +54,7 @@ func candidates(d paths.Dirs, f *formation.Formation) ([]contract.Candidate, map
 		}
 		members = append(members, m)
 	}
-	cands, errs := observe.Candidates(bound.Read, d, f.Project, members)
+	cands, errs := observe.Candidates(ctx, bound.Read, d, f.Project, members)
 	unbound := make(map[string]string, len(errs))
 	for a, err := range errs {
 		unbound[a] = err.Error()

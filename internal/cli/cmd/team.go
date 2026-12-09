@@ -261,7 +261,7 @@ func (r restarter) restart(ctx context.Context, f *formation.Formation, moves []
 	var refused []string
 	for _, m := range moves {
 		a, _ := f.Agent(m.agent.Name)
-		tg := target(r.dirs, f, a)
+		tg := target(ctx, r.dirs, f, a)
 		s := Life.Settled(ctx, tg)
 		switch {
 		case s.Unread != "":

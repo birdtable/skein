@@ -60,7 +60,7 @@ func Rename(o RenameOptions) int {
 	}
 
 	ctx := context.Background()
-	tg := target(d, f, a)
+	tg := target(rootCtx(), d, f, a)
 	s := Life.Settled(ctx, tg)
 	if s.Running {
 		return ending.As(ending.Refused, ui.End(ui.Refused(a.Name+" is running: stand it down first ("+names.Expand(names.Tool+" {stop} "+a.Name+" --apply")+"), then rename it")))
@@ -120,7 +120,7 @@ func Rename(o RenameOptions) int {
 		}
 	}
 	if haveState {
-		if err := bound.RenameAgent(d, f.Project, a.Name, o.New); err != nil {
+		if err := bound.RenameAgent(rootCtx(), d, f.Project, a.Name, o.New); err != nil {
 			return ui.Die("could not move %s: %v", ui.Name(oldState), err)
 		}
 	}

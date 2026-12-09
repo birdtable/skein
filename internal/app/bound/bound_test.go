@@ -40,14 +40,14 @@ func TestBoundReadsBackEveryFieldItWrote(t *testing.T) {
 			}
 		}
 	}
-	if err := bound.Write(d, want); err != nil {
+	if err := bound.Write(t.Context(), d, want); err != nil {
 		t.Fatal(err)
 	}
-	got, err := bound.Read(d, "acme", "hub")
+	got, err := bound.Read(t.Context(), d, "acme", "hub")
 	if err != nil || !reflect.DeepEqual(got, want) {
 		t.Fatalf("bound read back\n%+v, %v\nwant %+v", got, err, want)
 	}
-	if _, err := bound.Read(d, "acme", "nobody"); err != bound.ErrNone { //nolint:errorlint // the sentinel itself, as callers test it
+	if _, err := bound.Read(t.Context(), d, "acme", "nobody"); err != bound.ErrNone { //nolint:errorlint // the sentinel itself, as callers test it
 		t.Errorf("no binding: %v", err)
 	}
 }
@@ -63,15 +63,15 @@ func TestABindingWhereNoEngineRanIsNone(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: "/state/never-ran"} // the bindings are the test's own, held in memory by state folder
 	bindings.Of(d.State).Break(spec.ErrEngineNeverRan)
-	if _, err := bound.Read(d, "acme", "hub"); !errors.Is(err, bound.ErrNone) {
+	if _, err := bound.Read(t.Context(), d, "acme", "hub"); !errors.Is(err, bound.ErrNone) {
 		t.Errorf("no Engine ever ran: %v, want ErrNone", err)
 	}
 	down := paths.Dirs{State: "/state/down"}
 	bindings.Of(down.State).Break(spec.ErrEngineDown)
-	if _, err := bound.Read(down, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
+	if _, err := bound.Read(t.Context(), down, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
 		t.Errorf("an Engine that does not answer: %v, want unread", err)
 	}
-	if _, err := bound.Read(paths.Dirs{}, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
+	if _, err := bound.Read(t.Context(), paths.Dirs{}, "acme", "hub"); err == nil || errors.Is(err, bound.ErrNone) {
 		t.Errorf("no state folder: %v, want unread", err)
 	}
 }
@@ -87,31 +87,31 @@ func TestABindingSaysWhichAccountItRunsOn(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: "/state/accounts"} // the bindings are the test's own, held in memory by state folder
 	want := bound.Binding{Project: "acme", Agent: "hub", SessionID: "s-1", Home: "work", Account: "work", AccountBy: bound.AccountByCommand}
-	if err := bound.Write(d, want); err != nil {
+	if err := bound.Write(t.Context(), d, want); err != nil {
 		t.Fatal(err)
 	}
-	got, err := bound.Read(d, "acme", "hub")
+	got, err := bound.Read(t.Context(), d, "acme", "hub")
 	if err != nil || got.Schema != bound.Schema || got.Home != "work" || got.Account != "work" || got.AccountBy != bound.AccountByCommand {
 		t.Fatalf("%+v %v", got, err)
 	}
-	if err := bound.ClearAccountBy(d, "acme", "hub"); err != nil {
+	if err := bound.ClearAccountBy(t.Context(), d, "acme", "hub"); err != nil {
 		t.Fatal(err)
 	}
-	if got, _ = bound.Read(d, "acme", "hub"); got.AccountBy != bound.AccountByRoster || got.Home != "work" || got.SessionID != "s-1" {
+	if got, _ = bound.Read(t.Context(), d, "acme", "hub"); got.AccountBy != bound.AccountByRoster || got.Home != "work" || got.SessionID != "s-1" {
 		t.Errorf("cleared: %+v", got)
 	}
-	if err := bound.ClearAccountBy(d, "acme", "nobody"); err != nil {
+	if err := bound.ClearAccountBy(t.Context(), d, "acme", "nobody"); err != nil {
 		t.Errorf("no binding: %v", err)
 	}
 	roster := bound.Binding{Project: "acme", Agent: "lead", SessionID: "s-2", Home: "work", AccountBy: bound.AccountByRoster}
-	if err := bound.Write(d, roster); err != nil {
+	if err := bound.Write(t.Context(), d, roster); err != nil {
 		t.Fatal(err)
 	}
-	before, _ := bound.Read(d, "acme", "lead")
-	if err := bound.ClearAccountBy(d, "acme", "lead"); err != nil {
+	before, _ := bound.Read(t.Context(), d, "acme", "lead")
+	if err := bound.ClearAccountBy(t.Context(), d, "acme", "lead"); err != nil {
 		t.Fatal(err)
 	}
-	if after, _ := bound.Read(d, "acme", "lead"); !after.At.Equal(before.At) || after.AccountBy != bound.AccountByRoster {
+	if after, _ := bound.Read(t.Context(), d, "acme", "lead"); !after.At.Equal(before.At) || after.AccountBy != bound.AccountByRoster {
 		t.Errorf("a binding the roster chose was rewritten: %+v, was %+v", after, before)
 	}
 }

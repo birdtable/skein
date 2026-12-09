@@ -115,7 +115,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 		p.byName[a.Name] = ag
 		members = append(members, observed.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := w.r.cfg.Observe.Candidates(observed.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
+	cands, unbound := w.r.cfg.Observe.Candidates(w.ctx, observed.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {
@@ -397,6 +397,13 @@ func (p *project) heard() bool {
 // apart today (observed.Drift): each is a ticket.
 func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
 
+// asDerived is whether ans is ag's state as Derive gave it, with no hold
+// or word of the view's over it: several sessions, a binding unread with no
+// session to read the state from, or no record where some were unread.
+func (p *project) asDerived(ans observed.Answer, ag *agent) bool {
+	return ans.Several || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0
+}
+
 // derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
 // for an agent that never ran (the Observer's Derive). Unknown says what it could
@@ -427,7 +434,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
 	ans := p.w.r.cfg.Observe.Derive(in, p.matched, nil, viewDrift())
-	if ans.Several || ag.bindErr != nil && ans.State == contract.Unknown || len(ag.records) == 0 && p.matched.Unreadable > 0 {
+	if p.asDerived(ans, ag) {
 		return ans.Derived
 	}
 	d := p.held(ag, ans.Derived)

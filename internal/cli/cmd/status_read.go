@@ -99,7 +99,7 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 // readContexts fills each agent's context and its rise as skein-engine reads
 // them from its transcripts; with no answer every one is unread, never 0.
 func readContexts(ctx context.Context, f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
-	cands, _ := candidates(r.dirs, f)
+	cands, _ := candidates(ctx, r.dirs, f)
 	q := spec.ContextsAsk{Project: f.Project, At: now, Homes: statusread.HomeDirs(homes)}
 	for _, a := range r.Agents {
 		for _, c := range cands {

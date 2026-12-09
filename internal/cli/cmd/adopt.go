@@ -178,11 +178,11 @@ func planAdopt(t *config.Tree, o AdoptOptions) (adoption, int) {
 		return ad, code
 	}
 	ad.rd = rd
-	cands, _ := candidates(o.dirs, f)
+	cands, _ := candidates(rootCtx(), o.dirs, f)
 	if agent := lifecycle.Owner(rd, o.As, reads, cands); agent != "" {
 		return ad, ending.As(ending.Usage, ui.Die("session %s is %s's already", short(rd.Record.SessionID), agent))
 	}
-	if old, err := bound.Read(o.dirs, f.Project, o.As); err == nil && old.SessionID != rd.Record.SessionID {
+	if old, err := bound.Read(rootCtx(), o.dirs, f.Project, o.As); err == nil && old.SessionID != rd.Record.SessionID {
 		if live, ok := lifecycle.BoundLive(old, o.As, reads); ok {
 			return ad, ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s is bound to session %s, which still runs in %s: adopt binds an agent no live session has",
 				o.As, short(live.Record.SessionID), ui.Name(live.Record.Cwd)))))
@@ -339,7 +339,7 @@ func writeAdoption(d paths.Dirs, t *config.Tree, o AdoptOptions, ad adoption) in
 		pid := r.PID
 		b.PID = &pid
 	}
-	if err := bound.Write(d, b); err != nil {
+	if err := bound.Write(rootCtx(), d, b); err != nil {
 		return ui.Die("wrote %s, and could not write %s's binding, so its next start is fresh: %v", t.Formation.Name(), o.As, err)
 	}
 	// The ledger's line is what reads the agent as a session to resume, not
