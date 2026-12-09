@@ -152,6 +152,7 @@ var reach = map[string]reachLine{
 	"engine stop":     {door: fakeEngine{}},
 	"engine restart":  {before: [][]string{{"up", "--apply", "--watch"}}, pushed: true, door: fakeEngine{}},
 	"engine worker":   {why: "the Engine's own, never a person's: without --apply it is refused and asks nothing: TestTheEngineWorkerRunsItsFleetsRounds"},
+	"log now":         {why: "only an agent writes a NOW line: with no agent it is refused and asks nothing: TestANowLineIsNeverWrittenByTheCommandItself"},
 	"job stop":        {why: "its plan asks Apply? only over a held run, and this roster's machine holds no job: TestJobStopEndsAnAgentsOwnRunAndAPersonsAnyAfterThePlan holds the plan through the binary"},
 }
 

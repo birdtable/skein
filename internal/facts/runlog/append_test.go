@@ -1,74 +1,47 @@
 package runlog
 
 import (
-	"context"
 	"errors"
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// remote is a run repo's main that other seats push to: each Push lands
-// only on the commit's own base, and every commit made before the next
-// lines lands is stale.
-type remote struct {
-	main    int // how many commits main holds
-	busy    int // pushes by others that land before each of ours
-	commits int
-	pushes  int
-	bases   map[string]int
-	refuse  error
-}
-
-func (r *remote) CommitLine(_ context.Context, _ spec.RunLogLine) (string, string, error) {
-	r.commits++
-	c := fmt.Sprintf("c%d", r.commits)
-	r.bases[c] = r.main
-	return c, fmt.Sprint(r.main), nil
-}
-
-func (r *remote) Push(_ context.Context, _, commit, _ string) error {
-	r.pushes++
-	if r.refuse != nil {
-		return r.refuse
-	}
-	if r.busy > 0 {
-		r.busy--
-		r.main++
-	}
-	if r.bases[commit] != r.main {
-		return fmt.Errorf("main is at %d: %w", r.main, ErrNotFastForward)
-	}
-	r.main++
-	return nil
-}
-
-// A line whose push meets a main another seat moved is fetched and
-// committed again and lands, within the retries; past them it is refused,
-// naming the tries; a push refused for another reason is never retried.
+// A line whose write meets a file another seat moved is read again and
+// written again and lands, within the retries, beside the other's line;
+// past them it is refused, naming the tries; a write refused for another
+// reason is never tried again.
 //
 // What it costs when this fails: a seat's NOW line is lost on a busy run
-// log, or is pushed again on the stale base forever, or a refusal that is
-// not a race (no login, no such branch) is hammered.
-func TestALineRefusedAsStaleIsCommittedAgainWithinItsRetries(t *testing.T) {
+// log, or written over another seat's, or a refusal that is not a race (a
+// branch's rule, no login) is hammered.
+func TestALineThatMeetsAMovedLogIsReadAndWrittenAgainWithinItsRetries(t *testing.T) {
 	t.Parallel()
-	l := Entry{Clone: "fleet", Branch: "main", Runs: "docs/runs", File: "docs/runs/today.md", Text: "NOW (hub): x", Message: "runs: hub"}
+	l := Entry{Repo: "acme/hq", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "NOW (hub): x", Message: "runs: hub"}
 
-	r := &remote{busy: 2, bases: map[string]int{}}
-	commit, err := Append(t.Context(), r, r, l, 3)
-	if err != nil || commit != "c3" || r.pushes != 3 {
-		t.Errorf("two lines landing first: %q, %v after %d pushes, want c3 on the third", commit, err, r.pushes)
+	f := &FakeForge{Busy: 2}
+	commit, err := Append(t.Context(), f, l, 2)
+	if err != nil || f.Puts != 3 {
+		t.Fatalf("two lines landing first: %q, %v after %d writes, want it on the third", commit, err, f.Puts)
+	}
+	if got, want := f.Files[l.File], "NOW (another): first\nNOW (another): first\nNOW (hub): x\n"; got != want {
+		t.Errorf("the log reads %q, want %q", got, want)
 	}
 
-	r = &remote{busy: 5, bases: map[string]int{}}
-	if _, err := Append(t.Context(), r, r, l, 2); !errors.Is(err, ErrNotFastForward) || !strings.Contains(err.Error(), "3 tries") || r.pushes != 3 {
-		t.Errorf("past the retries: %v after %d pushes, want refused after 3", err, r.pushes)
+	f = &FakeForge{Busy: 5}
+	if _, err := Append(t.Context(), f, l, 2); !errors.Is(err, spec.ErrRunLogMoved) || !strings.Contains(err.Error(), "3 tries") || f.Puts != 3 {
+		t.Errorf("past the retries: %v after %d writes, want refused after 3", err, f.Puts)
 	}
 
-	r = &remote{bases: map[string]int{}, refuse: errors.New("no login")}
-	if _, err := Append(t.Context(), r, r, l, 3); err == nil || r.pushes != 1 {
-		t.Errorf("a refusal that is not a race: %v after %d pushes, want it once", err, r.pushes)
+	f = &FakeForge{Refuse: errors.New("GitHub refused the run log's write: Repository rule violations found")}
+	if _, err := Append(t.Context(), f, l, 2); err == nil || !strings.Contains(err.Error(), "rule violations") || f.Puts != 1 {
+		t.Errorf("a refusal that is not a race: %v after %d writes, want it once, named", err, f.Puts)
+	}
+
+	for _, text := range []string{"NOW (hub): one\nNOW (lead): forged", " "} {
+		if _, err := Append(t.Context(), &FakeForge{}, Entry{Repo: l.Repo, Runs: l.Runs, File: l.File, Text: text, Message: "runs"}, 2); err == nil {
+			t.Errorf("line %q was written", text)
+		}
 	}
 }

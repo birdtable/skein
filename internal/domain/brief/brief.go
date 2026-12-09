@@ -152,7 +152,7 @@ func render(in Input, limit int) (string, []Dropped) {
 	case in.LogErr != "":
 		line("log", "unread: "+in.LogErr)
 	case in.Log != "":
-		l := in.Log + " (" + in.LogWhere + "). Write your NOW (" + in.Agent + "): line there as you work, citing a ticket, a sha or a decision, never HEAD."
+		l := in.Log + " (" + in.LogWhere + "). Write your NOW line there as you work, with `skein log now \"<text>\" --apply` and no git: it is written as " + in.Agent + ". Cite a ticket, a sha or a decision, never HEAD."
 		if in.LogNote != "" {
 			l += " Careful: " + in.LogNote + "."
 		}

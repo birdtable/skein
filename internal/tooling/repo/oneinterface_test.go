@@ -167,9 +167,7 @@ func TestTheExecGuardFindsAPlantedCaller(t *testing.T) {
 // `clone` and `worktree add` (G-604, G-605), and `merge`
 // only as `merge --ff-only`, the roster clone's fast-forward (B-665; the
 // operator's ruling of 29 Oct, option A, on #657:
-// https://github.com/birdtable/skein/issues/657#issuecomment-6499019217),
-// and `fetch` only as fetchOnly, origin's branch into the run repo's clone
-// before a run-log line is committed onto it (#4694, row 7).
+// https://github.com/birdtable/skein/issues/657#issuecomment-6499019217).
 var gitWrites = []string{"remove", "push", "checkout", "switch", "reset", "clean", "prune", "move", "rm", "commit", "merge", "rebase",
 	"fetch", "pull", "branch", "tag", "update-ref", "config", "gc", "stash", "restore", "init", "lock", "unlock", "repair"}
 
@@ -178,10 +176,6 @@ var gitWrites = []string{"remove", "push", "checkout", "switch", "reset", "clean
 // a check that read the first two only).
 const ffOnly = `"merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
 
-// fetchOnly is the one form a fetch may take there: origin's branch, no tags,
-// the run log's (CommitLine's fetchBranch).
-const fetchOnly = `"fetch", "--quiet", "--no-tags", "--", "origin")`
-
 // writesBeyondAdd is each string literal in src that names a git write
 // other than clone, worktree add and merge --ff-only, and each of those
 // three it lacks.
@@ -189,11 +183,8 @@ func writesBeyondAdd(src string) []string {
 	var out []string
 	for _, w := range gitWrites {
 		n := strings.Count(src, `"`+w+`"`)
-		switch w {
-		case "merge":
+		if w == "merge" {
 			n -= strings.Count(src, ffOnly)
-		case "fetch":
-			n -= strings.Count(src, fetchOnly)
 		}
 		if n > 0 {
 			out = append(out, w)
@@ -212,8 +203,8 @@ func writesBeyondAdd(src string) []string {
 }
 
 // What it costs when this fails: skein removes, resets, merges or pushes in
-// a repository, where it was let clone, add a worktree, fast-forward its
-// roster's clone and fetch the run repo's branch, and nothing else (R3, R8).
+// a repository, where it was let clone, add a worktree and fast-forward its
+// roster's clone, and nothing else (R3, R8).
 func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
 	ff := `append(x, "merge", "--ff-only", "--quiet", "refs/remotes/origin/"+branch)`
 	if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add", "-b"}; ` + ff + `; _ = []string{"worktree", "remove"}`); !slices.Equal(got, []string{"remove"}) {
@@ -223,9 +214,6 @@ func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
 		if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add"}; ` + ff + `; ` + planted); !slices.Equal(got, []string{"merge"}) {
 			t.Fatalf("a planted merge %s is read as %v", planted, got)
 		}
-	}
-	if got := writesBeyondAdd(`args := []string{"clone", "worktree", "add"}; ` + ff + `; _ = words(` + fetchOnly + `; _ = []string{"fetch", "--all"}`); !slices.Equal(got, []string{"fetch"}) {
-		t.Fatalf("a planted fetch --all is read as %v", got)
 	}
 	dir := filepath.Join("..", "..", "adapters", "git")
 	files, err := filepath.Glob(filepath.Join(dir, "*.go"))
@@ -244,6 +232,6 @@ func TestTheGitAdapterRunsOnlyCloneAndWorktreeAdd(t *testing.T) {
 		src.Write(b)
 	}
 	if got := writesBeyondAdd(src.String()); len(got) > 0 {
-		t.Errorf("internal/adapters/git names %s: its writes are git clone, git worktree add, git merge --ff-only and the run log's fetch", strings.Join(got, ", "))
+		t.Errorf("internal/adapters/git names %s: its writes are git clone, git worktree add and git merge --ff-only", strings.Join(got, ", "))
 	}
 }

@@ -1,55 +1,78 @@
 package runlog
 
+// The run log's one writer (#4694): a line appended to a day's log on the
+// run repo's default branch, through the forge, by the fleet's worker. Each
+// try reads the file at the branch's head commit, adds the line to what it
+// just read and sends the file whole over that version; a file that moved
+// meanwhile is read again and tried again, within the roster's bound. The
+// write is then read back at the commit it made.
+
 import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ErrNotFastForward is a push the remote refused because its branch moved
-// past the commit's parent: another line landed first.
-var ErrNotFastForward = errors.New("the remote's branch moved on: not a fast-forward")
-
-// A Committer commits line, appended to file, onto origin's branch as just
-// fetched into clone, file a run log in the runs folder runs, and answers the commit and the one it sits on. It is
-// internal/adapters/git's Writer.CommitLine.
-type Committer interface {
-	CommitLine(ctx context.Context, l spec.RunLogLine) (commit, base string, err error)
+// An Entry is one line for a run log: the repo and its runs folder, the
+// day's log in it, the line, and its commit's message.
+type Entry struct {
+	Repo, Runs, File, Text, Message string
 }
 
-// A Pusher pushes commit, by its name, to origin's branch, and answers
-// ErrNotFastForward, wrapped, when origin's branch moved past its parent.
-type Pusher interface {
-	Push(ctx context.Context, clone, commit, branch string) error
-}
-
-// An Entry is one line for a run log: where it goes and what it says.
-type Entry = spec.RunLogLine
-
-// Append commits l onto origin's branch as just fetched and pushes it by
-// name. A push refused as not a fast-forward fetches and commits again,
-// at most retries times more, so a busy run log takes the line on a later
-// try and never on a stale base. It answers the commit that landed. Any
-// other failure, and the last refusal past retries, ends it, the line
-// unwritten and saying how many tries were made.
-func Append(ctx context.Context, c Committer, p Pusher, l Entry, retries int) (string, error) {
+// Append writes l.Text as the last line of l.File through forge, and is
+// the commit that holds it. A file that moved is tried again up to retries
+// more times; past that, and on any other refusal, the error says so.
+func Append(ctx context.Context, forge spec.Forge, l Entry, retries int) (string, error) {
+	switch {
+	case strings.ContainsAny(l.Text, "\r\n"):
+		return "", errors.New("a run-log line is one line: it holds a line break")
+	case strings.TrimSpace(l.Text) == "":
+		return "", errors.New("a run-log line says something: it is empty")
+	}
 	for try := 0; ; try++ {
-		commit, _, err := c.CommitLine(ctx, l)
+		if err := ctx.Err(); err != nil {
+			return "", fmt.Errorf("%s: %w", l.File, err)
+		}
+		at, err := forge.RunLog(ctx, l.Repo, l.File, "")
 		if err != nil {
 			return "", err
 		}
-		err = p.Push(ctx, l.Clone, commit, l.Branch)
+		commit, err := forge.PutRunLog(ctx, spec.RunLogPut{Repo: l.Repo, Runs: l.Runs, File: l.File,
+			Text: withLine(at.Text, l.Text), Over: at.Version, Message: l.Message})
 		switch {
-		case err == nil:
-			return commit, nil
-		case !errors.Is(err, ErrNotFastForward):
+		case errors.Is(err, spec.ErrRunLogMoved) && try < retries:
+			continue
+		case errors.Is(err, spec.ErrRunLogMoved):
+			return "", fmt.Errorf("%s in %s: %d tries, each met the file moved by another line first: %w", l.File, l.Repo, try+1, err)
+		case err != nil:
 			return "", err
-		case try >= retries:
-			return "", fmt.Errorf("%s: %d tries, each refused as another line landed first: %w", l.File, try+1, err)
-		case ctx.Err() != nil:
-			return "", ctx.Err()
+		}
+		return commit, readBack(ctx, forge, l, commit)
+	}
+}
+
+// withLine is text with line added as its last line.
+func withLine(text, line string) string {
+	if text != "" && !strings.HasSuffix(text, "\n") {
+		text += "\n"
+	}
+	return text + line + "\n"
+}
+
+// readBack is nil where l's line is in its file at commit, the commit the
+// write made: read there, never at the branch, which can be served old.
+func readBack(ctx context.Context, forge spec.Forge, l Entry, commit string) error {
+	back, err := forge.RunLog(ctx, l.Repo, l.File, commit)
+	if err != nil {
+		return fmt.Errorf("%s in %s was written at %s and could not be read back: %w", l.File, l.Repo, commit, err)
+	}
+	for got := range strings.SplitSeq(back.Text, "\n") {
+		if got == l.Text {
+			return nil
 		}
 	}
+	return fmt.Errorf("%s in %s was written at %s, and the line is not in it as read back", l.File, l.Repo, commit)
 }

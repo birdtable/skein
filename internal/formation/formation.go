@@ -127,6 +127,8 @@ type Formation struct {
 	Talk *Talk `toml:"talk"`
 	// Send is how send and release meet the fleet's turn.
 	Send *Send `toml:"send"`
+	// RunLog is how a run-log line is written through the forge.
+	RunLog *RunLogTable `toml:"runlog"`
 	// Sweep is [sweep]: the worker's round when nothing changes, and the
 	// restart of an on-demand agent that went down with live work.
 	Sweep *Sweep `toml:"sweep"`
@@ -774,6 +776,7 @@ func (f *Formation) checkTop() []error {
 		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
 	}
 	f.checkSend(bad)
+	f.checkRunLog(bad)
 	f.checkSweep(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)

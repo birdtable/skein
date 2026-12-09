@@ -76,6 +76,10 @@ func TestWrapForge(t *testing.T) {
 			{"pulls", func(f spec.Forge) (any, error) { return f.Pulls(ctx, "acme/shop") }},
 			{"runs", func(f spec.Forge) (any, error) { return f.Runs(ctx, "acme/shop", time.Time{}) }},
 			{"run", func(f spec.Forge) (any, error) { return f.Run(ctx, "acme/shop", "7") }},
+			{"run_log", func(f spec.Forge) (any, error) { return f.RunLog(ctx, "acme/shop", "docs/runs/2026-12-09.md", "") }},
+			{"put_run_log", func(f spec.Forge) (any, error) {
+				return f.PutRunLog(ctx, spec.RunLogPut{Repo: "acme/shop", Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "x\n", Message: "runs: hub"})
+			}},
 		} {
 			t.Run(c.name+"/"+m.op, func(t *testing.T) {
 				var got []spool.Event
@@ -121,3 +125,9 @@ func TestAWrappedForgeKeepsItsRoles(t *testing.T) {
 		t.Error("the wrapped forge is no tickets.Tickets")
 	}
 }
+
+func (f fakeForge) RunLog(context.Context, string, string, string) (spec.RunLogFile, error) {
+	return spec.RunLogFile{Text: "NOW (hub): x\n", Version: "2a", Commit: "1b"}, f.err
+}
+
+func (f fakeForge) PutRunLog(context.Context, spec.RunLogPut) (string, error) { return "3c", f.err }
