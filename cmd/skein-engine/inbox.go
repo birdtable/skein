@@ -14,9 +14,13 @@ import (
 // that does not run waits in its fleet's inbox table, reached over this
 // engine's socket and written by the fleet's one writer, never in an inbox
 // file that nothing reads.
-func useInbox(machine string) {
-	inbox.Use(inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
-		Machine: func() string { return machine }, Now: time.Now})
+func useInbox(machine string) { inbox.Use(answersInbox(machine)) }
+
+// answersInbox is the inbox of the hook's answers: a hook's, so a note
+// waits within the hook's budget (R9), never a command's write wait.
+func answersInbox(machine string) inbox.Rows {
+	return inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
+		Machine: func() string { return machine }, Now: time.Now, Hook: true}
 }
 
 // hostInbox is the Host's inbox for machine over a fleet's own inbox table,

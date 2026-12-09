@@ -92,3 +92,16 @@ func tableInbox() inbox.Rows {
 	return inbox.Rows{Open: func(state, _ string) (spec.InboxRows, error) { return engineclient.AtSocket(state), nil },
 		Machine: event.LocalMachine, Now: time.Now}
 }
+
+// The inbox the Engine's hook answers post through is a hook's: a note
+// waits within the hook's budget (R9), never a command's write wait.
+//
+// What it costs when this fails: a SendMessage the Engine holds for an
+// asleep agent waits 30 s on a slow socket, past the hook's budget, and the
+// tool call is refused as if skein were down.
+func TestTheEnginesHookAnswersPostAsAHook(t *testing.T) {
+	t.Parallel()
+	if !answersInbox("box").Hook {
+		t.Error("the Engine's hook answers post through a command's inbox, with a command's write wait")
+	}
+}
