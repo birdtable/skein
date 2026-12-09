@@ -10,6 +10,7 @@ import (
 	"slices"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/roster"
@@ -298,4 +299,23 @@ func sorted(s []string) []string {
 	out := slices.Clone(s)
 	slices.Sort(out)
 	return out
+}
+
+// A start keeps its config and its version as two writes through the
+// Engine, and gives each as long as an Engine write may take, never a
+// read's short wait: the first write to a fleet makes its database, which a
+// loaded machine takes seconds over.
+//
+// What it costs when this fails: a start on a loaded machine fails
+// "recording its config" with the Engine up and committing, and nothing
+// starts.
+func TestAStartsRecordWaitsAsLongAsTwoEngineWritesMay(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	if err := NewRecorder(wired{probed{version: "2.1.330"}}).Record(d, started("builder-2")); err != nil {
+		t.Fatal(err)
+	}
+	if got, ok := configs.Of(d.State).Within(); !ok || got < spec.EngineWriteWait-5*time.Second {
+		t.Errorf("a write was given %v (a deadline: %v), want about %v each", got, ok, spec.EngineWriteWait)
+	}
 }

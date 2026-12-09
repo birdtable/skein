@@ -100,9 +100,23 @@ func TestNoEngineIsDown(t *testing.T) {
 				return err
 			},
 			"LetGo": func(ctx context.Context) error { _, err := c.LetGo(ctx, "acme"); return err },
+			// a write waits spec.EngineWriteWait for an Engine that answers, never for one that is not there
+			"PutConfig": func(ctx context.Context) error {
+				return AtSocket(state).PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaaa", Body: []byte("{}"), At: time.Now()})
+			},
+			"PutBinding": func(ctx context.Context) error {
+				return AtSocket(state).PutBinding(ctx, spec.Binding{Project: "acme", Agent: "hub", SessionID: "s-1"})
+			},
+			"HoldNote": func(ctx context.Context) error {
+				return AtSocket(state).HoldNote(ctx, spec.HeldNote{Project: "acme", Machine: "box", Agent: "hub"})
+			},
 		} {
+			began := time.Now()
 			if err := call(t.Context()); !errors.Is(err, spec.ErrEngineDown) || !strings.Contains(err.Error(), tc.names) {
 				t.Errorf("%s with %s: %v, want ErrEngineDown naming %s", name, tc.what, err, tc.names)
+			}
+			if took := time.Since(began); took > 5*time.Second {
+				t.Errorf("%s with %s took %v, want it at once", name, tc.what, took)
 			}
 		}
 	}
@@ -192,4 +206,40 @@ type firstDial struct {
 func (f firstDial) Until(ctx context.Context, addr string, by time.Time) (net.Conn, error) {
 	f.once.Do(func() { close(f.dialled) })
 	return f.LocalDialer.Until(ctx, addr, by)
+}
+
+// An Engine that takes a call and never answers ends the call at its wait,
+// in words that name the call and how long it was given, not a bare
+// deadline.
+//
+// What it costs when this fails: a command on a machine whose Engine hangs
+// says "context deadline exceeded" and nothing of what it waited for, or
+// how long.
+func TestAHungEngineIsNamedWithTheWaitItWasGiven(t *testing.T) {
+	t.Parallel()
+	state, sockets := testkit.ShortDir(t), testkit.ShortDir(t)
+	sock := filepath.Join(sockets, door.Name)
+	l, err := (&net.ListenConfig{}).Listen(t.Context(), "unix", sock)
+	if err != nil {
+		t.Skipf("this system has no Unix socket: %v", err) //nolint:forbidigo // Windows has no Unix socket
+	}
+	t.Cleanup(func() { _ = l.Close() })
+	go func() {
+		for {
+			conn, err := l.Accept()
+			if err != nil {
+				return
+			}
+			t.Cleanup(func() { _ = conn.Close() }) // held open unanswered, as a hung Engine does
+		}
+	}()
+	if err := door.Record(state, sock); err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 300*time.Millisecond)
+	defer cancel()
+	err = AtSocket(state).PutConfig(ctx, spec.ConfigRow{Project: "acme", Agent: "hub", Kind: spec.ConfigEffective, Key: "aaaaaaaaaaaa", Body: []byte("{}"), At: time.Now()})
+	if !errors.Is(err, context.DeadlineExceeded) || !strings.Contains(err.Error(), spec.EngineConfigPutPath) || !strings.Contains(err.Error(), "within 300ms") {
+		t.Errorf("a write to a hung Engine: %v, want it to name %s and within 300ms", err, spec.EngineConfigPutPath)
+	}
 }

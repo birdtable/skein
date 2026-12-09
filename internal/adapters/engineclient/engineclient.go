@@ -39,13 +39,12 @@ import (
 // memory, so a call that takes longer has no engine behind it to wait for.
 const Timeout = 3 * time.Second
 
-// OwnTimeout is the longest an own, a let-go or a row's write may take: the
-// engine opens or closes the fleet's database and commits a row of the
-// machine's before it answers, behind the lock the list's follow holds while
-// it reads that database, and a write to a fleet with no database yet makes
-// it, so a loaded machine takes longer than a call from memory. An engine
-// that is down is refused at once, not waited for.
-const OwnTimeout = 30 * time.Second
+// OwnTimeout is the longest an own, a let-go or a row's write may take
+// (spec.EngineWriteWait): the engine opens or closes the fleet's database
+// and commits a row of the machine's before it answers, so a loaded machine
+// takes longer than a call from memory. An engine that is down is refused
+// at once, not waited for.
+const OwnTimeout = spec.EngineWriteWait
 
 // maxAnswer is the most bytes an answer may hold: the fleets, by name.
 const maxAnswer = 1 << 20
@@ -337,7 +336,12 @@ func (c Client) exchange(ctx context.Context, method, path string, body []byte, 
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
+	given := time.Now()
 	resp, err := client.Do(req)
+	if errors.Is(err, context.DeadlineExceeded) {
+		dl, _ := ctx.Deadline()
+		return 0, fmt.Errorf("skein-engine's socket %s gave no answer to %s within %s: %w", addr, path, dl.Sub(given).Round(100*time.Millisecond), err)
+	}
 	if err != nil {
 		return 0, dialErr(addr, err)
 	}

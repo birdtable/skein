@@ -11,7 +11,8 @@ import (
 )
 
 // rowsWait is how long one call of Rows waits on the Engine before its
-// error is returned: a hook's whole budget is a few seconds (R9).
+// error is returned: a hook's whole budget is a few seconds (R9). A
+// command's Post waits spec.EngineWriteWait (Rows.Hook).
 const rowsWait = 2 * time.Second
 
 // Rows is the Store that keeps an agent's notes in its fleet's inbox table
@@ -26,6 +27,11 @@ type Rows struct {
 	Machine func() string
 	// Now is the time a hand is marked at.
 	Now func() time.Time
+	// Hook is whether the program answers a hook, whose Post waits
+	// rowsWait, inside the hook's budget (R9). A command's Post is a write
+	// through the Engine, which may make the fleet's database first, so it
+	// waits spec.EngineWriteWait.
+	Hook bool
 }
 
 var _ Store = Rows{}
@@ -37,11 +43,16 @@ func (Rows) Watched(d paths.Dirs, project, agent string) (string, error) {
 
 // call runs fn on project's inbox, under rowsWait.
 func (r Rows) call(d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
+	return r.within(rowsWait, d, project, fn)
+}
+
+// within runs fn on project's inbox, under wait.
+func (r Rows) within(wait time.Duration, d paths.Dirs, project string, fn func(ctx context.Context, in spec.InboxRows) error) error {
 	in, err := r.Open(d.State, project)
 	if err != nil {
 		return err
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), rowsWait) //nolint:forbidigo // go.concurrency.1: bounded by rowsWait; the inbox's callers hand in no context
+	ctx, cancel := context.WithTimeout(context.Background(), wait) //nolint:forbidigo // go.concurrency.1: bounded by wait; the inbox's callers hand in no context
 	defer cancel()
 	return fn(ctx, in)
 }
@@ -50,7 +61,11 @@ func (r Rows) call(d paths.Dirs, project string, fn func(ctx context.Context, in
 func (r Rows) Post(d paths.Dirs, project, agent string, n Note) error {
 	held := spec.HeldNote{Project: project, Machine: r.Machine(), Agent: agent, InboxNote: n.Spec(), Quiet: n.Quiet, Seen: n.Seen, Hold: n.Hold,
 		Decides: n.Decides, Opinion: n.Opinion}
-	if err := r.call(d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
+	wait := spec.EngineWriteWait
+	if r.Hook {
+		wait = rowsWait
+	}
+	if err := r.within(wait, d, project, func(ctx context.Context, in spec.InboxRows) error { return in.HoldNote(ctx, held) }); err != nil {
 		return err
 	}
 	return wake(d, project, agent)

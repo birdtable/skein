@@ -6,6 +6,7 @@ package main
 // only each agent's wake file is kept, which its hook watches.
 
 import (
+	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/facts/event"
@@ -13,6 +14,6 @@ import (
 )
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
-	inbox.Use(inbox.Rows{Open: inboxRows, Machine: event.LocalMachine, Now: time.Now})
+	inbox.Use(inbox.Rows{Open: inboxRows, Machine: event.LocalMachine, Now: time.Now, Hook: isHook(os.Args[1:])})
 	inbox.Register()
 }
