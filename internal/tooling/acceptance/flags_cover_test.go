@@ -123,7 +123,7 @@ var heldBy = map[string]map[string]string{
 	"down":    {"--apply": "TestDownAppliedLeavesTheEngineAndStopsNoAgent"},
 	"stop":    {"--apply": "TestADryStopHoldsNothing", "--wait": "TestADryStopHoldsNothing"},
 	"prune":   {"--apply": "TestPruneDeletesAnOrphanOnlyOnApply"},
-	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
+	"send":    {"--apply": "TestALongNoteIsSentAsAPointerToItsFile", "--body-file": "TestALongNoteIsSentAsAPointerToItsFile", "--decides": "sendDecides", "--opinion": "sendDecides", "--ticket": "sendTicket", "--withdraw": "sendWithdraw"},
 }
 
 // knownUnheld are the first-half flags no row and no test holds, each with why. The list

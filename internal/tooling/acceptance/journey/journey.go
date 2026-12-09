@@ -1,8 +1,8 @@
 // Package journey plays a scripted day over the made-up machine, through
 // the real binary: a list of steps (run a command, advance the clock, change
 // a file, send a hook event), each with what it must leave behind (its
-// stdout, its exit code, the ledger lines and the guard's decisions it
-// wrote). A failing step names its number and its command.
+// stdout, its exit code and the ledger lines it wrote). A failing step
+// names its number and its command.
 //
 // It is the scaffolding the journeys share: clitest's binary,
 // built once, with the fake tmux as the launcher and the fake claude as the
@@ -26,6 +26,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 	"github.com/birdtable/skein/internal/tooling/standin"
@@ -51,8 +52,8 @@ type Journey struct {
 	owner *testing.T // the journey's own test, which its Engine lives as long as
 	stop  func()     // stops the journey's Engine
 
-	events []written // the events the day wrote, aged by each Advance
-	files  []string  // the files the day wrote, aged by each Advance
+	events []event.Event // the events the day sent, aged by each Advance
+	files  []string      // the files the day wrote, aged by each Advance
 }
 
 // New is a journey on a machine of its own: the case's own folders, so

@@ -17,7 +17,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
 	guardcontract "github.com/birdtable/skein/internal/domain/guard/contract"
@@ -44,7 +44,7 @@ type project struct {
 	unread []api.Unread
 	// matched is the records as matched to the agents, with how many could
 	// not be read and matched nobody: any of them could be an agent's.
-	matched observe.Project
+	matched observed.Project
 	// hooks are each matched session's last hook event, and hooksErr why
 	// none could be read: then the list and the records decide.
 	hooks    map[string]*contract.HookReading
@@ -55,7 +55,7 @@ type project struct {
 	// rows is whether the view reads the hook events: skein-engine's rows,
 	// as the binary wires them.
 	rows bool
-	// ledger is runs.jsonl's lines for the project: what skein started and
+	// ledger is the ledger's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
 	ledger    []spec.LedgerLine
@@ -109,15 +109,15 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 	if p.stopsErr != nil {
 		p.unread = append(p.unread, unread("the stop holds", api.FromRunLog, p.stopsErr.Error()))
 	}
-	members := make([]observe.Member, 0, len(f.Agents))
+	members := make([]observed.Member, 0, len(f.Agents))
 	for _, a := range f.Agents {
 		ag := &agent{a: a, alive: spec.Unread}
 		ag.dir, ag.dirErr = f.AgentDir(w.r.dirs(), a)
 		p.agents = append(p.agents, ag)
 		p.byName[a.Name] = ag
-		members = append(members, observe.Member{Name: a.Name, Dir: ag.dir})
+		members = append(members, observed.Member{Name: a.Name, Dir: ag.dir})
 	}
-	cands, unbound := observe.Candidates(observe.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
+	cands, unbound := w.r.cfg.Observe.Candidates(observed.BindingReader(w.r.cfg.Binding), w.r.dirs(), f.Project, members)
 	for i, ag := range p.agents {
 		ag.binding, ag.bindErr = cands[i].Binding, unbound[ag.a.Name]
 		if b := ag.binding; b != nil && b.SessionID != "" {
@@ -127,7 +127,7 @@ func (w *world) gather(f *formation.Formation, since time.Time, git bool) *proje
 	if w.recordsErr != nil {
 		p.unread = append(p.unread, unread("Claude's session records", api.FromRecord, w.recordsErr.Error()))
 	}
-	p.matched = observe.Match(w.records, cands).Living(w.alive)
+	p.matched = w.r.cfg.Observe.Match(w.records, cands).Living(w.alive)
 	p.hooks, p.hooksErr = w.hooks(f.Project, p.matched.Found)
 	for _, ag := range p.agents {
 		ag.records = p.matched.Found[ag.a.Name]
@@ -316,7 +316,7 @@ func (p *project) plan(ag *agent) []job {
 	dirs := p.w.agentDirs(ag.dir, ag.binding)
 	mains, subs, err := transcripts(dirs)
 	for _, f := range mains {
-		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.path), ".jsonl"), p.f.Project, ag.a.Name)
+		p.w.r.cfg.Owners.note(strings.TrimSuffix(filepath.Base(f.Path), ".jsonl"), p.f.Project, ag.a.Name)
 	}
 	if sweep := p.w.r.cfg.Sweep; sweep != nil && err == nil {
 		end := span(p.w.ctx, "index")
@@ -325,8 +325,10 @@ func (p *project) plan(ag *agent) []job {
 		}
 		end()
 	}
-	mains = slices.DeleteFunc(mains, func(f tfile) bool { return p.others[strings.TrimSuffix(filepath.Base(f.path), ".jsonl")] })
-	subs = slices.DeleteFunc(subs, func(f tfile) bool { return p.others[filepath.Base(filepath.Dir(filepath.Dir(f.path)))] })
+	mains = slices.DeleteFunc(mains, func(f spec.TranscriptEntry) bool {
+		return p.others[strings.TrimSuffix(filepath.Base(f.Path), ".jsonl")]
+	})
+	subs = slices.DeleteFunc(subs, func(f spec.TranscriptEntry) bool { return p.others[filepath.Base(filepath.Dir(filepath.Dir(f.Path)))] })
 	ag.filesErr, ag.listed = err, len(mains)
 	want := ""
 	if ag.rec != nil {
@@ -334,25 +336,25 @@ func (p *project) plan(ag *agent) []job {
 	}
 	newest, oldest := -1, -1
 	for i, f := range mains {
-		if newest < 0 || f.mod.After(mains[newest].mod) {
+		if newest < 0 || f.Mod.After(mains[newest].Mod) {
 			newest = i
 		}
-		if oldest < 0 || f.mod.Before(mains[oldest].mod) {
+		if oldest < 0 || f.Mod.Before(mains[oldest].Mod) {
 			oldest = i
 		}
 	}
 	if oldest >= 0 {
-		ag.oldest = mains[oldest].path
+		ag.oldest = mains[oldest].Path
 	}
 	var jobs []job
 	for i, f := range mains {
-		if !f.mod.Before(p.since) || i == newest || want != "" && filepath.Base(f.path) == want {
-			jobs = append(jobs, job{ag, f.path, false})
+		if !f.Mod.Before(p.since) || i == newest || want != "" && filepath.Base(f.Path) == want {
+			jobs = append(jobs, job{ag, f.Path, false})
 		}
 	}
 	for _, f := range subs {
-		if !f.mod.Before(p.since) {
-			jobs = append(jobs, job{ag, f.path, true})
+		if !f.Mod.Before(p.since) {
+			jobs = append(jobs, job{ag, f.Path, true})
 		}
 	}
 	return jobs
@@ -394,16 +396,16 @@ func (p *project) heard() bool {
 }
 
 // viewDrift is the view's side of each question it and status decide
-// apart today (observe.Drift): each is a ticket.
-var viewDrift = observe.Drift{BindingRan: true}
+// apart today (observed.Drift): each is a ticket.
+func viewDrift() observed.Drift { return observed.Drift{BindingRan: true} }
 
-// derive is the agent's state now, by observe.Derive's order as far as skein reads it:
+// derive is the agent's state now, by the Observer's Derive's order as far as skein reads it:
 // the record and the process table, then the transcripts and the binding
-// for an agent that never ran (observe.Derive). Unknown says what it could
+// for an agent that never ran (the Observer's Derive). Unknown says what it could
 // not read, in the view's words.
 func (p *project) derive(ag *agent) contract.Derived {
-	in := observe.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread, Transcripts: spec.Unread,
-		Hook: observe.HookOf(p.hooks, ag.records)}
+	in := observed.Agent{Binding: ag.binding, BindingErr: ag.bindErr, Records: ag.records, Alive: ag.alive, HasTurn: spec.Unread, Transcripts: spec.Unread,
+		Hook: p.w.r.cfg.Observe.HookOf(p.hooks, ag.records)}
 	in.LedgerRead = p.ledgerErr == nil
 	in.Ran, in.Clean = p.ended(ag)
 	_, in.Queued = p.holding(ag)
@@ -426,7 +428,7 @@ func (p *project) derive(ag *agent) contract.Derived {
 	if p.w.r.cfg.Untrusted != nil {
 		in.Untrusted = func() string { return p.w.r.untrusted(p.w.ctx, ag.dir) }
 	}
-	ans := observe.Derive(in, p.matched, nil, viewDrift)
+	ans := p.w.r.cfg.Observe.Derive(in, p.matched, nil, viewDrift())
 	if ans.Several || ag.bindErr != nil || len(ag.records) == 0 && p.matched.Unreadable > 0 {
 		return ans.Derived
 	}
@@ -512,7 +514,7 @@ func (p *project) held(ag *agent, d contract.Derived) contract.Derived {
 	if d.State != contract.Queued || !ok {
 		return d
 	}
-	if why := observe.QueuedWhy(l.Reason); why != "" {
+	if why := p.w.r.cfg.Observe.QueuedWhy(l.Reason); why != "" {
 		d.Why = why
 	}
 	return d
@@ -595,7 +597,7 @@ func refBase(name string) (string, bool) {
 // its listing is left out, and one that will not open for any other reason
 // makes the list not whole, so nothing is swept on it, since a file not
 // read is not a file gone.
-func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
+func fileIDs(lists ...[]spec.TranscriptEntry) ([]transcriptfact.FileID, bool) {
 	var out []transcriptfact.FileID
 	for _, l := range lists {
 		for _, f := range l {
@@ -612,12 +614,12 @@ func fileIDs(lists ...[]tfile) ([]transcriptfact.FileID, bool) {
 }
 
 // fileID is f's key as the wired transcript reader reads it.
-func fileID(f tfile) (transcriptfact.FileID, error) {
+func fileID(f spec.TranscriptEntry) (transcriptfact.FileID, error) {
 	rd, err := spec.WiredTranscripts()
 	if err != nil {
 		return transcriptfact.FileID{}, err
 	}
-	return rd.FileID(f.path)
+	return rd.FileID(f.Path)
 }
 
 // readLedger is every line of project's ledger under d, as the build wired

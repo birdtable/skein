@@ -9,6 +9,7 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"time"
 
@@ -41,10 +42,44 @@ func (t Traces) LastUp() (time.Time, error) {
 	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
 }
 
-// LogTail is the log's last n lines that are not blank, from its last
-// logTailBytes, secrets redacted.
-func (t Traces) LogTail(n int) (lines []string, err error) {
-	f, err := os.Open(filepath.Join(t.Dir, spec.EngineLogFile))
+// LogTail is the log's last n lines that are not blank, from the last
+// logTailBytes of each day file, today's first and then the days before
+// it, newest first, until n are read, secrets redacted.
+func (t Traces) LogTail(n int) ([]string, error) {
+	files, err := t.days()
+	if err != nil {
+		return nil, err
+	}
+	var lines []string
+	for i := len(files) - 1; i >= 0 && len(lines) < n; i-- {
+		day, err := tail(files[i])
+		if err != nil {
+			return nil, err
+		}
+		lines = append(day, lines...)
+	}
+	return lines[max(len(lines)-n, 0):], nil
+}
+
+// days is the log's files, oldest first, today's last: the day log's old
+// files are named for it with the time they were set aside
+// (engine-2026-12-05T00-00-00.000-time.log), so their names sort by day.
+// The panic file is not among them.
+func (t Traces) days() ([]string, error) {
+	ext := filepath.Ext(spec.EngineLogFile)
+	old, err := filepath.Glob(filepath.Join(t.Dir, strings.TrimSuffix(spec.EngineLogFile, ext)+"-*"+ext))
+	if err != nil {
+		return nil, err
+	}
+	old = slices.DeleteFunc(old, func(p string) bool { return filepath.Base(p) == spec.EnginePanicFile })
+	slices.Sort(old)
+	return append(old, filepath.Join(t.Dir, spec.EngineLogFile)), nil
+}
+
+// tail is the lines that are not blank in the last logTailBytes of the file
+// at path, redacted, none where it is not there.
+func tail(path string) (lines []string, err error) {
+	f, err := os.Open(filepath.Clean(path)) // a day file of the Engine's folder, by days
 	switch {
 	case errors.Is(err, fs.ErrNotExist):
 		return nil, nil
@@ -70,5 +105,20 @@ func (t Traces) LogTail(n int) (lines []string, err error) {
 			lines = append(lines, redact.Shapes().String(l))
 		}
 	}
-	return lines[max(len(lines)-n, 0):], nil
+	return lines, nil
+}
+
+// Panics is the path of the panic file where it holds anything.
+func (t Traces) Panics() (string, error) {
+	path := filepath.Join(t.Dir, spec.EnginePanicFile)
+	info, err := os.Stat(path)
+	switch {
+	case errors.Is(err, fs.ErrNotExist):
+		return "", nil
+	case err != nil:
+		return "", err
+	case info.Size() == 0:
+		return "", nil
+	}
+	return path, nil
 }

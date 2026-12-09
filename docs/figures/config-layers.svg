@@ -25,7 +25,7 @@ text{font-family:-apple-system,Helvetica,Arial,sans-serif}
 <rect x="250" y="146" width="400" height="76" rx="6" class="b"/>
 <text x="266" y="170" class="n" text-anchor="start">kind</text>
 <text x="346" y="170" class="f" text-anchor="start">kinds/&lt;kind&gt;.toml</text>
-<text x="266" y="192" class="t" text-anchor="start">model, effort, allow, deny, max, ttl, launcher</text>
+<text x="266" y="192" class="t" text-anchor="start">model, effort, allow, deny, max, launcher</text>
 <rect x="250" y="232" width="400" height="76" rx="6" class="b"/>
 <text x="266" y="256" class="n" text-anchor="start">project</text>
 <text x="346" y="256" class="f" text-anchor="start">skein.toml</text>

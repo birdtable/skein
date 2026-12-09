@@ -134,7 +134,7 @@ A guard is one of the checks on a start. It reads and never acts, and says how i
 
 `skein hook claude <event> [guard]` is `internal/hook.Run`, with everything it reads beyond
 its payload in `hook.Deps`, so a test hands in a fake for each: the project's config tree
-(`Load`), the phase and the run logs, what a push carries, the clock, the spool and the
+(`Load`), the phase and the run logs, what a push carries, the clock, the event send and the
 binding writers, and the watchers. `hook.Machine()` is the binary's.
 
 - **A recording event** maps to an event kind in `kindOf` and its data in `dataOf`. It never
@@ -181,8 +181,8 @@ the hook loads it through.
   which sends nothing. Nothing else calls it, and never
   the hook.
 - The morning report reads `queue.held` and `queue.admitted` events (each with the agent
-  and an optional `why`) and `sample` events (`footprint`, bytes) from the spool:
-  whatever writes the queue and the sampler writes them with `spool.Send`.
+  and an optional `why`) and `sample` events (`footprint`, bytes) from skein-engine:
+  whatever writes the queue and the sampler sends them with `event.Send`.
 
 ## The view's contract
 

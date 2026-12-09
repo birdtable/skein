@@ -144,8 +144,10 @@ type DoctorHome struct {
 
 // DoctorCswap is the account switcher as read.
 type DoctorCswap struct {
-	Present   bool     `json:"present"`
-	Accounts  []string `json:"accounts,omitempty"` // labels
+	Present  bool     `json:"present"`
+	Accounts []string `json:"accounts,omitempty"` // labels
+	// Windows is each account's limit windows, named as the plan names them (G-632).
+	Windows   []string `json:"windows,omitempty"`
 	Active    string   `json:"active,omitempty"`
 	Threshold *float64 `json:"threshold,omitempty"`
 	Unread    []string `json:"unread,omitempty"`
@@ -263,7 +265,7 @@ func ReadDoctor(ctx context.Context, now func() time.Time, file string) DoctorRe
 	case found.ReportErr != nil:
 		r.Cswap.Unread = append(r.Cswap.Unread, accounts.Pathless(found.ReportErr))
 	default:
-		r.Cswap.Present = true
+		r.Cswap.Present, r.Cswap.Windows = true, found.Report.Windows()
 		for _, a := range found.Report.Accounts {
 			r.Cswap.Accounts = append(r.Cswap.Accounts, a.Label())
 			if a.Active {
@@ -324,10 +326,11 @@ func printDoctor(r DoctorReport) {
 			con.Info("  %s %s", con.Column(s.Key, 36), v)
 		}
 	}
-	switch {
-	case r.Cswap.Present:
-		con.Log("%s %d accounts, %s active", con.Column("cswap", 14), len(r.Cswap.Accounts), r.Cswap.Active)
-	case len(r.Cswap.Unread) > 0:
+	switch c := r.Cswap; {
+	case c.Present:
+		con.Log("%s %d accounts, %s active", con.Column("cswap", 14), len(c.Accounts), c.Active)
+		printEach(con.Note, "  ", c.Windows)
+	case len(c.Unread) > 0:
 		con.Log("%s %s", con.Column("cswap", 14), con.Bad("not read"))
 	default:
 		con.Log("%s %s", con.Column("cswap", 14), con.Note("none on this machine"))

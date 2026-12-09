@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -313,7 +313,7 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 	events := filepath.Join(cfg.Dirs.State, "acme", "events")
 	_ = os.MkdirAll(events, 0o700)
 	_ = os.WriteFile(filepath.Join(events, "2026-10-20.jsonl"), nil, 0o600)
-	cfg.LastHooks = func(string) observe.HookRows {
+	cfg.LastHooks = func(string) observed.HookRows {
 		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) { return nil, nil }
 	}
 	h, err = read.New(cfg).History(bg, "acme", read.Window{}, "")
@@ -345,7 +345,7 @@ func TestHistoryIsAGapBeforeTheOldestTranscript(t *testing.T) {
 func TestHookEventsNotReadAreSaidAndTheListSaysTheState(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	cfg.LastHooks = func(string) observe.HookRows {
+	cfg.LastHooks = func(string) observed.HookRows {
 		return func(context.Context, []string, time.Time, time.Time) ([]spec.LastHook, error) {
 			return nil, errors.New("skein-engine did not answer: down")
 		}
@@ -626,17 +626,14 @@ func BenchmarkSnapshotCold(b *testing.B) {
 }
 
 // The view says what it does not read, and never that a reader is not
-// built when one is: the phase file's (internal/phase) and the spool's
-// (internal/facts/spool) are, and only the view does not read them.
+// built when one is: the phase file's (internal/phase) and the hook
+// events' (skein-engine's rows) are, and only the view does not read them.
 //
 // What it costs when this fails: a person reading the page's unread list
 // looks for a reader to build that is already there.
 func TestNoUnreadSaysABuiltReaderIsNotBuilt(t *testing.T) {
 	cfg := readtest.Config(t)
 	cfg.Dirs.State = t.TempDir()
-	events := filepath.Join(cfg.Dirs.State, "acme", "events")
-	_ = os.MkdirAll(events, 0o700)
-	_ = os.WriteFile(filepath.Join(events, "2026-10-21.jsonl"), nil, 0o600)
 	r := read.New(cfg)
 	s, err := r.Snapshot(bg, "acme", time.Time{})
 	if err != nil {

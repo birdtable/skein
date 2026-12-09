@@ -11,7 +11,7 @@ import (
 	"context"
 	"encoding/json"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -36,7 +36,7 @@ const (
 // which nothing after the slot asks about. A record that fails is dropped:
 // the hook fails open (R9).
 func ToolBefore(ctx context.Context, in spec.Event, d Deps, first func(spec.Event) bool) ([]byte, bool) {
-	_ = RecordKind(ctx, in, spool.ToolBefore, map[string]any{keyTool: in.Tool, "use_id": in.ToolUse, "target": target(in)}, d) //nolint:errcheck // R9: fails open
+	_ = RecordKind(ctx, in, event.ToolBefore, map[string]any{keyTool: in.Tool, "use_id": in.ToolUse, "target": target(in)}, d) //nolint:errcheck // R9: fails open
 	if first != nil && first(in) {
 		return nil, true
 	}
@@ -47,7 +47,7 @@ func ToolBefore(ctx context.Context, in spec.Event, d Deps, first func(spec.Even
 	if !ok {
 		return nil, true
 	}
-	_ = RecordKind(ctx, in, spool.GuardDecision, map[string]any{keyGuard: guardJob, keyDecision: decideDeny, keyReason: denyReason(out), keyTool: in.Tool}, d) //nolint:errcheck // R9: fails open
+	_ = RecordKind(ctx, in, event.GuardDecision, map[string]any{keyGuard: guardJob, keyDecision: decideDeny, keyReason: denyReason(out), keyTool: in.Tool}, d) //nolint:errcheck // R9: fails open
 	return out, true
 }
 

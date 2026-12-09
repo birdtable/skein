@@ -3,6 +3,7 @@ package ledger
 import (
 	"bytes"
 	"encoding/json"
+	"os"
 	"strings"
 	"testing"
 	"time"
@@ -16,7 +17,17 @@ const v2 = `{"schema":2,"at":"2026-11-02T22:30:00Z","project":"acme","agent":"bu
 	`"ticket":"acme/skein#12","minutes":3,"fresh":true,"past_limit":true,"account":"auto","machine":"box","seq":42,` +
 	`"run_id":"r-1","class":"full","region":"eu","tenant":"acme-bank","payload_digest":"0a1b","prev_hash":"2c3d","hash":"4e5f"}`
 
-// schema1 is every line of the fixture's runs.jsonl that is a schema 1
+// fixture is testdata/ledger.jsonl: made-up ledger lines of both schemas.
+func fixture(t *testing.T) []byte {
+	t.Helper()
+	b, err := os.ReadFile("testdata/ledger.jsonl")
+	if err != nil {
+		t.Fatal(err)
+	}
+	return b
+}
+
+// schema1 is every line of the fixture that is a schema 1
 // line: what skein wrote before schema 2.
 func schema1(t *testing.T) [][]byte {
 	t.Helper()
@@ -84,11 +95,6 @@ func TestLine(t *testing.T) {
 		if Readable(schema) != want {
 			t.Errorf("Readable(%d) is %v", schema, !want)
 		}
-	}
-	r := NewReader()
-	r.Line([]byte(v2), 0)
-	if f := r.Facts(); len(f.SkeinActions) != 1 || f.SkeinActions[0].Action != Started {
-		t.Errorf("the feeder over a schema 2 line: %+v", f.SkeinActions)
 	}
 }
 

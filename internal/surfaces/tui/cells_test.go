@@ -24,11 +24,20 @@ import (
 )
 
 // unreadable is the made-up machine with nothing live readable: Claude's session
-// list fails, and so do the process table and every worktree's git, so each
-// number a screen is handed for it is null.
+// list fails, and so do the process table, every worktree's git and the
+// listing of Claude's transcript folders, so each number a screen is handed
+// for it is null.
 func unreadable(t *testing.T) read.Config {
 	t.Helper()
 	cfg := readtest.Config(t)
+	projects := filepath.Join(cfg.ClaudeDir, "projects")
+	if err := os.Chmod(projects, 0); err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = os.Chmod(projects, 0o700) }) // so the test's folder can go
+	if _, err := os.ReadDir(projects); err == nil {
+		t.Skip("this account lists a folder of mode 0, so no transcript listing is refused here") //nolint:forbidigo // tests.admission.5: root and Windows list it; there is nothing to refuse
+	}
 	cfg.Sessions = func(context.Context) claude.Listing {
 		why := "claude agents --json: exit status 1"
 		return claude.Listing{Unread: []string{why}, NoList: []string{why}}
@@ -46,6 +55,7 @@ func unreadable(t *testing.T) read.Config {
 type agentsScreen struct {
 	snap          api.Snapshot
 	err           error
+	claude        string // Claude's folder, a temp folder, drawn as $CLAUDE
 	width, height int
 }
 
@@ -53,7 +63,7 @@ func newAgentsScreen(cfg read.Config) tuitest.Screen {
 	r := read.New(cfg)
 	defer r.Close()
 	snap, err := r.Snapshot(context.Background(), "acme", time.Time{})
-	return &agentsScreen{snap: snap, err: err}
+	return &agentsScreen{snap: snap, err: err, claude: cfg.ClaudeDir}
 }
 
 func (s *agentsScreen) Init() tea.Cmd { return nil }
@@ -78,7 +88,8 @@ func (s *agentsScreen) View() string {
 	}
 	out := []string{widgets.Table(look, cols, rows, s.width), ""}
 	for _, u := range s.snap.Unread {
-		out = append(out, ansi.Truncate(u.What+": "+u.Why, s.width, "…"))
+		why := strings.ReplaceAll(u.Why, s.claude, "$CLAUDE")
+		out = append(out, ansi.Truncate(u.What+": "+why, s.width, "…"))
 	}
 	return strings.Join(out, "\n")
 }

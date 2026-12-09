@@ -13,20 +13,9 @@ import (
 
 	"github.com/birdtable/go-files/confine"
 
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
-
-// A Candidate is one declared agent, as a record is matched against it.
-type Candidate struct {
-	Agent string
-	// Dir is the agent's folder: its dir, or <home>/agents/<agent>.
-	Dir string
-	// MintedID is the session id skein started it with (--session-id),
-	// where a launcher's handle keeps one.
-	MintedID string
-	// Binding is what its SessionStart hook wrote, nil where there is none.
-	Binding *Binding
-}
 
 // How is which of the ways matched a record.
 type How string
@@ -42,8 +31,16 @@ const (
 // Match is the agent rd is, and how, or "" for a record no agent matches,
 // which is listed and left alone (R2). env is the session's SKEIN_AGENT
 // where the reader knows it, "" where it does not.
-func Match(rd spec.SessionRead, env string, cands []Candidate) (string, How) {
-	r := rd.Record
+func Match(rd spec.SessionRead, env string, cands []contract.Candidate) (string, How) {
+	if agent, how := matchByID(rd.Record, env, cands); how != "" {
+		return agent, how
+	}
+	return matchByPath(rd.Record.Cwd, cands)
+}
+
+// matchByID is the agent r is by who it says it is: its SKEIN_AGENT env,
+// the session id skein minted, or its binding; "" where none says.
+func matchByID(r spec.Session, env string, cands []contract.Candidate) (string, How) {
 	if env != "" {
 		for _, c := range cands {
 			if c.Agent == env {
@@ -63,10 +60,15 @@ func Match(rd spec.SessionRead, env string, cands []Candidate) (string, How) {
 			return c.Agent, ByBinding
 		}
 	}
-	if r.Cwd == "" {
+	return "", ""
+}
+
+// matchByPath is the agent whose folder is cwd, resolved, or "" for none.
+func matchByPath(cwd string, cands []contract.Candidate) (string, How) {
+	if cwd == "" {
 		return "", ""
 	}
-	cwd, err := resolved(r.Cwd)
+	at, err := resolved(cwd)
 	if err != nil {
 		return "", "" // a folder that can't be resolved matches no agent: left alone (R2)
 	}
@@ -74,7 +76,7 @@ func Match(rd spec.SessionRead, env string, cands []Candidate) (string, How) {
 		if c.Dir == "" {
 			continue
 		}
-		if d, err := resolved(c.Dir); err == nil && d == cwd {
+		if d, err := resolved(c.Dir); err == nil && d == at {
 			return c.Agent, ByPath
 		}
 	}
@@ -135,7 +137,7 @@ func Within(path, dir string) bool {
 // matched, so another session started in a bound agent's folder is not that
 // agent, and never makes it ambiguous. envOf is a record's
 // SKEIN_AGENT where the reader knows it; nil where it knows none.
-func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands []Candidate) (map[string][]spec.SessionRead, []spec.SessionRead) {
+func Assign(reads []spec.SessionRead, envOf func(spec.SessionRead) string, cands []contract.Candidate) (map[string][]spec.SessionRead, []spec.SessionRead) {
 	agents := make([]string, len(reads))
 	folder := make([]bool, len(reads))
 	bound := map[string]bool{}

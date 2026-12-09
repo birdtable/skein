@@ -97,7 +97,7 @@ func (c *Crew) Spec(a plan.Agent, prompt string) (spec.StartSpec, error) {
 		s.ConfigDir = l.Dir
 	}
 	err = c.Start.Settings(a, spec.SettingsSpec{Allow: e.Allow, Deny: e.Deny, Env: env, RemoteControl: e.RemoteControl, StrictMCP: e.Strict(),
-		Inbound: e.Inbound, PluginsEnabled: e.PluginsEnabled, ClaudeAISkills: e.ClaudeAISkills, Home: l.Dir, Dir: at.Dir}, s.Settings)
+		Inbound: e.Inbound, PluginsEnabled: e.PluginsEnabled, SkillsEnabled: e.SkillsEnabled, ClaudeAISkills: e.ClaudeAISkills, Home: l.Dir, Dir: at.Dir}, s.Settings)
 	if err != nil {
 		return spec.StartSpec{}, err
 	}

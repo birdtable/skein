@@ -8,13 +8,13 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/hooks"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 // toolAfterLine is the spool line, as written, that a PostToolUse-kind
 // payload gives, read by the runtime's parser as the binary reads it.
-func toolAfterLine(t *testing.T, payload map[string]any) (spool.Event, string) {
+func toolAfterLine(t *testing.T, payload map[string]any) (event.Event, string) {
 	t.Helper()
 	raw, err := json.Marshal(payload)
 	if err != nil {
@@ -24,13 +24,13 @@ func toolAfterLine(t *testing.T, payload map[string]any) (spool.Event, string) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	var lines []spool.Event
+	var lines []event.Event
 	d := hooks.Deps{Runtime: "claude", Env: hooks.Env{Project: "acme", Agent: "builder-2"},
-		Record: func(_ paths.Dirs, e spool.Event) error { lines = append(lines, e); return nil }}
+		Record: func(_ paths.Dirs, e event.Event) error { lines = append(lines, e); return nil }}
 	if err := hooks.Record(context.Background(), ev, d); err != nil || len(lines) != 1 {
 		t.Fatalf("Record: %v, %d lines", err, len(lines))
 	}
-	written, err := spool.Encode(lines[0])
+	written, err := event.Encode(lines[0])
 	if err != nil {
 		t.Fatal(err)
 	}

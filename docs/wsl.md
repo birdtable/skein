@@ -22,7 +22,7 @@ is not on the distro's `PATH`.
 
 Keep skein's state folder and every clone under your home in the distro (`/home/you`),
 never on a Windows drive (`/mnt/c`). A Windows drive is slow for git and its locks are
-unreliable, and skein's ledger, spool and index all take their locks through flock. File
+unreliable, and skein's ledger and index take their locks through flock. File
 events do not arrive from it either.
 
 `skein doctor` checks this and warns, with the fix beside each warning:

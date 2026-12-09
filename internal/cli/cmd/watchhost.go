@@ -14,14 +14,11 @@ var systemdHere bool //nolint:gochecknoglobals // the machine's login service, w
 // it: launchd names a job's label to its process, systemd does not.
 const watchUnitVar = "SKEIN_WATCH_UNIT"
 
-// underService is whether this process is project's watch as the login
-// service runs it: the Engine's worker for it (engineFleetVar), or its own
-// unit from before the Engine, named in XPC_SERVICE_NAME or watchUnitVar,
-// which loading again from inside would boot out.
+// underService is whether this process is project's watch as the Engine
+// runs it: its worker for the fleet (engineFleetVar), which loading again
+// from inside would boot out.
 func underService(project string) bool {
-	label := oldLabel(project)
-	return project != "" && os.Getenv(engineFleetVar) == project || //nolint:forbidigo // what the Engine or the login service told this process
-		os.Getenv("XPC_SERVICE_NAME") == label || os.Getenv(watchUnitVar) == label //nolint:forbidigo // as above
+	return project != "" && os.Getenv(engineFleetVar) == project //nolint:forbidigo // what the Engine told this process
 }
 
 // hostName is the Engine's host, as a person reads it.

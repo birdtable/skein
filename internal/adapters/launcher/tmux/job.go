@@ -36,7 +36,7 @@ var jobLeft = time.Minute //nolint:gochecknoglobals // test seam: a test shorten
 // HoldJob runs argv with this process's stdio, folder and environment,
 // its own lines to w (skein job's, beside the command's stderr; #3609),
 // handing it no descriptor of its own beyond the stdio, forwarding an
-// interrupt or a terminate to its tree, and returns its exit status once
+// interrupt, a quit, a hangup or a terminate to its tree, and returns its exit status once
 // the tree is ended: 128 + the signal for one a signal ended. Each record
 // is given the tree's id as soon as the command runs: skein job writes it
 // into the slot, so jobs.Stop ends the run by that tree and never by a
@@ -55,8 +55,8 @@ func HoldJob(ctx context.Context, w io.Writer, argv []string, record ...func(tre
 	res, err := proc.Foreground(ctx, proc.Fore{
 		Path:    path,
 		Args:    argv[1:],
-		Env:     os.Environ(),                               //nolint:forbidigo // a held command gets its caller's environment, whole
-		Forward: []os.Signal{os.Interrupt, syscall.SIGTERM}, //nolint:forbidigo // skein job forwards a terminate to the command it holds
+		Env:     os.Environ(), //nolint:forbidigo // a held command gets its caller's environment, whole
+		Forward: nil,          // go-proc's set: an interrupt, a quit, a hangup and a terminate on Unix, the console's own on Windows
 		Left:    jobLeft,
 		Started: func(id proc.TreeID) error {
 			for _, r := range record {

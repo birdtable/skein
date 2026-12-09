@@ -1,0 +1,3 @@
+body: |-
+  - `skein usage` is built: each agent's tokens (input, output and cache writes) over the last day and week, its account and its ceiling (`per_run`, or none), and whether the day is past `warn_at` of it, then the week's tokens by kind of action and the cache's share of input by model. `--json` prints the same. `[budgets]` takes `day_window` and `week_window` (`"24h"` and `"7d"` when unset), which `skein check` holds to a length above 0. Without skein-engine the tokens say unread, never 0.
+time: 2026-12-09T01:40:00.000000+01:00

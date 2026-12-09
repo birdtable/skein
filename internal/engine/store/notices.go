@@ -30,10 +30,11 @@ func (w *Writer) AddNotice(ctx context.Context, n spec.Notice) error {
 			return fmt.Errorf("%w: %s step %d to %s on %s", spec.ErrNoticeExists, n.Ask, n.Step, n.To, n.Channel)
 		}
 		_, err := tx.ExecContext(ctx, `INSERT INTO notices (project, ask, step, channel, recipient, kind, agent, line,
-			state, due_at, sent_at, closed_at, created_at, attempts, last_error)
-			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+			state, due_at, sent_at, closed_at, created_at, attempts, last_error, tried_at, failing_since)
+			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 			n.Project, n.Ask, n.Step, n.Channel, n.To, n.Kind, n.Agent, redacted(n.Text),
-			n.State, n.Due.UTC(), nullTime(n.Sent), nullTime(n.Closed), n.Created.UTC(), n.Attempts, nullText(redacted(n.Err)))
+			n.State, n.Due.UTC(), nullTime(n.Sent), nullTime(n.Closed), n.Created.UTC(), n.Attempts, nullText(redacted(n.Err)),
+			nullTime(n.Tried), nullTime(n.Failing))
 		if err != nil {
 			return fmt.Errorf("add %s's notice: %w", n.Ask, err)
 		}
@@ -50,9 +51,10 @@ func (w *Writer) PutNotice(ctx context.Context, n spec.Notice) error {
 	}
 	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
 		res, err := tx.ExecContext(ctx, `UPDATE notices SET state = ?, due_at = ?, sent_at = ?, closed_at = ?,
-			attempts = ?, last_error = ?
+			attempts = ?, last_error = ?, tried_at = ?, failing_since = ?
 			WHERE project = ? AND ask = ? AND step = ? AND channel = ? AND recipient = ?`,
 			n.State, n.Due.UTC(), nullTime(n.Sent), nullTime(n.Closed), n.Attempts, nullText(redacted(n.Err)),
+			nullTime(n.Tried), nullTime(n.Failing),
 			n.Project, n.Ask, n.Step, n.Channel, n.To)
 		if err != nil {
 			return fmt.Errorf("put %s's notice: %w", n.Ask, err)
@@ -68,7 +70,7 @@ func (w *Writer) PutNotice(ctx context.Context, n spec.Notice) error {
 // that are not closed, by ask, step, channel and recipient.
 func (w *Writer) OpenNotices(ctx context.Context, project string) (out []spec.Notice, err error) {
 	rows, err := w.s.db.QueryContext(ctx, `SELECT ask, step, channel, recipient, kind, agent, line, state,
-		due_at, sent_at, closed_at, created_at, attempts, last_error FROM notices
+		due_at, sent_at, closed_at, created_at, attempts, last_error, tried_at, failing_since FROM notices
 		WHERE project = ? AND state <> 'closed' ORDER BY ask, step, channel, recipient`, project)
 	if err != nil {
 		return nil, fmt.Errorf("read %s's notices: %w", project, err)
@@ -76,10 +78,10 @@ func (w *Writer) OpenNotices(ctx context.Context, project string) (out []spec.No
 	defer func() { err = errors.Join(err, rows.Close()) }()
 	for rows.Next() {
 		n := spec.Notice{Project: project}
-		var sent, closed sql.NullTime
+		var sent, closed, tried, failing sql.NullTime
 		var last sql.NullString
 		if err := rows.Scan(&n.Ask, &n.Step, &n.Channel, &n.To, &n.Kind, &n.Agent, &n.Text, &n.State,
-			&n.Due, &sent, &closed, &n.Created, &n.Attempts, &last); err != nil {
+			&n.Due, &sent, &closed, &n.Created, &n.Attempts, &last, &tried, &failing); err != nil {
 			return nil, fmt.Errorf("read %s's notices: %w", project, err)
 		}
 		n.Due, n.Created = n.Due.UTC(), n.Created.UTC()
@@ -88,6 +90,12 @@ func (w *Writer) OpenNotices(ctx context.Context, project string) (out []spec.No
 		}
 		if closed.Valid {
 			n.Closed = closed.Time.UTC()
+		}
+		if tried.Valid {
+			n.Tried = tried.Time.UTC()
+		}
+		if failing.Valid {
+			n.Failing = failing.Time.UTC()
 		}
 		n.Err = last.String
 		out = append(out, n)

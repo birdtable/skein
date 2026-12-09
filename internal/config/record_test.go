@@ -13,10 +13,10 @@ func TestTheRecordKeysAreInTheConfiguration(t *testing.T) {
 	t.Parallel()
 	e := Effective{Schema: Schema, Project: "acme"}
 	unset := e.digest()
-	e.Record = &formation.Record{Retention: map[string]formation.Retention{"full": {For: "400d", Then: "nothing"}}}
+	e.Record = &formation.Record{Anchor: &formation.Anchoring{To: "https://tsa.example.com", Every: "1h"}}
 	set := e.digest()
-	e.Record.Retention["full"] = formation.Retention{For: "7y", Then: "nothing"}
+	e.Record.Anchor.Every = "24h"
 	if set == unset || e.digest() == set {
-		t.Errorf("the hash with no [record] %s, with 400d %s, with 7y %s: want three", unset, set, e.digest())
+		t.Errorf("the hash with no [record] %s, anchored hourly %s, daily %s: want three", unset, set, e.digest())
 	}
 }

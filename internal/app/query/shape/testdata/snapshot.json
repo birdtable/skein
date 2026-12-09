@@ -354,6 +354,14 @@
     },
     {
       "project": "acme",
+      "kind": "notices",
+      "since": "2026-10-21T12:36:00Z",
+      "what": "3 since 12:36. The last try, at 12:55: the ntfy channel answered 502 Bad Gateway.",
+      "headline": "Notices to you are not getting through",
+      "title": "Your notices"
+    },
+    {
+      "project": "acme",
       "agent": "builder-2",
       "kind": "stopped",
       "since": "2026-10-21T12:20:00Z",

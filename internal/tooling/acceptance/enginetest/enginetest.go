@@ -25,7 +25,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/engine/host/door"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/clitest"
 )
@@ -177,7 +177,7 @@ func Inbox(t *testing.T, env map[string]string, project, agent string) string {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
-	notes, err := client(env).HeldNotes(ctx, project, spool.LocalMachine(), agent)
+	notes, err := client(env).HeldNotes(ctx, project, event.LocalMachine(), agent)
 	if err != nil {
 		t.Fatalf("%s's inbox in %s: %v", agent, project, err)
 	}
@@ -200,7 +200,7 @@ func Hold(t *testing.T, env map[string]string, project, agent string, notes ...s
 	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
 	defer cancel()
 	for _, n := range notes {
-		n.Project, n.Machine, n.Agent = project, spool.LocalMachine(), agent
+		n.Project, n.Machine, n.Agent = project, event.LocalMachine(), agent
 		if err := client(env).HoldNote(ctx, n); err != nil {
 			t.Fatalf("hold %s for %s in %s: %v", n.ID, agent, project, err)
 		}

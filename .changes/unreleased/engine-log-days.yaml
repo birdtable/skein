@@ -1,0 +1,3 @@
+body: |-
+  - The Engine's log starts a new file at local midnight and keeps a week of them. `log_keep` under `[engine]` in machine.toml sets how many, and `skein check` refuses fewer than one. `skein engine log` reads back across the days, and names `engine-panic.log` when it holds anything: what the Engine printed before its log took over, or a crash's trace. An installed unit takes the day log once `skein setup --apply` writes it again.
+time: 2026-12-09T00:49:39.000000+01:00

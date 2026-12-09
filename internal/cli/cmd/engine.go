@@ -118,28 +118,3 @@ func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet) int {
 	}
 	return 0
 }
-
-// dropOldUnit removes project's own watch unit from before the Engine,
-// where the host holds it or its file is there, so one project never has
-// two watches. 0 when none is left.
-func dropOldUnit(ctx context.Context, project string) int {
-	label := oldLabel(project)
-	found, err := engine.Find(ctx, launchd(), nil, project)
-	if err == nil {
-		err = found.OldErr
-	}
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("could not read whether %s is loaded: %v%s", label, err, noSession()))
-	}
-	if !found.Old.Installed && !found.OldThere {
-		return 0
-	}
-	con.Change("remove %s  %s's own unit from before the Engine, which runs its watch now", label, project)
-	if con.DryRun() {
-		return 0
-	}
-	if err := launchd().Remove(ctx, label); err != nil {
-		return ui.Die("could not remove %s: %v", label, err)
-	}
-	return 0
-}

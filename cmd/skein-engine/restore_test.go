@@ -11,8 +11,8 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/engine/store"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
@@ -27,7 +27,7 @@ func TestARestoreWritesTheGapOnTheChain(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	first, err := ledger.Seal(ledger.Genesis, ledger.Line{Schema: ledger.Schema, Machine: machine, Seq: 1, At: time.Unix(1, 0).UTC(), Action: ledger.Started})
 	if err != nil {
 		t.Fatal(err)

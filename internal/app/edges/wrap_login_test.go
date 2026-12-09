@@ -4,7 +4,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/access"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -36,7 +36,7 @@ func TestWrapLogin(t *testing.T) { //nolint:paralleltest // serial: freshLinks s
 		{"unread", spec.Unread, spec.OutcomeFailed, ReasonError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
+			var got []event.Event
 			var asked, wrappedAsked []string
 			stub := func(seen *[]string) func(string, string, bool) access.Access {
 				return func(label, dir string, def bool) access.Access {
@@ -48,7 +48,7 @@ func TestWrapLogin(t *testing.T) { //nolint:paralleltest // serial: freshLinks s
 					return access.Access{Check: "box", Of: "home " + label, Got: tc.got, Detail: "its own words"}
 				}
 			}
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			read, err := WrapLogin(stub(&wrappedAsked), r, boxLoginLink())
 			if err != nil {
 				t.Fatal(err)

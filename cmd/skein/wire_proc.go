@@ -2,8 +2,8 @@ package main
 
 // The process table the launch check reads through spec.Processes: the
 // liveness of a record's pid and the command lines of the runtime's program
-// (#3594, #3595), each read recorded; and the Engine's start where no
-// service runs it, each start recorded.
+// (#3594, #3595), each read recorded; the Engine's start where no service
+// runs it, each start recorded; and whether this process runs as root (R6).
 
 import (
 	"github.com/birdtable/skein/internal/adapters/proc"
@@ -23,6 +23,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		panic(err)
 	}
 	cmd.RunEngine = run
+	cmd.Root = proc.Elevated
 }
 
 // engineRunLink is the Engine's start's row: skein-engine run detached by a
