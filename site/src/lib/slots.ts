@@ -8,13 +8,13 @@ import { arr, markup, type Html } from './html'
 import type { Unread, UnreadSlot } from './types'
 
 const line = (what: string, why: string): Html =>
-    markup`<span class="mnl">${what}: <span class="ur">unread</span> (${why})</span>`
+    markup`<span class="mnl">${what} <span class="ur">unread</span> (${why})</span>`
 
 export const slotsUnread = (
     m: { unreadSlots?: UnreadSlot[] | null },
     unread?: readonly Unread[] | null,
 ): Html[] => {
     const all = arr(unread).find((u) => u.what === 'the job slots')
-    if (all) return [line('heavy-job slots', all.why)]
+    if (all) return [line('heavy-job slots:', all.why)]
     return arr(m.unreadSlots).map((u) => line(`${u.queue} slot ${u.slot}: CPU time`, u.why))
 }
