@@ -98,10 +98,11 @@ jobs:
           { echo "mode=$mode"; echo "version=$version"; echo "prerelease=$prerelease"; } >> "$GITHUB_OUTPUT"
 
   # The tag's tree was proved once, by a drain: test.yml's proved job uploads proved-tree-<tree>
-  # from a green drain or merge-queue run, and this asks for it. The artifact counts only when
-  # GitHub's record of the run that uploaded it says this repository's test.yml, from the merge
-  # queue or a pull request from one of this repository's drain-* branches, completed with
-  # success. Any doubt is red, and nothing is built.
+  # from a green drain or merge-queue run, and this asks for it, through birdtable/ci's validate-sha
+  # and tree-proof actions. The artifact counts only when GitHub's record of the run that uploaded
+  # it says this repository's test.yml, from this repository's own code, from the merge queue or a
+  # pull request from one of this repository's drain-* branches, completed with success, every job
+  # green or skipped, its head holding the tag's tree. Any doubt is red, and nothing is built.
   verdict:
     needs: guard
     runs-on: ubuntu-latest
@@ -110,32 +111,30 @@ jobs:
       contents: read
       actions: read
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          ref: refs/tags/${{ env.TAG }}
-          persist-credentials: false
-
-      - name: The tag's tree has a green drain proof
+      # The tag's commit, read from GitHub: the run starts on main, so github.sha is main's, not
+      # the tag's. The guard has refused a tag that is not vX.Y.Z or vX.Y.Z-rc.N, or not on main.
+      - name: The tag's commit
+        id: tag
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: |
           set -euo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          runs=$(gh api "repos/$REPO/actions/artifacts?name=proved-tree-$tree&per_page=100" \
-            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
-          for id in $runs; do
-            ok=$(gh api "repos/$REPO/actions/runs/$id" | jq --arg repo "$REPO" \
-              '.path == ".github/workflows/test.yml" and .repository.full_name == $repo
-               and .head_repository.full_name == $repo and .conclusion == "success"
-               and (.event == "merge_group" or (.event == "pull_request" and (.head_branch | startswith("drain-"))))')
-            if [ "$ok" = true ]; then
-              echo "$TAG's tree $tree proved by run $id: $(gh api "repos/$REPO/actions/runs/$id" --jq .html_url)" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          done
-          echo "::error::refused: $TAG's tree $tree has no green drain proof: no drain or merge-queue run of test.yml in this repo tested it"
-          exit 1
+          sha=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)
+          [[ $sha =~ ^[0-9a-f]{40}$ ]] || { echo "::error::refused: $TAG names no commit GitHub knows"; exit 1; }
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+      - uses: birdtable/ci/actions/validate-sha@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
+        with:
+          sha: ${{ steps.tag.outputs.sha }}
+
+      - uses: birdtable/ci/actions/tree-proof@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
+        with:
+          sha: ${{ steps.tag.outputs.sha }}
+          tag-sha: ${{ steps.tag.outputs.sha }}
+          workflow-paths: '[".github/workflows/test.yml"]'
+          proof-sources: batch,merge_group
+          batch-branch: drain-*
 
   # skein-engine for each target, on a runner of its own system (task release-engine): Linux on
   # ubuntu for each arch, fully static, and both darwin targets on macOS 15. Each is built twice,

@@ -42,9 +42,29 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 		}
 	}
 	verdict := strings.Join(jobs["verdict"], "\n")
-	for _, want := range []string{"actions: read", "name=proved-tree-$tree", `.path == ".github/workflows/test.yml"`, `.head_repository.full_name == $repo`, `.conclusion == "success"`, `startswith("drain-")`, "exit 1"} {
+	// birdtable/ci's tree-proof asks for proved-tree-<tree> from a green run of this repo's test.yml,
+	// of its own code, from a drain or the merge queue alone, at the tag's commit, which
+	// validate-sha holds to main; and nothing lets a refusal pass.
+	for _, want := range []string{
+		"actions: read",
+		`sha=$(gh api "repos/$REPO/commits/refs/tags/$TAG" --jq .sha)`,
+		"uses: birdtable/ci/actions/validate-sha@",
+		"uses: birdtable/ci/actions/tree-proof@",
+		"sha: ${{ steps.tag.outputs.sha }}",
+		"tag-sha: ${{ steps.tag.outputs.sha }}",
+		`workflow-paths: '[".github/workflows/test.yml"]'`,
+		"batch-branch: drain-*",
+	} {
 		if !strings.Contains(verdict, want) {
 			t.Errorf("release.yml's verdict lacks %q", want)
+		}
+	}
+	if !regexp.MustCompile(`(?m)^\s+proof-sources: batch,merge_group$`).MatchString(verdict) {
+		t.Error("release.yml's verdict does not take its proof from a drain or the merge queue alone: want proof-sources: batch,merge_group")
+	}
+	for _, bad := range []string{"continue-on-error", "on-main: false"} {
+		if strings.Contains(verdict, bad) {
+			t.Errorf("release.yml's verdict holds %q: a tree no drain proved would pass", bad)
 		}
 	}
 	rebuild := strings.Join(jobs["rebuild"], "\n")

@@ -8,8 +8,9 @@
 #   person's or the hub's choice for a change to .github/, packaging or OS-only code, given once,
 #   at its final head). Its public text is public-text.yml's, on every pull request.
 # - A drain's pull request (a drain-* branch of this repo), the merge queue and a pull request
-#   labelled ci:full: a changes job reads the diff against the base (.github/scripts/changes.sh,
-#   over the gate's own selection, task select) and the rest run what it names, which for a drain
+#   labelled ci:full: the shared changes action (birdtable/ci, the scope job) reads the change
+#   first, then a changes job reads the diff against the base (.github/scripts/changes.sh, over the
+#   gate's own selection, task select, honouring the shared full) and the rest run what it names, which for a drain
 #   is the whole tree: go test and the race list, a job a domain (gate/domains.txt), static (gofmt, go vet and
 #   golangci-lint for linux and darwin, actionlint, the modules' tidiness and checksums, and, when
 #   the change touches go.mod, go.sum or tools/, the known vulnerabilities and the licences), the
@@ -46,7 +47,8 @@
 # and build caches are restored on Linux and saved by the cache job on a push to main alone, so a
 # pull request only reads them (.github/actions/go-cache), and every module comes through the public
 # Go module proxy, as a program that imports skein fetches it. Only standard runners, which are free on a public repo.
-# Every action is pinned to a full commit sha; the comment names the version.
+# Every action is pinned to a full commit sha; the comment names the version, or for birdtable/ci's
+# actions, which have no release, the branch and the day of the commit.
 name: test
 
 on:
@@ -85,7 +87,49 @@ env:
   SKEIN_ACCEPT_TIMEOUT: 12m
 
 jobs:
-  # Every other job here but cache, verdict, proof and its parts, proved and race-all waits on this one, so a
+  # The shared selection (birdtable/ci's changes action, docs/selection.md there), on the same events
+  # as changes: its fail-safe rules, the domains file read at the base, and the reason each job runs
+  # in the job's summary. changes honours its full, and runs everything when this job does not
+  # succeed, so a scope that fails never leaves the legs to a narrower selection.
+  scope:
+    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    name: changes (shared)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      full: ${{ steps.scope.outputs.full }}
+      os: ${{ steps.scope.outputs.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      - uses: ./.github/actions/go-cache
+
+      - id: scope
+        uses: birdtable/ci/actions/changes@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
+        with:
+          domains-file: gate/domains.txt
+          tree-wide: |
+            gate/**
+            hooks/**
+            .golangci*
+            .goreleaser*
+            .gitleaks*
+            internal/tooling/fixtures/**
+          batch-branch: drain-*
+          os-pr: '["ubuntu-latest"]'
+          os-label: '["macos-latest"]'
+          macos: label
+          base: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+
+  # Every other job here but scope, cache, verdict, proof and its parts, proved and race-all waits on this one, so a
   # builder's pull request without ci:full, and a drain still a draft, run nothing: this job is
   # skipped, and they with it.
   # What the change needs run, read against the pull request's base (.github/scripts/changes.sh):
@@ -94,10 +138,12 @@ jobs:
   # merge queue, a label of ci:full and a change to what every package builds from (go.mod, tools/,
   # gate/, Taskfile.yml, .github/) run the whole tree. A selection that cannot be read runs it too.
   changes:
-    if: ${{ !github.event.repository.private && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    if: ${{ !github.event.repository.private && !cancelled() && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && (contains(github.event.pull_request.labels.*.name, 'ci:full') || (startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)))) }}
+    needs: [scope]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
+      proof-tree: ${{ steps.tree.outputs.proof-tree }}
       skip: ${{ steps.what.outputs.skip }}
       full: ${{ steps.what.outputs.full }}
       docs: ${{ steps.what.outputs.docs }}
@@ -137,7 +183,22 @@ jobs:
           EVENT: ${{ github.event_name }}
           HEAD_REF: ${{ github.head_ref }}
           LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+          SCOPE: ${{ needs.scope.result }}
+          SCOPE_FULL: ${{ needs.scope.outputs.full }}
         run: bash .github/scripts/changes.sh
+
+      # The tree a whole-tree run tests, which proved's verdict uploads as proved-tree-<tree> when
+      # every job it waits on is green; empty on a narrower run, so that one proves nothing.
+      - name: the tree a whole-tree run proves
+        id: tree
+        env:
+          FULL: ${{ steps.what.outputs.full }}
+        run: |
+          if [ "$FULL" = true ]; then
+            echo "proof-tree=$(git rev-parse 'HEAD^{tree}')" >> "$GITHUB_OUTPUT"
+          else
+            echo "proof-tree=" >> "$GITHUB_OUTPUT"
+          fi
 
   # The linked-TMPDIR run (B-670), a member of the gate, judged by task run. A part of proof, and
   # first here as the longest job: more jobs than the account runs at once wait their turn, roughly
@@ -671,31 +732,21 @@ jobs:
 
   # The record that this tree was proved: an artifact named for the tree, uploaded only from a
   # drain's pull request or the merge queue whose test, static and proof all passed. verdict reads
-  # it on main's push and the tag's.
+  # it on the tag's push, and release.yml's verdict on the release.
   # It reads its needs' results itself: without always(), a job skipped anywhere above them would
-  # skip this one, and a green run would record nothing.
+  # skip this one, and a green run would record nothing. The shared verdict (birdtable/ci's verdict
+  # action) holds every need to success and uploads proved-tree-<tree>, a proof.json naming the
+  # tree, the commit and the run, for the tree changes names: a whole-tree run's alone.
   proved:
     if: ${{ !github.event.repository.private && always() && needs.changes.result == 'success' && needs.test.result == 'success' && needs.static.result == 'success' && needs.proof.result == 'success' && (github.event_name == 'merge_group' || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'drain-') && github.event.pull_request.draft != true)) }}
     needs: [changes, test, static, proof]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: birdtable/ci/actions/verdict@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
         with:
-          persist-credentials: false
-
-      - name: name the tree
-        id: tree
-        run: |
-          tree=$(git rev-parse 'HEAD^{tree}')
-          echo "tree=$tree" >> "$GITHUB_OUTPUT"
-          echo "$tree" > "$RUNNER_TEMP/tree.txt"
-
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: proved-tree-${{ steps.tree.outputs.tree }}
-          path: ${{ runner.temp }}/tree.txt
-          retention-days: 90
+          needs: ${{ toJSON(needs) }}
+          proof: true
 
   # macOS, in one job: on a pull request labelled ci:os; never required. Windows is not a system
   # skein runs on, only inside WSL as Linux (docs/wsl.md), so no Windows job runs the tests: the
@@ -803,35 +854,20 @@ jobs:
     permissions:
       contents: read
       actions: read
-    defaults:
-      run:
-        shell: bash
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # The tag's commit, on main: validate-sha checks it out, and refuses one main does not hold.
+      - uses: birdtable/ci/actions/validate-sha@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
         with:
-          persist-credentials: false
+          sha: ${{ github.sha }}
 
-      - name: the tree's green proof
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          tree=$(git rev-parse 'HEAD^{tree}')
-          runs=$(gh api "repos/$REPO/actions/artifacts?name=proved-tree-$tree&per_page=100" \
-            --jq '.artifacts[] | select(.expired | not) | .workflow_run.id')
-          for id in $runs; do
-            ok=$(gh api "repos/$REPO/actions/runs/$id" | jq --arg repo "$REPO" \
-              '.path == ".github/workflows/test.yml" and .repository.full_name == $repo
-               and .head_repository.full_name == $repo and .conclusion == "success"
-               and (.event == "merge_group" or (.event == "pull_request" and (.head_branch | startswith("drain-"))))')
-            if [ "$ok" = true ]; then
-              echo "tree $tree proved by run $id: $(gh api "repos/$REPO/actions/runs/$id" --jq .html_url)" | tee -a "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-          done
-          echo "tree $tree has no green proof: no drain or merge-queue run of test.yml in this repo tested it" | tee -a "$GITHUB_STEP_SUMMARY"
-          exit 1
+      # A green drain or merge-queue run of this file, in this repo and from its own code, whose
+      # head has the tag's tree, which holds proved-tree-<tree> and whose every job is green or
+      # skipped. Red without one.
+      - uses: birdtable/ci/actions/tree-proof@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
+        with:
+          workflow-paths: '[".github/workflows/test.yml"]'
+          proof-sources: batch,merge_group
+          batch-branch: drain-*
 
   # The one writer of Go's caches: a push to main, from main's own tree. A pull request's job
   # restores them and never saves, so a pull request cannot write into main's scope.

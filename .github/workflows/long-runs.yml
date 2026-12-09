@@ -6,7 +6,8 @@
 # each system; the licences; the secrets in every commit; and a dry run of the release build, built
 # twice and compared, skein-engine on each system's own runner. Each
 # job says what it found in the run's summary. Nothing waits for it: on a night's run, report
-# comments on one standing issue (label nightly-long-runs) naming each job that did not pass.
+# writes on one standing issue (birdtable/ci's nightly-report): a red night opens it, a green one
+# closes it, and the run's summary names each job that did not pass.
 #
 # By hand (workflow_dispatch, at any branch or sha) it is the flake hunt too: run narrows go test
 # to the tests named (go test's -run) and count runs each that many times (-count), in the os and
@@ -402,7 +403,11 @@ jobs:
           }
           echo "the two passes' checksums.txt are the same: $(wc -l < sums/dry-checksums-build/checksums.txt) artifacts" | tee -a "$GITHUB_STEP_SUMMARY"
 
-  # A night's verdict, green or red, as a comment on the standing issue.
+  # A night's verdict, through birdtable/ci's nightly-report action, on its standing issue: a red
+  # night opens it (or opens it again) and comments, the next green night comments and closes it.
+  # Every long run is one result: green only when each passed, red when one failed, was skipped or
+  # was cancelled, as before. The jobs that did not pass are named in this job's summary, which the
+  # comment links. The keeper job below keeps the schedule on, so the action's own keeper is off.
   report:
     if: ${{ always() && github.event_name == 'schedule' && vars.NIGHTLY == 'on' }}
     needs: [os, race, store-long-run, shuffle, fuzz, journeys, vuln, licences, secrets, engine-dry-run, release-dry-run, release-dry-run-compare]
@@ -411,36 +416,27 @@ jobs:
     permissions:
       issues: write
     steps:
-      - name: comment on the standing issue
+      - name: the jobs that did not pass
         env:
-          GH_TOKEN: ${{ github.token }}
-          GH_REPO: ${{ github.repository }}
           NEEDS: ${{ toJSON(needs) }}
-          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          SHA: ${{ github.sha }}
         run: |
           set -eu
-          label=nightly-long-runs
           reds=$(jq -r 'to_entries[] | select(.value.result != "success") | "- `\(.key)`: \(.value.result)"' <<< "$NEEDS")
-          {
-            if [ -z "$reds" ]; then
-              echo "Green at ${SHA:0:12}: every long run passed."
-            else
-              echo "Red at ${SHA:0:12}. Not passed:"
-              echo
-              echo "$reds"
-            fi
-            echo
-            echo "Run: $RUN_URL"
-          } > "$RUNNER_TEMP/comment.md"
-          number=$(gh issue list --label "$label" --state open --limit 1 --json number --jq '.[0].number // empty')
-          if [ -z "$number" ]; then
-            gh label create "$label" --color 5319E7 --description "The nightly long runs report here" || true
-            printf '%s\n' "The nightly long runs (.github/workflows/long-runs.yml) comment here once a night, green or red, and never hold a merge. A red names each job that did not pass and links its run." > "$RUNNER_TEMP/body.md"
-            url=$(gh issue create --title "Nightly long runs" --label "$label" --body-file "$RUNNER_TEMP/body.md")
-            number=${url##*/}
+          if [ -z "$reds" ]; then
+            echo "Every long run passed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            { echo "Not passed:"; echo; echo "$reds"; } >> "$GITHUB_STEP_SUMMARY"
           fi
-          gh issue comment "$number" --body-file "$RUNNER_TEMP/comment.md"
+
+      # moved is true: the long runs run every night, whether main moved or not, so a green night
+      # is a whole run and says so on the issue.
+      - uses: birdtable/ci/actions/nightly-report@263a346b2a84742756b03e2d749325d4c9e834b2 # main, 2026-12-09
+        with:
+          ref: 263a346b2a84742756b03e2d749325d4c9e834b2
+          result: ${{ (contains(needs.*.result, 'failure') || contains(needs.*.result, 'skipped')) && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+          moved: 'true'
+          vuln: ${{ needs.vuln.result }}
+          keeper: 'false'
 
   # A scheduled workflow stops after 60 days without repository activity. Enabling it again each
   # night counts as that activity, so the schedule outlasts a quiet repository.

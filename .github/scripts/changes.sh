@@ -49,6 +49,14 @@ pull_request) ;;
 *) everything "the event is $EVENT" ;;
 esac
 case "${HEAD_REF:-}" in drain-*) everything "a drain" ;; esac
+# The shared changes job's answer (birdtable/ci's changes action, test.yml's scope job): its full
+# is honoured, and a scope job that did not succeed runs everything. SCOPE unset is a run by hand or
+# by this script's test, without the workflow.
+case "${SCOPE-unset}" in
+unset) ;;
+success) [ "${SCOPE_FULL:-}" = true ] && everything "the shared changes job says full" ;;
+*) everything "the shared changes job is ${SCOPE:-empty}" ;;
+esac
 has_label ci:full && everything "labelled ci:full"
 [ -z "$files" ] && everything "the change could not be read"
 wide=$(printf '%s\n' "$files" | grep -E "$tree_wide" | tr '\n' ' ')

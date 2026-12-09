@@ -385,6 +385,10 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 			case value(j) != "false" && !readOnly(i):
 				t.Errorf("release.yml:%d: persist-credentials: %s keeps a token that can write releases in the git config: want false", j+1, value(j))
 			}
+		// birdtable/ci's validate-sha takes the place of the verdict job's checkout, and keeps no
+		// credential itself (persist-credentials: false in its own checkout)
+		case strings.Contains(l, "uses: birdtable/ci/actions/validate-sha@"):
+			checkouts++
 		case strings.Contains(l, "uses: actions/setup-go@"):
 			gos++
 			if j, ok := with(i)["cache"]; !ok {
@@ -397,7 +401,7 @@ func TestTheReleaseWorkflowKeepsNoTokenInGit(t *testing.T) {
 		}
 	}
 	if checkouts != 8 || gos != 6 {
-		t.Errorf("%d checkouts and %d setup-go steps, want a checkout in each of the eight jobs and setup-go in the guard, engine, build, rebuild, install and os", checkouts, gos)
+		t.Errorf("%d checkouts and %d setup-go steps, want a checkout (or validate-sha's) in each of the eight jobs and setup-go in the guard, engine, build, rebuild, install and os", checkouts, gos)
 	}
 
 }
