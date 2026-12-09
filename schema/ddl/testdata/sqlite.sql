@@ -210,7 +210,7 @@ CREATE TABLE IF NOT EXISTS database_sizes (
   day INTEGER NOT NULL,
   measured_at INTEGER NOT NULL,
   bytes INTEGER CHECK (bytes >= 0),
-  unread TEXT,
+  unread TEXT CHECK ((bytes IS NULL) <> (unread IS NULL)),
   PRIMARY KEY (machine, "database", day)
 ) STRICT, WITHOUT ROWID;
 CREATE TABLE IF NOT EXISTS decisions (

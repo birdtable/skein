@@ -98,3 +98,38 @@ func TestFileSizeCountsTheWriteAheadLog(t *testing.T) {
 		t.Fatal("a database that is not there was read")
 	}
 }
+
+// A size row holds a size or the reason it is unread, never both and never
+// neither: the record refuses either, whatever wrote it.
+//
+// What it costs when this fails: a row with no size and no reason reads as
+// a database that was measured and is nothing, the unread said as 0.
+func TestASizeRowHoldsASizeOrItsReason(t *testing.T) {
+	t.Parallel()
+	w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = w.Close() })
+	insert := `INSERT INTO database_sizes (machine, database, day, measured_at, bytes, unread)
+		VALUES ('box', 'machine', TIMESTAMP '2026-12-08 00:00:00', TIMESTAMP '2026-12-08 01:00:00', ?, ?)`
+	for _, c := range []struct {
+		name   string
+		bytes  any
+		unread any
+		kept   bool
+	}{
+		{"a size and a reason", int64(100), "permission denied", false},
+		{"neither", nil, nil, false},
+		{"a size", int64(100), nil, true},
+		{"a reason", nil, "permission denied", true},
+	} {
+		_, err := w.s.db.ExecContext(t.Context(), insert, c.bytes, c.unread)
+		if kept := err == nil; kept != c.kept {
+			t.Errorf("%s: kept %v, want %v (%v)", c.name, kept, c.kept, err)
+		}
+		if _, err := w.s.db.ExecContext(t.Context(), `DELETE FROM database_sizes`); err != nil {
+			t.Fatal(err)
+		}
+	}
+}

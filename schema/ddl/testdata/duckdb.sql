@@ -196,7 +196,7 @@ CREATE TABLE IF NOT EXISTS database_sizes (
   day TIMESTAMPTZ NOT NULL,
   measured_at TIMESTAMPTZ NOT NULL,
   bytes BIGINT CHECK (bytes >= 0),
-  unread VARCHAR,
+  unread VARCHAR CHECK ((bytes IS NULL) <> (unread IS NULL)),
   PRIMARY KEY (machine, database, day)
 );
 CREATE TABLE IF NOT EXISTS decisions (

@@ -18,7 +18,8 @@ func init() {
 			{Name: "day", Type: Time, Note: "the day's start, UTC"},
 			{Name: "measured_at", Type: Time},
 			{Name: "bytes", Type: Integer, Nullable: true, Check: "bytes >= 0", Note: "the file and its write-ahead log; NULL is unread"},
-			{Name: "unread", Type: Text, Nullable: true, Note: "why bytes could not be read"},
+			{Name: "unread", Type: Text, Nullable: true, Check: "(bytes IS NULL) <> (unread IS NULL)",
+				Note: "why bytes could not be read; a row holds a size or its reason, never both or neither"},
 		},
 	})
 }
