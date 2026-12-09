@@ -51,6 +51,8 @@ schema/record	fleet_hosts	Orchestrator	ORCH-12
 schema/record	deliveries	Orchestrator	ORCH-5
 schema/record	outbox	Host	HOST-8
 schema/record	inbox	Host	HOST-8
+schema/record	launches	Host	HOST-9
+schema/record	instances	Host	HOST-9
 schema/record	given_config	Host	HOST-9
 schema/record	given_leases	Host	HOST-9
 schema/record	given_limits	Host	HOST-9

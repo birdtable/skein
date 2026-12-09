@@ -1,55 +1,58 @@
 package cmd
 
 import (
-	"encoding/json"
-	"os"
+	"context"
+	"errors"
+	"fmt"
+	"io/fs"
 	"path/filepath"
 	"regexp"
 	"time"
 
-	"github.com/birdtable/go-files/write"
-
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // instanceName is a throwaway's name: <kind>-<4 hex>.
 var instanceName = regexp.MustCompile(`^([a-z][a-z0-9-]*)-([0-9a-f]{4})$`)
 
-// An instance is what run keeps of a throwaway, for the share it counts
-// against: its parent's team.
-type instance struct {
-	Kind   string    `json:"kind"`
-	Parent string    `json:"parent"`
-	Team   string    `json:"team,omitempty"`
-	Task   string    `json:"task,omitempty"`
-	At     time.Time `json:"at"`
+// EngineLaunches is the client of a fleet's launches and instances on
+// skein-engine's socket, which the binary wires: what a start launched and a
+// run made are rows of the fleet's database, never files (#4488).
+var EngineLaunches func(state string) spec.LaunchRows //nolint:gochecknoglobals // the binary's wiring, as EngineHostQueue
+
+// launchWait bounds one call of the launches: the socket answers at once or
+// is down.
+const launchWait = 10 * time.Second
+
+// errNoLaunches is a binary that wired no launches.
+var errNoLaunches = errors.New("this skein has no client of the Engine's launches")
+
+// launchRows calls do with the launches of d's Engine, bounded by
+// launchWait.
+func launchRows(d paths.Dirs, do func(ctx context.Context, rows spec.LaunchRows) error) error {
+	if EngineLaunches == nil {
+		return errNoLaunches
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), launchWait) //nolint:forbidigo // go.concurrency.1: bounded by launchWait; the callers hand in no context
+	defer cancel()
+	return do(ctx, EngineLaunches(d.State))
 }
 
-func instancePath(d paths.Dirs, project, name string) (string, error) {
-	p, err := d.Binding(project, name)
-	if err != nil {
-		return "", err
-	}
-	return filepath.Join(filepath.Dir(filepath.Dir(filepath.Dir(p))), "instances", name+".json"), nil
+// readInstance is what run kept of the throwaway name, for the share it
+// counts against: its parent's team.
+func readInstance(d paths.Dirs, project, name string) (spec.Instance, bool) {
+	var in spec.Instance
+	var ok bool
+	err := launchRows(d, func(ctx context.Context, rows spec.LaunchRows) (err error) {
+		in, ok, err = rows.Instance(ctx, project, name)
+		return err
+	})
+	return in, err == nil && ok
 }
 
-func readInstance(d paths.Dirs, project, name string) (instance, bool) {
-	p, err := instancePath(d, project, name)
-	if err != nil {
-		return instance{}, false
-	}
-	b, err := os.ReadFile(p) //nolint:gosec // skein's own state
-	if err != nil {
-		return instance{}, false
-	}
-	var in instance
-	return in, json.Unmarshal(b, &in) == nil
-}
-
-// launched is what a start keeps of the session it minted.
-type launched struct {
-	Session string    `json:"session"`
-	At      time.Time `json:"at"`
+func writeInstance(d paths.Dirs, in spec.Instance) error {
+	return launchRows(d, func(ctx context.Context, rows spec.LaunchRows) error { return rows.PutInstance(ctx, in) })
 }
 
 func agentState(d paths.Dirs, project, agent string) (string, error) {
@@ -60,30 +63,26 @@ func agentState(d paths.Dirs, project, agent string) (string, error) {
 	return filepath.Dir(p), nil
 }
 
-func readLaunched(dirs paths.Dirs, project, agent string) (string, error) {
-	d, err := agentState(dirs, project, agent)
-	if err != nil {
+// readLaunched is the session agent's last start launched: fs.ErrNotExist
+// where it launched none, and the Engine's error where it can't be read.
+func readLaunched(d paths.Dirs, project, agent string) (string, error) {
+	var l spec.Launch
+	var ok bool
+	err := launchRows(d, func(ctx context.Context, rows spec.LaunchRows) (err error) {
+		l, ok, err = rows.Launch(ctx, project, agent)
+		return err
+	})
+	switch {
+	case err != nil:
 		return "", err
-	}
-	b, err := os.ReadFile(filepath.Join(d, "launch.json")) //nolint:gosec // skein's own state
-	if err != nil {
-		return "", err
-	}
-	var l launched
-	if err := json.Unmarshal(b, &l); err != nil {
-		return "", err
+	case !ok:
+		return "", fmt.Errorf("%s has launched no session: %w", agent, fs.ErrNotExist)
 	}
 	return l.Session, nil
 }
 
-func writeLaunched(dirs paths.Dirs, project, agent, session string) error {
-	d, err := agentState(dirs, project, agent)
-	if err != nil {
-		return err
-	}
-	if err := os.MkdirAll(d, 0o700); err != nil {
-		return err
-	}
-	b, _ := json.Marshal(launched{Session: session, At: time.Now().UTC()})
-	return write.File(filepath.Join(d, "launch.json"), append(b, '\n'), write.Mode(0o600))
+func writeLaunched(d paths.Dirs, project, agent, session string) error {
+	return launchRows(d, func(ctx context.Context, rows spec.LaunchRows) error {
+		return rows.PutLaunch(ctx, spec.Launch{Project: project, Agent: agent, Session: session, At: time.Now().UTC()})
+	})
 }

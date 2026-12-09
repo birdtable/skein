@@ -1,7 +1,6 @@
 package acceptance
 
 import (
-	"encoding/json"
 	"maps"
 	"os"
 	"path/filepath"
@@ -41,11 +40,7 @@ func fullAutoLimit(t *testing.T) {
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
-	b, err := os.ReadFile(filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder", "launch.json"))
-	var l struct{ Session string }
-	if err != nil || json.Unmarshal(b, &l) != nil || l.Session == "" {
-		t.Fatalf("builder's launch: %v %s", err, b)
-	}
+	l := struct{ Session string }{launchedSession(t, env, "tidy", "builder")}
 	hook := map[string]string{"SKEIN_PROJECT": "tidy", "SKEIN_AGENT": "builder"}
 	maps.Copy(hook, env)
 	failed := func(why string) {

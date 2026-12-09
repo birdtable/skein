@@ -36,6 +36,7 @@ internal/jobs
 internal/kernel/spec
 internal/kernel/spec/factfake
 internal/kernel/spec/hookrunner
+internal/kernel/spec/launchfake
 internal/plan
 internal/view
 internal/view/read

@@ -171,6 +171,29 @@ func init() {
 		},
 	})
 	Register(Table{
+		Name: "launches", Kind: Live, PrimaryKey: []string{"project", "agent"},
+		Note: "the session a start last minted or resumed for one agent, which its next start resumes; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "agent", Type: Text},
+			{Name: "session_id", Type: Text, Note: "the runtime's id of the session"},
+			{Name: "at", Type: Time, Note: "when the start launched it"},
+		},
+	})
+	Register(Table{
+		Name: "instances", Kind: Live, PrimaryKey: []string{"project", "name"},
+		Note: "one throwaway a run started, for the team whose share it counts against; only the Host writes it",
+		Columns: []Column{
+			{Name: "project", Type: Text, Note: "the fleet"},
+			{Name: "name", Type: Text, Note: "the instance's name, <kind>-<4 hex>"},
+			{Name: "kind", Type: Text},
+			{Name: "parent", Type: Text, Note: "the agent that ran it, empty for the operator"},
+			{Name: "team", Type: Text, Nullable: true, Note: "its parent's team"},
+			{Name: "task", Type: Text, Nullable: true, Note: "the task it was given"},
+			{Name: "at", Type: Time, Note: "when it was run"},
+		},
+	})
+	Register(Table{
 		Name: "engine_runs", Kind: Live, PrimaryKey: []string{"machine", "started_at"},
 		Note: "one start of the Engine on a machine",
 		Columns: []Column{

@@ -411,6 +411,16 @@ CREATE TABLE IF NOT EXISTS incidents (
   final_sent_at BIGINT,
   PRIMARY KEY (id)
 );
+CREATE TABLE IF NOT EXISTS instances (
+  project TEXT NOT NULL,
+  name TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  parent TEXT NOT NULL,
+  team TEXT,
+  task TEXT,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, name)
+);
 CREATE TABLE IF NOT EXISTS job_runs (
   machine TEXT NOT NULL,
   job TEXT NOT NULL,
@@ -441,6 +451,13 @@ CREATE TABLE IF NOT EXISTS job_takes (
   ended_at BIGINT NOT NULL CHECK (ended_at >= started_at),
   waited_s BIGINT NOT NULL CHECK (waited_s >= 0),
   PRIMARY KEY (source_id, at_offset)
+);
+CREATE TABLE IF NOT EXISTS launches (
+  project TEXT NOT NULL,
+  agent TEXT NOT NULL,
+  session_id TEXT NOT NULL,
+  at BIGINT NOT NULL,
+  PRIMARY KEY (project, agent)
 );
 CREATE TABLE IF NOT EXISTS leases (
   project TEXT NOT NULL,
