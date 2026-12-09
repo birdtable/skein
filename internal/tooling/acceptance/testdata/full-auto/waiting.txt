@@ -4,5 +4,4 @@ budget: the lead told once, through its inbox, at 80% of an item's budget
 repeat notice: a notice sent once per episode, never again while the agent works
 context: a lead warned before an agent's context reaches its limit
 store: the store keeping rows and files only for machine.toml's keep_days
-engine hang: a hung round or door ending the Engine, so its unit starts it again
 prune: the Engine pruning in the round where a start or a job waits on the disk floor
