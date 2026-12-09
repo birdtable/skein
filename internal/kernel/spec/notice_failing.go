@@ -1,0 +1,77 @@
+package spec
+
+// Whether the notices to the operator are getting through: the one place
+// that decides it, for status, doctor and the view. A notice to an
+// agent is not part of it.
+
+import (
+	"fmt"
+	"time"
+)
+
+// NoticeToOperator is a notice row's To for the operator, the one person
+// a route names: formation.ToOperator, which domain/notice's test
+// holds it to.
+const NoticeToOperator = "operator"
+
+// A NoticesFailing is the notices to the operator not delivered: how many, since
+// the first of them failed, when the last try was and what it said, and
+// when skein tries again.
+type NoticesFailing struct {
+	Count              int
+	Since, Tried, Next time.Time
+	Err                string
+}
+
+// FailingOf is the open notices to the operator that failed and were tried
+// after the last one delivered, and false where none is: a notice to the
+// operator delivered again clears it, and an ask that closes takes its row
+// out of the open ones but does not by itself say the channel works.
+func FailingOf(open []Notice) (NoticesFailing, bool) {
+	var delivered time.Time
+	for _, n := range open {
+		if n.To == NoticeToOperator && n.State == NoticeSent && n.Sent.After(delivered) {
+			delivered = n.Sent
+		}
+	}
+	var f NoticesFailing
+	for _, n := range open {
+		if n.To != NoticeToOperator || n.State != NoticeFailed || !n.Tried.After(delivered) {
+			continue
+		}
+		f.Count++
+		since := n.Failing
+		if since.IsZero() {
+			since = n.Tried
+		}
+		if f.Since.IsZero() || since.Before(f.Since) {
+			f.Since = since
+		}
+		if n.Tried.After(f.Tried) {
+			f.Tried, f.Err = n.Tried, n.Err
+		}
+		if f.Next.IsZero() || n.Due.Before(f.Next) {
+			f.Next = n.Due
+		}
+	}
+	return f, f.Count > 0
+}
+
+// Line is what status and doctor say of f, its times of day in loc:
+// "3 notices to you not delivered since 22:41: the last try, at 23:05,
+// failed: <why>".
+func (f NoticesFailing) Line(loc *time.Location) string {
+	noun := "notices"
+	if f.Count == 1 {
+		noun = "notice"
+	}
+	return fmt.Sprintf("%d %s to you not delivered since %s: the last try, at %s, failed: %s",
+		f.Count, noun, f.Since.In(loc).Format("15:04"), f.Tried.In(loc).Format("15:04"), f.Err)
+}
+
+// NextAt is the time of day skein tries again, in loc.
+func (f NoticesFailing) NextAt(loc *time.Location) string { return f.Next.In(loc).Format("15:04") }
+
+// NoticesUnread is the line where the notice rows could not be read: never
+// silence, never sent and never 0.
+func NoticesUnread(why string) string { return "whether notices reach you is unread: " + why }

@@ -45,7 +45,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 		r.Agents[i].Account = accountOf(found, r.Agents[i].Home)
 	}
 	markTalking(f, &r, fleetNow())
-	readContexts(f, &r, homes, fleetNow())
+	readContexts(f, &r, homes, fleetNow(), contextLimits(r.dirs, f))
 	return r, homes, 0
 }
 
@@ -103,7 +103,7 @@ func markAsleep(f *formation.Formation, r *StatusReport) error {
 
 // readContexts fills each agent's context from its transcripts, by the
 // view's own reader, so status and the view say the same figure.
-func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time) {
+func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, now time.Time, limits map[string]statusread.ContextLimit) {
 	dirs := make([]string, 0, len(homes))
 	for _, h := range homes {
 		dirs = append(dirs, h.Dir)
@@ -113,7 +113,7 @@ func readContexts(f *formation.Formation, r *StatusReport, homes []spec.Home, no
 		a := &r.Agents[i]
 		for _, c := range cands {
 			if c.Agent == a.Name && c.Dir != "" {
-				a.Context = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now)
+				a.Context, a.ContextRise = read.ContextNow(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), now), read.ContextRiseOf(dirs, c.Dir, c.Binding, a.Session, othersSessions(r, cands, a.Name), read.RiseAt{Now: now, Limit: limits[a.Name].Tokens, Share: limits[a.Name].WarnShare, Window: limits[a.Name].Window})
 			}
 		}
 	}

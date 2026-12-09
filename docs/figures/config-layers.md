@@ -28,7 +28,7 @@ holds.
 
 | Class      | How the levels meet                                                  | Keys today                                                                                                                                                                                                                                                                                                                              |
 | ---------- | -------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| override   | The most specific level that sets it wins.                           | `model`, `effort`, `context`, `resume_max`, `subagent_model`, `permission_mode`, `mcp_strict`, `account`, `account_resume`, `account_dialog`, `priority`, `idle_timeout`, `park_after`, `idle_notice_after`, `wake_window`, `remote_control`, `start_prompt`, `chrome`, `launcher`, `start`, `cross_session_inbound`, `env`, `ttl`, `worktree`, `summary` |
+| override   | The most specific level that sets it wins.                           | `model`, `effort`, `context`, `resume_max`, `subagent_model`, `permission_mode`, `mcp_strict`, `account`, `account_resume`, `account_dialog`, `priority`, `idle_timeout`, `park_after`, `idle_notice_after`, `wake_window`, `context_warn`, `context_window`, `remote_control`, `start_prompt`, `chrome`, `launcher`, `start`, `cross_session_inbound`, `env`, `ttl`, `worktree`, `summary` |
 | strictest  | The lowest value any level sets wins, and none can loosen it.        | `context_max`, `message_max`, `max`                                                                                                                                                                                                                                                                                                     |
 | grant      | The most specific level's list replaces the others whole.            | `allow`, `mcp`, `add_dirs`                                                                                                                                                                                                                                                                                                              |
 | deny       | Every level's list adds to the others.                               | `deny`, `mcp_deny`                                                                                                                                                                                                                                                                                                                      |
@@ -41,7 +41,10 @@ variable wins it.
 
 There is one per agent. Every value in it keeps its source: the level, the file and the
 line that set it. Its sha256 hash is recorded at every start, so a run can say which
-configuration it ran under. `skein config show` prints it, values and sources.
+configuration it ran under. `skein config show` prints it, values and sources. Its notes
+say what a level asked for that it does not hold, and `notices to a person: none, by
+skein.toml` where the project's `[notify]` sets `operator = "none"`, a project key no agent
+merges.
 
 ## Keeping the figure true
 

@@ -78,22 +78,26 @@ func TestAnAgentInBypassIsSaidToRunInIt(t *testing.T) {
 }
 
 // A roster whose operator channel says it has none is warned once,
-// in the channel's own words; with none to say, or no agents, nothing is said.
+// in the channel's own words; with none to say, no agents, or a project
+// that tells no person, nothing is said.
 //
 // What it costs when this fails: every notice to the operator, a dialog
 // blocked for a quarter of an hour among them, goes nowhere and only an
 // event nobody reads says so.
 func TestARosterWithNoOperatorChannelIsWarnedOnce(t *testing.T) {
 	agents := []Agent{member("hub", "", "", ""), member("b", "hub", "", "")}
-	got := NoChannel(agents, "no channel is set")
+	got := NoChannel(agents, "no channel is set", false)
 	if len(got) != 1 || got[0] != "no channel is set" {
 		t.Errorf("no channel: %q", got)
 	}
-	if got := NoChannel(agents, ""); len(got) != 0 {
+	if got := NoChannel(agents, "", false); len(got) != 0 {
 		t.Errorf("a channel set: %q", got)
 	}
-	if got := NoChannel(nil, "no channel is set"); len(got) != 0 {
+	if got := NoChannel(nil, "no channel is set", false); len(got) != 0 {
 		t.Errorf("no agents: %q", got)
+	}
+	if got := NoChannel(agents, "no channel is set", true); len(got) != 0 {
+		t.Errorf("operator = \"none\": %q", got)
 	}
 }
 

@@ -115,6 +115,8 @@ func init() {
 			{Name: "created_at", Type: Time},
 			{Name: "attempts", Type: Integer, Check: "attempts >= 0", Note: "the sends tried"},
 			{Name: "last_error", Type: Text, Nullable: true, Note: "the last send's failure, redacted"},
+			{Name: "tried_at", Type: Time, Nullable: true, Note: "when the last send was tried"},
+			{Name: "failing_since", Type: Time, Nullable: true, Note: "the first failed send since the row last went; NULL once one goes"},
 		},
 	})
 	Register(Table{

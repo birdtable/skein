@@ -45,6 +45,10 @@ const (
 	// DiskWait is an agent whose skein job waits below the machine's disk
 	// floor: its lead is told once while it lasts.
 	DiskWait = "has a job waiting below the disk floor"
+	// ContextNear is an agent whose context stands past its context_warn
+	// share: it and its lead are told once each climb, so it writes its
+	// queue state down before compaction rather than after.
+	ContextNear = "near its context limit"
 	// RestartBound is an agent the restart bound holds: it went down by
 	// itself after each of its last starts, and no round starts it again
 	// until skein start does. Its lead is told once a hold.
@@ -95,6 +99,15 @@ type Agent struct {
 	JobsUnread bool
 	// DiskWait is whether one of its jobs waits on the disk floor.
 	DiskWait bool
+	// ContextPast is when its context's climb passed its warning's share,
+	// zero while under it; ContextWords is its context as status says it,
+	// and WarnShare that share in percent.
+	ContextPast  time.Time
+	ContextWords string
+	WarnShare    int
+	// IdleSince is when an idle session went idle, from its record: zero
+	// where it is not idle or that was not read.
+	IdleSince time.Time
 }
 
 // A Finding is one agent needing someone, from Since.
@@ -174,7 +187,22 @@ func Minutes(d time.Duration) string {
 // Assess is a's findings now, from its state and its session's events,
 // oldest first.
 func Assess(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds) []Finding {
-	return append(append(heldFinding(a, now, th), diskFinding(a)...), assessState(a, events, now, th)...)
+	return append(append(append(heldFinding(a, now, th), diskFinding(a)...), contextFinding(a)...), assessState(a, events, now, th)...)
+}
+
+// contextFinding is the finding for an agent whose context stands past its
+// warning's share: it is told, and its lead, one note each for the climb,
+// which Since dates; a compaction ends the climb, and the next is told again.
+func contextFinding(a Agent) []Finding {
+	if a.ContextPast.IsZero() {
+		return nil
+	}
+	lead := a.Parent
+	if lead == formation.Operator {
+		lead = ""
+	}
+	return []Finding{{Agent: a.Name, Kind: ContextNear, Since: a.ContextPast, Lead: lead, Senders: []string{a.Name},
+		Detail: fmt.Sprintf("%s, past its %d%% warning: write the queue state to the run log now, before compaction", a.ContextWords, a.WarnShare)}}
 }
 
 // heldFinding is the finding for notes waiting in a's inbox past

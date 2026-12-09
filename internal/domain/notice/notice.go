@@ -315,11 +315,14 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 			err = r.Send(ctx, b, text)
 		}
 		for _, n := range b {
-			n.Attempts++
+			n.Attempts, n.Tried = n.Attempts+1, r.Now
 			if err != nil {
 				n.State, n.Err, n.Due = spec.NoticeFailed, err.Error(), r.Now.Add(time.Minute<<min(n.Attempts-1, 6))
+				if n.Failing.IsZero() {
+					n.Failing = r.Now
+				}
 			} else {
-				n.State, n.Err, n.Sent = spec.NoticeSent, "", r.Now
+				n.State, n.Err, n.Sent, n.Failing = spec.NoticeSent, "", r.Now, time.Time{}
 			}
 			if perr := r.Store.PutNotice(ctx, n); perr != nil {
 				errs = append(errs, perr)
