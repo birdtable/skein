@@ -33,7 +33,10 @@ func TestEveryReferenceCountsItsOrphansInDuckDB(t *testing.T) {
 	for _, tb := range record.Tables() {
 		tables[tb.Name] = tb
 	}
-	refs := ddl.References(record.Tables())
+	refs, err := ddl.References(record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
 	keys := ddl.ForeignKeys(record.Tables())
 	if len(refs) == 0 || len(refs) != len(keys) {
 		t.Fatalf("%d references for %d keys", len(refs), len(keys))
@@ -112,6 +115,10 @@ func TestAChildBeforeItsParentCommitsAndAnOrphanIsCounted(t *testing.T) {
 	t.Parallel()
 	ctx := t.Context()
 	db := recordDB(t)
+	refs, err := ddl.References(record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
 	tables := map[string]record.Table{}
 	for _, tb := range record.Tables() {
 		tables[tb.Name] = tb
@@ -143,7 +150,7 @@ func TestAChildBeforeItsParentCommitsAndAnOrphanIsCounted(t *testing.T) {
 	stepsToSessions := "steps(session_id) -> sessions(id)"
 	counted := func() map[string]int {
 		out := map[string]int{}
-		for _, r := range ddl.References(record.Tables()) {
+		for _, r := range refs {
 			var n int
 			if err := db.QueryRowContext(ctx, r.Query).Scan(&n); err != nil {
 				t.Fatalf("%s: %v", r.Name, err)
