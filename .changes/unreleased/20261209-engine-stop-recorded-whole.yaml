@@ -1,0 +1,4 @@
+kind: Fixed
+body: |-
+  - `skein engine stop --apply` no longer ends with "this run was not recorded whole" on a clean stop. A run whose Engine is gone by its end keeps its record in skein's state folder, and the next run that finds the Engine up sends it, so the stop is recorded whole.
+time: 2026-12-09T13:20:00+01:00
