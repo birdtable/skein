@@ -15,3 +15,5 @@ ask = [
   "hub",
   "shop-lead",
 ]
+tell = ["approval"]
+ask_mode = "block"
