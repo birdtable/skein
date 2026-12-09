@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3461: on Windows go-proc's table holds this process, under its parent,
+// On Windows go-proc's table holds this process, under its parent,
 // with a start When reads, a working set and its name; Start names the same
 // start, a pid no process has is ErrGone, and its footprint, gopsutil's, is
 // read.

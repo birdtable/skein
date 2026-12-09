@@ -39,9 +39,9 @@ func depsOf(t *testing.T, goos string) map[string]*build.Package {
 
 // The reader's memory, cores and boot come from go-proc's memory and load,
 // and no package it pulls in needs cgo, so the static build (CGO_ENABLED=0)
-// of every release archive still reads the machine (#763). The darwin build
+// of every release archive still reads the machine. The darwin build
 // holds no purego and no gopsutil: gopsutil's macOS build links purego,
-// which takes over the runtime's cgo hooks when cgo is off (A-31, #3543).
+// which takes over the runtime's cgo hooks when cgo is off.
 func TestTheReaderBuildsWithCgoOffOnGoProcAndNoPurego(t *testing.T) {
 	t.Parallel()
 	deps := depsOf(t, "darwin")

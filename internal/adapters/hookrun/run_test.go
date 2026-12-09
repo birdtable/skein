@@ -54,7 +54,7 @@ func build() int {
 	return 0
 }
 
-// #3463: a hook that runs past its timeout is stopped with the child it
+// A hook that runs past its timeout is stopped with the child it
 // started, and neither is alive afterwards.
 //
 // What it costs when this fails: a team hook that forks leaves a process on
@@ -101,7 +101,7 @@ func waitGone(pid int, within time.Duration) bool {
 	}
 }
 
-// #3463: exit 0 allows, exit 2 denies with the hook's stdout as the
+// Exit 0 allows, exit 2 denies with the hook's stdout as the
 // reason, and every other end is unread with its cause, never a panic.
 //
 // What it costs when this fails: a hook that crashes or floods reads as an
@@ -131,7 +131,7 @@ func TestHookResults(t *testing.T) {
 	}
 }
 
-// #3463: a hook sees only the environment the adapter names: a variable of
+// A hook sees only the environment the adapter names: a variable of
 // the test's own does not reach it.
 //
 // What it costs when this fails: a hook a team wrote reads skein's and the

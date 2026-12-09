@@ -1,6 +1,6 @@
 package machine
 
-// GPU memory, read by the OS tool where there is one (#2053): NVIDIA's
+// GPU memory, read by the OS tool where there is one: NVIDIA's
 // nvidia-smi, the one program this adapter runs (R8). A machine with no
 // such tool, or one whose output does not read, says GPU memory is unread,
 // never 0 (R5): macOS's unified memory is the memory Read already gives.

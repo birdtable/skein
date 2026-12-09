@@ -28,7 +28,7 @@ func waitFor(dir string, slots int, project, agent string, prio int) spec.SlotSp
 }
 
 // The slots answer as they did in internal/jobs,
-// over the files in a temp folder, the fake gone with #3546: no more than
+// over the files in a temp folder, the fake gone: no more than
 // the slots run at once under contention, and every waiter gets its turn
 // (T-84, T-103); a held slot refuses a second holder until it is let go,
 // and a job of no slots runs nothing; what a holder records is what a read
@@ -55,10 +55,10 @@ func TestSlots(t *testing.T) {
 	})
 }
 
-// #3546: with the slot held, two builders of another
+// With the slot held, two builders of another
 // project that asked first and an e2e that asked after, the e2e takes the
 // slot when it frees, then the builders in the order they asked; each
-// waiter is told who holds the slot and who is ahead of it (#140).
+// waiter is told who holds the slot and who is ahead of it.
 //
 // What it costs when this fails: the proof of record waits behind every
 // builder's run at night, and behind another project's push gate.
@@ -347,8 +347,8 @@ func slotDead(t *testing.T) {
 	}
 }
 
-// #3546: a holder's note is beside its lock, whole, and a skein job before
-// #3546, which wrote its holder into the lock file, still reads as its
+// A holder's note is beside its lock, whole, and a skein job before
+// an older skein job, which wrote its holder into the lock file, still reads as its
 // holder for one release; a slot held with neither reads unread, never free.
 //
 // What it costs when this fails: during the upgrade, skein job lists the
@@ -377,7 +377,7 @@ func TestAnOlderHoldersFileStillReads(t *testing.T) {
 	}
 }
 
-// #3546: a Read holds nothing and writes nothing. With a slot free, a
+// A Read holds nothing and writes nothing. With a slot free, a
 // waiter holding its ticket and a waiter that died, it says the slot is
 // free and the live waiter waits, and every file is as it was: the free
 // slot is not made or taken, and the dead waiter's ticket is left for the
@@ -406,7 +406,7 @@ func TestAReadHoldsNothing(t *testing.T) {
 	}
 }
 
-// #3546: two waiters, one that asked first and one that matters more and
+// Two waiters, one that asked first and one that matters more and
 // asked after, take a freed slot by priority then arrival, each queued on
 // its own go-files ticket, and a third of equal priority goes after the
 // first.
@@ -492,7 +492,7 @@ func TestTwoWaitersAtOneInstantHoldTwoTickets(t *testing.T) {
 	}
 }
 
-// #3598: a slot a skein job before #3546 holds, its command tens of
+// A slot an older skein job holds, its command tens of
 // thousands of bytes long, reads as its holder.
 //
 // What it costs when this fails: skein job says "pid 0 ... unread" of a live
@@ -518,7 +518,7 @@ func TestAnOlderHoldersLargeFileReads(t *testing.T) {
 	}
 }
 
-// #3598: a command too long for a slot's note is cut in the note, and the
+// A command too long for a slot's note is cut in the note, and the
 // job still gets its slot and reads as its holder.
 //
 // What it costs when this fails: skein job refuses to run a long command.
@@ -549,7 +549,7 @@ func TestALongCommandStillTakesASlot(t *testing.T) {
 }
 
 // A waiter that is taking its ticket is never swept by a reader looking at
-// it (#3609): a sweep that probed first and looked for the note after took
+// it: a sweep that probed first and looked for the note after took
 // a note written in between for a dead waiter's, and removed a live
 // waiter's note and ticket, which the queue then read as held, unread.
 //

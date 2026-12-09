@@ -6,12 +6,10 @@ package machine
 // command needs a slot, who goes first, and what skein job prints.
 //
 // A slot is go-files' lock.Slots below the folder: slot-N, held by the
-// kernel's lock, which only skein job holds and never hands to its command
-// (#3521), so a skein job that dies, however it dies, lets it go: no stale
+// kernel's lock, which only skein job holds and never hands to its command, so a skein job that dies, however it dies, lets it go: no stale
 // lock to clear, the way a pid file or a load threshold has (a pgrep
 // that returned 0 freed the box falsely). Its holder is the note beside it,
-// slot-N.json, written whole by a rename, and read without taking the slot
-// (#3546). go-files keeps no queue, so the queue is skein's, on the same
+// slot-N.json, written whole by a rename, and read without taking the slot. go-files keeps no queue, so the queue is skein's, on the same
 // locks: each waiter holds a ticket in waiting/, a go-files lock named in
 // priority then arrival order with its holder in the note beside it, so the
 // slot goes to the first that asked unless one that matters more is
@@ -53,7 +51,7 @@ const (
 	// probe holds it shared for an instant, and nobody else ever holds it.
 	ticketTake = 5 * time.Second
 	// maxCommand is the most of a command a note keeps: go-files refuses a
-	// note over 64 KiB, and a byte can be six as JSON (#3598).
+	// note over 64 KiB, and a byte can be six as JSON.
 	maxCommand = 8 << 10
 	// maxOlder is the most read of a holder written into the lock file,
 	// whose command nothing cut.
@@ -80,7 +78,7 @@ var errBusy = errors.New("every slot is held, or another is ahead")
 var locking = func() {} //nolint:gochecknoglobals // the tests' seam, a no-op in a run
 
 // heldFile is a slot JobPool gave: its go-files lock, which no child
-// gets (#3521).
+// gets.
 type heldFile struct {
 	n int
 	l *lock.Lock
@@ -95,7 +93,7 @@ func (h *heldFile) Holder() spec.SlotHolder { return h.h }
 
 // Record writes holder as the slot's note, whole: a temp file renamed over
 // the one before, so a Read beside it reads the old note or the new, never
-// half of one (#3546).
+// half of one.
 func (h *heldFile) Record(holder spec.SlotHolder) error {
 	if h.l == nil {
 		return errors.New("no slot is held")
@@ -312,7 +310,7 @@ func waiter(root *os.Root, name string, sweep bool) (spec.SlotHolder, bool) {
 	// The note is looked for before the probe: a waiter writes it only while
 	// it holds the ticket, so a note seen first and a ticket unheld after
 	// are a dead waiter's. Probing first would take a note written in
-	// between for a dead one's and remove a live waiter's (#3609).
+	// between for a dead one's and remove a live waiter's.
 	_, noteErr := root.Lstat(note)
 	_, held, err := lock.ProbeIn(root, ticket, note) //nolint:errcheck // the first value is the holder, an error type, read below by HolderIn
 	switch {
@@ -396,7 +394,7 @@ func readSlots(dir string, slots int) (spec.SlotStatus, []string, error) {
 	return st, kept, nil
 }
 
-// older is the holder a skein job before #3546 wrote into slot n's lock
+// older is the holder an older skein job wrote into slot n's lock
 // file itself, for one release: or, where there is none, unread as is.
 func older(root *os.Root, n int, unread spec.SlotHolder) spec.SlotHolder {
 	f, err := root.Open(slotPrefix + strconv.Itoa(n))

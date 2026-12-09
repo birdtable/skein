@@ -77,7 +77,7 @@ func TestNoContentLeaves(t *testing.T) {
 
 // TestEveryKeyHasAClassThatMayLeave holds the structural half: every key in names.go has a class
 // of the four that may leave, and the class of a key the encoder cannot take is an error. A
-// metric's keys (#2599) are held the same, as they are rows of the same table.
+// metric's keys are held the same, as they are rows of the same table.
 func TestEveryKeyHasAClassThatMayLeave(t *testing.T) {
 	t.Parallel()
 	for _, n := range Names() {

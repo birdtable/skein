@@ -12,8 +12,7 @@ import (
 )
 
 // A session's start text, written from its process, matches that process;
-// a pid given to another process later, started at another time, does not
-// (#3544), on macOS by lstart and on Linux by clock ticks.
+// a pid given to another process later, started at another time, does not, on macOS by lstart and on Linux by clock ticks.
 func TestABindingMatchesItsProcessAndNotAReusedPid(t *testing.T) {
 	t.Parallel()
 	b, err := goproc.StartOf(os.Getpid())

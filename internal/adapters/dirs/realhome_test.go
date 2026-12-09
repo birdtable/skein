@@ -6,9 +6,9 @@ import (
 	"testing"
 )
 
-// #3519: a home behind a link, read through Read, carries its real folder,
+// A home behind a link, read through Read, carries its real folder,
 // so Tilde gives ~/git for a path under that folder, and a home that is no
-// link carries none. Since A-05 the kernel resolves no link itself, and the
+// link carries none. The kernel resolves no link itself, and the
 // real folder is read here, once, where Dirs is built.
 //
 // What it costs when this fails: a folder under a linked home, as a home
