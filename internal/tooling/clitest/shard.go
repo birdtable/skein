@@ -119,14 +119,15 @@ func childTimeout() time.Duration {
 	return 24 * time.Hour
 }
 
-// childOutput is the most each stream of a child keeps: far past a package's -v output.
+// childOutput is the most each stream of a child may write: far past a package's -v output.
 const childOutput = 1 << 28
 
 // runChild runs this test binary through go-proc's proc.Run (A-14: no exec of its own, R8), its
-// stdout and stderr into out in the order they were written, and whether it exited 0.
+// stdout and stderr into out in the order they were written, and none of it kept a second time in
+// the run's result (Stream), and whether it exited 0.
 func runChild(ctx context.Context, self string, args, env []string, out *bytes.Buffer) error {
 	r, err := proc.Run(ctx, proc.Cmd{Path: self, Args: args, Env: env,
-		Stdout: out, Stderr: out, Timeout: childTimeout(), MaxOutput: childOutput})
+		Stdout: out, Stderr: out, Stream: true, Timeout: childTimeout(), MaxOutput: childOutput})
 	if err == nil && r.Code != 0 {
 		err = fmt.Errorf("exit status %d", r.Code)
 	}
