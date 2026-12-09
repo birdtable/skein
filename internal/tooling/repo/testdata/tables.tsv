@@ -44,6 +44,7 @@ schema/record	host_timers	Host	HOST-8
 schema/record	host_queue	Host	HOST-2
 schema/record	machine_room	Host	HOST-9
 schema/record	engine_runs	Host	HOST-1
+schema/record	job_runs	Host	HOST-1
 schema/record	fleet_hosts	Orchestrator	ORCH-12
 schema/record	deliveries	Orchestrator	ORCH-5
 schema/record	outbox	Host	HOST-8

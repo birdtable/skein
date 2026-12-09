@@ -136,21 +136,27 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 	machine := spool.LocalMachine()
 	useInbox(machine)
 	c := process.Config{
-		Lock:      filepath.Join(d.State, process.LockName),
-		Folder:    door.Dir(sockets),
-		Beat:      door.Dir(d.State),
-		Record:    func(addr string) error { return door.Record(d.State, addr) },
-		Listening: func(addr string) { say("listening at %s", addr) },
-		Databases: databases{dirs: d},
-		List:      worker.At(d.State),
-		Traces:    engineclient.TracesAt(d.State),
-		Workers:   workers(d, skein, withoutUnit(os.Environ()), say),
-		Web:       web(d, skein, withoutUnit(os.Environ()), say),
-		StartedBy: startedBy(getenv),
-		Say:       say,
-		Schedule:  backupSchedule(d),
-		Decide:    decide(getenv, skein),
-		Down:      ledger.DownLine,
+		Lock:   filepath.Join(d.State, process.LockName),
+		Folder: door.Dir(sockets),
+		Beat:   door.Dir(d.State),
+		Record: func(addr string) error { return door.Record(d.State, addr) },
+		Listening: func(addr string) {
+			say("listening at %s", addr)
+			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again (#4695)
+			limit, every := doorBounds(d)
+			go worker.Door(ctx, limit, every, engineclient.New(addr, engineclient.Dial{}).Up, errw)
+		},
+		Databases:      databases{dirs: d},
+		List:           worker.At(d.State),
+		Traces:         engineclient.TracesAt(d.State),
+		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
+		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
+		StartedBy:      startedBy(getenv),
+		Say:            say,
+		Schedule:       backupSchedule(d),
+		JobHistoryKeep: jobHistoryKeep(d),
+		Decide:         decide(getenv, skein),
+		Down:           ledger.DownLine,
 		Registered: func(fleet string) (bool, error) {
 			_, ok, err := registry.Lookup(d, fleet)
 			return ok, err

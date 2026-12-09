@@ -68,14 +68,16 @@ func HookSays(h *HookReading, hasTurn spec.Tri) (Derived, bool) {
 		d.State = Working
 	case HookAttention:
 		switch note, wait := hookWaits[h.Detail]; {
+		case h.ToolAfter:
+			// a tool ran after it, so whatever it waited on was answered and
+			// the turn goes on, a why skein does not know too (an account's
+			// dialog): the list's wait from before it says nothing now
+			d.State = Working
 		case h.Detail == "idle":
 			// the runtime's own nudge that the session sat at its prompt
 			d.State = Idle
 		case !wait:
 			return Derived{}, false
-		case h.ToolAfter:
-			// the call it waited on was answered, and the turn goes on
-			d.State = Working
 		default:
 			d.State, d.Note = WaitingOnYou, note
 		}

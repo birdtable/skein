@@ -16,3 +16,5 @@ notice.closed time.Time omitzero
 notice.created time.Time
 notice.attempts int
 notice.err string omitempty
+notice.tried time.Time omitzero
+notice.failing time.Time omitzero

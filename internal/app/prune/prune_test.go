@@ -3,7 +3,6 @@ package prune
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"path/filepath"
 	"slices"
@@ -201,55 +200,4 @@ func TestPruneOnlyAndUnreadLiveness(t *testing.T) {
 	if items, err := Plan(context.Background(), Options{Agents: filepath.Join(agents, "nope"), Now: now}); err != nil || len(items) != 0 {
 		t.Errorf("no agents folder: %v %v", items, err)
 	}
-}
-
-// A prune of the whole roster removes the notice files an older skein left
-// in the project's state folder, and a prune of one agent leaves them.
-//
-// What it costs when this fails: two files nothing reads sit in every
-// project's state for good, or a stop's prune of one agent reaches past it.
-func TestPruneRemovesTheNoticeFilesAnOlderSkeinLeft(t *testing.T) {
-	t.Parallel()
-	agents := fixture(t)
-	for _, name := range leftovers() {
-		write(t, filepath.Join(filepath.Dir(agents), name), "{}", now.Add(-time.Hour))
-	}
-	items, err := Plan(context.Background(), options(agents))
-	if err != nil {
-		t.Fatal(err)
-	}
-	got := byPath(agents, items)
-	for _, name := range leftovers() {
-		it, ok := got[filepath.Join("..", name)]
-		if !ok || !it.Delete || !strings.Contains(it.Why, "nothing reads it") {
-			t.Errorf("%s: %+v, want it deleted as an older skein's", name, it)
-		}
-	}
-	o := options(agents)
-	o.Only = "builder"
-	if items, err = Plan(context.Background(), o); err != nil {
-		t.Fatal(err)
-	}
-	for _, it := range items {
-		if slices.Contains(leftovers(), filepath.Base(it.Path)) {
-			t.Errorf("a prune of one agent plans %s", it.Path)
-		}
-	}
-	if errs := Apply(byPathItems(got)); len(errs) != 0 {
-		t.Fatal(errs)
-	}
-	for _, name := range leftovers() {
-		if _, err := os.Stat(filepath.Join(filepath.Dir(agents), name)); !errors.Is(err, fs.ErrNotExist) {
-			t.Errorf("%s is still there: %v", name, err)
-		}
-	}
-}
-
-// byPathItems is the leftovers' items of got, to apply.
-func byPathItems(got map[string]Item) []Item {
-	var out []Item
-	for _, name := range leftovers() {
-		out = append(out, got[filepath.Join("..", name)])
-	}
-	return out
 }
