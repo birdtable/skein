@@ -5,7 +5,7 @@ import { A, LANES, MSG, RAWHOME, RAWSNAP, RUNNING, ST, byId, tokWin } from './wo
 import { H, atT, fleetRR, fmt, turnsNow, visible } from './common'
 import { V } from './state'
 import { ready, unserved } from './regions'
-import { ownNeeds, type OwnNeed } from './own-needs'
+import { ownNeeds, stalledNeeds, type OwnNeed } from './own-needs'
 import { joinM, markup, ur } from './html'
 import { icon } from './marks'
 import { doingLine, laneTitle, ticketOf, turnsWord } from './names'
@@ -28,6 +28,10 @@ export function needs() {
             t: a.ask || ST.waiting.says,
         }),
     )
+    for (const n of stalledNeeds(RAWSNAP)) {
+        const a = A.find((x?: any) => x.n === n.agent)
+        if (a) out.push({ k: 'attn', id: a.id, s: 'waiting', b: n.b, t: n.t })
+    }
     out.push(...ownNeeds(RAWSNAP))
     const past = allPast()
     if (past && !V.past)

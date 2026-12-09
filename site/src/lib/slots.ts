@@ -1,15 +1,20 @@
 // The machine's heavy-job slots on the home. A held slot whose holder could not be read is a
-// quiet line under the strip, never a Needs you item: whether its run stalls is unread (#396).
-// A stalled one is the server's Needs you item, drawn as any other.
+// line in the machine tile, never a Needs you item: whether its run stalls is unread (#396).
+// Slots not read at all are one line in their place, never silence (V-9). A stalled one is the
+// server's Needs you item, drawn as any other. The reason is in the words, never only a tip,
+// which a phone never shows.
 
-import { arr, joinM, markup, type Html } from './html'
-import type { UnreadSlot } from './types'
+import { arr, markup, type Html } from './html'
+import type { Unread, UnreadSlot } from './types'
 
-export const slotsUnread = (m: { unreadSlots?: UnreadSlot[] | null }): Html | '' =>
-    joinM(
-        arr(m.unreadSlots).map(
-            (u) =>
-                markup`<p class="mn"><span class="ur" data-tip="unread|${u.why}">${u.queue} slot ${u.slot}: CPU time unread (${u.why})</span></p>`,
-        ),
-        '',
-    )
+const line = (what: string, why: string): Html =>
+    markup`<span class="mnl">${what}: <span class="ur">unread</span> (${why})</span>`
+
+export const slotsUnread = (
+    m: { unreadSlots?: UnreadSlot[] | null },
+    unread?: readonly Unread[] | null,
+): Html[] => {
+    const all = arr(unread).find((u) => u.what === 'the job slots')
+    if (all) return [line('heavy-job slots', all.why)]
+    return arr(m.unreadSlots).map((u) => line(`${u.queue} slot ${u.slot}: CPU time`, u.why))
+}

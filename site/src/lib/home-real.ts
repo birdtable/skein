@@ -68,7 +68,7 @@ function strip(h: Home): Html {
     const line = h.switchPct ?? 90
     const over = arr(arr(h.accounts)).filter((a) => (tileBinding(a).pct ?? 0) >= line).length
     return markup`<div class="mstrip" role="group" aria-label="This machine">
-      ${tile('Agents running', running, m.config === 'none' ? 'running' : 'machine cap', run, `${arr(arr(h.projects)).length} project${arr(arr(h.projects)).length === 1 ? '' : 's'}`, 'the registry')}
+      ${tile('Agents running', running, m.config === 'none' ? 'running' : 'machine cap', run, markup`${arr(arr(h.projects)).length} project${arr(arr(h.projects)).length === 1 ? '' : 's'}${slotsUnread(m, h.unread)}`, 'the registry')}
       ${m.cpuPct == null ? '' : tile('CPU load', cpu, `% of ${m.cores} cores`, m.cpuSeries?.length ? spark(m.cpuSeries) : '', '', 'process table · sampled by skein')}
       ${m.usedBytes == null ? '' : tile('Memory', used, `of ${fmtBytes(m.ramBytes)} used`, meter(m.usedBytes, m.ramBytes, m.pressure !== 'normal' ? 'attn' : ''), markup`${free} free · swap ${shown(m.swapBytes, fmtBytes, r('swap'))} · pressure ${m.pressure || ur(r('pressure'))}`, 'the machine')}
       ${acctTile(h, over, line, accts)}
@@ -266,7 +266,7 @@ export function renderHomeReal(): void {
         : EMPTY
     put(
         box,
-        markup`<div class="hwrap">${strip(h)}${slotsUnread(h.machine)}${noConfig(h.machine)}<section><h2 class="htitle">Needs you</h2>${needsList(h)}</section>${list}${capacityReal()}${foot}</div>`,
+        markup`<div class="hwrap">${strip(h)}${noConfig(h.machine)}<section><h2 class="htitle">Needs you</h2>${needsList(h)}</section>${list}${capacityReal()}${foot}</div>`,
     )
     wireCopy(box)
     rowsOpen(box, had)

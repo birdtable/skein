@@ -66,7 +66,7 @@ func stalledNeeds(slots []spec.StalledSlot, project string) []api.NeedsYou {
 			continue
 		}
 		n := api.NeedsYou{Project: project, Agent: h.Agent, Kind: string(contract.NeedStalled),
-			Headline: fmt.Sprintf("%s's %s run has stalled", name(h), s.Queue), What: stalledWhat(s)}
+			Headline: s.Queue + " run has stalled", What: stalledWhat(s)}
 		if h.Agent == "" {
 			n.Title = h.Who()
 		}
@@ -103,12 +103,4 @@ func waitingWords(s spec.StalledSlot) string {
 		return strings.Join(names[:len(names)-1], ", ") + " and " + names[len(names)-1] + " wait behind it."
 	}
 	return strings.Join(names[:3], ", ") + fmt.Sprintf(" and %d more wait behind it.", len(names)-3)
-}
-
-// name is the holder as a headline says it: the agent, or its pid.
-func name(h spec.SlotHolder) string {
-	if h.Agent != "" {
-		return h.Agent
-	}
-	return h.Who()
 }

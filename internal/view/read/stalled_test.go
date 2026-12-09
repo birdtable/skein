@@ -40,7 +40,7 @@ func TestTheViewSaysAStalledSlot(t *testing.T) { //nolint:paralleltest // readte
 		t.Fatalf("the snapshot's stalled items are %+v; want builder-2's alone", got)
 	}
 	want := api.NeedsYou{Project: "acme", Agent: "builder-2", Kind: "stalled", Since: &last,
-		Headline: "builder-2's heavy-test run has stalled",
+		Headline: "heavy-test run has stalled",
 		What:     "No CPU time for 42m. hub, tidy/builder, pid 77 and 2 more wait behind it. Nothing was ended: it or its lead decides."}
 	if g := got[0]; g.Project != want.Project || g.Agent != want.Agent || g.Headline != want.Headline || g.What != want.What || g.Since == nil || !g.Since.Equal(last) || g.Title != "" {
 		t.Errorf("the item is %+v\nwant %+v", g, want)
@@ -60,7 +60,7 @@ func TestTheViewSaysAStalledSlot(t *testing.T) { //nolint:paralleltest // readte
 			pid = n
 		}
 	}
-	if pid.Project != "" || pid.Title != "pid 4242" || pid.Headline != "pid 4242's check run has stalled" || pid.Since != nil ||
+	if pid.Project != "" || pid.Title != "pid 4242" || pid.Headline != "check run has stalled" || pid.Since != nil ||
 		pid.What != "No CPU time for 1h5m. Nothing waits behind it. Nothing was ended: it or its lead decides." {
 		t.Errorf("the pid's item is %+v", pid)
 	}
