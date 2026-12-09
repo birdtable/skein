@@ -247,8 +247,7 @@ run on a ref cancels the one before it, never a drain's, main's or a tag's, and 
 `flake-hunt.yml`'s; a run of `release.yml`, `module.yml` or `go-live.yml` waits for the one before it and cancels
 nothing, and a repo test holds every workflow to a concurrency block that never cancels on main or a tag. A newer `test.yml` run on a drain cancels
 the one before it, so any label added to a running drain starts it again; the other `ci:full` runs
-share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is six jobs, each with a time limit, and runs no test
-again. The guard refuses, naming the reason, a tag that is
+share one group, one at a time, none cancelled, the rest waiting in turn. The release workflow is eight jobs, each with a time limit, and tests again only Windows and macOS (`os`). The guard refuses, naming the reason, a tag that is
 not `vX.Y.Z` or `vX.Y.Z-rc.N`, one `hatch tag --tagged` refuses (a lightweight tag, or a commit not on main) and a
 version with no `.changes/<version>.md` or that is not changie's latest. verdict refuses a tag
 whose tree has no green drain proof (`test.yml`'s `proved-tree-<tree>` artifact). engine builds
