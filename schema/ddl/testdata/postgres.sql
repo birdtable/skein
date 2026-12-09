@@ -204,6 +204,16 @@ CREATE TABLE cost_lines (
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
 
+CREATE TABLE database_sizes (
+  machine TEXT NOT NULL,
+  database TEXT NOT NULL,
+  day BIGINT NOT NULL,
+  measured_at BIGINT NOT NULL,
+  bytes BIGINT CHECK (bytes >= 0),
+  unread TEXT,
+  PRIMARY KEY (machine, database, day)
+);
+
 CREATE TABLE decisions (
   id TEXT NOT NULL,
   run_id TEXT,

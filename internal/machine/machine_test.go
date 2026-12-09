@@ -184,6 +184,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 		"[memory]\nagents_per_core = -1\n":          "memory.agents_per_core -1 is below 0",
 		"[disk]\navailable = \"lots\"\n":            `disk.available: "lots" is not a size`,
 		"[disk]\nscratch_days = 0\n":                "disk.scratch_days is 0, and scratch is kept at least 1 day",
+		"[disk]\nstore_growth = \"lots\"\n":         `disk.store_growth: "lots" is not a size`,
 		"[jobs.t]\nslots = 0\ncommands = [\"x\"]\n": "jobs.t: slots is 0",
 		"[guards]\naccount_threshold = 70\n":        "guards.account_threshold was removed in v0.1.3; use account_reserve",
 		"[guards]\naccount_reserve = 0\n":           "guards.account_reserve is 0",
@@ -383,7 +384,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 	for _, n := range []string{
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
-		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter",
+		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultStoreGrowth", "Config.StoreGrowth",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
@@ -514,6 +515,21 @@ func TestScratchIsKeptSevenDaysUnlessSet(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[disk]\nscratch_days = 3\n"))
 	if err != nil || c.ScratchAfter() != 3*24*time.Hour {
 		t.Errorf("3 days: %v %v", c.ScratchAfter(), err)
+	}
+}
+
+// [disk] store_growth is the growth a day past which doctor warns of a
+// database: 1G unset, what it says where set, and 0 off (#747).
+func TestStoreGrowthIsAGigabyteADayUnlessSet(t *testing.T) {
+	t.Parallel()
+	if got := (Config{}).StoreGrowth(); got != 1<<30 {
+		t.Errorf("unset: %d", got)
+	}
+	for text, want := range map[string]int64{"256M": 256 << 20, "0": 0} {
+		c, err := ParseConfig("machine.toml", []byte("[disk]\nstore_growth = \""+text+"\"\n"))
+		if err != nil || c.StoreGrowth() != want {
+			t.Errorf("%s: %d %v, want %d", text, c.StoreGrowth(), err, want)
+		}
 	}
 }
 

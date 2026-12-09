@@ -3,6 +3,7 @@
 package store
 
 import (
+	"path/filepath"
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -52,6 +53,14 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+	t.Run("sizes", func(t *testing.T) {
+		t.Parallel()
+		contract.DatabaseSizes(t, func(t *testing.T) spec.DatabaseSizes {
+			t.Helper()
+			w, err := OpenMachineWriter(t.Context(), paths.Dirs{State: isolate.TempDir(t)})
+			return closed(t, w, err)
+		})
+	})
 	t.Run("waits", func(t *testing.T) {
 		t.Parallel()
 		contract.WaitRecord(t, func(t *testing.T) spec.WaitRecord {
@@ -60,4 +69,32 @@ func TestTheDatabasesKeepTheSendRoomAndWaitContracts(t *testing.T) {
 			return closed(t, w, err)
 		})
 	})
+}
+
+// FileSize counts a database's write-ahead log with its file, and a
+// database that is not there is an error, not 0 bytes.
+//
+// What it costs when this fails: a database's growth reads low while its
+// writes wait in the log, or a missing file reads as an empty database.
+func TestFileSizeCountsTheWriteAheadLog(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t)}
+	w, err := OpenMachineWriter(t.Context(), d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := w.Close(); err != nil {
+		t.Fatal(err)
+	}
+	p, err := d.MachineDatabase()
+	if err != nil {
+		t.Fatal(err)
+	}
+	n, err := FileSize(p)
+	if err != nil || n <= 0 {
+		t.Fatalf("the machine's database: %d bytes, %v", n, err)
+	}
+	if _, err := FileSize(filepath.Join(d.State, "none.duckdb")); err == nil {
+		t.Fatal("a database that is not there was read")
+	}
 }

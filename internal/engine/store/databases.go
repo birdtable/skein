@@ -10,8 +10,10 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/schema/record"
 )
 
@@ -78,10 +80,10 @@ func scopeOf(t record.Table) scope {
 // holds beside its live tables: those the Writer has a write for. content is
 // written with the event that names it, and the machine's events name none;
 // checkpoints and the tables after it, with the facts of a fleet's files
-// (PutFacts).
+// (PutFacts); database_sizes, the machine's measure of each database.
 func written(sc scope) []string {
 	if sc == machineScope {
-		return []string{"events"}
+		return []string{"events", "database_sizes"}
 	}
 	return []string{"decisions", "events", "content", "messages", "checkpoints", "sessions", "steps", "api_calls", "tool_calls",
 		"received", "backgrounds", "starts", "compactions", "failures", "session_totals", "work", "outcomes", "artifacts",
@@ -178,3 +180,68 @@ func (m *Machine) Path() string { return m.path }
 
 // Close closes the machine's database.
 func (m *Machine) Close() error { return m.db.Close() }
+
+var _ spec.DatabaseSizes = (*Writer)(nil)
+
+// PutDatabaseSize is spec.DatabaseSizes', on database_sizes: an unread
+// size is NULL with its reason.
+func (w *Writer) PutDatabaseSize(ctx context.Context, s spec.DatabaseSize) error {
+	if err := s.Check(); err != nil {
+		return err
+	}
+	bytes := sql.NullInt64{Int64: s.Bytes, Valid: s.Unread == ""}
+	return w.queue(ctx, func(ctx context.Context, tx *sql.Tx) error {
+		_, err := tx.ExecContext(ctx, `INSERT INTO database_sizes (machine, database, day, measured_at, bytes, unread)
+			VALUES (?, ?, ?, ?, ?, ?)
+			ON CONFLICT (machine, database, day) DO UPDATE SET
+			measured_at = excluded.measured_at, bytes = excluded.bytes, unread = excluded.unread`,
+			s.Machine, s.Database, s.Day.UTC(), s.MeasuredAt.UTC(), bytes, null(s.Unread))
+		if err != nil {
+			return fmt.Errorf("record the size of %s on %s: %w", s.Database, s.Day.Format(time.DateOnly), refusedRow(err))
+		}
+		return nil
+	})
+}
+
+// DatabaseSizes is spec.DatabaseSizes', read from the database directly:
+// what has committed.
+func (w *Writer) DatabaseSizes(ctx context.Context, machine string, since time.Time) (out []spec.DatabaseSize, err error) {
+	rows, err := w.s.db.QueryContext(ctx, `SELECT database, day, measured_at, bytes, unread FROM database_sizes
+		WHERE machine = ? AND day >= ? ORDER BY database, day`, machine, spec.SizeDay(since))
+	if err != nil {
+		return nil, fmt.Errorf("read the databases' sizes on %s: %w", machine, err)
+	}
+	defer func() { err = errors.Join(err, rows.Close()) }()
+	for rows.Next() {
+		s := spec.DatabaseSize{Machine: machine}
+		var bytes sql.NullInt64
+		var unread sql.NullString
+		if err := rows.Scan(&s.Database, &s.Day, &s.MeasuredAt, &bytes, &unread); err != nil {
+			return nil, fmt.Errorf("read the databases' sizes on %s: %w", machine, err)
+		}
+		s.Day, s.MeasuredAt, s.Bytes, s.Unread = s.Day.UTC(), s.MeasuredAt.UTC(), bytes.Int64, unread.String
+		if !bytes.Valid && s.Unread == "" {
+			s.Unread = "no size was kept"
+		}
+		out = append(out, s)
+	}
+	return out, rows.Err()
+}
+
+// FileSize is the bytes the database at path takes on disk: its file and
+// its write-ahead log, where it has one.
+func FileSize(path string) (int64, error) {
+	fi, err := os.Stat(path)
+	if err != nil {
+		return 0, err
+	}
+	n := fi.Size()
+	wal, err := os.Stat(path + ".wal")
+	switch {
+	case err == nil:
+		n += wal.Size()
+	case !errors.Is(err, os.ErrNotExist):
+		return 0, err
+	}
+	return n, nil
+}

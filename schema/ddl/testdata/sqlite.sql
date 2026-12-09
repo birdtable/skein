@@ -218,6 +218,16 @@ CREATE TABLE cost_lines (
   FOREIGN KEY (step_id) REFERENCES steps (id) DEFERRABLE INITIALLY DEFERRED
 ) STRICT, WITHOUT ROWID;
 
+CREATE TABLE database_sizes (
+  machine TEXT NOT NULL,
+  database TEXT NOT NULL,
+  day INTEGER NOT NULL,
+  measured_at INTEGER NOT NULL,
+  bytes INTEGER CHECK (bytes >= 0),
+  unread TEXT,
+  PRIMARY KEY (machine, database, day)
+) STRICT, WITHOUT ROWID;
+
 CREATE TABLE decisions (
   id TEXT NOT NULL,
   run_id TEXT,
