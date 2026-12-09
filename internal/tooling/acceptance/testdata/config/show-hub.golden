@@ -12,6 +12,8 @@ hub  kind orchestrator  config 2850a24de85e
   mcp_deny         notes                              machine.toml:14
   account          auto → default (account unread)    skein's default
   idle_timeout     never                              kinds/orchestrator.toml:6
+  context_warn     80
+  context_window   30m
   remote_control   true                               skein's default
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default
@@ -21,5 +23,5 @@ hub  kind orchestrator  config 2850a24de85e
                    kinds/orchestrator.md              kind
   run logs         acme/hq:docs/runs                  skein.toml [runs]
 
-  unset, so Claude's own: resume_max, subagent_model, permission_mode, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+  unset, so Claude's own: resume_max, subagent_model, permission_mode, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
 --- stderr

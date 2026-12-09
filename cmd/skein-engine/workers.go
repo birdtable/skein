@@ -21,7 +21,9 @@ const (
 	// its worker ended.
 	workersEvery = 2 * time.Second
 	// workerAgain is how long a fleet's worker that ended waits to run
-	// again, and workerGrace how long one being ended has before the kill.
+	// again, where the machine file is not read ([engine]
+	// worker_restart_gap sets it), and workerGrace how long one being
+	// ended has before the kill.
 	workerAgain = 10 * time.Second
 	workerGrace = 30 * time.Second
 	// fleetVar names the fleet whose worker a process is, in its

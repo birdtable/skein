@@ -18,11 +18,14 @@ skills_enabled         override   list   project kind agent
 claude_ai_skills       override   bool   project kind agent
 account                override   string project kind agent
 account_resume         override   bool   project kind agent
+account_dialog         override   string project kind agent
 priority               override   int    project kind agent
 idle_timeout           override   string project kind agent
 park_after             override   string project kind agent
 idle_notice_after      override   string project kind agent
 wake_window            override   string project kind agent
+context_warn           override   int    project kind agent
+context_window         override   string project kind agent
 remote_control         override   bool   project kind agent
 start_prompt           override   string project kind agent
 chrome                 override   bool   project kind agent
