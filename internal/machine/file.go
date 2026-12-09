@@ -571,8 +571,9 @@ func ConfigPath(d paths.Dirs) (string, error) {
 // XDG_CONFIG_HOME were not read.
 var errNoConfigDir = errors.New("skein's config folder is not known")
 
-// ErrNoConfig is a machine with no machine.toml: read, and none written.
-var ErrNoConfig = errors.New("no machine.toml")
+// ErrNoConfig is a machine with no machine.toml: read, and none written
+// (spec.ErrNoMachineFile, the one error).
+var ErrNoConfig = spec.ErrNoMachineFile
 
 // ReadConfig reads machine.toml from path. A key it does not know is an
 // error, as skein.toml's are: a typo read as the default is the failure

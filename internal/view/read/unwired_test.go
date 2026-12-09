@@ -34,7 +34,7 @@ func TestNoReaderWiredIsUnreadNeverEmpty(t *testing.T) {
 	if _, err := readRecords(context.Background(), "/x"); !errors.Is(err, spec.ErrNotRegistered) {
 		t.Errorf("records with no session files: %v", err)
 	}
-	if _, err := Default(paths.Dirs{Home: t.TempDir(), State: t.TempDir(), Config: t.TempDir()}); !errors.Is(err, spec.ErrNotRegistered) {
+	if _, err := Default(paths.Dirs{Home: t.TempDir(), State: t.TempDir(), Config: t.TempDir()}, MachineFiles{}); !errors.Is(err, spec.ErrNotRegistered) {
 		t.Errorf("Default with no session files: %v", err)
 	}
 }
