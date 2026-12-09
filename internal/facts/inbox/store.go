@@ -1,6 +1,7 @@
 package inbox
 
 import (
+	"errors"
 	"sync/atomic"
 	"time"
 
@@ -8,10 +9,12 @@ import (
 )
 
 // A Store is where an agent's notes wait until its session takes them.
-// The package's functions go to the one the program wired with Use; File,
-// the inbox file in skein's state folder, where none was. A mark is the
-// Store's own: Held gives one, and Handed and TakeTo take the notes up to
-// it, so a note held after the read is never taken by it.
+// The package's functions go to the one the program wired with Use: Rows,
+// the fleet's inbox table through the Engine, in skein and skein-engine,
+// and Memory in a test. Where none was wired, every call but Watched is
+// refused, naming it. A mark is the Store's own: Held gives one, and
+// Handed and TakeTo take the notes up to it, so a note held after the read
+// is never taken by it.
 type Store interface {
 	// Watched is the file the agent's FileChanged hook watches, which Post,
 	// Nudge and Kick write.
@@ -32,27 +35,40 @@ type Store interface {
 	Kick(d paths.Dirs, project, agent string, at time.Time) error
 }
 
-// File is the Store that keeps an agent's notes in its inbox file,
-// inbox.jsonl in its folder, appended to and never rewritten, with the
-// handed and taken marks beside it as line counts.
-type File struct{}
-
-var _ Store = File{}
-
-// Watched is Store's: the inbox file itself.
-func (File) Watched(d paths.Dirs, project, agent string) (string, error) {
-	return filePath(d, project, agent)
-}
-
 var wired atomic.Pointer[Store] //nolint:gochecknoglobals // wired once at start, as the ledger's Book is
 
 // Use makes s the Store. A program calls it once, before any command runs.
 func Use(s Store) { wired.Store(&s) }
 
-// store is the wired Store, File where none is.
+// store is the wired Store, unwired where none is.
 func store() Store {
 	if s := wired.Load(); s != nil {
 		return *s
 	}
-	return File{}
+	return unwired{}
 }
+
+// errUnwired is every call to the inbox of a program that wired no Store.
+var errUnwired = errors.New("the inbox has no store: the program wired none (inbox.Use)")
+
+// unwired is the Store of a program that wired none: it knows the file the
+// hook watches, which is the same for every Store, and refuses the rest,
+// so a note is never held where no session reads it.
+type unwired struct{}
+
+var _ Store = unwired{}
+
+func (unwired) Watched(d paths.Dirs, project, agent string) (string, error) {
+	return wakePath(d, project, agent)
+}
+func (unwired) Post(paths.Dirs, string, string, Note) error { return errUnwired }
+func (unwired) Held(paths.Dirs, string, string, int) ([]Note, int, error) {
+	return nil, 0, errUnwired
+}
+func (unwired) Handed(paths.Dirs, string, string, int) error { return errUnwired }
+func (unwired) TakeTo(paths.Dirs, string, string, int) error { return errUnwired }
+func (unwired) Drop(paths.Dirs, string, string, string, string, time.Time) error {
+	return errUnwired
+}
+func (unwired) Nudge(paths.Dirs, string, string) error           { return errUnwired }
+func (unwired) Kick(paths.Dirs, string, string, time.Time) error { return errUnwired }

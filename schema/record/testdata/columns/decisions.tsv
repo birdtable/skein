@@ -19,3 +19,6 @@ ledger_machine	text	yes	0
 ledger_seq	integer	yes	0
 # not in 12.2: the record adds it
 disputed	bool	no	0
+# not in 12.2: an answer decided at the top of the chain (v0.4.0)
+digest	text	yes	0
+opinion	text	yes	0

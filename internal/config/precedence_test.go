@@ -46,9 +46,9 @@ func TestPrecedence(t *testing.T) {
 		{"unset is Claude's own, and nothing is passed",
 			map[string]string{"skein.toml": roster, "kinds/builder.toml": ""},
 			"builder-2", "effort", "", ""},
-		{"an old [[agent]] block is the agent level, above its role's kind file",
-			map[string]string{"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"builder\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\nmodel = \"opus\"\n", "kinds/builder.toml": "model = \"sonnet\"\n"},
-			"hub", "model", "opus", "skein.toml:11"},
+		{"an [[agent]] block's own file is the agent level, above its role's kind file",
+			map[string]string{"skein.toml": "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 2\n\n[[agent]]\nname = \"hub\"\nrole = \"builder\"\nrepo = \"acme/hq\"\nworktree = \"hub\"\n", "kinds/builder.toml": "model = \"sonnet\"\n", "agents/hub.toml": "model = \"opus\"\n"},
+			"hub", "model", "opus", "agents/hub.toml:1"},
 		{"a machine ceiling holds an agent's context down",
 			map[string]string{"machine.toml": "[defaults]\ncontext_max = 400_000\n", "skein.toml": roster, "kinds/builder.toml": "", "agents/builder-2.toml": "context = 500_000\n"},
 			"builder-2", "context", "400,000", "machine.toml:2"},
@@ -136,4 +136,17 @@ func hasWarning(tr *Tree, want string) bool {
 		}
 	}
 	return false
+}
+
+// A project whose skein.toml tells no person says so in each agent's
+// notes, which config show prints.
+//
+// What it costs when this fails: no notice reaches a person and nothing
+// an agent's config shows says it is meant.
+func TestOperatorNoneIsANote(t *testing.T) {
+	t.Parallel()
+	tr := mustTree(t, map[string]string{"skein.toml": roster + "\n[notify]\noperator = \"none\"\n", "kinds/builder.toml": "", "kinds/orchestrator.md": "x\n"})
+	if e := resolve(t, tr, "builder-2"); !strings.Contains(strings.Join(e.Notes, "\n"), "notices to a person: none, by skein.toml") {
+		t.Errorf("notes: %q", e.Notes)
+	}
 }

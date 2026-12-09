@@ -1,3 +1,6 @@
+lifecycle.go contract.Candidate
+lifecycle.go contract.Candidate
+lifecycle.go contract.Candidate
 lifecycle.go formation.Agent
 lifecycle.go formation.Agent
 lifecycle.go formation.Formation
@@ -5,6 +8,3 @@ lifecycle.go formation.Formation
 lifecycle.go formation.Formation
 lifecycle.go formation.Formation
 lifecycle.go gitread.Read
-lifecycle.go state.Candidate
-lifecycle.go state.Candidate
-lifecycle.go state.Candidate

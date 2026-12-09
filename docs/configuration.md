@@ -15,6 +15,9 @@ down with its work unfinished.
 every = "1m"           # a round at least this often
 restart = true         # start a down on-demand agent with live work again
 restart_after = "30m"  # but not sooner than this after its last start
+restart_max = 5        # held after this many starts that went down by themselves
+restart_window = "2h"  # counted over this long, back from the last start
+restart_gap = "1m"     # the pause before a second restart, doubled for each after it
 ```
 
 | Key | Default | What it does |
@@ -22,6 +25,9 @@ restart_after = "30m"  # but not sooner than this after its last start
 | `every` | `1m` | The longest the worker goes between rounds when nothing changes. A change to it takes effect at the next round. `skein check` refuses a value that is not a time, or one outside 10s to 1h. |
 | `restart` | `true` | A round starts again an on-demand agent that went down with live work: it crashed, or it exited on its own. The start goes through the plan, under every one of R4's checks. |
 | `restart_after` | `30m` | The least time from such an agent's last start to its restart. An agent that ends as soon as it starts is not started every round. `skein check` refuses a value that is not a time. |
+| `restart_max` | `5` | An agent, on-demand or always-on, that went down by itself after each of its last this many starts in `restart_window` is held: no round starts it again, its lead is told once, and `skein start` naming it starts it. `skein check` refuses a negative count. |
+| `restart_window` | `2h` | How far back from an agent's last start its starts are counted. `skein check` refuses a value that is not a time. |
+| `restart_gap` | `1m` | The pause before a restart of an agent that went down by itself twice or more in the window, doubled for each further start: 1m, 2m, 4m. The first restart is at once. `skein check` refuses a value that is not a time. |
 
 Live work is either of:
 
@@ -36,3 +42,7 @@ since its last start: the next round never undoes a park. An agent whose live
 work could not be read stays down too, and `plan` says why. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
+
+Only starts that ended by themselves count toward `restart_max`. A close, a
+park, a stand-down asked for or a session that expired ends the run, and the
+count starts again from the next start.

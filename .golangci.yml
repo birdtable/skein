@@ -1349,10 +1349,6 @@ linters:
       - path: (^|/)internal/tooling/|_test\.go$
         linters: [forbidigo]
         text: "arch\\.shared\\.8: register row go-files/write:"
-      # go-files/write: the files still on the call, until #3458 moves them; the list only falls.
-      - path: ^(internal/adapters/proc/awake_inhibit\.go)$
-        linters: [forbidigo]
-        text: "arch\\.shared\\.8: register row go-files/write:"
       # config: the config package and main read the environment, and a test reads it with std, as cli.config.3 has it.
       - path: (^|/)cmd/[^/]+/main\.go$|(^|/)internal/config/[^/]+\.go$|_test\.go$
         linters: [forbidigo]
@@ -1360,7 +1356,7 @@ linters:
       # shared-calls spared end
       # skein: the files gate/exemptions.yaml holds for arch.ports.24, one row each; the list
       # only falls, and TestEveryOSFileHasAnExemptionRowAndEveryRowAFile holds the two together.
-      - path: ^(internal/adapters/account/cswap/nowait_test\.go|internal/adapters/forge/github/run_test\.go|internal/adapters/git/git\.go|internal/adapters/git/nowait_test\.go|internal/adapters/gitread/hooks_unix_test\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job\.go|internal/adapters/launcher/tmux/job_test\.go|internal/adapters/machine/trusted_test\.go|internal/adapters/proc/args_windows\.go|internal/adapters/proc/awake_darwin\.go|internal/adapters/runtime/claude/nowait_test\.go|internal/adapters/runtime/claude/read/nowait_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/cli/cmd/root_windows\.go|internal/facts/binding/nowait_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop\.go|internal/jobs/stop_test\.go|internal/jobs/stop_unix\.go|internal/jobs/stop_windows\.go|internal/jobs/stopcmd_test\.go|internal/plan/terminate_unix\.go|internal/plan/terminate_windows\.go|internal/tooling/clitest/run_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
+      - path: ^(internal/adapters/account/cswap/nowait_test\.go|internal/adapters/forge/github/run_test\.go|internal/adapters/git/git\.go|internal/adapters/git/nowait_test\.go|internal/adapters/gitread/hooks_unix_test\.go|internal/adapters/launcher/tmux/exec_unix_test\.go|internal/adapters/launcher/tmux/job\.go|internal/adapters/launcher/tmux/job_test\.go|internal/adapters/machine/trusted_test\.go|internal/adapters/proc/args_windows\.go|internal/adapters/runtime/claude/nowait_test\.go|internal/adapters/runtime/claude/read/nowait_test\.go|internal/cli/cmd/fleetup\.go|internal/cli/cmd/job\.go|internal/facts/binding/nowait_test\.go|internal/jobs/pool_unix_test\.go|internal/jobs/stop\.go|internal/jobs/stop_test\.go|internal/jobs/stop_unix\.go|internal/jobs/stop_windows\.go|internal/jobs/stopcmd_test\.go|internal/plan/terminate_unix\.go|internal/plan/terminate_windows\.go|internal/tooling/clitest/run_test\.go|internal/tooling/isolate/program\.go|internal/tooling/repo/killpattern_test\.go)$
         linters: [depguard]
         text: "arch\\.ports\\.24:"
       # skein: clitest is the tests' own harness, run from TestMain and the tests alone. It
@@ -1504,9 +1500,6 @@ linters:
         linters: [forbidigo]
         text: "use of `runtime\\.GOOS`"
       - path: ^internal/adapters/proc/args\.go$
-        linters: [forbidigo]
-        text: "use of `runtime\\.GOOS`"
-      - path: ^internal/adapters/launcher/tmux/probe\.go$
         linters: [forbidigo]
         text: "use of `runtime\\.GOOS`"
       - path: ^internal/adapters/machine/hostfault_test\.go$

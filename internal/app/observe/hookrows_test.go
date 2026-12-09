@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -55,7 +56,7 @@ func TestTheRowsSayEachSessionsAndEachAgentsLastHookEvent(t *testing.T) {
 
 	at := day.Add(7 * time.Minute)
 	rows = []spec.LastHook{row("s2", "hub", event.TurnEnd, day.Add(6*time.Minute)), row("x", "stranger", event.TurnEnd, day.Add(6*time.Minute))}
-	past, err := RowHooksAt(ctx, read, AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
+	past, err := RowHooksAt(ctx, read, observed.AtQuery{Project: "acme", Agents: []string{"hub"}, From: since, At: at})
 	if err != nil || len(past) != 1 || past["hub"].Session != "s2" || !upTo.Equal(at) {
 		t.Errorf("a past moment: %+v %v, rows asked up to %s", past, err, upTo)
 	}
@@ -67,7 +68,7 @@ func TestTheRowsSayEachSessionsAndEachAgentsLastHookEvent(t *testing.T) {
 	if got, err := RowHooks(ctx, read, since, []string{"s2"}); !errors.Is(err, fail) || got != nil {
 		t.Errorf("unread rows: %+v %v, want unread", got, err)
 	}
-	if got, err := RowHooksAt(ctx, read, AtQuery{Agents: []string{"hub"}, From: since, At: at}); !errors.Is(err, fail) || got != nil {
+	if got, err := RowHooksAt(ctx, read, observed.AtQuery{Agents: []string{"hub"}, From: since, At: at}); !errors.Is(err, fail) || got != nil {
 		t.Errorf("unread rows at a past moment: %+v %v, want unread", got, err)
 	}
 }

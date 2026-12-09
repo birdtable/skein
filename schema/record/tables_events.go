@@ -20,7 +20,7 @@ var eventsFlagOff = "0"
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "events", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "events", Kind: Fact, Class: ClassDetail, PrimaryKey: []string{"id"},
 		Note: "one hook or custom event; today's events, with its fields kept",
 		Columns: []Column{
 			{Name: "id", Type: Text, Note: "the event's own id, given by its writer"},

@@ -14,12 +14,16 @@ import (
 )
 
 // The states a notice row holds: held until its time comes (a digest, the
-// quiet span), sent, failed and to be tried again, or closed, its ask
-// answered or gone.
+// quiet span), sent, failed and to be tried again, cut or closed, its ask
+// answered or gone. A cut row is one to a person in an unattended phase
+// whose [states.<name>] tell does not list its kind: kept, counted as its
+// step, and not sent while nobody watches. It is held again once the phase
+// is attended, if its ask is still open, and closes with its ask.
 const (
 	NoticeHeld   = "held"
 	NoticeSent   = "sent"
 	NoticeFailed = "failed"
+	NoticeCut    = "cut"
 	NoticeClosed = "closed"
 )
 
@@ -51,6 +55,11 @@ type Notice struct {
 	// Attempts are the sends tried; Err is the last one's failure.
 	Attempts int    `json:"attempts"`
 	Err      string `json:"err,omitempty"`
+	// Tried is when the last send was tried, and Failing when the sends
+	// began to fail: the first failure since the row was last sent, zero
+	// while the last try went.
+	Tried   time.Time `json:"tried,omitzero"`
+	Failing time.Time `json:"failing,omitzero"`
 }
 
 // ErrNoticeExists is a second row for an ask, step, channel and recipient.

@@ -330,7 +330,7 @@ calls:
     instead: "github.com/birdtable/go-files/write"
     owner: "(^|/)internal/tooling/|_test\\.go$"
     owner_why: "a test, and the tooling only tests run, write their own fixtures and scratch with std"
-    spared: "internal/adapters/proc/awake_inhibit.go=#3458"
+    spared: ""
     ticket: "#3472"
   - pick: "config"
     forbid: "^(os\\.ExpandEnv|syscall\\.Getenv)$"

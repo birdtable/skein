@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/adapters/runtime/claude/transcript"
 	"github.com/birdtable/skein/internal/app/agentrows"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -19,10 +20,26 @@ import (
 // engineReads is a skein-engine's read of the test's own: the rows it
 // holds, or why it does not answer.
 type engineReads struct {
-	rows   []spec.AgentState
-	hooks  []spec.LastHook
-	events []spec.SpoolEvent
-	err    error
+	rows    []spec.AgentState
+	hooks   []spec.LastHook
+	events  []spec.SpoolEvent
+	notices []spec.Notice
+	err     error
+}
+
+func (e engineReads) Contexts(_ context.Context, q spec.ContextsAsk) ([]spec.ContextReading, error) {
+	if e.err != nil {
+		return nil, e.err
+	}
+	out := make([]spec.ContextReading, 0, len(q.Agents))
+	for _, a := range q.Agents {
+		out = append(out, transcript.ContextOf(q.Homes, a, q.At))
+	}
+	return out, nil
+}
+
+func (e engineReads) OpenNotices(context.Context, string) ([]spec.Notice, error) {
+	return e.notices, e.err
 }
 
 func (e engineReads) EventsOfKind(context.Context, string, string, time.Time, time.Time) ([]spec.SpoolEvent, error) {

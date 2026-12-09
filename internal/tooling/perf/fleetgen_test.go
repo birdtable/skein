@@ -59,7 +59,7 @@ func TestTheFolderHoldsTheCountsAsked(t *testing.T) {
 	t.Parallel()
 	s := Spec{Agents: 10, Days: 5, Lines: 6, Seed: 1}
 	dir, c := made(t, s)
-	want := Counts{Agents: 10, Days: 5, SpoolLines: 300, LedgerLines: 50, Transcripts: 10, Transcript: 60}
+	want := Counts{Agents: 10, Days: 5, SpoolLines: 300, Transcripts: 10, Transcript: 60}
 	if c != want {
 		t.Errorf("counts %+v, want %+v", c, want)
 	}
@@ -72,8 +72,8 @@ func TestTheFolderHoldsTheCountsAsked(t *testing.T) {
 			t.Errorf("%s: %d files, want %d", g.glob, len(got), g.n)
 		}
 	}
-	if n := lines(t, filepath.Join(dir, "ledger", "runs.jsonl")); n != c.LedgerLines {
-		t.Errorf("the ledger holds %d lines, the counts say %d", n, c.LedgerLines)
+	if _, err := os.Stat(filepath.Join(dir, "ledger")); err == nil {
+		t.Error("the made-up fleet holds a ledger folder, which skein no longer keeps")
 	}
 	spool, _ := filepath.Glob(filepath.Join(dir, "spool", "acme", "*.jsonl"))
 	total := 0

@@ -17,7 +17,7 @@ type liveLog struct {
 	at time.Time
 }
 
-func (l liveLog) LastRan(string) time.Time { return l.at.Add(-time.Hour) }
+func (l liveLog) Runs(string) plan.Runs { return plan.Runs{Last: l.at.Add(-time.Hour)} }
 func (l liveLog) Tickets() Tickets {
 	return func(_ context.Context, agents []string) map[string]Ticket {
 		for _, a := range agents {

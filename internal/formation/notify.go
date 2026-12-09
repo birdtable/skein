@@ -20,9 +20,11 @@ import (
 // ones in that span go as one digest ("" or never for none); Quiet, a span
 // of the day, local time, as "22:00-07:00", inside which a notice whose
 // kind is not Urgent is held until the span ends; Urgent, the notice kinds
-// sent at once inside it (unset for DefaultUrgent); and the routes and
-// channels below.
+// sent at once inside it (unset for DefaultUrgent); Operator, "none" where
+// the project tells no person (OperatorNone), unset otherwise; and the
+// routes and channels below.
 type Notify struct {
+	Operator string                   `toml:"operator"`
 	Digest   string                   `toml:"digest"`
 	Quiet    string                   `toml:"quiet"`
 	Urgent   []string                 `toml:"urgent"`
@@ -77,6 +79,14 @@ const (
 	ToLead     = "lead"
 )
 
+// OperatorNone is [notify] operator's one value: the project tells no
+// person, and its notices go to agents alone. A missing operator channel or
+// route is then no failure, and a route to the operator has no one to tell.
+const OperatorNone = "none"
+
+// TellsNoPerson is whether [notify] operator is "none".
+func (n *Notify) TellsNoPerson() bool { return n != nil && n.Operator == OperatorNone }
+
 // DefaultUrgent are the kinds sent inside the quiet span when urgent is
 // unset: a person is waited on.
 func DefaultUrgent() []string { return []string{NoticeAsk, NoticeApproval} }
@@ -124,6 +134,9 @@ func (f *Formation) checkNotify(byName map[string]*Agent) []error {
 	}
 	var errs []error
 	bad := func(key string, format string, a ...any) { errs = append(errs, f.errAt(f.line(key), format, a...)) }
+	if why := oneOf("value of operator", n.Operator, []string{OperatorNone}); n.Operator != "" && why != "" {
+		bad("notify.operator", "[notify] operator: %s, or unset for a project that tells one", why)
+	}
 	if err := checkDuration(n.Digest); err != nil {
 		bad("notify.digest", "[notify] digest %v", err)
 	}
@@ -170,6 +183,8 @@ func (f *Formation) checkRoute(i int, r NotifyRoute, byName map[string]*Agent) [
 	switch _, known := byName[r.To]; {
 	case r.To == "":
 		bad("to", "to is not set: operator, lead, or an agent of the roster")
+	case r.To == ToOperator && f.Notify.TellsNoPerson():
+		bad("to", "operator = \"none\" tells no person, so a route to the operator has no one to tell")
 	case r.To == ToOperator:
 	case r.To == ToLead || known:
 		agent = true

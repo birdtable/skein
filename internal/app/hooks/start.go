@@ -23,7 +23,7 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 		p, perr = d.Load(d.Env.Project)
 	}
 	if perr == nil && p.Tree.Machine.Awake() && d.Awake != nil && d.Env.PID > 0 {
-		data["awake"] = d.Awake(d.Env.PID)
+		data["awake"] = d.holdAwake(ev.Source)
 	}
 	_ = RecordKind(ctx, ev, event.SessionStart, data, d) //nolint:errcheck // fails open
 	var r spec.Reply
@@ -36,6 +36,17 @@ func SessionStart(ctx context.Context, ev spec.Event, d Deps) spec.Reply {
 	r.Watch = d.watched()
 	r.Path = d.shimPath()
 	return r
+}
+
+// holdAwake is the session's hold on idle sleep, as its start's source
+// leaves it: a /clear or a compaction keeps the process whose own start made
+// the hold, which lasts while that process runs, so it is kept and no second
+// one is made.
+func (d Deps) holdAwake(source string) string {
+	if source == "clear" || source == "compact" {
+		return spec.AwakeKept
+	}
+	return d.Awake(d.Env.PID)
 }
 
 // startData is what a start's event says from the event and the session's

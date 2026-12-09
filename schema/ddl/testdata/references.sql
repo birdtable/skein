@@ -52,6 +52,8 @@ SELECT count(*) FROM "fleet_hosts" AS c WHERE c."machine" IS NOT NULL AND NOT EX
 SELECT count(*) FROM "fleet_orchestrator" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- fleet_orchestrator(handed_from) -> machines(machine)
 SELECT count(*) FROM "fleet_orchestrator" AS c WHERE c."handed_from" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."handed_from");
+-- job_runs(machine) -> machines(machine)
+SELECT count(*) FROM "job_runs" AS c WHERE c."machine" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "machines" AS p WHERE p."machine" = c."machine");
 -- leases(run_id) -> runs(id)
 SELECT count(*) FROM "leases" AS c WHERE c."run_id" IS NOT NULL AND NOT EXISTS (SELECT 1 FROM "runs" AS p WHERE p."id" = c."run_id");
 -- ledger(machine) -> machines(machine)

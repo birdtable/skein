@@ -77,7 +77,6 @@
 1 internal/adapters/machine/reader_test.go
 8 internal/adapters/machine/trusted_test.go link
 1 internal/adapters/proc/args_test.go
-3 internal/adapters/proc/awake_inhibit_test.go
 2 internal/adapters/runtime/claude/claude_test.go
 2 internal/adapters/runtime/claude/contract_fake_test.go
 1 internal/adapters/runtime/claude/contract_test.go
@@ -100,8 +99,8 @@
 2 internal/adapters/runtime/claude/transcript/transcript_test.go
 1 internal/adapters/runtime/claude/transcript_port_test.go
 2 internal/adapters/runtime/claude/transcriptsize_test.go
-5 internal/adapters/runtime/claude/trust_test.go
-5 internal/adapters/runtime/claude/trustwrite_test.go link
+4 internal/adapters/runtime/claude/trust_test.go
+4 internal/adapters/runtime/claude/trustwrite_test.go link
 3 internal/adapters/runtime/codex/exec_test.go
 3 internal/adapters/runtime/codex/probe_test.go
 4 internal/adapters/service/contract_test.go
@@ -134,7 +133,7 @@
 2 internal/cli/cmd/check_jobs_test.go
 2 internal/cli/cmd/check_park_test.go
 7 internal/cli/cmd/cmd_test.go
-12 internal/cli/cmd/config_test.go
+11 internal/cli/cmd/config_test.go
 1 internal/cli/cmd/disk_test.go
 1 internal/cli/cmd/doctor_hooks_test.go
 4 internal/cli/cmd/doctor_test.go
@@ -171,22 +170,16 @@
 1 internal/config/drift_test.go
 2 internal/config/fuzz_test.go
 2 internal/config/store_test.go
-4 internal/config/suggest_test.go
 1 internal/domain/guard/guard_test.go
 2 internal/domain/state/holders_test.go link
 2 internal/domain/state/match_test.go link
 1 internal/facts/agentdir/agentdir_test.go
 4 internal/facts/binding/binding_test.go
 2 internal/facts/binding/nowait_test.go link
-1 internal/facts/configrecord/legacy/legacy_test.go
 4 internal/facts/configrecord/record_test.go
-3 internal/facts/configrecord/started_test.go
 1 internal/facts/inbox/cursor_test.go
 7 internal/facts/inbox/inbox_test.go
-3 internal/facts/inbox/lockfree_test.go
-1 internal/facts/inbox/process_test.go
 1 internal/facts/ledger/append_test.go
-4 internal/facts/ledger/facts_test.go
 1 internal/facts/ledger/hookreason_test.go
 1 internal/facts/ledger/line_test.go
 1 internal/facts/ledger/runbook_test.go
@@ -221,7 +214,6 @@
 2 internal/plan/stopped_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
-1 internal/report/report_test.go
 2 internal/standdown/askin_test.go
 2 internal/standdown/standdown_test.go
 5 internal/surfaces/cli/root/ask_test.go
@@ -262,7 +254,6 @@
 1 internal/tooling/acceptance/json_exit_test.go
 4 internal/tooling/acceptance/launchd_test.go
 2 internal/tooling/acceptance/neutral_keys_test.go
-2 internal/tooling/acceptance/noloss/noloss_test.go
 6 internal/tooling/acceptance/noroster_test.go
 1 internal/tooling/acceptance/projects_test.go
 4 internal/tooling/acceptance/prune_test.go
@@ -310,7 +301,6 @@
 1 internal/tooling/repo/hatch_test.go
 1 internal/tooling/repo/killpattern_test.go
 1 internal/tooling/repo/layers_test.go
-8 internal/tooling/repo/legacyfixture_test.go link
 4 internal/tooling/repo/private_test.go
 1 internal/tooling/repo/ratchets_test.go
 5 internal/tooling/repo/release_test.go

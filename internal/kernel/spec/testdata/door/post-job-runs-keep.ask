@@ -1,0 +1,20 @@
+spec.EngineKeepJobRun
+contract int
+run spec.JobRun
+run.machine string
+run.job string
+run.slot int
+run.started_at time.Time
+run.queued_at time.Time
+run.ended_at *time.Time omitempty
+run.exit *int omitempty
+run.project string omitempty
+run.agent string omitempty
+run.kind string omitempty
+run.priority int
+run.command string
+run.load_start *float64 omitempty
+run.load_end *float64 omitempty
+run.pressure_start string omitempty
+run.pressure_end string omitempty
+before time.Time

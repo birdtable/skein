@@ -3,6 +3,20 @@
   "project": "acme",
   "since": "2026-10-20T18:00:00Z",
   "until": "2026-10-21T07:30:00Z",
+  "decided": [
+    {
+      "at": "2026-10-21T02:10:00Z",
+      "agent": "builder-2",
+      "what": "answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z"
+    }
+  ],
+  "open": [
+    {
+      "at": "2026-10-21T03:00:00Z",
+      "agent": "builder-3",
+      "what": "builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)"
+    }
+  ],
   "needsYou": [
     {
       "agent": "builder-2",
@@ -142,10 +156,6 @@
         "cacheRead": 0,
         "cacheWrite": 0
       },
-      "tokensUnread": [
-        "hub",
-        "shop-lead"
-      ],
       "ramPeak": null
     },
     {
@@ -160,10 +170,6 @@
         "cacheRead": 0,
         "cacheWrite": 0
       },
-      "tokensUnread": [
-        "builder-2",
-        "builder-3"
-      ],
       "ramPeak": null
     },
     {
@@ -194,6 +200,43 @@
       "why": "the heavy-test slot is held by builder-2"
     }
   ],
+  "spans": [
+    {
+      "agent": "hub",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "shop-lead",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "builder-2",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "builder-3",
+      "sessions": 0,
+      "notes": 0,
+      "wakes": 0
+    },
+    {
+      "agent": "e2e",
+      "sessions": 1,
+      "notes": 0,
+      "wakes": 0
+    }
+  ],
+  "wakes": {
+    "notes": 0,
+    "wakes": 0,
+    "saved": 0
+  },
   "unread": [
     "1 event torn, skipped"
   ]

@@ -46,17 +46,22 @@ func night(t *testing.T) Inputs {
 	if err := p.Feed(fh); err != nil {
 		t.Fatal(err)
 	}
-	e2e := p.File()
+	e2e := spanOf(p.File(), "s-e2e")
 	return Inputs{
 		Project: "acme", Since: since, Now: now,
-		Agents: []Agent{
-			{Name: "hub", Kind: "lead", Parent: "operator", State: contract.Idle, TranscriptErr: "no binding"},
-			{Name: "shop-lead", Kind: "lead", Parent: "hub", State: contract.Idle, TranscriptErr: "no binding"},
-			{Name: "builder-2", Kind: "builder", Parent: "shop-lead", State: contract.WaitingOnYou, Note: "permission prompt", TranscriptErr: "no binding",
-				ConfigFields: []string{"context (restart, resume)"}},
-			{Name: "builder-3", Kind: "builder", Parent: "shop-lead", State: contract.StoppedUnexpectedly, TranscriptErr: "no binding"},
-			{Name: "e2e", Kind: "e2e", Parent: "shop-lead", State: contract.Idle, Transcript: e2e},
+		Questions: Questions{
+			Decided: []Item{{At: at(2, 10), Agent: "builder-2", What: "answered by shop-lead: builder-2|ask|2026-10-21T01:30:00Z"}},
+			Open:    []Item{{At: at(3, 0), Agent: "builder-3", What: "builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)"}},
 		},
+		Agents: []Agent{
+			{Name: "hub", Kind: "lead", Parent: "operator", State: contract.Idle},
+			{Name: "shop-lead", Kind: "lead", Parent: "hub", State: contract.Idle},
+			{Name: "builder-2", Kind: "builder", Parent: "shop-lead", State: contract.WaitingOnYou, Note: "permission prompt",
+				ConfigFields: []string{"context (restart, resume)"}},
+			{Name: "builder-3", Kind: "builder", Parent: "shop-lead", State: contract.StoppedUnexpectedly},
+			{Name: "e2e", Kind: "e2e", Parent: "shop-lead", State: contract.Idle},
+		},
+		Spans: map[string]spec.ReportAgent{"e2e": e2e},
 		Logs: map[string]string{
 			"docs/runs/shop/2026-10-20.md": "E2E (e2e): waiting shop#41 — the box is busy\nE2E (e2e): proven shop#40 at 1a2b3c4 — checkout, 14 steps\n",
 			"docs/runs/shop/2026-10-21.md": "- 03:12 E2E (e2e): proven shop#41 at 3f2a9c1 — checkout, 14 steps\nE2E (e2e): waiting shop#44 — needs the staging seed\n",
@@ -109,8 +114,11 @@ func TestGoldenMorningReport(t *testing.T) {
 	b, _ := json.MarshalIndent(r, "", "  ")
 	golden(t, "night.json", string(b)+"\n")
 
-	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00\n\n## Needs you: 1 item, about 2 minutes") {
-		t.Errorf("the report does not lead with what needs the operator:\n%s", md[:200])
+	if !strings.HasPrefix(md, "# acme, 20 Oct 18:00 +00:00 to 21 Oct 07:30 +00:00\n\n## Decided\n\n- 02:10 builder-2: answered by shop-lead") {
+		t.Errorf("the report does not lead with what was decided without the operator:\n%s", md[:200])
+	}
+	if !strings.Contains(md, "## Open questions\n\n- 03:00 builder-3: builder-3 asks which schema to keep (--decides builder-3|ask|2026-10-21T03:00:00Z)\n\n## Needs you: 1 item, about 2 minutes") {
+		t.Errorf("the open questions do not come before what needs the operator:\n%s", md[:600])
 	}
 	if len(r.E2E.Proven) != 3 || r.E2E.Proven[0].Subject != "shop#41" || r.E2E.Proven[0].SHA != "3f2a9c1" || r.E2E.Proven[2].Subject != "shop#43" {
 		t.Errorf("proven: %+v", r.E2E.Proven)
@@ -145,9 +153,9 @@ func TestGoldenMorningReport(t *testing.T) {
 // "all fine".
 func TestAnEmptyNightSaysWhatWasNotRead(t *testing.T) {
 	r := Build(Inputs{Project: "acme", Since: since, Now: now, EventsErr: "the state folder could not be read", LogsErr: []string{"skein.toml has no [runs]"},
-		Agents: []Agent{{Name: "hub", Kind: "lead", State: contract.Unknown, TranscriptErr: "no binding"}}})
+		Agents: []Agent{{Name: "hub", Kind: "lead", State: contract.Unknown}}, SpansErr: "skein-engine is not up"})
 	md := Markdown(r)
-	for _, want := range []string{"Needs you: 0 items, about 0 minutes", "Nothing.", "No verdict in the run logs", "## Not read", "skein-engine's events: the state folder", "the run logs: skein.toml has no [runs]", "RAM per role: no resource sample", "| lead | hub (transcript unread: hub) | 0 |"} {
+	for _, want := range []string{"Needs you: 0 items, about 0 minutes", "Nothing.", "No verdict in the run logs", "## Not read", "skein-engine's events: the state folder", "the run logs: skein.toml has no [runs]", "RAM per role: no resource sample", "| lead | hub (tokens unread: hub) | 0 |", "sessions, tokens and wakes: the Engine's rows were not read: skein-engine is not up"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("lacks %q:\n%s", want, md)
 		}
@@ -191,17 +199,30 @@ func TestTheTrustDialogIsListedOnceUnderNeedsYou(t *testing.T) {
 	}
 }
 
-// A message whose text can no longer be read back from
-// its transcript is a verdict the report did not see, and says so, never a
-// message that held none.
-func TestAMessageNoLongerReadableIsSaidUnread(t *testing.T) {
+// A session whose transcript the Engine could not read for its messages is
+// named under unread with its agent, and its agent's session count says so:
+// a verdict in it is unseen, never a session that sent none.
+//
+// What it costs when this fails: a failed proof sent from a session whose
+// transcript went is silently missing from the report.
+func TestUnreadSessionNamed(t *testing.T) {
+	t.Parallel()
 	in := night(t)
-	gone := &transcript.File{Path: filepath.Join(t.TempDir(), "gone.jsonl"),
-		Sent: []transcript.Sent{{At: at(3, 0), To: "hub", Key: "0123abcd"}}}
-	in.Agents = append(in.Agents, Agent{Name: "e2e-2", Kind: "e2e", Parent: "shop-lead", State: contract.Idle, Transcript: gone})
+	in.Agents = append(in.Agents, Agent{Name: "e2e-2", Kind: "e2e", Parent: "shop-lead", State: contract.Idle})
+	in.Spans["e2e-2"] = spec.ReportAgent{Agent: "e2e-2", Sessions: []spec.ReportSession{
+		{ID: "s-gone", Started: at(1, 0), SentUnread: "open gone.jsonl: no such file or directory"},
+		{ID: "s-here", Started: at(4, 0), Sent: []spec.ReportSent{}},
+	}}
 	r := Build(in)
-	if !strings.Contains(strings.Join(r.Unread, "\n"), "1 message from e2e-2 could not be read again for its verdicts") {
-		t.Errorf("unread %q, want the message from e2e-2 that could not be read", r.Unread)
+	if !slices.Contains(r.Unread, "session s-gone of e2e-2: its messages were not read for verdicts: open gone.jsonl: no such file or directory") {
+		t.Errorf("unread %q, want the session of e2e-2 whose messages could not be read", r.Unread)
+	}
+	i := slices.IndexFunc(r.Spans, func(s Span) bool { return s.Agent == "e2e-2" })
+	if i < 0 || r.Spans[i].Sessions != 2 || r.Spans[i].SessionsUnread != 1 {
+		t.Errorf("spans %+v, want e2e-2 with 2 sessions, 1 unread", r.Spans)
+	}
+	if md := Markdown(r); !strings.Contains(md, "| e2e-2 | 2 (1 unread) |") {
+		t.Errorf("the Markdown does not count the unread session:\n%s", md)
 	}
 }
 

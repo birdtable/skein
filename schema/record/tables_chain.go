@@ -4,7 +4,7 @@ package record
 // refused, each ledger head published outside, and each erasure or
 // redaction. Times are integer Unix milliseconds; a hash or a digest is
 // its bytes. A column that may be unread is nullable: NULL is unread,
-// never 0. ledger is runs.jsonl's line read into the record, with the
+// never 0. ledger is a line of the ledger in the record, with the
 // file and byte it came from (source_id, at_offset), so trace_v reaches
 // it; a line written before schema 2 has no chain, so its hashes are NULL.
 // A row the Engine writes into a fleet's database was read from no file,
@@ -21,8 +21,8 @@ var chainClassFull = "'full'"
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {
 	Register(Table{
-		Name: "ledger", Kind: Fact, PrimaryKey: []string{"machine", "seq"},
-		Note: "one action skein took or refused, one message, one answer, one brief, one memory write; today's runs.jsonl Line",
+		Name: "ledger", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"machine", "seq"},
+		Note: "one action skein took or refused, one message, one answer, one brief, one memory write; the ledger's Line",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
 			{Name: "seq", Type: Integer, Note: "the line's place in its machine's ledger"},
@@ -45,7 +45,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "anchors", Kind: Fact, PrimaryKey: []string{"machine", "anchored_at"},
+		Name: "anchors", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"machine", "anchored_at"},
 		Note: "one ledger head published outside, or a gap where none came back (PR-35)",
 		Columns: []Column{
 			{Name: "machine", Type: Text},
@@ -60,7 +60,7 @@ func init() {
 		},
 	})
 	Register(Table{
-		Name: "tombstones", Kind: Fact, PrimaryKey: []string{"id"},
+		Name: "tombstones", Kind: Fact, Class: ClassChain, PrimaryKey: []string{"id"},
 		Note: "one erasure or redaction, recorded (PR-26, PR-69); empty",
 		Columns: []Column{
 			{Name: "id", Type: Text},

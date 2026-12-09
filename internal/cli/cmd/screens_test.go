@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/go-console/ui"
 
 	"github.com/birdtable/skein/internal/adapters/proc"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/screens"
 )
 
@@ -78,6 +79,7 @@ func TestTheREADMEsScreensAreWhatTheCommandsPrint(t *testing.T) {
 	}{
 		{"status", "skein status --tree", func(t *testing.T) func() int {
 			file := acme(t)
+			swap(t, &EngineReads, func(string) spec.EngineReads { return engineReads{} })
 			return func() int { return Status(envDirs(t), StatusOptions{File: file, Tree: true}) }
 		}},
 		{"init", "skein init", func(t *testing.T) func() int {
