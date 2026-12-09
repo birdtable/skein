@@ -10,8 +10,9 @@ import (
 	goproc "github.com/birdtable/go-proc/proc"
 )
 
-// go-proc's sample becomes the table: names and parents as read, a figure
-// the system would not give is 0, and a process with no start has no CPU.
+// go-proc's sample becomes the table: names and parents as read, the CPU
+// time used as read, a figure the system would not give is 0 and unread, and
+// a process with no start has no CPU percent.
 func TestASampleBecomesTheTable(t *testing.T) {
 	t.Parallel()
 	tb := tableOf(map[int]goproc.Proc{
@@ -21,8 +22,11 @@ func TestASampleBecomesTheTable(t *testing.T) {
 	if p := tb[4101]; p.Name != "node" || p.PPID != 1 || p.RSS != 4096 || p.Start != "" || p.CPU != 0 {
 		t.Errorf("%+v", p)
 	}
-	if p := tb[4188]; p.RSS != 0 || p.CPU != 0 {
+	if p := tb[4188]; p.RSS != 0 || p.CPU != 0 || p.UsedRead {
 		t.Errorf("an unread figure was kept: %+v", p)
+	}
+	if p := tb[4101]; p.Used != time.Second || !p.UsedRead {
+		t.Errorf("the CPU time used was not kept: %+v", p)
 	}
 }
 

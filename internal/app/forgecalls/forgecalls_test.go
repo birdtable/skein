@@ -9,7 +9,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/app/forgecalls"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -58,8 +58,8 @@ func TestAnAgentsCallIsCountedThenRun(t *testing.T) {
 		t.Fatalf("lines = %+v, want one", got)
 	}
 	e := got[0]
-	if e.Project != "acme" || e.Agent != "builder-2" || e.Kind != spool.ForgeCall || e.Src != spool.SrcForge ||
-		e.Str(spool.KeyForgeAPI) != spec.ForgeREST || !e.TS.Equal(t0) {
+	if e.Project != "acme" || e.Agent != "builder-2" || e.Kind != event.ForgeCall || e.Src != event.SrcForge ||
+		e.Str(event.KeyForgeAPI) != spec.ForgeREST || !e.TS.Equal(t0) {
 		t.Errorf("the line = %+v", e)
 	}
 	if len(cli.ran) != 1 || strings.Join(cli.ran[0], " ") != strings.Join(args, " ") {
@@ -116,7 +116,7 @@ func TestAWatchIsRefusedForEveryCaller(t *testing.T) {
 	if len(cli.ran) != 0 {
 		t.Errorf("ran %q, want nothing", cli.ran)
 	}
-	if len(got) != 1 || got[0].Kind != spool.GuardDecision || got[0].Agent != "builder-2" || got[0].Str("guard") != "forge-poll" || got[0].Str("decision") != "deny" {
+	if len(got) != 1 || got[0].Kind != event.GuardDecision || got[0].Agent != "builder-2" || got[0].Str("guard") != "forge-poll" || got[0].Str("decision") != "deny" {
 		t.Errorf("lines = %+v, want the agent's one guard.decision", got)
 	}
 	if strings.Count(warn.String(), "refused") != 2 {

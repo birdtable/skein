@@ -1,12 +1,11 @@
 package repo
 
-// Hard rule 5: each of skein's files has one writer package. The
-// spool is written by internal/facts/spool alone, the ledger by
-// internal/facts/ledger alone, and the roster's config files (skein.toml,
+// Hard rule 5: each of skein's files has one writer package. The ledger
+// is written by internal/facts/ledger alone, and the roster's config files (skein.toml,
 // kinds/, agents/ and machine.toml) by one package: internal/cli/cmd. The check reads every shipped Go file and finds each
 // write, os.WriteFile, os.Create, os.OpenFile with a flag that writes,
 // os.Rename's destination and go-files' write.File, whose path is built,
-// in the same function, from one of a file's helpers (spool.Dir, ledger.Path,
+// in the same function, from one of a file's helpers (ledger.Path,
 // config.AgentsDir and the rest), or is a command's Options.File, the
 // roster a command edits. A write by any other package fails, naming it.
 // A path handed in through a parameter is not followed: the check sees a
@@ -40,8 +39,6 @@ type ownedFile struct {
 
 // rule05Files are the owned files and their writers.
 var rule05Files = []ownedFile{
-	{name: "the spool", owner: "internal/facts/spool",
-		helpers: map[string][]string{"internal/facts/spool": {"Dir", "Day", "SaltPath"}}},
 	{name: "the ledger", owner: "internal/facts/ledger",
 		helpers: map[string][]string{"internal/facts/ledger": {"Path"}}},
 	// the roster's interim writer: the commands write it today. This fails
@@ -297,9 +294,9 @@ func rule05Holds(t *testing.T) []string {
 	return rule05Faults(files)
 }
 
-// rule05Planted is rule 5 over planted packages: an application that
-// writes the ledger and one that writes the spool, the spool's own write,
-// a read of the spool, and a command's write of its roster.
+// rule05Planted is rule 5 over planted packages: two applications that
+// write the ledger, the ledger's own write, a read of the ledger, and a
+// command's write of its roster.
 func rule05Planted(*testing.T) []string {
 	return rule05Faults(rule05Fixture())
 }
@@ -312,7 +309,7 @@ func rule05Fixture() map[string][]byte {
 
 	"github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
 `
@@ -324,17 +321,19 @@ func rule05Fixture() map[string][]byte {
 }
 `),
 		"internal/app/query/cache.go": []byte("package query\n\n" + imp + `func keep(dir string) error {
-	day := spool.Day(dir, time.Now())
-	return write.File(day, nil)
+	p, _ := ledger.Path()
+	return write.File(p, nil)
 }
 
 func look(dir string) {
-	f, _ := os.OpenFile(spool.Day(dir, time.Now()), os.O_RDONLY, 0)
-	_, _ = f, ledger.Path
+	p, _ := ledger.Path()
+	f, _ := os.OpenFile(p, os.O_RDONLY, 0)
+	_ = f
 }
 `),
-		"internal/facts/spool/append.go": []byte("package spool\n\n" + imp + `func add(dir string) {
-	f, _ := os.OpenFile(spool.Day(dir, time.Now()), os.O_APPEND|os.O_WRONLY, 0o600)
+		"internal/facts/ledger/append.go": []byte("package ledger\n\n" + imp + `func add(dir string) {
+	p, _ := ledger.Path()
+	f, _ := os.OpenFile(p, os.O_APPEND|os.O_WRONLY, 0o600)
 	_ = f
 }
 `),
@@ -349,12 +348,11 @@ func Move(o MoveOptions) error { return os.WriteFile(o.File, nil, 0o600) }
 	}
 }
 
-// Rule 5 holds on the tree: the spool, the ledger and the
-// roster's config files are each written by their one writer. Its check reds
-// a ledger write planted in internal/app/watch, a spool write in
-// internal/app/query and a roster write in internal/app/lifecycle, naming
-// each, and passes the spool's own write, a read of the spool and a
-// command's write of its roster.
+// Rule 5 holds on the tree: the ledger and the roster's config files are
+// each written by their one writer. Its check reds ledger writes planted in
+// internal/app/watch and internal/app/query and a roster write in
+// internal/app/lifecycle, naming each, and passes the ledger's own write, a
+// read of the ledger and a command's write of its roster.
 //
 // What it costs when this fails: two packages write one file, the second a
 // writer nobody holds to the file's rules, and the file's one writer is
@@ -365,7 +363,7 @@ func TestRule05Files(t *testing.T) {
 	}
 	want := []string{
 		"internal/app/lifecycle/team.go:14: internal/app/lifecycle writes the roster's config files (os.WriteFile), whose one writer is internal/cli/cmd (hard rule 5)",
-		"internal/app/query/cache.go:14: internal/app/query writes the spool (write.File), whose one writer is internal/facts/spool (hard rule 5)",
+		"internal/app/query/cache.go:14: internal/app/query writes the ledger (write.File), whose one writer is internal/facts/ledger (hard rule 5)",
 		"internal/app/watch/notes.go:14: internal/app/watch writes the ledger (os.OpenFile), whose one writer is internal/facts/ledger (hard rule 5)",
 	}
 	if got := rule05Planted(t); !slices.Equal(got, want) {

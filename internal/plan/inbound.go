@@ -130,9 +130,10 @@ func Bypassing(agents []Agent) []string {
 // NoChannel is warning, the operator channel's own words for having none set,
 // when the roster has agents: the watch tells the operator what only a
 // person can answer, and each notice fails with no channel. Empty warning, no
-// channel problem, no line.
-func NoChannel(agents []Agent, warning string) []string {
-	if len(agents) == 0 || warning == "" {
+// channel problem, no line; a project that tells no person ([notify]
+// operator = "none") needs none, no line.
+func NoChannel(agents []Agent, warning string, none bool) []string {
+	if len(agents) == 0 || warning == "" || none {
 		return nil
 	}
 	return []string{warning}

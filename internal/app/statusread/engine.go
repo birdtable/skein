@@ -46,6 +46,15 @@ func (e EngineReading) Of(agent string) *EngineRow {
 	return nil
 }
 
+// AgentStatesOf is the read of project's rows ReadEngine asks, through the
+// reader reads gives for state, nil with no reader wired.
+func AgentStatesOf(reads func(state string) spec.EngineReads, state, project string) func(context.Context) ([]spec.AgentState, error) {
+	if reads == nil {
+		return nil
+	}
+	return func(ctx context.Context) ([]spec.AgentState, error) { return reads(state).AgentStates(ctx, project) }
+}
+
 // ReadEngine asks read for the fleet's rows where handed says the fleet is
 // on the Engine's list, and waits for its answer EngineDeadline at most.
 // An agent with rows on several machines takes the one seen last.

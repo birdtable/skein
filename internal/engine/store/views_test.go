@@ -215,7 +215,7 @@ func tsvRows(t *testing.T, file string) []map[string]string {
 }
 
 // golden is the golden file of view name in dir against what q returns.
-func golden(t *testing.T, db querier, dir, name, q string) {
+func golden(t *testing.T, db rowsDB, dir, name, q string) {
 	t.Helper()
 	want, err := os.ReadFile(filepath.Join(dir, name+".golden.tsv"))
 	if err != nil {
@@ -226,16 +226,11 @@ func golden(t *testing.T, db querier, dir, name, q string) {
 	}
 }
 
-// querier is a database or one of its connections.
-type querier interface {
-	QueryContext(ctx context.Context, q string, args ...any) (*sql.Rows, error)
-}
-
 // asGolden is what q returns as the goldens hold it: a header of its
 // columns, then a line a row, a value tab-separated, NULL as NULL, a time as
 // its milliseconds, a bool as 1 or 0 and a real or an amount to nine
 // decimals.
-func asGolden(t *testing.T, db querier, q string) string {
+func asGolden(t *testing.T, db rowsDB, q string) string {
 	t.Helper()
 	rs, err := db.QueryContext(t.Context(), q)
 	if err != nil {

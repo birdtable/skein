@@ -1,14 +1,18 @@
 // Package ddl renders the record schema's tables (schema/record) through
 // go-sql's ddl, so the tables are typed once and every store creates them
-// from the same definition: SQLite, PostgreSQL and DuckDB. This package
+// from the same definition: PostgreSQL and DuckDB. This package
 // says what go-sql cannot know of skein's schema: which relations are keys
 // (fk.go), which integer key the database numbers, and how DuckDB reads a
 // time in a CHECK that holds a number.
 package ddl
 
 import (
+	"errors"
+	"fmt"
 	"io/fs"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	goddl "github.com/birdtable/go-sql/ddl"
@@ -23,7 +27,6 @@ type Dialect = goddl.Dialect
 //
 //nolint:gochecknoglobals // go-sql's dialects, named here for skein's callers
 var (
-	SQLite   = goddl.SQLite
 	Postgres = goddl.Postgres
 	DuckDB   = goddl.DuckDB
 )
@@ -72,7 +75,7 @@ var (
 )
 
 // duckCheck is check, a CHECK on a column of t, as DuckDB reads it, where
-// a time is a TIMESTAMPTZ and SQLite and PostgreSQL hold its milliseconds:
+// a time is a TIMESTAMPTZ and PostgreSQL holds its milliseconds:
 // in a CHECK that compares with a number, each time column of t is its
 // epoch_ms, so the bound that says a time is milliseconds and a minute's
 // start still hold. A CHECK that compares two times is as written, and so
@@ -130,14 +133,50 @@ func References(tables []record.Table) []Reference { return goddl.References(Tab
 const GoldenDir = "schema/ddl/testdata"
 
 // Goldens is every table of the record schema as each dialect writes it, by
-// the golden file's name under GoldenDir: sqlite.sql, postgres.sql and
-// duckdb.sql, and references.sql, the query of each relation DuckDB holds
-// no key for (References). A column, a type, a key, an index or a CHECK
+// the golden file's name under GoldenDir: postgres.sql and duckdb.sql, and
+// references.sql, the query of each relation DuckDB holds no key for
+// (References). go-sql renders SQLite's too, which no store of skein's
+// creates, so it is left out. A column, a type, a key, an index or a CHECK
 // list that changes is a diff of these files in review.
-func Goldens() (map[string]string, error) { return goddl.Goldens(Tables(record.Tables())) }
+func Goldens() (map[string]string, error) {
+	files, err := goddl.Goldens(Tables(record.Tables()))
+	if err != nil {
+		return nil, err
+	}
+	delete(files, "sqlite.sql")
+	return files, nil
+}
 
 // Check compares Goldens with the files of fsys, by name at its root, and
 // writes nothing: nil when each is the same bytes, or an error naming each
 // file that is missing or stale, with the first line where it parts from
 // what the code renders. The generator hands it os.DirFS(GoldenDir).
-func Check(fsys fs.FS) error { return goddl.CheckGoldens(fsys, Tables(record.Tables())) }
+func Check(fsys fs.FS) error {
+	files, err := Goldens()
+	if err != nil {
+		return err
+	}
+	var errs []error
+	for _, name := range slices.Sorted(maps.Keys(files)) {
+		got, err := fs.ReadFile(fsys, name)
+		switch {
+		case err != nil:
+			errs = append(errs, fmt.Errorf("ddl: golden %s: %w", name, err))
+		case files[name] != string(got):
+			errs = append(errs, fmt.Errorf("ddl: golden %s is stale: %s", name, firstDiff(files[name], string(got))))
+		}
+	}
+	return errors.Join(errs...)
+}
+
+// firstDiff is the first line where rendered and golden part, or how many
+// lines each has when one is the other's start.
+func firstDiff(rendered, golden string) string {
+	r, g := strings.Split(rendered, "\n"), strings.Split(golden, "\n")
+	for i := 0; i < len(r) && i < len(g); i++ {
+		if r[i] != g[i] {
+			return fmt.Sprintf("line %d: rendered %q, golden %q", i+1, r[i], g[i])
+		}
+	}
+	return fmt.Sprintf("the rendered file is %d lines and the golden %d", len(r), len(g))
+}

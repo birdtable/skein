@@ -62,8 +62,6 @@ func init() {
 			{Name: "first_seen_at", Type: Time},
 			{Name: "last_seen_at", Type: Time},
 			{Name: "stored_at", Type: Text, Nullable: true, Note: "a pointer to config/<hash>.json"},
-			{Name: "legacy", Type: Bool, Default: new("0"),
-				Note: "1 for a version read from before versions were stored; 12.2 omits it"},
 		},
 	})
 	Register(Table{

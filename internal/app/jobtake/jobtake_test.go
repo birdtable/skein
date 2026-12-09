@@ -1,0 +1,58 @@
+package jobtake
+
+import (
+	"errors"
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/contract"
+)
+
+// A take keeps its run in the job history as it starts, with no end, and
+// the release keeps its end, exit and the strain there over the same row;
+// an Engine that is down is said once in the run, and the slot is freed all
+// the same.
+//
+// What it costs when this fails: skein job history has no run to read a
+// landing's wait and run time from, or a down Engine holds or fails a job.
+func TestATakeKeepsItsRunAtTheTakeAndTheRelease(t *testing.T) {
+	t.Parallel()
+	kept := &contract.Kept{}
+	loads := []float64{2.5, 9}
+	pulse := func() (*float64, string) {
+		l := loads[0]
+		loads = loads[1:]
+		return &l, "normal"
+	}
+	var said []string
+	tell := func(f string, a ...any) { said = append(said, fmt.Sprintf(f, a...)) }
+	h := History{Runs: kept, Machine: "box", Kind: "builder", Priority: 0, Pulse: pulse}
+	tk := Ask(paths.Dirs{}, "acme", "builder-2", "check", "task check").Keeping(h)
+	tk.Taken(t.Context(), 1, tell)
+	runs, err := kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+	if err != nil || len(runs) != 1 || runs[0].EndedAt != nil || runs[0].Slot != 1 || *runs[0].LoadStart != 2.5 ||
+		runs[0].Agent != "builder-2" || runs[0].Kind != "builder" || runs[0].Command != "task check" || runs[0].QueuedAt.After(runs[0].StartedAt) {
+		t.Fatalf("after the take: %+v (%v)", runs, err)
+	}
+	freed := false
+	tk.Release(t.Context(), func() error { freed = true; return nil }, 3, tell)
+	runs, err = kept.JobRuns(t.Context(), spec.JobRunsAsk{Machine: "box"})
+	if err != nil || len(runs) != 1 || runs[0].EndedAt == nil || *runs[0].Exit != 3 || *runs[0].LoadEnd != 9 || runs[0].PressureEnd != "normal" || !freed {
+		t.Fatalf("after the release: %+v (%v), freed %v", runs, err, freed)
+	}
+	if strings.Contains(strings.Join(said, ""), "job history") {
+		t.Errorf("a kept run said %q", said)
+	}
+
+	down := &contract.Kept{Down: errors.New("skein is not up")}
+	said, freed = nil, false
+	tk = Ask(paths.Dirs{}, "acme", "builder-2", "check", "task check").Keeping(History{Runs: down, Machine: "box"})
+	tk.Taken(t.Context(), 0, tell)
+	tk.Release(t.Context(), func() error { freed = true; return nil }, 0, tell)
+	if n := strings.Count(strings.Join(said, ""), "was not kept in the job history: skein is not up"); n != 1 || !freed {
+		t.Errorf("a down Engine was said %d times (want 1), freed %v: %q", n, freed, said)
+	}
+}

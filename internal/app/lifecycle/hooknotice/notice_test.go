@@ -130,10 +130,6 @@ func (unreadBook) Lines(paths.Dirs, string) ([]ledger.Line, int, error) {
 	return nil, 0, spec.ErrEngineDown
 }
 
-func (unreadBook) Feed(context.Context, ledger.Store, paths.Dirs, string) error {
-	return spec.ErrEngineDown
-}
-
 // A ledger that cannot be read sends no note and marks none sent.
 //
 // What it costs when this fails: a lead is told the same thing at every

@@ -18,7 +18,8 @@ import (
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/observe"
-	"github.com/birdtable/skein/internal/domain/state"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -113,7 +114,7 @@ func (machineLife) Settled(ctx context.Context, t Target) Settle {
 
 // readRunning is whether agent's session runs, by every home's list read now
 // and matched among cands (running).
-func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []state.Candidate, unbound map[string]string) Settle {
+func readRunning(ctx context.Context, d paths.Dirs, agent string, cands []contract.Candidate, unbound map[string]string) Settle {
 	reads, unread, err := listSessions(ctx, d)
 	if err != nil {
 		return Settle{Unread: noHomes + err.Error()}
@@ -143,8 +144,8 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 			return false, "the runtime's own session list could not be read, so a session its records miss may run: " + strings.Join(noList, "; ")
 		}
 		cands, unbound := candidates(sr.dirs, f)
-		if !slices.ContainsFunc(cands, func(c state.Candidate) bool { return c.Agent == agent }) {
-			more, bad := observe.Candidates(bound.Read, sr.dirs, f.Project, []observe.Member{{Name: agent, Dir: dir}})
+		if !slices.ContainsFunc(cands, func(c contract.Candidate) bool { return c.Agent == agent }) {
+			more, bad := observe.Candidates(bound.Read, sr.dirs, f.Project, []observed.Member{{Name: agent, Dir: dir}})
 			cands = append(cands, more...)
 			for a, err := range bad {
 				unbound[a] = err.Error()
@@ -158,7 +159,7 @@ func (sr statusRead) sessionAlive(f *formation.Formation) func(ctx context.Conte
 // running is whether agent's session is among reads, matched among cands
 // by the candidates' order: a session that could not be read, or a home that could
 // not, may be it.
-func running(agent string, cands []state.Candidate, unbound map[string]string, reads []spec.SessionRead, unread []string) Settle {
+func running(agent string, cands []contract.Candidate, unbound map[string]string, reads []spec.SessionRead, unread []string) Settle {
 	if why := unbound[agent]; why != "" {
 		return Settle{Unread: "its binding could not be read: " + why}
 	}
