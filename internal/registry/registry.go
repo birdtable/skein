@@ -13,8 +13,7 @@ import (
 	"sort"
 	"time"
 
-	"github.com/pelletier/go-toml/v2"
-
+	"github.com/birdtable/skein/internal/facts/roster/read"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -66,27 +65,17 @@ func Read(d paths.Dirs) ([]Entry, error) {
 	return ReadFile(path)
 }
 
-// ReadFile is Read from path.
+// ReadFile is Read from path, read through the roster's reader
+// (read.Projects), by name.
 func ReadFile(path string) ([]Entry, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // skein's own state file
-	if errors.Is(err, fs.ErrNotExist) {
-		return nil, nil
-	}
-	if err != nil {
+	doc, err := read.Projects(path)
+	if err != nil || doc.Missing {
 		return nil, err
 	}
-	var doc struct {
-		Project map[string]Entry `toml:"project"`
+	out := make([]Entry, 0, len(doc.Projects))
+	for _, p := range doc.Projects {
+		out = append(out, Entry{Name: p.Name, File: p.File, Registered: p.Registered})
 	}
-	if err := toml.Unmarshal(b, &doc); err != nil {
-		return nil, fmt.Errorf("%s: %w", path, err)
-	}
-	out := make([]Entry, 0, len(doc.Project))
-	for name, e := range doc.Project {
-		e.Name = name
-		out = append(out, e)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].Name < out[j].Name })
 	return out, nil
 }
 
