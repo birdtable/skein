@@ -454,6 +454,13 @@ agent that runs in the mode. Claude's
 [permission modes](https://code.claude.com/docs/en/permission-modes) page says to use it only
 in isolated environments.
 
+A plain deny is Claude's own glob, read over the whole command line from its start. A deny
+with a flag between wildcards, such as `Bash(git push * --no-verify*)`, also refuses a
+command that only quotes the flag, or that has the same flag in a command chained after it.
+`skein check` warns on each one and prints the `[rules]` table to put in its place: skein's
+gate matches a `[rules]` deny against each command's own words, so it catches the flag
+however it is spelled and nothing else.
+
 `skein doctor` also prints the roster's policy floor: Claude's managed settings file
 (`allowManagedHooksOnly`, telemetry locked off, and `bypassPermissions` disabled unless an
 agent of the roster runs in it) and the admin location it goes to. That file sets policy for
