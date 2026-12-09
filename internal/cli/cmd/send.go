@@ -73,7 +73,7 @@ func Send(o SendOptions) int {
 	}
 	text := strings.TrimSpace(o.Text)
 	if o.BodyFile != "" {
-		body, err := noteBody(o.BodyFile)
+		body, err := loop.NoteBody(o.BodyFile, os.Stdin, os.Open, inbox.MaxBody)
 		if err != nil {
 			return ending.As(ending.Usage, ui.Die("%v", err))
 		}
@@ -365,17 +365,4 @@ func nudge(ctx context.Context, fl *crew, name, notes, state string) int {
 	done := notes + " held, handed to its hook, not yet confirmed as read by its session" + plan.UnreadAfter(fl.Roster, fl.World, name, fleetNow())
 	told(enginecmd.Nudged(name, done))
 	return ui.End(ui.Done(name + " runs: " + done))
-}
-
-// noteBody is --body-file's note: the file it names, or stdin for "-".
-func noteBody(path string) (string, error) {
-	if path == "-" {
-		return loop.NoteBody(os.Stdin, inbox.MaxBody)
-	}
-	f, err := os.Open(path) //nolint:gosec // the file the sender named
-	if err != nil {
-		return "", fmt.Errorf("could not read the note's file: %w", err)
-	}
-	defer func() { _ = f.Close() }() //nolint:errcheck // a read; its close says nothing the read did not
-	return loop.NoteBody(f, inbox.MaxBody)
 }
