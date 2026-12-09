@@ -22,6 +22,7 @@ package plan
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"sort"
@@ -105,6 +106,9 @@ func (h Holds) ReadStopped() (map[string]Stop, error) {
 		}
 		return err
 	})
+	if errors.Is(err, spec.ErrEngineNeverRan) {
+		return map[string]Stop{}, nil // no engine has run here, so nothing was ever held
+	}
 	if err != nil {
 		return nil, fmt.Errorf("%s's holds: %w", h.project, err)
 	}

@@ -74,7 +74,7 @@ func undone(handed enginecmd.Handed, err error, unsaid string) int {
 }
 
 // liftFromArgs is the worker's release, from its Command's args against
-// the roster at file. The holds file's own lock keeps it apart from a stop
+// the roster at file. The fleet's one writer keeps it apart from a stop
 // at once, and a round under way reads a hold it lifts as still held,
 // leaving the start to the next.
 func liftFromArgs(_ context.Context, file string, args map[string]string) int {

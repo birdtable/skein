@@ -3,6 +3,7 @@ package spec
 import (
 	"context"
 	"errors"
+	"fmt"
 	"time"
 )
 
@@ -94,6 +95,10 @@ type EngineRefusal struct {
 // ErrEngineDown is skein-engine's socket that is not there or takes no
 // call: no engine is up to answer.
 var ErrEngineDown = errors.New("skein-engine does not answer on its socket")
+
+// ErrEngineNeverRan is the ErrEngineDown of a state folder in which no
+// engine has recorded a socket: nothing was ever written to its databases.
+var ErrEngineNeverRan = fmt.Errorf("%w: no engine has run here", ErrEngineDown)
 
 // ErrDoorMismatch is a message across the Engine's door that one side
 // refused for another door number than its own. Its error's text is

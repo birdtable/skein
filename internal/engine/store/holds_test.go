@@ -19,7 +19,7 @@ import (
 // what wakes, returning who it released, sorted.
 //
 // What it costs when this fails: a note wakes an agent a person stopped, or
-// up --apply starts an agent the watch put to sleep.
+// up --apply starts an agent skein put to sleep.
 func TestAFleetKeepsWhatHoldsAnAgentDown(t *testing.T) {
 	t.Parallel()
 	w, ctx, at := fleetWriter(t), t.Context(), at0(t)

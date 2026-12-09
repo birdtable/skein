@@ -105,7 +105,7 @@ func asleepHold(t *testing.T) (plan.Stop, bool) {
 // asleep by skein for idle_timeout at the round's time, and asks its stand-down
 // as skein; and a person's own stop still records the command they ran.
 //
-// What it costs when this fails: stopped.json says the operator held an
+// What it costs when this fails: the fleet's holds say the operator held an
 // agent the Engine put to sleep at 3 a.m., and its lead asks a person who did
 // nothing whether it was a hold or a restart.
 func TestAnIdleSleepsHoldNamesSkein(t *testing.T) { //nolint:paralleltest // serial: newProject sets the environment

@@ -195,7 +195,7 @@ func init() {
 	})
 	Register(Table{
 		Name: "holds", Kind: Live, PrimaryKey: []string{"project", "agent"},
-		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Host writes it",
+		Note: "why one agent is held down: a person's stop, an idle stand-down or a park; only the Engine writes it",
 		Columns: []Column{
 			{Name: "project", Type: Text, Note: "the fleet"},
 			{Name: "agent", Type: Text},
