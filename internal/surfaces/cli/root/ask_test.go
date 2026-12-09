@@ -20,6 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/birdtable/skein/internal/kernel/spec/launchfake"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 	"github.com/birdtable/skein/internal/tooling/ask"
@@ -321,6 +322,9 @@ func TestNoCommandAsksInAnAgentsSession(t *testing.T) {
 	t.Cleanup(func() { cmd.EngineRestores, cmd.EngineLedger = restores, ledgers })
 	cmd.EngineRestores = func(string) spec.EngineRestores { return noRestore{} }
 	cmd.EngineLedger = func(string) spec.EngineLedger { return noRestore{} }
+	launches, rows := cmd.EngineLaunches, &launchfake.Launches{} // send and park read the launched session from the fleet's database
+	t.Cleanup(func() { cmd.EngineLaunches = launches })
+	cmd.EngineLaunches = func(string) spec.LaunchRows { return rows }
 	var walk func(c *cobra.Command)
 	walk = func(c *cobra.Command) {
 		for _, sub := range c.Commands() {
