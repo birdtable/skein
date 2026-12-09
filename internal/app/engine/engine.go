@@ -85,7 +85,8 @@ type Programs struct{ Skein, Engine, GitFolder string }
 
 // Unit is the Engine's unit, and the file svc holds it in: at.Engine, the
 // Engine's program by its full path, with no argument, in the Engine's
-// folder of skein's state folder state, logging there, with env and a PATH
+// folder of skein's state folder state, its streams to the panic file there
+// (the Engine sends its own to its day log as it starts), with env and a PATH
 // that starts at the folder of skein and keeps at.GitFolder, and the
 // variable by which the Engine knows its unit started it, started again as
 // restart says.
@@ -101,7 +102,8 @@ func Unit(svc spec.Service, state string, at Programs, env map[string]string, re
 	dir := filepath.Join(state, names.Engine)
 	env["PATH"] = svc.UnitPath(at.Skein, at.GitFolder)
 	env[spec.EngineServiceEnv] = "1"
-	return path, spec.ServiceUnit{Label: label, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EngineLogFile), Env: env,
+	env[spec.EngineDayLogEnv] = "1"
+	return path, spec.ServiceUnit{Label: label, Skein: at.Engine, Dir: dir, Log: filepath.Join(dir, spec.EnginePanicFile), Env: env,
 		Args: []string{}, Restart: restart}, nil
 }
 

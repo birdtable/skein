@@ -1,9 +1,10 @@
-// Package daylog is the watch's day log (#3527): a file that starts anew at
-// local midnight and keeps seven, written through
-// timberjack, this package being its one importer in skein. cmd/skein hands
-// Streams to the Engine's worker, which takes it with --log: the Engine
-// runs one worker for a fleet, so the file has one writer, as timberjack
-// asks.
+// Package daylog is a day log (#3527): a file that starts anew at local
+// midnight and keeps a count of days, written through timberjack, this
+// package being its one importer in skein. The watch's keeps seven:
+// cmd/skein hands Streams to the Engine's worker, which takes it with
+// --log, and the Engine runs one worker for a fleet, so the file has one
+// writer, as timberjack asks. skein-engine's own keeps [engine] log_keep,
+// through StreamsKeeping, in the one Engine a user runs.
 package daylog
 
 import (
@@ -17,15 +18,15 @@ import (
 // Kept is how many files the day log keeps: today's and six old ones.
 const Kept = 7
 
-// Logger is the day log at path. An old file is named for path, the time it
-// was set aside and why (watch-2026-12-05T00-00-00.000-time.log), "-size"
-// for one that passed timberjack's 100 MB before midnight. The caller
-// closes it.
-func Logger(path string) *timberjack.Logger {
+// Logger is the day log at path, keeping keep files, today's among them, and
+// at least one. An old file is named for path, the time it was set aside
+// and why (watch-2026-12-05T00-00-00.000-time.log), "-size" for one that
+// passed timberjack's 100 MB before midnight. The caller closes it.
+func Logger(path string, keep int) *timberjack.Logger {
 	return &timberjack.Logger{
 		Filename:   path,
 		RotateAt:   []string{"00:00"},
-		MaxBackups: Kept - 1,
+		MaxBackups: max(keep, 1) - 1,
 		LocalTime:  true,
 		FileMode:   0o600,
 	}
@@ -38,17 +39,21 @@ func Logger(path string) *timberjack.Logger {
 // own file. It fails open (R9): with no pipe the streams stay as they are,
 // and a chunk the log refuses goes to the stderr the process started with,
 // so nothing printed is lost and no writer waits on a full pipe.
-func Streams(path string) func() {
+func Streams(path string) func() { return StreamsKeeping(path, Kept) }
+
+// StreamsKeeping is Streams with a day log that keeps keep files, as the
+// Engine's does, its count read from machine.toml.
+func StreamsKeeping(path string, keep int) func() {
 	if path == "" {
 		return func() {}
 	}
 	out, errOut := os.Stdout, os.Stderr //nolint:forbidigo // the process's own streams, which the day log takes over
 	r, w, err := os.Pipe()
 	if err != nil {
-		_, _ = fmt.Fprintf(errOut, "the watch's log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is
+		_, _ = fmt.Fprintf(errOut, "the day log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is
 		return func() {}
 	}
-	l := Logger(path)
+	l := Logger(path, keep)
 	done := make(chan struct{})
 	go func() {
 		defer close(done)

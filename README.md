@@ -221,7 +221,7 @@ terminal and it offers them.
 | `skein engine start` | start a stopped Engine through the service manager, or, with no unit installed, `skein-engine` beside `skein`; wait up to 30s for its socket to answer, and list each fleet it resumes with its roster's agents; a dry run without `--apply`; an agent is refused |
 | `skein engine stop` | stop the Engine, after a plan of each fleet it runs and its agents; it exits cleanly, so the service manager leaves it stopped until `skein engine start` or your next login; running agents are not stopped, but until the Engine is up again every tool call of theirs is refused; with `--park-first` each agent idle at its prompt is parked first, and one that can't be parked stops nothing; a dry run without `--apply`; an agent is refused |
 | `skein engine restart` | the same plan, then stop the Engine and start it again, through the service manager or, with no unit installed, as `skein engine start` does; agents are not stopped, and their tool calls are refused until it answers |
-| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its file while it is down; it starts nothing, and an agent is refused |
+| `skein engine log` | the last 50 lines of the Engine's log: asked of the Engine while it is up, read from its day files while it is down, and the panic file named when it holds anything; it starts nothing, and an agent is refused |
 | `skein start NAME` | start one agent, or say why it is queued |
 | `skein run KIND [TASK]` | a throwaway agent of a kind, counted against the cap |
 | `skein stop NAME` | stand an agent down once its work is pushed |
@@ -599,6 +599,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   Engine's log, until its fleet is handed over again or the Engine starts again.
   `job_history_days` is how long the Engine keeps
   `skein job`'s runs, which `skein job history` reads (90 unless set, at least 1).
+- **The Engine's log.** The Engine started by its unit or by skein writes its log to
+  `engine/engine.log` in skein's state folder, a new file at local midnight, the old ones
+  beside it named for their day. `log_keep` under `[engine]` in machine.toml is how many
+  files it keeps, today's among them (7 unless set, at least 1, which `skein check` holds).
+  What the process prints before its log takes over, or a crash's trace, goes to
+  `engine/engine-panic.log`, which `skein engine log` names when it holds anything. A unit
+  written before this logs to `engine.log` itself until `skein setup --apply` writes it again.
 - **Keeping a machine awake.** `hold_awake = "while-working"` in machine.toml keeps a Mac
   (caffeinate) or a Linux machine (`systemd-inhibit`) from idle sleep while any session skein
   started is running. Where logind or polkit refuses the hold, as on an ssh or headless

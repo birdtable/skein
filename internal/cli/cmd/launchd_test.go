@@ -168,7 +168,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	home, _ := os.UserHomeDir()
 	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string></array>",
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
-		"<key>StandardErrorPath</key><string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
+		"<key>StandardErrorPath</key><string>"+filepath.Join(st, "engine", "engine-panic.log")+"</string>",
 		"<key>HOME</key><string>"+home+"</string>", "<key>PATH</key><string>"+filepath.Dir(bin)+":"+tools+":/usr/bin:")
 	// no TMPDIR of the shell that ran up, an agent's own among them, which
 	// prune may empty: launchd's own is the Engine's

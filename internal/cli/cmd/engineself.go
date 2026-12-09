@@ -85,7 +85,7 @@ func startIt(ctx context.Context, d paths.Dirs) error {
 		return errors.New("this skein can't start a program, or has no state folder")
 	}
 	log := filepath.Join(d.State, names.Engine, spec.EngineLogFile)
-	pid, err := RunEngine(program, log, os.Environ()) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
+	pid, err := RunEngine(program, filepath.Join(d.State, names.Engine, spec.EnginePanicFile), append(os.Environ(), spec.EngineDayLogEnv+"=1")) //nolint:forbidigo // the Engine runs with the person's environment, as from their terminal
 	if err == nil {
 		con.Info("%s", con.Note(fmt.Sprintf("started %s as process %d, not kept up at login: %s keeps it; %s stops it; it logs to %s", engine.Program, pid, upWatchLine(), engineStopLine(false, false), log)))
 	}

@@ -69,7 +69,9 @@ func replaced() int { return ending.Code(ending.NotReady) }
 
 func main() {
 	os.Exit(look.MainFunc(name, func(ctx context.Context, args []string) int {
-		return run(ctx, args, os.Getenv, os.Stderr)
+		stop := dayLog(os.Getenv)
+		defer stop()
+		return run(ctx, args, os.Getenv, os.Stderr) // the day log's, where it took the streams
 	}, look.Brand{Name: names.Tool}, look.WithSession(session()...)))
 }
 
@@ -209,7 +211,10 @@ func startedBy(getenv func(string) string) string {
 }
 
 // withoutUnit is environ without the unit's variable, so an engine run by
-// hand from something a worker started is not taken for the unit's.
+// hand from something a worker started is not taken for the unit's, and
+// without the day log's, which is the Engine's alone.
 func withoutUnit(environ []string) []string {
-	return slices.DeleteFunc(environ, func(kv string) bool { return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") })
+	return slices.DeleteFunc(environ, func(kv string) bool {
+		return strings.HasPrefix(kv, spec.EngineServiceEnv+"=") || strings.HasPrefix(kv, spec.EngineDayLogEnv+"=")
+	})
 }

@@ -3,8 +3,9 @@ package machine
 // [engine]: whether the service manager starts the Engine again after it
 // dies, and the pause it waits first. The Engine's unit holds both, as the
 // command that writes the unit read them here. The worker_restart keys
-// bound the Engine's own start again of a fleet's worker that ended, and
-// job_history_days is how long the Engine keeps skein job's runs.
+// bound the Engine's own start again of a fleet's worker that ended,
+// job_history_days is how long the Engine keeps skein job's runs, and
+// log_keep how many days of its log it keeps, read as it starts.
 
 import (
 	"fmt"
@@ -22,6 +23,8 @@ import (
 // the window is held, said once, until its fleet is listed anew or the
 // Engine starts again. 0 and "" for the defaults. JobHistoryDays is how
 // many days of skein job's runs are kept, 90 unset.
+// LogKeep is how many day files of its log the Engine keeps, today's
+// among them, DefaultEngineLogKeep unless set.
 type Engine struct {
 	Restart             string `toml:"restart"`
 	RestartPause        string `toml:"restart_pause"`
@@ -29,6 +32,7 @@ type Engine struct {
 	WorkerRestartWindow string `toml:"worker_restart_window"`
 	WorkerRestartGap    string `toml:"worker_restart_gap"`
 	JobHistoryDays      *int   `toml:"job_history_days"`
+	LogKeep             *int   `toml:"log_keep"`
 }
 
 // DefaultJobHistoryDays is [engine] job_history_days unset.
@@ -66,6 +70,17 @@ func (e Engine) WorkerBound() (most int, window, gap time.Duration) {
 		gap = d
 	}
 	return most, window, gap
+}
+
+// DefaultEngineLogKeep is [engine] log_keep where it is unset: a week.
+const DefaultEngineLogKeep = 7
+
+// LogKeepOr is [engine] log_keep, or DefaultEngineLogKeep where it is unset.
+func (e Engine) LogKeepOr() int {
+	if e.LogKeep == nil {
+		return DefaultEngineLogKeep
+	}
+	return *e.LogKeep
 }
 
 // [engine] restart's values.
@@ -108,6 +123,9 @@ func (e Engine) check() []error {
 		if d, err := time.ParseDuration(k.v); k.v != "" && (err != nil || d <= 0) {
 			errs = append(errs, fmt.Errorf("engine.%s %q is not a time like 10s or 30m", k.key, k.v))
 		}
+	}
+	if k := e.LogKeep; k != nil && *k < 1 {
+		errs = append(errs, fmt.Errorf("engine.log_keep is %d, and 1 or more day files are kept", *k))
 	}
 	return errs
 }

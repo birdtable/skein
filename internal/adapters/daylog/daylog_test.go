@@ -1,12 +1,15 @@
 package daylog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // #3527: the watch's log writer is a timberjack logger that starts a new
@@ -22,7 +25,7 @@ func TestTheWatchLogStartsAFileADayAndKeepsSeven(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	path := filepath.Join(dir, "watch.log")
-	l := Logger(path)
+	l := Logger(path, Kept)
 	t.Cleanup(func() { _ = l.Close() })
 	if l.Filename != path || !slices.Equal(l.RotateAt, []string{"00:00"}) || !l.LocalTime {
 		t.Fatalf("the day log: file %q, rotate at %v, local time %v; want %q, [00:00], true", l.Filename, l.RotateAt, l.LocalTime, path)
@@ -111,5 +114,55 @@ func TestDrainSendsWhatTheLogRefusesToTheFallback(t *testing.T) {
 	drain(strings.NewReader("a line\n"), refusing{}, &fallback)
 	if fallback.String() != "a line\n" {
 		t.Errorf("the fallback holds %q", fallback.String())
+	}
+}
+
+// #4699: a day log that keeps keep files, as the Engine's does with
+// [engine] log_keep, holds one file a day across the midnights it is
+// written through, and past the count the oldest day goes. A Logger that
+// ignored keep, as one at seven, keeps every day here.
+//
+// What it costs when this fails: the Engine's log grows without end, or a
+// person's log_keep is not what is kept.
+func TestADayLogKeepsItsCountOfDaysAndTheOldestGoes(t *testing.T) {
+	t.Parallel()
+	dir := isolate.TempDir(t)
+	l := Logger(filepath.Join(dir, "engine.log"), 3)
+	t.Cleanup(func() { _ = l.Close() })
+	// timberjack tells days apart by the time in a file's name, so the
+	// days before today are files named for them, as its rotations name them
+	for d := 1; d <= 3; d++ {
+		name := filepath.Join(dir, "engine-"+time.Date(2026, 11, d, 0, 0, 0, 0, time.Local).Format("2006-01-02T15-04-05.000")+"-time.log")
+		if err := os.WriteFile(name, []byte(fmt.Sprintf("day %d\n", d)), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := l.Write([]byte("day 4\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Rotate(); err != nil { // midnight
+		t.Fatal(err)
+	}
+	if _, err := l.Write([]byte("day 5\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Close(); err != nil { // waits for the old files' removal
+		t.Fatal(err)
+	}
+	files, err := filepath.Glob(filepath.Join(dir, "*"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	held := make([]string, 0, len(files))
+	for _, f := range files {
+		b, err := os.ReadFile(f)
+		if err != nil {
+			t.Fatal(err)
+		}
+		held = append(held, string(b))
+	}
+	slices.Sort(held)
+	if want := []string{"day 3\n", "day 4\n", "day 5\n"}; !slices.Equal(held, want) {
+		t.Errorf("the files hold %q, want one a day, the newest three: %q", held, want)
 	}
 }
