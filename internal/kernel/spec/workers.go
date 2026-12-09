@@ -55,6 +55,11 @@ type Workers struct {
 	// again while the fleet is listed, and Grace how long one being ended
 	// has between the request to stop and the kill.
 	Again, Grace time.Duration
+	// Most and Window bound a worker that keeps ending: Again doubles for
+	// each other end in Window, and one that ended Most times in it is
+	// held, said once, until its fleet is listed anew. Most 0 is no bound.
+	Most   int
+	Window time.Duration
 	// Say is told each start, end and read that failed.
 	Say func(format string, a ...any)
 }

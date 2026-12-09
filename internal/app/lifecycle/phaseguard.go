@@ -38,3 +38,27 @@ func PhaseGuard(f *formation.Formation, dirs paths.Dirs, now func() time.Time, r
 	}
 	return ph
 }
+
+// unattendedFetch is how long a watch round waits for the phase file's
+// fetch, as the brief does: a stale phase serves past it.
+const unattendedFetch = 8 * time.Second
+
+// Unattended is whether f's phase now is one nobody watches, and the notice
+// kinds its [states.<name>] tell still sends a person, for a watch round. A
+// phase unread, or none, is attended: whether a person may be told fails
+// open (R9), so the routes tell as they say.
+func Unattended(f *formation.Formation, dirs paths.Dirs, now time.Time, source func(paths.Dirs, *formation.Formation) (phase.Source, error)) func(context.Context) (bool, []string) {
+	return func(ctx context.Context) (bool, []string) {
+		if f.Phase == nil {
+			return false, nil
+		}
+		src, err := source(dirs, f)
+		if err != nil {
+			return false, nil
+		}
+		ctx, cancel := context.WithTimeout(ctx, unattendedFetch)
+		defer cancel()
+		r := phase.Read(ctx, f, src, phase.Options{Fetch: true, TakeStale: true, Now: func() time.Time { return now }, Dirs: dirs})
+		return r.Unattended(), r.Rules.Tell
+	}
+}

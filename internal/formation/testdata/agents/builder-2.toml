@@ -1,0 +1,5 @@
+model        = "sonnet"
+effort       = "medium"
+context      = 200_000
+idle_timeout = "30m"
+start_prompt = "Pick up your next ticket from the board."

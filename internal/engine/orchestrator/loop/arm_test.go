@@ -1,0 +1,76 @@
+package loop
+
+import (
+	"context"
+	"testing"
+
+	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/workspace"
+	"github.com/birdtable/skein/internal/plan"
+)
+
+// armHost is a FolderHost whose clones are all there, armed where armed
+// says, each read counted by repo.
+type armHost struct {
+	FolderHost
+	armed map[string]bool
+	reads map[string]int
+}
+
+func (armHost) Remote(string) (string, bool) { return "", false }
+
+func (h armHost) ArmStep(_ context.Context, repo, main, hooks string) (*workspace.Arm, string) {
+	h.reads[repo]++
+	if h.armed[repo] {
+		return nil, ""
+	}
+	return &workspace.Arm{Repo: repo, Main: main, Setting: hooks, Folder: "hooks", From: "refs/remotes/origin/main"}, ""
+}
+
+type armWords struct{ FolderWords }
+
+func (armWords) ArmLine(a workspace.Arm) string { return a.Repo }
+
+// #4694: a round with no start reads each roster repo's main clone at the
+// first of its agents the plan names, and arms it again where hatch reads
+// it unarmed, as a bump of the pinned hatch on origin's default branch
+// leaves it; an armed clone, or a repo whose rearm is false, gets no step,
+// and a start's own arm is read once.
+//
+// What it costs when this fails: every push of a running fleet reads red
+// on armed after a bump, until a person arms the clone by hand.
+func TestARoundArmsARunningRepoAgainOnAPinChange(t *testing.T) {
+	t.Parallel()
+	f, err := formation.Parse("skein.toml", []byte("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\nhome = \"/box\"\n"+
+		"[repos.\"acme/off\"]\nrearm = false\n"+
+		"[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\nbuilder-1 = { kind = \"builder\", repo = \"acme/hq\" }\n"+
+		"builder-2 = { kind = \"builder\", repo = \"acme/shop\" }\nbuilder-3 = { kind = \"builder\", repo = \"acme/off\" }\n"+
+		"builder-4 = { kind = \"builder\", repo = \"acme/new\" }\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	h := armHost{armed: map[string]bool{"acme/shop": true}, reads: map[string]int{}}
+	c := &Crew{Dirs: paths.Dirs{Home: "/box"}, Roster: f, Host: h, Words: armWords{}}
+	leave := func(a string) plan.Action { return plan.Action{Do: plan.Leave, Agent: a} }
+	p := &plan.Plan{}
+	out := c.arms(t.Context(), []plan.Action{leave("hub"), leave("builder-1"), leave("builder-2"), leave("builder-3"),
+		{Do: plan.Start, Agent: "builder-4"}}, p)
+
+	var got []string
+	for _, a := range out {
+		got = append(got, a.Do+" "+a.Agent)
+	}
+	want := []string{"arm hub", "leave hub", "leave builder-1", "leave builder-2", "leave builder-3", "arm builder-4", "start builder-4"}
+	if len(got) != len(want) {
+		t.Fatalf("plan %q, want %q", got, want)
+	}
+	for i := range want {
+		if got[i] != want[i] {
+			t.Fatalf("plan %q, want %q", got, want)
+		}
+	}
+	if h.reads["acme/hq"] != 1 || h.reads["acme/shop"] != 1 || h.reads["acme/off"] != 0 || h.reads["acme/new"] != 1 || len(p.Warnings) != 0 {
+		t.Errorf("reads %v, warnings %q", h.reads, p.Warnings)
+	}
+}

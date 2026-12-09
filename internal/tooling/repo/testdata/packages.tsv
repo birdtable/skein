@@ -81,6 +81,7 @@ internal/app/lifecycle	HOST-2
 internal/app/lifecycle/hooknotice	HOST-8
 internal/app/logins	HOST-5
 internal/app/observe	HOST-3
+internal/app/observe/contract	contract
 internal/app/outchain	ORCH-5
 internal/app/owners	ORCH-1
 internal/app/prune	HOST-2

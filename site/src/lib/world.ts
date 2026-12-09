@@ -103,7 +103,7 @@ export let DUPS: Ag[] = []
 /** The home's and the planner's answers as the server sent them, for real mode's home. */
 export let RAWHOME: Ag = null
 export let RAWCAP: Ag = null
-/** The project's snapshot as the server sent it, for what real mode draws of it (its phase). */
+/** The project's snapshot as the server sent it, for what real mode draws of it: its phase and its own needs. */
 export let RAWSNAP: Ag = null
 /** The project's MCP calls the snapshot serves, over its last 24 hours, by server. */
 export let SNAPMCP: Ag[] = []

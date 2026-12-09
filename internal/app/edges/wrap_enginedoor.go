@@ -240,24 +240,14 @@ type engineReadsEdge struct {
 
 // AgentStates is spec.EngineReads' AgentStates, recorded.
 func (w engineReadsEdge) AgentStates(ctx context.Context, project string) ([]spec.AgentState, error) {
-	var out []spec.AgentState
-	err := w.r.CallContext(ctx, w.adapter, "agents", project, func() (Sent, error) {
-		var err error
-		out, err = w.reads.AgentStates(ctx, project)
-		return Sent{}, err
-	})
-	return out, err
+	return recordedRead(ctx, w, "agents", project, func() ([]spec.AgentState, error) { return w.reads.AgentStates(ctx, project) })
 }
 
 // EventsOfKind is spec.EngineReads' EventsOfKind, recorded.
 func (w engineReadsEdge) EventsOfKind(ctx context.Context, project, kind string, from, to time.Time) ([]spec.SpoolEvent, error) {
-	var out []spec.SpoolEvent
-	err := w.r.CallContext(ctx, w.adapter, "events", project, func() (Sent, error) {
-		var err error
-		out, err = w.reads.EventsOfKind(ctx, project, kind, from, to)
-		return Sent{}, err
+	return recordedRead(ctx, w, "events", project, func() ([]spec.SpoolEvent, error) {
+		return w.reads.EventsOfKind(ctx, project, kind, from, to)
 	})
-	return out, err
 }
 
 // WrapEngineLedger returns a spec.EngineLedger that calls ledger through r,

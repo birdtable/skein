@@ -16,14 +16,14 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/kernel/spec"
-
 	"github.com/birdtable/skein/internal/accounts"
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/view/read"
@@ -132,6 +132,7 @@ func Config(t testing.TB) read.Config {
 		ClaudeHome:   claude,
 		ReadAccounts: accounts.Sight,
 		Binding:      bound.Read,
+		Observe:      observe.Port{},
 		Dirs:         paths.Dirs{State: filepath.Join(state, "skein")}, // the state folder the environment names, as Default reads it
 		MachineFile:  filepath.Join(root, "machine.toml"),
 		Projects:     Projects,

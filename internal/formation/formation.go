@@ -115,12 +115,18 @@ type Formation struct {
 	// not read blocks a park: "" for DefaultStandDownUnread, "never" for
 	// no limit.
 	StandDownUnreadAfter string `toml:"standdown_unread_after"`
-	// RunsWarnPerHour is how many lines runs.jsonl may gain in an hour before
+	// RunsWarnPerHour is how many lines the ledger may gain in an hour before
 	// doctor says so: 0 for DefaultRunsWarnPerHour (#417).
-	RunsWarnPerHour int    `toml:"runs_warn_per_hour"`
-	Phase           *Phase `toml:"phase"`
+	RunsWarnPerHour int `toml:"runs_warn_per_hour"`
+	// TrustFolders is whether a start marks the folders skein hands the
+	// runtime trusted in the start's config home first, so no trust dialog
+	// waits on a person: nil for DefaultTrustFolders, false for none.
+	TrustFolders *bool  `toml:"trust_folders"`
+	Phase        *Phase `toml:"phase"`
 	// Talk is how skein treats an agent the operator has focused on.
 	Talk *Talk `toml:"talk"`
+	// Send is how send and release meet the fleet's turn.
+	Send *Send `toml:"send"`
 	// Sweep is [sweep]: the worker's round when nothing changes, and the
 	// restart of an on-demand agent that went down with live work.
 	Sweep *Sweep `toml:"sweep"`
@@ -174,6 +180,9 @@ type Formation struct {
 	// unknown are the keys the file holds that skein does not know and
 	// warns of, each outside the security class (#1780).
 	unknown []keyclass.Unknown
+	// filed are the kinds kinds/ beside the file declares, which the
+	// checks read before Parse adds them to Kinds.
+	filed []Kind
 }
 
 // Unknown are the keys the file holds that skein does not know, outside
@@ -245,6 +254,9 @@ type PhaseRules struct {
 	Unattended bool `toml:"unattended"`
 	// Ask are the agents, by name or kind, that may still ask a person.
 	Ask []string `toml:"ask"`
+	// Tell is the notice kinds a person is still sent while unattended:
+	// [states.<name>] tell, which only [states] sets.
+	Tell []string `toml:"-"`
 	// Rollout false forbids rollout restarts in this phase; nil allows them.
 	Rollout *bool `toml:"rollout"`
 }
@@ -587,12 +599,17 @@ func Parse(path string, b []byte) (*Formation, error) {
 	}
 	f.addEntries()
 	f.foldStates()
+	f.filed = f.fileKinds()
 	if row, ok := f.removed("verdicts"); ok {
 		return nil, f.errAt(row, "verdicts is no longer a key: nothing reads it, so delete it")
 	}
 	if err := f.Validate(); err != nil {
 		return nil, err
 	}
+	// A kind's file and an agent's own are where their settings live
+	// (v0.4.0): every reader of the roster sees them as it saw the blocks.
+	f.Kinds = append(f.Kinds, f.filed...)
+	f.agentFiles()
 	return f, nil
 }
 
@@ -748,6 +765,7 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("talk.window"), "[talk] window %q is over the longest focus, %s", f.Talk.Window, strings.TrimSuffix(MaxTalkWindow.String(), "0m0s"))
 		}
 	}
+	f.checkSend(bad)
 	f.checkSweep(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)
@@ -1047,12 +1065,26 @@ const DefaultHeldNoteTTL = 12 * time.Hour
 // hook reads nothing at all.
 const DefaultStandDownUnread = 10 * time.Minute
 
-// DefaultRunsWarnPerHour is the lines an hour of runs.jsonl at which doctor
+// DefaultRunsWarnPerHour is the lines an hour of the ledger at which doctor
 // calls it a loop and not a fleet: ten a minute, ten times what a quiet watch
 // writes at its floor (#417).
 const DefaultRunsWarnPerHour = 600
 
-// RunsWarnLimit is the lines an hour of runs.jsonl that doctor warns above.
+// DefaultTrustFolders is whether a start trusts its folders when skein.toml
+// leaves trust_folders out: it does, since an unattended start that sits at a
+// trust dialog waits for a person who is not there.
+const DefaultTrustFolders = true
+
+// Trusts is whether a start marks its folders trusted in its config home
+// first: trust_folders, or DefaultTrustFolders.
+func (f *Formation) Trusts() bool {
+	if f.TrustFolders == nil {
+		return DefaultTrustFolders
+	}
+	return *f.TrustFolders
+}
+
+// RunsWarnLimit is the lines an hour of the ledger that doctor warns above.
 func (f *Formation) RunsWarnLimit() int {
 	if f.RunsWarnPerHour > 0 {
 		return f.RunsWarnPerHour
@@ -1157,6 +1189,18 @@ type RepoSettings struct {
 	// and which skein only reads; or workspace.HooksNone. Unset, skein arms hooks or .githooks
 	// where origin's default branch holds one.
 	Hooks string `toml:"hooks"`
+	// Rearm is whether each round, a start's or not, reads whether the
+	// repo's main clone is still armed from origin's default branch and
+	// arms it again where it is not: a bump of the pinned hatch on that
+	// branch reads unarmed to every push until then. Unset is true; false
+	// arms the clone only ahead of a start, as before.
+	Rearm *bool `toml:"rearm"`
+}
+
+// RepoRearms is repo's rearm setting: true unless set false.
+func (f *Formation) RepoRearms(repo string) bool {
+	r := f.Repos[repo].Rearm
+	return r == nil || *r
 }
 
 // RepoHooks is repo's hooks setting: a folder, a tool, workspace.HooksNone,
@@ -1194,6 +1238,9 @@ func (f *Formation) checkRepos() []error {
 			errs = append(errs, f.errAt(line, "[repos.%q]: %q is not owner/name", repo, repo))
 		}
 		h := f.Repos[repo].Hooks
+		if r := f.Repos[repo].Rearm; r != nil && *r && (h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h)) {
+			errs = append(errs, f.errAt(line, "[repos.%q] rearm = true arms nothing: hooks %q is not a folder skein arms", repo, h))
+		}
 		if h == "" || h == workspace.HooksNone || slices.Contains(workspace.HookTools(), h) {
 			continue
 		}
@@ -1443,4 +1490,17 @@ func (f *Formation) under(a Agent, lead string) bool {
 		a = p
 	}
 	return false
+}
+
+// ownKeys is the keys of the TOML file at path, none where it can't be read.
+func ownKeys(path string) map[string]any {
+	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	if err != nil {
+		return nil
+	}
+	m := map[string]any{}
+	if toml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
 }
