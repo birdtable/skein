@@ -287,10 +287,40 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// PruneEvery is how often the Engine prunes every project's agents'
+	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	PruneEvery string `toml:"prune_every"`
+	// PruneFloorEvery is how often it prunes again while the disk is below
+	// available, where a start or a job waits; unset is
+	// DefaultPruneFloorEvery.
+	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
 // DefaultScratchDays is [disk] scratch_days unset (#3475).
 const DefaultScratchDays = 7
+
+// DefaultPruneEvery and DefaultPruneFloorEvery are [disk] prune_every and
+// prune_floor_every unset.
+const (
+	DefaultPruneEvery      = 24 * time.Hour
+	DefaultPruneFloorEvery = time.Hour
+)
+
+// PruneTimes are [disk] prune_every and prune_floor_every, each its default
+// where unset or not a time (check says which).
+func (c Config) PruneTimes() (every, onFloor time.Duration) {
+	every, onFloor = DefaultPruneEvery, DefaultPruneFloorEvery
+	if c.Disk == nil {
+		return every, onFloor
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneEvery); err == nil && d > 0 {
+		every = d
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneFloorEvery); err == nil && d > 0 {
+		onFloor = d
+	}
+	return every, onFloor
+}
 
 // ScratchAfter is how long scratch is kept untouched: [disk] scratch_days,
 // or DefaultScratchDays.
@@ -313,6 +343,11 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
+		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
+			errs = append(errs, fmt.Errorf("disk.%s %q is not a time like 24h", k, v))
+		}
 	}
 	return errs
 }
