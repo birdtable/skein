@@ -64,8 +64,8 @@ github.com/birdtable/go-shell v0.2.1 h1:8U9RZfXzzicRKpO6r8ewb661rsoGBVC2gOnvu0/1
 github.com/birdtable/go-shell v0.2.1/go.mod h1:W0uEVIDiP5m7YKTDssKvjL7DAlASNWAS//cDzzYTOyE=
 github.com/birdtable/go-socket v0.9.1 h1:SnSt733cv0WFGpDPudoTmdZvojqM05EHdURGsMjNIbo=
 github.com/birdtable/go-socket v0.9.1/go.mod h1:JbHVbtmUFDA3itE0I5N7Sb7YwU6uf9KgVDB0O45NKCA=
-github.com/birdtable/go-sql v0.1.0 h1:rryhJKPCbKN9PJbn2aLl9eTQ0FjYuxxVMP8P0bmJpRk=
-github.com/birdtable/go-sql v0.1.0/go.mod h1:UIOUWp2MKglX5IWmFLSVrqK4MXZFcV0is8zzMbF0c+Q=
+github.com/birdtable/go-sql v0.2.0 h1:tBS47qpHuTIom2CM9edjxJt/8VAVqwSDRJzPh6YqmxQ=
+github.com/birdtable/go-sql v0.2.0/go.mod h1:UIOUWp2MKglX5IWmFLSVrqK4MXZFcV0is8zzMbF0c+Q=
 github.com/birdtable/go-testkit v0.14.0 h1:CTZJDvMmHoBjTyODCDuqvAWbxftMY3lu1vzz1oSXQho=
 github.com/birdtable/go-testkit v0.14.0/go.mod h1:fF778mrvjHJJEvmJH3r5vK3pfI7ceu2kVTO4a2g3kAM=
 github.com/bored-engineer/go-launchd v0.0.0-20241220214420-b514778f4f80 h1:O7c0CDkfGaIa7eNktOIBoPpuaq0zazOqB3iTghXIySw=

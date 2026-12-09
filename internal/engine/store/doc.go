@@ -10,4 +10,9 @@
 // Open turns both off and locks the configuration, so nothing is downloaded
 // when skein runs; JSON and Parquet are built into the driver's libraries
 // and work with both off (the package's test holds it).
+//
+// A fleet's database and the machine's step forward as they are opened, one
+// go-sql migrate step a version of the record (steps.go): step 1 is the
+// record as v0.4.0 made it, and a database a newer skein wrote, its version
+// past the last step, is refused with ErrNewer, naming both versions.
 package store

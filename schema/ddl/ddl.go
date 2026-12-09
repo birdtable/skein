@@ -125,8 +125,11 @@ func RenderJSON(d Dialect, sql string) (string, error) { return goddl.RenderJSON
 type Reference = goddl.Reference
 
 // References are the keys of tables as queries, which a store that holds no
-// key, DuckDB, runs to check its rows.
-func References(tables []record.Table) []Reference { return goddl.References(Tables(tables)) }
+// key, DuckDB, runs to check its rows. Tables Render refuses, it refuses with
+// the same error.
+func References(tables []record.Table) ([]Reference, error) {
+	return goddl.References(Tables(tables))
+}
 
 // GoldenDir is where the golden files lie, from the repository's root: what
 // task schema-ddl writes and TestGolden reads.
