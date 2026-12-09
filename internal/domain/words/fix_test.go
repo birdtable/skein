@@ -13,7 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #2486 (G-603): every exported builder of a Finding in this package gives
+// Every exported builder of a Finding in this package gives
 // one with a Fix. The builders are found in the source, so a new one fails
 // here by name until a call of it is listed.
 //

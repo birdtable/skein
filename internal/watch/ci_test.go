@@ -76,7 +76,7 @@ func (*standinForge) Checks(context.Context, string, string) ([]spec.Check, erro
 
 // A CI run that ends on a fleet pull request's head is told once to the
 // agent that pushed it and once to its lead, each note carrying the run's
-// id, its commit and each job's conclusion (#4209). A run on a commit the
+// id, its commit and each job's conclusion. A run on a commit the
 // pull request no longer has at its head, a run still going and a pull
 // request no roster agent pushed are told to no one; a second round tells
 // nothing again, nor does one after a round whose forge could not be read,
@@ -195,7 +195,7 @@ func TestARunOlderThanTheWindowIsNotTold(t *testing.T) {
 
 // A pull request whose branch is named from no agent's is the one pushed by
 // the agent of its repo whose folder has that branch out, each folder read
-// once a round; two agents with it out, or none, tell no one (#4209).
+// once a round; two agents with it out, or none, tell no one.
 //
 // What it costs when this fails: a fleet whose agents name their branches
 // for their tickets is never told a run ended, or one agent is woken for
@@ -245,7 +245,7 @@ func (g statusGit) Status(_ context.Context, dir string) (spec.Worktree, error) 
 }
 
 // An agent's folder has out the branch git's status names; a detached head,
-// a folder git cannot read and no git at all have none (#4209).
+// a folder git cannot read and no git at all have none.
 //
 // What it costs when this fails: a reviewer's detached checkout of a pull
 // request's head counts as having its branch out, and the run's end is told
@@ -271,7 +271,7 @@ func TestAFoldersBranchIsWhatGitsStatusNames(t *testing.T) {
 // of its branch's name and of whose folder has the branch out: an agent that
 // moved its folder off the branch after pushing is still told. A trailer
 // naming no roster agent falls through to the branch's name, then to the
-// folders (#4209).
+// folders.
 //
 // What it costs when this fails: a builder that started its next ticket
 // before its run ended is never told, and only its lead hears of it.

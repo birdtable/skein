@@ -111,7 +111,7 @@ func (d Deps) recordStart(ev spec.Event, data map[string]any) error {
 
 // shimPath is the folder the forge program's shim is in for the session's
 // agent, made where it is missing, which the start puts first on the
-// session's PATH so each call of the forge is counted (#3586); none for a
+// session's PATH so each call of the forge is counted; none for a
 // session of no agent, or where the shim cannot be made, whose calls then
 // run uncounted.
 func (d Deps) shimPath() []string {
@@ -143,10 +143,10 @@ func (d Deps) watched() []string {
 // that names no agent or session) binds nothing. Kept are: a binding a later
 // start of another session made, as a start sent late after the Engine was
 // down (R5: the binding there is newer, so it stays), and one adopt made
-// while its process may still run in another process than e's (B-461). A
+// while its process may still run in another process than e's. A
 // resume keeps old's run, as after a park; a session that starts again keeps
 // counting its steps, none of them open; and a session adopt --closed bound
-// goes on resuming by its transcript's path (B-494). A binding that can't be
+// goes on resuming by its transcript's path. A binding that can't be
 // read is no reason to keep one: the start binds.
 func BindAtStart(e spec.SpoolEvent, old spec.Binding, err error, alive spec.Liveness) (b spec.Binding, put bool, note string) {
 	if e.Kind != event.SessionStart || e.InstanceOf != "" || e.Project == "" || e.Agent == "" || e.Session == "" {

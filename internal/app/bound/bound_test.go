@@ -13,7 +13,7 @@ import (
 
 // Every field of the binding comes back through bound as it went in: the
 // run, the step and whether a turn is under way, which the hook stamps,
-// with the rest. bound is the one way a surface reads the file (#1103).
+// with the rest. bound is the one way a surface reads the file.
 //
 // What it costs when this fails: a field the hook writes reads back empty,
 // and a stop or the view says the agent has no run, or is idle mid turn.
@@ -76,7 +76,7 @@ func TestABindingWhereNoEngineRanIsNone(t *testing.T) {
 	}
 }
 
-// G-624: a binding says which home and account its session runs on and
+// A binding says which home and account its session runs on and
 // whether a command chose it, and a completed stop's ClearAccountBy hands
 // the choice back to the roster, keeping the rest. An agent with no binding
 // is nothing to clear, and a binding the roster chose is left as it is.

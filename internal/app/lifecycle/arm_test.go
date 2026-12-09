@@ -69,7 +69,7 @@ func clones(rows ...[4]string) func(func(agent, repo, main, hooks string) bool) 
 	}
 }
 
-// #3482: a start in a repo whose clone is not armed is preceded by an arm
+// A start in a repo whose clone is not armed is preceded by an arm
 // from origin's default branch, the roster's folder or the first of hooks/
 // and .githooks/ the branch holds; a clone not there yet is armed once it
 // is, its folder read then; a tool or none arms nothing; a missing hatch is
@@ -121,7 +121,7 @@ func TestAStartArmsItsClonesHooksFromTheDefaultBranch(t *testing.T) {
 	}
 }
 
-// #3482: doctor and check read each clone through hatch hook armed and name
+// Doctor and check read each clone through hatch hook armed and name
 // its agents when its pushes run none of its repo's hooks; a tool's setting
 // is said when none of its hooks is where git runs them; status reads only
 // git's config. A missing hatch is one line, not one per repo.
@@ -166,7 +166,7 @@ func TestAnUnarmedCloneIsRedNamingItsAgents(t *testing.T) {
 	}
 }
 
-// #4694: a clone armed from an older pin of hatch reads not armed to hatch
+// A clone armed from an older pin of hatch reads not armed to hatch
 // hook armed, which compares the clone's hatch.pin with tools/hatch.mod on
 // origin's default branch, so the start arms it again; a clone whose pin
 // matches reads armed, and nothing runs.

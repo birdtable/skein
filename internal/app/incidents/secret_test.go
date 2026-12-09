@@ -65,7 +65,7 @@ func textOf(raw json.RawMessage) string {
 	return b.String()
 }
 
-// #2039: a transcript whose tool result holds a made-up key yields one
+// A transcript whose tool result holds a made-up key yields one
 // secret_leak candidate, with the tool use, the rule and a digest, and no
 // byte of the key in the row or the event written from it.
 //

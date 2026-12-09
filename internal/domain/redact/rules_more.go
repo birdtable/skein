@@ -19,7 +19,7 @@ func Shipped() []shape.Rule { return slices.Concat(shape.Common(), kredact.Own()
 func New() (shape.Rules, error) { return shape.New(Shipped()...) }
 
 // More is the shapes a tool's output can hold past the ones a fleet met
-// first (#2666), each one row under gitleaks' id and pattern where gitleaks
+// first, each one row under gitleaks' id and pattern where gitleaks
 // has one, so its fixture's ratchet compares the two; it lives here, not
 // beside Own, since the kernel holds 200 lines. Each takes the whole
 // token where gitleaks stops at its length, so no tail of one is left.

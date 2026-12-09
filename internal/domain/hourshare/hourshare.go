@@ -1,5 +1,5 @@
-// Package hourshare is the rule on an agent's calls of the forge's program
-// (#3586): every fleet on a machine shares one quota an hour, so a call
+// Package hourshare is the rule on an agent's calls of the forge's program:
+// every fleet on a machine shares one quota an hour, so a call
 // that asks again and again until something changes is refused outright,
 // and so is any call past the agent's share of the hour. It reads nothing:
 // the caller hands it what the call asks and how many the agent has made.

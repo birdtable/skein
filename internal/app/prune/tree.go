@@ -4,7 +4,7 @@ package prune
 // long its scratch is kept, and where an orphan worked, for the liveness
 // the caller reads. The folder is the project's registered roster's (D19):
 // a plan from any other roster with that project's name keeps all of it
-// (G-526, #2505).
+//.
 
 import (
 	"context"
@@ -27,7 +27,7 @@ type Deps struct {
 	// Registry is the projects on the machine, which say whose folder it is.
 	Registry Registry
 	// Dirs is skein's folders: the agents' folders in its state, and the
-	// project's home under its data folder (#3455).
+	// project's home under its data folder.
 	Dirs paths.Dirs
 	// After is how long scratch is kept untouched: [disk] scratch_days.
 	After time.Duration

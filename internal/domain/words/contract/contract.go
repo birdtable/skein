@@ -29,7 +29,7 @@ type Finding struct {
 }
 
 // ID is the finding's name, what and of what, which its Line begins with:
-// a plan's blocked start points to the finding by it (#2489).
+// a plan's blocked start points to the finding by it.
 func (f Finding) ID() string { return f.Check + ": " + f.Of }
 
 // Line is the finding's one text: what, of what, what is missing, and

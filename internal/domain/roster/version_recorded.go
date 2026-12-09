@@ -3,7 +3,7 @@ package roster
 // A runtime that holds no hooks gets a configuration version whose hooks
 // part is none (ruling 10): the roster's hooks are what skein would set, and
 // on such a runtime none of them runs, so the record never implies a guard
-// that did not exist (#2334).
+// that did not exist.
 
 import (
 	"slices"

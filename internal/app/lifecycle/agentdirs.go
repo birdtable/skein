@@ -8,7 +8,7 @@ import (
 
 // AgentFolders makes project's agent's scratch folder and its own TMPDIR
 // beside it, in d's state folder, with the mkdir it is handed, and says
-// where they are. A throwaway's folder (#3584), dir where instance is true,
+// where they are. A throwaway's folder, dir where instance is true,
 // is made with them: skein made it, so it is skein's to make.
 func AgentFolders(d paths.Dirs, project, agent string, mkdir func(string, os.FileMode) error, dir string, instance bool) (scratch, tmp string, err error) {
 	if scratch, err = d.Scratch(project, agent); err != nil {

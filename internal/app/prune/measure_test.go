@@ -9,7 +9,7 @@ import (
 )
 
 // What it costs when this fails: the disk fills and nothing says which
-// agent holds it (#3481).
+// agent holds it.
 func TestMeasureSizesScratchAndTmpByAgentBiggestFirst(t *testing.T) {
 	t.Parallel()
 	agents := filepath.Join(t.TempDir(), "agents")
@@ -45,7 +45,7 @@ func TestMeasureSizesScratchAndTmpByAgentBiggestFirst(t *testing.T) {
 }
 
 // What it costs when this fails: a live roster agent's TMPDIR grows for
-// ever (#3481).
+// ever.
 func TestPlanTakesARosterAgentsOldTmp(t *testing.T) {
 	t.Parallel()
 	agents := filepath.Join(t.TempDir(), "agents")

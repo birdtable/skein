@@ -19,7 +19,7 @@ type HeldTicket struct{ Open, Unread string }
 
 // ticketsAtOnce is how many tickets are asked of the forge at once: each is
 // a call to the forge, about a second on a loaded Mac, and a fleet's idle agents
-// asked in turn took 9 s of every send and park (#3862).
+// asked in turn took 9 s of every send and park.
 const ticketsAtOnce = 8
 
 // HeldTickets reads the tickets of agents from lines, the ledger as read, or

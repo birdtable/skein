@@ -28,7 +28,7 @@ func (w *dirWriter) Write(name string, b []byte, perm fs.FileMode) error {
 	return os.Chmod(p, perm)
 }
 
-// #1865: setup writes the hook binary and its digest once, a
+// Setup writes the hook binary and its digest once, a
 // rerun with the same binary writes nothing, and a changed binary updates
 // both. The digest is the sha256 of the installed copy's bytes.
 //

@@ -1,11 +1,11 @@
 package lifecycle
 
-// A start keeps its configuration version (#4413): schema 2, the 16-hex id
+// A start keeps its configuration version: schema 2, the 16-hex id
 // over the version's parts, a row beside the 12-hex config config.Record
 // keeps. The 12-hex record, `started` and SKEIN_CONFIG stay
 // as they were (R1: what is applied is what was shown), so nothing reads as
-// drifted; moving SKEIN_CONFIG to the id is #1783's. A runtime whose
-// Caps hold no hooks keeps the hooks part none (ruling 10, #2334), so the
+// drifted; SKEIN_CONFIG does not move to the id here. A runtime whose
+// Caps hold no hooks keeps the hooks part none (ruling 10), so the
 // record never implies a guard that did not run.
 
 import (
@@ -51,7 +51,7 @@ type Recorder struct {
 	wrap     func(spec.Runtime) spec.Runtime
 	probed   map[string]probe
 	// inputs builds a start's version inputs: VersionInputs, which a test
-	// swaps to hand the recorder hooks before #1861 gives them a source.
+	// swaps to hand the recorder hooks before the hooks part has a source.
 	inputs func(config.Effective, roster.Runtime) (roster.Inputs, error)
 	// git and roster read the roster's commit (WithRoster), and commit is
 	// it once read, "" before.
@@ -151,7 +151,7 @@ func notConfig() []string { return []string{"instructions", "hash", "sources", "
 // config part, each instruction file by level, path and digest (an unread
 // file's digest "", never an empty file's, R5), the model, and rt. Hooks,
 // rules, the template, skein's version and the machine's profile stay
-// empty until their sources exist (#1861, #1758).
+// empty until their sources exist.
 func VersionInputs(e config.Effective, rt roster.Runtime) (roster.Inputs, error) {
 	b, err := json.Marshal(e)
 	if err != nil {

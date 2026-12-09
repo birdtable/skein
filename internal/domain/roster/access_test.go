@@ -9,7 +9,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #2414, G-609: each of the six accesses a launcher needs
+// Each of the six accesses a launcher needs
 // gives one finding, words' own line with a fix after it, and the line a
 // blocked start is refused with is that finding's text. A usable access, and
 // a check that is not one of the six, give none.

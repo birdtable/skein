@@ -22,7 +22,7 @@ func (l logs) Log(context.Context) (spec.EngineLog, error) {
 // An Engine that answers is what is read; one that is down leaves its file,
 // with nothing to say; one that can't be asked leaves its file and says why.
 // A panic file that holds anything is named after the lines, whichever
-// read them, and one that can't be read says so (#4699).
+// read them, and one that can't be read says so.
 //
 // What it costs when this fails: the log can't be read just when the Engine
 // is the thing that is broken, or a crash's trace sits where nobody looks.

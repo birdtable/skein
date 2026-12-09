@@ -1,10 +1,10 @@
-// Package teamhooks runs a roster's team hooks on an event (9.2, G-070):
+// Package teamhooks runs a roster's team hooks on an event (9.2):
 // each [[hook]] whose on is the event and whose scope takes the agent runs
-// through its guard (#1840), in the file's order, until one denies. Each run
+// through its guard, in the file's order, until one denies. Each run
 // is one spool line carrying the hook's name and verdict, with the edge's own
 // cost beside it: the bytes the hook puts before the agent and the wall time
 // of its run. ToolBefore calls it in the team-hooks slot, after the built-in
-// guards, once #1821 lands; other events call it as they are.
+// guards; other events call it as they are.
 package teamhooks
 
 import (

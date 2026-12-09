@@ -1,6 +1,6 @@
 package doctor
 
-// Which roster owns each folder skein made (G-526, #2504): the section of
+// Which roster owns each folder skein made: the section of
 // doctor that answers it before a cleanup, from the folders app/prune reads
 // and hands in. There is no dirs command: this section is the one place a
 // person looks.

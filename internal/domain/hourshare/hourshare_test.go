@@ -10,7 +10,7 @@ import (
 // TestAWatchAndACallPastTheShareAreRefused: a watch is refused whatever
 // the count, a call at or past the share is refused, one under it or with
 // no bound goes ahead, and an unread count (below 0) refuses only a watch
-// (#3586 Asks 3 and 4, R9).
+// (R9).
 //
 // What it costs when this fails: one agent's loop drains the quota every
 // fleet shares, or the shim refuses an agent's normal work.

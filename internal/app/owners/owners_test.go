@@ -61,7 +61,7 @@ func machineOf(t *testing.T) (paths.Dirs, map[string]string, *formation.Formatio
 	return d, files, f
 }
 
-// #3607: an agent of any registered project reads with its lead, as
+// An agent of any registered project reads with its lead, as
 // project/lead or the operator, and the roster its name resolves in; what
 // can't be read says why, never a lead (R5).
 //
@@ -97,7 +97,7 @@ func TestAnAgentOfAnyProjectReadsWithItsLeadAndRoster(t *testing.T) {
 	}
 }
 
-// #3607: skein send refuses another project's agent, by project/agent or
+// Skein send refuses another project's agent, by project/agent or
 // by a bare name another project declares, naming that agent's lead and
 // the lead to ask instead: the caller's own, or the agent's for a person.
 // A name no project declares, or one of its own project, is the roster's
@@ -134,7 +134,7 @@ func TestASendToAnotherProjectNamesItsLeadAndYours(t *testing.T) {
 	}
 }
 
-// #3607: skein job's line for each holder and waiter starts with its lead
+// Skein job's line for each holder and waiter starts with its lead
 // and roster, or why they are unread, and a person's shell, which no roster
 // holds, has none; --json holds the same under "owners", by project/agent,
 // and a listing with no agent in it gains no key.

@@ -41,7 +41,7 @@ func briefIn() *brief.Input {
 // can't be read prints unread on both sides, never 0, and the total says the
 // start context is more than it counts. [brief] max_chars shortens the brief,
 // naming what it cut, and skills_enabled cuts the home's skills; a key whose
-// part is already cut to nothing is not named again (#2649, #136).
+// part is already cut to nothing is not named again (#136).
 //
 // What it costs when this fails: an unread part reads as nothing, so the
 // start context looks smaller than it is; the cuts' effect cannot be read;

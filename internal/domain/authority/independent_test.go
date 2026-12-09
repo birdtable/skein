@@ -2,7 +2,7 @@ package authority
 
 import "testing"
 
-// #1883 (ruling 46): a level that asks for an independent
+// Ruling 46: a level that asks for an independent
 // check is not satisfied by a check from the agent that built the item,
 // even one it makes in another role; another agent's check satisfies it,
 // whatever that agent's role. A party with no agent, or one the roster could

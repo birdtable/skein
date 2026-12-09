@@ -33,7 +33,7 @@ func TestEachGuardRefusesWithItsReason(t *testing.T) {
 	paused := func(context.Context) (PhaseReading, error) {
 		return PhaseReading{Name: "paused", Decision: "AC-12", Known: true, Roles: []string{"lead"}}, nil
 	}
-	// cachedFor is paused, read from skein's cache, which the remote said age ago (#3473)
+	// cachedFor is paused, read from skein's cache, which the remote said age ago
 	cachedFor := func(age time.Duration) func(context.Context) (PhaseReading, error) {
 		return func(context.Context) (PhaseReading, error) {
 			return PhaseReading{Name: "paused", Decision: "AC-12", Known: true, Roles: []string{"lead"}, Cached: true, Age: age}, nil

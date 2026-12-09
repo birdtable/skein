@@ -104,7 +104,7 @@ func startBindsRecordsAndBriefs(t *testing.T) {
 	}
 }
 
-// B-461: a session adopted as the hub keeps its binding while its
+// A session adopted as the hub keeps its binding while its
 // process runs; once it has ended, a start through skein takes it over.
 func startKeepsAnAdoptedBinding(t *testing.T) {
 	t.Parallel()
@@ -143,7 +143,7 @@ func startKeepsAnAdoptedBinding(t *testing.T) {
 	}
 }
 
-// B-494: a session adopt --closed bound resumes by its transcript's
+// A session adopt --closed bound resumes by its transcript's
 // path on every start, and takes its own once the id changes.
 func startKeepsAClosedAdoptionsPath(t *testing.T) {
 	t.Parallel()
@@ -163,7 +163,7 @@ func startKeepsAClosedAdoptionsPath(t *testing.T) {
 	}
 }
 
-// G-624: the binding says which home and account the session runs on
+// The binding says which home and account the session runs on
 // and whether a command chose it, and a /clear writes the same again.
 func startBindsTheAccount(t *testing.T) {
 	t.Parallel()
@@ -181,7 +181,7 @@ func startBindsTheAccount(t *testing.T) {
 
 // A project skein cannot read is briefed that its roster is unread and why,
 // never on its contents, and its inbox is still watched: the path needs no
-// config (#290, B-561).
+// config (#290).
 //
 // What it costs when this fails: a session whose roster is broken never
 // wakes for a note, the one channel left to tell it so.
@@ -204,7 +204,7 @@ func TestAnUnreadableProjectStillWatchesTheInbox(t *testing.T) {
 // forge program's shim put in the agent's shims folder and hands that
 // folder back as the session's Path; a start whose shim cannot be made, or
 // of a build that wires none, hands back no Path and starts all the same
-// (#3586, R9).
+// (R9).
 //
 // What it costs when this fails: no agent's call of the forge is counted,
 // or a shim that cannot be made stops the session's start.

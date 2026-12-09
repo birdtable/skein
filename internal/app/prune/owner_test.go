@@ -19,7 +19,7 @@ import (
 // remove from another roster of that project's name deletes nothing of it,
 // naming the roster that owns it, while the registered roster's own remove
 // takes the same folder; a registry that can't be read keeps it too (R5),
-// and so does a plan handed no roster (G-526, #2505).
+// and so does a plan handed no roster.
 //
 // What it costs when this fails: a copy of a roster, checked out elsewhere
 // with the same project name, removes an agent and deletes the folder of

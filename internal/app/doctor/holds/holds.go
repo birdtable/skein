@@ -1,5 +1,5 @@
 // Package holds is doctor's reading of the guards an agent's runtime cannot
-// hold (#2325): the roster's rule, CannotHold, in the shape app/doctor
+// hold: the roster's rule, CannotHold, in the shape app/doctor
 // takes. It sits between doctor and the roster's rule, which doctor's own
 // package does not import, so neither imports the other, and the surface
 // calls no roster.

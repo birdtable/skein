@@ -1,7 +1,7 @@
 // Package hostfacts reads, for doctor, what the WSL findings are made of: the
 // state folder, each roster agent's clone, and /etc/wsl.conf. It sits between
 // app/doctor, which reads nothing, and the roster and the files, so the
-// surface calls neither (#2736).
+// surface calls neither.
 package hostfacts
 
 import (
@@ -76,7 +76,7 @@ func Findings(t *config.Tree, d paths.Dirs, m Machine) (warnings, unread []strin
 // SSHInto adds to hosts the checks of the host machine.toml's ssh launcher reaches (chosen is
 // the machine's Launcher.SSH), asked
 // through probe for each program in needs, and to unread what could not be asked, in the words
-// of the check (R9). Nothing where machine.toml chose no ssh launcher (#4424).
+// of the check (R9). Nothing where machine.toml chose no ssh launcher.
 func SSHInto(ctx context.Context, chosen func() (string, bool), probe doctor.SSHProbe, needs []string, hosts *[]doctor.SSHHost, unread *[]string) {
 	host, ok := chosen()
 	if !ok {
