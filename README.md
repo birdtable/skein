@@ -33,6 +33,8 @@ mv ./skein ./skein-engine ~/.local/bin/
 skein version
 ```
 
+Upgrading from v0.3? Read [what changed](CHANGELOG.md) for v0.4.0 before the first start.
+
 On Linux the same page has a `.deb` and an `.rpm`, which put both programs in `/usr/bin`. On
 a Mac, `skein-engine` needs macOS 15 or later. The binaries are not signed.
 
@@ -53,11 +55,13 @@ git and gh. Install and sign in to those yourself.
 
 ## Quick start
 
-Write a `skein.toml` in a git repository of its own, or let `skein init` write a starter:
+Write a `skein.toml` in a git repository of its own, or let `skein init` write a starter. Replace
+`acme` with your project's name and `acme/hq` and `acme/shop` with your repos. [The roster
+page](docs/roster.md) says what each key is.
 
 ```toml
 project  = "acme"
-skein    = "0.1"
+skein    = "0.4.0"
 launcher = "tmux"
 cap      = 2
 
@@ -78,7 +82,7 @@ $ skein setup --apply            # skein's Claude Code plugin, and the project r
   done       the machine is ready: skein up --apply starts the roster
 
 $ skein up
-  would start      the Engine  it does not answer on its socket, as skein engine start does
+  would start      the Engine  it does not answer on its socket, as `skein engine start --apply` does
 plan acme: 0 to start, 2 queued, 0 left as they are
   queued       hub                 its start is checked once the Engine answers, which --apply starts first
   queued       builder-2           its start is checked once the Engine answers, which --apply starts first
@@ -128,6 +132,7 @@ what an agent gets and the file and line each value came from.
 - [How skein works](docs/how-it-works.md): the files, the checks on a start, status,
   stand-downs and the Engine.
 - [Commands](docs/commands.md): every command, and how a command finds its roster.
+- [The roster](docs/roster.md): every key in `skein.toml`, each with an example `skein check` passes.
 - [Configuration](docs/configuration.md): each file's keys, permissions, notices, the record
   and the machine's limits.
 - [The view](docs/view.md): what `skein view` shows, with pictures.
