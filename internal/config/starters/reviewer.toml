@@ -5,4 +5,3 @@ effort   = "high"
 context  = 200_000
 mcp      = []
 max      = 2
-ttl      = "45m"

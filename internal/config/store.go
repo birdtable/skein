@@ -177,18 +177,7 @@ func Diff(old, now Effective) []Change {
 	return out
 }
 
-// Unacted are the keys that are resolved, hashed and shown, and that nothing
-// acts on, each with its register id: a change to one takes nothing.
-// None now: resume_max is read by the start's resume-or-fresh rule.
-var Unacted = map[string]string{keyWakeWindow: "G-534"}
-
-// NothingYet is what a change to an Unacted key takes.
-func NothingYet(field string) string { return "nothing: not acted on (" + Unacted[field] + ")" }
-
 func applies(field string) string {
-	if _, ok := Unacted[field]; ok {
-		return NothingYet(field)
-	}
 	switch field {
 	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
 		return NextRound
@@ -273,7 +262,6 @@ func Fields(e Effective) []Field {
 		{keyIdleNotice, e.IdleNoticeAfter},
 		{keyContextWarn, num(e.WarnShare())},
 		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
-		{keyWakeWindow, e.WakeWindow},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},
 		{keyChrome, triText(e.Chrome)},
@@ -281,8 +269,9 @@ func Fields(e Effective) []Field {
 		{keyStart, e.Start},
 		{keyInbound, e.Inbound},
 		{keyMessageMax, num(e.MessageMax)},
+		{keyMessageWindow, e.MessageWindow},
+		{keyMessageCeiling, num(e.MessageCeiling)},
 		{keyMax, num(e.Limits.KindMax)},
-		{keyTTL, e.Limits.TTL},
 		{keyWorktree, boolText(e.Limits.Worktree)},
 		{"cap", num(e.Limits.Cap)},
 		{"instructions", list(ins)},

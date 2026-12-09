@@ -177,11 +177,8 @@ func TestAMovedPhasesTableIsRefused(t *testing.T) {
 			t.Errorf("%s: a roster was read", name)
 		}
 	}
-	f, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if r := f.Phases["build"]; !Allows(r.Roles, "lead") || r.Rollout == nil || *r.Rollout {
-		t.Errorf("[states.build] with its rollout in [phases.build]: %+v", r)
+	_, err := Parse("skein.toml", []byte(head+"[states.build]\nroles = [\"lead\"]\n\n[phases.build]\nrollout = false\n"+roster))
+	if err == nil || !strings.Contains(err.Error(), "skein.toml:12: phases.<name>.rollout was removed in v0.4.0") {
+		t.Errorf("[states.build] with a rollout in [phases.build]: %v, want it refused as removed", err)
 	}
 }

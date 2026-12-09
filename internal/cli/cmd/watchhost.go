@@ -1,13 +1,13 @@
 package cmd
 
-// The watch's host in a person's words: launchd on macOS, systemd's
+// The Engine's host in a person's words: launchd on macOS, systemd's
 // user manager on Linux, each through the one Service.
 
 import (
 	"os"
 )
 
-// systemdHere is whether the watch's host here is systemd's user manager (UseService).
+// systemdHere is whether the Engine's host here is systemd's user manager (UseService).
 var systemdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // watchUnitVar names the unit in the environment its systemd unit gives
@@ -21,7 +21,7 @@ func underService(project string) bool {
 	return project != "" && os.Getenv(engineFleetVar) == project //nolint:forbidigo // what the Engine told this process
 }
 
-// hostName is the watch's host, as a person reads it.
+// hostName is the Engine's host, as a person reads it.
 func hostName() string {
 	if systemdHere {
 		return "systemd"
@@ -29,7 +29,7 @@ func hostName() string {
 	return "launchd"
 }
 
-// watchUnitName is what --apply writes for the watch, as a person reads it.
+// watchUnitName is what --apply writes for the Engine, as a person reads it.
 func watchUnitName() string {
 	if systemdHere {
 		return "systemd user unit"
@@ -37,7 +37,7 @@ func watchUnitName() string {
 	return "launchd agent"
 }
 
-// unitWord is the host's word for the watch's unit file.
+// unitWord is the host's word for the Engine's unit file.
 func unitWord() string {
 	if systemdHere {
 		return "unit"

@@ -20,7 +20,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/root"
 )
 
-// recorder records every wrapped adapter's calls. wire_spool.go gives it
+// recorder records every wrapped adapter's calls. wire_event.go gives it
 // the machine's database, only on a run that may change something.
 var recorder = &edges.Recorder{}
 

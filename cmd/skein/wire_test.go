@@ -14,7 +14,7 @@ import (
 
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/tickets"
 )
@@ -127,9 +127,9 @@ func TestEveryAdapterIsWrapped(t *testing.T) {
 		t.Parallel()
 		wantWrapped(t, "git's write", cmd.GitWrite)
 	})
-	t.Run("the watch's host", func(t *testing.T) {
+	t.Run("the Engine's host", func(t *testing.T) {
 		t.Parallel()
-		wantWrapped(t, "the watch's host", cmd.Service)
+		wantWrapped(t, "the Engine's host", cmd.Service)
 	})
 	t.Run("superset's terminal titles", func(t *testing.T) {
 		t.Parallel()
@@ -299,7 +299,7 @@ func TestOnlyAnAppliedRunOrTheHookRecords(t *testing.T) {
 		os.Args = append([]string{"skein"}, row.args...)
 		cmd.Console().SetDryRun(row.dry)
 		wrote := 0
-		if err := onApply(func(spool.Event) error { wrote++; return nil })(spool.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
+		if err := onApply(func(event.Event) error { wrote++; return nil })(event.Event{Kind: "skein.edge.forge.ticket_state"}); err != nil {
 			t.Fatal(err)
 		}
 		if got := wrote == 1; got != row.writes {

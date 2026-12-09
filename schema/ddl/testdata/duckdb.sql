@@ -165,7 +165,6 @@ CREATE TABLE IF NOT EXISTS config_versions (
   first_seen_at TIMESTAMPTZ NOT NULL,
   last_seen_at TIMESTAMPTZ NOT NULL,
   stored_at VARCHAR,
-  legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS content (
@@ -189,6 +188,15 @@ CREATE TABLE IF NOT EXISTS cost_lines (
   price_version VARCHAR,
   cost_usd DECIMAL(18, 9),
   PRIMARY KEY (step_id, cause_kind, cause_ref)
+);
+CREATE TABLE IF NOT EXISTS database_sizes (
+  machine VARCHAR NOT NULL,
+  database VARCHAR NOT NULL,
+  day TIMESTAMPTZ NOT NULL,
+  measured_at TIMESTAMPTZ NOT NULL,
+  bytes BIGINT CHECK (bytes >= 0),
+  unread VARCHAR CHECK ((bytes IS NULL) <> (unread IS NULL)),
+  PRIMARY KEY (machine, database, day)
 );
 CREATE TABLE IF NOT EXISTS decisions (
   id VARCHAR NOT NULL,
@@ -643,7 +651,6 @@ CREATE TABLE IF NOT EXISTS runs (
   tenant VARCHAR,
   region VARCHAR,
   disputed BOOLEAN DEFAULT false NOT NULL,
-  legacy BOOLEAN DEFAULT false NOT NULL,
   PRIMARY KEY (id)
 );
 CREATE TABLE IF NOT EXISTS sends (

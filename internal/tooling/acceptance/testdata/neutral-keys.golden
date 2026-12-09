@@ -18,7 +18,7 @@ neutral     idleTimeout      idle_timeout             yes
 neutral     parkAfter        park_after               no
 neutral     resumeMax        resume_max               no
 neutral     account          account                  no
-neutral     limits           cap, max, ttl, worktree  yes
+neutral     limits           cap, max, worktree       yes
 neutral     instructions     card                     yes
 claude      permissionMode   permission_mode          yes, owed to [runtime.claude]
 claude      remoteControl    remote_control           yes, owed to [runtime.claude]
@@ -39,7 +39,6 @@ unplaced    accountResume    account_resume           no
 unplaced    accountDialog    account_dialog           no
 unplaced    priority         priority                 yes
 unplaced    idleNoticeAfter  idle_notice_after        no
-unplaced    wakeAfter        wake_window              no
 unplaced    startPrompt      start_prompt             no
 unplaced    env              env                      no
 unplaced    messageMax       message_max              no

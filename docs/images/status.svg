@@ -1,8 +1,8 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="777" height="340" viewBox="0 0 777 340" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein status --tree">
-<rect x="0.5" y="0.5" width="776" height="339" rx="10" fill="#ffffff" stroke="#edebe7"/>
-<path d="M0 10a10 10 0 0 1 10-10h757a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="887" height="403" viewBox="0 0 887 403" font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace" font-size="14" role="img" aria-label="skein status --tree">
+<rect x="0.5" y="0.5" width="886" height="402" rx="10" fill="#ffffff" stroke="#edebe7"/>
+<path d="M0 10a10 10 0 0 1 10-10h867a10 10 0 0 1 10 10v24H0z" fill="#edebe7"/>
 <circle cx="20" cy="17" r="6" fill="#ff5f57"/><circle cx="40" cy="17" r="6" fill="#febc2e"/><circle cx="60" cy="17" r="6" fill="#28c840"/>
-<text x="388" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein status --tree</text>
+<text x="443" y="22" fill="#6b7078" font-size="12" text-anchor="middle">skein status --tree</text>
 <text x="22.00" y="64" fill="#6b7078">$</text>
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
 <text x="89.44 97.87 106.30 114.73 123.16 131.59" y="64" fill="#1e1e1e">status</text>
@@ -75,32 +75,44 @@
 <text x="510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="232" fill="#6b7078">context</text>
 <text x="578.38 586.81 595.24 603.67 612.10 620.53" y="232" fill="#6b7078">unread</text>
 <text x="637.39 645.82" y="232" fill="#6b7078">of</text>
-<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="232" fill="#6b7078">400,000</text>
-<text x="47.29 55.72" y="253" fill="#1e1e1e">`-</text>
-<text x="72.58 81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02" y="253" fill="#1e1e1e">shop-lead</text>
-<text x="207.46 215.89 224.32 232.75" y="253" fill="#1e1e1e">lead</text>
-<text x="325.48 333.91 342.34 350.77" y="253" fill="#15803d">idle</text>
-<text x="510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="253" fill="#6b7078">context</text>
-<text x="578.38 586.81 595.24 603.67 612.10 620.53" y="253" fill="#6b7078">unread</text>
-<text x="637.39 645.82" y="253" fill="#6b7078">of</text>
-<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="253" fill="#6b7078">300,000</text>
-<text x="72.58 81.01" y="274" fill="#1e1e1e">`-</text>
-<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="274" fill="#1e1e1e">builder-2</text>
-<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="274" fill="#1e1e1e">builder</text>
-<text x="325.48 333.91 342.34" y="274" fill="#6b7078">not</text>
-<text x="359.20 367.63 376.06 384.49 392.92 401.35 409.78" y="274" fill="#6b7078">started</text>
+<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26 721.69" y="232" fill="#6b7078">400,000,</text>
+<text x="738.55 746.98 755.41 763.84 772.27" y="232" fill="#6b7078">model</text>
+<text x="789.13 797.56 805.99 814.42 822.85" y="232" fill="#6b7078">opus,</text>
+<text x="22.00 30.43 38.86 47.29 55.72 64.15" y="253" fill="#6b7078">effort</text>
+<text x="81.01 89.44 97.87 106.30" y="253" fill="#6b7078">high</text>
+<text x="47.29 55.72" y="274" fill="#1e1e1e">`-</text>
+<text x="72.58 81.01 89.44 97.87 106.30 114.73 123.16 131.59 140.02" y="274" fill="#1e1e1e">shop-lead</text>
+<text x="207.46 215.89 224.32 232.75" y="274" fill="#1e1e1e">lead</text>
+<text x="325.48 333.91 342.34 350.77" y="274" fill="#15803d">idle</text>
 <text x="510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="274" fill="#6b7078">context</text>
 <text x="578.38 586.81 595.24 603.67 612.10 620.53" y="274" fill="#6b7078">unread</text>
 <text x="637.39 645.82" y="274" fill="#6b7078">of</text>
-<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26" y="274" fill="#6b7078">200,000</text>
-<text x="22.00" y="316" fill="#6b7078">1</text>
-<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44" y="316" fill="#6b7078">session</text>
-<text x="106.30 114.73 123.16 131.59" y="316" fill="#6b7078">here</text>
-<text x="148.45 156.88 165.31 173.74" y="316" fill="#6b7078">that</text>
-<text x="190.60 199.03 207.46 215.89 224.32" y="316" fill="#6b7078">skein</text>
-<text x="241.18 249.61 258.04" y="316" fill="#6b7078">did</text>
-<text x="274.90 283.33 291.76" y="316" fill="#6b7078">not</text>
-<text x="308.62 317.05 325.48 333.91 342.34 350.77" y="316" fill="#6b7078">start,</text>
-<text x="367.63 376.06 384.49 392.92" y="316" fill="#6b7078">left</text>
-<text x="409.78 418.21 426.64 435.07 443.50" y="316" fill="#6b7078">alone</text>
+<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26 721.69" y="274" fill="#6b7078">300,000,</text>
+<text x="738.55 746.98 755.41 763.84 772.27" y="274" fill="#6b7078">model</text>
+<text x="789.13 797.56 805.99 814.42 822.85" y="274" fill="#6b7078">opus,</text>
+<text x="22.00 30.43 38.86 47.29 55.72 64.15" y="295" fill="#6b7078">effort</text>
+<text x="81.01 89.44 97.87 106.30 114.73 123.16" y="295" fill="#6b7078">medium</text>
+<text x="72.58 81.01" y="316" fill="#1e1e1e">`-</text>
+<text x="97.87 106.30 114.73 123.16 131.59 140.02 148.45 156.88 165.31" y="316" fill="#1e1e1e">builder-2</text>
+<text x="207.46 215.89 224.32 232.75 241.18 249.61 258.04" y="316" fill="#1e1e1e">builder</text>
+<text x="325.48 333.91 342.34" y="316" fill="#6b7078">not</text>
+<text x="359.20 367.63 376.06 384.49 392.92 401.35 409.78" y="316" fill="#6b7078">started</text>
+<text x="510.94 519.37 527.80 536.23 544.66 553.09 561.52" y="316" fill="#6b7078">context</text>
+<text x="578.38 586.81 595.24 603.67 612.10 620.53" y="316" fill="#6b7078">unread</text>
+<text x="637.39 645.82" y="316" fill="#6b7078">of</text>
+<text x="662.68 671.11 679.54 687.97 696.40 704.83 713.26 721.69" y="316" fill="#6b7078">200,000,</text>
+<text x="738.55 746.98 755.41 763.84 772.27" y="316" fill="#6b7078">model</text>
+<text x="22.00 30.43 38.86 47.29 55.72 64.15 72.58" y="337" fill="#6b7078">sonnet,</text>
+<text x="89.44 97.87 106.30 114.73 123.16 131.59" y="337" fill="#6b7078">effort</text>
+<text x="148.45 156.88 165.31 173.74 182.17 190.60" y="337" fill="#6b7078">medium</text>
+<text x="22.00" y="379" fill="#6b7078">1</text>
+<text x="38.86 47.29 55.72 64.15 72.58 81.01 89.44" y="379" fill="#6b7078">session</text>
+<text x="106.30 114.73 123.16 131.59" y="379" fill="#6b7078">here</text>
+<text x="148.45 156.88 165.31 173.74" y="379" fill="#6b7078">that</text>
+<text x="190.60 199.03 207.46 215.89 224.32" y="379" fill="#6b7078">skein</text>
+<text x="241.18 249.61 258.04" y="379" fill="#6b7078">did</text>
+<text x="274.90 283.33 291.76" y="379" fill="#6b7078">not</text>
+<text x="308.62 317.05 325.48 333.91 342.34 350.77" y="379" fill="#6b7078">start,</text>
+<text x="367.63 376.06 384.49 392.92" y="379" fill="#6b7078">left</text>
+<text x="409.78 418.21 426.64 435.07 443.50" y="379" fill="#6b7078">alone</text>
 </svg>

@@ -192,3 +192,18 @@ func TestTheFirstFolderWithAGitThatRunsIsGits(t *testing.T) {
 		t.Errorf("no git that runs, and nothing to ask: %q", got)
 	}
 }
+
+// TestDoctorNamesEachLogWhereItIs: the Engine's log sits in its own folder
+// and the crash log beside the fleet's watch.log, so a failed unit's line
+// that named one beside the other would send a person to the wrong folder.
+func TestDoctorNamesEachLogWhereItIs(t *testing.T) {
+	t.Parallel()
+	state := "state"
+	want := filepath.Join(state, "engine", "engine.log") + " and " + filepath.Join(state, "acme", "watch.crash.log") + " say why"
+	if got := LogsSay(state, "acme"); got != want {
+		t.Errorf("LogsSay = %q, want %q", got, want)
+	}
+	if got := LogsSay("", "acme"); !strings.Contains(got, "the Engine's log") || !strings.Contains(got, "watch.crash.log") {
+		t.Errorf("with no state folder, LogsSay = %q: it names neither log", got)
+	}
+}

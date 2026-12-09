@@ -18,7 +18,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/engineclient"
 	"github.com/birdtable/skein/internal/engine/host/door"
 	"github.com/birdtable/skein/internal/engine/store"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 	"github.com/birdtable/skein/internal/tooling/clitest"
@@ -49,11 +49,19 @@ func installedEngine(t *testing.T, worker func(folder string)) string {
 // skips the test.
 func engineUp(ctx context.Context, t *testing.T, engine, dir string, env map[string]string) (*clitest.Process, engineclient.Client) {
 	t.Helper()
+	return engineAnswering(ctx, t, engine, dir, env, nil)
+}
+
+// engineAnswering is engineUp where an answer that is the error answer counts
+// as up: an Engine of another door number answers this process's client
+// with spec.ErrDoorMismatch.
+func engineAnswering(ctx context.Context, t *testing.T, engine, dir string, env map[string]string, answer error) (*clitest.Process, engineclient.Client) {
+	t.Helper()
 	env["XDG_RUNTIME_DIR"] = testkit.ShortDir(t) // the Engine's socket is in the run folder, held to a socket path's length
 	enginetest.PageOfItsOwn(ctx, t, env)
 	p := clitest.StartOther(t, engine, dir, env)
 	client := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil {
+	if err := client.Await(ctx, time.Now().Add(30*time.Second)); err != nil && (answer == nil || !errors.Is(err, answer)) {
 		out := p.Out()
 		if strings.Contains(out, door.ErrNotHere.Error()) || strings.Contains(out, "built without cgo") {
 			t.Skipf("skein-engine can't start on this system, and said why: %s", out) //nolint:forbidigo // tests.admission.5: a system without a Unix socket or cgo refuses the start, and its line is what this holds
@@ -99,7 +107,7 @@ func TestARoundsAgentStateReachesTheEnginesDatabase(t *testing.T) {
 	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
-	machine := spool.LocalMachine()
+	machine := event.LocalMachine()
 	for {
 		err := client.SeeAgent(ctx, "tidy", machine, "builder", time.Now())
 		if err == nil {
