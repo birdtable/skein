@@ -15,7 +15,7 @@ import (
 )
 
 // fullAutoQuiet is the quiet hours' part of the full-auto case: inside [notify] quiet, with no
-// kind urgent, the watch's notice to the operator is a row held until the span ends, and the
+// kind urgent, the round's notice to the operator is a row held until the span ends, and the
 // operator's channel takes no POST. The span is the hours around now, so the case holds at any
 // time of day. That the info notices of a digest span go as one is the notice round's own
 // (TestInfoIsHeldForTheDigestAndSentOnceAsOne), which no run through the binary can wait for.
@@ -43,7 +43,7 @@ func fullAutoQuiet(t *testing.T) {
 	if r := run("start", "builder", "--apply"); r.Code != 0 || !strings.Contains(r.Out(), "started 1") {
 		t.Fatalf("start --apply: exit %d:\n%s", r.Code, r.Out())
 	}
-	// The started agent has no hook event, which the watch's first round tells the operator.
+	// The started agent has no hook event, which the fleet's first round tells the operator.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
 	if _, err := engine.Own(t.Context(), "tidy", roster); err != nil {
 		t.Fatal(err)
