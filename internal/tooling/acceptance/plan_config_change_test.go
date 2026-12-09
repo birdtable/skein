@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
 // A roster edit that changes model for one of two running agents: plan
@@ -55,11 +56,7 @@ func TestPlanConfigChange(t *testing.T) {
 		t.Fatalf("plan before the edit: exit %d, want 0 and no changed key:\n%s", r.Code, r.Out())
 	}
 
-	startedFile := filepath.Join(env["XDG_STATE_HOME"], "skein", "tidy", "agents", "builder-2", "config", "started")
-	before, err := os.ReadFile(startedFile)
-	if err != nil {
-		t.Fatalf("the start recorded no config: %v", err)
-	}
+	before := enginetest.StartedConfig(t, env, "tidy", "builder-2")
 	write(filepath.Join(dir, "agents", "builder-2.toml"), "model = \"vendor-b\"\n")
 	r := run("plan")
 	if r.Code != ending.Code(ending.Failed) || !strings.Contains(r.Out(), changed) {
@@ -68,7 +65,7 @@ func TestPlanConfigChange(t *testing.T) {
 	if strings.Contains(r.Out(), "builder-3: model") {
 		t.Errorf("plan names builder-3, whose config did not change:\n%s", r.Out())
 	}
-	if after, err := os.ReadFile(startedFile); err != nil || string(after) != string(before) {
-		t.Errorf("the dry run wrote the started config: %q, was %q (%v)", after, before, err)
+	if after := enginetest.StartedConfig(t, env, "tidy", "builder-2"); after.Key != before.Key || string(after.Body) != string(before.Body) || !after.At.Equal(before.At) {
+		t.Errorf("the dry run kept another started config: %s at %v, was %s at %v", after.Key, after.At, before.Key, before.At)
 	}
 }
