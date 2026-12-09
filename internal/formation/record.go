@@ -98,3 +98,7 @@ func lessThan(class string) []string {
 	all := retain.Classes()
 	return append(all[slices.Index(all, class)+1:], ThenNothing)
 }
+
+// Version is the version of the file the formation was read from, as a
+// sweep's ledger line names it.
+func (f *Formation) Version() string { return retain.Version(f.source) }

@@ -42,12 +42,12 @@ func sweepRule(d paths.Dirs) func(fleet string) (spec.SweepRule, error) {
 		if err != nil || !ok {
 			return rule, err
 		}
-		f, v, err := formation.ReadVersioned(e.File)
+		f, err := formation.Load(d, e.File)
 		if err != nil {
 			return rule, fmt.Errorf("%s's skein.toml: %w", fleet, err)
 		}
 		if n, set := f.KeepDays(); set {
-			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", v
+			rule.KeepDays, rule.From, rule.Config = n, "skein.toml [record] keep_days", f.Version()
 		}
 		return rule, nil
 	}

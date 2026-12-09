@@ -5,7 +5,6 @@ package machine
 // long note's file is kept once delivered. The defaults are retain's.
 
 import (
-	"os"
 	"time"
 
 	"github.com/birdtable/skein/internal/kernel/retain"
@@ -67,7 +66,7 @@ func (c Config) checkStore() []error {
 // ConfigVersion is the version of the machine.toml at path as it is now,
 // the one a sweep's ledger line names.
 func ConfigVersion(path string) (string, error) {
-	b, err := os.ReadFile(path) //nolint:gosec // machine.toml, skein's own config
+	b, err := ReadTrusted(path, MaxConfig)
 	if err != nil {
 		return "", err
 	}
