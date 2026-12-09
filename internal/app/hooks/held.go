@@ -15,6 +15,7 @@ package hooks
 // says whether it reached anyone, and records guard.unread.
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"path/filepath"
@@ -37,7 +38,7 @@ import (
 )
 
 // heldFor is the deny that holds s for its receiver, "" to let it go.
-func heldFor(in spec.Event, s spec.Send, d Deps) (string, error) {
+func heldFor(ctx context.Context, in spec.Event, s spec.Send, d Deps) (string, error) {
 	if d.Bound == nil || d.Holds == nil || s.To == "" {
 		return "", nil
 	}
@@ -74,11 +75,11 @@ func heldFor(in spec.Event, s spec.Send, d Deps) (string, error) {
 	if !hi.Focused {
 		with = talk.State{}
 	}
-	holds, err := d.Holds(d.Env.Project)
+	holds, err := d.Holds(ctx, d.Env.Project)
 	if err != nil {
 		return "", err
 	}
-	id, kept, err := holdNote(in, s, d, agent, hold{how: heldFromSend, replace: true, with: with, window: window})
+	id, kept, err := holdNote(ctx, in, s, d, agent, hold{how: heldFromSend, replace: true, with: with, window: window})
 	if err != nil {
 		return "", err
 	}
@@ -203,7 +204,7 @@ type hold struct {
 // holdNote posts s into agent's inbox as a SendMessage's note, kept whole
 // when long, with a sent line in the ledger saying how it came there. It is
 // the note's id and where a long message was kept, "" when it fit.
-func holdNote(in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kept string, err error) {
+func holdNote(ctx context.Context, in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kept string, err error) {
 	with := h.with
 	from := d.Env.Agent
 	id = "msg-" + in.ToolUse
@@ -224,11 +225,11 @@ func holdNote(in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kep
 	note := inbox.Note{ID: id, At: d.now().UTC(), From: from, Text: text, Ticket: ledger.TicketOf(s.Message)}
 	if with.With {
 		note.Hold = h.window.String()
-		_ = ledger.Append(d.Dirs, ledger.WithYouLine(d.now(), d.Env.Project, agent, ledger.HeldNote+" "+id, with.Reason(), from)) //nolint:errcheck // the note is posted either way
+		_ = ledger.AppendContext(ctx, d.Dirs, ledger.WithYouLine(d.now(), d.Env.Project, agent, ledger.HeldNote+" "+id, with.Reason(), from)) //nolint:errcheck // the note is posted either way
 	}
 	if note.Ticket != "" && d.Ticket != nil {
 		// what the ticket is now, so a later move of it drops the note
-		if seen, err := d.Ticket(d.ctx(), note.Ticket); err == nil {
+		if seen, err := d.Ticket(ctx, note.Ticket); err == nil {
 			note.Seen = seen
 		}
 	}
@@ -236,7 +237,7 @@ func holdNote(in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kep
 		// a newer message about the same ticket stands for the held ones
 		replaced, err := inbox.Replace(d.Dirs, d.Env.Project, agent, note, d.now())
 		for _, r := range replaced {
-			_ = ledger.Append(d.Dirs, ledger.DropLine(d.now(), d.Env.Project, agent, r.ID, r.From, r.Ticket, "replaced by "+id+", a newer message from "+from+" on "+note.Ticket, from)) //nolint:errcheck // the note is out; the ledger line is its record
+			_ = ledger.AppendContext(ctx, d.Dirs, ledger.DropLine(d.now(), d.Env.Project, agent, r.ID, r.From, r.Ticket, "replaced by "+id+", a newer message from "+from+" on "+note.Ticket, from)) //nolint:errcheck // the note is out; the ledger line is its record
 		}
 		if err != nil {
 			return "", "", fmt.Errorf("withdrawing the messages %s's new one replaces: %w", agent, err)
@@ -247,7 +248,7 @@ func holdNote(in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kep
 	}
 	// The line is what a running watch reads, and what wakes it.
 	n := utf8.RuneCountInString(s.Message)
-	_ = ledger.Append(d.Dirs, ledger.Line{At: d.now(), Project: d.Env.Project, Agent: agent, Action: ledger.Sent, //nolint:errcheck // the note is posted; a round or a release reads the inbox
+	_ = ledger.AppendContext(ctx, d.Dirs, ledger.Line{At: d.now(), Project: d.Env.Project, Agent: agent, Action: ledger.Sent, //nolint:errcheck // the note is posted; a round or a release reads the inbox
 		Reason: fmt.Sprintf("a message from %s, %d characters, %s", from, n, h.how), By: from, Ticket: ledger.TicketOf(s.Message)})
 	return id, kept, nil
 }
