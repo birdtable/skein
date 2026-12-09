@@ -3,6 +3,7 @@ package deliver
 import (
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"sync"
 	"testing"
@@ -194,5 +195,37 @@ func TestADeliveryRetryNudgesUntilTheSessionTakesIt(t *testing.T) {
 	if said, err := d.Retried(t.Context(), r); err != nil || len(f.timers) != 0 || f.nudged["builder-2"] != 1 ||
 		said != "builder-2 no longer runs here: its next start delivers what waits" {
 		t.Errorf("a retry for an agent parked since: %q, %v, timers %v", said, err, f.timers)
+	}
+}
+
+// A message past a note's limit is refused and said not delivered, never
+// cut and reported delivered: the inbox keeps 1,000 bytes of a note, so a
+// longer text put into it would reach the agent with its end gone while its
+// row said delivered. One at the limit arrives whole.
+//
+// What it costs when this fails: a long brief is reported delivered, the
+// agent works from its first thousand bytes and nobody knows the rest never
+// arrived.
+func TestALongMessageIsRefusedNotCutAndCalledDelivered(t *testing.T) {
+	t.Parallel()
+	at := epoch()
+	f := newFleet(row("builder-2", "box", spec.AgentRunning, at))
+	now := at.Add(time.Hour)
+	d := on(f, &now)
+
+	whole := strings.Repeat("x", spec.InboxMaxText)
+	m, err := d.Deliver(t.Context(), spec.HostMessage{ID: "ok", From: "hub", To: "builder-2", Text: whole})
+	if err != nil || m.Delivered.IsZero() || f.inbox["builder-2"][0].Text != whole {
+		t.Fatalf("a note at the limit: %+v, %v, inbox %d notes", m, err, len(f.inbox["builder-2"]))
+	}
+	for _, n := range []int{1400, 4000, 16000} {
+		id := fmt.Sprintf("long-%d", n)
+		m, err := d.Deliver(t.Context(), spec.HostMessage{ID: id, From: "hub", To: "builder-2", Text: strings.Repeat("y", n)})
+		if !errors.Is(err, spec.ErrNoteTooLong) || !m.Delivered.IsZero() {
+			t.Errorf("%d bytes: delivered %v, %v; want the limit's refusal and no delivery", n, m.Delivered, err)
+		}
+		if _, kept := f.messages[id]; kept || len(f.inbox["builder-2"]) != 1 {
+			t.Errorf("%d bytes: a row or a note was kept for a refused message: %d notes", n, len(f.inbox["builder-2"]))
+		}
 	}
 }

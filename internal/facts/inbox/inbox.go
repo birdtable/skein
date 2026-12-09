@@ -25,6 +25,7 @@ import (
 
 	fwrite "github.com/birdtable/go-files/write"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // A Note is one message skein delivers: who it is about or from, and what.
@@ -77,7 +78,7 @@ func (n Note) Judged() string {
 
 // MaxText is the most of one note delivered: a note is a pointer, not a
 // report.
-const MaxText = 1000
+const MaxText = spec.InboxMaxText
 
 // Long is whether text is over MaxText, counted in bytes as Post cuts: the
 // one measure of a note's size, for send and for a held message.
