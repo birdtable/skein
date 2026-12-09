@@ -254,6 +254,13 @@ type TranscriptReader interface {
 	// home: how many days the runtime keeps a transcript, its default where
 	// the settings do not say.
 	CleanupDays(home string) int
+	// Folders are the folders an agent working in dir keeps its transcripts
+	// in, under each config home in homes, and the folder of transcript, its
+	// binding's, where that is not "".
+	Folders(homes []string, dir, transcript string) []string
+	// Mode is the permission mode session was last seen in, read off its own
+	// transcript in dirs; unread says why it is "", never a guess.
+	Mode(dirs []string, session string) (mode, unread string)
 }
 
 // A TranscriptEntry is one transcript file a folder listing found: its

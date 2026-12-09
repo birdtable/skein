@@ -15,21 +15,18 @@ import (
 )
 
 // transcriptDirs are the folders an agent's transcripts can be in, under
-// each config home in homes: its folder as written and with links
-// followed, and the folder its binding's transcript is in.
+// each config home in homes, as the wired transcript reader names them
+// (spec.TranscriptReader.Folders): none where no reader is wired.
 func transcriptDirs(homes []string, dir string, b *spec.Binding) []string {
-	var out []string
-	resolved, err := filepath.EvalSymlinks(dir)
-	for _, home := range homes {
-		out = append(out, ProjectDir(home, dir))
-		if err == nil && resolved != dir {
-			out = append(out, ProjectDir(home, resolved))
-		}
+	rd, err := spec.WiredTranscripts()
+	if err != nil {
+		return nil
 	}
-	if b != nil && b.Transcript != "" {
-		out = append(out, filepath.Dir(b.Transcript))
+	transcript := ""
+	if b != nil {
+		transcript = b.Transcript
 	}
-	return out
+	return rd.Folders(homes, dir, transcript)
 }
 
 // contextAt is the context used at the last reply at or before at among
@@ -186,32 +183,4 @@ func receivedText(f *spec.TranscriptFile, r spec.TranscriptReceived) (string, bo
 		return "", false
 	}
 	return rd.ReceivedText(f, r)
-}
-
-// ModeNow is the permission mode session, the agent working in dir, was
-// last seen in, read off its own transcript under homes: what a session
-// started outside skein runs in. unread says why it is "", never a
-// guess.
-func ModeNow(homes []string, dir string, b *spec.Binding, session string) (mode, unread string) {
-	if session == "" {
-		return "", "no session id"
-	}
-	mains, _, err := transcripts(transcriptDirs(homes, dir, b))
-	for _, f := range mains {
-		if filepath.Base(f.Path) != session+".jsonl" {
-			continue
-		}
-		t, _, rerr := tailOf(f.Path, true)
-		switch {
-		case rerr != nil:
-			return "", "its transcript could not be read"
-		case t.Mode == "":
-			return "", "its transcript names no permission mode"
-		}
-		return t.Mode, ""
-	}
-	if err != nil {
-		return "", "its transcripts' folder could not be listed"
-	}
-	return "", "no transcript of session " + session
 }

@@ -6,9 +6,9 @@ import (
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
-	"github.com/birdtable/skein/internal/view/read"
 )
 
 // inbound is plan.Bypassing, plan.Inbound, plan.NoChannel and plan.NoRoute for fl as read: the mode each
@@ -28,7 +28,7 @@ func (fl *crew) inbound() []string {
 		}
 		for _, c := range cands {
 			if c.Agent == a.Name {
-				m, why := read.ModeNow(dirs, c.Dir, c.Binding, o.Session)
+				m, why := observe.ModeNow(dirs, c.Dir, c.Binding, o.Session)
 				live[a.Name] = plan.LiveMode{Mode: m, Unread: why}
 			}
 		}
