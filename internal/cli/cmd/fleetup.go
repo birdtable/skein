@@ -45,6 +45,7 @@ func Up(d paths.Dirs, o PlanOptions) int { //nolint:gocognit // as on main; the 
 	ctx, stop := proc.StopContext(context.Background()) //nolint:forbidigo // the command has no context of its own: this is its root, as signal.NotifyContext was on main
 	defer stop()
 	if o.Watch {
+		runningLine(fl.Roster.Project)
 		return loadWatch(ctx, fl, o.WatchBinary == watchThis)
 	}
 	fl.PastLimit, fl.Account = o.PastLimit, o.Account

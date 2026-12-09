@@ -57,6 +57,7 @@ func View(ctx context.Context, d paths.Dirs, o ViewOptions) int {
 	if code != 0 {
 		return code
 	}
+	runningLine(at.where)
 	// launchd started this view on its socket, so nothing else holds it
 	ls, err := view.Activated()
 	if err != nil {
