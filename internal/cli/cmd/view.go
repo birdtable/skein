@@ -118,7 +118,7 @@ func viewScope(d paths.Dirs, o ViewOptions) (viewAt, int) {
 // serveWeb serves Skein Web at at until ctx ends or an interrupt comes, on
 // ls where launchd handed one, else listening on at.listen.
 func serveWeb(ctx context.Context, d paths.Dirs, version string, at viewAt, ls view.Handed) int {
-	cfg, err := view.ReaderConfig(d) //nolint:contextcheck // the reader's store outlives every answer, so it makes its own context
+	cfg, err := view.ReaderConfig(d)
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not find the folders the view reads: %v", err))
 	}

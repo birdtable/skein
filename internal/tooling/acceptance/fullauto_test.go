@@ -31,13 +31,6 @@ const fullAutoWaiting = "testdata/full-auto/waiting.txt"
 // change lands and its waiting call goes.
 const fullAutoMostWaiting = 0
 
-// waitingOn skips the rest of a full-auto part, naming what it waits on. Every call is a line of
-// fullAutoWaiting, word for word, so a part is never skipped silently.
-func waitingOn(t *testing.T, part, row string) {
-	t.Helper()
-	t.Skipf("waiting on %s (%s)", row, part) //nolint:forbidigo // tests.admission.5: every call is a line of testdata/full-auto/waiting.txt, which only falls
-}
-
 // A fleet in a full-auto state, through the real binary and the fakes alone: nothing reaches a
 // person. A question from every rung of the chain is refused, sent up it or, at the top, recorded; the folder a start
 // makes is trusted before the session opens, so no dialog stands in front of the brief; a
