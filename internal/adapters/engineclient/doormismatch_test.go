@@ -26,7 +26,7 @@ import (
 // does nothing for an Engine still running the release before.
 func TestADoorMismatchIsRefusedEitherWay(t *testing.T) {
 	t.Parallel()
-	n := spec.ContractVersion
+	n := spec.DoorVersion
 	door, _ := served(t)
 	newer := door.(Client)
 	ask := spec.HookAsk{Contract: n + 1, ID: "q1", Runtime: "claude", Event: "PreToolUse", Payload: []byte(`{}`)}

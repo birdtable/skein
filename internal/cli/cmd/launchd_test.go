@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -26,8 +25,8 @@ import (
 // the system it runs on, and launchctl is macOS's.
 func onlyTheFake(t *testing.T) {
 	t.Helper()
-	if goruntime.GOOS != "darwin" { //nolint:forbidigo // go-proc/service drives the system it runs on, and launchctl is macOS's
-		t.Skip("go-proc/service drives launchctl on macOS only") //nolint:forbidigo // as above
+	if m := Service.Manager(); m != spec.ManagerLaunchd {
+		t.Skipf("go-proc/service drives %q here, and launchctl is launchd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
 	if got := os.Getenv("SKEIN_LAUNCHCTL"); got == "" || got != placedLaunchctl {
 		t.Fatalf("launchctl is %q, not the fake %q: a test never runs the machine's", got, placedLaunchctl)
@@ -167,10 +166,10 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 	up("hand acme to the Engine", "write", "load dev.skein.engine", "runs in the Engine's worker under launchd")
 	st := envDirs(t).State
 	home, _ := os.UserHomeDir()
-	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string>\n\t</array>",
+	plistHas(t, plist, "<string>dev.skein.engine</string>", "<string>"+engine.Beside(bin)+"</string></array>",
 		"<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>",
-		"<key>StandardErrorPath</key>\n\t<string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
-		"<key>HOME</key>\n\t\t<string>"+home+"</string>", "<key>PATH</key>\n\t\t<string>"+filepath.Dir(bin)+":"+tools+":/usr/bin:")
+		"<key>StandardErrorPath</key><string>"+filepath.Join(st, "engine", "engine.log")+"</string>",
+		"<key>HOME</key><string>"+home+"</string>", "<key>PATH</key><string>"+filepath.Dir(bin)+":"+tools+":/usr/bin:")
 	// no TMPDIR of the shell that ran up, an agent's own among them, which
 	// prune may empty: launchd's own is the Engine's
 	if b, err := os.ReadFile(plist); err != nil || strings.Contains(string(b), "<key>TMPDIR</key>") {
@@ -293,11 +292,11 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	if flat := strings.Join(strings.Fields(out), " "); !strings.Contains(flat, "would write "+plist+" runs "+program+", the Engine's program beside skein") {
 		t.Errorf("setup's dry run does not say the move:\n%s", out)
 	}
-	plistHas(t, plist, "<string>"+bin+"</string>\n\t\t<string>engine</string>\n\t\t<string>run</string>")
+	plistHas(t, plist, "<string>"+bin+"</string><string>engine</string><string>run</string>")
 
 	con.SetDryRun(false)
 	out, _ = capture(t, func() int { return Setup(SetupOptions{File: p.file}) })
-	plistHas(t, plist, "<string>"+program+"</string>\n\t</array>")
+	plistHas(t, plist, "<string>"+program+"</string></array>")
 	if b, _ := os.ReadFile(plist); strings.Contains(string(b), "<string>run</string>") {
 		t.Errorf("setup left the Engine's unit running engine run:\n%s\n%s", b, out)
 	}
@@ -379,7 +378,7 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 
 	dryRun(t, false)
 	setup("[engine]\nrestart_pause = \"5m\"\n")
-	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>\n\t<integer>300</integer>")
+	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key><integer>300</integer>")
 	if out := setup("[engine]\nrestart = \"off\"\n"); !strings.Contains(out, "not again if it dies: engine.restart is off") {
 		t.Errorf("setup does not say the restart is off:\n%s", out)
 	}
@@ -387,7 +386,7 @@ func TestSetupWritesTheMachinesRestartIntoTheUnit(t *testing.T) { //nolint:paral
 		t.Errorf("engine.restart off:\n%s", b)
 	}
 	setup("")
-	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key>\n\t<integer>60</integer>")
+	plistHas(t, plist, "<key>SuccessfulExit</key>", "<key>ThrottleInterval</key><integer>60</integer>")
 }
 
 // up --apply --watch starts no watch in its own process: a flag the

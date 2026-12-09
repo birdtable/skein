@@ -71,7 +71,7 @@ func TestMain(m *testing.M) {
 	ReadDirs = testDirs
 	ReadLogin = signedInTo
 	// the Service, as cmd/skein's wire hands it in (#781)
-	Service = service.New()
+	UseService(service.New())
 	// whether a program is there, as wire_service.go hands it in
 	Runnable = machine.Runnable
 	// the Engine's list, as wire_worker.go hands it in

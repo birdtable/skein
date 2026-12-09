@@ -1,1 +1,1 @@
-hookstate.go state.HookReading
+hookstate.go contract.HookReading

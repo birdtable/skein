@@ -136,6 +136,7 @@ const (
 	keyStart          = "start"
 	keyAccount        = "account"
 	keyAccountResume  = "account_resume"
+	keyAccountDialog  = "account_dialog"
 	keyChrome         = "chrome"
 	keyPlugins        = "plugins"
 	keyPluginsEnabled = "plugins_enabled"
@@ -149,6 +150,23 @@ const (
 // notice, refuse drops. Unset is Claude's own, decided per message from the
 // two sessions' permission-mode classes.
 var Inbounds = []string{"accept", "hold", "refuse"}
+
+// account_dialog's values: what a start does where the account it runs on
+// is not the one that wrote the session it would resume, which the runtime meets
+// with a dialog asking whether to resume another account's session.
+// AccountDialogFresh avoids the dialog by starting fresh with the brief;
+// AccountDialogReport resumes into it, and the agent's lead is told.
+const (
+	AccountDialogFresh  = "fresh"
+	AccountDialogReport = "report"
+)
+
+// AccountDialogs are account_dialog's values, and DefaultAccountDialog the
+// one a start takes where no level sets it: the one place it is defined.
+func AccountDialogs() []string { return []string{AccountDialogFresh, AccountDialogReport} }
+
+// DefaultAccountDialog avoids the dialog by starting fresh.
+const DefaultAccountDialog = AccountDialogFresh
 
 // renamed are keys skein once read under another name: the old name is
 // told the new one, not "not a key skein knows".
@@ -195,6 +213,9 @@ var keys = []key{
 	// A conversation crosses accounts only where this is on: off, a
 	// start whose home changed is a fresh one.
 	{name: keyAccountResume, typ: tBool, levels: pka},
+	// What a start does where its account is not the one that wrote the
+	// session it would resume: fresh (DefaultAccountDialog) or report.
+	{name: keyAccountDialog, typ: tString, levels: pka, check: oneOf(AccountDialogs())},
 	{name: "priority", typ: tInt, levels: pka},
 	{name: keyIdle, typ: tString, levels: pka, check: duration},
 	// How long an agent idles at its prompt before it is parked for a start

@@ -20,19 +20,19 @@ import (
 	"sync"
 	"time"
 
+	"golang.org/x/sync/singleflight"
+
 	"github.com/birdtable/skein/internal/adapters/gitread"
 	"github.com/birdtable/skein/internal/adapters/proc"
 	"github.com/birdtable/skein/internal/app/factfeed"
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	transcriptfact "github.com/birdtable/skein/internal/kernel/fact"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/machine"
-
-	"golang.org/x/sync/singleflight"
 )
 
 // Terminals reads each terminal's title by the session name it shows, as
@@ -100,9 +100,13 @@ type Config struct {
 	// is whose each session listed is, which the store asks.
 	Store  spec.TranscriptStore
 	Owners *SessionOwners
+	// Observe is observe's gathering and derivation, which the wiring
+	// hands in (observe.Port): every agent's state is its Derive's. A
+	// reader asked for a project's agents with none panics.
+	Observe Observer
 	// LastHooks is a project's last hook events in skein-engine's rows,
 	// the one place the view reads them; nil reads none.
-	LastHooks func(project string) observe.HookRows
+	LastHooks func(project string) observed.HookRows
 	Sweep     func(seen []transcriptfact.FileID, under []string)
 	// ReadBudget is how long an answer waits for transcripts to be read,
 	// 0 for as long as they take. Past it a transcript still parsing is
@@ -669,12 +673,12 @@ const hookDays = 24 * time.Hour
 
 // hooks are the last hook events of project's matched sessions, from
 // skein-engine's rows, with why they could not be read.
-func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*state.HookReading, error) {
-	return observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), observe.SessionsOf(found))
+func (w *world) hooks(project string, found map[string][]spec.SessionRead) (map[string]*contract.HookReading, error) {
+	return w.r.cfg.Observe.RowHooks(w.ctx, w.hookRows(project), w.now.Add(-hookDays), w.r.cfg.Observe.SessionsOf(found))
 }
 
 // hookRows reads project's hook events, nil where none are read.
-func (w *world) hookRows(project string) observe.HookRows {
+func (w *world) hookRows(project string) observed.HookRows {
 	if w.r.cfg.LastHooks == nil {
 		return nil
 	}

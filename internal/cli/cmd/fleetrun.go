@@ -7,15 +7,12 @@ import (
 	"encoding/json"
 	"fmt"
 	"os"
-	"os/signal"
 	"path/filepath"
 	"slices"
-	"syscall"
 	"time"
 
 	"github.com/birdtable/go-files/write"
 
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
@@ -43,21 +40,22 @@ func hex4() string {
 	return hex.EncodeToString(b[:])
 }
 
-// Run starts a throwaway instance of a kind, queued up to --wait.
-func Run(o RunOptions) int {
+// Run starts a throwaway instance of a kind, queued up to --wait, until
+// ctx ends: the command tree's, which a signal ends, or the worker's.
+func Run(ctx context.Context, o RunOptions) int {
 	if code := personsFlags(o.PastLimit, o.Account); code != 0 {
 		return code
 	}
-	return run(o)
+	return run(ctx, o)
 }
 
-func run(o RunOptions) int {
+func run(ctx context.Context, o RunOptions) int { //nolint:gocognit // the context is the caller's now; the body is as complex as it was, and a split would grow the surface past its budget
 	if o.Branch != "" {
 		return ending.As(ending.Failed, ui.Die("--branch waits for skein to make worktrees (G-087)"))
 	}
 	fl, code := openFleetOn(o.File, o.Account)
 	if fl != nil {
-		fl, code = woken(fl) // the plan reads the ledger, which the Engine keeps
+		fl, code = woken(ctx, fl) // the plan reads the ledger, which the Engine keeps
 	}
 	if fl == nil {
 		return code
@@ -82,8 +80,6 @@ func run(o RunOptions) int {
 		why = "no task given; its start prompt"
 	}
 	inst := plan.Agent{Name: name, Kind: o.Kind, Team: in.Team, Parent: in.Parent, Index: len(fl.Roster.Agents), Effective: e, Instance: true, Run: true, Why: why, PastLimit: o.PastLimit}.OnAccount(o.Account)
-	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
-	defer stop()
 	try := func(ctx context.Context) (bool, string, error) {
 		fl.read(ctx)
 		only(fl, name)
@@ -134,6 +130,9 @@ func run(o RunOptions) int {
 		return ending.As(ending.Refused, ui.End(ui.Refused(fmt.Sprintf("%s would be held: %s", name, reason))))
 	}
 	start := time.Now()
+	if o.Wait > 0 {
+		fl.by = fleetNow().Add(o.Wait) // each try's hand-off ends with the wait, not ready where the Engine said nothing
+	}
 	reason, expired, err := plan.WaitFor(ctx, time.Now, start.Add(o.Wait), plan.Floor,
 		[]plan.Trigger{plan.RunsChanged(statusPoll, plan.LedgerOf(fl.Dirs, fl.Roster.Project))}, try)
 	switch {
@@ -169,9 +168,9 @@ func writeInstance(d paths.Dirs, project, name string, in instance) error {
 	return write.File(p, append(b, '\n'), write.Mode(0o600))
 }
 
-// outsideHolds are the agents p refuses a start for over a process skein did
-// not start, as findings: their notes cannot be delivered, and the lead and
-// the operator are told so once.
+// outsideHolds are the agents p holds and tells of once, as findings: a start
+// refused over a process skein did not start (lead and operator), and one the
+// restart bound holds (its lead).
 func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	parent := map[string]string{}
 	for _, a := range agents {
@@ -179,8 +178,8 @@ func outsideHolds(p plan.Plan, agents []plan.Agent) []watch.Finding {
 	}
 	var out []watch.Finding
 	for _, a := range p.Actions {
-		if a.Do == plan.Queued && a.Guard == guard.NameHolder {
-			out = append(out, watch.OutsideFinding(a.Agent, parent[a.Agent], a.Reason))
+		if a.Told() {
+			out = append(out, watch.HoldFinding(a.Agent, parent[a.Agent], a.Reason, a.Since))
 		}
 	}
 	return out

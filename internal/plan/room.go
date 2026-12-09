@@ -29,9 +29,9 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // DefaultParkAfter is park_after unset.
@@ -43,16 +43,16 @@ const ParkFloor = 30 * time.Second
 
 // waitWords are the guards a park makes room for, as a reason says them.
 var waitWords = map[string]string{
-	guard.NameCap: "the cap", guard.NameMachine: "the machine cap", guard.NameMemory: "memory",
-	guard.NameShare: "its team's share", guard.NameKind: "its kind's max",
+	spec.GuardCap: "the cap", spec.GuardMachine: "the machine cap", spec.GuardMemory: "memory",
+	spec.GuardShare: "its team's share", spec.GuardKind: "its kind's max",
 }
 
 // inScope is whether parking c makes room for w, waiting on g.
 func inScope(g string, w, c Agent) bool {
 	switch g {
-	case guard.NameShare:
+	case spec.GuardShare:
 		return c.Team == w.Team
-	case guard.NameKind:
+	case spec.GuardKind:
 		return c.Kind == w.Kind
 	}
 	_, ok := waitWords[g]

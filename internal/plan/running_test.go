@@ -40,7 +40,7 @@ func TestAStartLaunchesNothingWhileTheAgentRuns(t *testing.T) {
 		if len(res) != 1 {
 			t.Fatalf("%+v", res)
 		}
-		x.lines = append(x.lines, ledger.Line{Reason: res[0].Err, Action: "result"})
+		x.lines = append(x.lines, spec.LedgerLine{Reason: res[0].Err, Action: "result"})
 		return x
 	}
 

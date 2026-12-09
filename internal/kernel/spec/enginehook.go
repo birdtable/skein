@@ -50,8 +50,8 @@ type HookCaller struct {
 	// Config is the hash of the config the start resolved.
 	Config string `json:"config,omitempty"`
 	// LaunchContract is the contract of the skein that launched the
-	// session, as the environment spells it, which HookAsk.Contract, the
-	// hook's own, may differ from.
+	// session, as the environment spells it, held to ContractVersion; it is
+	// not HookAsk.Contract, the door's number, which moves on its own.
 	LaunchContract string `json:"launch_contract,omitempty"`
 	// Home, Account and AccountBy are the account the session runs on.
 	Home      string `json:"home,omitempty"`

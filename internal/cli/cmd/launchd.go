@@ -13,7 +13,6 @@ import (
 	"context"
 	"fmt"
 	"os"
-	goruntime "runtime"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/config"
@@ -26,11 +25,20 @@ import (
 )
 
 // launchdHere is whether this machine runs a watch under a login service:
-// launchd on macOS, systemd's user manager on Linux (watchhost.go).
-var launchdHere = goruntime.GOOS == "darwin" || systemdHere //nolint:gochecknoglobals,forbidigo // the machine's login service, which a test swaps
+// launchd on macOS, systemd's user manager on Linux (watchhost.go), as
+// UseService reads it from the Service.
+var launchdHere bool //nolint:gochecknoglobals // the machine's login service, which a test swaps
 
 // Service is the watch's host, launchd here, as cmd/skein wires it (#781).
 var Service spec.Service
+
+// UseService wires s as the host of the Engine's unit, and whether it drives a login
+// service here, and which, from s's own word.
+func UseService(s spec.Service) {
+	Service = s
+	m := s.Manager()
+	launchdHere, systemdHere = m != spec.ManagerNone, m == spec.ManagerSystemd
+}
 
 // WatchLog takes the streams into a day log until restore: adapters/daylog (#3527).
 var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
@@ -98,17 +106,6 @@ func watchRefusal(d paths.Dirs) string {
 	}
 	return fmt.Sprintf("this binary, %s, is not the installed skein %s (named by %s), and %s would run it for the watch at every login: load the watch from %s, or pass --watch-binary=this to run this one",
 		self, installed, from, hostName(), installed)
-}
-
-// stale is why the Engine's loaded unit should run again, "" when it need
-// not: it does not run. One whose program is replaced, as by an upgrade,
-// ends by itself and its unit starts the new one, and so does a worker
-// whose skein is (stalewatch.go), so neither is stale here.
-func stale(job spec.ServiceJob) string {
-	if job.PID == 0 {
-		return "loaded, and its watch does not run"
-	}
-	return ""
 }
 
 // DownOptions are down's flags.

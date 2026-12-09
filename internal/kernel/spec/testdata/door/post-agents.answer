@@ -1,0 +1,13 @@
+spec.EngineAgents
+contract int
+rows []spec.EngineAgentState
+rows[].contract int
+rows[].project string
+rows[].agent string
+rows[].machine string
+rows[].state string
+rows[].session string omitempty
+rows[].launcher string
+rows[].since time.Time
+rows[].seen time.Time
+rows[].wake time.Time omitzero
