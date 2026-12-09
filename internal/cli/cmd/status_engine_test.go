@@ -33,7 +33,7 @@ func (e engineReads) Contexts(_ context.Context, q spec.ContextsAsk) ([]spec.Con
 	}
 	out := make([]spec.ContextReading, 0, len(q.Agents))
 	for _, a := range q.Agents {
-		out = append(out, transcript.ContextOf(q.Homes, a, q.At))
+		out = append(out, transcript.ContextOf(q.Homes, a, q.At)) //nolint:contextcheck // the Engine's reader, as its door calls it, per ask and bound by the reader's own limits
 	}
 	return out, nil
 }

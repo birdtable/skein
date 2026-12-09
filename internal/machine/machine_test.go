@@ -298,19 +298,21 @@ func TestNotifyIsChecked(t *testing.T) {
 }
 
 // A failed turn is continued after turn_retry_gap, turn_retries times in a
-// row, 2m and 3 when unset; 0 continues none, and a time that is no time or
-// a count below 0 is refused by name.
+// row, 2m and 3 when unset, and a limited one limit_resume_after past its
+// reset, 5m when unset; 0 continues none, and a time that is no time or a
+// count below 0 is refused by name.
 func TestTurnRetriesAreChecked(t *testing.T) {
 	t.Parallel()
 	var none *Notify
-	if g, n := none.RetryGapDuration(), none.RetryCount(); g != 2*time.Minute || n != 3 {
-		t.Errorf("the defaults: %v %d", g, n)
+	if g, n, r := none.RetryGapDuration(), none.RetryCount(), none.ResumeAfterDuration(); g != 2*time.Minute || n != 3 || r != 5*time.Minute {
+		t.Errorf("the defaults: %v %d %v", g, n, r)
 	}
-	c, err := ParseConfig("machine.toml", []byte("[notify]\nturn_retry_gap = \"30s\"\nturn_retries = 0\n"))
-	if g, n := c.Notify.RetryGapDuration(), c.Notify.RetryCount(); err != nil || g != 30*time.Second || n != 0 {
-		t.Errorf("30s and 0: %v %d %v", g, n, err)
+	c, err := ParseConfig("machine.toml", []byte("[notify]\nturn_retry_gap = \"30s\"\nturn_retries = 0\nlimit_resume_after = \"1m\"\n"))
+	if g, n, r := c.Notify.RetryGapDuration(), c.Notify.RetryCount(), c.Notify.ResumeAfterDuration(); err != nil || g != 30*time.Second || n != 0 || r != time.Minute {
+		t.Errorf("30s, 0 and 1m: %v %d %v %v", g, n, r, err)
 	}
-	for bad, says := range map[string]string{"turn_retry_gap = \"soon\"": "notify.turn_retry_gap", "turn_retries = -1": "notify.turn_retries"} {
+	for bad, says := range map[string]string{"turn_retry_gap = \"soon\"": "notify.turn_retry_gap", "turn_retries = -1": "notify.turn_retries",
+		"limit_resume_after = \"later\"": "notify.limit_resume_after"} {
 		if _, err := ParseConfig("machine.toml", []byte("[notify]\n"+bad+"\n")); err == nil || !strings.Contains(err.Error(), says) {
 			t.Errorf("%s: %v, want it refused naming %s", bad, err, says)
 		}
@@ -421,7 +423,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes", "DefaultStoreGrowth", "Config.StoreGrowth",
-		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
+		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter", "Notify.ResumeAfterDuration", "DefaultLimitResumeAfter", "Notify.RetryGapDuration", "Notify.RetryCount", "DefaultTurnRetryGap", "DefaultTurnRetries",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",

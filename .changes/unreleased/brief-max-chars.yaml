@@ -1,0 +1,4 @@
+body: |-
+  - `[brief] max_chars` in `skein.toml` caps the brief a start gives each agent: 9500 characters when unset, as before, and from 2000 to 9500 when set. Past the cap the instructions are cut, each cut naming the file to read for the rest.
+  - `skein hook floor` reads each part of the start context twice, before the roster's cuts and after them, so the effect of `plugins_enabled`, `skills_enabled` and `max_chars` can be read side by side. Its `--json` holds the two readings as `before` and `after`.
+time: 2026-12-09T02:55:00.000000+00:00

@@ -1,6 +1,7 @@
 package observe
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -9,8 +10,8 @@ import (
 )
 
 // A limited agent's note takes its account's reset in place of "reset
-// unread", keeps what status added after it, and goes once the limit has
-// passed; any other note is left as it is.
+// unread" and gives it, keeps what status added after it, and stays unread
+// where no full window is read; any other note is left as it is.
 //
 // What it costs when this fails: status says a limited agent's reset is
 // unread while the switcher read it, or a held note's words are lost.
@@ -28,11 +29,12 @@ func TestALimitedNoteSaysItsReset(t *testing.T) {
 		{contract.LimitNote, true, week, "limit, until 14:30Z"},
 		{contract.LimitNote + "; 1 note held", true, week, "limit, until 14:30Z; 1 note held"},
 		{contract.LimitNote, false, nil, contract.LimitNote},
-		{contract.LimitNote + "; 1 note held", true, []spec.UsageWindow{{Pct: &empty, Reset: &reset}}, "1 note held"},
+		{contract.LimitNote + "; 1 note held", true, []spec.UsageWindow{{Pct: &empty, Reset: &reset}}, contract.LimitNote + "; 1 note held"},
 		{"parked", true, week, "parked"},
 	} {
-		if got := LimitedNote(c.note, c.read, c.windows, now); got != c.want {
-			t.Errorf("%q: %q, want %q", c.note, got, c.want)
+		got, until := LimitedNote(c.note, c.read, c.windows, now)
+		if got != c.want || until.IsZero() == strings.Contains(got, "until") {
+			t.Errorf("%q: %q with the reset %v, want %q", c.note, got, until, c.want)
 		}
 	}
 }

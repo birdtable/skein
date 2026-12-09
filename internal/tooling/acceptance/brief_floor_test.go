@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -39,6 +40,17 @@ func TestBriefFloor(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+	roster := filepath.Join(dir, "skein.toml")
+	src, err := os.ReadFile(roster)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(roster, append(src, "\n[brief]\nmax_chars = 2000\n"...), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(dir, "skein.md"), []byte(strings.Repeat("Build the shop with care. ", 400)), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	roots := []string{dir, env["XDG_CONFIG_HOME"], env["XDG_STATE_HOME"], env["XDG_DATA_HOME"], home}
 	none := func(string) bool { return false }
 	before := snapshot(t, none, roots...)
@@ -49,13 +61,14 @@ func TestBriefFloor(t *testing.T) {
 	}
 	for _, want := range []*regexp.Regexp{
 		regexp.MustCompile(`tidy/builder's start context, by part`),
-		regexp.MustCompile(`skein's brief +[0-9]+\n`),
-		regexp.MustCompile(`skein's skills +[0-9]+\n`),
-		regexp.MustCompile(`skills in the config home +[0-9]+ +skills_enabled`),
-		regexp.MustCompile(`plugins +unread +plugins_enabled +the plugins Claude knows are unread`),
-		regexp.MustCompile(`tool definitions +unread +Claude's own, not published`),
-		regexp.MustCompile(`system prompt +unread`),
-		regexp.MustCompile(`parts unread, so the start context is more than that`),
+		regexp.MustCompile(`part +before +after +cut by`),
+		regexp.MustCompile(`skein's brief +[0-9]+ +[0-9]+ +\[brief\] max_chars\n`),
+		regexp.MustCompile(`skein's skills +[0-9]+ +[0-9]+\n`),
+		regexp.MustCompile(`skills in the config home +[0-9]+ +[0-9]+ +skills_enabled`),
+		regexp.MustCompile(`plugins +unread +unread +plugins_enabled +the plugins Claude knows are unread`),
+		regexp.MustCompile(`tool definitions +unread +unread +Claude's own, not published`),
+		regexp.MustCompile(`system prompt +unread +unread`),
+		regexp.MustCompile(`read: about [0-9]+ tokens before the roster's cuts, [0-9]+ after; [0-9]+ parts unread, so the start context is more than that`),
 		regexp.MustCompile(`the roster could cut, .*skills_enabled \(1 of skills in the config home on\)`),
 	} {
 		if !want.MatchString(out) {
@@ -65,12 +78,28 @@ func TestBriefFloor(t *testing.T) {
 	if strings.Contains(out, "tool definitions                  0") {
 		t.Errorf("the unread tool definitions read as 0:\n%s", out)
 	}
+	if m := regexp.MustCompile(`skein's brief +([0-9]+) +([0-9]+)`).FindStringSubmatch(out); m == nil || atoi(t, m[2]) >= atoi(t, m[1]) || atoi(t, m[2]) > 500 {
+		t.Errorf("max_chars 2000 did not cut the brief below its whole size, to at most 500 tokens:\n%s", out)
+	}
 	for p, sum := range snapshot(t, none, roots...) {
 		if before[p] != sum {
 			t.Errorf("hook floor wrote %s", p)
 		}
 	}
+	if r := run("hook", "floor", "builder", "--file", filepath.Join(dir, "elsewhere", "skein.toml")); r.Code == 0 {
+		t.Errorf("--file naming no roster read the one beside it: exit 0:\n%s", r.Out())
+	}
 	if r := run("hook", "floor", "nobody"); r.Code != ending.Code(ending.Usage) {
 		t.Errorf("an agent the roster lacks: exit %d:\n%s", r.Code, r.Out())
 	}
+}
+
+// atoi is s as a number, failing the test where it is none.
+func atoi(t *testing.T, s string) int {
+	t.Helper()
+	n, err := strconv.Atoi(s)
+	if err != nil {
+		t.Fatalf("%q: %v", s, err)
+	}
+	return n
 }

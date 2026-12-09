@@ -41,22 +41,16 @@ var _ spec.Service = Host{}
 // New is the person's service manager, through the machine's tool.
 func New() Host { return Host{Run: Exec, Kind: manager()} }
 
-// probeName is the unit manager renders to learn which manager is here.
-const probeName = "skein-probe"
-
-// manager is the login service manager go-proc/service drives here, read
-// from the plan it renders for a unit: a systemd service is its name with
-// .service, a launchd agent a plist. A system it drives none of, or whose
-// unit folder it cannot find, is none.
+// manager is the login service manager go-proc/service drives here, as its
+// HostManager names it. Task Scheduler, which skein renders no unit for, and
+// a system with none are none.
 func manager() spec.ServiceManager {
-	p, err := gp.Description{Name: probeName, Argv: []string{"/" + probeName}}.Plan()
-	switch {
-	case err != nil || len(p.Files) == 0:
-		return spec.ManagerNone
-	case p.Name == probeName+".service":
+	switch gp.HostManager() {
+	case gp.ManagerSystemd:
 		return spec.ManagerSystemd
-	case strings.HasSuffix(p.Files[0].Path, ".plist"):
+	case gp.ManagerLaunchd:
 		return spec.ManagerLaunchd
+	case gp.ManagerTaskScheduler, gp.ManagerNone:
 	}
 	return spec.ManagerNone
 }

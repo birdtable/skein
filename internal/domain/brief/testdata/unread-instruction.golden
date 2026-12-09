@@ -2,7 +2,7 @@ you are          a, k
 contract         2
 the ladder       disagree in a message, then follow it or escalate it one rung; never stall. A refusal on safety stays a refusal: say so to your lead in one message.
 questions        AskUserQuestion is refused in this phase. unattended run: send your question up the ladder to your lead with SendMessage, state your recommended default, and carry on with it unless the work is irreversible.
-log              docs/runs/x.md (acme/hq). Write your NOW (a): line there as you work, citing a ticket, a sha or a decision, never HEAD.
+log              docs/runs/x.md (acme/hq). Write your NOW line there as you work, with `skein log now "<text>" --apply` and no git: it is written as a. Cite a ticket, a sha or a decision, never HEAD.
 left off         no NOW (a): line on the default branch yet. A line pushed only to a branch is not read.
 pickup           this brief is what you read: the pickup skill says where to start, and what not to fetch again.
 messages         batch them: one message per checkpoint, and no reply that only acknowledges.

@@ -24,26 +24,36 @@ type ContextsAsk struct {
 // A ContextAsk is one agent's part: the folder it works in, its session
 // and binding, the sessions other agents of the roster hold (whose
 // transcripts are never its), and its warning at Share percent of a Limit of
-// tokens, its rise read over Window. A Window of 0 reads no rise.
+// tokens, its rise read over Window. A Window of 0 reads no rise. Mode asks
+// for the permission mode its session was last seen in, and LastText for
+// the last text of its binding's transcript.
 type ContextAsk struct {
-	Agent   string        `json:"agent"`
-	Dir     string        `json:"dir"`
-	Session string        `json:"session,omitempty"`
-	Binding *Binding      `json:"binding,omitempty"`
-	Others  []string      `json:"others,omitempty"`
-	Limit   int           `json:"limit,omitempty"`
-	Share   int           `json:"share,omitempty"`
-	Window  time.Duration `json:"window,omitempty"`
+	Agent    string        `json:"agent"`
+	Dir      string        `json:"dir"`
+	Session  string        `json:"session,omitempty"`
+	Binding  *Binding      `json:"binding,omitempty"`
+	Others   []string      `json:"others,omitempty"`
+	Limit    int           `json:"limit,omitempty"`
+	Share    int           `json:"share,omitempty"`
+	Window   time.Duration `json:"window,omitempty"`
+	Mode     bool          `json:"mode,omitempty"`
+	LastText bool          `json:"lastText,omitempty"`
 }
 
 // A ContextReading is an agent's context: Context nil where no transcript
 // holds a reply, which is unread, never 0, and Unread then says why. Rise
-// is nil where it neither reads a rate nor stands past its share.
+// is nil where it neither reads a rate nor stands past its share. Mode and
+// LastText answer the ask's: each "" where it was not asked or not read,
+// and ModeUnread or LastUnread then says why, never a guess.
 type ContextReading struct {
-	Agent   string       `json:"agent"`
-	Context *int         `json:"context"`
-	Unread  string       `json:"unread,omitempty"`
-	Rise    *ContextRise `json:"rise,omitempty"`
+	Agent      string       `json:"agent"`
+	Context    *int         `json:"context"`
+	Unread     string       `json:"unread,omitempty"`
+	Rise       *ContextRise `json:"rise,omitempty"`
+	Mode       string       `json:"mode,omitempty"`
+	ModeUnread string       `json:"modeUnread,omitempty"`
+	LastText   string       `json:"lastText,omitempty"`
+	LastUnread string       `json:"lastUnread,omitempty"`
 }
 
 // A ContextRise is how an agent's context rose over a window: PerMinute

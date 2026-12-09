@@ -15,7 +15,6 @@ import (
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // Home is /api/v1/projects.
@@ -50,6 +49,7 @@ func (r *Reader) Home(ctx context.Context) (api.Home, error) {
 		h.NeedsYou = append(h.NeedsYou, snap.NeedsYou...)
 		h.Projects = append(h.Projects, s)
 	}
+	h.NeedsYou = append(h.NeedsYou, stalledNeeds(w.stalledSlots().slots, "")...)
 	sortNeeds(h.NeedsYou)
 	h.Machine = w.machine(running, &h.Unread)
 	return h, nil
@@ -125,6 +125,7 @@ func (w *world) machine(running int, unreadList *[]api.Unread) api.Machine {
 	}
 	*unreadList = append(*unreadList, unread("the machine's CPU and the rest of the machine", api.FromMachine, "the machine is not sampled"))
 	var err error
+	m.UnreadSlots = w.slotsUnread(unreadList)
 	m.Cap, m.Config, m.ConfigFile, err = w.r.machineFile()
 	if err != nil {
 		*unreadList = append(*unreadList, unread("machine.toml", api.FromRegistry, err.Error()))
@@ -136,16 +137,28 @@ func (w *world) machine(running int, unreadList *[]api.Unread) api.Machine {
 // defaults, which is nothing wrong) or unread with why, and its path from ~.
 func (r *Reader) machineFile() (*int, string, string, error) {
 	file := r.dirs().Tilde(r.cfg.MachineFile)
-	c, err := machine.ReadConfig(r.cfg.MachineFile)
+	c, err := r.machineView()
 	switch {
 	case err == nil:
 		return c.Cap, api.ConfigRead, file, nil
-	case errors.Is(err, machine.ErrNoConfig):
+	case errors.Is(err, spec.ErrNoMachineFile):
 		return nil, api.ConfigNone, file, nil
 	default:
 		return nil, api.ConfigUnread, file, err
 	}
 }
+
+// machineView is machine.toml as the machine file's reader reads it, an
+// error naming why where the reader was handed none.
+func (r *Reader) machineView() (spec.MachineFileView, error) {
+	if r.cfg.MachineView == nil {
+		return spec.MachineFileView{}, errNoMachineView
+	}
+	return r.cfg.MachineView(r.cfg.MachineFile)
+}
+
+// errNoMachineView is a reader made with no reader of machine.toml.
+var errNoMachineView = errors.New("this reader was handed no reader of machine.toml")
 
 // Registry is /api/v1/registry: the projects' names and status, from the
 // registry alone, so it answers at once where /api/v1/projects reads them all.
@@ -229,7 +242,7 @@ var ErrNoProfile = errors.New("no such profile")
 // thin until the sampler keeps a day of samples.
 func (r *Reader) Capacity(ctx context.Context, profile string) (api.Capacity, error) {
 	w := r.world(ctx)
-	c, err := machine.ReadConfig(r.cfg.MachineFile)
+	c, err := r.machineView()
 	if err != nil {
 		return api.Capacity{}, fmt.Errorf("%s: %w", r.cfg.MachineFile, err)
 	}
@@ -245,24 +258,25 @@ func (r *Reader) Capacity(ctx context.Context, profile string) (api.Capacity, er
 	if !ok {
 		return api.Capacity{}, Fail(ErrNoProfile, "machine.toml has no [profiles.%s], only %v", profile, names)
 	}
-	var here machine.Info
+	var here spec.MachineInfo
 	if r.cfg.Machine != nil {
 		here = r.cfg.Machine()
 	}
 	out := api.Capacity{Schema: api.Schema, Roles: []api.RoleCost{}, Fits: []api.RoleCount{}, Unread: []api.Unread{}, Binds: "unread",
 		Profile: api.Profile{Name: profile, Headroom: pr.Headroom, Swap: pr.Swap}}
-	switch pr.RAM {
-	case "", "auto":
+	switch {
+	case thisMachines(pr.RAM):
 		out.Profile.RAM = here.RAM
+	case !pr.RAM.OK:
+		return api.Capacity{}, fmt.Errorf("[profiles.%s] ram: %w", profile, notASize(pr.RAM))
 	default:
-		if out.Profile.RAM, err = machine.ParseSize(pr.RAM); err != nil {
-			return api.Capacity{}, fmt.Errorf("[profiles.%s] ram: %w", profile, err)
-		}
+		out.Profile.RAM = pr.RAM.Bytes
 	}
 	for _, n := range names {
 		ch := api.ProfileChoice{Name: n, Title: n}
-		if p := c.Profiles[n]; p.RAM != "" && p.RAM != "auto" {
-			if b, err := machine.ParseSize(p.RAM); err == nil {
+		if p := c.Profiles[n]; !thisMachines(p.RAM) {
+			if p.RAM.OK {
+				b := p.RAM.Bytes
 				ch.RAM = &b
 			}
 		} else if here.RAM > 0 {
@@ -275,10 +289,11 @@ func (r *Reader) Capacity(ctx context.Context, profile string) (api.Capacity, er
 	if pr.Cores != nil {
 		out.Profile.Cores = *pr.Cores
 	}
-	if pr.Reserve != "" {
-		if out.Profile.Reserve, err = machine.ParseSize(pr.Reserve); err != nil {
-			return api.Capacity{}, fmt.Errorf("[profiles.%s] reserve: %w", profile, err)
+	if pr.Reserve.Text != "" {
+		if !pr.Reserve.OK {
+			return api.Capacity{}, fmt.Errorf("[profiles.%s] reserve: %w", profile, notASize(pr.Reserve))
 		}
+		out.Profile.Reserve = pr.Reserve.Bytes
 	} else {
 		out.Unread = append(out.Unread, unread("the reserve", api.FromMachine, "the profile sets none, and the rest of the machine is not sampled"))
 	}
@@ -381,3 +396,10 @@ func fit(out *api.Capacity, roles map[string]*api.RoleCost, order []string) {
 	}
 	out.Binds, out.Cap = binds, &total
 }
+
+// thisMachines is whether a profile's ram is this machine's: unset, or
+// "auto".
+func thisMachines(ram spec.Size) bool { return ram.Text == "" || ram.Text == "auto" }
+
+// notASize is a profile's size that does not read.
+func notASize(s spec.Size) error { return fmt.Errorf("%q is not a size like 64G or 512M", s.Text) }

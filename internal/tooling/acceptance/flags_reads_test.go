@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
 // readsFlagRows are the flags and variables of the commands that only read:
@@ -125,6 +126,32 @@ func readsExit(name string) int {
 func TestTheReadingCommandsFlagsHoldAsRowsSay(t *testing.T) {
 	t.Parallel()
 	runFlagRows(t, append(append([]flagRow{}, readsFlagRows...), readsEnvRows()...))
+}
+
+// check reads SKEIN_FILE and SKEIN_PROJECT as the other reading commands
+// do: SKEIN_FILE names the roster when the folder holds none, and a
+// SKEIN_PROJECT the registry does not hold is said, with no roster to fall
+// back on, and ends failed, as check ends on any problem. Check has no flag
+// but --file, which would stand in for SKEIN_FILE, so its rows are run here
+// and not in the flag matrix, which wants a flag a row holds.
+//
+// What it costs when this fails: check reads another roster than the one
+// the variable names, or passes a project nobody registered.
+func TestCheckReadsTheRostersVariables(t *testing.T) {
+	t.Parallel()
+	for _, r := range []flagRow{
+		{name: "check SKEIN_FILE names the roster", args: []string{"check"},
+			files: map[string]string{"other.toml": setupRoster}, env: map[string]string{"SKEIN_FILE": "other.toml"}, stdout: []string{"ok  1 agent"}},
+		{name: "check SKEIN_PROJECT of no project, and no roster, is failed", args: []string{"check"},
+			env: map[string]string{"SKEIN_PROJECT": "ghost"}, code: ending.Code(ending.Failed), stderr: []string{"SKEIN_PROJECT=ghost is not a registered project"}},
+	} {
+		t.Run(r.name, func(t *testing.T) {
+			t.Parallel()
+			if d := r.run(t, isolate.TempDir(t)); len(d) > 0 {
+				t.Errorf("%s: %s", r.name, strings.Join(d, "\n"))
+			}
+		})
+	}
 }
 
 // status draws no tree and lists no other sessions unless asked: both flags

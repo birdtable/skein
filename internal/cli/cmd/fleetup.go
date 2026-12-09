@@ -189,7 +189,7 @@ func heldEnding(started, held int) ui.Ending {
 	return ui.StoppedAt(fmt.Sprintf("started %d, %d queued", started, held), names.Expand(names.Tool+" {up} --apply --watch")+" starts them as room frees")
 }
 
-// projectFile is name in project's folder of skein's state: the watch's log,
+// projectFile is name in project's folder of skein's state: the fleet worker's log,
 // and a plist from before the Engine.
 func projectFile(d paths.Dirs, project, name string) (string, error) {
 	if d.State == "" {

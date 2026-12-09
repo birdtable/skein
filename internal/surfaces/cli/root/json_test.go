@@ -24,6 +24,7 @@ func withoutJSON() []string {
 		"hook list",
 		"init",
 		"job stop",
+		"log now",
 		"open",
 		"park",
 		"projects",

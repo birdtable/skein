@@ -12,14 +12,12 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/adapters/proc"
 	api "github.com/birdtable/skein/internal/app/query/shape"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
-	"github.com/birdtable/skein/internal/machine"
 )
 
 // heartbeatWindow is the contract's: turns a minute over the last 30.
@@ -221,7 +219,7 @@ func (p *project) shellsLive(ag *agent, from time.Time) map[int]bool {
 		if kindOf(pr, false, tree[0].PID) != "shell" {
 			continue
 		}
-		if t, ok := proc.When(pr.Start); ok {
+		if t, ok := p.procStart(pr.Start); ok {
 			timed = append(timed, t)
 		} else {
 			untimed++
@@ -281,13 +279,21 @@ func (p *project) dirs() paths.Dirs {
 }
 
 // machineFile is the machine.toml the reader was given, the same one Home
-// reads: the config home's only when the reader names none.
+// reads: "" where it names none, which is no machine level.
 func (p *project) machineFile() string {
-	if p.w != nil && p.w.r != nil && p.w.r.cfg.MachineFile != "" {
+	if p.w != nil && p.w.r != nil {
 		return p.w.r.cfg.MachineFile
 	}
-	mf, _ := machine.ConfigPath(p.dirs()) //nolint:errcheck // no machine.toml is no machine level
-	return mf
+	return ""
+}
+
+// procStart is when a process started, from the table's start text, as the
+// reader was handed it: false where it was handed no reader of the text.
+func (p *project) procStart(start string) (time.Time, bool) {
+	if p.w == nil || p.w.r == nil || p.w.r.cfg.ProcStart == nil {
+		return time.Time{}, false
+	}
+	return p.w.r.cfg.ProcStart(start)
 }
 
 // effective is name's config with every level applied: false when it
@@ -458,7 +464,7 @@ func (p *project) processes(ag *agent) []api.Process {
 // kindOf says what a process of an agent's tree is, from its name and
 // place, never its arguments: the runtime at the root, a stdio MCP server
 // started by it, a shell, or other.
-func kindOf(pr proc.Proc, root bool, rootPID int) string {
+func kindOf(pr spec.Proc, root bool, rootPID int) string {
 	name := strings.ToLower(path.Base(pr.Name))
 	switch {
 	case root:
