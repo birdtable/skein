@@ -73,7 +73,6 @@
 2 internal/adapters/machine/disk_test.go
 2 internal/adapters/machine/gpu_test.go
 3 internal/adapters/machine/lock_test.go
-1 internal/adapters/machine/platform_windows_test.go
 10 internal/adapters/machine/pool_test.go
 1 internal/adapters/machine/reader_test.go
 8 internal/adapters/machine/trusted_test.go link

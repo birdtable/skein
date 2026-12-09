@@ -1,0 +1,3 @@
+body: |-
+  - skein finds git where a login unit's short PATH does not reach, such as Homebrew's `/opt/homebrew/bin/git`, so the Engine's worker reads and writes git as a shell does. A git that another account can change is passed over, and with none found the error names every place skein looked.
+time: 2026-12-09T00:10:00.000000+01:00
