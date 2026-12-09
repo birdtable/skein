@@ -10,9 +10,6 @@ import (
 	"go/ast"
 	"go/parser"
 	"go/token"
-	"io/fs"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
@@ -56,26 +53,19 @@ func viewFactsFaults(rel string, src []byte) ([]string, error) {
 // should be refused in its place.
 func TestTheViewPutsNoFacts(t *testing.T) {
 	t.Parallel()
-	dir := filepath.Join(root(t), viewReadDir)
 	files := 0
-	err := filepath.WalkDir(dir, func(p string, d fs.DirEntry, err error) error {
-		if err != nil || d.IsDir() || filepath.Ext(p) != ".go" {
-			return err
+	for rel, f := range repoTree(t) {
+		if !strings.HasPrefix(rel, viewReadDir+"/") || !strings.HasSuffix(rel, ".go") {
+			continue
 		}
 		files++
-		src, err := os.ReadFile(p)
+		faults, err := viewFactsFaults(rel, f.Data)
 		if err != nil {
-			return err
+			t.Fatal(err)
 		}
-		rel, _ := filepath.Rel(root(t), p)
-		faults, err := viewFactsFaults(filepath.ToSlash(rel), src)
-		for _, f := range faults {
-			t.Error(f)
+		for _, fault := range faults {
+			t.Error(fault)
 		}
-		return err
-	})
-	if err != nil {
-		t.Fatal(err)
 	}
 	if files == 0 {
 		t.Fatalf("%s holds no Go file, so this read nothing", viewReadDir)
