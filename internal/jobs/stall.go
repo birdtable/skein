@@ -7,6 +7,7 @@ package jobs
 // holder's own agent decides.
 
 import (
+	"errors"
 	"strings"
 	"time"
 
@@ -195,8 +196,8 @@ func StalledRead(d paths.Dirs, project string, all map[string]machine.Job, now t
 }
 
 // StalledNow is StalledRead of every holder, machine.toml's [jobs] read at
-// each call: the view's reading (#396). A machine.toml that does not read
-// is why the slots were not.
+// each call: the view's reading (#396). No machine.toml declares no slots,
+// which is nothing unread; one that does not read is why the slots were not.
 func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 	return func(now time.Time) ([]kspec.StalledSlot, []kspec.UnreadSlot, string) {
 		mf, err := machine.ConfigPath(d)
@@ -204,7 +205,10 @@ func StalledNow(d paths.Dirs) func(time.Time) ([]kspec.StalledSlot, []kspec.Unre
 			return nil, nil, "machine.toml: " + err.Error()
 		}
 		c, err := machine.ReadConfig(mf)
-		if err != nil {
+		switch {
+		case errors.Is(err, machine.ErrNoConfig):
+			return nil, nil, ""
+		case err != nil:
 			return nil, nil, "machine.toml: " + err.Error()
 		}
 		return StalledRead(d, "", c.Jobs, now)

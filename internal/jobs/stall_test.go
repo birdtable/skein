@@ -4,7 +4,9 @@ import (
 	"context"
 	"errors"
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -233,3 +235,24 @@ type saysStatus struct {
 }
 
 func (s saysStatus) Read(string, int) (Status, error) { return s.st, nil }
+
+// With no machine.toml, no slots are declared: the view's reading is none
+// and nothing unread, so the page draws no line that lands only with the
+// answer. A machine.toml that does not read is why the slots were not.
+//
+// What it costs when this fails: every machine without machine.toml shows
+// its slots as unread, and the home's tiles move when the answer lands.
+func TestNoMachineTomlDeclaresNoSlots(t *testing.T) {
+	t.Parallel()
+	d := paths.Dirs{State: isolate.TempDir(t), Config: isolate.TempDir(t)}
+	s, u, why := StalledNow(d)(time.Now())
+	if len(s) != 0 || len(u) != 0 || why != "" {
+		t.Errorf("no machine.toml read %v, %v, %q; want none and nothing unread", s, u, why)
+	}
+	if err := os.WriteFile(filepath.Join(d.Config, "machine.toml"), []byte("[jobs\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, why := StalledNow(d)(time.Now()); !strings.HasPrefix(why, "machine.toml: ") {
+		t.Errorf("a machine.toml that does not parse read why %q; want machine.toml's error", why)
+	}
+}
