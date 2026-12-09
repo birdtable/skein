@@ -56,7 +56,7 @@ func fullAutoStore(t *testing.T) {
 	}
 	// a day's keep, and the Engine again: it sweeps each fleet it owns as it starts
 	mt := filepath.Join(env["XDG_CONFIG_HOME"], "skein", "machine.toml")
-	was, err := os.ReadFile(mt) //nolint:gosec // the test's own machine.toml
+	was, err := os.ReadFile(mt)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -64,7 +64,7 @@ func fullAutoStore(t *testing.T) {
 	stop()
 	enginetest.Again(t, isolate.TempDir(t), env)
 	for end := time.Now().Add(time.Minute); held() != 1 && time.Now().Before(end); {
-		time.Sleep(200 * time.Millisecond)
+		pauseFor(t, 200*time.Millisecond)
 	}
 	if got := held(); got != 1 {
 		t.Fatalf("after a sweep at keep_days 1 the database holds %d tool calls, want only today's", got)
