@@ -233,7 +233,7 @@ A drain is proven on Linux: go test of every package on macOS, in one job, runs 
 `ci:race-all`. A pull request labelled `ci:full` is the Linux whole tree, with race on the race list alone
 and no macOS. Windows, macOS and race on every package (a job a domain) are also in
 `long-runs.yml` every night, with the store's writer for five minutes, fuzz, the journeys in WebKit, vuln, licences, every commit's
-secrets and the release dry run, which reports and never holds. `weekly-hunt.yml` repeats on
+secrets and the release dry run, which reports and never holds. The release workflow runs the same go test on Windows and macOS (arm and Intel) at the tag, and publish waits for it. `weekly-hunt.yml` repeats on
 Sundays the tests that failed and then passed on a rerun and fuzzes each target for ten minutes,
 and `flake-hunt.yml` runs one test many times by hand. `public-text.yml` is the org's
 check of what a pull request publishes, on every pull request, a draft too, since a draft's text
