@@ -34,7 +34,7 @@ const machineHome = `"ssh" is the machine's to choose, never a roster's: its own
 // [launcher] kind = "ssh" with a host reads, its keys are in the locked
 // class, so a misspelling is refused with the key it meant, and a roster, a
 // kind's file or an agent's that names ssh or an ssh host is refused naming
-// the key and machine.toml (#4422).
+// the key and machine.toml.
 //
 // What it costs when this fails: a roster pulled from someone else's repo
 // sends this machine's agents over ssh to a host its owner never chose, or

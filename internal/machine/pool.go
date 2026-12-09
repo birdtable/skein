@@ -11,5 +11,5 @@ import osmachine "github.com/birdtable/skein/internal/adapters/machine"
 type JobPool = osmachine.JobPool
 
 // AppendLine adds a line to a file another program made: hatch's budget
-// clock, which a slot's wait pauses (#3596).
+// clock, which a slot's wait pauses.
 func AppendLine(path, line string) error { return osmachine.AppendLine(path, line) }

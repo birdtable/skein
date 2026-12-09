@@ -170,7 +170,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 	}
 	// A job with no commands is taken only through skein job, as make check
 	// takes [jobs.check]: it reads, where it once made the whole file
-	// unreadable and refused every start (B-493).
+	// unreadable and refused every start.
 	if err := os.WriteFile(p, []byte("[jobs.check]\nslots = 2\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
@@ -201,7 +201,7 @@ func TestTheGuardsTablesReadAndCheck(t *testing.T) {
 	}
 }
 
-// G-537: a [jobs.<name>] takes an except list of patterns, read as they are
+// A [jobs.<name>] takes an except list of patterns, read as they are
 // written; one on a job with no commands leaves out of nothing and is
 // refused, naming the job, and a misspelt key is not read as it.
 func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
@@ -230,7 +230,7 @@ func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
 
 // A [jobs] commands or except entry that is no Bash(...) rule matches
 // nothing, so a slot the person meant to hold is left free: machine.toml
-// refuses it, naming the entry and the rule it likely meant (G-537).
+// refuses it, naming the entry and the rule it likely meant.
 func TestAJobPatternThatIsNoBashRuleIsRefused(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
@@ -319,7 +319,7 @@ func TestTurnRetriesAreChecked(t *testing.T) {
 	}
 }
 
-// B-474: [git] status_timeout is a time, read, and a value that is not one
+// [git] status_timeout is a time, read, and a value that is not one
 // is refused by name.
 func TestGitStatusTimeoutIsATime(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[git]\nstatus_timeout = \"20s\"\n"))
@@ -334,7 +334,7 @@ func TestGitStatusTimeoutIsATime(t *testing.T) {
 	}
 }
 
-// B-496: [git] fetch_timeout is a time, read, and a value that is not one
+// [git] fetch_timeout is a time, read, and a value that is not one
 // is refused.
 func TestFetchTimeoutIsATime(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[git]\nfetch_timeout = \"20s\"\n"))
@@ -360,7 +360,7 @@ func TestHoldAwakeIsOffOrWhileWorking(t *testing.T) {
 	}
 }
 
-// #143: [clones] names a person's own clone of a repo, by owner/name, at a
+// [clones] names a person's own clone of a repo, by owner/name, at a
 // folder from / or ~/; anything else is refused with its key.
 func TestClonesNameAFolderPerRepo(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[clones]\n\"me/shop\" = \"~/code/shop\"\n\"me/docs\" = \"/w/docs\"\n"))
@@ -379,8 +379,8 @@ func TestClonesNameAFolderPerRepo(t *testing.T) {
 }
 
 // A table this build does not read, such as one a launcher an earlier
-// build had kept here, is one warning at its line and read past (#1780,
-// #3578): it blocks no start, and nothing in it turns anything on.
+// build had kept here, is one warning at its line and read past:
+// it blocks no start, and nothing in it turns anything on.
 //
 // What it costs when this fails: a machine.toml written for an earlier
 // build stops every project on the machine, or an old allow_host switches
@@ -408,15 +408,15 @@ func TestATableThisBuildDoesNotReadIsWarnedAndOpensNothing(t *testing.T) {
 	}
 }
 
-// The package is two halves by file, so each can move on its own (#762): what
+// The package is two halves by file, so each can move on its own: what
 // the OS says in reader.go, which forwards to internal/adapters/machine since
-// that half moved there (#868), machine.toml in file.go. A symbol in the
+// that half moved there, machine.toml in file.go. A symbol in the
 // wrong half is named, and machine.go, which held both, stays gone.
 func TestEachSymbolIsInItsHalf(t *testing.T) {
 	want := map[string]string{
-		// the OS reader's names, forwarded to internal/adapters/machine (#868)
+		// the OS reader's names, forwarded to internal/adapters/machine
 		"Info": "reader.go", "Read": "reader.go", "PressureLevel": "reader.go",
-		// the trusted read of a config file, forwarded likewise (#3548)
+		// the trusted read of a config file, forwarded likewise
 		"Untrusted": "reader.go", "ReadTrusted": "reader.go", "TooBig": "reader.go", "ConfigFiles": "reader.go",
 	}
 	for _, n := range []string{
@@ -494,7 +494,7 @@ func declNames(d ast.Decl) []string {
 }
 
 // [memory]'s per_agent, floor_fraction, floor_min and agents_per_core are
-// the numbers the derived cap and floor take (#2385); a machine.toml that
+// the numbers the derived cap and floor take; a machine.toml that
 // sets none, or has no [memory], leaves them at skein's defaults (0).
 func TestMemoryDeriveRule(t *testing.T) {
 	c, err := ParseConfig("machine.toml", []byte("[memory]\nper_agent = \"1G\"\nfloor_fraction = 0.2\nfloor_min = \"4G\"\nagents_per_core = 3\n"))
@@ -510,7 +510,7 @@ func TestMemoryDeriveRule(t *testing.T) {
 	}
 }
 
-// [disk] available is the disk guard's floor (#3475): skein's 20G where
+// [disk] available is the disk guard's floor: skein's 20G where
 // machine.toml sets none, with or without a [disk] table, so a machine
 // with no machine.toml is guarded too; what it sets where it does; and
 // "0" turns the guard off.
@@ -545,7 +545,7 @@ func TestTheDiskFloorDefaultsTo20G(t *testing.T) {
 }
 
 // [disk] scratch_days is how long skein prune keeps scratch untouched:
-// 7 days unset, what it says where set (#3475).
+// 7 days unset, what it says where set.
 func TestScratchIsKeptSevenDaysUnlessSet(t *testing.T) {
 	if got := (Config{}).ScratchAfter(); got != 7*24*time.Hour {
 		t.Errorf("unset: %v", got)
@@ -557,7 +557,7 @@ func TestScratchIsKeptSevenDaysUnlessSet(t *testing.T) {
 }
 
 // [disk] store_growth is the growth a day past which doctor warns of a
-// database: 1G unset, what it says where set, and 0 off (#747).
+// database: 1G unset, what it says where set, and 0 off.
 func TestStoreGrowthIsAGigabyteADayUnlessSet(t *testing.T) {
 	t.Parallel()
 	if got := (Config{}).StoreGrowth(); got != 1<<30 {
@@ -585,7 +585,7 @@ func TestThePruneRunsDailyAndHourlyOnTheFloorUnlessSet(t *testing.T) {
 	}
 }
 
-// #3419: a [pools.<name>] gives its jobs one set of slots and one queue:
+// A [pools.<name>] gives its jobs one set of slots and one queue:
 // each pooled job reads the pool's slots and its name as its queue, and a
 // job outside a pool keeps its own. A pool of no slots or no jobs, one
 // naming a job machine.toml lacks, a job in two pools, a pooled job that
@@ -634,7 +634,7 @@ jobs = ["check", "heavy-test"]
 // [guards], [accounts]), where a typo read as the default leaves a limit
 // off, and anywhere else is a warning with its line and the key it likely
 // meant, the file read past it, so one machine.toml written for a newer
-// skein does not stop every project on the machine (#1780).
+// skein does not stop every project on the machine.
 func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 	t.Parallel()
 	for body, want := range map[string]string{
@@ -643,7 +643,7 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 		"[jobs.t]\nslots = 1\nslot = 1\ncommands = [\"Bash(x)\"]\n":                 "3: jobs.t.slot is not a key skein knows. Did you mean slots?",
 		"[jobs.t]\nslots = 1\ncommands = [\"Bash(x*)\"]\nexcepts = [\"Bash(x)\"]\n": "4: jobs.t.excepts is not a key skein knows. Did you mean except?",
 		// go-toml leaves an inline table's key out of the path it names
-		// (a review of #3645): the whole path, and its nearest.
+		// the whole path, and its nearest.
 		"[jobs]\nheavy = { slots = 1, commands = [\"Bash(x)\"], slotz = 1 }\n": "2: jobs.heavy.slotz is not a key skein knows. Did you mean slots?",
 		"[disk]\nfree = \"9G\"\n":         "2: disk.free is not a key skein knows",
 		"[notify]\nstal_after = \"1m\"\n": "2: notify.stal_after is not a key skein knows. Did you mean stall_after?",
@@ -674,7 +674,7 @@ func TestAnUnknownKeyIsRefusedOnlyInTheSecurityClass(t *testing.T) {
 
 // TestTheForgeTableReadsAndChecks: [forge]'s share and cache read, each
 // unset is its default, 0 turns either off, and a share below 0, a cache
-// that is no duration or a misspelt key is refused by name (#3586).
+// that is no duration or a misspelt key is refused by name.
 //
 // What it costs when this fails: a machine's bound on an agent's calls of
 // the forge is read as another number, or a typo leaves the default.
@@ -709,7 +709,7 @@ func TestTheForgeTableReadsAndChecks(t *testing.T) {
 }
 
 // [floor] write is the operator's switch for the managed-file writer
-// (#1859; operator, 6 Dec): off when missing, a bool when set, a value of
+// off when missing, a bool when set, a value of
 // another type refused by name, and a misspelt key read as missing, so off,
 // with nearest's "Did you mean" naming write.
 //
