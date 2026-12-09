@@ -23,6 +23,7 @@ import (
 
 	"github.com/birdtable/skein/internal/domain/governance/contract"
 	"github.com/birdtable/skein/internal/formation"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/redact"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
@@ -54,14 +55,21 @@ type Sender func(ctx context.Context, rows []spec.Notice, text string) error
 // the location its quiet span is, the asks open now, the rows and the
 // sender. Keep, where set, keeps a row open though its ask is gone this
 // round: an ask whose finding comes and goes within one episode.
+//
+// Unattended is a phase nobody watches, and Tell the notice kinds its
+// [states.<name>] tell still sends a person then: a row to the operator of
+// any other kind is cut (spec.NoticeCut), and held again once attended. A
+// message to an agent, a lead among them, is never held so.
 type Round struct {
-	Project string
-	Notify  *formation.Notify
-	Now     time.Time
-	Asks    []Ask
-	Store   spec.Notices
-	Send    Sender
-	Keep    func(spec.Notice) bool
+	Project    string
+	Notify     *formation.Notify
+	Now        time.Time
+	Asks       []Ask
+	Store      spec.Notices
+	Send       Sender
+	Keep       func(spec.Notice) bool
+	Unattended bool
+	Tell       []string
 }
 
 // A Result is what a round did: rows added, sends made (a digest is one),
@@ -85,19 +93,7 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	for _, a := range r.Asks {
 		live[a.Key] = true
 	}
-	var rows []spec.Notice
-	for _, n := range open {
-		if live[n.Ask] || r.Keep != nil && r.Keep(n) {
-			rows = append(rows, n)
-			continue
-		}
-		n.State, n.Closed = spec.NoticeClosed, r.Now
-		if err := r.Store.PutNotice(ctx, n); err != nil {
-			res.Errs = append(res.Errs, err)
-			continue
-		}
-		res.Closed++
-	}
+	rows, parked := r.closeGone(ctx, open, live, &res)
 	for _, a := range r.Asks {
 		for _, add := range []func(context.Context, Ask, []spec.Notice) ([]spec.Notice, []error){r.messages, r.add} {
 			added, errs := add(ctx, a, rows)
@@ -109,13 +105,112 @@ func (r Round) Run(ctx context.Context) (Result, error) {
 	sent, errs := r.sendDue(ctx, rows)
 	res.Sent += sent
 	res.Errs = append(res.Errs, errs...)
+	res.Errs = append(res.Errs, r.settle(ctx, parked, deliveredAt(rows))...)
 	res.Rows = rows
 	return res, nil
 }
 
+// closeGone closes the rows of open whose ask is not live and that Keep
+// does not keep, and returns the rows left open and those parked: a failed
+// notice to the operator whose ask is gone, kept failed and sent no more
+// until one is delivered after it (failedToOperator).
+func (r Round) closeGone(ctx context.Context, open []spec.Notice, live map[string]bool, res *Result) (rows, parked []spec.Notice) {
+	delivered := deliveredAt(open)
+	for _, n := range open {
+		switch {
+		case live[n.Ask] || r.Keep != nil && r.Keep(n):
+			rows = append(rows, r.reopen(ctx, n, res))
+		case failedToOperator(n) && n.Tried.After(delivered):
+			parked = append(parked, r.park(ctx, n, res))
+		default:
+			r.close(ctx, n, res)
+		}
+	}
+	return rows, parked
+}
+
+// reopen is n open again: a parked row whose ask is back is tried again.
+func (r Round) reopen(ctx context.Context, n spec.Notice, res *Result) spec.Notice {
+	if failedToOperator(n) && !n.Closed.IsZero() {
+		n.Closed = time.Time{}
+		res.Errs = appendErr(res.Errs, r.Store.PutNotice(ctx, n))
+	}
+	return n
+}
+
+// park is n parked, its Closed set the first round its ask is gone.
+func (r Round) park(ctx context.Context, n spec.Notice, res *Result) spec.Notice {
+	if n.Closed.IsZero() {
+		n.Closed = r.Now
+		res.Errs = appendErr(res.Errs, r.Store.PutNotice(ctx, n))
+		res.Closed++
+	}
+	return n
+}
+
+// close closes n. A parked row keeps the time its ask went, and was
+// counted then.
+func (r Round) close(ctx context.Context, n spec.Notice, res *Result) {
+	wasParked := failedToOperator(n) && !n.Closed.IsZero()
+	n.State = spec.NoticeClosed
+	if !wasParked {
+		n.Closed = r.Now
+	}
+	if err := r.Store.PutNotice(ctx, n); err != nil {
+		res.Errs = append(res.Errs, err)
+		return
+	}
+	if !wasParked {
+		res.Closed++
+	}
+}
+
+// failedToOperator is whether n is a notice to the operator whose last try
+// failed. One whose ask is gone stays failed, its Closed set and sent no
+// more, until a later notice to the operator is delivered: a closed ask
+// does not mend the channel, and the failing line holds (spec.FailingOf).
+func failedToOperator(n spec.Notice) bool {
+	return n.To == spec.NoticeToOperator && n.State == spec.NoticeFailed
+}
+
+// deliveredAt is when rows last delivered a notice to the operator, zero
+// for never.
+func deliveredAt(rows []spec.Notice) time.Time {
+	var at time.Time
+	for _, n := range rows {
+		if n.To == spec.NoticeToOperator && n.State == spec.NoticeSent && n.Sent.After(at) {
+			at = n.Sent
+		}
+	}
+	return at
+}
+
+// settle closes each parked row tried before delivered: a notice to the
+// operator went after it, so the channel works again.
+func (r Round) settle(ctx context.Context, parked []spec.Notice, delivered time.Time) []error {
+	var errs []error
+	for _, n := range parked {
+		if n.Tried.After(delivered) {
+			continue
+		}
+		n.State = spec.NoticeClosed
+		errs = appendErr(errs, r.Store.PutNotice(ctx, n))
+	}
+	return errs
+}
+
+// appendErr is errs with err, where there is one.
+func appendErr(errs []error, err error) []error {
+	if err != nil {
+		return append(errs, err)
+	}
+	return errs
+}
+
 // messages adds a's rows at step 0 that rows lacks: one per agent it is
 // posted to, through its inbox, and its record. Quiet and digest are a
-// person's, so they are due at once.
+// person's, so they are due at once. An ask while unattended tells them
+// how to decide it (DecideLine).
 func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.Notice, []error) {
 	have := map[noticeKey]bool{}
 	for _, n := range rows {
@@ -131,9 +226,13 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 	}
 	var added []spec.Notice
 	var errs []error
+	text := a.Text
+	if r.Unattended && a.Kind == formation.NoticeAsk {
+		text += " " + DecideLine(a.Agent, a.Key)
+	}
 	for _, t := range tos {
 		n := spec.Notice{Project: r.Project, Ask: a.Key, Step: 0, Channel: t.channel, Kind: a.Kind, To: t.who,
-			Agent: a.Agent, Text: a.Text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
+			Agent: a.Agent, Text: text, State: spec.NoticeHeld, Due: r.Now, Created: r.Now}
 		if have[keyOf(n)] {
 			continue
 		}
@@ -144,6 +243,14 @@ func (r Round) messages(ctx context.Context, a Ask, rows []spec.Notice) ([]spec.
 		added = append(added, n)
 	}
 	return added, errs
+}
+
+// DecideLine is what an agent told of agent's ask, key, while nobody
+// watches is to answer it with: the answer goes to agent as a note and is
+// kept as the ask's decision.
+func DecideLine(agent, key string) string {
+	return fmt.Sprintf("No person is asked: decide it with %s %s %s \"<answer>\" --decides %q --apply (add --opinion <agent> if one gave it).",
+		names.Tool, names.Send, agent, key)
 }
 
 // routes are the routes that carry kind, in the roster's order: its steps.
@@ -309,6 +416,24 @@ func (r Round) sendDue(ctx context.Context, rows []spec.Notice) (int, []error) {
 	for i, n := range rows {
 		at[keyOf(n)] = i
 	}
+	for i, n := range rows {
+		state := n.State
+		switch {
+		case r.cut(n):
+			state = spec.NoticeCut
+		case n.State == spec.NoticeCut:
+			state = spec.NoticeHeld
+		}
+		if state == n.State {
+			continue
+		}
+		n.State = state
+		if err := r.Store.PutNotice(ctx, n); err != nil {
+			errs = append(errs, err)
+			continue
+		}
+		rows[i] = n
+	}
 	for _, b := range r.batches(rows) {
 		text, err := r.text(b)
 		if err == nil {
@@ -362,6 +487,15 @@ func (r Round) batches(rows []spec.Notice) [][]spec.Notice {
 		out = append(out, digests[g])
 	}
 	return out
+}
+
+// cut is whether n, held, failed or cut, waits while the phase is
+// unattended: a step to the operator, the one person a route names, of a
+// kind the state's tell does not list. A step to a lead or an agent, and a
+// message at step 0, always go.
+func (r Round) cut(n spec.Notice) bool {
+	held := n.State == spec.NoticeHeld || n.State == spec.NoticeFailed || n.State == spec.NoticeCut
+	return held && r.Unattended && n.Step > 0 && n.To == formation.ToOperator && !slices.Contains(r.Tell, n.Kind)
 }
 
 // text is what b's channel carries of b's lines, one per line, as its

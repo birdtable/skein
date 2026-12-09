@@ -22,7 +22,7 @@ func TestStatusAndDoctorSayTheNoticesToYouNotDelivered(t *testing.T) { //nolint:
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	first := time.Now().Add(-time.Hour).Truncate(time.Minute)
 	failed := spec.Notice{Ask: "a", To: spec.NoticeToOperator, State: spec.NoticeFailed, Failing: first,
-		Tried: first.Add(30 * time.Minute), Due: first.Add(90 * time.Minute), Err: "ntfy answered 502 Bad Gateway"}
+		Tried: first.Add(30 * time.Minute), Due: first.Add(90 * time.Minute), Err: "the ntfy channel answered 502 Bad Gateway"}
 	reads := engineReads{notices: []spec.Notice{failed}}
 	swap(t, &EngineReads, func(string) spec.EngineReads { return reads })
 	if _, err := Engine.List(envDirs(t).State).Hand(t.Context(), spec.Fleet{Name: "acme", File: realOf(t, p.file)}); err != nil {
@@ -39,7 +39,7 @@ func TestStatusAndDoctorSayTheNoticesToYouNotDelivered(t *testing.T) { //nolint:
 	}
 
 	status, doctor := says("a notice failing")
-	line := "1 notice to you not delivered since " + hm(first) + ": the last try, at " + hm(first.Add(30*time.Minute)) + ", failed: ntfy answered 502 Bad Gateway"
+	line := "1 notice to you not delivered since " + hm(first) + ": the last try, at " + hm(first.Add(30*time.Minute)) + ", failed: the ntfy channel answered 502 Bad Gateway"
 	if want := line + "; the next is at " + hm(first.Add(90*time.Minute)); status != want {
 		t.Errorf("status says %q, want %q", status, want)
 	}

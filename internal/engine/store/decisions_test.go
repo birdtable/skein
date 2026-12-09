@@ -171,3 +171,49 @@ func TestADecisionIsOneLineOnItsChain(t *testing.T) {
 		t.Errorf("the lines are %+v, want builder-2's at its decision and none's at its question", lines)
 	}
 }
+
+// A note that answers an ask is kept as that question's decision as it is
+// held: kind answer, by its sender, asked when the ask's first notice was
+// made, decided as it was sent, its text by digest and the opinion it took,
+// with one line on the chain about the asker. A second answer to the same
+// ask is held as a note and decides nothing.
+//
+// What it costs when this fails: a question decided at the top of the chain
+// while nobody watched leaves no record that it was, or a second answer
+// rewrites the first.
+func TestAnAnswerIsKeptAsItsQuestionsDecision(t *testing.T) {
+	t.Parallel()
+	w := openChained(t)
+	ctx := t.Context()
+	at := time.Date(2026, 12, 8, 3, 0, 0, 0, time.UTC)
+	ask := "builder-2|ask|2026-12-08T03:00:00Z"
+	if err := w.AddNotice(ctx, spec.Notice{Project: "acme", Ask: ask, Step: 2, Channel: "push", Kind: "ask", To: "operator",
+		Agent: "builder-2", Text: "builder-2 is waiting on a person", State: spec.NoticeCut, Due: at, Created: at}); err != nil {
+		t.Fatal(err)
+	}
+	answer := spec.HeldNote{Project: "acme", Machine: "box", Agent: "builder-2",
+		ID: "send-1", At: at.Add(time.Hour), From: "shop-lead", Text: "take the second", Decides: ask, Opinion: "arch"}
+	second := answer
+	second.ID, second.Text, second.From, second.Opinion = "send-2", "take the first", "hub", ""
+	for _, n := range []spec.HeldNote{answer, answer, second} {
+		if err := w.HoldNote(ctx, n); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var row string
+	if err := w.s.db.QueryRowContext(ctx, `SELECT concat_ws(' ', id, kind, "by", outcome, strftime(asked_at AT TIME ZONE 'UTC', '%H:%M'),
+		strftime(decided_at AT TIME ZONE 'UTC', '%H:%M'), opinion, digest = sha256('take the second')) FROM decisions`).Scan(&row); err != nil {
+		t.Fatal(err)
+	}
+	if want := "answer:" + ask + " answer shop-lead answered 03:00 04:00 arch true"; row != want {
+		t.Errorf("the decisions hold %q, want the one answer %q", row, want)
+	}
+	lines := chainOf(t, w)
+	if got := said(lines); len(got) != 1 || got[0] != "box 1 decision: answered "+ask || lines[0].Agent != "builder-2" {
+		t.Errorf("the chain holds %v (%+v), want one answered line about builder-2", got, lines)
+	}
+	held, err := w.HeldNotes(ctx, "acme", "box", "builder-2")
+	if err != nil || len(held) != 2 {
+		t.Errorf("builder-2's inbox holds %d notes (%v), want both answers", len(held), err)
+	}
+}

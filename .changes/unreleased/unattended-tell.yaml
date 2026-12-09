@@ -1,0 +1,3 @@
+body: |-
+  - In a state nobody watches (`unattended = true`), a notice still goes to the agent's lead, and a step to the operator is held instead of pushed: it waits, with the reason `unattended`, and goes if it is still open once the state is attended again. `[states.<name>] tell` names the kinds (`info`, `ask`, `approval`) that still reach the operator then. `skein check` refuses an unknown kind, and a `tell` on a state that is not unattended.
+time: 2026-12-09T00:30:00.000000+01:00

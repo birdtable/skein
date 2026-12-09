@@ -16,7 +16,7 @@ const NoticeToOperator = "operator"
 
 // A NoticesFailing is the notices to the operator not delivered: how many, since
 // the first of them failed, when the last try was and what it said, and
-// when skein tries again.
+// when skein tries again, zero where it tries none of them.
 type NoticesFailing struct {
 	Count              int
 	Since, Tried, Next time.Time
@@ -25,8 +25,10 @@ type NoticesFailing struct {
 
 // FailingOf is the open notices to the operator that failed and were tried
 // after the last one delivered, and false where none is: a notice to the
-// operator delivered again clears it, and an ask that closes takes its row
-// out of the open ones but does not by itself say the channel works.
+// operator delivered again clears it. An ask that closes does not: its
+// failed row stays open, its Closed set and tried no more, until one is
+// delivered (domain/notice), and Next is the next try of a row still tried,
+// zero where none is.
 func FailingOf(open []Notice) (NoticesFailing, bool) {
 	var delivered time.Time
 	for _, n := range open {
@@ -50,7 +52,7 @@ func FailingOf(open []Notice) (NoticesFailing, bool) {
 		if n.Tried.After(f.Tried) {
 			f.Tried, f.Err = n.Tried, n.Err
 		}
-		if f.Next.IsZero() || n.Due.Before(f.Next) {
+		if n.Closed.IsZero() && (f.Next.IsZero() || n.Due.Before(f.Next)) {
 			f.Next = n.Due
 		}
 	}
@@ -71,6 +73,24 @@ func (f NoticesFailing) Line(loc *time.Location) string {
 
 // NextAt is the time of day skein tries again, in loc.
 func (f NoticesFailing) NextAt(loc *time.Location) string { return f.Next.In(loc).Format("15:04") }
+
+// NoticesHeadline is the view's Needs-you item's headline while the
+// notices to the operator fail, and a condition strip's text: it changes
+// when failing starts or ends, never per try.
+const NoticesHeadline = "Notices to you are not getting through"
+
+// NoticesTitle is who the item is about, as a list's Who column reads it:
+// the operator's own notices, which name no agent.
+const NoticesTitle = "Your notices"
+
+// What is the view's item under NoticesHeadline, its times in loc: the
+// count, the first failure and the last try. The view hands it the
+// server's zone, so a page read from another zone reads the machine's
+// times: a known limit while the view is one person's machine.
+func (f NoticesFailing) What(loc *time.Location) string {
+	return fmt.Sprintf("%d since %s. The last try, at %s: %s.",
+		f.Count, f.Since.In(loc).Format("15:04"), f.Tried.In(loc).Format("15:04"), f.Err)
+}
 
 // NoticesUnread is the line where the notice rows could not be read: never
 // silence, never sent and never 0.

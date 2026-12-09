@@ -13,12 +13,18 @@ import (
 // which its release was proven on. It is "" when the machine runs one skein
 // has read, and when the version can't be read, which doctor names.
 func RuntimeDrift(ctx context.Context) string {
-	rt := spec.Wired.Runtime("")
-	info, err := rt.Maker.Make(nil, nil, nil).Detect(ctx)
+	version, err := RuntimeVersion(ctx)
 	if err != nil {
 		return ""
 	}
-	return driftLine(info.Version, rt.Doctor.TestedVersions())
+	return driftLine(version, spec.Wired.Runtime("").Doctor.TestedVersions())
+}
+
+// RuntimeVersion reads the version of the machine's runtime. A test hands
+// status the version it reads here, never through the environment.
+var RuntimeVersion = func(ctx context.Context) (string, error) { //nolint:gochecknoglobals // a seam for the command's test
+	info, err := spec.Wired.Runtime("").Maker.Make(nil, nil, nil).Detect(ctx)
+	return info.Version, err
 }
 
 // driftLine is the line for version against tested, "" when tested holds it.

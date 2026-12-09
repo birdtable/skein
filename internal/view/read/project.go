@@ -55,7 +55,7 @@ type project struct {
 	// rows is whether the view reads the hook events: skein-engine's rows,
 	// as the binary wires them.
 	rows bool
-	// ledger is runs.jsonl's lines for the project: what skein started and
+	// ledger is the ledger's lines for the project: what skein started and
 	// closed, which says how an agent no live session speaks for ended, as
 	// status reads it.
 	ledger    []spec.LedgerLine

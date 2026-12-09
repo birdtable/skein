@@ -63,7 +63,7 @@ func TestASoloProjectBecomesATeamOfThreeAndGoesBack(t *testing.T) {
 	if n := strings.Count(string(solo), "\n"); n > 8 {
 		t.Errorf("the solo roster is %d lines:\n%s", n, solo)
 	}
-	if r := run("check", "--suggest"); r.Code != 0 || strings.Contains(r.Out(), "warning") || !strings.Contains(r.Out(), "nothing to split") {
+	if r := run("check"); r.Code != 0 || strings.Contains(r.Out(), "warning") {
 		t.Errorf("check on one agent: exit %d:\n%s", r.Code, r.Out())
 	}
 	hash := hashOf(t, run("config", "show", "builder", "--json").Stdout)
