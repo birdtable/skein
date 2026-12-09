@@ -16,6 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/hooks"
 	"github.com/birdtable/skein/internal/app/lifecycle"
+	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
 	"github.com/birdtable/skein/internal/facts/ledger"
@@ -316,17 +317,8 @@ func logStop(fl *crew, agent, action, reason string) { logStopExit(fl, agent, ac
 // logStopExit is logStop for a close of a pane whose process had ended: the
 // status it ended with is what tells a finished agent from a crash (B-497).
 func logStopExit(fl *crew, agent, action, reason string, exit *int) {
-	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.Dirs, LastText: lastText}, //nolint:errcheck // the command's own output says it
+	_ = hooks.LastLinks(hooks.LinkDeps{Dirs: fl.Dirs, LastText: statusread.LastTextOf(EngineReads, fl.Dirs.State, fl.Roster.Project, agent)}, //nolint:errcheck // the command's own output says it
 		ledger.Line{At: fleetNow(), Project: fl.Roster.Project, Agent: agent, Action: action, Reason: reason, By: caller(), Exit: exit})
-}
-
-// lastText is the last text of the transcript at path, "" where it can't
-// be read.
-func lastText(path string) string {
-	if tf, why := readTranscript(path); why == "" && tf != nil {
-		return tf.LastText
-	}
-	return ""
 }
 
 // recordedSession is the session skein recorded for name: the binding's,
