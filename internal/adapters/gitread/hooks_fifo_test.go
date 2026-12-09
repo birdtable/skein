@@ -1,14 +1,14 @@
-//go:build unix
-
 package gitread
 
 import (
 	"context"
 	"os"
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/filestest"
 )
 
 // A-03 (#3490): a FIFO at a hook's path made a plain open wait for a writer
@@ -20,10 +20,8 @@ import (
 func TestAHookThatIsAFifoIsSaidUnreadableAndNeverBlocks(t *testing.T) {
 	t.Parallel()
 	dir := hookRepo(t)
-	p := filepath.Join(dir, ".git", "hooks", "pre-commit")
-	if err := syscall.Mkfifo(p, 0o755); err != nil {
-		t.Fatal(err)
-	}
+	hooks := filepath.Join(dir, ".git", "hooks")
+	filestest.Pipe(t, filepath.Join(hooks, "pre-commit"), 0o755)
 	type res struct {
 		h   Hooks
 		err error
@@ -44,8 +42,11 @@ func TestAHookThatIsAFifoIsSaidUnreadableAndNeverBlocks(t *testing.T) {
 		}
 	case <-time.After(5 * time.Second):
 		// Open the fifo for writing so the stuck reader ends with the test.
-		if f, err := os.OpenFile(p, os.O_WRONLY|syscall.O_NONBLOCK, 0); err == nil {
-			_ = f.Close()
+		if root, err := os.OpenRoot(hooks); err == nil {
+			if f, err := confine.OpenNoWait(root, "pre-commit", os.O_WRONLY, 0); err == nil {
+				_ = f.Close()
+			}
+			_ = root.Close()
 		}
 		t.Fatal("ReadHooks waited on a FIFO")
 	}

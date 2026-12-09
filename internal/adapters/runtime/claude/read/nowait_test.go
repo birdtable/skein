@@ -1,12 +1,11 @@
-//go:build unix
-
 package read
 
 import (
 	"path/filepath"
-	"syscall"
 	"testing"
 	"time"
+
+	"github.com/birdtable/go-files/filestest"
 )
 
 // #3547 (A-35): a record that is a pipe is refused at once, never waited on.
@@ -16,9 +15,7 @@ import (
 func TestARecordThatIsAPipeIsRefusedAndNeverWaitedOn(t *testing.T) {
 	t.Parallel()
 	p := filepath.Join(t.TempDir(), "4101.json")
-	if err := syscall.Mkfifo(p, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, p, 0o600)
 	done := make(chan error, 1)
 	go func() { _, err := readCapped(p, 1<<20); done <- err }()
 	select {

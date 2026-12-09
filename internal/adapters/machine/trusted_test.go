@@ -1,5 +1,3 @@
-//go:build unix
-
 package machine
 
 import (
@@ -9,10 +7,10 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-files/trust"
 )
 
@@ -29,6 +27,26 @@ func put(t *testing.T, dir, name, body string, mode fs.FileMode) string {
 	return p
 }
 
+// groupOf is the owning group of the file at p, read on its handle. Where
+// the system gives a file no group (Windows), the mode bits these tests set
+// judge nothing, and the test is skipped.
+func groupOf(t *testing.T, p string) uint32 {
+	t.Helper()
+	f, err := os.Open(p)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = f.Close() }()
+	gid, ok, err := trust.GroupOf(f)
+	if err != nil {
+		t.Fatalf("the group of %s: %v", p, err)
+	}
+	if !ok {
+		t.Skipf("%s: this system gives a file no owning group, so its mode bits judge nothing", p) //nolint:forbidigo // tests.admission.5: Windows gives a file no owning group, so there is nothing to judge
+	}
+	return gid
+}
+
 // #3548: a roster in a folder another account can write is refused with
 // what was seen and the command that fixes it, and nothing of it is read.
 //
@@ -41,6 +59,7 @@ func TestATrustedReadRefusesAFolderOthersCanWrite(t *testing.T) {
 		t.Fatal(err)
 	}
 	p := put(t, dir, "skein.toml", "[project]\n", 0o644)
+	groupOf(t, p)
 	if err := os.Chmod(dir, 0o777); err != nil {
 		t.Fatal(err)
 	}
@@ -69,15 +88,8 @@ func TestATrustedReadAdmitsOnlyTheAccountsOwnGroup(t *testing.T) {
 	if err := os.Chmod(dir, 0o775); err != nil {
 		t.Fatal(err)
 	}
-	st, err := os.Stat(p)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sys, ok := st.Sys().(*syscall.Stat_t)
-	if !ok {
-		t.Fatalf("%s: a file on a Unix system with no owning group", p)
-	}
-	own := trust.Who{Group: func(g uint32) bool { return g == sys.Gid }}
+	gid := groupOf(t, p)
+	own := trust.Who{Group: func(g uint32) bool { return g == gid }}
 	if b, err := readTrusted(p, 1<<20, own); err != nil || string(b) != "[project]\n" {
 		t.Errorf("a group of the account's own: %q, %v", b, err)
 	}
@@ -225,9 +237,7 @@ func TestATrustedReadRefusesAPipeAtOnceAndAFilePastTheCap(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
 	p := filepath.Join(dir, "skein.toml")
-	if err := syscall.Mkfifo(p, 0o600); err != nil {
-		t.Fatal(err)
-	}
+	filestest.Pipe(t, p, 0o600)
 	done := make(chan error, 1)
 	go func() { _, err := ReadTrusted(p, 1<<20); done <- err }()
 	select {
