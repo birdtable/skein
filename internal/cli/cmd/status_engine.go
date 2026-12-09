@@ -30,16 +30,16 @@ type EngineAgent struct {
 
 // markEngine sets each agent's Engine row from what skein-engine holds of
 // the fleet project, where it is on the Engine's list, and is what could
-// not be read: the list, or the Engine's answer, said once, and r's line
-// on the notices to the operator not delivered. A fleet not on the list
-// reads nothing and has nothing unread.
-func (sr statusRead) markEngine(ctx context.Context, project string, r *StatusReport) []string {
+// not be read: the list, or the Engine's answer, said once, and r's lines
+// on the notices to the operator not delivered and on a channel (channel).
+// A fleet not on the list reads nothing and has nothing unread.
+func (sr statusRead) markEngine(ctx context.Context, project string, channel func(bool) string, r *StatusReport) []string {
 	handed, err := statusread.OnList(Engine.List, sr.dirs.State, project)
 	if err != nil {
 		return []string{"the Engine's list of fleets, so its rows: " + err.Error()}
 	}
 	got := statusread.ReadEngine(ctx, handed, statusread.AgentStatesOf(EngineReads, sr.dirs.State, project))
-	r.Notices = statusread.Notices{State: sr.dirs.State, Reads: EngineReads}.Read(ctx, handed, project).Status(time.Local)
+	r.Notices, r.Channel = statusread.Notices{State: sr.dirs.State, Reads: EngineReads}.Read(ctx, handed, project).Status(time.Local), channel(handed)
 	held := statusread.ReadHeld(ctx, handed && got.Unread == "", EngineHostQueue, sr.dirs.State, project)
 	for i := range r.Agents {
 		held.Mark(r.Agents[i].Name, &r.Agents[i].State, &r.Agents[i].Why, &r.Agents[i].Note)

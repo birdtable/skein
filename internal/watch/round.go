@@ -195,7 +195,7 @@ func send(ctx context.Context, project string, rows []spec.Notice, text string, 
 		return d.Post(d.Dirs, project, n.To, spec.InboxNote{At: d.Now(), From: from, Text: text})
 	case formation.ChannelPush:
 		if d.Notifier == nil {
-			return errors.New("no push channel: machine.toml's [notify] names none")
+			return errors.New(spec.NoticeNoChannel)
 		}
 		priority := 4
 		if n.Kind == formation.NoticeInfo {
