@@ -171,3 +171,15 @@ func Ending(lines []Line, agent string) (asked, finished bool) {
 	}
 	return asked, finished && !asked
 }
+
+// Runs is agent's LastRan and Unended in lines, the fields of the plan's
+// own Runs, which converts it.
+type Runs struct {
+	Last    time.Time
+	Unended []time.Time
+}
+
+// RunsOf is agent's Runs in lines.
+func RunsOf(lines []Line, agent string) Runs {
+	return Runs{Last: LastRan(lines, agent), Unended: Unended(lines, agent)}
+}

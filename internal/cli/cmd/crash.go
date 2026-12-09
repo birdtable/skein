@@ -3,6 +3,7 @@ package cmd
 import (
 	"time"
 
+	"github.com/birdtable/skein/internal/facts/ledger"
 	"github.com/birdtable/skein/internal/plan"
 )
 
@@ -12,4 +13,4 @@ func (r reading) Boot() (*time.Time, []string) {
 	return info.Boot, info.Unread
 }
 
-func (l logLines) Runs(agent string) plan.Runs { return plan.RunsOf(l.lines, agent) }
+func (l logLines) Runs(agent string) plan.Runs { return plan.Runs(ledger.RunsOf(l.lines, agent)) }
