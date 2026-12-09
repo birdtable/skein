@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"path/filepath"
 
 	"github.com/DeRuina/timberjack"
 )
@@ -42,12 +43,17 @@ func Logger(path string, keep int) *timberjack.Logger {
 func Streams(path string) func() { return StreamsKeeping(path, Kept) }
 
 // StreamsKeeping is Streams with a day log that keeps keep files, as the
-// Engine's does, its count read from machine.toml.
+// Engine's does, its count read from machine.toml. It makes the log's
+// folder, to this account alone, where it is missing.
 func StreamsKeeping(path string, keep int) func() {
 	if path == "" {
 		return func() {}
 	}
 	out, errOut := os.Stdout, os.Stderr //nolint:forbidigo // the process's own streams, which the day log takes over
+	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+		_, _ = fmt.Fprintf(errOut, "the day log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is
+		return func() {}
+	}
 	r, w, err := os.Pipe()
 	if err != nil {
 		_, _ = fmt.Fprintf(errOut, "the day log %s: %v; its lines stay on its streams\n", path, err) //nolint:errcheck // the stream is all there is

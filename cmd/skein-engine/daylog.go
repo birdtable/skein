@@ -28,12 +28,8 @@ func dayLog(getenv func(string) string) func() {
 	if err != nil || d.State == "" {
 		return func() {}
 	}
-	dir := filepath.Join(d.State, names.Engine)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return func() {}
-	}
 	keep, why := logKeep(d)
-	stop := daylog.StreamsKeeping(filepath.Join(dir, spec.EngineLogFile), keep)
+	stop := daylog.StreamsKeeping(filepath.Join(d.State, names.Engine, spec.EngineLogFile), keep)
 	if why != nil {
 		_, _ = fmt.Fprintf(os.Stderr, "%s: %v; it keeps %d days of its log\n", name, why, keep) //nolint:forbidigo // the day log, which now holds the stream
 	}
