@@ -100,7 +100,10 @@ func TestTheEngineStreamsItsCommitsThroughTheSocket(t *testing.T) {
 		}
 	}
 
-	_, addr = listening(t, b)
+	// The restarted Engine writes into home until it ends: stop it and wait
+	// before the folder's removal runs.
+	restarted, addr := listening(t, b)
+	t.Cleanup(func() { _ = restarted.Interrupt(); restarted.Wait() })
 	again, err := engineclient.New(addr, engineclient.Dial{}).Follow(t.Context(), second.Cursor)
 	if err != nil {
 		t.Fatalf("follow after the restart: %v", err)
