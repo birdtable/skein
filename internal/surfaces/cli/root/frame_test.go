@@ -114,7 +114,7 @@ func TestHelpListsWhatAPersonComesForFirst(t *testing.T) {
 //
 // What it costs when this fails: a command works and the help a person reads
 // to find it never says so.
-func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) {
+func TestRootHelpPrintsEveryCommandOfTheTree(t *testing.T) { //nolint:paralleltest // builds the command tree, which sets the package's rerun
 	r := newRoot("", "")
 	var out bytes.Buffer
 	r.SetOut(&out)
