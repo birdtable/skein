@@ -44,17 +44,7 @@ export async function machine(kind, port, extra = {}) {
         config = path.join(tmp, '.config')
     fs.mkdirSync(path.join(state, 'skein'), { recursive: true })
     fs.mkdirSync(path.join(config, 'skein'), { recursive: true })
-    const reg =
-        kind === 'empty'
-            ? ''
-            : ['acme', 'tidy']
-                  .map(
-                      (p) =>
-                          `[project.${p}]\nfile = ${JSON.stringify(path.join(DATA, p, 'skein.toml'))}\nregistered = 2026-10-21T08:00:00Z\n`,
-                  )
-                  .join('\n')
     const out = kind === 'outside' ? outsideMachine(tmp, tmp) : null
-    fs.writeFileSync(path.join(state, 'skein', 'projects.toml'), reg + (out ? out.projects : ''))
     if (kind !== 'empty') fs.copyFileSync(path.join(DATA, 'machine.toml'), path.join(config, 'skein', 'machine.toml'))
     const lines = []
     const cswap = kind.startsWith('cswap-') ? switcher(tmp, kind, lines) : path.join(ROOT, 'internal/adapters/account/cswap/testdata/cswap')
@@ -71,7 +61,17 @@ export async function machine(kind, port, extra = {}) {
         SKEIN_CLAUDE: fakeClaude(),
         ...extra,
     }
-    const ledger = lines.length ? await engine(tmp, env, lines) : null
+    // the registry is rows of the machine's database, so the Engine runs first and the binary
+    // registers each project through it, as a person does
+    const ledger = await engine(tmp, env, lines)
+    const roster = kind === 'empty' ? [] : [...['acme', 'tidy'].map((p) => [p, path.join(DATA, p, 'skein.toml')]), ...(out ? out.projects : [])]
+    try {
+        for (const [name, file] of roster)
+            await promisify(execFile)(path.join(ROOT, 'skein'), ['projects', 'add', name, file, '--apply'], { cwd: tmp, env })
+    } catch (e) {
+        ledger.stop()
+        throw e
+    }
     const bin = spawn(path.join(ROOT, 'skein'), ['engine', 'web', '--all', '--addr', `127.0.0.1:${port}`], {
         cwd: tmp,
         env,
@@ -100,15 +100,16 @@ export async function machine(kind, port, extra = {}) {
     return {
         url,
         home: tmp,
-        stop: () => (bin.kill(), ledger?.stop(), out?.stop(), fs.rmSync(tmp, { recursive: true, force: true })),
+        stop: () => (bin.kill(), ledger.stop(), out?.stop(), fs.rmSync(tmp, { recursive: true, force: true })),
     }
 }
 
-// The view reads the ledger from skein-engine, so a machine whose ledger holds a line runs
-// one on its own state folder and sends it each line. Its socket's folder is under /tmp,
+// The view reads the ledger from skein-engine, so a machine runs one on its own state folder, which
+// holds its registry too, and sends it each ledger line there is. Its socket's folder is under /tmp,
 // where a socket's path is short enough.
 async function engine(tmp, env, lines) {
     const bin = path.join(tmp, 'skein-engine')
+    fs.symlinkSync(path.join(ROOT, 'skein'), path.join(tmp, 'skein')) // the Engine's web worker is the skein beside it
     await promisify(execFile)('go', ['build', '-o', bin, './cmd/skein-engine'], { cwd: ROOT, maxBuffer: 16 << 20 })
     const run = fs.mkdtempSync('/tmp/skein-run-')
     const p = spawn(bin, [], { cwd: tmp, env: { ...env, XDG_RUNTIME_DIR: run }, stdio: ['ignore', 'ignore', 'inherit'] })
