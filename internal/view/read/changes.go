@@ -59,7 +59,7 @@ func (r *Reader) Signatures() (home string, projects map[string]string) {
 	return hex.EncodeToString(h.Sum(nil)), projects
 }
 
-// transcriptStamp is the sessions' transcripts in Claude's folder dir, each
+// transcriptStamp is the sessions' transcripts in the runtime's folder dir, each
 // with its size and time, as the wired transcript reader lists them: what
 // changes when a session writes.
 func transcriptStamp(dir string) string {
