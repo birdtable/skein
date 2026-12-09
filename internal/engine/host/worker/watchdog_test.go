@@ -7,7 +7,9 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+	"sync"
 	"testing"
 	"testing/synctest"
 	"time"
@@ -76,22 +78,24 @@ func TestADoorThatDoesNotAnswerEndsTheEngine(t *testing.T) {
 					}
 					return up(ctx, freed)
 				}
+				var mu sync.Mutex // the door's goroutine appends, the test reads
 				var hung []string
+				hungNow := func() []string { mu.Lock(); defer mu.Unlock(); return slices.Clone(hung) }
 				ctx, cancel := context.WithCancel(context.Background())
 				defer cancel()
 				ended := make(chan struct{})
 				go func() {
 					defer close(ended)
-					door(ctx, 5*time.Second, time.Minute, check, nil, func(_ io.Writer, why string) { hung = append(hung, why) })
+					door(ctx, 5*time.Second, time.Minute, check, nil, func(_ io.Writer, why string) { mu.Lock(); defer mu.Unlock(); hung = append(hung, why) })
 				}()
 				<-time.After(2*time.Minute + time.Second)
-				if len(hung) != 0 {
-					t.Fatalf("hung after answers: %q", hung)
+				if h := hungNow(); len(h) != 0 {
+					t.Fatalf("hung after answers: %q", h)
 				}
 				<-time.After(time.Minute + 10*time.Second)
 				<-ended
-				if len(hung) != 1 || !strings.HasPrefix(hung[0], "the Engine's door did not answer its own check within engine.door_limit, 5s") {
-					t.Errorf("hung %q", hung)
+				if h := hungNow(); len(h) != 1 || !strings.HasPrefix(h[0], "the Engine's door did not answer its own check within engine.door_limit, 5s") {
+					t.Errorf("hung %q", h)
 				}
 			})
 		})
