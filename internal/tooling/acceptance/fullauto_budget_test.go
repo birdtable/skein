@@ -15,11 +15,18 @@ import (
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
 )
 
+// itemAt is the agent that works a pull request and where it works.
+type itemAt struct {
+	project, agent, cwd, repo string
+	pr                        int
+}
+
 // spendOf writes the transcript of agent's last start as Claude does: a pull request opened for
 // the work item (a pr-link line), then one reply a minute, each spending the tokens the case
 // gives it. The case sets the numbers; nothing here is a constant of the code.
-func spendOf(t *testing.T, env map[string]string, project, agent, cwd, repo string, pr int, spends ...int) {
+func spendOf(t *testing.T, env map[string]string, item itemAt, spends ...int) {
 	t.Helper()
+	project, agent, cwd, repo, pr := item.project, item.agent, item.cwd, item.repo, item.pr
 	session := launchedSession(t, env, project, agent)
 	p := transcript.Path(env["CLAUDE_CONFIG_DIR"], cwd, session)
 	if err := os.MkdirAll(filepath.Dir(p), 0o700); err != nil {
@@ -55,7 +62,7 @@ func fullAutoBudget(t *testing.T) {
 		t.Fatalf("start builder: exit %d:\n%s", r.Code, r.Out())
 	}
 	// 40%, then 50% more of the item's budget: 90% in all, past the warning
-	spendOf(t, env, "tidy", "builder", filepath.Join(agents, "builder"), "me/tidy", 7, item*4/10, item*5/10)
+	spendOf(t, env, itemAt{"tidy", "builder", filepath.Join(agents, "builder"), "me/tidy", 7}, item*4/10, item*5/10)
 	engineOwns(t, env, roster)
 	e := event.Event{TS: time.Now(), Project: "tidy", Agent: "builder", Session: launchedSession(t, env, "tidy", "builder"), Kind: spec.SpoolToolBefore, Src: "hook", V: event.Version}
 	e.ID = event.NewID(e.TS)
