@@ -25,8 +25,6 @@ func fullAutoStore(t *testing.T) {
 	state, fleet := env["XDG_STATE_HOME"], isolate.TempDir(t)
 	roster := filepath.Join(fleet, "skein.toml")
 	writeFile(t, roster, "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 1\n[agents]\nhub = { kind = \"lead\", repo = \"acme/hq\" }\n")
-	writeFile(t, filepath.Join(state, "skein", "projects.toml"),
-		"[project.acme]\nfile = \""+roster+"\"\nregistered = 2026-10-21T08:00:00Z\n")
 	client := engineclient.AtSocket(filepath.Join(state, "skein"))
 	ctx := t.Context()
 	if _, err := client.Own(ctx, spec.Fleet{Name: "acme", File: roster}); err != nil {
