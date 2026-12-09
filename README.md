@@ -386,7 +386,7 @@ content = "pointer"       # full, redacted, hash or pointer: how much of a notic
 
 A turn the account's usage limit ended reads `idle`, with the note `limit, until 14:40Z`: the latest
 reset of the account's full windows, as the switcher read it, or `limit, reset unread`. Until then
-the watch tells no one of it and the idle stand-down leaves it be. A turn that ended on any other
+skein tells no one of it as stalled and the idle stand-down leaves it be. A turn that ended on any other
 API error is continued: once `turn_retry_gap` has passed, skein posts the agent a note telling it to
 continue, one for each failed turn and never to a person. After `turn_retries` failed turns in a row,
 skein stops continuing it and tells its lead once:
