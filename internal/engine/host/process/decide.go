@@ -71,19 +71,7 @@ func (f *Fleets) Decide(ctx context.Context, ask spec.HookAsk) (spec.HookAnswer,
 		until, cancel = context.WithDeadline(ctx, ask.By.Add(-inTime))
 		defer cancel()
 	}
-	if f.takeFleet != nil {
-		// what the fleet's hooks kept unsent, its sessions' starts among
-		// them, is taken in first, so the answer reads the binding a start
-		// made; one that can't be taken in is said by the take-in's own loop
-		_ = f.takeFleet(ask.Caller.Project, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop, every unsentEvery
-			return f.putUnsent(ctx, e, payload)
-		})
-	}
-	var binds spec.BindingRows // a database that keeps none reads every binding as unread
-	if b, ok := rows.(spec.BindingRows); ok {
-		binds = b
-	}
-	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, binds)
+	a, err := f.decide(until, ask, f.fleet(ask.Caller.Project), record.PutEvent, f.bindingsFor(ctx, ask.Caller.Project, rows))
 	if err != nil || ask.Guard == "" {
 		return a, err
 	}
@@ -146,4 +134,22 @@ func (f *Fleets) fleet(name string) spec.Fleet {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	return spec.Fleet{Name: name, File: f.owned[name].File, Env: f.env[name]}
+}
+
+// bindingsFor is the bindings of project's rows, nil for a database that
+// keeps none, which reads every binding as unread. What the fleet's hooks
+// kept unsent, its sessions' starts among them, is taken in first, so the
+// answer reads the binding a start made; one that can't be taken in is
+// said by the take-in's own loop.
+func (f *Fleets) bindingsFor(ctx context.Context, project string, rows door.Rows) spec.BindingRows {
+	if f.takeFleet != nil {
+		_ = f.takeFleet(project, func(e spec.SpoolEvent, payload []byte) error { //nolint:errcheck // said by takeIn's loop, every unsentEvery
+			return f.putUnsent(ctx, e, payload)
+		})
+	}
+	b, ok := rows.(spec.BindingRows)
+	if !ok {
+		return nil
+	}
+	return b
 }
