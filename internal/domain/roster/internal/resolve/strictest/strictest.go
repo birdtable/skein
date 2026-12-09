@@ -27,7 +27,6 @@ const (
 	KeyCap           = "cap"
 	KeyContextMax    = "context_max"
 	KeyMessageMax    = "message_max"
-	KeyMessageCeil   = "message_ceiling"
 	KeyMax           = "max"
 	KeyFloorMin      = "floor_min"
 	KeyFloorFraction = "floor_fraction"
@@ -37,7 +36,7 @@ const (
 // at their lowest, the memory floors at their highest.
 func Keys() map[string]Direction {
 	return map[string]Direction{
-		KeyCap: Lowest, KeyContextMax: Lowest, KeyMessageMax: Lowest, KeyMessageCeil: Lowest, KeyMax: Lowest,
+		KeyCap: Lowest, KeyContextMax: Lowest, KeyMessageMax: Lowest, KeyMax: Lowest,
 		KeyFloorMin: Highest, KeyFloorFraction: Highest,
 	}
 }

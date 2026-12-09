@@ -87,7 +87,6 @@ var golden = map[ReasonCode][]string{
 	},
 	ReasonRateDeny: {
 		"batch it: one message per checkpoint. You sent hub 7 messages in the last 10m0s, and the limit is 6. Put what you have into one message at your next checkpoint.",
-		"stopped: you sent hub 30 messages in the last 10m0s, and 30 is the ceiling, past which a sender is taken to be in a loop. Nothing more to hub goes until the window clears.",
 	},
 	ReasonKillDeny: {
 		"skein: the roster denies Bash(pkill *): pkill ends every process on the machine that answers to it, other agents' runs among them (G-523). skein job stop ends your own heavy runs, each by the slot it holds, and skein job stop <name> one job's; skein job lists every run and whose it is",
@@ -111,7 +110,6 @@ var golden = map[ReasonCode][]string{
 	ReasonHeld: {
 		"held for builder-2; skein wakes it and delivers this as its first prompt. Nothing more to do: a running skein up --apply --watch wakes it, and without one, skein release builder-2 --apply does. It is n-01J: skein send builder-2 --withdraw n-01J --apply takes it back while it is held, and it is dropped if its ticket closes or moves",
 		"held for builder-2, which a person stopped (skein operator, 09:12): nothing wakes it, and the message waits in its inbox until skein start builder-2 --apply, which its lead or the operator runs. It is n-01J: skein send builder-2 --withdraw n-01J --apply takes it back while it is held, and it is dropped if its ticket closes or moves",
-		"held for builder-2: you are past message_max to it in the window, so this joins the notes waiting in its inbox, which skein delivers together as one at its next delivery. Nothing is lost; still, batch what comes next into one message at your next checkpoint. It is msg-tu7: skein send builder-2 --withdraw msg-tu7 --apply takes it back while it is held",
 		"held for builder-2: the operator is focused on it until 10:12, and the operator's focus is not cut by an agent's message. skein delivers this when the focus ends, and nothing is dropped. It is n-01J: skein send builder-2 --withdraw n-01J --apply takes it back while it is held, and it is dropped if its ticket closes or moves",
 	},
 }

@@ -132,8 +132,6 @@ const (
 	keyRuntime        = "runtime"
 	keyInbound        = "cross_session_inbound"
 	keyMessageMax     = "message_max"
-	keyMessageWindow  = "message_window"
-	keyMessageCeiling = "message_ceiling"
 	keyLauncher       = "launcher"
 	keyStart          = "start"
 	keyAccount        = "account"
@@ -178,18 +176,12 @@ const DefaultAccountDialog = AccountDialogFresh
 // told the new one, not "not a key skein knows".
 var renamed = map[string]string{"inbound": keyInbound}
 
-// DefaultMessageWindow is the window message_max and message_ceiling count
-// over when no level sets message_window.
-const DefaultMessageWindow = 10 * time.Minute
+// MessageWindow is the window message_max counts over.
+const MessageWindow = 10 * time.Minute
 
-// DefaultMessageMax is F6's limit when no level sets one: past it, in the
-// window, a message to one receiver joins a digest the inbox delivers.
+// DefaultMessageMax is F6's limit when no level sets one: the seventh
+// message to one receiver in ten minutes is refused.
 const DefaultMessageMax = 6
-
-// DefaultMessageCeiling is where a sender is refused outright when no level
-// sets message_ceiling: the 31st message to one receiver in the window, so a
-// loop still stops.
-const DefaultMessageCeiling = 30
 
 // keys is every setting, in the order config show prints them.
 var keys = []key{
@@ -262,13 +254,9 @@ var keys = []key{
 	{name: keyStart, typ: tString, levels: ka, check: oneOf(formation.Starts)},
 	// Message hygiene: what Claude does with
 	// cross-session messages, and how many one agent may send one receiver
-	// in message_window: up to message_max go as sent, the rest up to
-	// message_ceiling join one digest in the receiver's inbox, and past the
-	// ceiling a message is refused.
+	// in MessageWindow.
 	{name: keyInbound, typ: tString, levels: pka, check: oneOf(Inbounds)},
 	{name: keyMessageMax, class: Ceiling, typ: tInt, levels: mpka, check: positive},
-	{name: keyMessageWindow, typ: tString, levels: mpka, check: window},
-	{name: keyMessageCeiling, class: Ceiling, typ: tInt, levels: mpka, check: positive},
 	// Environment variables for the session, in the settings file's env: a
 	// table, merged by variable name, the narrowest level that sets a name
 	// winning it. Claude applies the settings file's env over what the
@@ -436,16 +424,6 @@ func duration(v any) string {
 	}
 	if d, err := time.ParseDuration(s); err != nil || d <= 0 {
 		return fmt.Sprintf("%q is not a time like 30m or 2h, or never", s)
-	}
-	return ""
-}
-
-// window is a time like 10m, never 0 or never: a count over no window is no
-// count.
-func window(v any) string {
-	s, ok := v.(string)
-	if d, err := time.ParseDuration(s); !ok || err != nil || d <= 0 {
-		return fmt.Sprintf("%q is not a time like 10m or 1h", s)
 	}
 	return ""
 }

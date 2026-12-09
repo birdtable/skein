@@ -7,7 +7,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 )
 
@@ -32,7 +31,7 @@ var fixtures = []struct {
 		Phase: "building, since 2026-10-21", PhaseAllows: "starts any; pushes to any", MayAsk: false,
 		Worktree: "/w/builder-2", Branch: "skein/builder-2", AddDirs: []string{"/w/hq"}, Scratch: "/s/builder-2",
 		LogWhere: "acme/hq on its default branch", Log: "docs/runs/2026-11-01.md", LogNote: "read from a fetch of 2 hours ago",
-		Now: "NOW (builder-2): 02:50Z #12 PR #34", Inbound: "hold", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30, Lead: "shop-lead",
+		Now: "NOW (builder-2): 02:50Z #12 PR #34", Inbound: "hold", MessageMax: 6, Lead: "shop-lead",
 		Instructions: []Instruction{
 			{Level: "machine", Path: "machine.md", File: "/c/machine.md", Text: "# This machine\nbox, 64 GB\n"},
 			{Level: "project", Path: "skein.md", File: "/f/skein.md", Text: "# The acme fleet\n"},
