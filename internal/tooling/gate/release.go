@@ -11,8 +11,7 @@ import (
 	"strings"
 )
 
-// The release task's reads of the tree, and the install's rename (#3450 B2,
-// #3457): what scripts/release and scripts/install did with find, grep, cp
+// The release task's reads of the tree, and the install's rename: what scripts/release and scripts/install did with find, grep, cp
 // and mv. The Taskfile runs git, changie and skein and hands the helper what
 // they printed; the helper starts nothing.
 
@@ -37,7 +36,7 @@ func version(v string, o *lines) int {
 // releaseState prints where the release of v stands in the tree at root:
 // entry when CHANGELOG.md holds its section and no change file waits under
 // .changes/unreleased; rebatch, then the waiting files, when it holds the
-// section and change files came after the batch (#3841); batch when it does
+// section and change files came after the batch; batch when it does
 // not hold it and a change file waits; none when neither. A release
 // candidate's batch keeps the change files for the release's own, so it is
 // entry whatever waits.
@@ -74,7 +73,7 @@ func releaseState(root, v string, o, e *lines) int {
 }
 
 // rebatch merges change files that came after v's batch into the batch
-// (#3841): batch is what changie batch --dry-run printed for them, v's heading
+// batch is what changie batch --dry-run printed for them, v's heading
 // and then their lines, and the lines go after the last line of
 // .changes/<v>.md, whose heading and opening, a person's words, stay as they
 // are. The files are then removed, as changie's batch removes the ones it
@@ -131,7 +130,7 @@ func rebatch(root, v string, batch io.Reader, files []string, o, e *lines) int {
 
 // clearNone removes the markers under .changes/none that said a change owed
 // no change file: a release has batched the files, and they have done their
-// work (#3457). A folder that is not there is nothing to clear.
+// work. A folder that is not there is nothing to clear.
 func clearNone(root string, e *lines) int {
 	files, err := filepath.Glob(filepath.Join(root, ".changes", "none", "*.md"))
 	for _, f := range files {

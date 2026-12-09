@@ -50,9 +50,9 @@ func unbudgeted(ms []gatefile.Member, budgets map[string]gatefile.Budget) []stri
 	return bad
 }
 
-// Test 10 (#3450, R6): every member and every tier has a limit in
+// Test 10 (R6): every member and every tier has a limit in
 // gate/budgets.yaml, each with its reason, and a limit that rises fails the
-// push unless the change file says why (#3088); one that falls needs nothing.
+// push unless the change file says why; one that falls needs nothing.
 //
 // What it costs when this fails: a member runs with no limit and grows
 // unseen, or a limit is raised in a one-line change no reviewer reads.
@@ -95,7 +95,7 @@ func TestEveryLimitHasARowAndARiseNeedsItsReason(t *testing.T) {
 	}
 }
 
-// Test 13 (#3393, #3450): a command parity golden that changes names its
+// Test 13: a command parity golden that changes names its
 // ticket in the change file; a change that touches no such golden needs none.
 //
 // What it costs when this fails: a golden is rewritten to pass and nobody can
@@ -103,8 +103,8 @@ func TestEveryLimitHasARowAndARiseNeedsItsReason(t *testing.T) {
 func TestAParityGoldenThatChangedNamesItsTicket(t *testing.T) {
 	t.Parallel()
 	dir := t.TempDir()
-	named := filepath.Dir(write(t, dir, "named/unreleased/x.yaml", "body: plan prints its queue (#3393)\n"))
-	register := filepath.Dir(write(t, dir, "register/unreleased/x.yaml", "body: as B-618 says\n"))
+	named := filepath.Dir(write(t, dir, "named/unreleased/x.yaml", "body: plan prints its queue (#12)\n"))
+	register := filepath.Dir(write(t, dir, "register/unreleased/x.yaml", "body: as X-12 says\n"))
 	bare := filepath.Dir(write(t, dir, "bare/unreleased/x.yaml", "body: plan prints its queue\n"))
 	golden := parityTable + "plan.txt"
 	cases := []struct {

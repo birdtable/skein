@@ -90,7 +90,7 @@ func (p plant) change(t *testing.T, branch, path, text string) []string {
 	return pkgs
 }
 
-// Test 9 (#3450): select lists the packages a change reaches, by gta and the
+// Test 9: select lists the packages a change reaches, by gta and the
 // policy beside it (measured against testsel on 20 pushes): a package and its
 // importers and not the rest; every package for a build input; the tests that
 // read the tree for a document; and the binary's testers when the change
@@ -147,7 +147,7 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 	}
 
 	// Lint vets only the changed packages the tree still holds: a branch that deletes internal/c
-	// whole and changes internal/b lints ./internal/b alone (#3450 B2, whose push deletes
+	// whole and changes internal/b lints ./internal/b alone (whose push deletes
 	// testsel). The control is the same branch's CHANGED, which names internal/c.
 	p.git(t, "checkout", "-q", "-b", "gone", "main")
 	write(t, p.dir, "internal/b/b.go", "package b\n\nimport _ \""+mod+"/internal/a\"\n\n// more\n")
@@ -160,7 +160,7 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 		t.Error("the control: the branch's diff does not name the deleted internal/c")
 	}
 
-	// A file that is not Go reaches the tests that name it (#3824): gate/exemptions.yaml reaches
+	// A file that is not Go reaches the tests that name it: gate/exemptions.yaml reaches
 	// tooling/repo's test, and a root file outside the build inputs reaches its reader alone.
 	exempt := p.change(t, "exempt", "gate/exemptions.yaml", "format: 1\n# a row\n")
 	has(t, exempt, "internal/tooling/repo")
@@ -179,8 +179,7 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 	notes := p.change(t, "notes", "notes.txt", "still nobody\n")
 	hasNot(t, notes, "internal/a", "internal/b", "internal/c", "internal/tooling/repo")
 
-	// A branch that merged main names only its own change, read from its fork point (#3450 fix 3b,
-	// scripts/changed-paths): main's change to c, which the merge brought, reaches nothing here.
+	// A branch that merged main names only its own change, read from its fork point (scripts/changed-paths): main's change to c, which the merge brought, reaches nothing here.
 	p.git(t, "checkout", "-q", "-b", "topic", "main")
 	write(t, p.dir, "internal/a/a.go", "package a\n\n// the branch's change\n")
 	p.git(t, "commit", "-q", "-am", "the branch's change")
@@ -200,7 +199,7 @@ func TestSelectListsWhatAChangeReaches(t *testing.T) {
 	hasNot(t, c, "internal/a", "internal/b", "cmd/skein", "internal/tooling/acceptance")
 }
 
-// Test (#3450 B1, #3840): the tests members never run tooling/repo or the
+// Test: the tests members never run tooling/repo or the
 // acceptance suite, even when a change reaches every package. tooling/repo is
 // docs-tests', and the acceptance suite is accept's. Whole, each takes past a
 // test member's minute at load (B1's first push: tests-machine timed out in

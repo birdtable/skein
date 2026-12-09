@@ -15,14 +15,14 @@ import (
 	"time"
 )
 
-// The scripts these replace (#3450 B1) were shell; each is Go here, so the
+// The scripts these replace were shell; each is Go here, so the
 // gate runs the same on every system and the helper still starts nothing:
 // the Taskfile runs git, go and go-licenses and hands the helper what they
 // printed.
 
 // linktmp makes a folder reached through a link, in skein's state folder
 // outside every clone, and prints the link: TMPDIR for the tests a linked
-// temp folder broke (B-670), as macOS's /var is a link to /private/var. Each
+// temp folder broke, as macOS's /var is a link to /private/var. Each
 // run has a folder of its own (linkIn), so another run's leftovers, or a run
 // beside it, never turn it red nor lose their files to it; linkdone removes
 // it when the run's tests end.
@@ -99,7 +99,7 @@ func linkDone(root, link string) error {
 
 // stampFile is the full parity's stamp, and stampHeld what it holds: the
 // design's reference, its checker, the palette and the parity's matrix (its
-// sizes and themes, #3566: a size added with no full run passed as covered),
+// sizes and themes: a size added with no full run passed as covered),
 // each by its digest.
 const stampFile = "site/test/reference/parity.stamp"
 
@@ -411,7 +411,7 @@ func nodeOK(have string, e *lines) int {
 }
 
 // parityPass notes that the full parity passed on tree, under common, git's
-// common dir (#3842): its workers, its seconds and the time. The note is a
+// common dir: its workers, its seconds and the time. The note is a
 // convenience of the clone, no proof line: skein proven never reads it.
 func parityPass(common, tree, workers, seconds string, e *lines) int {
 	dir := filepath.Join(common, "skein-parity")

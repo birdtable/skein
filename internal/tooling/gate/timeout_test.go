@@ -8,12 +8,11 @@ import (
 	"github.com/birdtable/go-testkit"
 )
 
-// G-460. The go test timeouts are the machine's: A's numbers by default,
+// The go test timeouts are the machine's: A's numbers by default,
 // SKEIN_TEST_TIMEOUT for the plain suites and the race, SKEIN_ACCEPT_TIMEOUT
 // for accept and a proof's runs, from a loaded machine's environment and never
 // a commit; and each test member runs at its timeout, hatch's and go test's
-// both. (Ported from tooling/repo, where it held the Makefile's recipes,
-// #3450 B2.)
+// both. (Ported from tooling/repo, where it held the Makefile's recipes.)
 //
 // What it costs when this fails: a loaded box times out main's own tests, or
 // a machine's longer timeout is not what its tests run under.

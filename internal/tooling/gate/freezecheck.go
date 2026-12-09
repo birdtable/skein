@@ -10,9 +10,9 @@ import (
 )
 
 // freezeCheck holds a drain's heads to the head check's lines in the run
-// logs (#3836, LC-1): before a cut the hub and e2e freeze only a head whose
+// logs: before a cut the hub and e2e freeze only a head whose
 // own line, at its exact commit, is green. heads is the list, or a file of
-// it: PR and commit pairs, #3856=ee15a26b, #3856 ee15a26b or #3856 at
+// it: PR and commit pairs, #497=ee15a26b, #497 ee15a26b or #497 at
 // ee15a26b, split by spaces, commas or lines. logs are the run logs the task
 // read off the default branch, as skein proven does; the newest line for a
 // head's commit is its verdict. It names every head with no line, with lines
@@ -136,7 +136,7 @@ func readHeads(arg string) ([]wanted, error) {
 		for rest := s; rest != ""; {
 			m := headPair.FindStringSubmatch(rest)
 			if m == nil {
-				return nil, fmt.Errorf("%q is not a head: write the pull request and its commit, #3856=ee15a26b", rest)
+				return nil, fmt.Errorf("%q is not a head: write the pull request and its commit, #497=ee15a26b", rest)
 			}
 			out = append(out, wanted{pr: "#" + m[1], commit: m[2]})
 			rest = rest[len(m[0]):]

@@ -8,9 +8,9 @@ import (
 	"github.com/birdtable/skein/internal/tooling/isolate"
 )
 
-// gate hold prints the hold set (#2171, ruling 82) from the members rows that
+// gate hold prints the hold set from the members rows that
 // carry a hold, each with its engines, in one line, and refuses a members file
-// with none; task verify prints it first, with no POSIX tool (#3450).
+// with none; task verify prints it first, with no POSIX tool.
 //
 // What it costs when this fails: verify prints a hold set that is not the
 // rows', or none, and no one sees what the frozen page keeps.

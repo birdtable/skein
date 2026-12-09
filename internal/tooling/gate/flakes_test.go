@@ -8,7 +8,7 @@ import (
 	"testing"
 )
 
-// #3840 (LC-4): a red is run again once, alone, only when a row of gate/flakes.yaml matches
+// A red is run again once, alone, only when a row of gate/flakes.yaml matches
 // both its name and its failure text. The planted controls: the listed test failing with other
 // text stays red, a test with no row stays red, and a listed flake red again on its retry stays
 // red. None of the controls runs anything.
@@ -89,8 +89,8 @@ func TestTheFlakesFileHoldsOnlyWholeRows(t *testing.T) {
 		`{test: T, package: p, text: "x", ticket: B-1}`:                     "line 3: no added",
 		`{test: T, package: p, text: "(", ticket: B-1, added: 2026-12-04}`:  "line 3: text",
 		`{test: T, package: p, text: "x", ticket: soon, added: 2026-12-04}`: "names no issue",
-		`{test: T, package: p, text: "x", ticket: "#3840", added: 4 Dec}`:   "is not a day",
-		`{package: p, text: "x", ticket: "#3840", added: 2026-12-04}`:       "line 3: no test",
+		`{test: T, package: p, text: "x", ticket: "#12", added: 4 Dec}`:     "is not a day",
+		`{package: p, text: "x", ticket: "#12", added: 2026-12-04}`:         "line 3: no test",
 	} {
 		p := write(t, dir, "f.yaml", "format: 1\nflakes:\n  - "+row+"\n")
 		if _, err := readFlakes(p); err == nil || !strings.Contains(err.Error(), want) {

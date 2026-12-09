@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 )
 
-// overlay writes file, the overlay go build -overlay reads (B-719): every file of the built
+// overlay writes file, the overlay go build -overlay reads: every file of the built
 // page, from, at the same path under to, where the binary embeds it, and every file an older
 // embed left under to, but its placeholder.txt, taken out. A binary built with it carries the
 // page and nothing else of to's, and nothing is written under to. gate embed's copy wrote

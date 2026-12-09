@@ -9,10 +9,10 @@ import (
 	"testing"
 )
 
-// Test 20 (#3450 B1): the parity stamp, scripts/parity-stamp in Go, passes
+// Test 20: the parity stamp, scripts/parity-stamp in Go, passes
 // while the reference, its checker, the palette and the parity's matrix are
 // those a full pass stamped, names the one that moved, and is written only
-// when one did. A size added to the matrix is one that moved (#3566). Every
+// when one did. A size added to the matrix is one that moved. Every
 // stamp here is the test's own: the clone's committed stamp is the
 // parity-stamp member's to hold (task verify), since only a full parity run
 // writes it, and a change that needs one leaves verify red on the stamp until
@@ -45,7 +45,7 @@ func TestTheParityStampHoldsTheReferenceItWasWrittenFor(t *testing.T) {
 	if got := stampCheck(dir, &lines{w: &out}); got != 1 || !strings.Contains(out.String(), palette) {
 		t.Errorf("a changed palette: exit %d, want 1 naming %s\n%s", got, palette, out.String())
 	}
-	// The control for #3566: the palette back as stamped, a size added to the matrix, and the
+	// The control: the palette back as stamped, a size added to the matrix, and the
 	// check names the matrix.
 	write(t, dir, palette, "the first "+palette+"\n")
 	matrix := "e2e/parity/matrix.json"
@@ -56,7 +56,7 @@ func TestTheParityStampHoldsTheReferenceItWasWrittenFor(t *testing.T) {
 	}
 }
 
-// Test 21 (#3450 B1, X-196): a proof refuses a browser Playwright has not
+// Test 21: a proof refuses a browser Playwright has not
 // installed, naming it and the line that installs it, and never installs one.
 //
 // What it costs when this fails: a proof installs a browser in its middle,
@@ -77,7 +77,7 @@ func TestAMissingBrowserIsNamedWithItsInstall(t *testing.T) {
 	}
 }
 
-// Test 22 (#3450 B1): THIRD_PARTY_NOTICES holds each module's licence once
+// Test 22: THIRD_PARTY_NOTICES holds each module's licence once
 // across the targets, then every other notice or licence file beside it, as
 // the Makefile's awk and sort wrote it, then each --after file as it is: the
 // licence files of DuckDB's library, which no module shows.
@@ -116,7 +116,7 @@ func TestTheNoticesHoldEachLicenceOnceAndTheFilesBesideIt(t *testing.T) {
 	}
 }
 
-// Test 23 (#3450 B1): a member that reads the page is skipped when the change
+// Test 23: a member that reads the page is skipped when the change
 // reaches none, saying so, and a member that does not is never skipped for it.
 //
 // What it costs when this fails: a docs change waits minutes on the journeys,
@@ -138,7 +138,7 @@ func TestAPageMemberIsSkippedWhenTheChangeReachesNoPage(t *testing.T) {
 	}
 }
 
-// Test 24 (#3450 B1): judge, for a run of members by themselves, is 1 when one
+// Test 24: judge, for a run of members by themselves, is 1 when one
 // is red or left no result, and 0 when each is green or skipped.
 //
 // What it costs when this fails: goreleaser's before hook builds a release

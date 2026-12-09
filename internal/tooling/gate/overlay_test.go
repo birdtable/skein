@@ -17,7 +17,7 @@ import (
 )
 
 // writesTheEmbed is each member in ms whose task in taskfile copies the page where the binary
-// embeds it (gate embed), which the go members compile in the same fan-out (B-719).
+// embeds it (gate embed), which the go members compile in the same fan-out.
 func writesTheEmbed(ms []gatefile.Member, taskfile string) []string {
 	var out []string
 	for _, m := range ms {
@@ -28,7 +28,7 @@ func writesTheEmbed(ms []gatefile.Member, taskfile string) []string {
 	return out
 }
 
-// Test (B-719): build carries the page through go build's -overlay and writes nothing where
+// Test: build carries the page through go build's -overlay and writes nothing where
 // the binary embeds it. gate embed's copy emptied and refilled internal/surfaces/view/web/dist while
 // go-all, vet-cross and the rest compiled the package that embeds it beside build in one
 // fan-out, and go read a folder half written; go.mod's ignore cannot help, as the embed reads

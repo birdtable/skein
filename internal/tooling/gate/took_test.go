@@ -9,7 +9,7 @@ import (
 	"time"
 )
 
-// Test (#3838, #3845): a proof's line gives each stage the seconds of its slowest member,
+// Test: a proof's line gives each stage the seconds of its slowest member,
 // from the start the member noted to its result, and names the stage red when a member was
 // red or left no result, whose seconds are then ?. The control is a stage of green members.
 //

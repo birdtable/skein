@@ -7,13 +7,13 @@ import (
 	"testing"
 )
 
-// A dry run of the release changes nothing (B-585): make -n ran a recipe line
+// A dry run of the release changes nothing: make -n ran a recipe line
 // that held $(MAKE), and the release's lines did, so `make -n release` made a
 // local tag and then ran GoReleaser. task --dry runs no command, and a
 // dynamic variable of the release's (sh:) runs even then, so none may tag,
 // build or write. The plant holds the clone's Taskfile as it is, on a clean
 // main pushed to an origin of its own. (Ported from tooling/repo, where it
-// held the Makefile's release, #3450 B2.) The Taskfile is silent, so the
+// held the Makefile's release.) The Taskfile is silent, so the
 // run is verbose: it prints what it would run, which shows the dry run reached it.
 //
 // What it costs when this fails: a person or a test asks what a release would

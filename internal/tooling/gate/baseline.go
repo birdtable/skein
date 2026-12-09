@@ -1,6 +1,6 @@
 package main
 
-// One Linux baseline per tree (#3839, LC-3): a proof's go tier keeps each package's and each
+// One Linux baseline per tree: a proof's go tier keeps each package's and each
 // test's result in <dir>/<tree>.json (gate go --results <dir> --tree <tree>), the next drain
 // compares its own results with the file for main's tree (gate compare), and a seat runs a
 // baseline only when main's tree has none (gate baseline). Where <dir> is, and who runs what, is
@@ -33,7 +33,7 @@ const (
 // subtest by its whole name). A flake retried green is pass: the tier's verdict, not its first
 // run's. Format 2 also keeps each failed test's failure text, as a digest of the text with what
 // changes from run to run taken out (failText), so a test red on base and on head with another
-// failure is the head's (#3839). Format 1, the name alone, is still read, and compared by name.
+// failure is the head's. Format 1, the name alone, is still read, and compared by name.
 type Results struct {
 	Format   int                   `json:"format"`
 	Tree     string                `json:"tree"`
@@ -117,7 +117,7 @@ var (
 
 // failTmpDir matches a path under the run's own temporary folder, tmp (its TMPDIR), as given and
 // with its links resolved: a seat whose TMPDIR is not under /tmp or /var/folders writes every
-// t.TempDir there (#4008). Nil when tmp is empty or the root.
+// t.TempDir there. Nil when tmp is empty or the root.
 func failTmpDir(tmp string) *regexp.Regexp {
 	var alts []string
 	for _, d := range []string{tmp, evalSymlinks(tmp)} {
@@ -179,7 +179,7 @@ func failDigest(out, tmp, root string) string {
 
 // failRoot replaces the clone's root, as given and with its links resolved, by <repo> where a
 // path goes on below it: a panic's trace names each file by its absolute path, which differs
-// from one clone to the next, while the path below the root is the failure's own (#4008).
+// from one clone to the next, while the path below the root is the failure's own.
 func failRoot(root string) *strings.Replacer {
 	var pairs []string
 	for _, d := range []string{root, evalSymlinks(root)} {
@@ -360,7 +360,7 @@ func cmpWord(status string) string {
 }
 
 // differs names each package whose cached and uncached results for one tree are not the same,
-// in its own status or a test's (#3450): 0 when none, 1 when one is, 2 unreadable.
+// in its own status or a test's: 0 when none, 1 when one is, 2 unreadable.
 func differs(cachedPath, freshPath string, o, e *lines) int {
 	var got [2]Results
 	for i, path := range []string{cachedPath, freshPath} {

@@ -61,7 +61,7 @@ func readRun(r io.Reader, o *lines) (goRun, error) {
 	return got, sc.Err()
 }
 
-// goTier is the proof's go tier judged by the flakes list (#3840): every test that failed is
+// goTier is the proof's go tier judged by the flakes list: every test that failed is
 // printed with its output; one a row matches by its package, name and failure text is run again
 // once, alone, and says "retried: <row> ok" or "retried: <row> red"; any other is "red:". It is 0
 // only when nothing stays red. A test that panicked is always red, since its package stopped
@@ -103,7 +103,7 @@ func goTier(fs []flake, got goRun, rerun func(pkg, test string) (string, error),
 // goTest runs go test -json with args from the clone and judges it by the flakes list. A go test
 // that fails with nothing read failed is red: the stream says nothing it can retry. With
 // --results <dir> --tree <tree> first, it writes what each package and test ended with to
-// <dir>/<tree>.json (#3839), red or green; a file it cannot write is a run error.
+// <dir>/<tree>.json, red or green; a file it cannot write is a run error.
 func goTest(ctx context.Context, args []string, o, e *lines) int {
 	dir, tree := "", ""
 	if len(args) >= 4 && args[0] == "--results" && args[2] == "--tree" {
