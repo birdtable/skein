@@ -29,7 +29,7 @@ func (sr statusRead) readStatus(ctx context.Context, f *formation.Formation) (St
 	if len(homes) == 0 || (len(l.Reads) == 0 && allUnread(l.Unread, homes)) {
 		return StatusReport{}, nil, ending.As(ending.Failed, ui.Die("no config home could be read: %s", strings.Join(unread, "; ")))
 	}
-	r := sr.report(f, l.Reads)
+	r := sr.report(ctx, f, l.Reads)
 	r.Unread = append(unread, r.withHooks(sr.markEngine(ctx, f.Project, sr.channel(len(f.Agents)+len(f.Kinds), f.Notify.TellsNoPerson()), &r))...)
 	r.Sync = fetchFailuresOf(cloneDirs(sr.dirs, f))
 	var unreadLag string
