@@ -50,6 +50,7 @@ func manager() spec.ServiceManager {
 		return spec.ManagerSystemd
 	case gp.ManagerLaunchd:
 		return spec.ManagerLaunchd
+	case gp.ManagerTaskScheduler, gp.ManagerNone:
 	}
 	return spec.ManagerNone
 }

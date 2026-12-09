@@ -74,11 +74,16 @@ func argsOf(lines []gp.Cmdline, err error, program string) ([]spec.ProcArgs, err
 	return got, nil
 }
 
-// entries are the npm entry scripts of a program, by its name: the script
+// entries are the npm entry scripts of program, by its name: the script
 // node runs, through the npm shim or by hand, for an npm install (#3461). A
 // launch check that missed those would let two processes open one
 // transcript (R4).
-var entries = map[string][]string{"claude": {"@anthropic-ai/claude-code/cli.js"}}
+func entries(program string) []string {
+	if program == "claude" {
+		return []string{"@anthropic-ai/claude-code/cli.js"}
+	}
+	return nil
+}
 
 // programLine is argv as program's command line: as it is where argv's first
 // word is program's image; for node's, from the argument that names
@@ -93,7 +98,7 @@ func programLine(argv []string, program string) ([]string, bool) {
 	}
 	for i, a := range argv {
 		a = strings.ToLower(strings.ReplaceAll(a, `\`, "/"))
-		for _, e := range entries[program] {
+		for _, e := range entries(program) {
 			if strings.HasSuffix(a, e) {
 				return argv[i:], true
 			}
