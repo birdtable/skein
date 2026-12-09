@@ -1,5 +1,3 @@
-//go:build unix
-
 package clitest
 
 import (
@@ -8,10 +6,11 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"syscall"
 	"testing"
 	"time"
 
+	"github.com/birdtable/go-files/confine"
+	"github.com/birdtable/go-files/filestest"
 	"github.com/birdtable/go-proc/proc"
 	"github.com/birdtable/go-testkit"
 
@@ -30,20 +29,19 @@ func TestAHungBinaryIsEndedAtItsDeadlineAndLeavesNoProcess(t *testing.T) {
 	dir := t.TempDir()
 	// The child holds the fifo open for writing while it lives, and says so
 	// once it has it. The read end is opened first, without waiting for a
-	// writer, and then reads as a blocking one: it ends, at EOF, once no
-	// writer is left.
+	// writer; Go's poller then parks each read until bytes come, and the
+	// read ends, at EOF, once no writer is left.
 	fifo := filepath.Join(dir, "child")
-	if err := syscall.Mkfifo(fifo, 0o600); err != nil {
-		t.Fatal(err)
-	}
-	fd, err := syscall.Open(fifo, syscall.O_RDONLY|syscall.O_NONBLOCK, 0)
+	filestest.Pipe(t, fifo, 0o600)
+	root, err := os.OpenRoot(dir)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := syscall.SetNonblock(fd, false); err != nil {
+	defer func() { _ = root.Close() }()
+	f, err := confine.OpenNoWait(root, "child", os.O_RDONLY, 0)
+	if err != nil {
 		t.Fatal(err)
 	}
-	f := os.NewFile(uintptr(fd), fifo)
 	defer func() { _ = f.Close() }()
 	hung := filepath.Join(dir, "skein")
 	isolate.WriteProgram(t, hung, []byte("#!/bin/sh\n{ echo up >&3; exec sleep 60; } 3>"+fifo+" &\nwait\n"), 0o700)

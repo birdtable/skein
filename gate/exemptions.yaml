@@ -11,41 +11,6 @@
 # a path the list at the merge base does not hold, and make check-fast runs the four at every
 # branch push (make os-code).
 exemptions:
-  - id: os-adapters-account-cswap-nowait-test
-    rule: arch.ports.24
-    path: internal/adapters/account/cswap/nowait_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/account/cswap/nowait_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-forge-github-run-test
-    rule: arch.ports.24
-    path: internal/adapters/forge/github/run_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/forge/github/run_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-git-git
-    rule: arch.ports.24
-    path: internal/adapters/git/git.go
-    reason: "names an operating system or imports its package; retired when A-29 runs every git through gitrun, which stops a git run itself (https://github.com/birdtable/skein/issues/3541)"
-    exit: internal/adapters/git/git.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-git-nowait-test
-    rule: arch.ports.24
-    path: internal/adapters/git/nowait_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/git/nowait_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-gitread-hooks-unix-test
-    rule: arch.ports.24
-    path: internal/adapters/gitread/hooks_unix_test.go
-    reason: "names an operating system or imports its package; retired when A-29 runs every git through gitrun, which stops a git run itself (https://github.com/birdtable/skein/issues/3541)"
-    exit: internal/adapters/gitread/hooks_unix_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-adapters-launcher-tmux-exec-unix-test
     rule: arch.ports.24
     path: internal/adapters/launcher/tmux/exec_unix_test.go
@@ -67,13 +32,6 @@ exemptions:
     exit: internal/adapters/machine/memory_test.go
     owner: skein
     expires: "2027-06-30"
-  - id: os-adapters-machine-trusted-test
-    rule: arch.ports.24
-    path: internal/adapters/machine/trusted_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/machine/trusted_test.go
-    owner: skein
-    expires: "2027-06-30"
   - id: os-adapters-proc-table-test
     rule: arch.ports.24
     path: internal/adapters/proc/table_test.go
@@ -86,36 +44,6 @@ exemptions:
     path: internal/adapters/proc/table_windows_test.go
     reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
     exit: internal/adapters/proc/table_windows_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-runtime-claude-nowait-test
-    rule: arch.ports.24
-    path: internal/adapters/runtime/claude/nowait_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/runtime/claude/nowait_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-adapters-runtime-claude-read-nowait-test
-    rule: arch.ports.24
-    path: internal/adapters/runtime/claude/read/nowait_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/adapters/runtime/claude/read/nowait_test.go
-    owner: skein
-    expires: "2027-06-30"
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-fleetup
-    rule: arch.ports.24
-    path: internal/cli/cmd/fleetup.go
-    reason: "names an operating system or imports its package; retired when #3460 takes the command root, and its stop on a signal, from go-console (https://github.com/birdtable/skein/issues/3460)"
-    exit: internal/cli/cmd/fleetup.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-cli-cmd-job
-    rule: arch.ports.24
-    path: internal/cli/cmd/job.go
-    reason: "names an operating system or imports its package; retired when A-33 puts skein job on proc.Foreground and ends the tree through go-proc (https://github.com/birdtable/skein/issues/3545)"
-    exit: internal/cli/cmd/job.go
     owner: skein
     expires: "2027-06-30"
   - id: os-jobs-pool-unix-test
@@ -172,13 +100,6 @@ exemptions:
     path: internal/tooling/acceptance/launchd_test.go
     reason: "names an operating system; retired when #3452 runs the watch as a login service through go-proc/service, which holds what launchd and systemd differ in (https://github.com/birdtable/skein/issues/3452)"
     exit: internal/tooling/acceptance/launchd_test.go
-    owner: skein
-    expires: "2027-06-30"
-  - id: os-tooling-clitest-run-test
-    rule: arch.ports.24
-    path: internal/tooling/clitest/run_test.go
-    reason: "names an operating system or imports its package; retired when #3458 builds skein and its tests on Windows, where no file may name a Unix call (https://github.com/birdtable/skein/issues/3458)"
-    exit: internal/tooling/clitest/run_test.go
     owner: skein
     expires: "2027-06-30"
   - id: os-tooling-isolate-program

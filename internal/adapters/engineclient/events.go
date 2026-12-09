@@ -46,6 +46,7 @@ func (c Client) PutMachineEvents(ctx context.Context, events []spec.SpoolEvent) 
 		return err
 	}
 	var done spec.EngineDone
+	c.timeout = max(c.timeout, OwnTimeout) // the machine's database may be opening, as a fleet's is
 	if _, err := c.exchange(ctx, http.MethodPost, spec.EngineMachineEventsPath, body, 0, map[int]any{http.StatusOK: &done}); err != nil {
 		return err
 	}
