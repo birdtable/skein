@@ -97,3 +97,29 @@ func TestADoorThatDoesNotAnswerEndsTheEngine(t *testing.T) {
 		})
 	}
 }
+
+// The last round's time reads back as Finished kept it, the zero time
+// before any, and a file that does not hold a time is an error.
+//
+// What it costs when this fails: status shows no last round, or a wrong
+// one, and a hung worker reads the same as a waiting one.
+func TestTheLastRoundReadsBackAsItWasKept(t *testing.T) {
+	t.Parallel()
+	state := isolate.TempDir(t)
+	if at, err := LastRound(state, "acme"); err != nil || !at.IsZero() {
+		t.Fatalf("none yet: %v, %v", at, err)
+	}
+	when := time.Date(2026, 12, 9, 23, 45, 1, 0, time.UTC)
+	if err := Finished(state, "acme", when); err != nil {
+		t.Fatal(err)
+	}
+	if at, err := LastRound(state, "acme"); err != nil || !at.Equal(when) {
+		t.Errorf("kept: %v, %v", at, err)
+	}
+	if err := os.WriteFile(filepath.Join(state, "acme", "last-round"), []byte("soon\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := LastRound(state, "acme"); err == nil {
+		t.Error("a file holding no time read as one")
+	}
+}

@@ -41,27 +41,22 @@ const MachineScope = "_machine"
 
 // FleetDatabase is fleet's own database, <state>/<fleet>/fleet.duckdb,
 // beside its ledger: one per fleet, so no read crosses fleets.
-func (d Dirs) FleetDatabase(fleet string) (string, error) {
-	if !safeName.MatchString(fleet) {
-		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
-	}
-	if d.State == "" {
-		return "", ErrNoState
-	}
-	return filepath.Join(d.State, fleet, "fleet.duckdb"), nil
-}
+func (d Dirs) FleetDatabase(fleet string) (string, error) { return d.inFleet(fleet, "fleet.duckdb") }
 
 // LastRound is the file that keeps when fleet's worker last finished a
 // round, <state>/<fleet>/last-round: the Engine's worker writes it and
 // status reads it (#4695).
-func (d Dirs) LastRound(fleet string) (string, error) {
+func (d Dirs) LastRound(fleet string) (string, error) { return d.inFleet(fleet, "last-round") }
+
+// inFleet is name in fleet's own folder of the state folder.
+func (d Dirs) inFleet(fleet, name string) (string, error) {
 	if !safeName.MatchString(fleet) {
 		return "", fmt.Errorf("%q is not a project skein.toml allows", fleet)
 	}
 	if d.State == "" {
 		return "", ErrNoState
 	}
-	return filepath.Join(d.State, fleet, "last-round"), nil
+	return filepath.Join(d.State, fleet, name), nil
 }
 
 // MachineDatabase is the machine's own database,
