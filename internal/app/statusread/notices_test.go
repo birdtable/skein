@@ -20,7 +20,7 @@ func (o openRows) OpenNotices(context.Context, string) ([]spec.Notice, error) { 
 
 type unlisted struct{ listed }
 
-func (unlisted) Read() ([]spec.Fleet, error) { return nil, errors.New("refused") }
+func (unlisted) Read(context.Context) ([]spec.Fleet, error) { return nil, errors.New("refused") }
 
 // The view's reading is spec.FailingOf's of the Engine's rows for a fleet
 // on its list: nil for a fleet not on it and while every notice goes, and

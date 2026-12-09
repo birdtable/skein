@@ -100,7 +100,7 @@ func downByItself(t *testing.T, env map[string]string, agent, folder string) {
 func engineOwns(t *testing.T, env map[string]string, roster string) engineclient.Client {
 	t.Helper()
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), "tidy", roster); err != nil {
+	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: roster}); err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _, _ = engine.LetGo(context.WithoutCancel(t.Context()), "tidy") })

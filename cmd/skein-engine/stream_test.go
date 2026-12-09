@@ -45,7 +45,7 @@ func TestTheEngineStreamsItsCommitsThroughTheSocket(t *testing.T) {
 		t.Fatal(err)
 	}
 	c := engineclient.New(addr, engineclient.Dial{})
-	if _, err := c.Own(t.Context(), "acme", file); err != nil {
+	if _, err := c.Own(t.Context(), spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
 	now, err := c.Follow(t.Context(), spec.StreamCursor{})

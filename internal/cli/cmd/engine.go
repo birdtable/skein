@@ -10,11 +10,15 @@ package cmd
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/reasons"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
@@ -98,10 +102,35 @@ func ensureEngine(ctx context.Context, d paths.Dirs, project string) int {
 	return 0
 }
 
+// downRefused is down's refusal where the Engine's list could not be read:
+// with the Engine down nothing is taken off, so down fails closed.
+func downRefused(err error) int {
+	if errors.Is(err, spec.ErrEngineDown) {
+		return ending.As(ending.Failed, ui.Die("the Engine is down: nothing taken off; start it and run %s again", names.Expand("{down}")))
+	}
+	return ending.As(ending.Failed, ui.Die("could not read the Engine's list: %v", err))
+}
+
+// awaitEngine is 0 once the Engine of d answers on its door, which a dry
+// run does not wait for, and a failure naming why where it does not within
+// spec.EngineStartWait.
+func awaitEngine(ctx context.Context, d paths.Dirs) int {
+	if con.DryRun() || EngineDoor == nil {
+		return 0
+	}
+	if err := EngineDoor(d.State).Await(ctx, time.Now().Add(spec.EngineStartWait)); err != nil {
+		return ending.As(ending.Failed, ui.Die("the Engine did not answer, so nothing is handed to it: %v. %s", err, reasons.StartIt()))
+	}
+	return 0
+}
+
 // handOver lists f with the Engine, said with the config home its watch
 // runs with, where it is not listed so already. 0 when it is listed.
 func handOver(ctx context.Context, list spec.FleetList, f spec.Fleet) int {
-	listed, err := engine.Listed(list, f)
+	listed, err := engine.Listed(ctx, list, f)
+	if err != nil && con.DryRun() && errors.Is(err, spec.ErrEngineDown) {
+		listed, err = false, nil // a dry run starts no Engine: what it would hand over is said all the same
+	}
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not read the Engine's list: %v", err))
 	}

@@ -23,7 +23,7 @@ type statusBudgets struct {
 // fleet on the Engine's list. What it could not read is said in r.Unread:
 // unread, never a fleet under every budget.
 func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport) {
-	if handed, err := statusread.OnList(Engine.List, d.State, r.Project); err != nil || !handed {
+	if handed, err := statusread.OnList(ctx, Engine.List, d.State, r.Project); err != nil || !handed {
 		return // a fleet not on the Engine's list reads nothing; the list's error is markEngine's to say
 	}
 	u, err := usage.Of(ctx, file, d, EngineUsage, fleetNow())

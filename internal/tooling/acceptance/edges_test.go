@@ -81,7 +81,7 @@ func TestEveryFakeCallIsAnEdge(t *testing.T) {
 	// The Engine owns the fleet, so its worker runs the rounds and keeps
 	// the notices they send.
 	engine := engineclient.AtSocket(filepath.Join(env["XDG_STATE_HOME"], "skein"))
-	if _, err := engine.Own(t.Context(), "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+	if _, err := engine.Own(t.Context(), spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
 		t.Fatal(err)
 	}
 	notified := func() bool {

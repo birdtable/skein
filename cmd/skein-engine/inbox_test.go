@@ -34,7 +34,7 @@ func TestTheEnginesInboxHoldsANoteUntilItIsTaken(t *testing.T) {
 	}
 	c := engineclient.New(addr, engineclient.Dial{})
 	ctx := t.Context()
-	if _, err := c.Own(ctx, "acme", file); err != nil {
+	if _, err := c.Own(ctx, spec.Fleet{Name: "acme", File: file}); err != nil {
 		t.Fatalf("own acme: %v", err)
 	}
 	machine, at := event.LocalMachine(), time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)

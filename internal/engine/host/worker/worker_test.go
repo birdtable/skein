@@ -238,49 +238,6 @@ func TestTheListDecidesWhichFleetsHaveAWorker(t *testing.T) {
 	}
 }
 
-// The list holds what up hands it and down takes back, by name, each
-// roster by its full path with its worker's environment; a list not there
-// is no fleet.
-//
-// What it costs when this fails: the Engine runs no worker for a fleet a
-// person handed it, or keeps one a person took back.
-func TestTheListHoldsWhatIsHandedAndTaken(t *testing.T) {
-	t.Parallel()
-	ctx := t.Context()
-	path := ListFile(isolate.TempDir(t))
-	if got, err := Read(path); err != nil || len(got) != 0 {
-		t.Fatalf("a list not there: %v, %v", got, err)
-	}
-	if _, err := Hand(ctx, path, spec.Fleet{Name: "acme", File: "skein.toml"}); err == nil {
-		t.Error("a roster by a relative path was listed")
-	}
-	acme, tidy := spec.Fleet{Name: "acme", File: "/srv/acme/skein.toml"}, spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}
-	for _, f := range []spec.Fleet{tidy, acme} {
-		if changed, err := Hand(ctx, path, f); err != nil || !changed {
-			t.Fatalf("Hand(%v) = %v, %v", f, changed, err)
-		}
-	}
-	if changed, err := Hand(ctx, path, acme); err != nil || changed {
-		t.Errorf("handing acme again changed the list: %v, %v", changed, err)
-	}
-	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{acme, tidy}, spec.Fleet.Same) {
-		t.Errorf("Read = %v, %v", got, err)
-	}
-	moved := spec.Fleet{Name: "tidy", File: tidy.File, Env: map[string]string{"CLAUDE_CONFIG_DIR": "/srv/tidy/.claude-b"}}
-	if changed, err := Hand(ctx, path, moved); err != nil || !changed {
-		t.Errorf("handing tidy with another environment did not change the list: %v, %v", changed, err)
-	}
-	if took, err := Take(ctx, path, "acme"); err != nil || !took {
-		t.Errorf("Take(acme) = %v, %v", took, err)
-	}
-	if took, err := Take(ctx, path, "acme"); err != nil || took {
-		t.Errorf("Take(acme) again = %v, %v", took, err)
-	}
-	if got, err := Read(path); err != nil || !slices.EqualFunc(got, []spec.Fleet{moved}, spec.Fleet.Same) {
-		t.Errorf("Read after Take = %v, %v", got, err)
-	}
-}
-
 // A worker on call is not ended for leaving the list, so a Command it
 // applies is never cut off: it ends of itself, and is not run again while
 // its fleet is off the list. Listed on call again, for a new Command, the
