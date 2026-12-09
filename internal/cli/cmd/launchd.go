@@ -41,8 +41,8 @@ func UseService(s spec.Service) {
 }
 
 // WatchLog takes the streams into a day log until restore: adapters/daylog.
-var WatchLog func(path string) (restore func()) //nolint:gochecknoglobals // the binary's wiring, as Service
-var launchd = func() spec.Service { return Service }
+var WatchLog func(path string) (restore func())      //nolint:gochecknoglobals // the binary's wiring, as Service
+var launchd = func() spec.Service { return Service } //nolint:gochecknoglobals // a test swaps the Engine's host
 
 // loadWatch is up --apply --watch from a person or an agent (watchReady
 // refuses it first): the Engine's one unit installed and running, and only
