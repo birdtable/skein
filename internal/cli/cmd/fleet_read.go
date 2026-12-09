@@ -40,7 +40,7 @@ func (r reading) Instance(name string) (plan.Agent, bool) {
 		return plan.Agent{}, false
 	}
 	project := r.fl.Roster.Project
-	in, _ := readInstance(r.fl.Dirs, project, name)
+	in, _ := readInstance(context.Background(), r.fl.Dirs, project, name) //nolint:forbidigo // Instance is handed no context; the call is bounded by launchWait
 	return plan.Agent{Name: name, Kind: m[1], Team: in.Team, Parent: in.Parent, Instance: true,
 		Effective: config.Effective{Project: project, Agent: name, Kind: m[1]}}, true
 }
