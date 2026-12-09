@@ -60,7 +60,7 @@ func TestTheClientAsksTheEnginesDoor(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Own: %v", err)
 	}
-	if got.Contract != spec.ContractVersion || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Fleets[0].File != roster {
+	if got.Contract != spec.DoorVersion || len(got.Fleets) != 1 || got.Fleets[0].Name != "acme" || got.Fleets[0].File != roster {
 		t.Fatalf("Own answered %+v, want acme at %s", got, roster)
 	}
 	if _, err := c.Own(ctx, "acme", "skein.toml"); err == nil || !strings.Contains(err.Error(), "refused") || !strings.Contains(err.Error(), "absolute") {
@@ -127,11 +127,11 @@ func TestARecordAnotherAccountMayWriteIsNotFollowed(t *testing.T) {
 // saw it first.
 func TestAnotherContractIsRefused(t *testing.T) {
 	t.Parallel()
-	if err := contract(spec.ContractVersion); err != nil {
+	if err := contract(spec.DoorVersion); err != nil {
 		t.Errorf("this contract: %v", err)
 	}
-	err := contract(spec.ContractVersion + 1)
-	want := reasons.DoorMismatch(strconv.Itoa(spec.ContractVersion+1), strconv.Itoa(spec.ContractVersion))
+	err := contract(spec.DoorVersion + 1)
+	want := reasons.DoorMismatch(strconv.Itoa(spec.DoorVersion+1), strconv.Itoa(spec.DoorVersion))
 	if !errors.Is(err, spec.ErrDoorMismatch) || err.Error() != want {
 		t.Errorf("another contract: %v, want %q", err, want)
 	}

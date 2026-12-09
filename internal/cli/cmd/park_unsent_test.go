@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/birdtable/skein/internal/domain/state"
+	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -38,11 +38,11 @@ func TestAParkIsRefusedWhileATurnsStartHasNoRow(t *testing.T) { //nolint:paralle
 		return capture(t, func() int { return Park(t.Context(), ParkOptions{File: p.file, Name: "builder"}) })
 	}
 	const session = "11111111-1111-4111-8111-111111111110" // the fake list's one session
-	rows = []spec.LastHook{{Session: session, Agent: "builder", Kind: state.HookTurnEnd, At: fleetNow()}}
+	rows = []spec.LastHook{{Session: session, Agent: "builder", Kind: contract.HookTurnEnd, At: fleetNow()}}
 	if out, code := park(); code != 0 || !strings.Contains(out, "would park") {
 		t.Fatalf("the control, the rows read: exit %d\n%s", code, out)
 	}
-	if _, err := unsent.Hold(envDirs(t).State, unsent.Filled(spec.SpoolEvent{Project: "acme", Session: session, Kind: state.HookTurnStart, Src: "hook"})); err != nil {
+	if _, err := unsent.Hold(envDirs(t).State, unsent.Filled(spec.SpoolEvent{Project: "acme", Session: session, Kind: contract.HookTurnStart, Src: "hook"})); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := park(); code != ending.Code(ending.Refused) || !strings.Contains(out, "not idle at its prompt") {

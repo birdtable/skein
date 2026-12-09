@@ -24,7 +24,7 @@ type fakeBackups struct {
 }
 
 func (f *fakeBackups) Held(context.Context) (spec.EngineFleets, error) {
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, f.held
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, f.held
 }
 
 func (f *fakeBackups) Backup(_ context.Context, folder string, keep int) ([]spec.DatabaseBackup, error) {

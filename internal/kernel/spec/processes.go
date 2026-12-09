@@ -6,6 +6,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"time"
 )
 
 // The process table: every
@@ -33,6 +34,10 @@ type Proc struct {
 	Start string
 	RSS   int64   // resident bytes, shown and never summed
 	CPU   float64 // a percent of one core, as ps reports it
+	// Used is the CPU time, user and system, the process has used in its
+	// life, and UsedRead whether the system gave it: an unread one is not 0.
+	Used     time.Duration
+	UsedRead bool
 }
 
 // A ProcTable is every process, by pid.

@@ -13,7 +13,7 @@ import (
 )
 
 // derived is what an entry of the list derives to, with its process alive.
-func derived(l Listed) state.Derived {
+func derived(l Listed) contract.Derived {
 	rd := l.read("")
 	alive := spec.Unread
 	if rd.Err == nil && rd.Record.PID > 0 {
@@ -46,6 +46,8 @@ func TestTheListReadsEveryVersionsShape(t *testing.T) {
 		{"2.1.306.json", 0, []want{{contract.Working, "", ""}, {contract.WaitingOnYou, "permission prompt", ""}, {contract.Idle, "", ""}}},
 		// The shape read live from 2.1.312, its values made up
 		{"2.1.312.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, "", ""}}},
+		// The shape read live from 2.1.340, the release's, its values made up
+		{"2.1.340.json", 0, []want{{contract.Working, "", ""}, {contract.WaitingOnYou, "dialog open", ""}, {contract.Idle, "", ""}}},
 		{"2.1.200-older.json", 0, []want{{contract.Working, "", "kind"}, {contract.WaitingOnYou, "", "kind"}}},
 		{"2.2.0-newer.json", 0, []want{{contract.Working, "", ""}, {contract.Idle, state.Parked, ""}, {contract.Unknown, "", ""}, {contract.StoppedUnexpectedly, "", ""}}},
 		{"3.0.0-renamed.json", 1, []want{{contract.Unknown, "", "sessionId,kind,status,pid,startedAt"}, {contract.Idle, "", ""}}},

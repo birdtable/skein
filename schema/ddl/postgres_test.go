@@ -37,8 +37,7 @@ func tablesNamed(t *testing.T, names []string) []record.Table {
 
 // Render(Postgres, ...) is the expected text for the five chosen tables,
 // and over the whole registry writes no SQLite word: no STRICT, no WITHOUT
-// ROWID, no GLOB. An index renders as SQLite's does, its reserved column
-// quoted.
+// ROWID, no GLOB. An index renders with its reserved column quoted.
 //
 // What it costs when this fails: the shared store's schema drifts from
 // the embedded one's, or carries a word PostgreSQL refuses, and the
@@ -78,7 +77,7 @@ func TestPostgresRenders(t *testing.T) {
 	ix := record.Table{Name: "zz_marks", Kind: record.Fact, PrimaryKey: []string{"id"},
 		Columns: []record.Column{{Name: "id", Type: record.Text}, {Name: "end", Type: record.Integer}},
 		Indexes: []record.Index{{Name: "zz_marks_end", Columns: []string{"end"}, Unique: true}}}
-	if s, err := ddl.Render(ddl.Postgres, []record.Table{ix}); err != nil || !strings.Contains(s, `CREATE UNIQUE INDEX zz_marks_end ON zz_marks ("end");`) {
+	if s, err := ddl.Render(ddl.Postgres, []record.Table{ix}); err != nil || !strings.Contains(s, `CREATE UNIQUE INDEX IF NOT EXISTS zz_marks_end ON zz_marks ("end");`) {
 		t.Errorf("an index on a reserved column: %v\n%s", err, s)
 	}
 	again, err := ddl.Render(ddl.Postgres, record.Tables())
@@ -91,7 +90,7 @@ func TestPostgresRenders(t *testing.T) {
 type shape struct{ columns, key []string }
 
 var (
-	createTable = regexp.MustCompile(`(?m)^CREATE TABLE (\S+) \($`)
+	createTable = regexp.MustCompile(`^CREATE TABLE IF NOT EXISTS (\S+) \($`)
 	keyLine     = regexp.MustCompile(`^  PRIMARY KEY \((.*)\)$`)
 )
 
@@ -101,20 +100,15 @@ var (
 func shapes(t *testing.T, sql string) map[string]shape {
 	t.Helper()
 	out := map[string]shape{}
-	for _, block := range strings.Split(sql, "\n\n") {
-		lines := strings.Split(strings.TrimSpace(block), "\n")
-		for len(lines) > 1 && strings.HasPrefix(lines[0], "CREATE SEQUENCE ") { // DuckDB's surrogate key
-			lines = lines[1:]
-		}
-		m := createTable.FindStringSubmatch(lines[0])
+	lines := strings.Split(sql, "\n")
+	for i := 0; i < len(lines); i++ {
+		m := createTable.FindStringSubmatch(lines[i])
 		if m == nil {
 			continue
 		}
 		var s shape
-		for _, l := range lines[1:] {
-			if strings.HasPrefix(l, ")") {
-				break
-			}
+		for i++; i < len(lines) && !strings.HasPrefix(lines[i], ")"); i++ {
+			l := lines[i]
 			if strings.HasPrefix(l, "  FOREIGN KEY ") {
 				continue
 			}
@@ -138,36 +132,31 @@ func shapes(t *testing.T, sql string) map[string]shape {
 // What it costs when this fails: a column one store keeps and another
 // drops, and a row copied between them loses it.
 func TestDialectsAgree(t *testing.T) {
-	lite, err := ddl.Render(ddl.SQLite, record.Tables())
+	pg, err := ddl.Render(ddl.Postgres, record.Tables())
 	if err != nil {
 		t.Fatal(err)
 	}
-	a := shapes(t, lite)
+	a := shapes(t, pg)
 	if len(a) != len(record.Tables()) {
-		t.Fatalf("SQLite renders %d tables of %d", len(a), len(record.Tables()))
+		t.Fatalf("PostgreSQL renders %d tables of %d", len(a), len(record.Tables()))
 	}
-	for _, d := range []struct {
-		name    string
-		dialect ddl.Dialect
-	}{{"PostgreSQL", ddl.Postgres}, {"DuckDB", ddl.DuckDB}} {
-		src, err := ddl.Render(d.dialect, record.Tables())
-		if err != nil {
-			t.Fatal(err)
-		}
-		b := shapes(t, src)
-		if len(b) != len(a) {
-			t.Errorf("SQLite renders %d tables and %s %d", len(a), d.name, len(b))
-		}
-		for name, s := range a {
-			o, ok := b[name]
-			switch {
-			case !ok:
-				t.Errorf("%s renders no table %s", d.name, name)
-			case !slices.Equal(s.columns, o.columns):
-				t.Errorf("%s: SQLite's columns %v, %s's %v", name, s.columns, d.name, o.columns)
-			case !slices.Equal(s.key, o.key):
-				t.Errorf("%s: SQLite's key %v, %s's %v", name, s.key, d.name, o.key)
-			}
+	duck, err := ddl.Render(ddl.DuckDB, record.Tables())
+	if err != nil {
+		t.Fatal(err)
+	}
+	b := shapes(t, duck)
+	if len(b) != len(a) {
+		t.Errorf("PostgreSQL renders %d tables and DuckDB %d", len(a), len(b))
+	}
+	for name, s := range a {
+		o, ok := b[name]
+		switch {
+		case !ok:
+			t.Errorf("DuckDB renders no table %s", name)
+		case !slices.Equal(s.columns, o.columns):
+			t.Errorf("%s: PostgreSQL's columns %v, DuckDB's %v", name, s.columns, o.columns)
+		case !slices.Equal(s.key, o.key):
+			t.Errorf("%s: PostgreSQL's key %v, DuckDB's %v", name, s.key, o.key)
 		}
 	}
 }

@@ -1,8 +1,7 @@
 # The ledger's test data
 
-- `ledger.jsonl` is a made-up `runs.jsonl`, and `ledger.golden` is the facts the feeder reads
-  from it (`TestTheLedgerFactsOverTheFixtureAreGolden`; `SKEIN_GOLDEN=write go test` writes it
-  again).
+- `ledger.jsonl` is made-up ledger lines of both schemas, which the line and hook-reason tests
+  read (`fixture`, `line_test.go`).
 - `chain-vectors.jsonl` is a chain of six made-up ledger lines, made by `jq` and `sha256sum` and
   never by skein. The writer and the verifier are
   written against these vectors, so the first code that makes a hash is not also the code

@@ -88,3 +88,15 @@ func TestTheBriefNamesTheSaveRefPush(t *testing.T) {
 		t.Errorf("a brief with no save ref names one:\n%s", got)
 	}
 }
+
+// A project that tells no person says so in the brief, and one that tells
+// one says nothing of it.
+func TestTheBriefSaysNoPersonIsTold(t *testing.T) {
+	t.Parallel()
+	if got := Render(Input{Agent: "a", Kind: "k", NoPerson: true}); !strings.Contains(got, "notices          to a person: none, by skein.toml\n") {
+		t.Errorf("no line:\n%s", got)
+	}
+	if got := Render(Input{Agent: "a", Kind: "k"}); strings.Contains(got, "to a person") {
+		t.Errorf("a project that tells one:\n%s", got)
+	}
+}

@@ -18,7 +18,8 @@ import (
 func heldAndDeclared(t *testing.T) (string, map[string]string, func(args ...string) clitest.Result) {
 	t.Helper()
 	dir, env, run := unkeptFleetMachine(t)
-	env["SKEIN_SEND_WAIT"] = "0" // no hook here takes a note, and the worker reads this from its Engine
+	env["SKEIN_SEND_WAIT"] = "0"   // no hook here takes a note, and the worker reads this from its Engine
+	env["FAKE_CLAUDE_SLEEP"] = "2" // a late list's wait, where a case writes late in fake-mode; the worker reads it too
 	enginetest.Start(t, dir, env)
 	if r := run("init", "--project", "tidy", "--repo", "me/tidy", "--apply"); r.Code != 0 {
 		t.Fatalf("init: exit %d:\n%s", r.Code, r.Out())

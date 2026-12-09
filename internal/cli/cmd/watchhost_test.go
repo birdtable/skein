@@ -4,12 +4,12 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	goruntime "runtime"
 	"strings"
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // On Linux up --apply --watch hands the fleet to the Engine, writes the
@@ -24,8 +24,8 @@ import (
 // What it costs when this fails: a Linux watch that dies stays dead and a
 // reboot brings none back, or up fails half-way where systemd can't run.
 func TestUpWatchInstallsItsSystemdUnitOnLinux(t *testing.T) {
-	if goruntime.GOOS != "linux" { //nolint:forbidigo // go-proc/service drives the system it runs on, and systemctl is Linux's
-		t.Skip("go-proc/service drives systemctl on Linux only") //nolint:forbidigo // as above
+	if m := Service.Manager(); m != spec.ManagerSystemd {
+		t.Skipf("go-proc/service drives %q here, and systemctl is systemd's", m) //nolint:forbidigo // tests.admission.5: go-proc/service drives the manager it runs under alone
 	}
 	p := newProject(t, fmt.Sprintf(twoAgents, 2))
 	t.Setenv("HOME", t.TempDir())

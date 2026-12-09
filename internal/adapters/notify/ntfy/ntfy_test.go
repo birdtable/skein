@@ -96,3 +96,32 @@ func TestOnlyAMachineWithNoChannelIsToldSo(t *testing.T) {
 		t.Errorf("a channel set: %q", w)
 	}
 }
+
+// A send that fails names the ntfy channel, never its topic's URL: anyone
+// who has the URL can read and post to the topic, and the error is said by
+// status, doctor and the view.
+//
+// What it costs when this fails: a status line pasted into a ticket, or the
+// view read on a phone, hands the topic to whoever reads it.
+func TestAFailedSendNeverNamesTheTopic(t *testing.T) {
+	t.Parallel()
+	const topic = "/skein-secret-topic"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer srv.Close()
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	for name, tc := range map[string]struct {
+		url, want string
+	}{
+		"answered":    {srv.URL + topic, "the ntfy channel answered 502 Bad Gateway"},
+		"unreached":   {gone.URL + topic, "the ntfy channel could not be reached: "},
+		"bad address": {"http://box.example.com:bad" + topic, "the ntfy channel's address is not one skein can post to"},
+	} {
+		_, err := ntfy.Ntfy{URL: tc.url}.Send(context.Background(), spec.Route{}, spec.Note{Title: "t", Body: "b"}, nil)
+		if err == nil || !strings.HasPrefix(err.Error(), tc.want) || strings.Contains(err.Error(), topic) || strings.Contains(err.Error(), tc.url) {
+			t.Errorf("%s: %v, want %q and no topic", name, err, tc.want)
+		}
+	}
+}

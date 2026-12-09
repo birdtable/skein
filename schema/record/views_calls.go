@@ -35,12 +35,12 @@ func init() {
 	RegisterView(View{
 		Name: "call_cost_v",
 		Note: "each call's cost at the price in force on its day; priced 0 is reported, never summed as free",
-		SQL: `WITH tiers AS (SELECT id, model, at, tokens_in, tokens_out, cache_read,
+		SQL: `WITH tiers AS (SELECT id, model, "at", tokens_in, tokens_out, cache_read,
                       {jsonint:native:cache_5m} AS cache_5m, {jsonint:native:cache_1h} AS cache_1h,
                       coalesce({jsonint:native:web_searches}, 0) AS web_searches
                  FROM api_calls),
      ` + priceDays + `
-SELECT c.id AS call_id, c.model, c.at, CASE WHEN p.from_day IS NULL THEN 0 ELSE 1 END AS priced, p.currency,
+SELECT c.id AS call_id, c.model, c."at", CASE WHEN p.from_day IS NULL THEN 0 ELSE 1 END AS priced, p.currency,
        (c.tokens_in * p.per_mtok_in + c.tokens_out * p.per_mtok_out + c.cache_read * p.per_mtok_cache_read
         + c.cache_5m * p.per_mtok_cache_5m + c.cache_1h * p.per_mtok_cache_1h) / 1e6
         + c.web_searches * coalesce(p.per_search, 0) AS cost

@@ -130,7 +130,7 @@ func queuedStart(fl *crew, a plan.Action, room string) int {
 			lost = fmt.Sprintf("; its %s could not be written to the run log (%v), so the start that runs it %s: run %s again once it has room", flags, err, then, names.Expand(names.Tool+" {start} "+a.Agent+" "+flags))
 		}
 	}
-	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is queued %s: %s%s%s%s", a.Agent, ordinal(a.Position), a.Reason, a.Asked(), lost, room))))
+	return ending.As(ending.KindOf(a.Code), ui.End(ui.Refused(fmt.Sprintf("%s is %s: %s%s%s%s", a.Agent, a.QueuedAt(), a.Reason, a.Asked(), lost, room))))
 }
 
 // makeRoom is what a queued start adds to its line: the agents the

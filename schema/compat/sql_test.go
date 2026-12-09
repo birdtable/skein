@@ -257,7 +257,8 @@ func TestSQLDialects(t *testing.T) {
 }
 
 // What it does not read it refuses, naming the side and the statement:
-// an unread statement would be a change unseen.
+// an unread statement would be a change unseen. A PostgreSQL DO block is
+// read as the one statement it guards, and refused in any other shape.
 func TestSQLRefusesWhatItDoesNotRead(t *testing.T) {
 	t.Parallel()
 	const ok = `CREATE TABLE t (a TEXT);`
@@ -271,6 +272,10 @@ func TestSQLRefusesWhatItDoesNotRead(t *testing.T) {
 		{SQLite, ok, `CREATE TABLE t (a TEXT NOT NULL ON CONFLICT FAIL);`, `column a: "on conflict fail", which it does not read`},
 		{PostgreSQL, ok, `ALTER TABLE u ADD FOREIGN KEY (a) REFERENCES t (a);`, "table u is altered before it is created"},
 		{PostgreSQL, ok, `CREATE TABLE t (a TEXT /* open`, "is never closed"},
+		{PostgreSQL, ok, ok + ` DO $$ BEGIN PERFORM 1; END $$;`, "a DO block it does not read"},
+		{PostgreSQL, ok, ok + ` DO 'BEGIN END';`, "a DO block that is not dollar-quoted"},
+		{PostgreSQL, ok, ok + ` DO $k$ BEGIN END;`, "a dollar-quoted string at byte 28 is never closed"},
+		{PostgreSQL, ok, ok + " DO $$ BEGIN IF NOT EXISTS (SELECT 1 WHERE (1 = 1)) THEN ALTER TABLE t ADD COLUMN b TEXT; END IF; END $$;", ""},
 		{Dialect("mysql"), ok, ok, `the dialect "mysql" is neither "sqlite" nor "postgresql"`},
 	} {
 		_, err := SQL(c.d, []byte(c.old), []byte(c.next))
@@ -283,8 +288,8 @@ func TestSQLRefusesWhatItDoesNotRead(t *testing.T) {
 	}
 }
 
-// The record's own DDL, every table in both dialects and every view as
-// each dialect runs it, reads whole: no statement is refused, the same
+// The record's own DDL, every table and every view as PostgreSQL runs
+// it, reads whole: no statement is refused, the same
 // text is no change, and each view's columns are the ones it says it
 // returns.
 //
@@ -295,7 +300,7 @@ func TestSQLReadsTheRecord(t *testing.T) {
 	for _, c := range []struct {
 		d       Dialect
 		dialect ddl.Dialect
-	}{{SQLite, ddl.SQLite}, {PostgreSQL, ddl.Postgres}} {
+	}{{PostgreSQL, ddl.Postgres}} {
 		src, err := ddl.Render(c.dialect, record.Tables())
 		if err != nil {
 			t.Fatal(err)

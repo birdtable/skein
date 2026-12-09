@@ -1,0 +1,23 @@
+spec.HookAsk
+contract int
+id string omitempty
+runtime string
+event string
+guard string omitempty
+caller spec.HookCaller
+caller.project string omitempty
+caller.agent string omitempty
+caller.run string omitempty
+caller.start_id string omitempty
+caller.instance_of string omitempty
+caller.config string omitempty
+caller.launch_contract string omitempty
+caller.home string omitempty
+caller.account string omitempty
+caller.account_by string omitempty
+caller.pid int omitempty
+caller.carried int omitempty
+caller.marker string omitempty
+payload []uint8 omitempty
+started time.Time
+by time.Time omitzero

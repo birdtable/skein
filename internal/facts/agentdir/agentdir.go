@@ -11,10 +11,12 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
 
 	"github.com/birdtable/go-files/confine"
 	"github.com/birdtable/go-files/treesum"
+	"github.com/birdtable/go-files/write"
 )
 
 // An Entry is one name in a folder.
@@ -132,4 +134,26 @@ func Remove(path string) error {
 		return fmt.Errorf("%s: %w", path, err)
 	}
 	return nil
+}
+
+// pruned is the file in skein's state folder that holds when the Engine's
+// prune last ran (#4697).
+const pruned = "pruned"
+
+// LastPruned is when the Engine's prune last ran, from state's file: zero
+// where none has, and an error where the file can't be read.
+func LastPruned(state string) (time.Time, error) {
+	b, err := os.ReadFile(filepath.Join(state, pruned)) //nolint:gosec // skein's own file in its state folder
+	if errors.Is(err, fs.ErrNotExist) {
+		return time.Time{}, nil
+	}
+	if err != nil {
+		return time.Time{}, err
+	}
+	return time.Parse(time.RFC3339, strings.TrimSpace(string(b)))
+}
+
+// MarkPruned writes at as when the Engine's prune last ran, whole.
+func MarkPruned(state string, at time.Time) error {
+	return write.File(filepath.Join(state, pruned), []byte(at.UTC().Format(time.RFC3339)+"\n"), write.Mode(0o600))
 }
