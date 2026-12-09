@@ -50,7 +50,7 @@ var neutralKeys = []keyClass{
 	{"parkAfter", "park_after", neutral},
 	{"resumeMax", "resume_max", neutral},
 	{"account", "account", neutral},
-	{"limits", "cap, max, ttl, worktree", neutral},
+	{"limits", "cap, max, worktree", neutral},
 	{"instructions", "card", neutral},
 	{"permissionMode", "permission_mode", claude},
 	{"remoteControl", "remote_control", claude},

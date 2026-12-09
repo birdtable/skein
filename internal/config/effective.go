@@ -156,10 +156,9 @@ type Instruction struct {
 // Limits are the project's ceilings over this agent, the strictest level's
 // each.
 type Limits struct {
-	Cap      int    `json:"cap"`               // agents at once: the project's and the machine's, the lower
-	KindMax  int    `json:"kindMax,omitempty"` // agents of this kind at once
-	TTL      string `json:"ttl,omitempty"`     // a throwaway's hard stop
-	Worktree bool   `json:"worktree,omitempty"`
+	Cap      int  `json:"cap"`               // agents at once: the project's and the machine's, the lower
+	KindMax  int  `json:"kindMax,omitempty"` // agents of this kind at once
+	Worktree bool `json:"worktree,omitempty"`
 }
 
 // A Source is where one value was set.
@@ -302,7 +301,7 @@ func (t *Tree) resolve(agent, kind, summary, runtime string) Effective {
 		e.Sources[keySummary] = []Source{{Level: Agent.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "agents."+agent)}}
 	}
 	e.Summary = summary
-	e.Limits = Limits{KindMax: num(keyMax), TTL: str(keyTTL)}
+	e.Limits = Limits{KindMax: num(keyMax)}
 	e.Limits.Worktree, _ = got[keyWorktree].(bool)
 	e.Limits.Cap = t.Formation.Cap
 	e.Sources["cap"] = []Source{{Level: Project.String(), File: t.rosterShow(), Line: formation.LineOf(t.project.lines, "cap")}}

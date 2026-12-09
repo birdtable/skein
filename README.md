@@ -420,20 +420,7 @@ tell       = ["approval"]   # an approval still reaches a person at night
 
 ## What the record keeps
 
-`skein.toml` says how much of each kind of content is kept, and for how long:
-
-```
-# skein.toml
-[record]
-classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
-retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
-```
-
-The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
-`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
-required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
-written, and both keys are part of each agent's configuration version. Nothing deletes or
-rewrites content by them yet.
+The record keeps what happened in full, and nothing deletes it.
 
 `anchor` sends the head of this machine's [ledger chain](docs/ledger-chain.md#anchors)
 somewhere skein cannot rewrite it:

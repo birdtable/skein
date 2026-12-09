@@ -1,4 +1,4 @@
 body: |-
-  - `skein check` names each key a file sets that this version reads and does not act on, as a warning: the top-level `standdown`, a phase's `rollout`, `[record]` `classes` and `retention`, and a kind's `ttl`.
-  - `wake_window` is removed: nothing acted on it, and a file that still sets it is refused, saying so. Delete it.
+  - Removed keys nothing acted on: `wake_window`, the top-level `standdown`, a phase's `rollout`, `[record]` `classes` and `retention`, and a kind's `ttl`. A file that still sets one is refused, naming the key and the version that removed it. Delete it.
+  - A kind is no longer required to set a `ttl`.
 time: 2026-12-09T00:34:17.000000+01:00

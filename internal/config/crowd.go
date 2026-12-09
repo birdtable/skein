@@ -196,8 +196,8 @@ func (t *Tree) unusedKinds() []Warning {
 			continue // a starter costs nothing until an agent is of it
 		}
 		if len(of) == 0 {
-			if _, ttl := k.layer[keyTTL]; !ttl && len(k.layer) > 0 {
-				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no ttl for skein run, so nothing reads it", name)})
+			if _, hasMax := k.layer[keyMax]; !hasMax && len(k.layer) > 0 {
+				out = append(out, Warning{File: k.file, Line: k.line, Msg: fmt.Sprintf("no agent is of kind %s and it has no max for skein run, so nothing reads it", name)})
 			}
 			continue
 		}

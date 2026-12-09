@@ -126,7 +126,6 @@ const (
 	keyRemote         = "remote_control"
 	keyStartPrompt    = "start_prompt"
 	keyMax            = "max"
-	keyTTL            = "ttl"
 	keyWorktree       = "worktree"
 	keySummary        = "summary"
 	keyKind           = "kind"
@@ -262,7 +261,6 @@ var keys = []key{
 	{name: keyEnv, typ: tTable, levels: mpka, check: envNames},
 	// A kind's own: how many run at once, and a throwaway's life (001).
 	{name: keyMax, class: Ceiling, typ: tInt, levels: kOnly, check: positive},
-	{name: keyTTL, typ: tString, levels: kOnly, check: duration},
 	{name: keyWorktree, typ: tBool, levels: kOnly},
 	{name: keySummary, typ: tString, levels: kOnly, check: oneLine},
 }

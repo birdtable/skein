@@ -39,7 +39,7 @@ func (f *Formation) fileKinds() []Kind {
 			m := ownKeys(filepath.Join(filepath.Dir(f.path), KindsDir, file))
 			k := &out[i]
 			k.Summary, k.Model, k.Runtime, k.Account = fileStr(m, "summary"), fileStr(m, "model"), fileStr(m, "runtime"), fileStr(m, "account")
-			k.Context, k.Max, k.TTL = fileNum(m, "context"), fileNum(m, "max"), fileStr(m, "ttl")
+			k.Context, k.Max = fileNum(m, "context"), fileNum(m, "max")
 			if w, ok := m["worktree"].(bool); ok {
 				k.Worktree = w
 			}

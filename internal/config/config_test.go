@@ -97,7 +97,7 @@ func TestTheAcmeTreeIsShortAndQuiet(t *testing.T) {
 		t.Errorf("instructions, general first: %+v", web.Instructions)
 	}
 	rev := resolve(t, tr, "reviewer")
-	if rev.Agent != "" || rev.Limits.KindMax != 2 || rev.Limits.TTL != "45m" || rev.Limits.Cap != 8 {
+	if rev.Agent != "" || rev.Limits.KindMax != 2 || rev.Limits.Cap != 8 {
 		t.Errorf("an instance of reviewer: %+v", rev)
 	}
 }
@@ -123,7 +123,6 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"agents/builder-2.toml", "max = 3\n", "agents/builder-2.toml:1: max is a kind's: set it in kinds/builder.toml"},
 		{"agents/builder-2.toml", "reports_to = \"hub\"\n", "agents/builder-2.toml:1: reports_to is the roster's: set it on builder-2 in skein.toml [agents]"},
 		{"agents/builder-2.toml", "summary = \"x\"\n", "summary is the roster's"},
-		{"skein.toml", roster + "[defaults]\nttl = \"1h\"\n", "skein.toml:11: ttl is a kind's: set it in kinds/<kind>.toml"},
 		{"kinds/builder.toml", "effort = \"huge\"\n", `kinds/builder.toml:1: effort "huge" is not one of low, medium, high, xhigh, max`},
 		{"kinds/builder.toml", "account_dialog = \"ask\"\n", `kinds/builder.toml:1: account_dialog "ask" is not one of fresh, report`},
 		{"kinds/builder.toml", "context = 50_000\n", "context 50000 is outside 100000 to 1000000"},
@@ -137,7 +136,7 @@ func TestEveryUnknownOrMisplacedKeyIsRefused(t *testing.T) {
 		{"agents/buidler-2.toml", "", "agents/buidler-2.toml: buidler-2 is not an agent in skein.toml. Did you mean builder-2?"},
 		{"kinds/Big.toml", "", `"Big" is not a kind's name`},
 		{"skein.toml", strings.Replace(roster, `kind = "builder", reports_to = "hub", repo = "acme/shop" }`, `kind = "bilder", reports_to = "hub", repo = "acme/shop" }`, 1), "skein.toml:8: agent builder-2 is of kind bilder, and there is no kinds/bilder.toml or .md. Did you mean builder?"},
-		{"skein.toml", roster + "\n[[kind]]\nname = \"builder\"\nmax = 1\nttl = \"1h\"\n", "skein.toml:11: [[kind]] builder: a kind goes in kinds/builder.toml, its card in kinds/builder.md"},
+		{"skein.toml", roster + "\n[[kind]]\nname = \"builder\"\nmax = 1\n", "skein.toml:11: [[kind]] builder: a kind goes in kinds/builder.toml, its card in kinds/builder.md"},
 		{"machine.toml", "[memory]\npressure = \"high\"\n", `memory.pressure "high" is not one of normal, warn, critical`},
 		{"machine.toml", "[jobs.heavy-test]\nslots = 0\ncommands = [\"Bash(npm test*)\"]\n", "jobs.heavy-test: slots is 0"},
 	}

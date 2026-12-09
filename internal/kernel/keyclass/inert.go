@@ -13,18 +13,7 @@ import (
 // test its most), and a release ships it empty: each key is wired by then or
 // moves to removed.
 func inert() map[string]string {
-	return map[string]string{
-		// skein.toml's top-level standdown: only check --suggest shows it.
-		"standdown": "no stand-down reads it",
-		// a [phases.<name>] table's rollout: kept as the file is read, read by nothing.
-		"phases.<name>.rollout": "no restart reads it",
-		// [record]'s classes and retention: checked, and no store keeps or drops by them.
-		"record.classes":   "no store keeps content by its class yet",
-		"record.retention": "no store drops content by its retention yet",
-		// a kind's ttl: required of every kind, shown by config show, and no
-		// throwaway is stopped by it.
-		"ttl": "no throwaway is stopped at its ttl yet",
-	}
+	return map[string]string{}
 }
 
 // A Removal is a key a version took away: the version, and what to do
@@ -38,8 +27,14 @@ type Removal struct {
 // that still sets one is refused, naming the version and what to do, so a
 // key that does nothing is never kept by a file that still reads.
 func removed() map[string]Removal {
+	const v040 = "v0.4.0"
 	return map[string]Removal{
-		"wake_window": {"v0.4.0", "nothing acted on it, so delete it"},
+		"wake_window":           {v040, "nothing acted on it, so delete it"},
+		"record.classes":        {v040, "nothing kept content by its class, so delete it"},
+		"record.retention":      {v040, "nothing dropped content by its retention, so delete it"},
+		"standdown":             {v040, "no stand-down read it, so delete it"},
+		"phases.<name>.rollout": {v040, "no restart read it, so delete it"},
+		"ttl":                   {v040, "no throwaway was stopped at it, so delete it"},
 	}
 }
 

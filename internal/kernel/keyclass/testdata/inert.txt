@@ -1,5 +1,0 @@
-phases.<name>.rollout
-record.classes
-record.retention
-standdown
-ttl

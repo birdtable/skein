@@ -89,8 +89,8 @@ func TestPrecedence(t *testing.T) {
 			map[string]string{"skein.toml": roster + "[runtime.claude]\nplugins = [\"p/a\"]\n", "kinds/builder.toml": "[runtime.claude]\nplugins = [\"p/b\"]\n", "agents/builder-2.toml": "[runtime.claude]\nplugins = [\"p/a\", \"p/c\"]\n"},
 			"builder-2", "plugins", "p/a, p/b, p/c", "skein.toml:11"},
 		{"an instance of a kind takes the kind and the levels above it",
-			map[string]string{"skein.toml": roster + "[defaults]\neffort = \"low\"\n", "kinds/builder.toml": "", "kinds/scout.toml": "max = 2\nttl = \"20m\"\nmodel = \"haiku\"\n"},
-			"scout", "model", "haiku", "kinds/scout.toml:3"},
+			map[string]string{"skein.toml": roster + "[defaults]\neffort = \"low\"\n", "kinds/builder.toml": "", "kinds/scout.toml": "max = 2\nmodel = \"haiku\"\n"},
+			"scout", "model", "haiku", "kinds/scout.toml:2"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

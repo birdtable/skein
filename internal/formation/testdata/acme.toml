@@ -2,7 +2,6 @@ project  = "acme"
 skein    = "0.1"           # the skein version this project pins
 launcher = "superset"      # or "tmux"
 cap      = 12              # at most this many agents running at once
-standdown = "/standdown"   # what an idle agent is sent before /exit
 
 [phase]
 repo = "acme/hq"
