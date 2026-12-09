@@ -14,7 +14,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/adapters/engineclient"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/tooling/acceptance/enginetest"
@@ -208,8 +208,8 @@ func TestTheClosedGuardsDenyThroughTheBinary(t *testing.T) {
 	// that to wait for; the report reads the refusals from the Engine
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
-	opened := spool.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: spool.Version}
-	opened.ID = spool.NewID(opened.TS)
+	opened := event.Event{TS: time.Now(), Project: "acme", Agent: "hub", Kind: spec.SpoolNotified, Src: "reconcile", V: event.Version}
+	opened.ID = event.NewID(opened.TS)
 	if err := engineclient.AtSocket(filepath.Join(state, "skein")).PutEvent(ctx, opened, nil); err != nil {
 		t.Fatalf("a first row: %v", err)
 	}

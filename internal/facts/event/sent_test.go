@@ -1,9 +1,8 @@
-package spool
+package event
 
 import (
 	"context"
 	"errors"
-	"io/fs"
 	"os"
 	"testing"
 
@@ -20,27 +19,31 @@ func (s *sentTo) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error 
 	return errors.New("no engine")
 }
 
-// A sent event is the one a day file would have held, filled, and no day file
-// is written.
+// rowsOf takes every event it is given as a row.
+type rowsOf []spec.SpoolEvent
+
+func (r *rowsOf) PutEvent(_ context.Context, e spec.SpoolEvent, _ []byte) error {
+	*r = append(*r, e)
+	return nil
+}
+
+// A sent event whose row is written is filled, and no file is written
+// under the state folder.
 //
 // What it costs when this fails: the database holds an event with no id or
-// time, or the spool is still being written.
-func TestASentEventWritesNoDayFile(t *testing.T) {
+// time, or a file is still written beside the row.
+func TestASentEventWritesNoFile(t *testing.T) {
 	t.Parallel()
 	d := paths.Dirs{State: isolate.TempDir(t)}
-	var sent sentTo
+	var sent rowsOf
 	if err := Send(t.Context(), &sent, d, Event{Project: "acme", Kind: QueueHeld, Src: "reconcile"}); err != nil {
 		t.Fatal(err)
 	}
 	if len(sent) != 1 || sent[0].ID == "" || sent[0].TS.IsZero() {
 		t.Fatalf("sent %+v, want the one event, filled", sent)
 	}
-	dir, err := Dir(d, "acme")
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := os.Stat(dir); !errors.Is(err, fs.ErrNotExist) {
-		t.Errorf("the spool folder %s is there (%v)", dir, err)
+	if left, err := os.ReadDir(d.State); err != nil || len(left) != 0 {
+		t.Errorf("the state folder holds %v (%v), want nothing", left, err)
 	}
 }
 

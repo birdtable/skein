@@ -16,7 +16,6 @@ import (
 
 	"github.com/birdtable/skein/internal/adapters/launcher/fake"
 	"github.com/birdtable/skein/internal/facts/ledger"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -98,29 +97,6 @@ func twoMachineFaults(t *testing.T, a, b Box) []string {
 		if !sameSet(listed, m.Agents) {
 			out = append(out, fmt.Sprintf("%s: its launcher lists %v, not %v", m.Name, listed, m.Agents))
 		}
-		if got := spooled(t, m); !sameSet(got, m.Agents) {
-			out = append(out, fmt.Sprintf("%s: its spool holds %v, not %v", m.Name, got, m.Agents))
-		}
-	}
-	return out
-}
-
-// spooled is the agents whose sessions m's spool holds.
-func spooled(t *testing.T, m Box) []string {
-	t.Helper()
-	f, err := os.Open(m.Spool())
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer f.Close()
-	var out []string
-	s := bufio.NewScanner(f)
-	for s.Scan() {
-		e, err := spool.Parse(s.Bytes())
-		if err != nil {
-			t.Fatalf("%s: %v", m.Spool(), err)
-		}
-		out = append(out, e.Agent)
 	}
 	return out
 }

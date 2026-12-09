@@ -6,7 +6,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -25,8 +25,8 @@ func (s stubReport) Report(context.Context, spec.ReportAsk) ([]spec.ReportAgent,
 func TestWrapEngineReport(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	inner := stubReport{err: spec.ErrEngineDown}
-	var got []spool.Event
-	rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+	var got []event.Event
+	rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 	w, err := WrapEngineReport(inner, rec, EngineDoorLink())
 	if err != nil {
 		t.Fatal(err)

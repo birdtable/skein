@@ -17,9 +17,9 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/engine/orchestrator/loop"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
 	"github.com/birdtable/skein/internal/facts/runlog"
-	"github.com/birdtable/skein/internal/facts/spool"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/jobs"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -92,7 +92,7 @@ func watchRound(ctx context.Context, f *formation.Formation, st StatusReport, ok
 // fleet is what the report and the watch read.
 type fleet struct {
 	agents    []morning.Agent
-	events    spool.Read
+	events    event.Read
 	eventsErr string
 	logs      map[string]string
 	logsErr   []string

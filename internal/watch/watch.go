@@ -3,7 +3,7 @@
 // person, whether for input or for a permission, and stalled, an
 // instruction followed by no tool step while not waiting. It reads the
 // runtime's own state (`claude agents --json`'s status and waitingFor)
-// and the spool's events, acts on nothing, types nothing, and is
+// and the hook events, acts on nothing, types nothing, and is
 // called by the reconcile's round, never by the hook.
 package watch
 
@@ -301,7 +301,7 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 	}
 	if len(mine) == 0 {
 		return []Finding{{Agent: a.Name, Kind: HookSilent, Lead: lead, Operator: true,
-			Detail: "alive, and no hook event in the spool: the session may sit at a trust dialog or run without skein's plugin"}}
+			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
 	if Limited(a) {
 		return nil // at the account's limit until its reset, which its note says

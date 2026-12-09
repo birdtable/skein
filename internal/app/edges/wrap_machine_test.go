@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -40,8 +40,8 @@ func TestWrapMachine(t *testing.T) {
 		{"failed", errNoConfig, spec.OutcomeFailed, ReasonError},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			var got []spool.Event
-			r := &Recorder{Append: func(e spool.Event) error { got = append(got, e); return nil }}
+			var got []event.Event
+			r := &Recorder{Append: func(e event.Event) error { got = append(got, e); return nil }}
 			inner := stubMachine{err: tc.err}
 			w := WrapMachine[info, config](inner, r)
 			if !reflect.DeepEqual(inner.Read(), w.Read()) {

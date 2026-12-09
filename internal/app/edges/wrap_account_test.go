@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
@@ -60,8 +60,8 @@ func TestWrapAccount(t *testing.T) {
 			{"classes", func(a spec.Accounts) (any, error) { return a.Classes(), nil }, 0},
 		} {
 			t.Run(c.name+"/"+m.op, func(t *testing.T) {
-				var got []spool.Event
-				rec := &Recorder{Project: "acme", Append: func(e spool.Event) error { got = append(got, e); return nil }}
+				var got []event.Event
+				rec := &Recorder{Project: "acme", Append: func(e event.Event) error { got = append(got, e); return nil }}
 				w, err := WrapAccount(inner, rec, anAccount)
 				if err != nil {
 					t.Fatal(err)

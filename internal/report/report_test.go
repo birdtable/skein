@@ -155,7 +155,7 @@ func TestAnEmptyNightSaysWhatWasNotRead(t *testing.T) {
 	r := Build(Inputs{Project: "acme", Since: since, Now: now, EventsErr: "the state folder could not be read", LogsErr: []string{"skein.toml has no [runs]"},
 		Agents: []Agent{{Name: "hub", Kind: "lead", State: contract.Unknown}}, SpansErr: "skein-engine is not up"})
 	md := Markdown(r)
-	for _, want := range []string{"Needs you: 0 items, about 0 minutes", "Nothing.", "No verdict in the run logs", "## Not read", "the spool: the state folder", "the run logs: skein.toml has no [runs]", "RAM per role: no resource sample", "| lead | hub (tokens unread: hub) | 0 |", "sessions, tokens and wakes: the Engine's rows were not read: skein-engine is not up"} {
+	for _, want := range []string{"Needs you: 0 items, about 0 minutes", "Nothing.", "No verdict in the run logs", "## Not read", "skein-engine's events: the state folder", "the run logs: skein.toml has no [runs]", "RAM per role: no resource sample", "| lead | hub (tokens unread: hub) | 0 |", "sessions, tokens and wakes: the Engine's rows were not read: skein-engine is not up"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("lacks %q:\n%s", want, md)
 		}

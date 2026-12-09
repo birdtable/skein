@@ -16,7 +16,7 @@ import (
 	"github.com/birdtable/skein/internal/app/edges"
 	"github.com/birdtable/skein/internal/cli/cmd"
 	"github.com/birdtable/skein/internal/engine/orchestrator/anchoring"
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -102,7 +102,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	cmd.EngineSizes = func(state string) func(context.Context, time.Time) ([]spec.DatabaseSize, error) {
 		r := linked(edges.WrapDatabaseSizeReader(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 		return func(ctx context.Context, since time.Time) ([]spec.DatabaseSize, error) {
-			return r.DatabaseSizes(ctx, spool.LocalMachine(), since)
+			return r.DatabaseSizes(ctx, event.LocalMachine(), since)
 		}
 	}
 	cmd.EngineJobHistory = func(state string) spec.JobHistory {
@@ -111,7 +111,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 	read.FactRows = func(state string) spec.FactRows {
 		return linked(edges.WrapFactRows(engineclient.AtSocket(state), recorder, edges.EngineDoorLink()))
 	}
-	read.Machine = spool.LocalMachine
+	read.Machine = event.LocalMachine
 }
 
 // ledgerRecords sends the ledger's lines, each one recorded.

@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/birdtable/skein/internal/facts/spool"
+	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/contract"
 )
@@ -16,7 +16,7 @@ import (
 func TestTheSizesWrapperCarriesEachRead(t *testing.T) { //nolint:paralleltest // serial: freshLinks swaps the package's links
 	freshLinks(t)
 	events := 0
-	rec := &Recorder{Project: "acme", Append: func(spool.Event) error { events++; return nil }}
+	rec := &Recorder{Project: "acme", Append: func(event.Event) error { events++; return nil }}
 	ctx := context.Background()
 	inner := &contract.Kept{}
 	day := time.Date(2026, 12, 8, 0, 0, 0, 0, time.UTC)
