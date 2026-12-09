@@ -230,7 +230,7 @@ terminal and it offers them.
 | `skein stop A B C` | stand several agents down, each checked on its own |
 | `skein stop --all` | stand every running agent down, leads last; `--team T` for one team; each refusal says what is unsaved |
 | `skein setup` | install skein's plugin and register the project |
-| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
+| `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
 | `skein report` | the morning report: what needs you, failures, stalls, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |

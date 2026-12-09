@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
+	observed "github.com/birdtable/skein/internal/app/observe/contract"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/unsent"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -22,12 +22,12 @@ type LastHooks struct {
 	Reads func(state string) spec.EngineReads
 }
 
-// For is project's last hook events as observe.HookRows reads them, with
+// For is project's last hook events as observed.HookRows reads them, with
 // why there are none: an Engine that does not answer within EngineDeadline,
 // or events with no row that can't be listed. With no reader wired there is
 // nothing to ask. A session with an event that has no row yet (facts/unsent)
 // has none of its rows read, and an agent none from before such an event.
-func (l LastHooks) For(project string) observe.HookRows {
+func (l LastHooks) For(project string) observed.HookRows {
 	return func(ctx context.Context, sessions []string, from, to time.Time) ([]spec.LastHook, error) {
 		if l.Reads == nil {
 			return nil, nil

@@ -287,10 +287,40 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// PruneEvery is how often the Engine prunes every project's agents'
+	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
+	PruneEvery string `toml:"prune_every"`
+	// PruneFloorEvery is how often it prunes again while the disk is below
+	// available, where a start or a job waits; unset is
+	// DefaultPruneFloorEvery.
+	PruneFloorEvery string `toml:"prune_floor_every"`
 }
 
 // DefaultScratchDays is [disk] scratch_days unset (#3475).
 const DefaultScratchDays = 7
+
+// DefaultPruneEvery and DefaultPruneFloorEvery are [disk] prune_every and
+// prune_floor_every unset.
+const (
+	DefaultPruneEvery      = 24 * time.Hour
+	DefaultPruneFloorEvery = time.Hour
+)
+
+// PruneTimes are [disk] prune_every and prune_floor_every, each its default
+// where unset or not a time (check says which).
+func (c Config) PruneTimes() (every, onFloor time.Duration) {
+	every, onFloor = DefaultPruneEvery, DefaultPruneFloorEvery
+	if c.Disk == nil {
+		return every, onFloor
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneEvery); err == nil && d > 0 {
+		every = d
+	}
+	if d, err := time.ParseDuration(c.Disk.PruneFloorEvery); err == nil && d > 0 {
+		onFloor = d
+	}
+	return every, onFloor
+}
 
 // ScratchAfter is how long scratch is kept untouched: [disk] scratch_days,
 // or DefaultScratchDays.
@@ -313,6 +343,11 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
+		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
+			errs = append(errs, fmt.Errorf("disk.%s %q is not a time like 24h", k, v))
+		}
 	}
 	return errs
 }
@@ -348,10 +383,26 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// StallAfter is how long a holder's run may use no CPU time before skein
+	// job, the stall and wait round and the holder's lead read it as stalled. Unset is
+	// DefaultStallAfter.
+	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own (#3419). ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+}
+
+// DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
+const DefaultStallAfter = 30 * time.Minute
+
+// Stall is the job's stall_after, DefaultStallAfter when unset or not a time
+// (checkJobs says which).
+func (j Job) Stall() time.Duration {
+	if d, err := time.ParseDuration(j.StallAfter); err == nil && d > 0 {
+		return d
+	}
+	return DefaultStallAfter
 }
 
 // Queue is the name of the slots and the queue the job named name waits
@@ -784,6 +835,11 @@ func (c Config) checkJobs() []error {
 		}
 		if len(j.Except) > 0 && len(j.Commands) == 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: except leaves out of commands, and the job has none", name))
+		}
+		if v := j.StallAfter; v != "" {
+			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
+				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
+			}
 		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
