@@ -211,7 +211,7 @@ terminal and it offers them.
 | `skein adopt SESSION --as NAME` | bring a Claude session skein did not start into the roster |
 | `skein rename OLD NEW` | call an agent something else once it stands down: its roster lines, files, state, session and worktree move; its branch stays |
 | `skein remove NAME` | take an agent out of the roster once it stands down, refusing unsaved work, and archive what its launcher made for it |
-| `skein check` | check `skein.toml` and every file beside it |
+| `skein check` | check `skein.toml` and every file beside it, naming each key it sets that this version does not act on |
 | `skein config show NAME` | an agent's effective config, each value with its file and line |
 | `skein config diff NAME` | that config against the one the agent last started with: exit 1 when it changed |
 | `skein status`, `skein ps` | every agent and its state; `--tree` for the reporting tree |
@@ -433,21 +433,6 @@ tell       = ["approval"]   # an approval still reaches a person at night
 ```
 
 ## What the record keeps
-
-`skein.toml` says how much of each kind of content is kept, and for how long:
-
-```
-# skein.toml
-[record]
-classes   = { prompts = "hash", tool_inputs = "redacted", transcripts = "full" }
-retention = { full = { for = "400d", then = "redacted" }, hash = { for = "7y", then = "nothing" } }
-```
-
-The classes are `full`, `redacted`, `hash` and `pointer`, most kept first. `for` is a number and
-`d` or `y`; `then` is a class that keeps less than the one it follows, or `nothing`; both are
-required. Unset, nothing is ever deleted. `check` refuses a `[record]` it cannot apply as
-written, and both keys are part of each agent's configuration version. Nothing deletes or
-rewrites content by them yet.
 
 The detail of what a session did, its events, tool calls, API calls, steps and cost lines, is
 kept `keep_days` days, 400 when unset; the facts of a run (sessions, starts, totals,

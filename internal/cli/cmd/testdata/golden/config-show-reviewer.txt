@@ -1,4 +1,4 @@
-an instance of reviewer  kind reviewer  config af1b27302ef4
+an instance of reviewer  kind reviewer  config 2f2107134950
 
   summary          Reviews one branch and reports ... kinds/reviewer.toml:1
   model            opus                               kinds/reviewer.toml:2
@@ -12,12 +12,11 @@ an instance of reviewer  kind reviewer  config af1b27302ef4
   context_window   30m
   remote_control   true                               skein's default
   max              2                                  kinds/reviewer.toml:4
-  ttl              45m                                kinds/reviewer.toml:5
-  worktree         true                               kinds/reviewer.toml:6
+  worktree         true                               kinds/reviewer.toml:5
   cap              8                                  machine.toml:2
   runtime          claude                             skein's default
   skein            0.1                                skein.toml:3
   instructions     machine.md                         machine
                    skein.md                           project
 
-  unset, so Claude's own: resume_max, subagent_model, permission_mode, allow, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, idle_timeout, park_after, idle_notice_after, wake_window, start_prompt, chrome, cross_session_inbound, message_max
+  unset, so Claude's own: resume_max, subagent_model, permission_mode, allow, deny, add_dirs, plugins, plugins_enabled, skills_enabled, claude_ai_skills, account_resume, account_dialog, priority, idle_timeout, park_after, idle_notice_after, start_prompt, chrome, cross_session_inbound, message_max

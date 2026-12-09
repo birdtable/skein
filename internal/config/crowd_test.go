@@ -2,6 +2,7 @@ package config
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 	"testing"
 
@@ -39,8 +40,8 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 		{"a kind value every agent of it sets", map[string]string{"kinds/builder.toml": "effort = \"low\"\n", "agents/builder-2.toml": "effort = \"high\"\n", "agents/builder-3.toml": "effort = \"max\"\n"},
 			"kinds/builder.toml:1: effort is set but unused: every agent of kind builder sets its own", false},
 		{"a kind nothing reads", map[string]string{"kinds/spare.toml": "model = \"opus\"\n"},
-			"kinds/spare.toml: no agent is of kind spare and it has no ttl for skein run, so nothing reads it", false},
-		{"a throwaway kind is read by run", map[string]string{"kinds/scout.toml": "max = 2\nttl = \"20m\"\n"},
+			"kinds/spare.toml: no agent is of kind spare and it has no max for skein run, so nothing reads it", false},
+		{"a throwaway kind is read by run", map[string]string{"kinds/scout.toml": "max = 2\n"},
 			"", true},
 		{"a ceiling no stricter than the machine's", map[string]string{"machine.toml": "[defaults]\ncontext_max = 300_000\n", "kinds/builder.toml": "context_max = 400_000\n"},
 			"kinds/builder.toml:1: context_max 400,000 is set but unused: machine.toml:2 already holds it to 300,000", false},
@@ -66,7 +67,7 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 				files[k] = v
 			}
 			tr := mustTree(t, files)
-			ws := tr.Warnings()
+			ws := slices.DeleteFunc(tr.Warnings(), func(w Warning) bool { return w.Inert }) // an inert key is named until its release
 			if c.quiet {
 				if len(ws) > 0 {
 					t.Errorf("warned: %v", ws)

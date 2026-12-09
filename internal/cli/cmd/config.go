@@ -155,11 +155,6 @@ func Show(e config.Effective, runs [2]string, at *accounts.Place) string {
 	if len(u) > 0 {
 		fmt.Fprintf(&b, "\n  unset, so Claude's own: %s\n", strings.Join(u, ", "))
 	}
-	for _, f := range config.Fields(e) {
-		if id, ok := config.Unacted[f.Name]; ok && f.Value != "" {
-			fmt.Fprintf(&b, "  note: %s is read and nothing acts on it (%s)\n", f.Name, id)
-		}
-	}
 	for _, n := range e.Notes {
 		fmt.Fprintf(&b, "  note: %s\n", n)
 	}

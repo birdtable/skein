@@ -420,6 +420,10 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			errs = append(errs, fmt.Errorf("%s: %s", at, t.moved(k, lv, owner)))
 			continue
 		}
+		if msg, gone := keyclass.Removed(k); gone {
+			errs = append(errs, fmt.Errorf("%s: %s", at, msg))
+			continue
+		}
 		def, ok := keyNamed(k)
 		if w, warned := t.unknownKey(k, ok, lv, s, prefix, line); warned {
 			t.unknown = append(t.unknown, w)
@@ -455,6 +459,9 @@ func (t *Tree) settings(m map[string]any, lv Level, s *source, prefix, owner str
 			}
 		}
 		out[k] = val
+		if msg, inert := keyclass.Inert(k); inert && lv == Kind && s.show != starterShow(s.name) {
+			t.unknown = append(t.unknown, Warning{File: s.show, Line: line, Msg: msg, Inert: true}) // a kind's key read and not acted on; a starter's is skein's own
+		}
 	}
 	return out, errs
 }
