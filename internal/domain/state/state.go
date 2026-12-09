@@ -77,8 +77,22 @@ func Derive(f Facts) contract.Derived {
 	d := derive(f)
 	if r := f.Record; r != nil && r.Err == nil && d.State != contract.Unknown && (f.Alive == spec.Yes || r.Record.BgState != "") {
 		d.Source = r.Source
+		if d.State == contract.WaitingOnYou && workedSince(r.Record, f.Hook) {
+			// A tool ran after the list or the record set its wait, so
+			// whatever it waited on was answered, or was a subagent's, and
+			// the session works: that wait says nothing now.
+			d = contract.Derived{State: contract.Working, Source: contract.SourceHook}
+		}
 	}
 	return d
+}
+
+// workedSince is whether the session's last tool event, by its hook reading
+// h, came after r set its wait. A wait that does not say when, or a reading
+// of another session, says no.
+func workedSince(r spec.Session, h *contract.HookReading) bool {
+	since := r.Since()
+	return h != nil && h.Session == r.SessionID && !since.IsZero() && h.Tool.After(since)
 }
 
 func derive(f Facts) contract.Derived {
