@@ -189,6 +189,15 @@ CREATE TABLE IF NOT EXISTS cost_lines (
   cost_usd DECIMAL(18, 9),
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
+CREATE TABLE IF NOT EXISTS database_sizes (
+  machine VARCHAR NOT NULL,
+  database VARCHAR NOT NULL,
+  day TIMESTAMPTZ NOT NULL,
+  measured_at TIMESTAMPTZ NOT NULL,
+  bytes BIGINT CHECK (bytes >= 0),
+  unread VARCHAR CHECK ((bytes IS NULL) <> (unread IS NULL)),
+  PRIMARY KEY (machine, database, day)
+);
 CREATE TABLE IF NOT EXISTS decisions (
   id VARCHAR NOT NULL,
   run_id VARCHAR,

@@ -220,7 +220,6 @@
 2 internal/plan/stopped_test.go
 10 internal/registry/register_test.go
 7 internal/registry/registry_test.go
-1 internal/report/report_test.go
 2 internal/standdown/askin_test.go
 2 internal/standdown/standdown_test.go
 5 internal/surfaces/cli/root/ask_test.go

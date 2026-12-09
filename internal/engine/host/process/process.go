@@ -160,6 +160,8 @@ func Run(ctx context.Context, c Config) (err error) {
 	ended, served := runWorkers(wctx, c, fl), beside(wctx, c.Web)
 	scheduled := make(chan struct{})
 	go func() { defer close(scheduled); fl.scheduled(wctx, c, now) }()
+	measured := make(chan struct{})
+	go func() { defer close(measured); fl.measuring(wctx, c, now) }() // sizes.go
 	taken := make(chan struct{})
 	go func() { defer close(taken); fl.takeIn(wctx, c) }() // unsent.go
 	go func() { <-ctx.Done(); fl.stream.stop() }()         // a reader's stream ends as the door closes, never holding it open
@@ -167,6 +169,7 @@ func Run(ctx context.Context, c Config) (err error) {
 	fl.stream.stop()
 	endWorkers()
 	<-scheduled
+	<-measured
 	<-taken
 	return errors.Join(err, <-ended, <-served)
 }

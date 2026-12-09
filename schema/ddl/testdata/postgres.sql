@@ -189,6 +189,15 @@ CREATE TABLE IF NOT EXISTS cost_lines (
   cost_usd DOUBLE PRECISION,
   PRIMARY KEY (step_id, cause_kind, cause_ref)
 );
+CREATE TABLE IF NOT EXISTS database_sizes (
+  machine TEXT NOT NULL,
+  database TEXT NOT NULL,
+  day BIGINT NOT NULL,
+  measured_at BIGINT NOT NULL,
+  bytes BIGINT CHECK (bytes >= 0),
+  unread TEXT CHECK ((bytes IS NULL) <> (unread IS NULL)),
+  PRIMARY KEY (machine, database, day)
+);
 CREATE TABLE IF NOT EXISTS decisions (
   id TEXT NOT NULL,
   run_id TEXT,

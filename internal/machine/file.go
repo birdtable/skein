@@ -24,14 +24,13 @@ import (
 	"unicode"
 
 	"code.cloudfoundry.org/bytefmt"
-	"github.com/pelletier/go-toml/v2"
-	"github.com/pelletier/go-toml/v2/unstable"
-
 	osmachine "github.com/birdtable/skein/internal/adapters/machine"
 	"github.com/birdtable/skein/internal/kernel/keyclass"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
+	"github.com/pelletier/go-toml/v2"
+	"github.com/pelletier/go-toml/v2/unstable"
 )
 
 // Config is machine.toml: a person writes it, and skein never does (R1).
@@ -304,6 +303,9 @@ type Disk struct {
 	// ScratchDays is how many days an agent's scratch is kept untouched
 	// before skein prune takes it; unset is DefaultScratchDays.
 	ScratchDays *int `toml:"scratch_days"`
+	// StoreGrowth is the growth a day past which doctor warns of a
+	// database (StoreGrowth, below); unset is DefaultStoreGrowth.
+	StoreGrowth string `toml:"store_growth"`
 	// PruneEvery is how often the Engine prunes every project's agents'
 	// folders, as skein prune --apply does; unset is DefaultPruneEvery.
 	PruneEvery string `toml:"prune_every"`
@@ -360,6 +362,9 @@ func (d *Disk) check() []error {
 	}
 	if n := d.ScratchDays; n != nil && *n < 1 {
 		errs = append(errs, fmt.Errorf("disk.scratch_days is %d, and scratch is kept at least 1 day", *n))
+	}
+	if _, err := ParseSize(d.StoreGrowth); d.StoreGrowth != "" && err != nil {
+		errs = append(errs, fmt.Errorf("disk.store_growth: %w", err))
 	}
 	for k, v := range map[string]string{"prune_every": d.PruneEvery, "prune_floor_every": d.PruneFloorEvery} {
 		if dur, err := time.ParseDuration(v); v != "" && (err != nil || dur <= 0) {
@@ -1027,4 +1032,28 @@ func (c Config) NotifyURL() string {
 		return ""
 	}
 	return c.Notify.Ntfy
+}
+
+// [disk] store_growth: how fast a database of skein's may grow before
+// doctor warns of it (#747).
+
+// DefaultStoreGrowth is [disk] store_growth unset: a database that grows
+// more than this a day is one whose old rows are not swept, or a fleet
+// writing far more than it should.
+const DefaultStoreGrowth = "1G"
+
+// StoreGrowth is the bytes a day past which doctor warns of a database's
+// growth: [disk] store_growth, or DefaultStoreGrowth, and 0 where it is
+// "0", which turns the warning off. A value check refuses reads as the
+// default here.
+func (c Config) StoreGrowth() int64 {
+	text := DefaultStoreGrowth
+	if c.Disk != nil && c.Disk.StoreGrowth != "" {
+		text = c.Disk.StoreGrowth
+	}
+	n, err := ParseSize(text)
+	if err != nil { // check refuses it; a file read past that keeps the default
+		n, _ = ParseSize(DefaultStoreGrowth) //nolint:errcheck // the default is a size
+	}
+	return n
 }

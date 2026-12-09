@@ -236,7 +236,7 @@ terminal and it offers them.
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster, and a holder whose run has used no CPU time for its job's `stall_after` (30m) as stalled, which its lead is told |
 | `skein job history` | each job run on this machine: queued, started, ended, exit, and the load and memory pressure at each end; `--since 24h`, `--agent A`, `--json` |
 | `skein prune` | the agents' folders in skein's state that may go |
-| `skein report` | the morning report: what needs you, failures, stalls, tokens |
+| `skein report` | the morning report: what needs you, failures, stalls, tokens and wakes over every session of the window, from skein-engine's records |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
 | `skein open NAME` | print the line that attaches you to an agent's session |
@@ -609,6 +609,14 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   duration of 1m or more; `never` when unset) the Engine copies each database again once its
   newest copy is that old. `skein doctor` says how old each database's newest copy is and
   which file it is, or that no backup is set. Restoring from a copy is not built.
+- **How fast the databases grow.** Every hour the Engine measures the machine's database and
+  each owned fleet's, its file with its write-ahead log, into a row a day in the machine's
+  database. `skein doctor` says each one's size and how much it grew a day over the last week,
+  and warns of one growing faster than `store_growth` under `[disk]` in machine.toml (`"1G"`
+  a day when unset, `"0"` turns the warning off; `skein check` refuses a value that is not a
+  size). The morning report says them in one line: all of them together, their growth a day
+  and the fastest. A size that could not be read is said unread, never 0, and so is the
+  growth of a database measured on one day only.
 - **Extending skein.** [docs/extending.md](docs/extending.md) says how to add a launcher, a
   status source, an account reader or a guard.
 - **Exit codes.** [docs/exit-codes.md](docs/exit-codes.md).

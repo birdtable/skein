@@ -105,6 +105,7 @@ func rowRoutes(mux *http.ServeMux, k Keeper) {
 	eventsOfKindRoute(mux, k)
 	lastHooksRoute(mux, k)
 	contextsRoute(mux)
+	reportRoute(mux, k)
 }
 
 // write answers a POST at path of the message M: read and held to the
