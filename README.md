@@ -273,7 +273,7 @@ The Engine serves Skein Web, a read-only page of every project on the machine, o
 each agent is doing, its conversations with the others, and the project as it was earlier. It
 writes nothing, loads nothing from elsewhere, and answers only to loopback's names. `skein view`
 says where it answers, opened on the project you are in, and serves nothing itself; where
-nothing answers, it says so and names `skein engine start`. To read it from a phone, put
+nothing answers, it says so and names `skein engine start --apply`. To read it from a phone, put
 Tailscale in front of it:
 
 ```bash
@@ -658,7 +658,7 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   at login. That command says so in one line, and `skein doctor` says it while it runs that
   way; `skein up --apply --watch` installs the unit, stopping that Engine first so the unit's
   is the one Engine. One that can't be brought up within 30s is refused, not ready, saying what
-  failed and `skein engine start`. An agent's command never starts the Engine, and nor does
+  failed and `skein engine start --apply`. An agent's command never starts the Engine, and nor does
   `skein stop`: with the Engine down, it asks for the stand-down itself and ends the session
   once the tree is clean and pushed (R3), and says its lines are not recorded.
 - **The Engine coming back.** The service manager starts the Engine again when it dies, and

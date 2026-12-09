@@ -1,0 +1,6 @@
+body: |-
+  - A dry run of `skein send` with the Engine stopped now shows the note it would post and ends 0, where it ended 1 on "could not read the inbox".
+  - `skein verify` no longer says it would start the Engine: it has no `--apply` and starts nothing, and when the Engine is stopped it names `skein engine start --apply` as the command that does.
+  - `skein down` with the Engine stopped says to run `skein engine start --apply`, then `skein down` again.
+  - Every line that sends a person to start the Engine, the refusal of an agent's tool call and status's "Start it" among them, now carries `--apply`.
+time: 2026-12-09T11:15:00.000000+01:00
