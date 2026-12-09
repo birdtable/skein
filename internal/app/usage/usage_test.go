@@ -38,12 +38,14 @@ func (e *engine) Usage(_ context.Context, q spec.UsageAsk) (spec.FleetUsage, err
 // The ceiling column is each agent's per_run: its kind file's over the
 // project's, none where no file sets one, never 0. The day's tokens are held
 // to it: from warn_at a warning, and an agent with no ceiling is ok. An
-// agent the engine's rows name and the roster does not is a row too, under
-// the project's budgets. The windows asked are [budgets]' own.
+// instance of a declared kind, named as run names one, takes its kind's
+// ceiling; any other name the engine's rows give is a session skein did not
+// start, its tokens shown with no ceiling and the verdict none. The windows
+// asked are [budgets]' own.
 //
 // What it costs when this fails: skein usage shows a ceiling of 0 for an
-// agent nobody budgeted and calls it past, or misses an agent the roster no
-// longer names that spent all night.
+// agent nobody budgeted and calls it past, misses an instance that spent
+// all night, or holds a session it never started to a budget.
 func TestCeilingColumn(t *testing.T) {
 	t.Parallel()
 	tr := mustTree(t, map[string]string{
@@ -55,6 +57,7 @@ func TestCeilingColumn(t *testing.T) {
 	e := &engine{got: spec.FleetUsage{Agents: []spec.AgentTokens{
 		{Agent: "builder-2", Day: 240_000, Week: 900_000},
 		{Agent: "builder-3", Day: 5, Week: 5},
+		{Agent: "builder-a1b2", Day: 300_000, Week: 300_000},
 		{Agent: "hub", Day: 10, DayUnread: 0, Week: 20, WeekUnread: 1},
 	}}}
 	r := Usage(context.Background(), Ask{Tree: tr, Engine: e, Now: now})
@@ -74,10 +77,13 @@ func TestCeilingColumn(t *testing.T) {
 	if h := got["hub"]; h.Ceiling.String() != "none" || h.Ceiling.Set || h.Verdict != "ok" || h.Week.UnreadCalls != 1 {
 		t.Errorf("hub, with no ceiling: %+v", h)
 	}
-	if b := got["builder-3"]; b.Ceiling.String() != "none" || b.Kind != "" || b.Day.Tokens != 5 {
-		t.Errorf("builder-3, the engine's and not the roster's: %+v", b)
+	if b := got["builder-3"]; b.Ceiling.String() != "none" || b.Kind != "" || b.Day.Tokens != 5 || b.Verdict != "none" || b.Skeins {
+		t.Errorf("builder-3, a session skein did not start: %+v", b)
 	}
-	if len(r.Rows) != 3 || r.Rows[0].Agent != "builder-2" {
+	if b := got["builder-a1b2"]; b.Ceiling.String() != "300000" || b.Kind != "builder" || b.Verdict != "past" || !b.Skeins {
+		t.Errorf("builder-a1b2, an instance of builder: %+v", b)
+	}
+	if len(r.Rows) != 4 || r.Rows[0].Agent != "builder-2" {
 		t.Errorf("rows by name: %+v", r.Rows)
 	}
 }

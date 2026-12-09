@@ -512,7 +512,8 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
   are input, output and cache writes; cache reads are left out. `skein usage` shows each
   agent's tokens over `day_window` and `week_window` (the last `"24h"` and `"7d"` when unset,
   a length above 0 that `check` holds), its account, its ceiling (`per_run`, or none), and
-  whether its day is past `warn_at` of it; then the week's tokens by the kind of action and
+  whether its tokens over `day_window` are past `warn_at` of it. An instance takes its kind's
+  budget; a session skein did not start shows its tokens with the verdict `none`; then the week's tokens by the kind of action and
   the share of input the cache served, by model. `--json` prints the same. Without
   skein-engine, the tokens are unread.
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on

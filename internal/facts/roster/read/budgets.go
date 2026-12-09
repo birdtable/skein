@@ -6,7 +6,8 @@ package read
 // rolling windows skein usage sums tokens over, day_window and week_window.
 // A run's tokens are its calls' tokens_in, tokens_out and cache_write:
 // cache_read, the rent of carrying a context, is left out, and skein usage
-// shows it apart as the cache's share. A budget warns
+// shows it apart as the cache's share. per_run is an agent's ceiling: its
+// tokens over day_window are held to it. A budget warns
 // and never stops: stopping is a person's call, so a mode is a finding. A
 // kind's file may set its own per_run and per_item
 // (budget = { per_run = ..., per_item = ... }), which win over the

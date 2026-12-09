@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -71,9 +72,12 @@ type Row struct {
 	Week    *Tokens `json:"week"`
 	Ceiling Ceiling `json:"ceiling"`
 	Verdict string  `json:"verdict"`
-	Reason  string  `json:"reason"`
-	WarnAt  int     `json:"warn_at"`
-	budget  contract.Budget
+	// Skeins is whether skein started the agent: a roster agent or an
+	// instance of a declared kind. One it did not has the verdict none.
+	Skeins bool   `json:"skeins"`
+	Reason string `json:"reason"`
+	WarnAt int    `json:"warn_at"`
+	budget contract.Budget
 }
 
 // A Report is usage's answer: the windows, a row an agent, the week's
@@ -89,6 +93,10 @@ type Report struct {
 	Kinds   []spec.KindTokens `json:"kinds"`
 	Cache   []spec.CacheUse   `json:"cache"`
 }
+
+// None is the verdict of an agent skein did not start: it is listed and
+// left alone (R2), so it is held to no budget and no one is told of it.
+const None contract.Verdict = "none"
 
 // An Ask is what Usage reads: the roster, the engine's read (nil where none
 // is wired) and the time it reads up to.
@@ -147,7 +155,10 @@ func Usage(ctx context.Context, a Ask) Report {
 			spend.Used = row.Day.Tokens
 		}
 		d := budget.Verdict(spend, row.budget)
-		if row.Ceiling.Unread != "" {
+		switch {
+		case !row.Skeins:
+			d = contract.Decision{Verdict: None, Reason: "a session skein did not start: listed and left alone"}
+		case row.Ceiling.Unread != "":
 			d = contract.Decision{Verdict: contract.Unread, Reason: "the ceiling could not be read: " + row.Ceiling.Unread}
 		}
 		row.Verdict, row.Reason = string(d.Verdict), d.Reason
@@ -173,10 +184,27 @@ func Span(d time.Duration) string {
 	return s
 }
 
+// instanceName is a name skein run gives an instance: its kind, a dash and
+// four hex digits.
+var instanceName = regexp.MustCompile(`^([a-z][a-z0-9-]*)-[0-9a-f]{4}$`)
+
 // row is name's row before its tokens: its kind, account and ceiling.
+// A roster agent's are its kind's, and so are an instance's of a declared
+// kind, named as run names one; any other name is a session skein did not
+// start, listed and left alone (R2): its tokens and no ceiling, the verdict
+// none.
 func (a Ask) row(name string) *Row {
 	row := &Row{Agent: name, WarnAt: budget.WarnAt}
-	if e, err := a.Tree.Resolve(name); err == nil && e.Agent != "" {
+	e, err := a.Tree.Resolve(name)
+	if err != nil || e.Agent == "" {
+		m := instanceName.FindStringSubmatch(name)
+		if m == nil || !slices.Contains(a.Tree.Kinds(), m[1]) {
+			return row
+		}
+		e, err = a.Tree.Resolve(m[1])
+	}
+	row.Skeins = true
+	if err == nil {
 		row.Kind, row.Account = e.Kind, e.Account
 	}
 	b, unread := Budgets(a.Tree, row.Kind)
