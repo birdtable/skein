@@ -23,6 +23,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/layout"
 	"github.com/birdtable/skein/internal/kernel/nearest"
 	"github.com/birdtable/skein/internal/kernel/paths"
+	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/workspace"
 	"github.com/birdtable/skein/internal/machine"
 )
@@ -805,6 +806,9 @@ func (f *Formation) checkTop() []error {
 	}
 	if f.Brief != nil && (f.Brief.CharsPerToken < 0 || f.Brief.CharsPerToken > MaxCharsPerToken) {
 		bad(f.line("brief.chars_per_token"), "[brief] chars_per_token %d is not between 1 and %d: leave it out for the default, %d", f.Brief.CharsPerToken, MaxCharsPerToken, DefaultCharsPerToken)
+	}
+	if f.Brief != nil && f.Brief.MaxChars != 0 && (f.Brief.MaxChars < MinBriefChars || f.Brief.MaxChars > spec.BriefMax) {
+		bad(f.line("brief.max_chars"), "[brief] max_chars %d is not between %d and %d: leave it out for the default, %d", f.Brief.MaxChars, MinBriefChars, spec.BriefMax, spec.BriefMax)
 	}
 	f.checkSend(bad)
 	f.checkSweep(bad)

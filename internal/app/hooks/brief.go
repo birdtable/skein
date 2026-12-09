@@ -19,14 +19,15 @@ import (
 )
 
 // Brief is agent's brief, from its effective config and what the
-// phase and the run logs say now. A part that can't be read is said to be
-// unread; an agent the roster lacks gets nothing.
+// phase and the run logs say now, at the roster's [brief] max_chars. A part
+// that can't be read is said to be unread; an agent the roster lacks gets
+// nothing.
 func Brief(ctx context.Context, p *Project, agent string, d Deps) string {
 	in, ok := Gather(ctx, p, agent, d)
 	if !ok {
 		return ""
 	}
-	return brief.Render(in)
+	return brief.Capped(in, p.Tree.Formation.BriefMaxChars()).Text
 }
 
 // briefFetch is the most the brief's phase fetch may take of the SessionStart

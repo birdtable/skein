@@ -511,9 +511,14 @@ can't be read, the start writes no skill list and says so.
 `skein hook floor <agent>` shows what a start puts in the agent's context before any work, part
 by part: skein's brief and skills, the plugins and the config home's skills, and Claude's own
 tool definitions and system prompt. Each is in tokens, estimated as its bytes over
-`[brief] chars_per_token` in `skein.toml` (4 unset). A part skein can't read, Claude's own two
-always among them, says unread, never 0, and the total says the start context is more than it
-counts. It names the keys that would cut what is on, and it only reads.
+`[brief] chars_per_token` in `skein.toml` (4 unset), and each is read twice: before the roster's
+cuts and after them, as the agent starts. A part skein can't read, Claude's own two always among
+them, says unread, never 0, and the total says the start context is more than it counts. It
+names the keys that would cut what is on, and it only reads.
+
+`[brief] max_chars` in `skein.toml` caps skein's own brief: 9500 unset, today's cap, and from
+2000 to 9500 when set. Past the cap the instructions are cut, and each cut names the file a
+session reads for the rest. `skein hook floor` lists what the cap cut.
 
 `claude_ai_skills = false` keeps the skills the account syncs from claude.ai out of a session:
 skein writes Claude's own `syncClaudeAiSkills = false` in the session's settings, which blocks

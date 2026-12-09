@@ -1405,10 +1405,12 @@ func hookFloorCmd() *cobra.Command {
 		Long: names.Expand(`The agent's start context, part by part: skein's brief and skills, the
 plugins and the config home's skills the runtime lists, and the runtime's own
 tool definitions and system prompt, each in tokens, estimated as the bytes over
-skein.toml's [brief] chars_per_token (4 unset). A part that can't be read says
-unread, never 0, and the total says the start context is more than it counts.
-It names the keys that cut what is on: plugins_enabled and skills_enabled in
-the runtime block of the agent's or its kind's file.
+skein.toml's [brief] chars_per_token (4 unset). Each part is read before the
+roster's cuts and after them, as the agent starts. A part that can't be read
+says unread, never 0, and the total says the start context is more than it
+counts. It names the keys that cut what is on: plugins_enabled and
+skills_enabled in the runtime block of the agent's or its kind's file, and
+[brief] max_chars in skein.toml, which caps skein's brief.
 
   skein {hook} floor builder-2
   skein {hook} floor builder-2 --json`),
