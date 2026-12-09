@@ -501,6 +501,8 @@ CREATE TABLE IF NOT EXISTS notices (
   created_at BIGINT NOT NULL,
   attempts BIGINT NOT NULL CHECK (attempts >= 0),
   last_error TEXT,
+  tried_at BIGINT,
+  failing_since BIGINT,
   PRIMARY KEY (project, ask, step, channel, recipient)
 );
 CREATE TABLE IF NOT EXISTS now_lines (

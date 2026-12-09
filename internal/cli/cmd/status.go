@@ -45,7 +45,8 @@ type StatusReport struct {
 	// Roster is the line saying the roster's clone is behind its origin,
 	// so what was pushed to it is not what runs, "" when it is in step or
 	// can't be told.
-	Roster string `json:"roster,omitempty"`
+	Roster  string `json:"roster,omitempty"`
+	Notices string `json:"notices,omitempty"` // the notices to the operator not delivered, or unread; "" while they go
 }
 
 // AgentStatus is one declared agent.
@@ -153,7 +154,7 @@ func Status(d paths.Dirs, o StatusOptions) int {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus above: the command has no context of its own
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus above: the command has no context of its own
 	printStrangers(r, o)
 	return endStatus(context.Background(), d, r.NoList, "claude's session list is unread. ") //nolint:forbidigo // as ReadStatus above (status_down.go)
 }

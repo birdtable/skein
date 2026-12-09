@@ -267,7 +267,19 @@ func TestNotifyIsChecked(t *testing.T) {
 	if _, err := ParseConfig("machine.toml", []byte("[notify]\nheld_after = \"soon\"\n")); err == nil {
 		t.Error("held_after that is no time")
 	}
+	if c.Notify.QuietDuration() != 30*time.Minute {
+		t.Error("quiet_after defaults to 30m")
+	}
+	if q, err := ParseConfig("machine.toml", []byte("[notify]\nquiet_after = \"45m\"\n")); err != nil || q.Notify.QuietDuration() != 45*time.Minute {
+		t.Errorf("quiet_after: %v", err)
+	}
+	if _, err := ParseConfig("machine.toml", []byte("[notify]\nquiet_after = \"soon\"\n")); err == nil {
+		t.Error("quiet_after that is no time")
+	}
 	var none *Notify
+	if none.QuietDuration() != 30*time.Minute {
+		t.Error("quiet_after's default with no [notify]")
+	}
 	if s, w := none.Durations(); s.Minutes() != 15 || w.Minutes() != 10 {
 		t.Error("the defaults")
 	}
@@ -388,7 +400,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Config", "Skein", "Git", "Notify", "Memory", "Job", "Accounts", "Home", "Guards", "View",
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter", "DefaultPruneEvery", "DefaultPruneFloorEvery", "Config.PruneTimes",
-		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations",
+		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations", "Notify.QuietDuration", "DefaultQuietAfter",
 		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",

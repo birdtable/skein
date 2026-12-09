@@ -363,6 +363,7 @@ a mistake at its line.
 ```
 # skein.toml
 [notify]
+operator = "none"         # tells no person: plan and doctor stop asking for a channel
 digest = "30m"            # info notices held this long, then sent as one
 quiet  = "22:00-07:00"    # local time; inside it only the urgent kinds go at once
 urgent = ["ask", "approval"]   # the default
@@ -381,6 +382,15 @@ channels = ["push"]
 [notify.channel.push]
 content = "pointer"       # full, redacted, hash or pointer: how much of a notice leaves
 ```
+
+`operator = "none"` is a project that tells no person: `plan` and `doctor` say nothing of a
+missing channel or route to a person, `check` refuses a route with `to = "operator"`, and `config
+show` and each agent's brief say `notices to a person: none, by skein.toml`.
+
+A notice to you that can't be sent is said by `skein status`, `skein doctor` and the view, from
+the first failure until one is delivered again: how many, since when, the last try and what it
+said, and when skein tries again. Where the Engine does not answer, they say whether notices
+reach you is unread.
 
 With no route for a kind, no one is told of it. An ask is told once on each channel at each
 step, and an answered ask takes no later step. Each notice sent is a row in the fleet's

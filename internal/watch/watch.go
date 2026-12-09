@@ -105,6 +105,9 @@ type Agent struct {
 	ContextPast  time.Time
 	ContextWords string
 	WarnShare    int
+	// IdleSince is when an idle session went idle, from its record: zero
+	// where it is not idle or that was not read.
+	IdleSince time.Time
 }
 
 // A Finding is one agent needing someone, from Since.
