@@ -69,7 +69,7 @@ internal/app/doctor/worktrees	HOST-1
 internal/app/edges	HOST-11
 internal/app/engine	HOST-1
 internal/app/enginecmd	HOST-1
-internal/app/factfeed	ORCH-7
+internal/app/factfeed	HOST-9
 internal/app/forgecalls	HOST-9
 internal/app/hooks	HOST-7
 internal/app/hooks/teamhooks	HOST-7

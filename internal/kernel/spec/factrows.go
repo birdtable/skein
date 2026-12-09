@@ -59,6 +59,13 @@ type FactRound struct {
 // a sweep marks each source it finds gone and drops its checkpoint, never a
 // fact.
 type FactRows interface { //nolint:iface // a port: engine/store fills it and app/factfeed calls it, outside spec
-	FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read FactRead) (transcriptfact.Held, bool, error)
+	FactHolds
 	PutFacts(ctx context.Context, project string, notes []FactNote, sweeps []FactSweep) (FactRound, error)
+}
+
+// FactHolds is the read half of FactRows, all a reader of the record may
+// call: the view resumes from what the fleet's worker fed and writes none
+// of it, since the record has one feeder.
+type FactHolds interface {
+	FactsHeld(ctx context.Context, project string, id transcriptfact.FileID, read FactRead) (transcriptfact.Held, bool, error)
 }
