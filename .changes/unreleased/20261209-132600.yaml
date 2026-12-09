@@ -1,3 +1,0 @@
-body: |-
-  - `skein remove --apply` now also removes the agent's worktree, once the agent has stood down and the worktree has nothing uncommitted and nothing unpushed. It removes only a worktree skein added under the project's agents folder. A folder the roster names, a folder a launcher made, a clone of its own and the main clone all stay where they are, and the plan says why. A worktree with unsaved work is refused before anything changes, and the refusal names what is unsaved.
-time: 2026-12-09T13:26:00.000000+01:00
