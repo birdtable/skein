@@ -567,7 +567,7 @@ func (r *Report) roles(in Inputs) {
 		r.Roles = append(r.Roles, *by[k])
 	}
 	if len(sampled) == 0 && len(in.Agents) > 0 {
-		r.Unread = append(r.Unread, "RAM per role: no resource sample among the events of the span (the sampler is register G-031)")
+		r.Unread = append(r.Unread, "RAM per role: no resource sample among the events of the span")
 	}
 }
 

@@ -398,7 +398,7 @@
     {
       "what": "assignments",
       "source": "runlog",
-      "why": "skein assign is not built (G-011)"
+      "why": "skein assign is not built"
     }
   ]
 }

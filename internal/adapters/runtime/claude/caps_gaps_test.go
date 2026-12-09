@@ -20,8 +20,8 @@ func TestCapsGaps(t *testing.T) {
 	if err := d.Validate(); err != nil {
 		t.Fatal(err)
 	}
-	if m := d[spec.CapMessaging]; m.State != spec.CapPartial || !strings.Contains(m.Reason, "G-019") {
-		t.Errorf("messaging is %s (%q), want partial naming G-019", m.State, m.Reason)
+	if m := d[spec.CapMessaging]; m.State != spec.CapPartial || !strings.Contains(m.Reason, "not documented") {
+		t.Errorf("messaging is %s (%q), want partial, saying it is not documented", m.State, m.Reason)
 	}
 	var shared *Gap
 	for _, g := range Gaps() {
@@ -29,11 +29,11 @@ func TestCapsGaps(t *testing.T) {
 			shared = &g
 		}
 	}
-	if shared == nil || shared.State != spec.CapOff || !strings.Contains(shared.Reason, "G-032") {
-		t.Errorf("shared MCP server gap is %+v, want off naming G-032", shared)
+	if shared == nil || shared.State != spec.CapOff || !strings.Contains(shared.Reason, "speak HTTP") {
+		t.Errorf("shared MCP server gap is %+v, want off, saying sharing needs HTTP", shared)
 	}
 	notes := strings.Join((&Claude{}).Notes(), "\n")
-	for _, want := range []string{"messaging is partial: ", "G-019", "a shared MCP server is off: ", "G-032"} {
+	for _, want := range []string{"messaging is partial: ", "a shared MCP server is off: "} {
 		if !strings.Contains(notes, want) {
 			t.Errorf("the notes %q do not say %q", notes, want)
 		}

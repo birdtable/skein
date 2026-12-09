@@ -300,8 +300,8 @@ func setupCmd() *cobra.Command {
 		Short:      "Make this machine ready for the roster: the plugin, persistence, and the clones, trust and worktrees to type",
 		Long: names.Expand(`After a person has signed in to everything, writes skein's plugin, registers
 the project in the machine's registry. It starts nothing: skein {up} does, and on macOS
-skein {up} --apply --watch loads the launchd agent that brings the watch back
-at login (Linux has none: G-220). skein signs nobody in (R6) and never
+skein {up} --apply --watch loads the launchd agent, on Linux the systemd user
+unit, that brings the watch back at login. skein signs nobody in (R6) and never
 writes ~/.claude.json. It writes skein's plugin, and prints every other step
 as the line for a person to type: the clones, the worktrees and trust. Each
 folder an agent's add_dirs names that is not there is one step: the clone
@@ -326,7 +326,7 @@ func upCmd() *cobra.Command {
 		Short:      "Make what runs match the roster, inside the checks on a start",
 		Long: names.Expand(`Starts what is declared and not running, and starts again what crashed. An
 agent idle at least its idle_timeout is asked to stand down and held asleep,
-and closed once it has settled clean and pushed (R3, G-090): never one adopted,
+and closed once it has settled clean and pushed (R3): never one adopted,
 or with idle_timeout never or unset, and never one whose last stand-down was
 refused over unsaved work until it works again. While a start waits for room
 (the cap, the machine, memory, its team's share or its kind's max), the agent
@@ -339,8 +339,8 @@ parked nor stood down idle. {up} --apply leaves it asleep; {start}, or a note se
 start checks the cap, the team's share, a kind's max, the phase, the machine
 cap, memory and the account first (R4), in the queue's order: a crashed
 agent's restart, then priority, then who queued first, then the roster's.
-While claude's session list can't be read, nothing starts and it exits 69
-(B-106); --watch waits for a round that reads it. Without --apply it is the
+While claude's session list can't be read, nothing starts and it ends failed (exit 1);
+--watch waits for a round that reads it. Without --apply it is the
 plan, each start with the config home and account it runs on. With --watch
 it plans and applies again whenever room may have freed or skein.toml
 changed, reading the file again each round, and one watch runs per project:
@@ -348,7 +348,7 @@ a second, such as a second {engine} worker, exits 3 and names the first's
 pid.
 
 With --watch, under launchd on macOS or systemd's user manager on Linux,
-the watch goes to skein's Engine, one per user on the machine (#138): up
+the watch goes to skein's Engine, one per user on the machine: up
 lists the fleet in the Engine's list, with this shell's PATH, HOME and the
 launcher's and runtime's settings (a login service sources no profile),
 writes the Engine's own unit, which runs skein-engine from this skein's
@@ -492,7 +492,7 @@ func checkCmd() *cobra.Command {
 		Long: names.Expand(`Reads skein.toml, machine.toml, kinds/ and agents/, and checks every key and
 the tree: every reports_to is an agent or the operator, there are no loops, and
 a team has a lead only when it runs two or more agents. Every problem is
-listed, with its line, and exits 78. A crowded file, more than 40 lines of
+listed, with its line, and ends failed (exit 1). A crowded file, more than 40 lines of
 keys, is a warning that names where each value belongs. In skein.toml only
 [defaults] counts: the roster, its teams, phases, gate and runs live nowhere
 else. An agent's settings go in agents/<name>.toml and a kind's in
@@ -518,9 +518,9 @@ func planCmd() *cobra.Command {
 		Long: names.Expand(`Each difference between the roster and what runs, with the action that closes
 it and the rule behind it. Each start says the config home and the account it
 runs on, by label: an agent's account pin, or the default home on cswap's
-active account. It changes nothing, and exits 2 when something differs.
+active account. It changes nothing, and ends failed (exit 1) when something differs.
 While claude's session list can't be read, every start is refused with why,
-what tmux holds is left, and it exits 69. With --capacity, how many agents
+what tmux holds is left, and it ends failed (exit 1). With --capacity, how many agents
 of each role fit on a machine machine.toml's [profiles.<name>] describes,
 from what the roster's live agents cost now: one sample
 each, so the plan says it is thin. Exits 69 when
@@ -570,7 +570,7 @@ launcher, with Remote Control on unless the roster says otherwise.
 			return exitErr(cmd.Start(o))
 		},
 	}, "Start it (default: say what would start)")
-	c.Flags().StringVar(&o.Branch, "branch", "", "Check its worktree out on this branch (not built: G-087)")
+	c.Flags().StringVar(&o.Branch, "branch", "", "Check its worktree out on this branch (not built)")
 	c.Flags().BoolVar(&o.Fresh, "fresh", false, "Start a new session though its conversation could be resumed")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
@@ -586,7 +586,7 @@ func runCmd() *cobra.Command {
 		Long: names.Expand(`Starts an instance of a kind in kinds/<kind>.toml, named <kind>-<4 hex>, told its task, to report
 to its parent and then to stand down. It counts against the cap, its kind's
 max and the parent's team. Refused at once when there is no room, or with
---wait queued until there is, and expired with exit 75 when the wait runs out.
+--wait queued until there is, and expired, exit 5, when the wait runs out.
 With --wait, a start the Engine took and has not answered by the end of the wait
 and 30s more ends not ready, exit 4.
 
@@ -601,7 +601,7 @@ and 30s more ends not ready, exit 4.
 			return exitErr(cmd.Run(c.Context(), o))
 		},
 	}, "Start it (default: say what would start)")
-	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built: G-087)")
+	c.Flags().StringVar(&o.Branch, "branch", "", "Start it on this branch (not built)")
 	c.Flags().DurationVar(&o.Wait, "wait", 0, "Queue it for up to this long when there is no room (default: refuse at once)")
 	c.Flags().BoolVar(&o.PastLimit, "past-limit", false, pastLimitHelp)
 	c.Flags().StringVar(&o.Account, "account", "", accountHelp)
@@ -620,7 +620,7 @@ settled session is closed through its launcher, and its scratch and tmp
 untouched for [disk] scratch_days goes as {prune} takes it. Nothing is typed into it, and
 it is never killed. A session that runs where no launcher of skein's holds it
 (adopted, started by hand, in Superset or with claude --bg) is refused, exit
-75: end it where it was started.
+5: end it where it was started.
 
 Several names stand each one down on its own: one that is refused does not hold
 the others, and the summary says which stopped.
@@ -632,7 +632,7 @@ more, the command ends not ready, exit 4, with the line that asks again.
 --all asks every running agent at once, except the one that ran the command, and --team every running agent of one
 team, then closes each as stop NAME does, the agents that report to a lead
 before the lead. It ends on one summary: who stood down clean, who was refused
-and what each left unsaved, who was not running. Exit 75 when any was refused.
+and what each left unsaved, who was not running. Exit 5 when any was refused.
 
 Before it asks, --apply holds each agent it names down (a row of the
 fleet's database): the plan leaves a held agent, so a running up --apply
@@ -680,7 +680,7 @@ as it is, and its conversation is kept. Its seat and its memory are free.
 A parked agent stays down: {up} --apply leaves it. {start} NAME --apply resumes
 its conversation, and so does a note sent to it ({send}). A session that is
 working, mid tool call, waiting on a person, or whose state could not be read
-is refused, exit 75, and left running. {stop} is still the way to put away an
+is refused, exit 5, and left running. {stop} is still the way to put away an
 agent whose ticket is done.
 
   skein {park} builder-2
@@ -997,7 +997,7 @@ func statusCmd() *cobra.Command {
 		Long: names.Expand(`Each agent in the roster with its state, one of the eleven skein knows, read from
 the runtime's own reports for the agent. A session whose reports cannot be read
 is unknown, with why, and never idle. While claude's session list can't be
-read it exits 69, and an agent no live record speaks for is unknown. Sessions
+read it ends failed (exit 1), and an agent no live record speaks for is unknown. Sessions
 skein did not start are counted and left alone. It only reads.
 
   skein {status}
@@ -1304,7 +1304,7 @@ and CPU over the samples skein's sampler keeps (not built); skein {plan}
 		},
 	}
 	c.Flags().BoolVar(&o.JSON, "json", false, "Emit the machine-readable form")
-	c.Flags().BoolVar(&resources, "resources", false, "Memory and CPU per agent, role and project, from the sampler's history (not built: G-130)")
+	c.Flags().BoolVar(&resources, "resources", false, "Memory and CPU per agent, role and project, from the sampler's history (not built)")
 	return c
 }
 

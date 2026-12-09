@@ -100,11 +100,11 @@ func (c Caps) Validate() error {
 // OutputRewriteOff is what plan and doctor say of runtime, a runtime whose
 // capabilities are s, when s lacks output-rewrite: skein's redaction at the
 // tool call, which rewrites a tool's output before the model reads it,
-// cannot run for it (G-529). It is "" for a runtime that holds it, so a
+// cannot run for it. It is "" for a runtime that holds it, so a
 // runtime without it is never silently unprotected.
 func OutputRewriteOff(runtime string, s CapabilitySet) string {
 	if s.Has(CapOutputRewrite) {
 		return ""
 	}
-	return "redaction at the tool call is off for " + runtime + ": it cannot rewrite a tool's output before the model reads it (G-529)"
+	return "redaction at the tool call is off for " + runtime + ": it cannot rewrite a tool's output before the model reads it"
 }
