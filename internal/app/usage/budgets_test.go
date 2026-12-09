@@ -120,3 +120,22 @@ func TestABudgetsModeIsRefused(t *testing.T) {
 		}
 	}
 }
+
+// skein_overhead is a finding check refuses, naming its line and why: v0.4.0
+// removed it, since nothing acted on it. The roster's other budgets read as
+// before.
+//
+// What it costs when this fails: a roster sets skein's own overhead budget
+// and believes something holds skein to it.
+func TestABudgetsSkeinOverheadIsRefused(t *testing.T) {
+	t.Parallel()
+	tr := mustTree(t, map[string]string{
+		"skein.toml":            roster + "\n[budgets]\nskein_overhead = { tokens_share = 0.03, hook_ms_p99 = 300 }\n",
+		"kinds/builder.toml":    "",
+		"kinds/orchestrator.md": "x\n",
+	})
+	want := "skein.toml:11: " + read.Removed
+	if got := strings.Join(BudgetFindings(tr), "\n"); got != want {
+		t.Errorf("%q, want %q", got, want)
+	}
+}

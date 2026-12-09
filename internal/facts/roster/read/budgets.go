@@ -1,8 +1,7 @@
 package read
 
-// [budgets] in skein.toml: skein's own
-// overhead, a run's tokens and a work item's tokens, each a limit, and
-// warn_at, the share of a budget at which the lead is told, and the two
+// [budgets] in skein.toml: a run's tokens and a work item's tokens, each a
+// limit, warn_at, the share of a budget at which the lead is told, and the two
 // rolling windows skein usage sums tokens over, day_window and week_window.
 // A run's tokens are its calls' tokens_in, tokens_out and cache_write:
 // cache_read, the rent of carrying a context, is left out, and skein usage
@@ -25,6 +24,7 @@ import (
 )
 
 // The budgets, as [budgets] names them, warn_at, and the kind file's key.
+// KeySkeinOverhead is a key [budgets] no longer holds: a finding, Removed.
 const (
 	KeySkeinOverhead = "skein_overhead"
 	KeyPerRun        = "per_run"
@@ -37,7 +37,7 @@ const (
 
 // BudgetKeys are the keys [budgets] may hold; any other is a finding.
 func BudgetKeys() []string {
-	return []string{KeySkeinOverhead, KeyPerRun, KeyPerItem, KeyWarnAt, KeyDayWindow, KeyWeekWindow}
+	return []string{KeyPerRun, KeyPerItem, KeyWarnAt, KeyDayWindow, KeyWeekWindow}
 }
 
 // KindBudgetKeys are the keys a kind file's budget may hold.
@@ -46,14 +46,13 @@ func KindBudgetKeys() []string { return []string{KeyPerRun, KeyPerItem} }
 // NoMode is why a budget's mode is a finding: a budget warns, never stops.
 const NoMode = "a budget warns and never stops: stopping is a person's call, so take mode out"
 
-// A Limit is one budget: its limit and where it was written. For
-// skein_overhead, TokensShare and HookMsP99 are the limits; for per_run and
-// per_item, Tokens.
+// Removed is why skein_overhead is a finding.
+const Removed = "budgets.skein_overhead was removed in v0.4.0: nothing acted on it, so delete it"
+
+// A Limit is one budget: its tokens and where it was written.
 type Limit struct {
-	Tokens      int64
-	TokensShare float64
-	HookMsP99   int
-	At          Source
+	Tokens int64
+	At     Source
 }
 
 // A BudgetsTable is what one file sets: each budget by its key, warn_at, a
@@ -92,6 +91,10 @@ func Budgets(level, show string, src []byte) (BudgetsTable, []Finding, error) {
 	var finds []Finding
 	for _, k := range slices.Sorted(maps.Keys(t)) {
 		path := table + "." + k
+		if level == Project && k == KeySkeinOverhead {
+			finds = append(finds, Finding{At: at(path), Key: k, Text: Removed})
+			continue
+		}
 		if !slices.Contains(keys, k) {
 			why := fmt.Sprintf("%s holds no key %s; its keys are %s", table, k, strings.Join(keys, ", "))
 			if near := nearest.Name(k, keys); near != "" {
@@ -122,7 +125,7 @@ func Budgets(level, show string, src []byte) (BudgetsTable, []Finding, error) {
 			}
 			continue
 		}
-		l, why := limitOf(k, t[k], path, at)
+		l, why := limitOf(t[k], path, at)
 		if why != "" {
 			finds = append(finds, Finding{At: at(path), Key: k, Text: path + ": " + why})
 			continue
@@ -151,39 +154,23 @@ func windowOf(v any) (time.Duration, bool) {
 }
 
 // limitOf reads one budget's inline table, and says why when it can't.
-func limitOf(key string, v any, path string, at func(string) Source) (Limit, string) {
+func limitOf(v any, path string, at func(string) Source) (Limit, string) {
 	t, ok := v.(map[string]any)
 	if !ok {
 		return Limit{}, "a table such as { tokens = 500_000 }"
 	}
 	l := Limit{At: at(path)}
 	for _, k := range slices.Sorted(maps.Keys(t)) {
-		val := t[k]
-		switch {
-		case k == "mode":
+		switch k {
+		case "mode":
 			return Limit{}, NoMode
-		case key == KeySkeinOverhead && k == "tokens_share":
-			f, ok := val.(float64)
-			if !ok || f <= 0 || f > 1 {
-				return Limit{}, "tokens_share is a share of the fleet's tokens, over 0 and at most 1, such as 0.03"
-			}
-			l.TokensShare = f
-		case key == KeySkeinOverhead && k == "hook_ms_p99":
-			n, ok := val.(int64)
-			if !ok || n < 1 {
-				return Limit{}, "hook_ms_p99 is milliseconds, 1 or more"
-			}
-			l.HookMsP99 = int(n)
-		case key != KeySkeinOverhead && k == "tokens":
-			n, ok := val.(int64)
+		case "tokens":
+			n, ok := t[k].(int64)
 			if !ok || n < 1 {
 				return Limit{}, "tokens is a count, 1 or more"
 			}
 			l.Tokens = n
 		default:
-			if key == KeySkeinOverhead {
-				return Limit{}, fmt.Sprintf("a budget of skein's own holds tokens_share and hook_ms_p99, not %s", k)
-			}
 			return Limit{}, fmt.Sprintf("a budget holds tokens, not %s", k)
 		}
 	}
