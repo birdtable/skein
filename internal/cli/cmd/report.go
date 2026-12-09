@@ -148,7 +148,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			ra.Transcript, ra.TranscriptErr = readTranscript(b.Transcript)
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started}
+		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}
@@ -171,7 +171,8 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 		}
 		g.findings = append(g.findings, watch.Assess(wa, ev.Events, now, th)...)
 	}
-	g.findings, g.unread = append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...), append(g.unread, jobsUnread...)
+	stalled := append(g.findings, watch.SlotStallFindings(jobs.StalledRuns(st.dirs, f.Project, mc.Jobs, now), f.Agent)...)
+	g.findings, g.unread = watch.Quiet(ctx, f, watchAgents, watch.QuietReads{Dirs: st.dirs, Git: GitRead, Forge: watch.WiredForge(), After: mc.Notify.QuietDuration(), Now: now}, stalled, append(g.unread, jobsUnread...))
 	g.assessLeads(st.dirs, f, byName, watchAgents, members, now)
 	return g
 }
