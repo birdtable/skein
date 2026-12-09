@@ -33,7 +33,7 @@ const atUTC = `x.yy || '-' || ` + `CASE WHEN x.mm < 10 THEN '0' ELSE '' END || x
 // year, month and day (yy, mm, dd) and its second of the day (secs): days
 // since 1970-01-01 turned into a date with integer arithmetic, the year
 // counted from March so that a leap day needs no case of its own.
-const civil = `c AS (SELECT id, session_id, seq, step_id AS prompt_id, at, model, requested_model, effort,
+const civil = `c AS (SELECT id, session_id, seq, step_id AS prompt_id, "at", model, requested_model, effort,
                 {json:native:service_tier} AS service_tier, {json:native:speed} AS speed,
                 coalesce({jsonbool:native:sidechain}, 0) AS sidechain, {json:native:branch} AS branch,
                 stop_reason, duration_ms, tokens_in, tokens_out, reasoning_out AS thinking_out, cache_read,
@@ -64,15 +64,15 @@ func init() {
          coalesce(ended_at, lead(started_at) OVER (PARTITION BY project, agent ORDER BY started_at)) AS ended_at
     FROM sessions WHERE agent IS NOT NULL AND kind = 'main'),
 lines AS (
-  SELECT project, agent, at, ticket, source_id, at_offset,
-         lead(at) OVER (PARTITION BY project, agent ORDER BY at, at_offset) AS next_at
+  SELECT project, agent, "at", ticket, source_id, at_offset,
+         lead("at") OVER (PARTITION BY project, agent ORDER BY "at", at_offset) AS next_at
     FROM now_lines)
-SELECT r.id AS session_id, r.project, r.agent, CASE WHEN l.at > r.started_at THEN l.at ELSE r.started_at END AS from_at,
+SELECT r.id AS session_id, r.project, r.agent, CASE WHEN l."at" > r.started_at THEN l."at" ELSE r.started_at END AS from_at,
        CASE WHEN l.next_at IS NULL THEN r.ended_at WHEN r.ended_at IS NULL THEN l.next_at
             WHEN l.next_at < r.ended_at THEN l.next_at ELSE r.ended_at END AS to_at,
        l.ticket, l.source_id, l.at_offset
   FROM lines l JOIN stints r ON r.project = l.project AND r.agent = l.agent
-   AND (r.ended_at IS NULL OR l.at < r.ended_at) AND (l.next_at IS NULL OR l.next_at > r.started_at)
+   AND (r.ended_at IS NULL OR l."at" < r.ended_at) AND (l.next_at IS NULL OR l.next_at > r.started_at)
  WHERE l.ticket IS NOT NULL`,
 		Reads:   []string{"sessions", "now_lines"},
 		Returns: []string{"session_id", "project", "agent", "from_at", "to_at", "ticket", "source_id", "at_offset"},
@@ -101,20 +101,20 @@ SELECT session_id, 'now-line', from_at, to_at, ticket, source_id, at_offset FROM
 	RegisterView(View{
 		Name: "subagent_ticket_v",
 		Note: "a subagent's ticket, its parent's when it was spawned, up four levels",
-		SQL: `WITH RECURSIVE up (session_id, via, at, depth) AS (
-  SELECT s.id, s.parent_session_id, coalesce(pa.at, s.started_at), 1
+		SQL: `WITH RECURSIVE up (session_id, via, "at", depth) AS (
+  SELECT s.id, s.parent_session_id, coalesce(pa."at", s.started_at), 1
     FROM sessions s LEFT JOIN tool_calls pa ON pa.spawned_session_id = s.id
    WHERE s.parent_session_id IS NOT NULL
   UNION ALL
-  SELECT u.session_id, p.parent_session_id, coalesce(pa.at, p.started_at), u.depth + 1
+  SELECT u.session_id, p.parent_session_id, coalesce(pa."at", p.started_at), u.depth + 1
     FROM up u JOIN sessions p ON p.id = u.via LEFT JOIN tool_calls pa ON pa.spawned_session_id = p.id
    WHERE p.parent_session_id IS NOT NULL AND u.depth < 4),
 opened (session_id, ticket, how, depth, from_at) AS (
   SELECT u.session_id, w.ticket, w.how, u.depth, w.from_at
-    FROM up u JOIN work w ON w.session_id = u.via AND u.at >= w.from_at AND (w.to_at IS NULL OR u.at < w.to_at)
+    FROM up u JOIN work w ON w.session_id = u.via AND u."at" >= w.from_at AND (w.to_at IS NULL OR u."at" < w.to_at)
   UNION ALL
   SELECT u.session_id, n.ticket, 'now-line', u.depth, n.from_at
-    FROM up u JOIN now_work n ON n.session_id = u.via AND u.at >= n.from_at AND (n.to_at IS NULL OR u.at < n.to_at))
+    FROM up u JOIN now_work n ON n.session_id = u.via AND u."at" >= n.from_at AND (n.to_at IS NULL OR u."at" < n.to_at))
 SELECT session_id, ticket, how, depth FROM (
   SELECT o.*, row_number() OVER (PARTITION BY o.session_id ORDER BY o.depth, ` + rank("o") + `, o.from_at DESC) AS rn
     FROM opened o) ranked
@@ -129,15 +129,15 @@ SELECT session_id, ticket, how, depth FROM (
 		Name: "call_ticket_v",
 		Note: "a call's one ticket: the best work row open at its time, else its spawn's",
 		SQL: `SELECT c.id AS call_id, w.ticket, w.how, 0 AS depth
-  FROM work_all_v w JOIN api_calls c ON c.session_id = w.session_id AND c.at >= w.from_at AND (w.to_at IS NULL OR c.at < w.to_at)
+  FROM work_all_v w JOIN api_calls c ON c.session_id = w.session_id AND c."at" >= w.from_at AND (w.to_at IS NULL OR c."at" < w.to_at)
  WHERE NOT EXISTS (
    SELECT 1 FROM work x
-    WHERE x.session_id = w.session_id AND c.at >= x.from_at AND (x.to_at IS NULL OR c.at < x.to_at)
+    WHERE x.session_id = w.session_id AND c."at" >= x.from_at AND (x.to_at IS NULL OR c."at" < x.to_at)
       AND (` + rank("x") + `, -{ms:x.from_at}, x.source_id, x.at_offset)
         < (` + rank("w") + `, -{ms:w.from_at}, w.source_id, w.at_offset))
    AND NOT EXISTS (
    SELECT 1 FROM now_work x
-    WHERE x.session_id = w.session_id AND c.at >= x.from_at AND (x.to_at IS NULL OR c.at < x.to_at)
+    WHERE x.session_id = w.session_id AND c."at" >= x.from_at AND (x.to_at IS NULL OR c."at" < x.to_at)
       AND (3, -{ms:x.from_at}, x.source_id, x.at_offset)
         < (` + rank("w") + `, -{ms:w.from_at}, w.source_id, w.at_offset))
 UNION ALL
@@ -153,8 +153,8 @@ SELECT c.id, st.ticket, st.how, st.depth
 	RegisterView(View{
 		Name: "ticket_outcome_v",
 		Note: "each ticket's latest outcome",
-		SQL: `SELECT ticket, kind AS ended, ref, at AS ended_at FROM (
-  SELECT o.*, row_number() OVER (PARTITION BY ticket ORDER BY at DESC, kind, ref) AS rn FROM outcomes o) ranked
+		SQL: `SELECT ticket, kind AS ended, ref, "at" AS ended_at FROM (
+  SELECT o.*, row_number() OVER (PARTITION BY ticket ORDER BY "at" DESC, kind, ref) AS rn FROM outcomes o) ranked
  WHERE rn = 1`,
 		Reads:   []string{"outcomes"},
 		Returns: []string{"ticket", "ended", "ref", "ended_at"},
@@ -163,7 +163,7 @@ SELECT c.id, st.ticket, st.how, st.depth
 		Name: "calls_v",
 		Note: "the wide view every question starts from: a call, its session, agent, ticket and cost",
 		SQL: `WITH ` + civil + `
-SELECT x.id, x.session_id, x.seq, x.prompt_id, x.at, x.model, x.requested_model, x.effort, x.service_tier, x.speed,
+SELECT x.id, x.session_id, x.seq, x.prompt_id, x."at", x.model, x.requested_model, x.effort, x.service_tier, x.speed,
        x.sidechain, x.branch, x.stop_reason, x.duration_ms, x.tokens_in, x.tokens_out, x.thinking_out, x.cache_read,
        x.cache_5m, x.cache_1h, x.web_searches, x.source_id, x.at_offset,
        ` + atUTC + ` AS at_utc,
@@ -174,7 +174,7 @@ SELECT x.id, x.session_id, x.seq, x.prompt_id, x.at, x.model, x.requested_model,
        t.ticket, t.how AS ticket_how, k.cost, k.priced, k.currency
   FROM civil x JOIN sessions s ON s.id = x.session_id
   LEFT JOIN agent_versions ag ON ag.machine = s.machine AND ag.project = s.project AND ag.agent = s.agent
-                             AND x.at >= ag.from_at AND (ag.to_at IS NULL OR x.at < ag.to_at)
+                             AND x."at" >= ag.from_at AND (ag.to_at IS NULL OR x."at" < ag.to_at)
   LEFT JOIN call_ticket_v t ON t.call_id = x.id
   LEFT JOIN call_cost_v   k ON k.call_id = x.id`,
 		Reads: []string{"api_calls", "sessions", "agent_versions", "call_ticket_v", "call_cost_v"},

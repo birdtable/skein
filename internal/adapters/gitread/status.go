@@ -15,8 +15,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
-	"path/filepath"
 	"strings"
 	"time"
 
@@ -28,15 +26,10 @@ import (
 // (check warns of it).
 const MaxStatusTimeout = 10 * time.Second
 
-// gitAt is the git gitrun starts: the one on PATH, as an absolute path,
-// since gitrun never searches PATH itself.
-func gitAt() (string, error) {
-	p, err := exec.LookPath("git")
-	if err != nil {
-		return "", err
-	}
-	return filepath.Abs(p)
-}
+// gitAt is the git gitrun starts: gitrun.Find's, the one on PATH or else
+// one in the system's known places, as a login unit's minimal PATH misses
+// Homebrew's.
+func gitAt() (string, error) { return gitrun.Find() }
 
 // statusGit is a gitrun.Git whose every run ends within limit, at most
 // MaxStatusTimeout.
