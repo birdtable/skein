@@ -29,7 +29,7 @@ func (e *ExitError) ExitCode() int { return e.Status }
 
 // run runs path with argv's arguments under limit and max.
 //
-// It stays on os/exec, not go-proc's Run (#3472): Run ends every process
+// It stays on os/exec, not go-proc's Run: Run ends every process
 // descended from the program when the program exits, and a superset call may start the host it talks to,
 // which must outlive the call. A kill that reached it would end every
 // agent it hosts, and the tests, which run the fake, cannot see it. It

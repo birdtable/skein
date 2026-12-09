@@ -6,7 +6,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ListAll is the listall row (G-094): a launcher that can list every
+// ListAll is the listall row: a launcher that can list every
 // project's sessions lists the session skein started once, not twice, and
 // the one it did not start as well, for the machine cap counts both (R2:
 // listed and left alone). It is exported so a test can show the row fails

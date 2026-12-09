@@ -23,12 +23,12 @@ type recorder struct {
 func (r *recorder) run(_ context.Context, argv []string) ([]byte, error) {
 	r.ran = append(r.ran, argvLine(argv))
 	if len(argv) > 3 && argv[1] == "list-panes" && strings.HasPrefix(argv[3], "=skein-probe-") && r.err == nil {
-		return []byte("1 7\n"), nil // the probe's pane, as tmux reports it (#3462)
+		return []byte("1 7\n"), nil // the probe's pane, as tmux reports it
 	}
 	return r.out, r.err
 }
 
-// started are ran without the first start's probe (#3462), which comes first.
+// started are ran without the first start's probe, which comes first.
 func started(t *testing.T, ran []string) []string {
 	t.Helper()
 	var out []string

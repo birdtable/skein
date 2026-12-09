@@ -8,7 +8,7 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// #3481: the agent's own temp folder reaches this launcher's child under
+// The agent's own temp folder reaches this launcher's child under
 // every name a program reads it by.
 //
 // What it costs when this fails: a program that reads TMP or TEMP writes to

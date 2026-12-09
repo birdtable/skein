@@ -156,7 +156,7 @@ func hostedCase(t *testing.T, l *hosted) launchertest.Case {
 	}
 }
 
-// #2371 (G-001): the fake keeps the Launcher's contract.
+// The fake keeps the Launcher's contract.
 //
 // What it costs when this fails: the tests above the launchers run against
 // a launcher that breaks a promise the real ones keep.
@@ -168,7 +168,7 @@ func TestTheFakeKeepsTheContract(t *testing.T) {
 	})
 }
 
-// #2371: a launcher whose handle names a pid that is not the process the
+// A launcher whose handle names a pid that is not the process the
 // session runs as fails the suite's start row, pid 1 among them.
 //
 // What it costs when this fails: a launcher that names pid 1, or another
@@ -190,7 +190,7 @@ func TestTheSuiteFailsALauncherThatNamesAnotherPid(t *testing.T) {
 	}
 }
 
-// #2371: a launcher that closes a session only with a stand-down's proof
+// A launcher that closes a session only with a stand-down's proof
 // fails the suite's close row at its park, while its stop passes.
 //
 // What it costs when this fails: a launcher that refuses skein park
@@ -228,7 +228,7 @@ func (r *recorder) Fatalf(format string, args ...any) {
 
 func (r *recorder) Helper() {}
 
-// #2371: tmux keeps the Launcher's contract, through the stand-in
+// tmux keeps the Launcher's contract, through the stand-in
 // SKEIN_TMUX names (internal/tooling/standin).
 // tmux names no pane pid, so its pid row is skipped, saying so.
 //
@@ -257,12 +257,12 @@ func TestTmuxKeepsTheContract(t *testing.T) {
 				_, err := tmux.Exec(ctx, []string{"tmux", "new-session", "-d", "-s", name, "--", "sh"})
 				return err
 			},
-			Skip: map[string]string{"listall": "tmux's ListAll lists only sessions with skein's labels, so an outside one is left out until the tmux ticket after #2403 fills it"},
+			Skip: map[string]string{"listall": "tmux's ListAll lists only sessions with skein's labels, so an outside one is left out until tmux lists sessions without them"},
 		}
 	})
 }
 
-// #2371: Superset keeps the Launcher's contract, through the stand-in
+// Superset keeps the Launcher's contract, through the stand-in
 // SKEIN_SUPERSET names. It names no pid, and a test makes no workspace
 // outside skein through it, so those rows are skipped, saying so.
 //

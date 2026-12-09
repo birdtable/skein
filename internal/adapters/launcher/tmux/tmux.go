@@ -18,7 +18,7 @@ import (
 // service manager's (LaunchdPlist).
 type Launcher struct {
 	Run spec.Runner
-	// probeDone and probeErr are the probe's answer (probe.go, #3462),
+	// probeDone and probeErr are the probe's answer (probe.go),
 	// asked at the first start and kept for the launcher's life.
 	probeDone bool
 	probeErr  error
