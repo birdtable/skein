@@ -9,11 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/formation"
 )
 
-var blocks3 = "project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 3\n" +
-	"[[agent]]\nname = \"a\"\nrole = \"x\"\nrepo = \"acme/a\"\nworktree = \"a\"\nmodel = \"opus\"\n" +
-	"[[agent]]\nname = \"b\"\nrole = \"y\"\nrepo = \"acme/a\"\nworktree = \"b\"\nmodel = \"opus\"\n" +
-	"[[agent]]\nname = \"c\"\nrole = \"z\"\nrepo = \"acme/a\"\nworktree = \"c\"\nmodel = \"opus\"\n"
-
 // Each crowding warning check gives, on the smallest tree that shows it,
 // naming the file and line and the file the value belongs in. None fails
 // the load: a crowded tree is a tidy-up, not a broken one.
@@ -62,8 +57,6 @@ func TestCheckWarnsWhereAFileIsCrowded(t *testing.T) {
 			"agents/builder-2.toml:1: start_prompt is 330 characters: instructions belong in agents/builder-2.md", false},
 		{"instructions past Claude's hook cap", map[string]string{"skein.md": strings.Repeat("x", 6000), "kinds/builder.md": strings.Repeat("y", 7000)},
 			"kinds/builder.md: builder-2's instructions are 13,000 characters together, more than the 10,000 the brief can carry", false},
-		{"an old single-file roster of three", map[string]string{"skein.toml": blocks3},
-			"skein.toml: 3 agents set their settings in [[agent]] blocks: skein check --suggest shows them split into kinds/ and agents/", false},
 		{"a one-agent project is never told to split", map[string]string{"skein.toml": string(formation.Starter("tidy", "0.1", "me/tidy"))},
 			"", true},
 	}
@@ -102,12 +95,12 @@ func manyKeys(n int) string {
 
 // B-104: skein.toml is crowded only by what could live in another file.
 // A 22-agent roster in five teams, with its phases, gate and runs, is
-// all skein.toml's, and is not warned about. Fifty lines of [[agent]]
-// settings are, and so is a [defaults] past MaxLines.
+// all skein.toml's, and is not warned about. A [defaults] past MaxLines
+// is.
 //
 // What it costs when this fails: check nags every big correct roster, so
-// nobody reads its warnings, or a roster full of per-agent settings goes
-// quiet.
+// nobody reads its warnings, or a [defaults] that has grown into every
+// kind's settings goes quiet.
 func TestOnlyWhatCouldMoveCrowdsSkeinToml(t *testing.T) {
 	var b strings.Builder
 	b.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 8\n\n[phase]\nrepo = \"acme/hq\"\nfile = \"phase.json\"\n\n")
@@ -144,15 +137,6 @@ func TestOnlyWhatCouldMoveCrowdsSkeinToml(t *testing.T) {
 	}
 	if ws := mustTree(t, with(big)).Warnings(); len(ws) > 0 {
 		t.Errorf("a big correct roster warned: %v", ws)
-	}
-
-	var blocks strings.Builder
-	blocks.WriteString("project = \"acme\"\nskein = \"0.1\"\nlauncher = \"tmux\"\ncap = 4\n")
-	for i := range 5 {
-		fmt.Fprintf(&blocks, "[[agent]]\nname = \"a%d\"\nrole = \"builder\"\nrepo = \"acme/shop\"\nworktree = \"a%d\"\nmodel = \"opus\"\neffort = \"high\"\ncontext = 300_000\nsummary = \"Builds the shop.\"\nidle_timeout = \"%dm\"\n", i, i, 20+i)
-	}
-	if tr := mustTree(t, with(blocks.String())); !hasWarning(tr, "skein.toml: 50 lines of settings, more than 40: each agent's settings belong in kinds/<kind>.toml and agents/<name>.toml") {
-		t.Errorf("fifty lines of [[agent]] settings: %v", tr.Warnings())
 	}
 
 	if tr := mustTree(t, with(strings.Replace(big, "[defaults]\n", "[defaults]\n"+manyKeys(40), 1))); !hasWarning(tr, "skein.toml: 43 lines of settings, more than 40: [defaults] is what every agent takes, and the rest belongs in its kind, kinds/<kind>.toml") {

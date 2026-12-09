@@ -12,7 +12,6 @@ internal/adapters/launcher/fake
 internal/adapters/launcher/superset
 internal/adapters/machine
 internal/adapters/notice/fake
-internal/adapters/proc
 internal/adapters/runtime/claude
 internal/adapters/runtime/claude/transcript
 internal/app/doctor
@@ -31,6 +30,7 @@ internal/facts/inbox
 internal/facts/ledger
 internal/facts/spool
 internal/hook
+internal/jobs
 internal/kernel/spec
 internal/kernel/spec/factfake
 internal/kernel/spec/hookrunner

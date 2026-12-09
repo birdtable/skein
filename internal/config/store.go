@@ -15,6 +15,7 @@ import (
 	"strings"
 
 	"github.com/birdtable/go-files/write"
+
 	"github.com/birdtable/skein/internal/kernel/paths"
 )
 
@@ -178,9 +179,9 @@ func Diff(old, now Effective) []Change {
 
 func applies(field string) string {
 	switch field {
-	case keyIdle, keyParkAfter, keyIdleNotice:
+	case keyIdle, keyParkAfter, keyIdleNotice, keyContextWarn, keyContextWindow:
 		return NextRound
-	case keyResumeMax, keyAccountResume:
+	case keyResumeMax, keyAccountResume, keyAccountDialog:
 		return NextStart
 	case keySummary, "instructions":
 		return NextCompaction
@@ -250,10 +251,13 @@ func Fields(e Effective) []Field {
 		{keyClaudeAISkills, triText(e.ClaudeAISkills)},
 		{"account", e.Account},
 		{keyAccountResume, boolText(e.AccountResume)},
+		{keyAccountDialog, e.AccountDialog},
 		{"priority", num(e.Priority)},
 		{keyIdle, e.IdleTimeout},
 		{keyParkAfter, e.ParkAfter},
 		{keyIdleNotice, e.IdleNoticeAfter},
+		{keyContextWarn, num(e.WarnShare())},
+		{keyContextWindow, strings.TrimSuffix(e.RiseWindow().String(), "0s")},
 		{keyRemote, fmt.Sprint(e.RemoteControl)},
 		{keyStartPrompt, e.StartPrompt},
 		{keyChrome, triText(e.Chrome)},

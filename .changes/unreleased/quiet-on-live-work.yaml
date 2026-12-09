@@ -1,0 +1,4 @@
+kind: Added
+body: |-
+  - An agent idle at its prompt for `[notify] quiet_after` in machine.toml (default `30m`) while it holds live work is told to its lead: work no remote has in its folder, or an open pull request of the branch it has out. It is told once for each idle spell, and the notice closes when the agent moves. `skein check` refuses a `quiet_after` that is not a time. A folder git can't read is no live work, and a repo whose pull requests can't be read is said.
+time: 2026-12-09T00:10:00Z

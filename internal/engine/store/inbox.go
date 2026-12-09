@@ -37,14 +37,17 @@ func (w *Writer) HoldNote(ctx context.Context, n spec.HeldNote) error {
 			n.Project, n.Machine, n.Agent).Scan(&last); err != nil {
 			return fmt.Errorf("the mark of %s's inbox: %w", n.Agent, err)
 		}
-		_, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
+		res, err := tx.ExecContext(ctx, `INSERT INTO inbox (project, machine, agent, id, from_agent, "text", quiet, ticket, seen, hold, seq, "at", handed_at)
 			VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
 			n.Project, n.Machine, n.Agent, n.ID, n.From, n.Text, n.Quiet, null(n.Ticket), null(n.Seen), null(n.Hold),
 			max(last+1, time.Now().UnixMicro()), n.At.UTC(), nullTime(n.Handed))
 		if err != nil {
 			return fmt.Errorf("hold %s for %s: %w", n.ID, n.Agent, refusedRow(err))
 		}
-		return nil
+		if held, err := res.RowsAffected(); err != nil || held == 0 || n.Decides == "" {
+			return err
+		}
+		return putAnswer(ctx, tx, n)
 	})
 }
 

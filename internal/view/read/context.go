@@ -65,6 +65,25 @@ func ContextNow(homes []string, dir string, b *spec.Binding, session string, oth
 
 // contextNow is ContextNow, and how many bytes of transcript it read.
 func contextNow(homes []string, dir string, b *spec.Binding, session string, others map[string]bool, now time.Time) (*int, int64) {
+	var used *int
+	var read int64
+	bestAt := int64(-1)
+	for _, f := range agentMains(homes, dir, b, session, others) {
+		t, n, err := tailOf(f.path, false)
+		read += n
+		if err != nil || !t.HasContext {
+			continue
+		}
+		if last := earlier(t.Last, now).Unix(); last > bestAt {
+			used, bestAt = new(int(t.Context)), last
+		}
+	}
+	return used, read
+}
+
+// agentMains are the agent's transcripts a context is read from: the one
+// written last in its folders, and session's own, never one of others'.
+func agentMains(homes []string, dir string, b *spec.Binding, session string, others map[string]bool) []tfile {
 	mains, _, _ := transcripts(transcriptDirs(homes, dir, b)) //nolint:errcheck // a folder that will not list holds no reply read
 	mains = slices.DeleteFunc(mains, func(f tfile) bool {
 		id := strings.TrimSuffix(filepath.Base(f.path), ".jsonl")
@@ -76,23 +95,13 @@ func contextNow(homes []string, dir string, b *spec.Binding, session string, oth
 			newest = i
 		}
 	}
-	var used *int
-	var read int64
-	bestAt := int64(-1)
+	var out []tfile
 	for i, f := range mains {
-		if i != newest && (session == "" || filepath.Base(f.path) != session+".jsonl") {
-			continue
-		}
-		t, n, err := tailOf(f.path, false)
-		read += n
-		if err != nil || !t.HasContext {
-			continue
-		}
-		if last := earlier(t.Last, now).Unix(); last > bestAt {
-			used, bestAt = ptr(int(t.Context)), last
+		if i == newest || session != "" && filepath.Base(f.path) == session+".jsonl" {
+			out = append(out, f)
 		}
 	}
-	return used, read
+	return out
 }
 
 // tailOf is the transcript at path read from its end back, and how many

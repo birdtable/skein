@@ -68,6 +68,7 @@ var neutralKeys = []keyClass{
 	{"unread", "-", frame},
 	{"addDirs", "add_dirs", unplaced},
 	{"accountResume", "account_resume", unplaced},
+	{"accountDialog", "account_dialog", unplaced},
 	{"priority", "priority", unplaced},
 	{"idleNoticeAfter", "idle_notice_after", unplaced},
 	{"startPrompt", "start_prompt", unplaced},

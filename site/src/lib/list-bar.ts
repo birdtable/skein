@@ -35,6 +35,9 @@ export function needStrip(n: any[]) {
     return markup`<div class="nstrip" role="list" aria-label="${needsTitle()}"><b class="nlabel">${needsTitle()}</b>${n.map(
         (x?: any) => {
             const b = x.acct && wl.length ? `${x.b} · ${wl.join(' · ')}` : x.b
+            // a project's own need opens nothing: its headline, as no button (V-21, V-22)
+            if (x.own)
+                return markup`<span class="nitem ${x.k}" role="listitem" data-tip="${b}|${x.t}">${b}</span>`
             return markup`<button type="button" class="nitem ${x.k} ${x.acct ? 'wrap' : ''}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`} data-tip="${b}|${x.t}">${b}</button>`
         },
     )}</div>`
