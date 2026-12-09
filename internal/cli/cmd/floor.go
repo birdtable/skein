@@ -34,18 +34,18 @@ func Floor(d paths.Dirs, o FloorOptions) int {
 	}
 	in := startctx.In{Agent: t.Formation.Project + "/" + o.Agent, Skills: hook.Skills(), RuntimeName: e.Runtime, CharsPerToken: t.Formation.CharsPerToken(),
 		Settings: spec.SettingsSpec{PluginsEnabled: e.PluginsEnabled, SkillsEnabled: e.SkillsEnabled, Dir: rosterFolder(d, t.Formation)(o.Agent)}}
-	if in.Brief = hook.Brief(context.Background(), &hook.Project{Tree: t}, o.Agent, hook.Machine(d)); in.Brief == "" { //nolint:forbidigo // the command has no context of its own
-		in.BriefWhy = "skein could not render it from the roster"
+	if bi, ok := hook.Gather(context.Background(), &hook.Project{Tree: t}, o.Agent, hook.Machine(d)); ok { //nolint:forbidigo // the command has no context of its own
+		in.Brief, in.BriefMax = &bi, t.Formation.BriefMaxChars()
 	}
 	if found, _, _, err := machineHomes(d); err == nil {
 		in.Settings.Home, _ = found.HomeOf(e.Account) //nolint:errcheck // a home not told is a part unread, which the reader says
 	}
 	in.Runtime, _ = spec.Wired.RuntimeStartContext(e.Runtime) //nolint:errcheck // nil is a runtime that says nothing, which Read says
-	parts := startctx.Read(in)
+	r := startctx.Read(in)
 	if o.JSON {
-		return printJSON(parts)
+		return printJSON(r)
 	}
-	for _, l := range startctx.Lines(in.Agent, parts, in.CharsPerToken) {
+	for _, l := range startctx.Lines(in.Agent, r, in.CharsPerToken) {
 		con.Log("%s", l)
 	}
 	return 0

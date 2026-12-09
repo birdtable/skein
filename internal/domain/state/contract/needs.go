@@ -29,6 +29,10 @@ const (
 	// NeedNotices is the project's notices to the operator not getting
 	// through: no agent's, and the person fixes the channel.
 	NeedNotices Need = "notices"
+	// NeedStalled is a heavy-job slot held by a run that has used no CPU
+	// time for its job's stall_after: the holder or its lead decides
+	// whether to end it (#396).
+	NeedStalled Need = "stalled"
 )
 
 // PermissionWaits are waitingFor's values that ask for an approval

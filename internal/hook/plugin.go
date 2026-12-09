@@ -104,8 +104,9 @@ description: Stand down when skein asks: write your NOW line, commit, push, then
 skein has asked this session to stand down. Do this, in order, and nothing else:
 
 1. Finish or set aside the step you are on. Start no new work.
-2. Write your NOW line in your team's run log: ` + "`NOW (<your name>): <what you were doing, at a gated sha or a ticket number>`" + `.
-   Cite only facts that cannot move: a sha, a ticket, a decision's id. Never HEAD.
+2. Write your NOW line in your team's run log: ` + "`skein log now \"<what you were doing, at a gated sha or a ticket number>\" --apply`" + `.
+   skein writes it as you, so run no git for it. Cite only facts that cannot move: a sha, a
+   ticket, a decision's id. Never HEAD.
 3. Commit everything in your worktree that should be kept, and push your branch
    (` + "`git push -u origin HEAD`" + `). If your brief has a save ref line, run the push it
    names instead: the repo's push gate lets that ref through, so the push needs nothing added

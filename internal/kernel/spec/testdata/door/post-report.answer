@@ -16,4 +16,13 @@ agents[].output int64
 agents[].cache_read int64
 agents[].cache_write int64
 agents[].unread int64
+agents[].kinds []spec.ReportKind
+agents[].kinds[].kind string
+agents[].kinds[].tool string omitempty
+agents[].kinds[].model string
+agents[].kinds[].effort string
+agents[].kinds[].actions int64
+agents[].kinds[].out_tokens float64
+agents[].kinds[].in_tokens float64
+agents[].kinds[].in_unread int64
 agents[].notes int64

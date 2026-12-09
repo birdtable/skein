@@ -6,14 +6,14 @@ import (
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// ServiceLink is how the edges' table lists the watch's host, the
+// ServiceLink is how the edges' table lists the Engine's host, the
 // machine's service manager, which its wiring in cmd/skein gives
 // WrapService.
 func ServiceLink() Link {
 	return Link{
 		Adapter:   "service",
 		Direction: localExecAndFiles,
-		Protocol:  "process: the machine's service manager, through go-proc/service; the watch's unit file",
+		Protocol:  "process: the machine's service manager, through go-proc/service; the Engine's unit file",
 		R9:        "closed for the watch: an unread state refuses up's and down's watch (R5), and a load or a removal the service manager refuses stops them by name",
 	}
 }

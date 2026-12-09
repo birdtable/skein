@@ -176,6 +176,14 @@ func Forge(t *testing.T, factory func(*testing.T) ForgeCase) {
 			if err == nil {
 				t.Errorf("Run = %v and no error", r)
 			}
+			l, err := c.Forge.RunLog(ctx, c.Repo, "docs/runs/2026-12-09.md", "")
+			if err == nil {
+				t.Errorf("RunLog of an unreachable forge is %+v and no error", l)
+			}
+			commit, err := c.Forge.PutRunLog(ctx, spec.RunLogPut{Repo: c.Repo, Runs: "docs/runs", File: "docs/runs/2026-12-09.md", Text: "x\n", Message: "runs"})
+			if err == nil {
+				t.Errorf("PutRunLog to an unreachable forge made %q and no error", commit)
+			}
 			p, err := c.Forge.Protection(ctx, c.Repo, c.Branch)
 			if err == nil && p.Unread == "" {
 				t.Errorf("Protection = %+v and no error, nothing unread", p)
