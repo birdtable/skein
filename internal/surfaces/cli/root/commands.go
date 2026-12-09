@@ -819,7 +819,8 @@ func jobStopCmd() *cobra.Command {
 job with no name, at once, and says which; another agent's run is refused,
 naming whose it is. From a terminal it lists the runs it would stop, and
 --apply stops them, whoever's they are. A run is found by the slot it holds
-and ended by a terminate to its process group, never by a pid or a pattern.
+and ended by the process tree skein job made for it, never by a pid or a
+pattern.
 A job is not a session: a session id is refused.
 
   skein {job} stop
