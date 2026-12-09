@@ -18,10 +18,15 @@ import (
 // cannot look up.
 var privateID = regexp.MustCompile(`(?:^|[^A-Za-z0-9])(?:[BGA]-[0-9]{1,4}|#[0-9]{2,5})(?:[^A-Za-z0-9]|$)|skein-private`)
 
-// exitNumber is an exit code a help text names ("exit 5", "exits 69"); its
-// optional lead is the ending's word when the text names one ("refused, exit
-// 5", "ends failed (exit 1)").
-var exitNumber = regexp.MustCompile(`(?:(failed|usage|busy|not ready|refused)[\s,(]+)?\bexits?\s+([0-9]+)\b`)
+// exitNumber is an exit code a help text names ("exit 5", "Exits 69"), in
+// any case; its optional lead is the ending's word when the text names one
+// ("refused, exit 5", "ends failed (exit 1)"). Its third group is the rest of
+// the sentence, where a list goes on ("Exits 0 when ..., 1 when ...").
+var exitNumber = regexp.MustCompile(`(?i)(?:(failed|usage|busy|not ready|refused)[\s,(]+)?\bexits?\s+([0-9]+)\b([^.]*)`)
+
+// exitListed is each further code of an exit list: a number after a comma or
+// an "and", with what it is for ("1 for none", "and 69 when ...").
+var exitListed = regexp.MustCompile(`(?i)(?:,|\band)\s+([0-9]+)\s+(?:when|for|if|on|where|while)\b`)
 
 // helpTexts is every text of the tree a person reads, named by where it is.
 func helpTexts(c *cobra.Command) map[string]string {
@@ -52,11 +57,17 @@ func TestHelpNamesOnlyTheCodesSkeinEndsOn(t *testing.T) {
 		for where, text := range helpTexts(c) {
 			for _, m := range exitNumber.FindAllStringSubmatch(text, -1) {
 				n, _ := strconv.Atoi(m[2])
+				word := strings.ToLower(m[1])
 				switch {
 				case !held[n]:
 					t.Errorf("%s names exit %d, which no ending has", where, n)
-				case m[1] != "" && ending.Code(strings.ToLower(m[1])) != n:
-					t.Errorf("%s says %s is exit %d, and it is %d", where, m[1], n, ending.Code(m[1]))
+				case word != "" && ending.Code(word) != n:
+					t.Errorf("%s says %s is exit %d, and it is %d", where, word, n, ending.Code(word))
+				}
+				for _, l := range exitListed.FindAllStringSubmatch(m[3], -1) {
+					if n, _ := strconv.Atoi(l[1]); !held[n] {
+						t.Errorf("%s names exit %d in its list, which no ending has", where, n)
+					}
 				}
 			}
 		}

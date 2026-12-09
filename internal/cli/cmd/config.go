@@ -211,8 +211,8 @@ type DiffReport struct {
 
 // ConfigDiff compares an agent's effective config with the one it was last
 // started with, by the hash the start recorded. It exits 0 when they are
-// the same, 2 when they differ, and 69 when no start
-// recorded one: unread, never "the same" (R5).
+// the same, and ends failed when they differ or when no start recorded
+// one: unread, never "the same" (R5).
 func ConfigDiff(d paths.Dirs, o ConfigOptions) int {
 	t, code := loadTree(d, o.File)
 	if t == nil {
