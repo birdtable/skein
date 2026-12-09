@@ -10,15 +10,18 @@ import (
 	"testing"
 )
 
-// Every file of the schema module imports the standard library only, or
-// the module's own packages (schema/ddl reads schema/record, schema/gen
-// reads schema itself): a reader who
-// takes the schema takes nothing else with it.
+// Every file of the schema module imports the standard library only, the
+// module's own packages (schema/ddl reads schema/record, schema/gen reads
+// schema itself), or go-sql, which renders the DDL: a reader who takes the
+// schema takes nothing else with it.
 //
 // What it costs when this fails: the one public schema pulls skein's
 // packages, or a library's, into every program that reads it.
 func TestNoImports(t *testing.T) {
 	const module = "github.com/birdtable/skein/schema"
+	// go-sql renders the record's DDL (schema/ddl), and is the one module
+	// outside the standard library the schema may import.
+	const goSQL = "github.com/birdtable/go-sql"
 	read := 0
 	err := filepath.WalkDir("..", func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || !strings.HasSuffix(path, ".go") || strings.HasSuffix(path, "_test.go") {
@@ -31,8 +34,9 @@ func TestNoImports(t *testing.T) {
 		read++
 		for _, im := range f.Imports {
 			p, _ := strconv.Unquote(im.Path.Value) //nolint:errcheck // the parser read it as a string
-			if first, _, _ := strings.Cut(p, "/"); strings.Contains(first, ".") && p != module && !strings.HasPrefix(p, module+"/") {
-				t.Errorf("%s imports %s, outside the standard library", path, p)
+			if first, _, _ := strings.Cut(p, "/"); strings.Contains(first, ".") && p != module && !strings.HasPrefix(p, module+"/") &&
+				p != goSQL && !strings.HasPrefix(p, goSQL+"/") {
+				t.Errorf("%s imports %s, outside the standard library and go-sql", path, p)
 			}
 		}
 		return nil

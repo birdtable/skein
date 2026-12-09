@@ -1,7 +1,7 @@
 package git
 
 // Every git this package runs goes through a gitrun.Git (#3541): git at the
-// path LookPath found, none of this process's GIT_ variables, no system
+// path gitrun.Find found, none of this process's GIT_ variables, no system
 // configuration, the account's home for its global configuration and its
 // login, and every hook off. A write that needs no login reads none of the
 // account's configuration (NoAccount). A Writer's Runner, set by a test, sees the
@@ -13,7 +13,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"strings"
 
@@ -21,13 +20,12 @@ import (
 )
 
 // git is the gitrun.Git a write runs through: the git on PATH and the
-// account's home (HOME) for its global configuration and its login.
+// account's home (HOME) for its global configuration and its login. The git
+// is gitrun.Find's: the one on PATH, or else one in the system's known
+// places, as a login unit's minimal PATH misses Homebrew's.
 func git() (*gitrun.Git, error) {
-	p, err := exec.LookPath(program)
+	p, err := gitrun.Find()
 	if err != nil {
-		return nil, err
-	}
-	if p, err = filepath.Abs(p); err != nil {
 		return nil, err
 	}
 	home, _ := os.UserHomeDir() //nolint:errcheck,forbidigo // the account's home, read here alone since gitrun hands git none of this process's environment; none reads no global configuration

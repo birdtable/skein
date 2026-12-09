@@ -123,6 +123,9 @@ type Formation struct {
 	Talk *Talk `toml:"talk"`
 	// Report is the morning report's [report] table.
 	Report *Report `toml:"report"`
+	// Sweep is [sweep]: the worker's round when nothing changes, and the
+	// restart of an on-demand agent that went down with live work.
+	Sweep *Sweep `toml:"sweep"`
 	// Notify is [notify]: who is told what, by which channel and when.
 	Notify *Notify `toml:"notify"`
 	// Lanes are [lanes]: the groups of agents that may message each other
@@ -752,6 +755,7 @@ func (f *Formation) checkTop() []error {
 			bad(f.line("report.wake_within"), "[report] wake_within %q is not a time like 1m or 90s, at most %s", f.Report.WakeWithin, MaxWakeWithin)
 		}
 	}
+	f.checkSweep(bad)
 	if f.Cap < 1 {
 		bad(f.line("cap"), "cap is %d, and at least 1 agent has to fit", f.Cap)
 	}
