@@ -213,6 +213,8 @@ func TestAJobsExceptKeyReadsAndChecks(t *testing.T) {
 	}
 	for body, want := range map[string]string{
 		"[jobs.t]\nslots = 1\nexcept = [\"Bash(x*)\"]\n": "jobs.t: except leaves out of commands, and the job has none",
+		"[jobs.t]\nslots = 1\nstall_after = \"soon\"\n":  "jobs.t.stall_after \"soon\" is not a time like 30m",
+		"[jobs.t]\nslots = 1\nstall_after = \"-5m\"\n":   "jobs.t.stall_after \"-5m\" is not a time like 30m",
 	} {
 		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
@@ -385,7 +387,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"Profile", "Git.FetchTimeoutDur", "Git.Timeout", "MaxStatusTimeout", "Memory.Limits", "Memory.DeriveRule", "Memory.checkRule",
 		"Disk", "DefaultDiskFloor", "Config.DiskLimits", "Disk.check", "DefaultScratchDays", "Config.ScratchAfter",
 		"Guards.AccountGuard", "Notify.check", "Notify.HeldDuration", "Notify.Durations",
-		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Pressures",
+		"Floor", "Config.WritesFloor", "Config.NotifyURL", "Config.check", "Config.checkJobs", "bashRule", "Config.JobSlots", "Pool", "Config.pool", "Job.Queue", "Job.Stall", "DefaultStallAfter", "Pressures",
 		"PressureNormal", "size", "ConfigPath", "ReadConfig", "ParseConfig", "keyPaths", "keyPaths.keyAt", "readKeyPaths", "ParseSize",
 		"MaxConfig", "ErrNoConfig", "errNoConfigDir", "AwakeOff", "AwakeWorking", "Config.Awake", "Config.checkAwake",
 		"Forge", "DefaultForgeShare", "DefaultForgeCache", "Config.ForgeShare", "Config.ForgeCache", "Forge.check",

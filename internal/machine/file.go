@@ -348,10 +348,26 @@ type Job struct {
 	// leaves out: a command one matches takes no slot of this job, though a
 	// command pattern does. Unset, nothing is left out.
 	Except []string `toml:"except"`
+	// StallAfter is how long a holder's run may use no CPU time before skein
+	// job, the watch and the holder's lead read it as stalled. Unset is
+	// DefaultStallAfter.
+	StallAfter string `toml:"stall_after"`
 	// Pool is the [pools.<name>] that holds this job's slots, "" for a job
 	// with slots of its own (#3419). ParseConfig sets it, and Slots to the
 	// pool's; machine.toml leaves slots unset on a pooled job.
 	Pool string `toml:"-"`
+}
+
+// DefaultStallAfter is a job's stall_after when machine.toml leaves it unset.
+const DefaultStallAfter = 30 * time.Minute
+
+// Stall is the job's stall_after, DefaultStallAfter when unset or not a time
+// (checkJobs says which).
+func (j Job) Stall() time.Duration {
+	if d, err := time.ParseDuration(j.StallAfter); err == nil && d > 0 {
+		return d
+	}
+	return DefaultStallAfter
 }
 
 // Queue is the name of the slots and the queue the job named name waits
@@ -784,6 +800,11 @@ func (c Config) checkJobs() []error {
 		}
 		if len(j.Except) > 0 && len(j.Commands) == 0 {
 			errs = append(errs, fmt.Errorf("jobs.%s: except leaves out of commands, and the job has none", name))
+		}
+		if v := j.StallAfter; v != "" {
+			if d, err := time.ParseDuration(v); err != nil || d <= 0 {
+				errs = append(errs, fmt.Errorf("jobs.%s.stall_after %q is not a time like 30m", name, v))
+			}
 		}
 		for key, rules := range map[string][]string{"commands": j.Commands, "except": j.Except} {
 			for _, r := range rules {
