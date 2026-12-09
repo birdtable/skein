@@ -48,8 +48,9 @@ var launchd = func() spec.Service { return Service }
 const crashFile = "watch.crash.log"
 
 // loadWatch is up --apply --watch from a person or an agent (watchReady
-// refuses it first): the fleet handed to the Engine, and the Engine's one
-// unit installed. A unit that changed replaces the one the host holds; the
+// refuses it first): the Engine's one unit installed and running, and only
+// then the fleet handed to it, so a host that can't run the unit, as
+// systemd with no user session, is refused with nothing handed over. A unit that changed replaces the one the host holds; the
 // label taken from another file, as a plist made by hand, is removed
 // first; an unchanged one is left, and run again when the binary is newer
 // than the watch it runs or it does not run.
@@ -65,11 +66,11 @@ func loadWatch(ctx context.Context, fl *crew, this bool) int {
 	if err != nil {
 		return ending.As(ending.Failed, ui.Die("could not hand %s to the Engine: %v", project, err))
 	}
-	env := launchdEnv(fl.Dirs)
-	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: env}); code != 0 {
+	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
 		return code
 	}
-	if code := ensureEngine(ctx, fl.Dirs, project); code != 0 {
+	env := launchdEnv(fl.Dirs)
+	if code := handOver(ctx, list, spec.Fleet{Name: project, File: rosterPath(fl.Roster), Env: env}); code != 0 {
 		return code
 	}
 	log, _ := projectFile(fl.Dirs, project, "watch.log") //nolint:errcheck // no log file is the watch's default, as on main (#3455: the line only takes the run's Dirs)

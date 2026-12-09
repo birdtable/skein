@@ -280,7 +280,7 @@ func TestEachSymbolIsInItsHalf(t *testing.T) {
 		"select.go": {"FromCswap", "FromMachine", "FromDefault", "Home", "Extra",
 			"Discover", "ErrNoHome", "Auto", "Choose",
 			"Match", "DirOf", "resolve", "Found", "OnMachine", "Pathless", "Place",
-			"Found.Place", "Found.Account", "Place.String", "Place.AccountOr"},
+			"Found.Place", "Found.Account", "Found.HomeOf", "Place.String", "Place.AccountOr"},
 	} {
 		for _, n := range names {
 			want[n] = f
