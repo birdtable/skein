@@ -50,6 +50,12 @@ func File(path, level string) (spec.Doc, error) {
 	if err != nil {
 		return doc, err
 	}
+	return parse(doc, src)
+}
+
+// parse is doc with src, the bytes of the file doc names, read into its Root.
+func parse(doc spec.Doc, src []byte) (spec.Doc, error) {
+	path := doc.Path
 	tree, err := decode(path, src)
 	if err != nil {
 		return doc, err
