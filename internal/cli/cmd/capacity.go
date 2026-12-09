@@ -17,12 +17,13 @@ import (
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/registry"
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
+	"github.com/birdtable/skein/internal/view"
 	"github.com/birdtable/skein/internal/view/read"
 )
 
 // capacityConfig is what the plan reads the machine with: the view's own,
 // and the tests' made-up machine.
-var capacityConfig = read.Default
+var capacityConfig = view.ReaderConfig //nolint:gochecknoglobals // the seam the tests swap for their made-up machine
 
 // CapacityPlan prints the plan for one machine.toml profile over the
 // project's roster. Done with a cap, failed when a role's cost could not be

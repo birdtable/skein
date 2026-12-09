@@ -135,8 +135,8 @@ func TestTheRuleForAStartOnAnotherAccount(t *testing.T) {
 // The account rule inside one home: where the switcher moved the home's
 // login, so the account a start runs on is not the one that wrote the
 // session, the start is fresh with its brief by default (account_dialog's
-// one default, config.DefaultAccountDialog), and resumes into Claude's
-// dialog only with account_dialog = report. An unread side is no change:
+// one default, config.DefaultAccountDialog), resumes past Claude's dialog
+// with account_dialog = resume, and into it only with account_dialog = report. An unread side is no change:
 // it resumes, and on a home the switcher rewrites says which side was unread.
 //
 // What it costs when this fails: a start resumes into "This session belongs
@@ -158,6 +158,8 @@ func TestTheRuleForAStartWhoseAccountTheSwitcherChanged(t *testing.T) {
 			"fresh: its session ran on account work and this start runs on play, where the runtime would ask whether to resume another account's session"},
 		{"switched, fresh set", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogFresh, Start,
 			"fresh: its session ran on account work and this start runs on play"},
+		{"switched, resume", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogResume, Resume,
+			"resume: its session ran on account work and this start runs on play, past the runtime's dialog on another account's session, which its own switch keeps shut (account_dialog = resume)"},
 		{"switched, report", base, spec.Account{Home: "main", Label: "play", Switched: true}, config.AccountDialogReport, Resume,
 			"resume: its session ran on account work and this start runs on play, so the runtime asks whether to resume another account's session, and its lead is told (account_dialog = report)"},
 		{"a binding with no home read", with(base, func(o *Observed) { o.Home = "" }), spec.Account{Home: "main", Label: "play", Switched: true}, "", Start,

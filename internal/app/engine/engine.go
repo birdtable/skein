@@ -122,12 +122,12 @@ type Found struct {
 }
 
 // Find is what list holds for project: nothing where there is no list.
-func Find(list spec.FleetList, project string) (Found, error) {
+func Find(ctx context.Context, list spec.FleetList, project string) (Found, error) {
 	var f Found
 	if list == nil {
 		return f, nil
 	}
-	listed, err := list.Read()
+	listed, err := list.Read(ctx)
 	if err != nil {
 		return f, err
 	}

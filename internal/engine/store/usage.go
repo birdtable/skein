@@ -76,8 +76,9 @@ func kindTokens(ctx context.Context, db rowsDB, q spec.UsageAsk, out *spec.Fleet
 	if err != nil {
 		return err
 	}
-	rows, err := db.QueryContext(ctx, src+` SELECT agent, kind, tool, actions, out_tokens, in_tokens, in_unread
-		FROM kind_tokens_v WHERE project = ? AND agent IS NOT NULL ORDER BY agent, kind, coalesce(tool, '')`,
+	rows, err := db.QueryContext(ctx, src+` SELECT agent, kind, tool, sum(actions), sum(out_tokens), sum(in_tokens), sum(in_unread)
+		FROM kind_tokens_v WHERE project = ? AND agent IS NOT NULL
+		GROUP BY agent, kind, tool ORDER BY agent, kind, coalesce(tool, '')`,
 		q.Week.UTC(), q.To.UTC(), q.Project)
 	if err != nil {
 		return err

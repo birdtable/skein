@@ -72,11 +72,15 @@ type Thresholds struct {
 	// lead is told instead (machine.toml's [notify]).
 	RetryGap time.Duration
 	Retries  int
+	// ResumeAfter is how long past the reset of the limit that ended a
+	// turn before skein continues it (machine.toml's limit_resume_after).
+	ResumeAfter time.Duration
 }
 
-// Defaults are 15 and 10 minutes, 5 for a held note, and a failed turn
-// continued after 2 minutes, 3 times in a row.
-var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute, RetryGap: 2 * time.Minute, Retries: 3} //nolint:gochecknoglobals // a value read, never written: the thresholds machine.toml leaves unset
+// Defaults are 15 and 10 minutes, 5 for a held note, a failed turn
+// continued after 2 minutes, 3 times in a row, and a limited one 5 minutes
+// past its reset.
+var Defaults = Thresholds{StallAfter: 15 * time.Minute, WaitAfter: 10 * time.Minute, HeldAfter: 5 * time.Minute, RetryGap: 2 * time.Minute, Retries: 3, ResumeAfter: 5 * time.Minute} //nolint:gochecknoglobals // a value read, never written: the thresholds machine.toml leaves unset
 
 // An Agent is one roster agent as status reads it now.
 type Agent struct {
@@ -115,6 +119,9 @@ type Agent struct {
 	// IdleSince is when an idle session went idle, from its record: zero
 	// where it is not idle or that was not read.
 	IdleSince time.Time
+	// LimitUntil is a limited agent's reset as its account's windows say it
+	// now: zero where it is unread, and once the window has reset.
+	LimitUntil time.Time
 }
 
 // A Finding is one agent needing someone, from Since.
@@ -135,6 +142,8 @@ type Finding struct {
 	// Run is the CI run a CI run's finding is about, owner/name/<id>: one
 	// episode a run, whenever two end.
 	Run string `json:"run,omitempty"`
+	// Until is the reset a limit's record keeps: one record a reset read.
+	Until time.Time `json:"until,omitzero"`
 	// Item and ItemBudget are the work item an item budget's finding is
 	// about and the budget it came to warn_at of: one episode an item and
 	// budget, told once.
@@ -157,6 +166,9 @@ func (f Finding) Key() string {
 	key := f.Agent + "|" + f.Kind + "|" + at.UTC().Format(time.RFC3339)
 	if f.Run != "" {
 		key += "|" + f.Run
+	}
+	if !f.Until.IsZero() {
+		key += "|" + f.Until.UTC().Format(time.RFC3339)
 	}
 	if f.Item != "" {
 		key += "|" + f.Item + "|" + strconv.FormatInt(f.ItemBudget, 10)
@@ -304,7 +316,9 @@ func assessState(a Agent, events []spec.SpoolEvent, now time.Time, th Thresholds
 			Detail: "alive, and no hook event recorded: the session may sit at a trust dialog or run without skein's plugin"}}
 	}
 	if Limited(a) {
-		return nil // at the account's limit until its reset, which its note says
+		// at the account's limit until its reset: a record of the reset,
+		// and its continue once the reset has passed
+		return limitFindings(a, mine, now, th)
 	}
 	if f, ok := stalled(a, mine, now, th); ok && !waitingIdle(a) {
 		f.Lead = lead

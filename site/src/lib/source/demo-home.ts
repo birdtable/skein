@@ -65,6 +65,7 @@ export function homeShapes(x: Ctx) {
                     w.PROJ === 'northwind'
                         ? w.projectRes().cpuSeries
                         : Array(24).fill(ps.reduce((s: number, p: WA) => s + p.cpu, 0)),
+                unreadSlots: [],
                 source: 'machine',
             },
             switchPct: 90,

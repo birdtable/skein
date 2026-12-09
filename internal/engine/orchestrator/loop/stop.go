@@ -41,7 +41,7 @@ type Stand interface {
 type Requests interface {
 	// Ask writes a stand-down of agent's session, and Asked reads the one
 	// written. Refuse marks it refused, and Clear takes it away.
-	Ask(agent, session string) (Request, error)
+	Ask(agent, session, by string) (Request, error)
 	Asked(agent string) (Request, error)
 	Delivered(agent string, r Request) bool
 	Refuse(agent string, r Request)
@@ -287,11 +287,11 @@ func (c *Crew) Sleep(ctx context.Context, a plan.Agent, act plan.Action, o plan.
 		if session == "" {
 			return "", fmt.Errorf("no session id is known for %s, so nothing can be asked of it", a.Name)
 		}
-		r, err := c.Stand.Ask(a.Name, session)
+		r, err := c.Stand.Ask(a.Name, session, plan.BySkein)
 		if err != nil {
 			return "", fmt.Errorf("writing the stand-down request: %w", err)
 		}
-		if err := plan.HoldAsleep(path, a.Name, c.By, c.Now()); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
+		if err := plan.HoldAsleep(path, a.Name, c.Now()); err != nil { //nolint:contextcheck // the holds file takes its own lock, bounded by plan.holdsWithin
 			return "", fmt.Errorf("holding it asleep: %w", err)
 		}
 		c.Stand.Log(a.Name, Requested, "asked by "+r.By+": "+act.Reason, nil)

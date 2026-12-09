@@ -54,6 +54,10 @@ type Crew struct {
 	// Taken is, by agent, how far into its inbox the notes its start
 	// carries go, taken once the launch succeeds.
 	Taken map[string]int
+	// DiskWaits is, by agent, when each start a worker's rounds queued on
+	// the disk floor began to wait there, kept across its rounds, so one wait
+	// asks the Engine's prune for one run (#4697).
+	DiskWaits map[string]time.Time
 	// PastLimit and Account are the command's --past-limit and --account:
 	// the read marks each roster agent with them, so every plan the
 	// command makes asks again.
@@ -79,7 +83,8 @@ type Crew struct {
 	// whether it is a dry run, which writes nothing.
 	Say Say
 	Dry func() bool
-	// By is who runs the command, as the ledger names them.
+	// By is who runs the command, as the ledger names them: plan.BySkein
+	// for the rounds of the Engine's worker, which no person runs.
 	By string
 	// TicketState is a ticket's state as one comparable word.
 	TicketState func(context.Context, string) (string, error)

@@ -5,7 +5,7 @@ import { A, LANES, MSG, RAWHOME, RAWSNAP, RUNNING, ST, byId, tokWin } from './wo
 import { H, atT, fleetRR, fmt, turnsNow, visible } from './common'
 import { V } from './state'
 import { ready, unserved } from './regions'
-import { ownNeeds, type OwnNeed } from './own-needs'
+import { ownNeeds, stalledNeeds, type OwnNeed } from './own-needs'
 import { joinM, markup, ur } from './html'
 import { icon } from './marks'
 import { doingLine, laneTitle, ticketOf, turnsWord } from './names'
@@ -28,6 +28,10 @@ export function needs() {
             t: a.ask || ST.waiting.says,
         }),
     )
+    for (const n of stalledNeeds(RAWSNAP)) {
+        const a = A.find((x?: any) => x.n === n.agent)
+        if (a) out.push({ k: 'attn', id: a.id, s: 'attn', b: n.b, t: n.t })
+    }
     out.push(...ownNeeds(RAWSNAP))
     const past = allPast()
     if (past && !V.past)
@@ -40,11 +44,14 @@ export function needs() {
         })
     return out
 }
+// a stalled slot's holder isn't waiting, so its row takes the need's attn dot, the home's pdot,
+// and not an agent's state (#396)
+const ATTN = markup`<svg viewBox="-24 -24 48 48" aria-hidden="true"><circle r="8" fill="var(--attn)"/></svg>`
 // the block is drawn only when something waits; the header's pill says "nothing" once
 export const needsHTML = () => {
     const n = needs()
     return n.length
-        ? markup`<ul class="items">${n.map((x?: any) => (x.own ? ownRow(x) : markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`}>${icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span><span class="chev">›</span></button></li>`))}</ul>`
+        ? markup`<ul class="items">${n.map((x?: any) => (x.own ? ownRow(x) : markup`<li><button type="button" class="item ${x.k}" ${x.acct ? markup`data-accts="1"` : markup`data-sel="${x.id}"`}>${x.s === 'attn' ? ATTN : icon(x.s)}<span class="it"><b>${x.b}</b><span>${x.t}</span></span><span class="chev">›</span></button></li>`))}</ul>`
         : ''
 }
 // a project's own need opens nothing, so it is a row and not a button (V-1, V-22); an unread one

@@ -295,6 +295,11 @@ type StartSpec struct {
 	// WakeMark is the inbox line Wake's notes run to, 0 for none: the
 	// session's hook delivers at its bind only the notes past it.
 	WakeMark int
+	// PastAccountDialog is a resume past the runtime's dialog on a session
+	// another account wrote, through the runtime's own switch that keeps it
+	// shut (account_dialog = resume): no dialog stands between the session
+	// and its brief.
+	PastAccountDialog bool
 }
 
 // SessionRef is one session of a runtime, as its records and the agent's

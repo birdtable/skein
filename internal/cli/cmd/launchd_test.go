@@ -10,7 +10,6 @@ import (
 	"testing"
 
 	"github.com/birdtable/skein/internal/app/engine"
-	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -101,7 +100,7 @@ func plistHas(t *testing.T, path string, want ...string) {
 // handed is the fleets the Engine's list holds in the test's state folder.
 func handed(t *testing.T) []spec.Fleet {
 	t.Helper()
-	got, err := worker.Read(worker.ListFile(envDirs(t).State))
+	got, err := memoryList(envDirs(t).State).Read(t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -216,7 +215,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 
 	// down with another fleet handed over: acme is taken off, and the
 	// Engine stays for the other.
-	if _, err := worker.Hand(t.Context(), worker.ListFile(st), spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}); err != nil {
+	if _, err := memoryList(st).Hand(t.Context(), spec.Fleet{Name: "tidy", File: "/srv/tidy/skein.toml"}); err != nil {
 		t.Fatal(err)
 	}
 	dryRun(t, true)
@@ -237,7 +236,7 @@ func TestUpWatchLoadsItsLaunchdAgent(t *testing.T) {
 
 	// down of the last fleet: the Engine and its plist stay.
 	up("hand acme to the Engine")
-	if _, err := worker.Take(t.Context(), worker.ListFile(st), "tidy"); err != nil {
+	if _, err := memoryList(st).Take(t.Context(), "tidy"); err != nil {
 		t.Fatal(err)
 	}
 	if out, code := capture(t, func() int { return Down(envDirs(t), DownOptions{File: p.file}) }); code != 0 || !exists(plist) ||
@@ -279,7 +278,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	}
 	plist, _ := launchd().UnitFile("dev.skein.engine")
 	program := engine.Beside(bin)
-	if _, err := worker.At(st).Hand(t.Context(), spec.Fleet{Name: "acme", File: p.file}); err != nil {
+	if _, err := memoryList(st).Hand(t.Context(), spec.Fleet{Name: "acme", File: p.file}); err != nil {
 		t.Fatal(err)
 	}
 	unmoved := "dev.skein.engine runs " + resolved(bin) + ", the installed skein, as engine run did, which skein no longer has"
@@ -306,7 +305,7 @@ func TestSetupMovesTheEnginesUnitToItsProgram(t *testing.T) { //nolint:parallelt
 	if w := strings.Join(watchWarnings(t.Context(), envDirs(t), p.file), "\n"); strings.Contains(w, "as engine run did") {
 		t.Errorf("doctor still names the moved unit:\n%s", w)
 	}
-	if _, err := worker.At(st).Take(t.Context(), "acme"); err != nil {
+	if _, err := memoryList(st).Take(t.Context(), "acme"); err != nil {
 		t.Fatal(err)
 	}
 	calls := len(launchctlCalls(t))

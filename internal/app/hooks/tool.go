@@ -19,12 +19,13 @@ import (
 // ToolBash is the runtime's shell tool, which the gate and the job slot read.
 const ToolBash = "Bash"
 
-// The data keys and words of a job deny's line, as the edge's guards write
-// theirs.
+// The data keys and words of the guards' lines: a job deny's, as the edge's
+// guards write theirs, and what a guard could not read.
 const (
 	keyGuard    = "guard"
 	keyDecision = "decision"
 	keyReason   = "reason"
+	keyWhat     = "what"
 	guardJob    = "job"
 	decideDeny  = "deny"
 )

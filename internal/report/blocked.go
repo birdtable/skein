@@ -92,6 +92,3 @@ func blockedSection(b *strings.Builder, l []Blocked) {
 		p("%s\n", line)
 	}
 }
-
-// orUnread is s, or "unread" for none.
-func orUnread(s string) string { return cmp.Or(s, "unread") }

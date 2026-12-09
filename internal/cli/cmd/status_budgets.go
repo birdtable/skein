@@ -23,7 +23,7 @@ type statusBudgets struct {
 // fleet on the Engine's list. What it could not read is said in r.Unread:
 // unread, never a fleet under every budget.
 func markBudgets(ctx context.Context, d paths.Dirs, file string, r *StatusReport) {
-	if handed, err := statusread.OnList(Engine.List, d.State, r.Project); err != nil || !handed {
+	if handed, err := statusread.OnList(ctx, Engine.List, d.State, r.Project); err != nil || !handed {
 		return // a fleet not on the Engine's list reads nothing; the list's error is markEngine's to say
 	}
 	u, err := usage.Of(ctx, file, d, EngineUsage, fleetNow())
@@ -43,7 +43,7 @@ func printWarnings(r StatusReport) {
 	printEach(con.Note, "not read: ", r.Unread)
 	printEach(con.Attn, "not synced: ", r.Sync)
 	printEach(con.Attn, "hooks: ", r.Unarmed)
-	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
+	printEach(con.Attn, "", slices.DeleteFunc([]string{r.Roster, r.Channel, r.Notices, statusread.RuntimeDrift(context.Background())}, func(s string) bool { return s == "" })) //nolint:forbidigo // as ReadStatus: the command has no context of its own
 	printEach(con.Attn, "budget: ", r.Budgets)
 }
 

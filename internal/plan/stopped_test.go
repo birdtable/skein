@@ -79,7 +79,7 @@ func TestAPersonsStopOutranksAParkAndAStandDown(t *testing.T) {
 	if err := HoldParked(path, "hub", "operator", "", t0); err != nil {
 		t.Fatal(err)
 	}
-	if err := HoldAsleep(path, "builder-2", "idle_timeout", t0); err != nil {
+	if err := HoldAsleep(path, "builder-2", t0); err != nil {
 		t.Fatal(err)
 	}
 	if err := HoldParked(path, "shop-lead", "operator", "", t0); err != nil {

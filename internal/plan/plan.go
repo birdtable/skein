@@ -371,6 +371,10 @@ type Action struct {
 	Then string `json:"then,omitempty"`
 	// Bounded is an agent the restart bound holds: its lead is told once.
 	Bounded bool `json:"bounded,omitempty"`
+	// Dialog is the runtime dialog this start launches into, which skein knows
+	// of before it does (account_dialog = report): Apply tells the agent's lead
+	// as it launches, naming the agent and its kind. "" for none.
+	Dialog string `json:"dialog,omitempty"`
 	// Dispatch is a start for a note held for the agent (a dispatch): the
 	// note is the go, so no parent gate holds it, and its lead is told once
 	// without being woken (#128). The parent gate is a roster's first boot.
@@ -544,6 +548,7 @@ func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time
 			act.Since = &t
 		}
 		act.AccountPin = a.Asked()
+		act.Dialog = dialogAhead(w, a, act)
 		act.Dispatch = act.Dispatch || a.Named && act.Starts()
 		if parent, ok := byName[a.Parent]; ok && !a.Restarting && !act.Dispatch && !atPrompt(w.Observed[parent.Name]) {
 			pos++

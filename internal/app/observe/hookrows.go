@@ -21,7 +21,7 @@ func lastOf(rows []spec.LastHook, key func(spec.LastHook) string) map[string]*co
 		if had := out[key(r)]; had != nil && !r.At.Truncate(time.Millisecond).After(had.At.Truncate(time.Millisecond)) {
 			continue
 		}
-		out[key(r)] = &contract.HookReading{Session: r.Session, Kind: r.Kind, Detail: r.Why, At: r.At, ToolAfter: r.After}
+		out[key(r)] = &contract.HookReading{Session: r.Session, Kind: r.Kind, Detail: r.Why, At: r.At, ToolAfter: r.After, Tool: r.Tool}
 	}
 	return out
 }

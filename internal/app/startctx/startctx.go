@@ -3,7 +3,9 @@
 // skein writes, and what the runtime says of its own (spec.ContextPart). A
 // part's size is an estimate in tokens, its bytes over the roster's
 // [brief] chars_per_token; a part that could not be read says so and is
-// never counted as 0 (R5). It names the roster keys that cut what is on.
+// never counted as 0 (R5). Each part is read twice: before the roster's
+// cuts (no plugins_enabled or skills_enabled, the brief at spec.BriefMax)
+// and after them, as the agent starts. It names the keys that cut what is on.
 package startctx
 
 import (
@@ -13,22 +15,28 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/birdtable/skein/internal/domain/brief"
 	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
-// The parts skein writes, as a person reads them.
+// The parts skein writes, as a person reads them, and the key that cuts the
+// brief.
 const (
 	PartBrief  = "skein's brief"
 	PartSkills = "skein's skills"
+	CutBrief   = "[brief] max_chars"
 )
 
-// In is what a reading takes: the agent, skein's brief ("" where it could
-// not be read, with BriefWhy saying why), skein's skills by name as their
-// SKILL.md, the runtime's reader (nil where the runtime has none) with the
-// settings a start would pass it, and the roster's chars per token.
+// In is what a reading takes: the agent, skein's brief as its input (nil
+// where it could not be gathered, with BriefWhy saying why, or that the
+// roster did not render it where BriefWhy is empty) and the roster's
+// cap on it, skein's skills by name as their SKILL.md, the runtime's reader
+// (nil where the runtime has none) with the settings a start would pass it,
+// and the roster's chars per token.
 type In struct {
 	Agent         string
-	Brief         string
+	Brief         *brief.Input
+	BriefMax      int
 	BriefWhy      string
 	Skills        map[string]string
 	Runtime       spec.StartContextReader
@@ -37,38 +45,76 @@ type In struct {
 	CharsPerToken int
 }
 
-// Read is the agent's start context, skein's parts first.
-func Read(in In) []spec.ContextPart {
-	brief := spec.ContextPart{Name: PartBrief, Bytes: int64(len(in.Brief)), Read: in.Brief != "", Why: in.BriefWhy}
+// A Reading is the start context before the roster's cuts and after them,
+// part by part in the same order.
+type Reading struct {
+	Before []spec.ContextPart `json:"before"`
+	After  []spec.ContextPart `json:"after"`
+}
+
+// Read is the agent's start context before the roster's cuts and after.
+func Read(in In) Reading {
+	whole := in
+	whole.BriefMax = spec.BriefMax
+	whole.Settings.PluginsEnabled, whole.Settings.SkillsEnabled = nil, nil
+	return Reading{Before: parts(whole), After: parts(in)}
+}
+
+// parts is the start context in, skein's parts first.
+func parts(in In) []spec.ContextPart {
+	b := spec.ContextPart{Name: PartBrief, Read: in.Brief != nil, Why: in.BriefWhy, Cut: CutBrief}
+	if in.Brief == nil && b.Why == "" {
+		b.Why = "skein could not render it from the roster"
+	}
+	if in.Brief != nil {
+		limit := in.BriefMax
+		if limit <= 0 {
+			limit = spec.BriefMax
+		}
+		c := brief.Capped(*in.Brief, limit)
+		b.Bytes = int64(len(c.Text))
+		for _, d := range c.Dropped {
+			b.Items = append(b.Items, fmt.Sprintf("%s (%d bytes cut)", d.Part, d.Bytes))
+		}
+	}
 	skills := spec.ContextPart{Name: PartSkills, Read: true}
 	for _, name := range slices.Sorted(maps.Keys(in.Skills)) {
 		n, d := front(in.Skills[name])
 		skills.Bytes += int64(len(n) + len(d))
 		skills.Items = append(skills.Items, name)
 	}
-	out := []spec.ContextPart{brief, skills}
+	out := []spec.ContextPart{b, skills}
 	if in.Runtime == nil {
 		return append(out, spec.ContextPart{Name: in.RuntimeName + "'s own parts", Why: "the runtime " + in.RuntimeName + " says nothing of its start context"})
 	}
 	return append(out, in.Runtime.StartContext(in.Settings)...)
 }
 
-// Lines are the reading as a person reads it: a row a part, its tokens or
-// unread and the key that cuts it, then what is read in all, what each
-// part holds, and what the roster could cut.
-func Lines(agent string, parts []spec.ContextPart, charsPerToken int) []string {
-	if charsPerToken < 1 {
-		charsPerToken = 1
+// tokens is p's size in tokens, or unread.
+func tokens(p spec.ContextPart, cpt int64) string {
+	if !p.Read {
+		return "unread"
 	}
-	out := []string{fmt.Sprintf("%s's start context, by part (a token is about %d bytes: [brief] chars_per_token):", agent, charsPerToken), ""}
-	out = append(out, strings.TrimRight(fmt.Sprintf("  %-26s %8s  %s", "part", "tokens", "cut by"), " "))
-	var total int64
+	return fmt.Sprint((p.Bytes + cpt - 1) / cpt)
+}
+
+// Lines are the reading as a person reads it: a row a part, its tokens
+// before the roster's cuts and after, or unread, and the key that cuts it,
+// then what is read in all, what each part holds, and what the roster could
+// cut still.
+func Lines(agent string, r Reading, charsPerToken int) []string {
+	cpt := int64(max(charsPerToken, 1))
+	out := []string{fmt.Sprintf("%s's start context, by part (a token is about %d bytes: [brief] chars_per_token):", agent, cpt), ""}
+	out = append(out, strings.TrimRight(fmt.Sprintf("  %-26s %8s %8s  %s", "part", "before", "after", "cut by"), " "))
+	var before, after int64
 	unread := 0
-	for _, p := range parts {
-		tokens := "unread"
-		if p.Read {
-			tokens = fmt.Sprint((p.Bytes + int64(charsPerToken) - 1) / int64(charsPerToken))
-			total += p.Bytes
+	for i, p := range r.After {
+		b := spec.ContextPart{Name: p.Name, Why: "not read before the cuts"}
+		if i < len(r.Before) && r.Before[i].Name == p.Name {
+			b = r.Before[i]
+		}
+		if p.Read && b.Read {
+			before, after = before+b.Bytes, after+p.Bytes
 		} else {
 			unread++
 		}
@@ -76,18 +122,18 @@ func Lines(agent string, parts []spec.ContextPart, charsPerToken int) []string {
 		if !p.Read {
 			why = p.Why
 		}
-		out = append(out, strings.TrimRight(fmt.Sprintf("  %-26s %8s  %-16s %s", p.Name, tokens, p.Cut, why), " "))
+		out = append(out, strings.TrimRight(fmt.Sprintf("  %-26s %8s %8s  %-17s %s", p.Name, tokens(b, cpt), tokens(p, cpt), p.Cut, why), " "))
 	}
-	out = append(out, "", fmt.Sprintf("  read: about %d tokens", (total+int64(charsPerToken)-1)/int64(charsPerToken)))
+	out = append(out, "", fmt.Sprintf("  read: about %d tokens before the roster's cuts, %d after", (before+cpt-1)/cpt, (after+cpt-1)/cpt))
 	if unread > 0 {
 		out[len(out)-1] += fmt.Sprintf("; %d parts unread, so the start context is more than that", unread)
 	}
 	var cuts []string
-	for _, p := range parts {
+	for _, p := range r.After {
 		if len(p.Items) > 0 {
 			out = append(out, fmt.Sprintf("  %s: %s", p.Name, strings.Join(p.Items, ", ")))
 		}
-		if on := onItems(p.Items); p.Cut != "" && on > 0 {
+		if on := onItems(p.Items); p.Cut != "" && p.Cut != CutBrief && on > 0 {
 			cuts = append(cuts, fmt.Sprintf("%s (%d of %s on)", p.Cut, on, p.Name))
 		}
 	}

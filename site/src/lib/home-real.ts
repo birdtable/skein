@@ -17,6 +17,7 @@ import { region } from './regions'
 import { got } from './state'
 import { ans } from './load'
 import { copyHTML, wireCopy } from './agent-parts'
+import { slotsUnread } from './slots'
 import type { Home, Layout, ProjectSummary } from './types'
 
 const meter = (v: number, max: number, cls = ''): Html =>
@@ -67,7 +68,7 @@ function strip(h: Home): Html {
     const line = h.switchPct ?? 90
     const over = arr(arr(h.accounts)).filter((a) => (tileBinding(a).pct ?? 0) >= line).length
     return markup`<div class="mstrip" role="group" aria-label="This machine">
-      ${tile('Agents running', running, m.config === 'none' ? 'running' : 'machine cap', run, `${arr(arr(h.projects)).length} project${arr(arr(h.projects)).length === 1 ? '' : 's'}`, 'the registry')}
+      ${tile('Agents running', running, m.config === 'none' ? 'running' : 'machine cap', run, markup`${arr(arr(h.projects)).length} project${arr(arr(h.projects)).length === 1 ? '' : 's'}${slotsUnread(m, h.unread)}`, 'the registry')}
       ${m.cpuPct == null ? '' : tile('CPU load', cpu, `% of ${m.cores} cores`, m.cpuSeries?.length ? spark(m.cpuSeries) : '', '', 'process table · sampled by skein')}
       ${m.usedBytes == null ? '' : tile('Memory', used, `of ${fmtBytes(m.ramBytes)} used`, meter(m.usedBytes, m.ramBytes, m.pressure !== 'normal' ? 'attn' : ''), markup`${free} free · swap ${shown(m.swapBytes, fmtBytes, r('swap'))} · pressure ${m.pressure || ur(r('pressure'))}`, 'the machine')}
       ${acctTile(h, over, line, accts)}

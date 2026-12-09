@@ -40,6 +40,7 @@ var Minutes = map[string]int{
 	"stopped unexpectedly":  5,
 	"waiting for E2E":       1,
 	"config changed":        1,
+	NoticesNeed:             2,
 }
 
 // An Agent is one roster agent as status read it at the report's end.
@@ -89,6 +90,14 @@ type Inputs struct {
 	// rows were not read, when none of it was.
 	Spans    map[string]spec.ReportAgent
 	SpansErr string
+	// Sizes are the machine's databases' sizes over the span's days, the
+	// Engine's database_sizes; SizesErr is why they were not read.
+	Sizes    []spec.DatabaseSize
+	SizesErr string
+	// Runtime is the runtime's version as its adapter reports it;
+	// RuntimeErr is why it could not be read.
+	Runtime    string
+	RuntimeErr string
 	// Questions are those routed up the chain: decided and still open.
 	Questions Questions
 	// Flags are the roster's [report] flags: an agent's restarts or failed
@@ -189,6 +198,7 @@ type Report struct {
 	Failures      []Item         `json:"failures"`
 	Stalls        []Item         `json:"stalls"`
 	StallNotices  []StallNotices `json:"stallNotices"`
+	Told          []Told         `json:"told"`
 	Refusals      []Refusal      `json:"refusals"`
 	Blocked       []Blocked      `json:"blocked"`
 	Restarts      []Restart      `json:"restarts"`
@@ -204,7 +214,7 @@ type Report struct {
 
 // Build is the report over in.
 func Build(in Inputs) Report {
-	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, Decided: []Item{}, Open: []Item{}, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{},
+	r := Report{Schema: Schema, Project: in.Project, Since: in.Since, Until: in.Now, Decided: []Item{}, Open: []Item{}, NeedsYou: []Need{}, Failures: []Item{}, Stalls: []Item{}, StallNotices: []StallNotices{}, Told: []Told{},
 		Refusals: []Refusal{}, Blocked: []Blocked{}, Restarts: []Restart{}, Roles: []Role{}, QueueWaits: []Wait{}, Spans: []Span{}, Unread: []string{},
 		E2E: E2E{Proven: []spec.Verdict{}, Waiting: []spec.Verdict{}, Failed: []spec.Verdict{}}}
 	if in.EventsErr != "" {
@@ -225,6 +235,7 @@ func Build(in Inputs) Report {
 	r.numbers(in)
 	r.roles(in)
 	r.queue(in)
+	r.told(in)
 	r.spans(in)
 	r.needs(in)
 	r.inZone(in.Now.Location())

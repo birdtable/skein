@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/birdtable/go-testkit"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // The Command call, through the built programs: a person's skein engine
@@ -65,7 +67,7 @@ func TestAPersonsParkIsAppliedByTheEnginesWorker(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
 	defer cancel()
 	engine, client := engineUp(ctx, t, installedEngine(t, nil), dir, env)
-	if _, err := client.Own(ctx, "tidy", filepath.Join(dir, "skein.toml")); err != nil {
+	if _, err := client.Own(ctx, spec.Fleet{Name: "tidy", File: filepath.Join(dir, "skein.toml")}); err != nil {
 		t.Fatalf("own tidy: %v\n%s", err, engine.Out())
 	}
 	// the worker asks for its Commands from its start, and its round starts

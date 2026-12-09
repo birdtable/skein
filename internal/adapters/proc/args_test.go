@@ -1,52 +1,119 @@
 package proc
 
 import (
+	"errors"
+	"fmt"
 	"os"
-	"path/filepath"
+	"slices"
 	"testing"
+
+	"strings"
+
+	gp "github.com/birdtable/go-proc/proc"
+
+	"github.com/birdtable/skein/internal/kernel/spec"
 )
 
 // Args keeps the lines of the program named, by its base name, and no other:
-// a shell whose line carries the program's words is not the program.
+// a shell whose line carries the program's words is not the program, and a
+// word with a space stays one, as the process was handed it.
 func TestArgsKeepOnlyTheProgram(t *testing.T) {
 	t.Parallel()
-	out := []byte(`  41 /Users/you/.local/bin/claude --resume 918a89bc-1111-4111-8111-111111111111 --name=hub
-  52 claude --session-id 0f1e2d3c-4b5a-4968-8776-655443322110
-  63 /bin/zsh -c claude --resume 918a89bc-1111-4111-8111-111111111111
-  74 /usr/bin/claudette --name=hub
-`)
-	got, err := parseArgs(out, "claude")
+	lines := []gp.Cmdline{
+		{Pid: 41, Argv: []string{"/opt/acme/bin/claude", "--resume", "/srv/acme/a b/918a89bc.jsonl", "--name=hub"}},
+		{Pid: 52, Argv: []string{"claude", "--session-id", "0f1e2d3c-4b5a-4968-8776-655443322110"}},
+		{Pid: 63, Argv: []string{"/bin/zsh", "-c", "claude --resume 918a89bc-1111-4111-8111-111111111111"}},
+		{Pid: 74, Argv: []string{"/usr/bin/claudette", "--name=hub"}},
+		{Pid: 85, Argv: []string{`C:\acme\bin\Claude.EXE`, "-r", "x"}},
+		{Pid: 96},
+	}
+	got, err := argsOf(lines, nil, "claude")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 2 || got[0].PID != 41 || got[1].PID != 52 || got[0].Argv[1] != "--resume" || got[1].Argv[0] != "claude" {
+	if pids := pidsOf(got); !slices.Equal(pids, []int{41, 52, 85}) || got[0].Argv[2] != "/srv/acme/a b/918a89bc.jsonl" {
 		t.Fatalf("%+v", got)
 	}
-	if _, err := parseArgs(nil, "claude"); err == nil {
+	if _, err := argsOf(nil, nil, "claude"); err == nil {
 		t.Error("an empty listing read as no claude running")
 	}
 }
 
-// On Linux the words are split at NUL, so a word with a space stays one.
-func TestLinuxArgsSplitAtNUL(t *testing.T) {
+// A process go-proc's budget left out of the listing reads unknown, never not
+// running: a listing cut at ErrCmdlinesBudget is an error that says so, and
+// none of the lines read before it are handed on, though the claude past the
+// cut is the one a start would collide with.
+//
+// What it costs when this fails: a machine whose command lines pass 64 MiB
+// starts a second claude into a session a live one holds, and two processes
+// write one transcript (R4).
+func TestALeftOutProcessReadsUnknownNeverNotRunning(t *testing.T) {
 	t.Parallel()
-	root := t.TempDir()
-	write := func(pid, line string) {
-		if err := os.MkdirAll(filepath.Join(root, pid), 0o755); err != nil {
-			t.Fatal(err)
-		}
-		if err := os.WriteFile(filepath.Join(root, pid, "cmdline"), []byte(line), 0o644); err != nil {
-			t.Fatal(err)
+	read := []gp.Cmdline{{Pid: 12, Argv: []string{"claude", "--resume", "a"}}}
+	got, err := argsOf(read, fmt.Errorf("listing: %w", gp.ErrCmdlinesBudget), "claude")
+	if !errors.Is(err, gp.ErrCmdlinesBudget) || got != nil {
+		t.Fatalf("a cut listing: %+v, %v; want no lines and the budget's error", got, err)
+	}
+	if _, err := argsOf(read, errors.ErrUnsupported, "claude"); !errors.Is(err, errors.ErrUnsupported) {
+		t.Errorf("a listing's own error: %v", err)
+	}
+}
+
+// #3461: an npm install of claude runs as node with the package's cli.js in
+// its arguments, by the shim or by hand: that line counts, from cli.js on, so
+// the runtime reads its flags; a plain node does not.
+//
+// What it costs when this fails: a start misses a claude already holding a
+// session, and two processes open one transcript (R4).
+func TestANodeLineCountsOnlyWithClaudesEntry(t *testing.T) {
+	t.Parallel()
+	cli := `C:\acme\npm\node_modules\@anthropic-ai\claude-code\cli.js`
+	got, ok := programLine([]string{`C:\Program Files\nodejs\node.exe`, "--no-warnings", cli, "--resume", "x"}, "claude")
+	if !ok || len(got) != 3 || got[0] != cli || got[1] != "--resume" {
+		t.Errorf("a node line with claude's cli.js: %q %v", got, ok)
+	}
+	for _, argv := range [][]string{
+		{"node.exe", "server.js"},
+		{"node", "/x/node_modules/@anthropic-ai/claude-code-other/cli.js"},
+		{"node.exe"},
+		{"/bin/sh", "/x/node_modules/@anthropic-ai/claude-code/cli.js"},
+	} {
+		if got, ok := programLine(argv, "claude"); ok {
+			t.Errorf("%q counted as claude's: %q", argv, got)
 		}
 	}
-	write("41", "/opt/claude\x00--resume\x00/home/you/a b/918a89bc.jsonl\x00")
-	write("52", "/bin/sh\x00-c\x00claude\x00")
-	write("self", "claude\x00")
-	got, err := linuxArgs(root, "claude")
+	for name, want := range map[string]bool{"claude.exe": true, "Claude.EXE": true, "claude": true, "claude-code.exe": false, "node.exe": false} {
+		if isImage(name, "claude") != want {
+			t.Errorf("isImage(%q, claude) = %v", name, !want)
+		}
+	}
+}
+
+// Args reads this machine's own listing through go-proc: this test binary is
+// found by its own name, with its pid and its arguments, on every system.
+//
+// What it costs when this fails: every start and up is refused for the
+// machine's claude command lines, so no agent starts (launch_check.go).
+func TestArgsFindThisProcess(t *testing.T) {
+	t.Parallel()
+	exe, err := os.Executable()
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(got) != 1 || got[0].PID != 41 || len(got[0].Argv) != 3 || got[0].Argv[2] != "/home/you/a b/918a89bc.jsonl" {
-		t.Fatalf("%+v", got)
+	got, err := Args(t.Context(), strings.TrimSuffix(base(exe), ".exe"))
+	if err != nil {
+		t.Fatal(err)
 	}
+	if i := slices.IndexFunc(got, func(a spec.ProcArgs) bool { return a.PID == os.Getpid() }); i < 0 || len(got[i].Argv) != len(os.Args) {
+		t.Errorf("this process (%d) is not among %+v", os.Getpid(), got)
+	}
+}
+
+// pidsOf are the pids of got, in order.
+func pidsOf(got []spec.ProcArgs) []int {
+	pids := make([]int, 0, len(got))
+	for _, a := range got {
+		pids = append(pids, a.PID)
+	}
+	return pids
 }

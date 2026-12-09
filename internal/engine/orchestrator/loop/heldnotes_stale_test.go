@@ -4,7 +4,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/tickets"
+	"github.com/birdtable/skein/internal/plan"
 )
 
 // A held note is dropped for its ticket only by what changed since it was
@@ -40,5 +42,36 @@ func TestAHeldNoteIsDroppedOnlyForWhatItsTicketDidSinceItWasSent(t *testing.T) {
 		if (why != "") != tc.drop {
 			t.Errorf("%s: stale says %q, want dropped %v", tc.name, why, tc.drop)
 		}
+	}
+}
+
+// droppedBy is a Mail that records who each dropped note's ledger line names.
+type droppedBy struct {
+	Mail
+	by []string
+}
+
+func (m *droppedBy) Drop(string, string, string, string, time.Time) error { return nil }
+
+func (m *droppedBy) Dropped(_, _ string, _ Note, _, by string, _ time.Time) {
+	m.by = append(m.by, by)
+}
+
+// A held note dropped for its rule is dropped by skein, whoever ran the
+// command whose sweep found it: the crew of a person's command says the
+// operator, and the drop's ledger line still names skein.
+//
+// What it costs when this fails: the ledger says the operator took a note out
+// of an agent's inbox unread, at an hour when no person ran anything.
+func TestAHeldNoteDroppedForItsRuleNamesSkein(t *testing.T) {
+	t.Parallel()
+	m := &droppedBy{}
+	c := &Crew{Roster: &formation.Formation{Project: "acme"}, Mail: m, By: formation.Operator,
+		Say: func(string, ...any) {}, Dry: func() bool { return false }, Now: time.Now}
+	if !c.dropHeld("builder-2", Note{ID: "send-1", From: "builder-2"}, "held 13h, past held_note_ttl (12h)") {
+		t.Fatal("the note was not dropped")
+	}
+	if len(m.by) != 1 || m.by[0] != plan.BySkein {
+		t.Errorf("the drop's ledger line names %q, want %q", m.by, plan.BySkein)
 	}
 }

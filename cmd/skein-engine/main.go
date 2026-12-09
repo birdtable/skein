@@ -11,9 +11,9 @@
 // which it owns, serves Skein Web, the page, through the same skein as
 // `skein engine web`, and stops cleanly on Ctrl+C or SIGTERM, every worker
 // ended, the socket removed and every database closed. The fleets it owns
-// are kept in the engine folder's fleets.json, so a new process owns them
-// again. A hook puts its events to it, all but those only the hook's own
-// process answers, and it answers them for a fleet that has a database or is
+// are kept in the machine's database, so a new process owns them again. A
+// hook puts its events to it, all but those only the hook's own process
+// answers, and it answers them for a fleet that has a database or is
 // set up on this machine, owned or not, a guard's recorded as a decision. When its own program or the skein beside it is
 // replaced, as an upgrade does, it ends so, not 0, and its login unit starts
 // the new one, whose workers run the new skein. Its databases are DuckDB's,
@@ -150,7 +150,6 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},
 		Databases:      databases{dirs: d},
-		List:           worker.At(d.State),
 		Traces:         engineclient.TracesAt(d.State),
 		Workers:        bounded(d, workers(d, skein, withoutUnit(os.Environ()), say), say),
 		Web:            bounded(d, web(d, skein, withoutUnit(os.Environ()), say), say),
