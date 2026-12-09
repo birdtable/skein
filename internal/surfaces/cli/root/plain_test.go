@@ -16,7 +16,7 @@ import (
 // painted and once plain. Each line the plain run prints stands in the
 // painted one with its escapes taken out, the plain page's "error: " aside,
 // which the painted page says with its badge, and the banner's name, which
-// it draws as the wordmark (#3460).
+// it draws as the wordmark.
 //
 // What it costs when this fails: a script or a screen reader reading a pipe
 // misses what a person at a terminal is told, or the painted page drops a

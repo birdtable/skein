@@ -23,7 +23,7 @@ type journal struct{ rec *runrecord.Journal }
 
 // readOnce reads skein's folders once for the run and has every later
 // cmd.ReadDirs of it answer that read, so the journal and the command it
-// records take one read of the environment (#3455). What it gives back puts
+// records take one read of the environment. What it gives back puts
 // cmd.ReadDirs back as it was.
 func readOnce() (restore func()) {
 	read := cmd.ReadDirs

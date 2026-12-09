@@ -1,4 +1,4 @@
-// Package ui is skein's style layer (#3460): its theme, the words go-console
+// Package ui is skein's style layer: its theme, the words go-console
 // says for it, the error page, the closing words, Die, Warn and Needed, and
 // Name. go-console draws; what it draws in is decided here. Everything skein
 // prints goes through go-console's session (internal/cli/cmd's Console), and

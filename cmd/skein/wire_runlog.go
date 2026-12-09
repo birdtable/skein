@@ -1,6 +1,6 @@
 package main
 
-// What the morning report reads of the E2E verdicts (#3408): runlog's parser, handed in, so
+// What the morning report reads of the E2E verdicts: runlog's parser, handed in, so
 // the report never imports the facts store.
 
 import (

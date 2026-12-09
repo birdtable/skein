@@ -1,7 +1,7 @@
 package main
 
-// Claude's login, read by its presence, each reading recorded
-//, and its capabilities beyond
+// Claude's login, read by its presence, each reading recorded, and its
+// capabilities beyond
 // the runtime's port, which spec.Wired gives the commands by name.
 // They are registered into a registry of their own first, so the session
 // list goes to spec.Wired wrapped: every claude agents --json is recorded.
@@ -45,7 +45,7 @@ func init() { //nolint:gochecknoinits // registers the adapter, one file per ada
 		panic(err)
 	}
 	// A start's version probe calls claude --version: linked here, at init,
-	// so doctor --edges reads its detects as linked, and recorded (#4413).
+	// so doctor --edges reads its detects as linked, and recorded.
 	if _, err := edges.WrapRuntime(recorder, spec.Wired.Runtime(claudeName).Maker.Make(nil, nil, nil)); err != nil {
 		panic(err)
 	}

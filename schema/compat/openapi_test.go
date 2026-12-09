@@ -24,7 +24,7 @@ func lines(v Verdict) []string {
 	return out
 }
 
-// #2764: OpenAPI classes each difference between two versions of the
+// OpenAPI classes each difference between two versions of the
 // frozen API document by route, parameter and body: a route, a method, a
 // status or a media type removed, a parameter made required or added
 // required, and a response field removed are breaking; a new route or

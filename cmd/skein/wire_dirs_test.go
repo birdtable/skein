@@ -12,7 +12,7 @@ import (
 
 // The entry reads skein's folders from the process it runs in, through
 // dirs.ReadHere, and wires that read as cmd.ReadDirs, so the folders a
-// command is handed are the ones it was run with (#3455). appdirs.Sources says which variable moves each folder on the
+// command is handed are the ones it was run with. appdirs.Sources says which variable moves each folder on the
 // system the test is built for, so the test names no system: the state
 // folder's variable moves State, and a folder no variable moves sits under
 // the home.

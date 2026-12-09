@@ -145,7 +145,7 @@ func run(ctx context.Context, args []string, getenv func(string) string, errw io
 		Record: func(addr string) error { return door.Record(d.State, addr) },
 		Listening: func(addr string) {
 			say("listening at %s", addr)
-			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again (#4695)
+			// a door that stops answering ends the Engine, its stacks in its log, and its unit starts it again
 			limit, every := doorBounds(d)
 			go worker.Door(ctx, limit, every, engineclient.AtSocket(d.State).Up, errw)
 		},

@@ -8,7 +8,7 @@ import (
 // Event is every difference between two versions of the event envelope's
 // JSON Schema (002 D11), classed as JSONSchema classes any schema's: a key
 // removed, retyped or made required breaks a reader or a writer of the old
-// version, and a new optional key only adds (#2763). The caller hands it
+// version, and a new optional key only adds. The caller hands it
 // the envelope schema of each version as the generator writes it, the
 // frozen version's copy and the current one.
 //

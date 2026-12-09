@@ -31,7 +31,7 @@ const hookWait = 100 * time.Millisecond
 
 func init() { //nolint:gochecknoinits // registers the adapter, one file per adapter (X-193)
 	// The folders are read once here, where the recorder is wired, as
-	// wire_gitread.go reads its home (#3455).
+	// wire_gitread.go reads its home.
 	d, _ := readDirs() //nolint:errcheck // a state folder not read refuses each event by name, which the recorder logs
 	machineRecord.To = machineEvents(d.State)
 	recorder.Append = onApply(func(e event.Event) error { return machineRecord.Add(context.Background(), e) }) //nolint:forbidigo // the recorder's Append takes no context, and a send has a limit of its own

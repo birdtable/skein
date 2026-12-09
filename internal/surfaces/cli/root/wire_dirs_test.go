@@ -25,7 +25,7 @@ var bindings bindingfake.ByState
 var configs configfake.ByState
 
 // skein's folders, read from the test's environment as cmd/skein's
-// wire_dirs.go reads the binary's (#3455), and the agents' bindings, held in
+// wire_dirs.go reads the binary's, and the agents' bindings, held in
 // this process as the binary reaches the Engine's table.
 func init() { //nolint:gochecknoinits // wires the adapter as cmd/skein does (X-204)
 	cmd.ReadDirs = func() (paths.Dirs, error) { return dirs.ReadHere(os.Getenv) }

@@ -58,7 +58,7 @@ func wireLaunchers(own *spec.Launchers) {
 			panic(err)
 		}
 		// linked from the start, so doctor --edges lists a launcher no
-		// command made on this run (#2509): a launcher with no Runner is
+		// command made on this run: a launcher with no Runner is
 		// made and asked its capabilities only, and refuses every command
 		if _, err := edges.WrapLauncher(recorder, f(spec.LauncherOptions{})); err != nil {
 			panic(err)

@@ -2,7 +2,7 @@ package ui
 
 // skein's look: the theme every command and the terminal app paint in, the
 // words go-console says in skein's voice, the ground the colours are drawn
-// for, and the page an unread command line ends on (#3460). go-console draws;
+// for, and the page an unread command line ends on. go-console draws;
 // what it draws in is decided here, and nowhere else names a colour.
 
 import (
@@ -38,7 +38,7 @@ func DarkGround(interactive bool, in, out *os.File) bool {
 // colour it is skein's page, a badge, the sentence and the help to try;
 // anywhere else one line a log can grep. A command that chose its own
 // ending never reaches it. go-console's own refusal is a closing word with a
-// line to type, which is not how skein words a usage error (#3460: the page
+// line to type, which is not how skein words a usage error (the page
 // stays skein's).
 func ErrorPage(w io.Writer, err error, t look.Terminal) {
 	if !t.ErrColour {

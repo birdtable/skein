@@ -11,7 +11,7 @@ package record
 const doraReserved = "reserved: DORA, Delegated Regulation 2025/301 Art 5(1); nothing writes it"
 
 // init registers incidents and leases, as registry.go asks of each table's
-// file (#1502). Their column names repeat because tables share them.
+// file. Their column names repeat because tables share them.
 //
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {

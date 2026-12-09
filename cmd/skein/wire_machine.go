@@ -1,8 +1,8 @@
 package main
 
 // The host probe's user lookup: the one place skein asks the OS for the
-// user, for doctor and the watch to name a host fault (#3606). And the
-// screen, for the hook's GUI guard (#3592). And the machine now, for the
+// user, for doctor and the watch to name a host fault. And the
+// screen, for the hook's GUI guard. And the machine now, for the
 // view, whose reader imports none of this.
 
 import (

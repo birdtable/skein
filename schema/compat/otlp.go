@@ -6,7 +6,7 @@ import (
 )
 
 // OTLP is every difference between two versions of the OTLP attribute
-// names skein exports, given as plain lists of names (#2763; 13.4). A
+// names skein exports, given as plain lists of names (13.4). A
 // customer's dashboard queries a name as it is written, so a name may be
 // added and never renamed or removed: the compare is set containment, each
 // old name missing from the new list one breaking change, and each new

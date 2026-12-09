@@ -27,7 +27,7 @@ const envelope = `{
   }
 }`
 
-// #2763: Event classes a change to the event envelope as JSONSchema
+// Event classes a change to the event envelope as JSONSchema
 // classes any schema's: a key removed, retyped or made required breaks,
 // a new optional key adds. A kind added is additive, since a reader keeps
 // a kind it does not know as native (D11); one removed breaks.

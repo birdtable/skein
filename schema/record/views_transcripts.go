@@ -6,7 +6,7 @@ package record
 // the transcript's digest. It reads the path nowhere: the register says
 // where a transcript is by its source, never by the path, which can name a
 // person. A transcript's class and when the regulated profile copied it are
-// not in the record (Refs #2565), so the view does not return them.
+// not in the record, so the view does not return them.
 
 //nolint:gochecknoinits,goconst // registry.go's rule; column names, not magic values
 func init() {

@@ -4,7 +4,7 @@ package main
 // reaches through the Engine's door, and a worker per fleet, each a process of its own. A fleet's rounds are
 // bounded: one past [engine] round_limit writes every goroutine's stack to
 // the worker's log, its day log, and ends the worker, which the Engine runs
-// again; status reads when the last one finished (#4695).
+// again; status reads when the last one finished.
 
 import (
 	"os"

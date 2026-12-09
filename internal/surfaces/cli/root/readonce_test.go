@@ -9,7 +9,7 @@ import (
 
 // A run reads skein's folders once: the run log and the command it records
 // each ask cmd.ReadDirs, and both are answered by the read the run began
-// with; the run's end puts the reader back for the next (#3455).
+// with; the run's end puts the reader back for the next.
 //
 // What it costs when this fails: a run reads its environment twice, and the
 // run log can name a state folder the command never wrote to.
