@@ -14,7 +14,7 @@ import (
 	"github.com/birdtable/go-files/write"
 
 	"github.com/birdtable/skein/internal/adapters/gitread"
-	"github.com/birdtable/skein/internal/app/bound"
+	"github.com/birdtable/skein/internal/app/lifecycle"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -120,7 +120,7 @@ func Rename(o RenameOptions) int {
 		}
 	}
 	if haveState {
-		if err := bound.RenameAgent(rootCtx(), d, f.Project, a.Name, o.New); err != nil {
+		if err := lifecycle.RenameAgent(rootCtx(), d, f.Project, a.Name, o.New); err != nil {
 			return ui.Die("could not move %s: %v", ui.Name(oldState), err)
 		}
 	}

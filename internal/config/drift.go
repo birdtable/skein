@@ -4,7 +4,10 @@ package config
 // its binding, against the hash the roster resolves to now, and which
 // fields changed. Nothing here acts on it.
 
-import "fmt"
+import (
+	"context"
+	"fmt"
+)
 
 // A Drift is one agent's config at its start against now.
 type Drift struct {
@@ -30,7 +33,7 @@ func (d Drift) Fields() []string {
 
 // DriftOf is agent's drift in t from started, the hash its session's
 // binding holds. An empty started is unread: no start recorded one.
-func DriftOf(t *Tree, agent, started string) Drift {
+func DriftOf(ctx context.Context, t *Tree, agent, started string) Drift {
 	now, err := t.Resolve(agent)
 	if err != nil {
 		return Drift{Started: started, Unread: err.Error()}
@@ -43,7 +46,7 @@ func DriftOf(t *Tree, agent, started string) Drift {
 	if started == now.Hash {
 		return d
 	}
-	old, err := Stored(t.dirs, t.Formation.Project, agent, started)
+	old, err := Stored(ctx, t.dirs, t.Formation.Project, agent, started)
 	if err != nil {
 		d.Unread = "the config it started with is not stored: " + err.Error()
 		return d

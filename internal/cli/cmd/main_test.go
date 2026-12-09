@@ -22,6 +22,7 @@ import (
 	"github.com/birdtable/skein/internal/adapters/service"
 	"github.com/birdtable/skein/internal/app/bound"
 	"github.com/birdtable/skein/internal/app/statusread"
+	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/engine/host/worker"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/facts/inbox"
@@ -30,6 +31,7 @@ import (
 	"github.com/birdtable/skein/internal/hook"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/kernel/spec/bindingfake"
+	"github.com/birdtable/skein/internal/kernel/spec/configfake"
 	"github.com/birdtable/skein/internal/machine"
 	"github.com/birdtable/skein/internal/phase"
 	"github.com/birdtable/skein/internal/registry"
@@ -46,6 +48,12 @@ var roomyDisk = func() spec.DiskReading { n := int64(500 << 30); return spec.Dis
 //
 //nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
 var bindings bindingfake.ByState
+
+// configs are the configs the tests' program keeps, a fleet's tables each
+// state folder.
+//
+//nolint:gochecknoglobals // the program's store, as the binary's is the Engine's
+var configs configfake.ByState
 
 // TestMain confines every test here: claude is the fake, there is no
 // account switcher and no machine.toml, so no test reads the machine's.
@@ -99,6 +107,7 @@ func TestMain(m *testing.M) {
 	gitread.SetTimeout(2 * time.Minute)
 	// the agent or lander this runs under is not the one under test
 	bound.Use(bindings.Rows) // the bindings held in this process, as the binary reaches the Engine's table (wire_dirs.go)
+	config.Use(configs.Rows)
 	code, err := testkit.Main(tests(func() int {
 		// the tests run in child processes side by side, each with its own env and globals (#3450)
 		flag.Parse() // Shard reads the run's flags, and m.Run parses them once

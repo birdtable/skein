@@ -6,11 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
-	"os"
-	"path/filepath"
 	"regexp"
 	"slices"
-	"strings"
 	"sync/atomic"
 	"testing"
 
@@ -67,10 +64,10 @@ func started(agent string) config.Effective {
 
 var hex16 = regexp.MustCompile(`^[0-9a-f]{16}$`)
 
-// A start's recorder writes the 12-hex record and `started` byte for byte as
-// config.Record does, and beside them config/<id>.json: the 16-hex id of the
-// Inputs it built, schema 2, its parts and the effective config, which
-// configrecord.Stored reads back. The runtime is probed once for the run.
+// A start's recorder keeps the 12-hex config and the start it marks byte for
+// byte as config.Record does, and beside them a version: the 16-hex id of
+// the Inputs it built, schema 2, its parts and the effective config, which
+// configrecord.Decode reads back. The runtime is probed once for the run.
 //
 // What it costs when this fails: no start keeps a configuration version, so
 // nothing can say what an agent ran under by its id, or a start's record
@@ -84,22 +81,14 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 	if err := rec.Record(d, e, "--model"); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	dir, err := config.Dir(d, "acme", "builder-2")
-	if err != nil {
-		t.Fatal(err)
-	}
-
 	plain := paths.Dirs{State: isolate.TempDir(t)}
-	if err := config.Record(plain, e, "--model"); err != nil {
+	if err := config.Record(t.Context(), plain, e, "--model"); err != nil {
 		t.Fatal(err)
 	}
-	plainDir, _ := config.Dir(plain, "acme", "builder-2")
-	for _, name := range []string{"started", e.Hash + ".json"} {
-		got, gerr := os.ReadFile(filepath.Join(dir, name))
-		want, werr := os.ReadFile(filepath.Join(plainDir, name))
-		if gerr != nil || werr != nil || string(got) != string(want) {
-			t.Errorf("%s: %q (%v), config.Record writes %q (%v)", name, got, gerr, want, werr)
-		}
+	got, gerr := configs.Of(d.State).StartedConfig(t.Context(), "acme", "builder-2")
+	want, werr := configs.Of(plain.State).StartedConfig(t.Context(), "acme", "builder-2")
+	if gerr != nil || werr != nil || got.Key != want.Key || string(got.Body) != string(want.Body) || !slices.Equal(got.Flags, want.Flags) {
+		t.Errorf("the start kept %s %s %v (%v), config.Record keeps %s %s %v (%v)", got.Key, got.Body, got.Flags, gerr, want.Key, want.Body, want.Flags, werr)
 	}
 
 	in, err := VersionInputs(e, roster.Runtime{Name: "claude", Version: "2.1.330"})
@@ -110,19 +99,15 @@ func TestAStartKeepsItsConfigVersion(t *testing.T) {
 	if !hex16.MatchString(id) {
 		t.Fatalf("the id %q is not 16 hex", id)
 	}
-	files, _ := os.ReadDir(dir)
-	var names []string
-	for _, f := range files {
-		names = append(names, f.Name())
+	var keys []string
+	for _, row := range append(configs.Of(d.State).Kept(spec.ConfigEffective), configs.Of(d.State).Kept(spec.ConfigVersion)...) {
+		keys = append(keys, row.Key)
 	}
-	if want := []string{e.Hash + ".json", id + ".json", "started"}; !slices.Equal(sorted(names), sorted(want)) {
-		t.Fatalf("config/ holds %q, want %q", names, want)
+	if want := []string{e.Hash, id}; !slices.Equal(keys, want) {
+		t.Fatalf("the start kept %q, want %q", keys, want)
 	}
-
-	c, err := configrecord.Stored(dir, id)
-	if err != nil {
-		t.Fatalf("Stored(%s): %v", id, err)
-	}
+	vs := versions(t, d)
+	c := vs[0]
 	if c.Schema != configrecord.Schema2 || c.ID != id || len(c.Parts) != len(roster.Parts(in)) {
 		t.Errorf("kept: schema %d, id %s, %d parts; want schema 2, %s, %d", c.Schema, c.ID, len(c.Parts), id, len(roster.Parts(in)))
 	}
@@ -162,9 +147,8 @@ func TestAStartKeepsItsVersionWithTheRuntimeUnread(t *testing.T) {
 	if err := rec.Record(d, e); err != nil {
 		t.Fatalf("Record: %v", err)
 	}
-	dir, _ := config.Dir(d, "acme", "builder-2")
 	in, _ := VersionInputs(e, roster.Runtime{Name: "claude", Version: Unread})
-	if _, err := configrecord.Stored(dir, roster.VersionID(in)); err != nil {
+	if _, err := config.Version(t.Context(), d, "acme", "builder-2", roster.VersionID(in)); err != nil {
 		t.Errorf("the version with the runtime unread: %v", err)
 	}
 
@@ -186,15 +170,15 @@ func TestTheKeptIDMovesWithContentNotPath(t *testing.T) {
 	rt := roster.Runtime{Name: "claude", Version: "2.1.330"}
 	keep := func(e config.Effective) string {
 		t.Helper()
-		dir := isolate.TempDir(t)
-		if err := KeepVersion(dir, e, rt, configrecord.Unread); err != nil {
+		d := paths.Dirs{State: isolate.TempDir(t)}
+		if err := KeepVersion(t.Context(), d, e, rt, configrecord.Unread); err != nil {
 			t.Fatalf("KeepVersion: %v", err)
 		}
-		files, _ := os.ReadDir(dir)
-		if len(files) != 1 {
-			t.Fatalf("kept %d files, want 1", len(files))
+		vs := versions(t, d)
+		if len(vs) != 1 {
+			t.Fatalf("kept %d versions, want 1", len(vs))
 		}
-		return files[0].Name()
+		return vs[0].ID
 	}
 
 	base := started("builder-2")
@@ -285,18 +269,8 @@ func TestRecordedRunKeepsHooksNone(t *testing.T) {
 		if len(in.Hooks) != 1 {
 			t.Fatalf("the inputs handed in carry %d hooks, want 1", len(in.Hooks))
 		}
-		dir, _ := config.Dir(d, "acme", "builder-2")
 		var kept []configrecord.Part
-		files, _ := os.ReadDir(dir)
-		for _, f := range files {
-			id := strings.TrimSuffix(f.Name(), ".json")
-			if !hex16.MatchString(id) {
-				continue
-			}
-			c, err := configrecord.Stored(dir, id)
-			if err != nil {
-				t.Fatalf("Stored(%s): %v", id, err)
-			}
+		for _, c := range versions(t, d) {
 			for _, p := range c.Parts {
 				if p.Kind == "hook" {
 					kept = append(kept, p)
