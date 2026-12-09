@@ -82,6 +82,10 @@ type Inputs struct {
 	Fields func(agent, from, to string) []string
 	// Disk is the free space and what scratch and tmp take, a line each.
 	Disk []string
+	// Flags are the roster's [report] flags: an agent's restarts or failed
+	// turns at or over one are flagged in the night in numbers, and 0, or
+	// no Flags, flags nothing.
+	Flags func() (restarts, failedTurns int)
 }
 
 // A Need is one item for the operator.
@@ -173,6 +177,7 @@ type Report struct {
 	StallNotices  []StallNotices `json:"stallNotices"`
 	Refusals      []Refusal      `json:"refusals"`
 	Restarts      []Restart      `json:"restarts"`
+	Numbers       Numbers        `json:"numbers"`
 	Roles         []Role         `json:"roles"`
 	QueueWaits    []Wait         `json:"queueWaits"`
 	Unread        []string       `json:"unread"`
@@ -196,6 +201,7 @@ func Build(in Inputs) Report {
 	r.stalls(in)
 	r.refusals(in)
 	r.restarts(in)
+	r.numbers(in)
 	r.roles(in)
 	r.queue(in)
 	r.needs(in)

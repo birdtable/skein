@@ -36,3 +36,28 @@ since its last start: the next round never undoes a park. An agent whose live
 work could not be read stays down too, and `plan` says why. An always-on agent
 was already started again whenever it went down. `[sweep]` adds only the
 on-demand ones.
+
+## `[report]`
+
+The morning report (`skein report`) has a section called the night in numbers.
+For each agent and for the fleet, it counts what happened in the report's span:
+
+- restarts;
+- turns that failed at the usage limit;
+- turns that failed for any other reason;
+- the minutes its sessions ran.
+
+The counts come from the events skein-engine keeps. A count it could not read
+says unread, never 0. `[report]` says which counts are worth a flag under the
+table.
+
+```toml
+[report]
+restarts_flag = 3      # flag an agent restarted this often in the span
+failed_turns_flag = 3  # flag an agent with this many failed turns
+```
+
+| Key | Default | What it does |
+| --- | --- | --- |
+| `restarts_flag` | `3` | An agent with at least this many restarts in the span is flagged. A compact or a clear is not a restart. `0` flags nothing. `skein check` refuses a value below 0. |
+| `failed_turns_flag` | `3` | An agent with at least this many failed turns in the span is flagged. A turn that failed at the usage limit is counted under limits hit, not here. `0` flags nothing. `skein check` refuses a value below 0. |

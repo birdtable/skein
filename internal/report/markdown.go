@@ -65,6 +65,7 @@ func sections(b *strings.Builder, r Report, z zone) {
 	stallNoticeSection(b, r.StallNotices)
 	refusalSection(b, r.Refusals, z)
 	restartSection(b, r.Restarts, z)
+	numberSection(b, r.Numbers)
 	roleSection(b, r.Roles)
 	queueSection(b, r.QueueWaits, z)
 	if len(r.Disk) > 0 {

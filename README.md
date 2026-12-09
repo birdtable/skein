@@ -230,7 +230,7 @@ terminal and it offers them.
 | `skein setup` | install skein's plugin and register the project |
 | `skein job [NAME -- CMD]` | run a heavy command in one of the machine's job slots; bare, who holds and waits, each with its lead and roster |
 | `skein prune` | the agents' folders in skein's state that may go, and the notice files an older skein left |
-| `skein report` | the morning report: what needs you, failures, stalls, tokens |
+| `skein report` | the morning report: what needs you, failures, stalls, the night in numbers, tokens |
 | `skein hook claude EVENT` | what Claude Code runs for each event of a session skein started. Never typed |
 | `skein view` | the read-only live view of every project on the machine |
 | `skein open NAME` | print the line that attaches you to an agent's session |
