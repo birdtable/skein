@@ -26,8 +26,7 @@ import (
 	"github.com/birdtable/skein/internal/surfaces/cli/ui"
 )
 
-// RunEngine starts the Engine's program detached, its output added to log
-// (the panic file: the Engine sends its own to its day log, as env says),
+// RunEngine starts the Engine's program detached, its output added to log,
 // and is its process; cmd/skein wires it. Unwired, no Engine is started
 // where no service runs it.
 var RunEngine func(program, log string, env []string) (int, error) //nolint:gochecknoglobals // wired by cmd/skein

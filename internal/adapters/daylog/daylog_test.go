@@ -1,6 +1,7 @@
 package daylog
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"slices"
@@ -117,7 +118,7 @@ func TestDrainSendsWhatTheLogRefusesToTheFallback(t *testing.T) {
 // #4699: a day log that keeps keep files, as the Engine's does with
 // [engine] log_keep, holds one file a day across the midnights it is
 // written through, and past the count the oldest day goes. A Logger that
-// ignored keep, as one at the watch's seven, keeps every day here.
+// ignored keep, as one at seven, keeps every day here.
 //
 // What it costs when this fails: the Engine's log grows without end, or a
 // person's log_keep is not what is kept.
@@ -126,16 +127,22 @@ func TestADayLogKeepsItsCountOfDaysAndTheOldestGoes(t *testing.T) {
 	dir := t.TempDir()
 	l := Logger(filepath.Join(dir, "engine.log"), 3)
 	t.Cleanup(func() { _ = l.Close() })
-	days := []string{"day 1\n", "day 2\n", "day 3\n", "day 4\n"}
-	for i, d := range days {
-		if i > 0 {
-			if err := l.Rotate(); err != nil { // midnight
-				t.Fatal(err)
-			}
-		}
-		if _, err := l.Write([]byte(d)); err != nil {
+	// timberjack tells days apart by the time in a file's name, so the
+	// days before today are files named for them, as its rotations name them
+	for d := 1; d <= 3; d++ {
+		name := filepath.Join(dir, "engine-"+time.Date(2026, 11, d, 0, 0, 0, 0, time.Local).Format("2006-01-02T15-04-05.000")+"-time.log")
+		if err := os.WriteFile(name, []byte(fmt.Sprintf("day %d\n", d)), 0o600); err != nil {
 			t.Fatal(err)
 		}
+	}
+	if _, err := l.Write([]byte("day 4\n")); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Rotate(); err != nil { // midnight
+		t.Fatal(err)
+	}
+	if _, err := l.Write([]byte("day 5\n")); err != nil {
+		t.Fatal(err)
 	}
 	if err := l.Close(); err != nil { // waits for the old files' removal
 		t.Fatal(err)
@@ -153,7 +160,7 @@ func TestADayLogKeepsItsCountOfDaysAndTheOldestGoes(t *testing.T) {
 		held = append(held, string(b))
 	}
 	slices.Sort(held)
-	if want := days[1:]; !slices.Equal(held, want) {
+	if want := []string{"day 3\n", "day 4\n", "day 5\n"}; !slices.Equal(held, want) {
 		t.Errorf("the files hold %q, want one a day, the newest three: %q", held, want)
 	}
 }

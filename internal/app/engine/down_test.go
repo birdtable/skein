@@ -18,16 +18,19 @@ type upDoor struct {
 
 func (d upDoor) Up(context.Context) error { return d.err }
 
-// traces is what an engine left: last up at at, and a log.
+// traces is what an engine left: last up at at, a log, and a panic file
+// that holds something, or one that could not be read.
 type traces struct {
-	at  time.Time
-	log []string
-	err error
+	at       time.Time
+	log      []string
+	err      error
+	panics   string
+	panicErr error
 }
 
 func (t traces) LastUp() (time.Time, error)    { return t.at, t.err }
 func (t traces) LogTail(int) ([]string, error) { return t.log, nil }
-func (traces) Panics() (string, error)         { return "", nil }
+func (t traces) Panics() (string, error)       { return t.panics, t.panicErr }
 
 // Each way of stopping reads as its own line, from what the service manager
 // says of the unit; an Engine that never was up has no way of stopping; one
