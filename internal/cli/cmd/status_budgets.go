@@ -50,11 +50,11 @@ func printWarnings(r StatusReport) {
 // budgetFindings are a round's findings for st's open items at warn_at of
 // their per_item, each told to its agent's lead: a roster agent's parent,
 // an instance's the agent that ran it.
-func budgetFindings(st StatusReport) []watch.Finding {
+func budgetFindings(ctx context.Context, st StatusReport) []watch.Finding {
 	var items []watch.ItemSpend
 	for _, it := range st.usage.Items {
 		lead := it.Lead
-		if in, ok := readInstance(st.dirs, st.Project, it.Agent); ok && lead == "" {
+		if in, ok := readInstance(ctx, st.dirs, st.Project, it.Agent); ok && lead == "" {
 			lead = in.Parent
 		}
 		items = append(items, watch.ItemSpend{Agent: it.Agent, Lead: lead, Item: it.Item, Tokens: it.Tokens,
