@@ -13,7 +13,11 @@ the hook events: no data: the view reads no hook events
 assignments: skein assign is not built (G-011)
 the process table: ps: exit status 1
 the session list: claude agents --json: exit status 1
+hub's transcripts: the transcript reader: not registered
 hub's worktree: git status: exit status 128
+shop-lead's transcripts: the transcript reader: not registered
 shop-lead's worktree: git status: exit status 128
+builder-2's transcripts: the transcript reader: not registered
 builder-2's worktree: git status: exit status 128
+builder-3's transcripts: the transcript reader: not registered
 builder-3's worktree: git status: exit status 128
