@@ -33,19 +33,19 @@ type Swept struct {
 // A Sweeper is a database whose detail ages out: Sweep deletes each detail
 // table's rows written before cutoff, of a session whose total is written
 // or of none, keeping any row a kept row names, and then checkpoints.
-type Sweeper interface {
+type Sweeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
 	Sweep(ctx context.Context, cutoff time.Time) ([]Swept, error)
 }
 
 // A NoteKeeper is a database that says whether a long note's file is still
 // needed: named by a note not yet taken, or by one taken at or after since.
-type NoteKeeper interface {
+type NoteKeeper interface { //nolint:iface // a port: engine/store fills it and the Engine's process calls it, outside spec
 	NoteNeeded(ctx context.Context, path string, since time.Time) (bool, error)
 }
 
 // NoteBodies are the long notes' files of a fleet's agents: Old lists those
 // written before before, and Remove takes one away.
-type NoteBodies interface {
+type NoteBodies interface { //nolint:iface // a port: facts/inbox fills it and the Engine's process calls it, outside spec
 	Old(fleet string, before time.Time) ([]string, error)
 	Remove(path string) error
 }
