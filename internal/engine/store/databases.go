@@ -93,8 +93,7 @@ func written(sc scope) []string {
 // each made only where it is missing: what is so now for a fleet or for the
 // machine, written over as it changes. A table that already exists is kept as it is; a column the
 // record adds later is a migration, not made here. A live table rendered
-// with a sequence or an index is refused, since neither is made only where
-// missing by this step.
+// with a sequence or an index is refused (recordTable).
 func liveTables(sc scope) ([]string, error) {
 	var out []string
 	for _, t := range record.Tables() {
