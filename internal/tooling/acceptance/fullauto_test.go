@@ -128,7 +128,9 @@ func fullAutoQuestions(t *testing.T) {
 }
 
 // fullAutoDialogs: a start marks the folder it made trusted in Claude's own file before the
-// session opens, so the folder-trust dialog never stands between the session and its brief.
+// session opens, so the folder-trust dialog never stands between the session and its brief,
+// and a start on another account avoids the account dialog or tells its lead
+// (fullAutoAccountDialog).
 func fullAutoDialogs(t *testing.T) {
 	t.Parallel()
 	env, run, agents := startMachine(t)
@@ -157,7 +159,7 @@ func fullAutoDialogs(t *testing.T) {
 	if !global.Projects[folder].HasTrustDialogAccepted && !global.Projects[filepath.Join(agents, "builder")].HasTrustDialogAccepted {
 		t.Errorf("the start left builder's folder %s untrusted, so the trust dialog opens:\n%s", folder, b)
 	}
-	waitingOn(t, "dialogs", "a start that avoids or reports the account dialog")
+	t.Run("account", fullAutoAccountDialog)
 }
 
 // writeFile writes body to path, its folders made.
