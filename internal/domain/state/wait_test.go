@@ -17,8 +17,8 @@ import (
 // set, a tool event before it or at its moment, and another session's tool
 // event leave the wait standing.
 //
-// What it costs when this fails: status, the view and the watch say a
-// person is needed while the agent works, and the watch tells them again and
+// What it costs when this fails: status and the view say a person is needed
+// while the agent works, and the waiting notices tell the lead so again and
 // again (seen 4 Nov: 48 minutes, 102 notices).
 func TestAWaitOlderThanTheSessionsLastToolEventIsNotWaiting(t *testing.T) {
 	t.Parallel()
