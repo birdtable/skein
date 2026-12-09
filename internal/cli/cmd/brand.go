@@ -41,7 +41,7 @@ func Arrive(version string) bool {
 
 // runningLine is the one line a command that keeps running opens with, in
 // place of the banner: the glyph in teal, skein in bold, the version dim, and
-// where it is when the command knows (the view's address, a watch's
+// where it is when the command knows (the view's address, a fleet's
 // project). Only for a person at a terminal: nothing into a pipe or under
 // --json. No glyph for a screen reader or a terminal without Unicode.
 func runningLine(where string) {

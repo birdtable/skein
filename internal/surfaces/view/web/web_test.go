@@ -12,12 +12,14 @@ import (
 
 // built is a page as site/scripts/relative.mjs leaves it: every URL behind {{root}}.
 var built = fstest.MapFS{
-	"index.html":          {Data: []byte(`<meta name="skein-root" content="{{root}}"><meta name="skein-project" content="{{project}}"><title>skein view</title><script type="module" src="{{root}}_astro/main.1a2b.js"></script>`)},
-	"project.html":        {Data: []byte(`<meta name="skein-root" content="{{root}}"><meta name="skein-project" content="{{project}}"><title>skein view</title>`)},
-	"_astro/main.1a2b.js": {Data: []byte(`import"./x.js"`)},
-	"_astro/f.woff2":      {Data: []byte("wOF2")},
-	"skein.svg":           {Data: []byte("<svg/>")},
-	placeholder:           {Data: []byte("x")},
+	"index.html":           {Data: []byte(`<meta name="skein-root" content="{{root}}"><meta name="skein-project" content="{{project}}"><title>skein view</title><script type="module" src="{{root}}_astro/main.1a2b.js"></script>`)},
+	"project.html":         {Data: []byte(`<meta name="skein-root" content="{{root}}"><meta name="skein-project" content="{{project}}"><title>skein view</title>`)},
+	"_astro/main.1a2b.js":  {Data: []byte(`import"./x.js"`)},
+	"_astro/f.woff2":       {Data: []byte("wOF2")},
+	"skein.svg":            {Data: []byte("<svg/>")},
+	"favicon-16.png":       {Data: []byte("\x89PNG")},
+	"apple-touch-icon.png": {Data: []byte("\x89PNG")},
+	placeholder:            {Data: []byte("x")},
 }
 
 func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
@@ -89,6 +91,11 @@ func TestThePagesFilesAreServedAsWhatTheyAre(t *testing.T) {
 	}
 	if s := get(t, h, "/skein.svg"); s.Code != http.StatusOK || s.Header().Get("Cache-Control") != "no-cache" {
 		t.Errorf("svg: %d %v", s.Code, s.Header())
+	}
+	for _, path := range []string{"/favicon-16.png", "/apple-touch-icon.png"} {
+		if p := get(t, h, path); p.Code != http.StatusOK || p.Header().Get("Content-Type") != "image/png" {
+			t.Errorf("%s: %d %v", path, p.Code, p.Header())
+		}
 	}
 	for _, path := range []string{"/index.html", "/project.html", "/" + placeholder, "/nothing-here", "/_astro", "/_astro/"} {
 		if rec := get(t, h, path); rec.Code != http.StatusNotFound {
