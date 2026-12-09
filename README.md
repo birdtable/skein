@@ -90,7 +90,6 @@ $ skein setup                    # skein's Claude Code plugin, and the project r
   would write      ~/.local/share/skein/plugins/claude-84ad0f36b21d/.claude-plugin/plugin.json
   # ... a line for each of the plugin's other files
   would register   acme  ~/acme-fleet/skein.toml, in the machine's database
-  floor          skein would write the 151 bytes skein doctor prints to /Library/Application Support/ClaudeCode/managed-settings.json; machine.toml's [floor] write = true lets an applied setup write it
   the Engine is a login item: a reboot with nobody logged in leaves every fleet down until a login; auto-login, or the Engine under a user that stays logged in, is the person's choice
 
   needs you  dry run, nothing written
@@ -101,8 +100,7 @@ $ skein up
 plan acme: 0 to start, 2 queued, 0 left as they are
   queued       hub                 its start is checked once the Engine answers, which --apply starts first  · home default (account unread)
   queued       builder-2           its start is checked once the Engine answers, which --apply starts first  · home default (account unread)
-  warning: machine.toml has no [notify] ntfy: no notice reaches the operator (a dialog an agent waits on, a stall); set ntfy = "https://box.example.com/skein" under [notify]
-  # ... and a note for each thing Claude Code does not do yet
+  # ... a warning while machine.toml sets no [notify] ntfy, and a note for each thing Claude Code does not do yet
 
   needs you  dry run, nothing started
     skein up --apply
@@ -171,9 +169,10 @@ what an agent gets and the file and line each value came from.
 - skein never runs as root and holds no credential: it uses the git, gh and Claude logins
   already on the machine. The view listens on loopback alone, the Engine on a socket only you
   can reach.
-- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session. The ssh
-  launcher, which machine.toml's `[launcher]` can name, is not usable yet: no start runs over
-  ssh. [SECURITY.md](SECURITY.md) says what you trust with it.
+- **The launchers.** `tmux`, `superset` and `claude --bg` host an agent's session.
+- **The ssh launcher, opt-in.** machine.toml's `[launcher]` can name it, and it is not usable
+  yet: no start runs over ssh. [SECURITY.md](SECURITY.md) says what you
+  trust with it.
 - Report a vulnerability privately, as [SECURITY.md](SECURITY.md) says, never in a public issue.
 
 ## Licence
