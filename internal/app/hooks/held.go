@@ -78,11 +78,48 @@ func heldFor(in spec.Event, s spec.Send, d Deps) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	id, kept, err := holdNote(in, s, d, agent, hold{how: heldFromSend, replace: true, with: with, window: window})
-	if err != nil {
-		return "", err
+	from := d.Env.Agent
+	id := "msg-" + in.ToolUse
+	if in.ToolUse == "" {
+		id = "msg-" + strconv.FormatInt(d.now().UnixNano(), 36)
 	}
+	// A message over the limit is kept whole, as send keeps one, and the
+	// note is the pointer to it.
+	text, kept := s.Message, ""
+	if inbox.Long(text) {
+		bid := inbox.BodyID(text)
+		path, err := inbox.KeepBody(d.Dirs, d.Env.Project, agent, bid, text)
+		if err != nil {
+			return "", fmt.Errorf("keeping the message for %s: %w", agent, err)
+		}
+		text, kept = inbox.Pointer(text, path), path
+	}
+	note := inbox.Note{ID: id, At: d.now().UTC(), From: from, Text: text, Ticket: ledger.TicketOf(s.Message)}
+	if with.With {
+		note.Hold = window.String()
+		_ = ledger.Append(d.Dirs, ledger.WithYouLine(d.now(), d.Env.Project, agent, ledger.HeldNote+" "+id, with.Reason(), from)) //nolint:errcheck // the note is posted either way
+	}
+	if note.Ticket != "" && d.Ticket != nil {
+		// what the ticket is now, so a later move of it drops the note
+		if seen, err := d.Ticket(d.ctx(), note.Ticket); err == nil {
+			note.Seen = seen
+		}
+	}
+	// a newer message about the same ticket stands for the held ones
+	replaced, err := inbox.Replace(d.Dirs, d.Env.Project, agent, note, d.now())
+	for _, h := range replaced {
+		_ = ledger.Append(d.Dirs, ledger.DropLine(d.now(), d.Env.Project, agent, h.ID, h.From, h.Ticket, "replaced by "+id+", a newer message from "+from+" on "+note.Ticket, from)) //nolint:errcheck // the note is out; the ledger line is its record
+	}
+	if err != nil {
+		return "", fmt.Errorf("withdrawing the messages %s's new one replaces: %w", agent, err)
+	}
+	if err := inbox.Post(d.Dirs, d.Env.Project, agent, note); err != nil {
+		return "", fmt.Errorf("posting to %s's inbox: %w", agent, err)
+	}
+	// The line is what a running watch reads, and what wakes it.
 	n := utf8.RuneCountInString(s.Message)
+	_ = ledger.Append(d.Dirs, ledger.Line{At: d.now(), Project: d.Env.Project, Agent: agent, Action: ledger.Sent, //nolint:errcheck // the note is posted; a round or a release reads the inbox
+		Reason: fmt.Sprintf("a message from %s, %d characters, held from SendMessage", from, n), By: from, Ticket: ledger.TicketOf(s.Message)})
 	start := names.Expand(names.Tool + " {start} " + agent + " --apply")
 	why := "held for " + agent + "; skein wakes it and delivers this as its first prompt. Nothing more to do: a running " +
 		names.Expand(names.Tool+" {up} --apply --watch") + " wakes it, and without one, " + names.Expand(names.Tool+" {release} "+agent+" --apply") + " does"
@@ -184,70 +221,4 @@ func (d Deps) alive(pid int, start string) spec.Tri {
 		return spec.Unread
 	}
 	return d.Alive(pid, start)
-}
-
-// heldFromSend is the ledger's words for a SendMessage held for an agent
-// that does not run, or that the operator is focused on.
-const heldFromSend = "held from SendMessage"
-
-// A hold is how a note comes into an inbox: how, the sent line's words;
-// replace, whether it stands for the held notes on its ticket; with, the
-// operator's focus that holds it for window when with.With.
-type hold struct {
-	how     string
-	replace bool
-	with    talk.State
-	window  time.Duration
-}
-
-// holdNote posts s into agent's inbox as a SendMessage's note, kept whole
-// when long, with a sent line in the ledger saying how it came there. It is
-// the note's id and where a long message was kept, "" when it fit.
-func holdNote(in spec.Event, s spec.Send, d Deps, agent string, h hold) (id, kept string, err error) {
-	with := h.with
-	from := d.Env.Agent
-	id = "msg-" + in.ToolUse
-	if in.ToolUse == "" {
-		id = "msg-" + strconv.FormatInt(d.now().UnixNano(), 36)
-	}
-	// A message over the limit is kept whole, as send keeps one, and the
-	// note is the pointer to it.
-	text := s.Message
-	if inbox.Long(text) {
-		bid := inbox.BodyID(text)
-		path, err := inbox.KeepBody(d.Dirs, d.Env.Project, agent, bid, text)
-		if err != nil {
-			return "", "", fmt.Errorf("keeping the message for %s: %w", agent, err)
-		}
-		text, kept = inbox.Pointer(text, path), path
-	}
-	note := inbox.Note{ID: id, At: d.now().UTC(), From: from, Text: text, Ticket: ledger.TicketOf(s.Message)}
-	if with.With {
-		note.Hold = h.window.String()
-		_ = ledger.Append(d.Dirs, ledger.WithYouLine(d.now(), d.Env.Project, agent, ledger.HeldNote+" "+id, with.Reason(), from)) //nolint:errcheck // the note is posted either way
-	}
-	if note.Ticket != "" && d.Ticket != nil {
-		// what the ticket is now, so a later move of it drops the note
-		if seen, err := d.Ticket(d.ctx(), note.Ticket); err == nil {
-			note.Seen = seen
-		}
-	}
-	if h.replace {
-		// a newer message about the same ticket stands for the held ones
-		replaced, err := inbox.Replace(d.Dirs, d.Env.Project, agent, note, d.now())
-		for _, r := range replaced {
-			_ = ledger.Append(d.Dirs, ledger.DropLine(d.now(), d.Env.Project, agent, r.ID, r.From, r.Ticket, "replaced by "+id+", a newer message from "+from+" on "+note.Ticket, from)) //nolint:errcheck // the note is out; the ledger line is its record
-		}
-		if err != nil {
-			return "", "", fmt.Errorf("withdrawing the messages %s's new one replaces: %w", agent, err)
-		}
-	}
-	if err := inbox.Post(d.Dirs, d.Env.Project, agent, note); err != nil {
-		return "", "", fmt.Errorf("posting to %s's inbox: %w", agent, err)
-	}
-	// The line is what a running watch reads, and what wakes it.
-	n := utf8.RuneCountInString(s.Message)
-	_ = ledger.Append(d.Dirs, ledger.Line{At: d.now(), Project: d.Env.Project, Agent: agent, Action: ledger.Sent, //nolint:errcheck // the note is posted; a round or a release reads the inbox
-		Reason: fmt.Sprintf("a message from %s, %d characters, %s", from, n, h.how), By: from, Ticket: ledger.TicketOf(s.Message)})
-	return id, kept, nil
 }

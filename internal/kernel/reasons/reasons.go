@@ -89,12 +89,10 @@ func Codes() map[string]Code {
 		"ask.phase_unread":   c("ask", Unread, "the phase could not be read"),
 
 		"rate.batch_it":     c("rate", Deny, "the receiver has had message_max messages in the window, so batch them"),
-		"rate.ceiling":      c("rate", Deny, "the receiver has had message_ceiling messages in the window, so the sender is stopped"),
 		"rate.count_unread": c("rate", Unread, "the messages sent could not be counted, so the message passed"),
 
 		"held.receiver_down": c("held", Deny, "the receiver's session does not run, so the message is held for skein to wake it"),
 		"held.focused":       c("held", Deny, "the operator is focused on the receiver, so the message waits for the focus to end"),
-		"held.past_limit":    c("held", Deny, "the sender is past message_max to the receiver, so the message waits in its inbox with the others"),
 		"held.unread":        c("held", Unread, "the receiver's state could not be read, so the message passed"),
 
 		"gui.screen_held":    c("gui", Deny, "the call drives the screen while a person may be using it"),

@@ -32,8 +32,6 @@ launcher               override   string kind agent
 start                  override   string kind agent
 cross_session_inbound  override   string project kind agent
 message_max            strictest  int    machine project kind agent
-message_window         override   string machine project kind agent
-message_ceiling        strictest  int    machine project kind agent
 env                    override   table  machine project kind agent
 max                    strictest  int    kind
 worktree               override   bool   kind

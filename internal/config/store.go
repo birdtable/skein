@@ -269,8 +269,6 @@ func Fields(e Effective) []Field {
 		{keyStart, e.Start},
 		{keyInbound, e.Inbound},
 		{keyMessageMax, num(e.MessageMax)},
-		{keyMessageWindow, e.MessageWindow},
-		{keyMessageCeiling, num(e.MessageCeiling)},
 		{keyMax, num(e.Limits.KindMax)},
 		{keyWorktree, boolText(e.Limits.Worktree)},
 		{"cap", num(e.Limits.Cap)},

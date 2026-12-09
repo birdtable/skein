@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 	"testing"
-	"time"
 	"unicode/utf8"
 
 	"github.com/birdtable/skein/internal/domain/brief"
@@ -198,7 +197,7 @@ func TestPickupSkillTakesTheBriefAsGiven(t *testing.T) {
 	}
 	whole := brief.Render(brief.Input{Agent: "builder-2", Kind: "builder", Chain: []string{"hub"}, Summary: "tickets", Card: "agents/builder-2.md",
 		Phase: "building", PhaseAllows: "starts any", MayAsk: true, Worktree: "/w", Branch: "b", Log: "docs/runs/d.md", LogWhere: "main",
-		Now: "NOW (builder-2): #41 at 3f2a9c1", Lead: "hub", MessageMax: 6, MessageWindow: 10 * time.Minute, MessageCeiling: 30})
+		Now: "NOW (builder-2): #41 at 3f2a9c1", Lead: "hub", MessageMax: 6})
 	if strings.Contains(whole, "unread") || !strings.Contains(whole, "pickup           "+brief.Pickup) {
 		t.Errorf("a whole brief marks something unread or does not name the skill:\n%s", whole)
 	}
