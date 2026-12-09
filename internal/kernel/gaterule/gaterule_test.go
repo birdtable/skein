@@ -4,7 +4,7 @@ import "testing"
 
 // A gate rule is its Bash(...) pattern, and an allow_paths glob matches a
 // path in the repo folder by folder, ** any number of folders and * any
-// part of one name: the cases formation's phases test held (#1021).
+// part of one name: the cases formation's phases test held.
 func TestAGateRuleIsItsPatternAndAPathItsGlob(t *testing.T) {
 	if p, ok := RulePattern(" Bash(make deploy *) "); !ok || p != "make deploy *" {
 		t.Error(p)

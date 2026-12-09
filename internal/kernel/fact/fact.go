@@ -276,7 +276,7 @@ type Event struct {
 }
 
 // A ForgeCall is one call an agent made of the forge's program through
-// skein's shim (#3586): which API it reached, spec.ForgeREST or
+// skein's shim: which API it reached, spec.ForgeREST or
 // spec.ForgeGraphQL, and whether it wrote.
 type ForgeCall struct {
 	Machine             string `json:",omitempty"` // the machine that observed it

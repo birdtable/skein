@@ -50,7 +50,7 @@ func ciCase(read func(ciRun) string) func(*testing.T) CICase {
 	}
 }
 
-// #1943: the suite every CI is held to, run against the fake.
+// The suite every CI is held to, run against the fake.
 //
 // What it costs when this fails: a CI adapter decides on its own what a
 // run that never reported is, and a missing check reads as a pass.

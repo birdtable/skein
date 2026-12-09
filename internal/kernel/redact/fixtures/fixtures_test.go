@@ -1,5 +1,5 @@
 // Package fixtures holds one made-up example of each secret shape the
-// engine's redactor and gitleaks take out (#2664), in shapes.json: shapes
+// engine's redactor and gitleaks take out, in shapes.json: shapes
 // only, no value that is or was a live secret. Tests that need a secret
 // read one here; .gitleaks.toml passes the file by its path, and
 // internal/tooling/repo's TestGitleaksFindsEachFixtureShape has the pinned

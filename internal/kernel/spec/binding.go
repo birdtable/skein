@@ -7,7 +7,7 @@ import (
 
 // The binding: which session an agent is, written by the SessionStart hook
 // into skein's own state folder, never into the worktree, and read by the
-// facts that keep the file, the domain's rules and the surfaces (#1103). It
+// facts that keep the file, the domain's rules and the surfaces. It
 // is the one way to find an agent that works for every launcher.
 
 // A Binding is which session an agent is: a row of its fleet's bindings.

@@ -41,7 +41,7 @@ func TestATokenIsMaskedThroughTheWiredShapes(t *testing.T) {
 	if got := Shapes().String("tok" + "en = " + x("z", 16)); got != "token = [redacted: generic-api-key]" {
 		t.Errorf("a generic key keeps its key=: %q", got)
 	}
-	// The old patterns' width (the review of #3678): each of
+	// The old patterns' width (from review): each of
 	// these showed in full under Common alone.
 	for _, c := range []struct{ secret, want string }{
 		{"xo" + "xa-" + x("a1", 6), "[redacted: slack-token]"},

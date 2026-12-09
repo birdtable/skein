@@ -1,5 +1,5 @@
 {
-  "_note": "Made-up values, one of each secret shape the engine's redactor and gitleaks take out (#2664): none is or was a live secret. .gitleaks.toml passes this file by its path.",
+  "_note": "Made-up values, one of each secret shape the engine's redactor and gitleaks take out: none is or was a live secret. .gitleaks.toml passes this file by its path.",
   "shapes": [
     {
       "rule": "private-key",

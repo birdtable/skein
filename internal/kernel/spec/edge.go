@@ -20,7 +20,7 @@ type Reply struct {
 	// the inbox a note or a stand-down is delivered through.
 	Watch []string
 	// Path are the folders a session start puts first on the PATH of the
-	// session's commands: the forge program's shim's (#3586).
+	// session's commands: the forge program's shim's.
 	Path []string
 	// Deny is why a tool call is refused; "" lets it through.
 	Deny string

@@ -95,7 +95,7 @@ func TestTildeIsExpandsInverse(t *testing.T) {
 		}
 	}
 	// A home behind a link: Dirs carries both its forms, as dirs.Read fills
-	// them (the kernel resolves no link, #3519), and a path under its real
+	// them (the kernel resolves no link), and a path under its real
 	// folder is ~. The real folder is the target by its real path, since the
 	// temp folder may itself sit behind a link, as /tmp does on a Mac.
 	target, err := filepath.EvalSymlinks(t.TempDir())

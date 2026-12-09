@@ -26,7 +26,7 @@ type MachineInfo struct {
 	Boot *time.Time
 	// Disk is the free space of the volume skein's state folder is on,
 	// where every agent's folder and scratch grow: the disk guard's
-	// reading (#3475). Its Unread says why it is not read.
+	// reading. Its Unread says why it is not read.
 	Disk DiskReading
 	// WSL is whether the machine runs under WSL, from the kernel's version
 	// line, Unread when that can't be read.

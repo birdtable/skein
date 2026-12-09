@@ -1,6 +1,6 @@
 package spec
 
-// The policy floor's managed file is the runtime's (D7, #1859):
+// The policy floor's managed file is the runtime's (D7):
 // its bytes, the admin location it goes to and its writer, so nothing above
 // the adapter names the runtime's file. The writer runs only where
 // machine.toml's [floor] write turns it on (operator, 6 Dec): it writes
