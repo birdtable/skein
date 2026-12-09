@@ -19,22 +19,22 @@ type stubEngineDoor struct{ err error }
 func (s stubEngineDoor) Up(context.Context) error               { return s.err }
 func (s stubEngineDoor) Await(context.Context, time.Time) error { return s.err }
 func (s stubEngineDoor) Fleets(context.Context) (spec.EngineFleets, error) {
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, s.err
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: []spec.EngineFleet{{Name: "acme"}}}, s.err
 }
 func (s stubEngineDoor) Own(_ context.Context, name, file string) (spec.EngineFleets, error) {
-	return spec.EngineFleets{Contract: spec.ContractVersion, Fleets: []spec.EngineFleet{{Name: name, File: file}}}, s.err
+	return spec.EngineFleets{Contract: spec.DoorVersion, Fleets: []spec.EngineFleet{{Name: name, File: file}}}, s.err
 }
 func (s stubEngineDoor) LetGo(context.Context, string) (spec.EngineFleets, error) {
-	return spec.EngineFleets{Contract: spec.ContractVersion}, s.err
+	return spec.EngineFleets{Contract: spec.DoorVersion}, s.err
 }
 func (s stubEngineDoor) Apply(_ context.Context, c spec.EngineCommand) (spec.EngineQueued, error) {
-	return spec.EngineQueued{Contract: spec.ContractVersion, ID: c.Command}, s.err
+	return spec.EngineQueued{Contract: spec.DoorVersion, ID: c.Command}, s.err
 }
 func (s stubEngineDoor) Applied(_ context.Context, id string, _ time.Duration) (spec.EngineApplied, bool, error) {
-	return spec.EngineApplied{Contract: spec.ContractVersion, ID: id, Code: 5}, s.err == nil, s.err
+	return spec.EngineApplied{Contract: spec.DoorVersion, ID: id, Code: 5}, s.err == nil, s.err
 }
 func (s stubEngineDoor) Pending(_ context.Context, fleet string, _ time.Duration) (spec.EngineCommand, bool, error) {
-	return spec.EngineCommand{Contract: spec.ContractVersion, Fleet: fleet}, s.err == nil, s.err
+	return spec.EngineCommand{Contract: spec.DoorVersion, Fleet: fleet}, s.err == nil, s.err
 }
 func (s stubEngineDoor) Done(context.Context, spec.EngineApplied) error { return s.err }
 

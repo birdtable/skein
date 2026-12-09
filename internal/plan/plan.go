@@ -21,9 +21,7 @@ import (
 	"time"
 
 	"github.com/birdtable/skein/internal/config"
-	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/ending"
@@ -280,11 +278,15 @@ type Observed struct {
 	// last SessionStart was a /clear, which minted a new session.
 	Ended   string
 	Cleared bool
+	// Live is the work an on-demand agent that is down still holds, in
+	// words: its open ticket, or what its folder holds unsaved. "" is none,
+	// or none read, which restarts nothing (R5).
+	Live string
 	// Holding are the live processes whose session records name Session,
 	// the agent's own (OwnPID, its binding's) among them: more than one is
 	// a hand-run resume of its conversation (#315). HoldersUnread is why
 	// they could not be read.
-	Holding       []state.Holder
+	Holding       []statecontract.Holder
 	OwnPID        int
 	HoldersUnread string
 }
@@ -330,6 +332,10 @@ type World struct {
 	// BootUnread says why: the plan then reads no process as a crash (R9).
 	Boot       time.Time
 	BootUnread string
+	// Sweep is the roster's [sweep] restart: whether a round starts again
+	// an on-demand agent that went down with live work, and the least time
+	// since its last start before it does.
+	Sweep Sweep
 	// Context is the context size at agent's last reply, in tokens, asked
 	// only of an agent about to resume: nil, or false for one that can't be
 	// read, never reads it past resume_max (R5).
@@ -497,7 +503,7 @@ func atPrompt(o Observed) bool {
 }
 
 // Make is the plan for w: every agent's action, the queue in order.
-func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) Plan {
+func Make(ctx context.Context, w World, guards *contract.Registry, now time.Time) Plan {
 	p := Plan{Schema: Schema, Project: w.Project, Actions: []Action{}}
 	if w.Unread != "" {
 		p.Unread = w.Unread
@@ -509,35 +515,7 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 		byName[a.Name] = a
 	}
 	pick := picker(w, byName)
-	var cands []Action
-	for _, a := range w.Agents {
-		act, ok := classify(w, a, w.Observed[a.Name], now)
-		switch {
-		case !ok:
-		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
-			// Without the list, idle is the records' word alone: nothing
-			// is stood down on it (R5).
-			act.Do = Leave
-			act.Reason = "held by the launcher; its state is unread: " + w.NoList
-			p.Actions = append(p.Actions, act)
-		case w.NoList != "" && act.Starts():
-			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "claude's session list is unread: " + w.NoList
-			p.Actions = append(p.Actions, act)
-		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
-			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
-			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
-			p.Actions = append(p.Actions, act)
-		case w.NoLedger != "" && act.Starts():
-			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
-			act.Reason = "the ledger is unread: " + w.NoLedger
-			p.Actions = append(p.Actions, act)
-		case act.Starts():
-			cands = append(cands, act)
-		default:
-			p.Actions = append(p.Actions, act)
-		}
-	}
+	cands := p.sorted(w, now)
 	since := func(name string) time.Time {
 		if t, ok := w.Since[name]; ok {
 			return t
@@ -568,23 +546,16 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 			p.Actions = append(p.Actions, act)
 			continue
 		}
-		s := contract.Start{Project: w.Project, Agent: a.Name, Account: a.Pin(), Resume: act.Then == Resume || act.Do == Resume,
-			Kind: a.Kind, Team: a.Team, KindMax: a.Effective.Limits.KindMax, Model: a.Effective.Model, Fleet: &fleet, PastLimit: a.PastLimit}
-		x := pick(a.Name)
-		s.Acct, s.PickErr = x.acct, x.err
-		s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
-		first, all := guard.Check(ctx, guards, s)
+		s := startOf(w, a, act, &fleet, pick(a.Name))
+		first, all := contract.Check(ctx, guards, s)
 		act.Verdicts = all
-		var bytes int64
-		for _, v := range all {
-			bytes = max(bytes, v.Bytes)
-		}
+		bytes := mostBytes(all)
 		if first != nil {
 			pos++
 			act.Do, act.Position, act.Code, act.Guard, act.Until = Queued, pos, first.Code(), first.Guard, first.Until
 			act.Then, act.Fresh = "", a.Fresh
 			act.Reason = first.Reason
-			if guard.Room(first.Guard) {
+			if spec.GuardRoom(first.Guard) {
 				blocked = a.Name
 			}
 			p.Actions = append(p.Actions, act)
@@ -601,6 +572,61 @@ func Make(ctx context.Context, w World, guards *guard.Registry, now time.Time) P
 	}
 	carryAccounts(&p, w, pick)
 	return p
+}
+
+// sorted puts each agent's action that is no start into p, in roster order,
+// and returns the starts left to check against the guards. Without the session
+// list or the ledger a start is refused, or waits for the Engine, here.
+func (p *Plan) sorted(w World, now time.Time) []Action {
+	var cands []Action
+	for _, a := range w.Agents {
+		act, ok := classify(w, a, w.Observed[a.Name], now)
+		switch {
+		case !ok:
+		case w.NoList != "" && (act.Do == Leave || act.Do == Sleep) && w.Observed[a.Name].Held:
+			// Without the list, idle is the records' word alone: nothing
+			// is stood down on it (R5).
+			act.Do = Leave
+			act.Reason = "held by the launcher; its state is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoList != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "claude's session list is unread: " + w.NoList
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts() && w.LedgerLater:
+			act.Do, act.Then, act.Code = Wait, "", ending.Code(ending.Refused)
+			act.Reason = "its start is checked once the Engine answers, which --apply starts first"
+			p.Actions = append(p.Actions, act)
+		case w.NoLedger != "" && act.Starts():
+			act.Do, act.Then, act.Code = Refused, "", ending.Code(ending.Failed)
+			act.Reason = "the ledger is unread: " + w.NoLedger
+			p.Actions = append(p.Actions, act)
+		case act.Starts():
+			cands = append(cands, act)
+		default:
+			p.Actions = append(p.Actions, act)
+		}
+	}
+	return cands
+}
+
+// startOf is a's start, act, as the guards read it against fleet as counted
+// so far, on the account x picked.
+func startOf(w World, a Agent, act Action, fleet *contract.Fleet, x picked) contract.Start {
+	s := contract.Start{Project: w.Project, Agent: a.Name, Account: a.Pin(), Resume: act.Then == Resume || act.Do == Resume,
+		Kind: a.Kind, Team: a.Team, KindMax: a.Effective.Limits.KindMax, Model: a.Effective.Model, Fleet: fleet, PastLimit: a.PastLimit}
+	s.Acct, s.PickErr = x.acct, x.err
+	s.Session, s.Holders, s.HoldersUnread = holdersOf(w.Observed[a.Name], s.Resume)
+	return s
+}
+
+// mostBytes is the most memory any verdict in all says the start takes.
+func mostBytes(all []contract.Verdict) int64 {
+	var bytes int64
+	for _, v := range all {
+		bytes = max(bytes, v.Bytes)
+	}
+	return bytes
 }
 
 // lifted is whether --past-limit let a guard's refusal through.
@@ -664,7 +690,7 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		if o.State == "" || o.State == statecontract.Unknown {
 			act.Reason = "held by the launcher; its state is unknown: " + o.Why
 		}
-		if n := state.Outside(o.Holding, o.OwnPID); n != "" {
+		if n := statecontract.Outside(o.Holding, o.OwnPID); n != "" {
 			act.Reason += "; " + n
 		}
 		act = withAccountNote(idleStandDown(act, a, o, now), a, o)
@@ -707,6 +733,10 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		act.Then, act.Reason = restart(w, a, o)
 		act.Reason = fmt.Sprintf("the host rebooted at %s after its last start at %s, with no end recorded: a crash, not an exit; %s",
 			w.Boot.UTC().Format("15:04Z"), o.RanAt.UTC().Format("15:04Z"), act.Reason)
+	case o.Dead && !o.Closed && a.OnDemand && revives(w, a, o, now):
+		act.Do = Restart
+		act.Then, act.Reason = restart(w, a, o)
+		act.Reason = "on-demand, down with live work (" + o.Live + "): [sweep] restart; " + act.Reason
 	case o.Dead && o.Closed && (a.Asleep || a.OnDemand):
 		// Closed once, and the launcher still lists it: a second close
 		// ends nothing and writes a line every round (#417).
@@ -731,6 +761,8 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 	case a.OnDemand && a.Held > 0:
 		act.Do, act.Reason = woken(w, a, o)
 		act.Dispatch = true
+	case a.OnDemand && revives(w, a, o, now):
+		act.Do, act.Reason = comes(w, a, o, "on-demand, down with live work ("+o.Live+"): [sweep] restart")
 	case a.OnDemand && a.HeldUnread != "":
 		act.Do, act.Reason = Leave, "on-demand; its inbox is unread, so nothing wakes it: "+a.HeldUnread
 	case a.OnDemand && a.Asleep:
@@ -752,6 +784,26 @@ func classify(w World, a Agent, o Observed, now time.Time) (Action, bool) {
 		act.Reason += "; " + a.Stopped
 	}
 	return act, true
+}
+
+// A Sweep is the roster's [sweep] restart, as the plan reads it.
+type Sweep struct {
+	Restart bool
+	After   time.Duration
+}
+
+// revives is whether a down on-demand agent starts again for the work it
+// still holds: it went down by a crash or an exit of its own, not by a stop,
+// a park or a stand-down a person or a lead asked since its last start, and
+// not so soon after that start that it would start every round.
+func revives(w World, a Agent, o Observed, now time.Time) bool {
+	if !w.Sweep.Restart || o.Live == "" || a.Instance || a.Adopted || a.Asleep || a.Parked || a.Stopped != "" {
+		return false
+	}
+	if o.Ended == EndedAsked {
+		return false
+	}
+	return o.RanAt.IsZero() || now.Sub(o.RanAt) >= w.Sweep.After
 }
 
 // AsleepNote is what plan and status say of an agent asleep and down.
@@ -876,7 +928,7 @@ func holdersOf(o Observed, resume bool) (string, []contract.Held, string) {
 		return "", nil, ""
 	}
 	var held []contract.Held
-	for _, h := range state.Others(o.Holding, o.OwnPID, !o.Held || o.Dead) {
+	for _, h := range statecontract.Others(o.Holding, o.OwnPID, !o.Held || o.Dead) {
 		held = append(held, contract.Held{PID: h.PID, Started: h.Started})
 	}
 	return o.Session, held, o.HoldersUnread

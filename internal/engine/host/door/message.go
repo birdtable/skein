@@ -42,7 +42,7 @@ func messageRoute(mux *http.ServeMux, k Keeper) {
 		case err != nil:
 			refused(w, err)
 		default:
-			answer(w, http.StatusOK, spec.EngineDelivered{Contract: spec.ContractVersion, Delivered: got.Delivered, Session: got.Session, Held: got.Held})
+			answer(w, http.StatusOK, spec.EngineDelivered{Contract: spec.DoorVersion, Delivered: got.Delivered, Session: got.Session, Held: got.Held})
 		}
 	})
 }

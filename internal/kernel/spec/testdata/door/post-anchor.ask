@@ -1,0 +1,11 @@
+spec.EngineAnchor
+contract int
+project string
+anchor spec.EngineAnchorRow
+anchor.machine string
+anchor.at time.Time
+anchor.seq uint64
+anchor.hash string
+anchor.kind string
+anchor.receipt string omitempty
+anchor.reason string omitempty

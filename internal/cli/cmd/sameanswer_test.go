@@ -12,7 +12,6 @@ import (
 	runclaude "github.com/birdtable/skein/internal/adapters/runtime/claude"
 	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/formation"
@@ -82,7 +81,7 @@ func TestStatusAndTheViewSayTheSame(t *testing.T) {
 			if a.State != v.state || a.Source != v.source {
 				t.Errorf("%s: status says %q from %q (%s), the view %q from %q", key, a.State, a.Source, a.Why, v.state, v.source)
 			}
-			if want, ok := hooked[key]; ok && (a.State != want || a.Source != state.SourceHook) {
+			if want, ok := hooked[key]; ok && (a.State != want || a.Source != contract.SourceHook) {
 				t.Errorf("%s: %q from %q, want %q from the hook events", key, a.State, a.Source, want)
 			}
 		}

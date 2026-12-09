@@ -9,7 +9,6 @@ import (
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/guard"
 	"github.com/birdtable/skein/internal/domain/guard/contract"
-	"github.com/birdtable/skein/internal/domain/state"
 	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -245,7 +244,7 @@ func TestARunningAgentWithASecondProcessOnItsSessionNamesIt(t *testing.T) {
 	at := time.UnixMilli(1792500000000)
 	w := World{Project: "acme", Agents: []Agent{agent("b1", "builder", "", "", 0, 0)},
 		Observed: map[string]Observed{"b1": {Held: true, State: statecontract.Working, OwnPID: 41, Session: "s1",
-			Holding: []state.Holder{{PID: 41, Started: at}, {PID: 52, Started: at.Add(time.Hour)}}}}}
+			Holding: []statecontract.Holder{{PID: 41, Started: at}, {PID: 52, Started: at.Add(time.Hour)}}}}}
 	p := Make(context.Background(), w, guards(9), t0)
 	const want = "running, working; its session is also held by pid 52, since 13:40Z, a process skein did not bind to it"
 	if got := actions(p); got != "leave b1" || p.Actions[0].Reason != want {

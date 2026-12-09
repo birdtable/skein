@@ -13,6 +13,7 @@ import (
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/state"
+	statecontract "github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/facts/event"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -33,7 +34,7 @@ func sessionsHeldTwice(ctx context.Context, homes []spec.Home) []string {
 			continue
 		}
 		seen[id] = true
-		if n := state.Several(state.Holders(reads, id, proc.Alive)); n != "" {
+		if n := statecontract.Several(state.Holders(reads, id, proc.Alive)); n != "" {
 			out = append(out, fmt.Sprintf("session %s: %s, one of them resumed by hand", id[:min(8, len(id))], strings.TrimPrefix(n, "session held by ")))
 		}
 	}
