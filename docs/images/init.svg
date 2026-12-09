@@ -7,39 +7,39 @@
 <text x="38.86 47.29 55.72 64.15 72.58" y="64" fill="#1e1e1e">skein</text>
 <text x="89.44 97.87 106.30 114.73" y="64" fill="#1e1e1e">init</text>
 <rect x="22.00" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="30.43" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="38.86" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="55.72" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="64.15" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="72.58" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="89.44" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="97.87" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="106.30" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="131.59" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="140.02" y="90.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="156.88" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="165.31" y="101.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="182.17" y="90.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="30.43" y="90.50" width="8.73" height="10.80" fill="#197295"/>
+<rect x="38.86" y="90.50" width="8.73" height="10.80" fill="#207099"/>
+<rect x="55.72" y="90.50" width="8.73" height="21.30" fill="#2b6ca2"/>
+<rect x="64.15" y="101.00" width="8.73" height="10.80" fill="#306aa6"/>
+<rect x="72.58" y="90.50" width="8.73" height="10.80" fill="#3468ab"/>
+<rect x="89.44" y="90.50" width="8.73" height="21.30" fill="#3a64b4"/>
+<rect x="97.87" y="90.50" width="8.73" height="10.80" fill="#3d62b8"/>
+<rect x="106.30" y="90.50" width="8.73" height="10.80" fill="#405fbd"/>
+<rect x="123.16" y="90.50" width="8.73" height="10.80" fill="#445bc6"/>
+<rect x="131.59" y="90.50" width="8.73" height="21.30" fill="#4658ca"/>
+<rect x="140.02" y="90.50" width="8.73" height="10.80" fill="#4855cf"/>
+<rect x="156.88" y="90.50" width="8.73" height="21.30" fill="#4b50d8"/>
+<rect x="165.31" y="101.00" width="8.73" height="10.80" fill="#4c4cdc"/>
+<rect x="182.17" y="90.50" width="8.73" height="21.30" fill="#4f46e5"/>
 <text x="215.89 224.32 232.75 241.18 249.61 258.04" y="106" fill="#6b7078">agents</text>
 <text x="274.90 283.33 291.76 300.19" y="106" fill="#6b7078">that</text>
 <text x="317.05 325.48 333.91" y="106" fill="#6b7078">fly</text>
 <text x="350.77 359.20" y="106" fill="#6b7078">in</text>
 <text x="376.06 384.49 392.92 401.35 409.78 418.21 426.64 435.07 443.50" y="106" fill="#6b7078">formation</text>
 <rect x="22.00" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="30.43" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="38.86" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="55.72" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="72.58" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="89.44" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="97.87" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="106.30" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="123.16" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="131.59" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="140.02" y="122.00" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="156.88" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
-<rect x="173.74" y="111.50" width="8.73" height="10.80" fill="#0e7490"/>
-<rect x="182.17" y="111.50" width="8.73" height="21.30" fill="#0e7490"/>
+<rect x="30.43" y="122.00" width="8.73" height="10.80" fill="#197295"/>
+<rect x="38.86" y="111.50" width="8.73" height="10.80" fill="#207099"/>
+<rect x="55.72" y="111.50" width="8.73" height="21.30" fill="#2b6ca2"/>
+<rect x="72.58" y="111.50" width="8.73" height="21.30" fill="#3468ab"/>
+<rect x="89.44" y="111.50" width="8.73" height="21.30" fill="#3a64b4"/>
+<rect x="97.87" y="111.50" width="8.73" height="21.30" fill="#3d62b8"/>
+<rect x="106.30" y="122.00" width="8.73" height="10.80" fill="#405fbd"/>
+<rect x="123.16" y="122.00" width="8.73" height="10.80" fill="#445bc6"/>
+<rect x="131.59" y="111.50" width="8.73" height="21.30" fill="#4658ca"/>
+<rect x="140.02" y="122.00" width="8.73" height="10.80" fill="#4855cf"/>
+<rect x="156.88" y="111.50" width="8.73" height="21.30" fill="#4b50d8"/>
+<rect x="173.74" y="111.50" width="8.73" height="10.80" fill="#4e49e1"/>
+<rect x="182.17" y="111.50" width="8.73" height="21.30" fill="#4f46e5"/>
 <circle cx="218.00" cy="114.12" r="1.77" fill="#6b7078"/>
 <circle cx="218.00" cy="124.62" r="1.77" fill="#6b7078"/>
 <circle cx="222.21" cy="119.38" r="1.77" fill="#6b7078"/>
