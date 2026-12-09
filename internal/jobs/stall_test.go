@@ -112,7 +112,7 @@ func TestAHeldRunRecordsItsProgress(t *testing.T) {
 	defer h.Release()
 	t0 := time.Date(2026, 12, 9, 22, 0, 0, 0, time.UTC)
 	table := kspec.ProcTable{10: {PID: 10, UsedRead: true}, 11: {PID: 11, PPID: 10, Used: time.Second, UsedRead: true}}
-	// each sample takes its table and its time from steps, on the watch's
+	// each sample takes its table and its time from steps, on the sampler's
 	// own goroutine, so the test shares no variable with it; a nil table, or
 	// steps closed, is a table that can't be read
 	type step struct {
