@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/birdtable/skein/internal/config"
 	"github.com/birdtable/skein/internal/domain/budget"
@@ -50,7 +51,8 @@ func mustTree(t *testing.T, files map[string]string) *config.Tree {
 
 // Each usage setting's default is read from the one place that defines it: a
 // roster that sets no [budgets] has no per_run and no per_item, none and
-// never 0, and its warn_at is domain/budget's WarnAt, 80. A project's
+// never 0, its warn_at is domain/budget's WarnAt, 80, and its windows are
+// domain/budget's, the last 24 hours and the last 7 days. A project's
 // [budgets] is every agent's, a kind file's budget wins for its own agents,
 // and warn_at holds where set.
 //
@@ -72,9 +74,12 @@ func TestUsageSettingsDefaults(t *testing.T) {
 	if b.WarnAt != 0 || budget.WarnAt != 80 {
 		t.Errorf("warn_at with no [budgets] is domain/budget's WarnAt, 80: %d, %d", b.WarnAt, budget.WarnAt)
 	}
+	if day, week := Windows(b); day != 24*time.Hour || week != 7*24*time.Hour {
+		t.Errorf("the windows with no [budgets] are 24h and 7d: %v, %v", day, week)
+	}
 
 	set := mustTree(t, map[string]string{
-		"skein.toml":            roster + "\n[budgets]\nper_run = { tokens = 2_000_000 }\nper_item = { tokens = 500_000 }\nwarn_at = 90\n",
+		"skein.toml":            roster + "\n[budgets]\nper_run = { tokens = 2_000_000 }\nper_item = { tokens = 500_000 }\nwarn_at = 90\nday_window = \"12h\"\nweek_window = \"30d\"\n",
 		"kinds/builder.toml":    "model = \"opus\"\nbudget = { per_run = { tokens = 300_000 } }\n",
 		"kinds/orchestrator.md": "x\n",
 	})
@@ -85,6 +90,9 @@ func TestUsageSettingsDefaults(t *testing.T) {
 	}
 	if hub.Limits[read.KeyPerRun].Tokens != 2_000_000 || hub.WarnAt != 90 {
 		t.Errorf("the hub's budgets, the project's: %+v", hub)
+	}
+	if day, week := Windows(builder); day != 12*time.Hour || week != 30*24*time.Hour {
+		t.Errorf("the windows [budgets] sets: %v, %v", day, week)
 	}
 }
 

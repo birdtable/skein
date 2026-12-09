@@ -4,13 +4,20 @@ package budget
 
 import (
 	"fmt"
+	"time"
 
 	"github.com/birdtable/skein/internal/domain/budget/contract"
 )
 
-// WarnAt is the share of a budget, in percent, from which it warns when
-// [budgets] sets no warn_at: skein's default, defined here alone.
-const WarnAt = 80
+// skein's defaults for [budgets], defined here alone: WarnAt is the share of
+// a budget, in percent, from which it warns where no warn_at is set, and
+// DayWindow and WeekWindow the rolling windows skein usage sums an agent's
+// tokens over where no day_window or week_window is.
+const (
+	WarnAt     = 80
+	DayWindow  = 24 * time.Hour
+	WeekWindow = 7 * DayWindow
+)
 
 // Verdict is spend held to b: ok under its warning or with no budget set,
 // warn from b's WarnAt percent (WarnAt where b sets none), and past once the

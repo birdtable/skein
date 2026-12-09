@@ -4,6 +4,7 @@ import (
 	"os"
 	"reflect"
 	"testing"
+	"time"
 )
 
 // The 11.6 example [budgets] is read with each budget's limit and line, and
@@ -25,7 +26,7 @@ func TestBudgetsCfg(t *testing.T) {
 		t.Fatalf("the example: %v %v", err, finds)
 	}
 	p := func(line int) Source { return Source{Level: Project, File: "skein.toml", Line: line} }
-	want := BudgetsTable{WarnAt: 90, Limits: map[string]Limit{
+	want := BudgetsTable{WarnAt: 90, DayWindow: 12 * time.Hour, WeekWindow: 7 * 24 * time.Hour, Limits: map[string]Limit{
 		KeySkeinOverhead: {TokensShare: 0.03, HookMsP99: 300, At: p(6)},
 		KeyPerRun:        {Tokens: 2_000_000, At: p(7)},
 		KeyPerItem:       {Tokens: 500_000, At: p(8)},
@@ -48,12 +49,14 @@ func TestBudgetsCfg(t *testing.T) {
 		t.Errorf("a kind with no budget keeps the project's:\n%+v", got)
 	}
 
-	_, finds, err = Budgets(Project, "skein.toml", []byte("[budgets]\nper_runn = { tokens = 10 }\nper_item = { tokens = 0 }\nper_run = { tokens = 10, mode = \"refuse\" }\nwarn_at = 120\n"))
+	_, finds, err = Budgets(Project, "skein.toml", []byte("[budgets]\nper_runn = { tokens = 10 }\nper_item = { tokens = 0 }\nper_run = { tokens = 10, mode = \"refuse\" }\nwarn_at = 120\nday_window = \"0h\"\nweek_window = \"a week\"\n"))
 	wantFinds := []Finding{
-		{At: p(2), Key: "per_runn", Text: "budgets holds no key per_runn; its keys are skein_overhead, per_run, per_item, warn_at. Did you mean per_run?"},
+		{At: p(2), Key: "per_runn", Text: "budgets holds no key per_runn; its keys are skein_overhead, per_run, per_item, warn_at, day_window, week_window. Did you mean per_run?"},
 		{At: p(3), Key: KeyPerItem, Text: "budgets.per_item: tokens is a count, 1 or more"},
 		{At: p(4), Key: KeyPerRun, Text: "budgets.per_run: " + NoMode},
 		{At: p(5), Key: KeyWarnAt, Text: "budgets.warn_at: warn_at is a percent of a budget, 1 to 100, such as 80"},
+		{At: p(6), Key: KeyDayWindow, Text: "budgets.day_window: a window is a length above 0, such as \"24h\" or \"7d\""},
+		{At: p(7), Key: KeyWeekWindow, Text: "budgets.week_window: a window is a length above 0, such as \"24h\" or \"7d\""},
 	}
 	if err != nil || !reflect.DeepEqual(finds, wantFinds) {
 		t.Errorf("findings:\n%v\nwant\n%v", finds, wantFinds)

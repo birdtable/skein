@@ -7,8 +7,10 @@ package usage
 import (
 	"fmt"
 	"slices"
+	"time"
 
 	"github.com/birdtable/skein/internal/config"
+	"github.com/birdtable/skein/internal/domain/budget"
 	"github.com/birdtable/skein/internal/facts/roster/read"
 )
 
@@ -37,6 +39,19 @@ func Budgets(t *config.Tree, kind string) (b read.BudgetsTable, unread string) {
 		take(read.Kind, show, raw)
 	}
 	return read.ResolveBudgets(files...), unread
+}
+
+// Windows is the day's and the week's rolling windows b sets, each
+// domain/budget's default where b leaves it out.
+func Windows(b read.BudgetsTable) (day, week time.Duration) {
+	day, week = b.DayWindow, b.WeekWindow
+	if day <= 0 {
+		day = budget.DayWindow
+	}
+	if week <= 0 {
+		week = budget.WeekWindow
+	}
+	return day, week
 }
 
 // BudgetFindings is each finding in t's [budgets] and its kind files'

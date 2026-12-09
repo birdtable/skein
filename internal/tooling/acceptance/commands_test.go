@@ -56,7 +56,7 @@ func TestEachCommandExitsWithItsCode(t *testing.T) {
 		{[]string{"up", "--watch", "--file", acme(t)}, ending.Code(ending.Usage), "--watch applies each round"},
 		{[]string{"job"}, 0, "machine.toml has no [jobs]"},
 		{[]string{"hook", "list"}, 1, "skein hook list is not built"},
-		{[]string{"usage"}, 1, "skein usage is not built"},
+		{[]string{"usage"}, ending.Code(ending.NotReady), "skein.toml"},
 		{[]string{"usage", "--resources"}, 1, "skein usage --resources is not built"},
 		{[]string{"plan", "--capacity", "mini", "--file", acme(t)}, ending.Code(ending.NotReady), "no machine.toml, so no profile to plan for"},
 		{[]string{"ps", "--json", "--file", acme(t)}, 0, `"schema": 1`},

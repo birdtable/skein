@@ -322,6 +322,10 @@ func (r *fleetRows) LastHooks(context.Context, spec.LastHooksAsk) ([]spec.LastHo
 	return nil, nil
 }
 
+func (r *fleetRows) Usage(context.Context, spec.UsageAsk) (spec.FleetUsage, error) {
+	return spec.FleetUsage{}, nil
+}
+
 func (k *keeper) MachineEvents() (spec.MachineEvents, error) { return &k.rows, nil }
 
 func (k *keeper) MachineEventSums() (spec.MachineEventSums, error) { return &k.rows, nil }

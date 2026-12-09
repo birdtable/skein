@@ -2,7 +2,11 @@ package read
 
 // [budgets] in skein.toml: skein's own
 // overhead, a run's tokens and a work item's tokens, each a limit, and
-// warn_at, the share of a budget at which the lead is told. A budget warns
+// warn_at, the share of a budget at which the lead is told, and the two
+// rolling windows skein usage sums tokens over, day_window and week_window.
+// A run's tokens are its calls' tokens_in, tokens_out and cache_write:
+// cache_read, the rent of carrying a context, is left out, and skein usage
+// shows it apart as the cache's share. A budget warns
 // and never stops: stopping is a person's call, so a mode is a finding. A
 // kind's file may set its own per_run and per_item
 // (budget = { per_run = ..., per_item = ... }), which win over the
@@ -13,8 +17,10 @@ import (
 	"maps"
 	"slices"
 	"strings"
+	"time"
 
 	"github.com/birdtable/skein/internal/kernel/nearest"
+	"github.com/birdtable/skein/internal/kernel/retain"
 )
 
 // The budgets, as [budgets] names them, warn_at, and the kind file's key.
@@ -23,11 +29,15 @@ const (
 	KeyPerRun        = "per_run"
 	KeyPerItem       = "per_item"
 	KeyWarnAt        = "warn_at"
+	KeyDayWindow     = "day_window"
+	KeyWeekWindow    = "week_window"
 	KeyBudget        = "budget"
 )
 
 // BudgetKeys are the keys [budgets] may hold; any other is a finding.
-func BudgetKeys() []string { return []string{KeySkeinOverhead, KeyPerRun, KeyPerItem, KeyWarnAt} }
+func BudgetKeys() []string {
+	return []string{KeySkeinOverhead, KeyPerRun, KeyPerItem, KeyWarnAt, KeyDayWindow, KeyWeekWindow}
+}
 
 // KindBudgetKeys are the keys a kind file's budget may hold.
 func KindBudgetKeys() []string { return []string{KeyPerRun, KeyPerItem} }
@@ -45,12 +55,13 @@ type Limit struct {
 	At          Source
 }
 
-// A BudgetsTable is what one file sets: each budget by its key, and warn_at,
-// a percent, 0 where the file leaves it out. A key the file leaves out is
-// absent.
+// A BudgetsTable is what one file sets: each budget by its key, warn_at, a
+// percent, and the day's and the week's windows, each 0 where the file
+// leaves it out. A key the file leaves out is absent.
 type BudgetsTable struct {
-	Limits map[string]Limit
-	WarnAt int
+	Limits                map[string]Limit
+	WarnAt                int
+	DayWindow, WeekWindow time.Duration
 }
 
 // Budgets reads src, the file shown as show at level: skein.toml's
@@ -97,6 +108,19 @@ func Budgets(level, show string, src []byte) (BudgetsTable, []Finding, error) {
 			out.WarnAt = int(n)
 			continue
 		}
+		if k == KeyDayWindow || k == KeyWeekWindow {
+			d, ok := windowOf(t[k])
+			if !ok {
+				finds = append(finds, Finding{At: at(path), Key: k, Text: path + ": a window is a length above 0, such as \"24h\" or \"7d\""})
+				continue
+			}
+			if k == KeyDayWindow {
+				out.DayWindow = d
+			} else {
+				out.WeekWindow = d
+			}
+			continue
+		}
 		l, why := limitOf(k, t[k], path, at)
 		if why != "" {
 			finds = append(finds, Finding{At: at(path), Key: k, Text: path + ": " + why})
@@ -106,6 +130,23 @@ func Budgets(level, show string, src []byte) (BudgetsTable, []Finding, error) {
 	}
 	slices.SortStableFunc(finds, func(a, b Finding) int { return a.At.Line - b.At.Line })
 	return out, finds, nil
+}
+
+// windowOf reads a window: Go's duration ("24h", "90m") or whole days
+// ("7d"), above 0.
+func windowOf(v any) (time.Duration, bool) {
+	s, ok := v.(string)
+	if !ok {
+		return 0, false
+	}
+	if d, err := time.ParseDuration(s); err == nil {
+		return d, d > 0
+	}
+	if !strings.HasSuffix(s, "d") {
+		return 0, false
+	}
+	d, err := retain.ParseSpan(s)
+	return d, err == nil
 }
 
 // limitOf reads one budget's inline table, and says why when it can't.
@@ -150,13 +191,19 @@ func limitOf(key string, v any, path string, at func(string) Source) (Limit, str
 
 // ResolveBudgets is an agent's budgets, from its files broadest first
 // (project, then kind): a budget the narrower file sets wins whole, and so
-// does a warn_at.
+// do a warn_at and a window.
 func ResolveBudgets(files ...BudgetsTable) BudgetsTable {
 	out := BudgetsTable{Limits: map[string]Limit{}}
 	for _, f := range files {
 		maps.Copy(out.Limits, f.Limits)
 		if f.WarnAt > 0 {
 			out.WarnAt = f.WarnAt
+		}
+		if f.DayWindow > 0 {
+			out.DayWindow = f.DayWindow
+		}
+		if f.WeekWindow > 0 {
+			out.WeekWindow = f.WeekWindow
 		}
 	}
 	return out
