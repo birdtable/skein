@@ -398,7 +398,7 @@ step, and an answered ask takes no later step. Each notice sent is a row in the 
 database.
 
 In a state nobody watches (`unattended = true` in its `[states.<name>]`), a notice goes to its
-lead as ever, and a step to the operator is cut instead of sent: its row stays, in the state
+lead as ever, and a step to a person is cut instead of sent: its row stays, in the state
 `cut`, counted as its step, and goes if its ask is still open once the state is attended again.
 `tell` names the kinds a person is still sent then; it is empty by default, and `check` refuses a
 kind that is not info, ask or approval and a `tell` on a state that is not unattended.
@@ -414,7 +414,7 @@ still cut with no answer, each with the `--decides` key that answers it.
 # skein.toml
 [states.night]
 unattended = true
-tell       = ["approval"]   # an approval still reaches the operator at night
+tell       = ["approval"]   # an approval still reaches a person at night
 ```
 
 ## What the record keeps
