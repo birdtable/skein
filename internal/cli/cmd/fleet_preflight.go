@@ -2,7 +2,6 @@ package cmd
 
 import (
 	"context"
-	"fmt"
 	"slices"
 
 	"github.com/birdtable/skein/internal/app/lifecycle"
@@ -56,11 +55,7 @@ func (fl *crew) untrustedStarts(ctx context.Context, p plan.Plan) []string {
 			continue
 		}
 		if root := untrustedIn(ctx, GitRead, fl.Homes, act.Home, dir); root != "" {
-			if why := fl.writeRefusal(act.Home); why != "" {
-				out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: --apply refuses this start, since %s", act.Agent, act.Home, root, why))
-				continue
-			}
-			out = append(out, fmt.Sprintf("%s: the runtime in %s has not trusted %s, so this start sits at its trust dialog until it is trusted: --apply trusts it first%s (once per clone)", act.Agent, act.Home, root, fl.trustWrite(act.Home, root)))
+			out = append(out, plan.UntrustedLine(act, root, fl.writeRefusal(act.Home), fl.trustWrite(act.Home, root), fl.Roster.Trusts())) //nolint:contextcheck // only the runtime is read here: nothing is woken
 		}
 	}
 	return out
@@ -109,7 +104,7 @@ func (fl *crew) trustWrite(label, root string) string {
 // has, which writes nothing.
 func (fl *crew) homeWrites(ctx context.Context, p plan.Plan) []string {
 	rt := fl.deps(nil).Runtime //nolint:contextcheck // only the runtime is read here: nothing is woken
-	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal), plan.Unaccepted(ctx, rt, p, fl.Agents), fl.HomeDiffers(p))
+	return slices.Concat(fl.untrustedStarts(ctx, p), plan.AddedTrusts(ctx, rt, p, fl.adds(ctx), fl.writeRefusal, fl.Roster.Trusts()), plan.Unaccepted(ctx, rt, p, fl.Agents), fl.HomeDiffers(p))
 }
 
 // actingAs says, once, which caller each remote launcher has skein act as,

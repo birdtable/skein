@@ -198,8 +198,36 @@ func TestClaudeTrustNeedsTheHomeAndAnUntrustedRepository(t *testing.T) {
 	if root, err := c.Trust(context.Background(), "other", t.TempDir()); root != "" || err != nil {
 		t.Errorf("a home that is not there: %q, %v", root, err)
 	}
-	if root, err := c.Trust(context.Background(), "work", t.TempDir()); root != "" || err != nil {
-		t.Errorf("a folder in no repository: %q, %v", root, err)
+}
+
+// A folder in no repository, as an instance's own folder under the agents
+// folder is (#3584), is trusted by its own key, its links followed, once:
+// the key Claude looks up for it, as for an added directory. The plan's
+// line reads the same folder through UntrustedIn; status reads none, since
+// a start trusts it first.
+//
+// What it costs when this fails: every instance start sits at Claude's
+// trust dialog, which nobody answers at night.
+func TestTrustTrustsAFolderInNoRepositoryByItsOwnKey(t *testing.T) {
+	t.Parallel()
+	ctx := context.Background()
+	h, _ := homeWith(t, `{"projects":{}}`)
+	c := &Claude{Homes: []Home{h}, Git: gitread.DefaultBranch{}}
+	dir := isolate.TempDir(t)
+	if got := UntrustedIn(ctx, c.Git, []Home{h}, "work", dir); got != dir {
+		t.Errorf("the plan reads %q as untrusted, want %q", got, dir)
+	}
+	if got := Untrusted(ctx, c.Git, []Home{h}, dir); got != "" {
+		t.Errorf("status reads %q as waiting on a person", got)
+	}
+	if root, err := c.Trust(ctx, "work", dir); root != dir || err != nil {
+		t.Fatalf("a folder in no repository: %q, %v, want %q trusted", root, err, dir)
+	}
+	if trusted(t, h, dir) != spec.Yes {
+		t.Error("the folder is not trusted in the file")
+	}
+	if root, err := c.Trust(ctx, "work", dir); root != "" || err != nil {
+		t.Errorf("a trusted folder is left alone: %q, %v", root, err)
 	}
 }
 

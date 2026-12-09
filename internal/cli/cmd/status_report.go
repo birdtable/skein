@@ -1,18 +1,12 @@
 package cmd
 
 import (
-	"github.com/birdtable/skein/internal/app/observe"
 	"github.com/birdtable/skein/internal/app/statusread"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/paths"
 	"github.com/birdtable/skein/internal/kernel/spec"
 	"github.com/birdtable/skein/internal/plan"
 )
-
-// statusDrift is status's side of each question it and the view decide
-// apart today (observe.Drift): each is a ticket.
-var statusDrift = observe.Drift{BoundRuns: true, AdoptedDown: true, DeadUnlogged: true,
-	Count: func(n int) string { return plural(n, "session record", "session records") }}
 
 // A statusRead reads the status report over skein's folders dirs, which its
 // command read once at its start.
@@ -22,7 +16,7 @@ type statusRead struct{ dirs paths.Dirs }
 func (sr statusRead) report(f *formation.Formation, reads []spec.SessionRead) StatusReport {
 	cands, unbound := candidates(sr.dirs, f)
 	in := statusread.Input{Reads: reads, Candidates: cands, Unbound: unbound, Folders: projectFolders(sr.dirs, f),
-		Held: stopHolds(sr.dirs, f.Project), Settings: runSettings(sr.dirs, f), Drift: statusDrift,
+		Held: stopHolds(sr.dirs, f.Project), Settings: runSettings(sr.dirs, f), Drift: statusread.StatusDrift(),
 		Words:     statusread.Words{AdoptedDown: plan.AdoptedDown, GuardsOff: plan.GuardsOff, GuardsOn: plan.GuardsOn},
 		Hooks:     readHooks,
 		Untrusted: func(dir string) string { return untrusted(sr.dirs, dir) }}

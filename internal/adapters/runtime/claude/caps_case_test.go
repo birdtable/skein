@@ -46,9 +46,9 @@ func encoded(event string, r spec.Reply) (string, error) {
 // rungOf is the rung of the ladder a derived state came from, and an error
 // for one that no rung gave: a source that is none of the ladder's is unread
 // here, never a rung (R5).
-func rungOf(d state.Derived) (spec.StatusRung, error) {
+func rungOf(d contract.Derived) (spec.StatusRung, error) {
 	switch d.Source {
-	case state.SourceHook:
+	case contract.SourceHook:
 		return spec.RungHooks, nil
 	case spec.SourceList:
 		return spec.RungStream, nil
@@ -78,7 +78,7 @@ func hookRung() (spec.StatusRung, error) {
 		return "", err
 	}
 	rd := l[0].read("")
-	d := state.Derive(state.Facts{Record: &rd, Alive: spec.Yes, Hook: &state.HookReading{Session: rd.Record.SessionID, Kind: state.HookTurnStart}})
+	d := state.Derive(state.Facts{Record: &rd, Alive: spec.Yes, Hook: &contract.HookReading{Session: rd.Record.SessionID, Kind: contract.HookTurnStart}})
 	return rungOf(d)
 }
 

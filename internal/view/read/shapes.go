@@ -12,9 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/birdtable/skein/internal/app/observe"
 	api "github.com/birdtable/skein/internal/app/query/shape"
-	"github.com/birdtable/skein/internal/domain/state"
 	"github.com/birdtable/skein/internal/domain/state/contract"
 	"github.com/birdtable/skein/internal/formation"
 	"github.com/birdtable/skein/internal/kernel/spec"
@@ -225,7 +223,7 @@ func (p *project) common(live bool) []api.Unread {
 }
 
 // needsYou is what a person can do now about the agents, newest first:
-// state.NeedOf's rule, the one status and the report keep. The runtime's
+// contract.NeedOf's rule, the one status and the report keep. The runtime's
 // waitingFor is the agent's first annotation (apiAgent).
 func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 	out := []api.NeedsYou{}
@@ -234,7 +232,7 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 		if len(a.Annotate) > 0 {
 			note = a.Annotate[0]
 		}
-		need, ok := state.NeedOf(contract.State(a.State), note)
+		need, ok := contract.NeedOf(contract.State(a.State), note)
 		if !ok {
 			continue
 		}
@@ -245,11 +243,11 @@ func needsYou(project string, agents []api.Agent) []api.NeedsYou {
 }
 
 // needWords are each need as the list says it.
-var needWords = map[state.Need]string{
-	state.NeedPermission: "waiting on a permission prompt",
-	state.NeedQuestion:   "waiting on an answer",
-	state.NeedLogin:      "waiting on a trust or login step",
-	state.NeedStandDown:  "refused to stand down with unsaved work",
+var needWords = map[contract.Need]string{ //nolint:gochecknoglobals // a table, read only
+	contract.NeedPermission: "waiting on a permission prompt",
+	contract.NeedQuestion:   "waiting on an answer",
+	contract.NeedLogin:      "waiting on a trust or login step",
+	contract.NeedStandDown:  "refused to stand down with unsaved work",
 }
 
 // sortNeeds puts the newest first, and those with no time last.
@@ -409,7 +407,7 @@ func (p *project) resolveOutside(name string) api.Outside {
 	}
 	for _, rd := range p.w.records {
 		if rd.Err == nil && rd.Record.Name == name && p.w.alive(rd) == spec.Yes {
-			d := observe.Session(rd, spec.Yes)
+			d := p.w.r.cfg.Observe.Session(rd, spec.Yes)
 			o.State = string(d.State)
 			if rd.Record.Cwd != "" {
 				o.Dir = ptr(p.w.r.tilde(rd.Record.Cwd))
