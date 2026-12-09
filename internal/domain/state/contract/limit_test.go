@@ -8,8 +8,9 @@ import (
 )
 
 // A turn the account's limit ended reads limited, never idle, and the note
-// says until the latest reset of a full window, unread where the account or
-// a full window's reset was not read, and nothing once no window is full.
+// says until the latest reset of a full window, and unread where the account
+// or a full window's reset was not read, or no full window with a reset
+// ahead is read: never passed, never idle (R5).
 //
 // What it costs when this fails: a limited agent reads idle, so every
 // weekly limit is a stall notice per agent, and a sweep wakes it to fail
@@ -38,10 +39,14 @@ func TestLimitState(t *testing.T) {
 		"both full, the later":   {true, []spec.UsageWindow{{Pct: pct(100), Reset: at(time.Hour)}, {Pct: pct(100), Reset: at(3 * time.Hour)}}, "limit, until 15:00Z"},
 		"a full window, unreset": {true, []spec.UsageWindow{{Pct: pct(100), Reset: nil}}, LimitNote},
 		"no five-hour window":    {true, []spec.UsageWindow{{Pct: nil, Reset: nil}, {Pct: pct(100), Reset: at(time.Hour)}}, "limit, until 13:00Z"},
-		"nothing full: passed":   {true, []spec.UsageWindow{{Pct: pct(3), Reset: at(time.Hour)}}, ""},
+		"nothing full: unread":   {true, []spec.UsageWindow{{Pct: pct(3), Reset: at(time.Hour)}}, LimitNote},
+		"full, reset behind":     {true, []spec.UsageWindow{{Pct: pct(100), Reset: at(-time.Minute)}}, LimitNote},
 	} {
 		if got := LimitAs(c.read, c.windows, now); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
+		if until := LimitUntil(c.read, c.windows, now); until.IsZero() != (c.want == LimitNote) {
+			t.Errorf("%s: the reset %v, with the note %q", name, until, c.want)
 		}
 	}
 }

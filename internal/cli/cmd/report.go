@@ -119,7 +119,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 	g.logs, g.logsErr = readLogs(ctx, f, since, runlog.SourceWith(st.dirs, gitread.DefaultBranch{}))
 	mc, _ := machineConfig(st.dirs) //nolint:errcheck // no machine.toml: the defaults
 	stall, wait := mc.Notify.Durations()
-	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount()}
+	th := watch.Thresholds{StallAfter: stall, WaitAfter: wait, HeldAfter: mc.Notify.HeldDuration(), RetryGap: mc.Notify.RetryGapDuration(), Retries: mc.Notify.RetryCount(), ResumeAfter: mc.Notify.ResumeAfterDuration()}
 	watchAgents, members := map[string]watch.Agent{}, map[string]watch.Member{}
 	held, onDisk, jobsUnread := jobs.AgentsHolding(st.dirs, f.Project, mc.JobSlots())
 	stopped, _ := stoppedFile(st.dirs, f.Project) //nolint:errcheck // unread holds date nothing: the lead's own idle stands
@@ -141,7 +141,7 @@ func gatherFleet(ctx context.Context, f *formation.Formation, st StatusReport, o
 			session = b.SessionID
 		}
 		g.agents = append(g.agents, ra)
-		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
+		wa := watch.Agent{Name: a.Name, Kind: a.Role, Parent: a.Parent(), State: ra.State, Note: s.Note, Session: session, Started: s.started, IdleSince: s.idleSince, LimitUntil: s.limitUntil, ContextPast: s.ContextRise.PastSince(), WarnShare: s.ContextRise.WarnShare(), ContextWords: read.ContextText(s.Context, s.ContextLimit, s.ContextRise)}
 		if n, err := inbox.Pending(st.dirs, f.Project, a.Name); err == nil {
 			wa.Inbox = &n
 		}
