@@ -16,7 +16,7 @@ import (
 // as its end, in REST's lower-case words. A run still going has no
 // conclusion. An answer that counts more runs than it holds, one past the
 // pages a read takes, or one gh could not give, is an error, never fewer
-// runs or none (R5, #3591).
+// runs or none (R5).
 //
 // What it costs when this fails: a wait on a release run reads a forge that
 // is down, or a read cut at one page, as a run that never ended.

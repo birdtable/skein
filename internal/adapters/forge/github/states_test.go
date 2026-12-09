@@ -11,7 +11,7 @@ import (
 	"github.com/birdtable/skein/internal/tooling/standin"
 )
 
-// #4013: a sweep's tickets are read in one gh call, however many there are,
+// A sweep's tickets are read in one gh call, however many there are,
 // and a second read within sharedFor, by another process (this one's cache
 // cleared), reads the file the first wrote and calls gh not at all.
 //

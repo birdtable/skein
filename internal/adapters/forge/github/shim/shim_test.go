@@ -12,7 +12,7 @@ import (
 )
 
 // TestOfSaysWhatAGhCallAsks holds the one reading of gh's arguments: which
-// API a call reaches, whether it writes, and whether it watches (#3586).
+// API a call reaches, whether it writes, and whether it watches.
 func TestOfSaysWhatAGhCallAsks(t *testing.T) {
 	t.Parallel()
 	rest, graphql := spec.ForgeREST, spec.ForgeGraphQL
@@ -88,7 +88,7 @@ func mustEval(t *testing.T, p string) string {
 
 // TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins: Link makes dir/gh, a
 // link to skein, makes a link to an older skein again, and refuses a gh
-// that is no link of skein's rather than remove it (#3586).
+// that is no link of skein's rather than remove it.
 func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
 	t.Parallel()
 	dir := filepath.Join(t.TempDir(), "bin")
@@ -115,8 +115,7 @@ func TestLinkMakesTheShimOnceAndKeepsWhatIsNotSkeins(t *testing.T) {
 
 // TestCachedAddsACacheToARestReadOnly: a gh api GET of the REST API gets
 // --cache, so a loop re-reads gh's own cache; a write, a GraphQL call,
-// another command, a call with its own --cache, or no ttl is left as it is
-// (#3586 Ask 2).
+// another command, a call with its own --cache, or no ttl is left as it is.
 //
 // What it costs when this fails: a poll loop spends one call of the shared
 // quota a turn, or a write is answered from a cache.

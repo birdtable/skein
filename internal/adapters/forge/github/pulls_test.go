@@ -17,7 +17,7 @@ import (
 // last job ended and each job's conclusion, in REST's lower-case words. A
 // suite with no check run is an app's placeholder and no run; a run still
 // going has no conclusion, never a pass. An answer gh could not give, or one
-// cut short, is an error, never fewer pull requests or runs (R5, #4209).
+// cut short, is an error, never fewer pull requests or runs (R5).
 //
 // What it costs when this fails: the watch tells a builder of a run that has
 // not ended, or reads a forge that is down as a repo with no pull requests.

@@ -1,7 +1,7 @@
 package github
 
 // The run logs, read at a commit and written to the default branch: the
-// forge's one write (#4694). A write passes no hook of the run repo's, so
+// forge's one write. A write passes no hook of the run repo's, so
 // neither its push gate nor its phase sees it: the fence on the path, a
 // day's log in the roster's runs folder and nothing else, is what keeps it
 // to the run log, and it is checked before anything leaves the machine.
