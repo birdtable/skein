@@ -360,8 +360,6 @@ type engineAnchorsEdge struct {
 }
 
 // AnchorState is spec.EngineAnchors' AnchorState, recorded.
-//
-//nolint:dupl // one recorded call a method, as every edge here
 func (w engineAnchorsEdge) AnchorState(ctx context.Context, project, machine string) (spec.AnchorState, error) {
 	var out spec.AnchorState
 	err := w.r.CallContext(ctx, w.adapter, "anchor-state", project, func() (Sent, error) {
