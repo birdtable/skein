@@ -1491,3 +1491,16 @@ func (f *Formation) under(a Agent, lead string) bool {
 	}
 	return false
 }
+
+// ownKeys is the keys of the TOML file at path, none where it can't be read.
+func ownKeys(path string) map[string]any {
+	b, err := machine.ReadTrusted(path, machine.MaxConfig)
+	if err != nil {
+		return nil
+	}
+	m := map[string]any{}
+	if toml.Unmarshal(b, &m) != nil {
+		return nil
+	}
+	return m
+}
