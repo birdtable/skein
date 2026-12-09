@@ -7,11 +7,9 @@ package cmd
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"slices"
 
-	"github.com/birdtable/skein/internal/app/engine"
 	"github.com/birdtable/skein/internal/kernel/ending"
 	"github.com/birdtable/skein/internal/kernel/names"
 	"github.com/birdtable/skein/internal/kernel/paths"
@@ -56,11 +54,8 @@ func downHere(d paths.Dirs, project string) int {
 	if err == nil {
 		have, err = list.Read(ctx)
 	}
-	if errors.Is(err, spec.ErrEngineDown) && !unitInstalled(ctx) {
-		return ui.End(ui.Done(project + " is not handed to the Engine: there is no " + unitWord() + " to run it"))
-	}
-	if err != nil {
-		return ending.As(ending.Failed, ui.Die("%s", engine.DownRefusal(err)))
+	if code, refused := downRefused(ctx, project, err, true); refused {
+		return code
 	}
 	if !slices.ContainsFunc(have, func(f spec.Fleet) bool { return f.Name == project }) {
 		return ui.End(ui.Done(project + " is not handed to the Engine"))
