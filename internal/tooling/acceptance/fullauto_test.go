@@ -75,7 +75,7 @@ func TestAFullAutoFleetReachesNoPerson(t *testing.T) {
 	t.Run("prune", func(t *testing.T) {
 		t.Parallel()
 		fullAutoPrune(t)
-		waitingOn(t, "prune", "the Engine pruning in the round where a start or a job waits on the disk floor")
+		t.Run("floor", fullAutoPruneOnTheFloor)
 	})
 	t.Run("store", func(t *testing.T) {
 		t.Parallel()
