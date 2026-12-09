@@ -1,9 +1,8 @@
-# acme's budgets: skein's own overhead, a run's tokens and a work item's,
-# and the share of a budget at which the lead is told.
+# acme's budgets: a run's tokens and a work item's, and the share of a
+# budget at which the lead is told.
 project = "acme"
 
 [budgets]
-skein_overhead = { tokens_share = 0.03, hook_ms_p99 = 300 }
 per_run = { tokens = 2_000_000 }
 per_item = { tokens = 500_000 }
 warn_at = 90
