@@ -96,7 +96,9 @@ builder-2 = { kind = "builder", reports_to = "hub", repo = "acme/shop", summary 
 
 **2. Ready the machine.** `skein setup` installs skein's Claude Code plugin, which briefs and
 guards the sessions skein starts, and registers the project. It prints any step that is
-yours, such as trusting a folder in Claude for the first time.
+yours. A start marks the folders it hands Claude trusted in the config home it starts in, so no
+trust dialog waits for you: one key a folder in that home's `.claude.json`, named in the plan
+first. `trust_folders = false` in skein.toml leaves the dialog to you.
 
 ```bash
 skein setup
@@ -507,8 +509,13 @@ agent's settings; `skein plan` and `skein doctor` warn while it is missing. See 
 - **A repo's git hooks.** A push from an agent's worktree runs the hooks its repo holds on
   origin's default branch, armed once in the repo's main clone by hatch (`hatch hook arm`).
   skein arms `hooks/` or `.githooks/`, or what `[repos."acme/shop"] hooks` in skein.toml
-  names: a folder of the repo, a hook manager (read, never installed), or `"none"`. `check`
-  and `doctor` are red, naming the agents, for a clone whose pushes run none of its hooks.
+  names: a folder of the repo, a hook manager (read, never installed), or `"none"`. Each
+  round, with a start or without, reads whether the clone is still armed and arms it again
+  where hatch says it is not, as after a bump of the pinned hatch on that branch: one `hatch
+  hook armed` a repo a round, run as the clone's `tools/hatch.mod` pins it (`go tool`), or
+  hatch on PATH where the repo pins none. `rearm = false` in the repo's table arms it only ahead of a
+  start. `check` and `doctor` are red, naming the agents, for a clone whose pushes run none
+  of its hooks.
 - **An Engine no unit keeps.** A person's `up`, `start`, `run`, `park` or `send` hands its round
   to the Engine, and starts the Engine where it does not answer: through its unit where one is
   installed, else `skein-engine` beside `skein`, which then runs on its own and is not kept up
