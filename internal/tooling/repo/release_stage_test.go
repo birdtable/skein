@@ -29,7 +29,7 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 	}
 	for job, want := range map[string]string{
 		"verdict": "guard", "engine": "[guard, verdict]", "build": "[guard, verdict, engine]", "rebuild": "[guard, verdict, engine]",
-		"install": "[guard, build]", "publish": "[guard, build, rebuild, install]",
+		"install": "[guard, build]", "os": "[guard, verdict]", "publish": "[guard, build, rebuild, install, os]",
 	} {
 		if got := ciKey(jobs[job], "needs"); got != want {
 			t.Errorf("release.yml's %s needs %q, want %q", job, got, want)
@@ -58,6 +58,12 @@ func TestTheReleasePublishesOnlyAProvedTreeBuiltTwiceAndInstalled(t *testing.T) 
 	for _, want := range []string{"- os: ubuntu-latest\n            archive: linux_amd64", "- os: macos-latest\n            archive: darwin_arm64", "^--- PASS: TestTheReleaseArchiveRunsInAFreshHome "} {
 		if !strings.Contains(install, want) {
 			t.Errorf("release.yml's install lacks %q", want)
+		}
+	}
+	osJob := strings.Join(jobs["os"], "\n")
+	for _, want := range []string{"os: [macos-latest, macos-26-intel]", "fail-fast: false", "ref: refs/tags/${{ env.TAG }}", "go test -count=1 -timeout 45m ./..."} {
+		if !strings.Contains(osJob, want) {
+			t.Errorf("release.yml's os lacks %q: the systems a drain's proof leaves out are tested at the tag", want)
 		}
 	}
 	publish := strings.Join(jobs["publish"], "\n")

@@ -1,15 +1,16 @@
 # The release (B-625): built and published here, on a run a person starts
 # naming its tag, and on nothing else. No push to a branch, no pull request, no schedule. It runs
-# no test again: the tag's tree was proved once, by a drain's run of test.yml, and verdict asks for
-# that proof (the release checks the verdict, builds twice and
-# compares, and installs what it built). The guard refuses a tag that is not a release; verdict
+# Go test again only on the systems a drain's proof leaves out: the tag's tree was proved once on
+# Linux, by a drain's run of test.yml, and verdict asks for that proof; os runs go test on
+# macOS, arm and Intel, as the nightly's does (the release checks the verdict,
+# builds twice and compares, and installs what it built). The guard refuses a tag that is not a release; verdict
 # refuses a tag whose tree no green drain proved; engine builds skein-engine, with cgo for DuckDB's
 # library, on each system's own runner, twice, once for build and once for rebuild; build and
 # rebuild each have GoReleaser build skein, join that pass's four engines, and make the four
 # archives, four Linux packages and checksums.txt; build holds them to it, runs the Linux archive's
 # binary and holds every archive and package to carrying skein-engine;
 # install unpacks the archive for its runner, on Linux and on macOS, into a home of its own and
-# runs it; and publish, only when the two builds are the same byte for byte, publishes the
+# runs it; and publish, only when the two builds are the same byte for byte and os passed, publishes the
 # archives and packages build made, with the version's change notes. Every job has a time limit.
 #
 # Its only credential is its own GITHUB_TOKEN (R6: skein holds none): every module and tool it
@@ -377,10 +378,51 @@ jobs:
             exit 1
           }
 
+  # go test on the systems a drain's Linux proof leaves out, on the tag's tree: macOS, arm and Intel
+  # on arm and on Intel, as long-runs.yml's os job runs it every night. They test the platform
+  # packages' promises end to end, not skein's own OS code, which a rule keeps out. Publish waits for it.
+  os:
+    needs: [guard, verdict]
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, macos-26-intel]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    defaults:
+      run:
+        shell: bash
+    env:
+      GOFLAGS: -mod=mod
+      GOPROXY: https://proxy.golang.org
+      SKEIN_TEST: all
+      SKEIN_TEST_TIMEOUT: 12m
+      SKEIN_ACCEPT_TIMEOUT: 12m
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+
+      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+        with:
+          go-version-file: go.mod
+          cache: false
+
+      # TestRootModuleIsTidy runs go mod tidy offline, which reads every module's go.mod in the
+      # graph: a tidy run with the network fills the cache it reads.
+      - name: fill the module cache
+        run: go mod tidy -diff
+
+      - name: go test
+        run: go test -count=1 -timeout 45m ./...
+
   # The one job whose token writes: it builds nothing, and publishes build's archives only when
   # rebuild made the same bytes and both systems installed them.
   publish:
-    needs: [guard, build, rebuild, install]
+    needs: [guard, build, rebuild, install, os]
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
