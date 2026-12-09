@@ -30,6 +30,7 @@ start_prompt           override   string project kind agent
 chrome                 override   bool   project kind agent
 launcher               override   string kind agent
 start                  override   string kind agent
+ask_mode               override   string kind agent
 cross_session_inbound  override   string project kind agent
 message_max            strictest  int    machine project kind agent
 message_window         override   string machine project kind agent
