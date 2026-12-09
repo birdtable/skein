@@ -105,12 +105,7 @@ func personSteps(t *config.Tree) ([]string, int) {
 		}
 		clones[a.Repo] = main
 		if _, err := os.Stat(filepath.Join(main, ".git")); err != nil {
-			if _, named := f.Clones[a.Repo]; !named {
-				for _, c := range suggestClones(t.Dir(), a.Repo) {
-					steps = append(steps, fmt.Sprintf("suggested: your clone %s is %s; to hang its worktrees off it and clone nothing, add to machine.toml's [clones]: %q = %q", c, a.Repo, a.Repo, c))
-				}
-			}
-			steps = append(steps, "trust it once: claude in "+main+", accept the dialog, then /exit")
+			steps = append(steps, f.CloneSteps(a.Repo, "trust it once: claude in "+main+", accept the dialog, then /exit", func() []string { return suggestClones(t.Dir(), a.Repo) })...)
 		}
 	}
 	dirs, err := missingAddDirs(t)

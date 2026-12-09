@@ -391,12 +391,12 @@ whose sender and receiver are in different permission-mode classes (bypassing:
 `bypassPermissions`; prompting: `default`, `acceptEdits`, `auto`, `dontAsk`) until a person
 approves it, unless the receiver's `crossSessionInbound` says otherwise. A team under a hub
 in another class sets `cross_session_inbound = "accept"`, which skein writes into each
-agent's `--settings`; `plan` and `doctor` warn when it is missing. README, "Sessions in
+agent's `--settings`; `plan` and `doctor` warn when it is missing. docs/configuration.md, "Sessions in
 different permission modes".
 
 **bypassPermissions is a fleet's mode (2026-10-21, B-500).** `permission_mode = "bypassPermissions"`: `check` takes it, the launch
 passes it, and `plan` and `doctor` say which agents run in it. Allow rules are no-ops there;
-deny rules and skein's `PreToolUse` guards still hold. README, "Permissions".
+deny rules and skein's `PreToolUse` guards still hold. docs/configuration.md, "Permissions".
 
 ## Words
 
